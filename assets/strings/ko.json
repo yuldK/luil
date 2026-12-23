@@ -140,6 +140,11 @@
         "app_menu_window": "윈도우",
         "app_menu_minimize": "최소화",
         "app_menu_zoom": "확대/축소",
+        "accessibility_mixed": "일부 선택",
+        "accessibility_expanded": "펼쳐짐",
+        "accessibility_collapsed": "접힘",
+        "accessibility_expand": "펼치기",
+        "accessibility_collapse": "접기",
         "system_accent_label": "시스템"
     }
 }

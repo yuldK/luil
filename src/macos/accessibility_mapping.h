@@ -99,6 +99,23 @@ namespace luil::macos {
     [[nodiscard]] std::optional<access_request> ax_range_request(const access_info& info, double value) noexcept;
     // AXDisclosing·AXExpanded 쓰기다. 펼침 상태가 없으면 nullopt다.
     [[nodiscard]] std::optional<access_request> ax_disclosure_request(const access_info& info, bool expand) noexcept;
+    // 계층 줄의 펼치기·접기를 누름과 따로 낼 것인가다 (iOS의 사용자 지정 동작). 참이면 펼치기, 거짓이면 접기다.
+    //  - 행의 누름은 고르기라(`ax_action_request`) 펼침에는 다른 길이 있어야 한다.
+    //  - 행이 아니거나 펼침 상태가 없거나 비활성이면 nullopt다.
+    [[nodiscard]] std::optional<bool> ax_row_disclosure(const access_info& info) noexcept;
+
+    // 값의 글에 덧붙이는 상태 낱말이다. 글은 라이브러리 문자열 표의 것이다.
+    struct ax_state_words
+    {
+        std::u8string_view mixed {};
+        std::u8string_view expanded {};
+        std::u8string_view collapsed {};
+    };
+
+    // `value` 뒤에 일부 켬과 펼침 상태를 ", "로 잇는다. 둘 다 없으면 `value` 그대로다 (iOS의 accessibilityValue).
+    //  - UIKit에는 일부만 켜진 상태의 trait가 없고, 펼침 상태의 속성은 iOS 18부터라 값의 글로 말한다. AppKit은 값 2와
+    //    AXExpanded가 말하므로 쓰지 않는다.
+    [[nodiscard]] std::u8string ax_spoken_value(std::u8string_view value, const access_info& info, const ax_state_words& words);
     // AXSelected 쓰기다. 다중 선택 container의 항목은 더하기·빼기, 그 밖은 고르기(참일 때만)다.
     [[nodiscard]] std::optional<access_request> ax_selection_request(const access_info& info, bool select, bool multiple_selection) noexcept;
 
