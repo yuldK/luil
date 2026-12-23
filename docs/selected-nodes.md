@@ -55,6 +55,8 @@ offset = luil::apply_pager_command(offset, page_count, command);
 `interaction_policy::text_target_of`에 두 kind를 등록하고 타자·붙여넣기·IME를 기존
 `apply_text_edit`와 `make_text_input_view`로 잇는다. 스핀 변경도 초안 전체를 바꾸는 메시지다.
 `read_time_picker`가 범위를 판정하며, 12 AM은 0시, 12 PM은 12시로 읽는다.
+잠글 때는 배치 전에 선택기에 `set_enabled(false)`를 건다. 선택기가 배치하며 시·분 칸과 스핀·오전·오후 단추에 전해
+초점·누름·타자를 함께 막는다. 비활성은 저절로 번지지 않아 조립하는 element가 전한다.
 
 GDEF는 모양 잡기가 켜진 경로에서 최종 glyph의 face로 읽는다.
 합자 하나가 glyph 하나와 대응하고 글자소 내부 경계 수와 caret 수가 맞을 때만 쓴다.

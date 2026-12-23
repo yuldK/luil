@@ -835,7 +835,7 @@ TEST_CASE("time_picker: reads 24 and 12 hour values and rejects bad input", "[se
 }
 
 namespace {
-    std::shared_ptr<luil::ui_tree> time_tree(const bool twelve)
+    std::shared_ptr<luil::ui_tree> time_tree(const bool twelve, const bool enabled = true)
     {
         luil::time_picker_config config {};
         config.owner = u8"t";
@@ -845,7 +845,23 @@ namespace {
         config.hour_to = [](std::u8string text) { return luil::make_app_action(std::pair<int, std::u8string> { 0, std::move(text) }); };
         config.minute_to = [](std::u8string text) { return luil::make_app_action(std::pair<int, std::u8string> { 1, std::move(text) }); };
         config.toggle_period = luil::make_message_action(std::pair<int, std::u8string> { 2, u8"period" });
-        return std::make_shared<luil::ui_tree>(luil::make_arranged_tree(std::make_unique<luil::time_picker_element>(std::move(config)), { 0.0f, 0.0f, 300.0f, 28.0f }, 1.0f));
+        auto picker { std::make_unique<luil::time_picker_element>(std::move(config)) };
+        picker->set_enabled(enabled);
+        return std::make_shared<luil::ui_tree>(luil::make_arranged_tree(std::move(picker), { 0.0f, 0.0f, 300.0f, 28.0f }, 1.0f));
+    }
+}
+
+TEST_CASE("time_picker: a disabled picker disables every part and offers no Tab stop", "[selected][time]")
+{
+    for (const bool enabled : { false, true })
+    {
+        auto tree { time_tree(true, enabled) };
+        std::vector<const luil::ui_element*> all {};
+        collect(*tree->root(), all);
+        // 시·분 칸 둘, 칸 안의 스핀 단추, 오전·오후 단추까지 같이 꺼지고 켜진다.
+        for (const auto* element : all)
+            CHECK(element->enabled() == enabled);
+        CHECK(tree->focus_order().empty() == (enabled == false));
     }
 }
 
