@@ -2,6 +2,8 @@
 
 #include "luil/ui/ui_element.h"
 
+#include <vector>
+
 namespace luil {
     // offset은 페이지 단위다. 1.25면 두 번째 장에서 다음 장으로 1/4만큼 넘겼다.
     // 끌 때는 offset을, 놓을 때는 settled_pager_offset을 앱 상태에 적용한다.
@@ -26,6 +28,9 @@ namespace luil {
         std::u8string name {};
     };
 
+    // 쪽을 가로로 늘어놓고 `offset` 자리를 창에 보인다.
+    // 창에 조금도 걸치지 않는 쪽은 배치하되 숨긴다 — Tab 순서·접근 tree·hit에 서지 않는다. 넘기는 중에 걸쳐 보이는
+    // 두 쪽은 모두 선다. 그 쪽의 컨트롤이 초점을 쥔 채 넘어가면 초점은 숨은 자리에 남지 않는다.
     class pager_element final : public ui_element
     {
     public:
@@ -37,5 +42,7 @@ namespace luil {
 
     private:
         pager_config config_ {};
+        // 앱이 쪽마다 정한 보임이다 (배치가 숨기기 전의 값).
+        std::vector<bool> page_visibility_ {};
     };
 }

@@ -86,9 +86,16 @@ namespace luil {
             set_scroll_source(std::nullopt);
             set_key_step_target(std::nullopt);
         }
+        // 앱이 스스로 숨긴 쪽을 되살리지 않도록 처음 배치할 때의 보임을 기억한다.
+        for (std::size_t index { page_visibility_.size() }; index < children().size(); ++index)
+            page_visibility_.push_back(children()[index]->visible());
         for (std::size_t index { 0 }; index < children().size(); ++index)
         {
-            const rect_f slot { context.slot.x + (static_cast<float>(index) - config_.offset) * context.slot.width, context.slot.y, context.slot.width, context.slot.height };
+            const float distance { static_cast<float>(index) - config_.offset };
+            // 창에 조금도 걸치지 않는 쪽은 숨긴다. 자르기만으로는 그 안의 컨트롤이 Tab 순서와 접근 tree에 남는다.
+            // 넘기는 중에 걸쳐 보이는 두 쪽은 남는다.
+            children()[index]->set_visible(page_visibility_[index] && std::abs(distance) < 1.0f);
+            const rect_f slot { context.slot.x + distance * context.slot.width, context.slot.y, context.slot.width, context.slot.height };
             children()[index]->arrange(context.for_child(slot));
         }
     }
