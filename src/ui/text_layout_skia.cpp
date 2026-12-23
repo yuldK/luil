@@ -714,20 +714,40 @@ namespace luil {
                 continue;
             const auto from { std::max(begin, line.begin) };
             const auto to { std::min(end, line.end) };
-            // 합자의 일부 색만 바꿔도 glyph와 위치는 같은 결과다.
-            const bool clip { from > line.begin || to < line.end };
-            if (clip)
-            {
-                const auto left { layout.caret_rect(from).x };
-                const auto right { layout.caret_rect(to, true).x };
-                canvas.save();
+            if (from >= to)
+                continue;
+            const auto draw = [&](const std::size_t first, const std::size_t last) {
+                if (first < last)
+                    drawing->draw(canvas, { origin.x, origin.y + line.top + line.baseline }, paint, first - line.begin, last - line.begin);
+            };
+            // 구간의 경계가 합자 안에 들면 그 cluster만 caret 자리에서 자른다. 나머지는 glyph가 cluster로 걸러지므로
+            // 자르지 않는다 — 방향이 섞인 줄에서 원문의 구간은 화면의 한 사각형이 아니다.
+            const auto draw_part = [&](const text_layout_cluster& cluster) {
+                // 자르지 않는 쪽은 이웃 자리로 넘어간 잉크까지 남긴다.
+                const float outer_left { std::min(cluster.left, line.ink_bounds.x) - 1.0f };
+                const float outer_right { std::max(cluster.right, line.ink_bounds.x + line.ink_bounds.width) + 1.0f };
+                const auto edge = [&](const std::size_t at) { return std::clamp(layout.caret_rect(at).x, cluster.left, cluster.right); };
+                const float first { from > cluster.begin ? edge(from) : (cluster.rtl ? outer_right : outer_left) };
+                const float last { to < cluster.end ? edge(to) : (cluster.rtl ? outer_left : outer_right) };
                 const float top { std::min(line.top, line.ink_bounds.y) };
                 const float bottom { std::max(line.top + line.height, line.ink_bounds.y + line.ink_bounds.height) };
-                canvas.clipRect(SkRect::MakeXYWH(origin.x + std::min(left, right), origin.y + top, std::abs(right - left), bottom - top));
-            }
-            drawing->draw(canvas, { origin.x, origin.y + line.top + line.baseline }, paint, from - line.begin, to - line.begin);
-            if (clip)
+                canvas.save();
+                canvas.clipRect(SkRect::MakeLTRB(origin.x + std::min(first, last), origin.y + top, origin.x + std::max(first, last), origin.y + bottom));
+                draw(cluster.begin, cluster.end);
                 canvas.restore();
+            };
+            // cluster는 줄 순서로, 줄 안에서는 원문 순서로 이어진다. `at`을 안에 품은 것만 돌려준다.
+            const auto cut_at = [&](const std::size_t at) -> const text_layout_cluster* {
+                const auto found { std::upper_bound(data->clusters.begin(), data->clusters.end(), at, [](const auto offset, const auto& cluster) { return offset < cluster.end; }) };
+                return found != data->clusters.end() && found->begin < at ? &*found : nullptr;
+            };
+            const auto* const head { cut_at(from) };
+            const auto* const tail { cut_at(to) };
+            if (head != nullptr)
+                draw_part(*head);
+            draw(head != nullptr ? head->end : from, tail != nullptr ? tail->begin : to);
+            if (tail != nullptr && tail != head)
+                draw_part(*tail);
         }
     }
 }

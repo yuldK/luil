@@ -143,5 +143,6 @@ namespace luil {
     void clear_text_layout_cache();
 
     // origin은 첫 줄의 왼쪽 위다. 범위는 원문 byte offset이며 전체 glyph를 다시 shape하지 않는다.
+    //  - 범위에 든 글자의 glyph만 그린다. 방향이 섞인 줄에서도 이웃한 범위를 나눠 그리면 모든 글자가 한 번씩 선다.
     void draw_text_layout(SkCanvas& canvas, const text_layout& layout, zoom_point origin, const SkPaint& paint, std::size_t begin = 0, std::size_t end = std::numeric_limits<std::size_t>::max());
 }
