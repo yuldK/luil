@@ -3604,6 +3604,10 @@ namespace luil {
         if (event.key == key_code::backspace && event.alt == false && event.meta == false)
             return std::vector<input_action> {};
         const bool primary_shortcut { event.primary_shortcut_down() };
+        // 글자 편집 단축키(Z·Y·A·C·X·V)는 Alt가 없을 때만이다. Windows는 AltGr를 Ctrl+Alt로 알리므로, Alt를 보지 않으면
+        // AltGr로 치는 글자가 되돌리기·전체 선택·붙여넣기가 되고 뒤이어 그 글자까지 들어간다. Alt를 함께 누른 조합은
+        // 다른 글자 키처럼 칸 밖(키 처리기·앱 정책)으로 흐른다.
+        const bool letter_shortcut { primary_shortcut && event.alt == false };
         const bool word_navigation { event.word_navigation_down() };
         const text_input_snapshot value { focused_text_input().value_or(text_input_snapshot {}) };
         // 열린 후보의 탐색 키는 칸을 감싼 쪽(콤보)이 받는다. Home·End(Shift 포함)는 칸에 남긴다 — 편집 가능한 콤보의
@@ -3616,9 +3620,9 @@ namespace luil {
         {
             // 읽기 전용 칸에는 칸 자신의 되돌릴 글이 없다. Ctrl+Z·Ctrl+Y(Shift 포함)는 삼키지 않고 칸 밖으로 넘겨
             // 앱 on_key가 받게 한다. 삼키면 문서 보기에 초점이 있는 동안 앱의 실행 취소 stack이 키를 잃는다.
-            if (primary_shortcut && (event.key == key_code::key_z || event.key == key_code::key_y))
+            if (letter_shortcut && (event.key == key_code::key_z || event.key == key_code::key_y))
                 return std::nullopt;
-            const bool clipboard_edit { primary_shortcut && (event.key == key_code::key_v || event.key == key_code::key_x) };
+            const bool clipboard_edit { letter_shortcut && (event.key == key_code::key_v || event.key == key_code::key_x) };
             const bool enter_edit { event.key == key_code::enter && event.shortcut_modifier_down() == false };
             const bool edits { event.key == key_code::delete_forward || enter_edit || (event.key == key_code::insert && event.shift) || clipboard_edit };
             if (edits)
@@ -3629,7 +3633,7 @@ namespace luil {
         //  - 암호 칸은 서식 칸이 아니다. 플래그가 서도 아래 길이 지금처럼 복사를 막는다.
         if (value.clipboard_keys_to_parent && value.secret == false)
         {
-            const bool clipboard_letter { primary_shortcut && (event.key == key_code::key_c || event.key == key_code::key_x || event.key == key_code::key_v) };
+            const bool clipboard_letter { letter_shortcut && (event.key == key_code::key_c || event.key == key_code::key_x || event.key == key_code::key_v) };
             const bool clipboard_insert { event.key == key_code::insert && (event.control || event.shift) };
             const bool clipboard_cut { event.key == key_code::delete_forward && event.shift && event.control == false };
             if (clipboard_letter || clipboard_insert || clipboard_cut)
@@ -3725,24 +3729,24 @@ namespace luil {
                 return std::vector<input_action> { input_action { clipboard_paste_request { target, value.multiline } } };
             return std::nullopt;
         case key_code::key_z:
-            if (primary_shortcut)
+            if (letter_shortcut)
                 return std::vector<input_action> { text_edit_action(target, event.shift ? text::text_edit_command::redo : text::text_edit_command::undo) };
             return std::nullopt;
         case key_code::key_y:
-            if (primary_shortcut)
+            if (letter_shortcut)
                 return std::vector<input_action> { text_edit_action(target, text::text_edit_command::redo) };
             return std::nullopt;
         case key_code::key_a:
-            if (primary_shortcut)
+            if (letter_shortcut)
                 return std::vector<input_action> { text_edit_action(target, text::text_edit_command::select_all) };
             return std::nullopt;
         case key_code::key_c:
         case key_code::key_x:
-            if (primary_shortcut == false)
+            if (letter_shortcut == false)
                 return std::nullopt;
             return copy_focused_selection(target, event.key == key_code::key_x);
         case key_code::key_v:
-            if (primary_shortcut)
+            if (letter_shortcut)
                 return std::vector<input_action> { input_action { clipboard_paste_request { target, value.multiline } } };
             return std::nullopt;
         default:
