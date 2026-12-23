@@ -90,6 +90,21 @@ namespace luil::win32 {
             return converted.value.has_value() ? *converted.value : std::u8string {};
         }
 
+        // 사건의 주소를 옮긴다. 주소는 페이지가 정해 수 MiB일 수 있어 상한을 넘는 뒤쪽은 옮기지 않는다.
+        //  - UTF-16 단위 하나는 UTF-8 한 바이트 이상이라, 이만큼 옮기면 넘친 주소는 옮긴 뒤에도 상한을 넘는다.
+        //    자르는 규칙은 `report`의 `bound_webview_url` 한 곳이다.
+        [[nodiscard]] std::u8string url_to_utf8(const wchar_t* const text)
+        {
+            if (text == nullptr)
+                return {};
+            std::size_t units { wcsnlen(text, maximum_webview_url_bytes + 2) };
+            // surrogate 짝의 앞쪽만 남기지 않는다.
+            if (units > maximum_webview_url_bytes && IS_HIGH_SURROGATE(text[units - 1]))
+                --units;
+            const auto converted { utf16_to_utf8(std::wstring_view { text, units }) };
+            return converted.value.has_value() ? *converted.value : std::u8string {};
+        }
+
         // 권한의 이름이다 (`webview_event::error`에 실린다). 모르는 갈래는 그대로 말한다.
         [[nodiscard]] std::u8string permission_name(const COREWEBVIEW2_PERMISSION_KIND kind)
         {
@@ -298,6 +313,8 @@ namespace luil::win32 {
         if (source.on_event == nullptr || deliver_ == nullptr)
             return;
         event.id = source.id;
+        // 버림 알림에 옮겨 싣는 주소까지 여기서 한 번에 묶는다.
+        bound_webview_url(event.url);
         // 페이지가 일으킬 수 있는 사건만 상한을 지난다 (헤더의 이유).
         const bool process_failure { event.kind == webview_event_kind::render_process_failed || event.kind == webview_event_kind::browser_process_failed };
         // 세우지 못한 것은 웹뷰마다 한 번이고 페이지가 일으킨 것이 아니다.
@@ -625,9 +642,8 @@ namespace luil::win32 {
                 if (source != nullptr)
                 {
                     wil_string_scope current {};
-                    if (SUCCEEDED(source->get_Source(&current.value)) && current.value != nullptr)
-                        if (const auto text { utf16_to_utf8(current.value) }; text.value.has_value())
-                            url = *text.value;
+                    if (SUCCEEDED(source->get_Source(&current.value)))
+                        url = url_to_utf8(current.value);
                 }
                 std::u8string reason {};
                 if (succeeded == FALSE && args != nullptr)
@@ -670,7 +686,7 @@ namespace luil::win32 {
                 }
                 wil_string_scope uri {};
                 static_cast<void>(args->get_Uri(&uri.value));
-                std::u8string url { to_utf8(uri) };
+                std::u8string url { url_to_utf8(uri.value) };
                 if (scheme_allowed(url, target_entry->policy.allowed_schemes))
                 {
                     self->report(*target_entry, webview_event_kind::navigation_started, std::move(url), {});
@@ -706,7 +722,7 @@ namespace luil::win32 {
                     return S_OK;
                 wil_string_scope uri {};
                 static_cast<void>(args->get_Uri(&uri.value));
-                std::u8string url { to_utf8(uri) };
+                std::u8string url { url_to_utf8(uri.value) };
                 if (target_entry->policy.open_new_windows_here == false)
                 {
                     self->report(*target_entry, webview_event_kind::navigation_blocked, std::move(url), u8"new windows are not opened");
@@ -763,7 +779,7 @@ namespace luil::win32 {
                 static_cast<void>(args->get_PermissionKind(&kind));
                 wil_string_scope uri {};
                 static_cast<void>(args->get_Uri(&uri.value));
-                self->report(*target_entry, webview_event_kind::permission_denied, to_utf8(uri), permission_name(kind));
+                self->report(*target_entry, webview_event_kind::permission_denied, url_to_utf8(uri.value), permission_name(kind));
                 return S_OK;
             }).Get(),
             &token));
@@ -785,7 +801,7 @@ namespace luil::win32 {
                     ComPtr<ICoreWebView2DownloadOperation> download {};
                     if (SUCCEEDED(args->get_DownloadOperation(&download)) && download != nullptr)
                         static_cast<void>(download->get_Uri(&uri.value));
-                    self->report(*target_entry, webview_event_kind::download_blocked, to_utf8(uri), u8"downloads are not accepted");
+                    self->report(*target_entry, webview_event_kind::download_blocked, url_to_utf8(uri.value), u8"downloads are not accepted");
                     return S_OK;
                 }).Get(),
                     &token));
@@ -810,7 +826,7 @@ namespace luil::win32 {
                 const std::size_t units { json.value != nullptr ? std::wcslen(json.value) : 0 };
                 webview_event event {};
                 event.kind = webview_event_kind::web_message_received;
-                event.url = to_utf8(origin);
+                event.url = url_to_utf8(origin.value);
                 std::size_t bytes { units };
                 if (units <= target_entry->policy.maximum_message_bytes)
                 {

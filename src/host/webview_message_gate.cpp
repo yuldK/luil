@@ -5,6 +5,22 @@ namespace luil {
         constexpr std::uint64_t window_length_ms { 1000 };
     }
 
+    void bound_webview_url(std::u8string& url) noexcept
+    {
+        if (url.size() <= maximum_webview_url_bytes)
+            return;
+        std::size_t end { maximum_webview_url_bytes };
+        while (end > 0
+            && (static_cast<unsigned char>(url[end]) & 0xC0u) == 0x80u)
+            --end;
+        url.resize(end);
+
+        const std::size_t scheme_end { url.find(u8"://") };
+        if (scheme_end != std::u8string::npos
+            && url.find_first_of(u8"/?#", scheme_end + 3) == std::u8string::npos)
+            url.clear();
+    }
+
     webview_message_decision webview_message_gate::admit(
         const std::uint64_t now_ms, const std::size_t bytes, const std::size_t maximum_bytes, const std::uint32_t maximum_per_second) noexcept
     {
