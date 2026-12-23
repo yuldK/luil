@@ -170,8 +170,8 @@ namespace demo {
         // 읽지 못하면 빈 경로이고 감시가 서지 않는다.
 
         // --- 창 배치의 저장·복원 ---
-        // 라이브러리는 배치를 보고하고(placement_intent) 요청을 적용할 뿐
-        // (`window_placement_request` — 너무 작은 값·화면 밖은 그쪽이 거른다),
+        // 라이브러리는 배치를 보고하고(placement_intent) 다음 실행에 받은 것을 창을 만들 때 되돌릴 뿐
+        // (`window_config::initial_placement` — 너무 작은 값·화면 밖은 그쪽이 거른다),
         // 어디에 어떻게 적는지는 앱의 몫이다 (multi-window-design.md).
 
         // 저장 위치다.
@@ -298,14 +298,9 @@ namespace demo {
         class demo_driver final : public luil::win32::logic_driver
         {
         public:
-            // 지난 실행이 갈무리한 배치다.
-            // 비어 있으면 복원하지 않는다 (첫 실행·--position이 이긴 실행).
             // `page`가 비어 있지 않으면 그 페이지로 시작한다 (--page=).
-            demo_driver(const std::optional<luil::win32::window_placement> restore, std::u8string page, const bool primary_instance)
+            demo_driver(std::u8string page, const bool primary_instance)
                 : primary_instance_ { primary_instance }
-                , restore_ { restore }
-                , placement_request_ { restore }
-                , placement_revision_ { restore.has_value() ? 1u : 0u }
                 , page_ { page.empty() ? std::u8string { page_overview } : std::move(page) }
             {
             }
@@ -910,7 +905,7 @@ namespace demo {
 #else
                 frame->fonts.code_family = u8"Consolas";
 #endif
-                // 크기·최대화의 복원과 창 페이지의 끝 옮기기다. 복원의 자리는 창을 만들 때 이미 잡았다 (wWinMain).
+                // 창 페이지의 끝 옮기기다. 저장 배치의 복원은 창을 만들 때 끝났다 (`window_config::initial_placement`).
                 // 요청은 revision이 바뀔 때만 적용되므로 매 frame 같은 값을 실어도
                 // 창은 한 번만 움직인다.
                 if (placement_request_.has_value())
@@ -1344,11 +1339,9 @@ namespace demo {
             luil::net::http_ticket network_pending_ {};
             luil::net::http_ticket network_heartbeat_ {};
 
-            // 복원할 배치와 마지막으로 보고된 배치다.
-            // 하나는 시작에 쓰고 하나는 종료 저장에 쓴다.
-            std::optional<luil::win32::window_placement> restore_ {};
+            // 마지막으로 보고된 배치다. 종료 저장에 쓴다.
             luil::win32::window_placement placement_ {};
-            // 지금 싣는 배치 요청과 그 번호다. 복원이 있으면 1번이 복원이다.
+            // 지금 싣는 배치 요청과 그 번호다. 창 페이지의 끝 옮기기가 낸다.
             std::optional<luil::win32::window_placement> placement_request_ {};
             std::uint64_t placement_revision_ { 0 };
 
@@ -1774,19 +1767,14 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPWSTR, _In_ int)
     if (const std::filesystem::path directory { demo::executable_directory() }; directory.empty() == false)
         config.identity.icon_path = (directory / L"assets" / L"gradient.png").u8string();
 
-    // 지난 실행이 갈무리한 배치를 되돌린다.
-    // --position이 있으면 그쪽이 이긴다 — 명시한 자리를 저장된 자리가 덮지 않는다.
-    // 자리는 창을 만들 때 잡고(물리 픽셀 그대로), 크기·최대화는 첫 frame의
-    // 요청이 잇는다 — 크기는 논리 픽셀이라 만들기 전에는 배율을 모른다.
-    std::optional<luil::win32::window_placement> restore {};
+    // 지난 실행이 갈무리한 배치를 창을 만들 때 되돌린다 (docs/concepts/window.md의 초기 배치).
+    // 자리·크기(물리 픽셀)·최대화·전체 화면이 첫 표시 전에 서고, 화면 밖이거나 너무 작은 배치는 라이브러리가 통째로 버린다.
+    //  - 저장한 x·y는 작업 영역 좌표라 화면 좌표를 받는 `initial_position`에 옮겨 적지 않는다.
+    //  - --position이 있으면 읽지 않는다. 저장 배치가 `initial_position`보다 앞서서, 실으면 명시한 자리를 덮는다.
     if (config.smoke_test == false && config.initial_position.has_value() == false)
-    {
-        restore = demo::load_placement();
-        if (restore.has_value())
-            config.initial_position = luil::win32::window_position { restore->x, restore->y };
-    }
+        config.initial_placement = demo::load_placement();
 
-    demo::demo_driver driver { restore, start_page, instance.primary() };
+    demo::demo_driver driver { start_page, instance.primary() };
     driver.set_window_options(caption_bottom, config.presentation == luil::win32::window_presentation::layered, backdrop);
     driver.set_page_transition(std::move(page_transition), page_transition_length);
     demo::demo_policy policy {};
@@ -1827,7 +1815,7 @@ int main(const int argc, const char* const* const argv)
     if (parse_arguments(without_notification_flags(arguments), options, start_page, caption_bottom, backdrop, page_transition, page_transition_length) == false)
         return 2;
 
-    demo::demo_driver driver { std::nullopt, start_page, instance.primary() };
+    demo::demo_driver driver { start_page, instance.primary() };
     driver.set_window_options(caption_bottom, false, backdrop);
     driver.set_page_transition(std::move(page_transition), page_transition_length);
     demo::demo_policy policy {};
