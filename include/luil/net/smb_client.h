@@ -21,6 +21,7 @@ namespace luil::net {
     // 연결이 SMB 서명을 요구하는가다. 요구하면 요청에 서명하고, 서명을 못 하는 서버에는 붙지 않는다
     // (`smb_error_kind::signing_failed`). **서명 표시가 없는 답까지 거절하지는 못한다** — libsmb2가 그런 답을 그대로 받는다
     // (docs/smb-client-design.md의 "서명").
+    //  - 암호화하는 연결(`smb_location::encrypt`)은 요청에 서명하는 대신 요청을 암호화한다. 그때는 서명 열쇠가 없는 로그온도 거절하지 않는다.
     enum class smb_signing
     {
         // 사용자 계정(비지 않은 사용자 이름과 암호, `guest` 밖)이면 요구하고, 그 밖(guest·익명)은 서버를 따른다.
