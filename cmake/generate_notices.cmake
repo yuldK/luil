@@ -16,6 +16,14 @@ include_guard(GLOBAL)
 # 목록은 luil를 링크한 실행 파일에 실제로 들어가는 것만 담는다.
 # Catch2는 test 실행 파일에만 링크되므로 제외한다.
 
+# 생성 함수는 `add_subdirectory`로 luil을 들인 부모 scope에서도 부른다. luil 디렉터리의 일반
+# 변수는 거기서 보이지 않으므로, 이 파일을 들이는 시점의 기능 목록을 전역 속성에 남긴다.
+# 루트 CMakeLists.txt와 luil-config.cmake는 목록을 다 세운 뒤에 이 파일을 들인다.
+# 빈 목록(기능을 모두 끔)도 "모름"과 다른 값이라 그대로 남긴다.
+if(DEFINED LUIL_SKIA_FEATURES)
+    set_property(GLOBAL PROPERTY luil_skia_features "${LUIL_SKIA_FEATURES}")
+endif()
+
 # 패키지의 `NOTICE.md`에서 켠 기능의 고지만 골라 `output_variable`에 담는다.
 #
 # 패키지의 `NOTICE.json`이 기능마다 실행 파일에 들어오는 구성요소의 id를
@@ -150,7 +158,11 @@ function(luil_generate_third_party_notices output_file)
 
     # 웹뷰를 끈 구성(LUIL_ENABLE_WEBVIEW=OFF)에는 로더가 링크되지 않으므로 SDK
     # 고지도 싣지 않는다. 변수가 없으면(옵션이 생기기 전 호출자) 켠 것으로 본다.
-    if(NOT DEFINED LUIL_ENABLE_WEBVIEW)
+    #  - Windows 밖에는 웹뷰 로더가 없다. 루트 CMakeLists.txt가 끄는 값은 luil scope의
+    #    일반 변수라 부모 scope에서 보이지 않으므로 대상 플랫폼으로도 가른다.
+    if(CMAKE_SYSTEM_NAME MATCHES "^(Android|Darwin|iOS)$")
+        set(LUIL_ENABLE_WEBVIEW OFF)
+    elseif(NOT DEFINED LUIL_ENABLE_WEBVIEW)
         set(LUIL_ENABLE_WEBVIEW ON)
     endif()
     if(LUIL_ENABLE_WEBVIEW AND NOT DEFINED LUIL_WEBVIEW2_ROOT)
@@ -180,6 +192,12 @@ function(luil_generate_third_party_notices output_file)
 
     # 켠 기능이 있는 패키지는 그 기능의 고지만 골라 싣는다. NOTICE.json이 없는 앞
     # 판번이나 기능 목록을 모르는 호출자(옵션이 생기기 전)는 NOTICE.md 전체다.
+    if(NOT DEFINED LUIL_SKIA_FEATURES)
+        get_property(features_known GLOBAL PROPERTY luil_skia_features SET)
+        if(features_known)
+            get_property(LUIL_SKIA_FEATURES GLOBAL PROPERTY luil_skia_features)
+        endif()
+    endif()
     set(skia_notice_file "${LUIL_SKIA_ROOT}/NOTICE.md")
     if(EXISTS "${LUIL_SKIA_ROOT}/NOTICE.md" AND EXISTS "${LUIL_SKIA_ROOT}/NOTICE.json"
         AND DEFINED LUIL_SKIA_FEATURES)
