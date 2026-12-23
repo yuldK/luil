@@ -130,6 +130,31 @@ TEST_CASE("Read-only theme cards do not offer keyboard activation", "[ui][theme-
         REQUIRE(child->action(luil::ui_trigger::left_click) == nullptr);
 }
 
+TEST_CASE("A disabled picker disables its choices and offers no Tab stop", "[ui][theme-picker]")
+{
+    luil::accent_picker_config accents {};
+    accents.owner = u8"accent";
+    accents.select = [](const std::u8string&) { return luil::input_action {}; };
+    for (const bool enabled : { false, true })
+    {
+        auto theme_picker { std::make_unique<luil::theme_picker_element>(themes()) };
+        theme_picker->set_enabled(enabled);
+        auto accent_picker { std::make_unique<luil::accent_picker_element>(accents) };
+        accent_picker->set_enabled(enabled);
+        const std::array<std::unique_ptr<luil::ui_element>, 2> pickers { std::move(theme_picker), std::move(accent_picker) };
+        for (const auto& picker : pickers)
+        {
+            picker->arrange({ { 0.0f, 0.0f, 700.0f, 200.0f }, 1.0f });
+            REQUIRE(picker->children().empty() == false);
+            for (const auto& child : picker->children())
+            {
+                CHECK(child->enabled() == enabled);
+                CHECK(child->focusable() == enabled);
+            }
+        }
+    }
+}
+
 TEST_CASE("Accent swatches wrap without losing selection or their accessible container", "[ui][theme-picker]")
 {
     luil::accent_picker_config config {};

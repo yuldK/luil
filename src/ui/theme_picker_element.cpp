@@ -269,6 +269,7 @@ namespace luil {
         {
             const auto column { static_cast<float>(index % columns) };
             const auto row { static_cast<float>(index / columns) };
+            children()[index]->set_parent_enabled(enabled());
             children()[index]->arrange(context.for_child({ context.slot.x + column * (width + gap), context.slot.y + row * (height + gap), width, height }));
         }
     }
@@ -318,6 +319,7 @@ namespace luil {
         {
             const float x { context.slot.x + static_cast<float>(index % columns) * pitch };
             const float y { context.slot.y + static_cast<float>(index / columns) * pitch };
+            children()[index]->set_parent_enabled(enabled());
             children()[index]->arrange(context.for_child({ x, y, side, swatch_size * scale }));
         }
     }
