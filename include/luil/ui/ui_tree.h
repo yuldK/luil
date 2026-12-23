@@ -204,6 +204,7 @@ namespace luil {
         //  - "덮어 막았다"는 보이는 어느 가둠(`focus_trap`) 안의 `hit_opaque` 자리 하나가 보이는 자리를 통째로 품고,
         //    그 요소가 그 가둠보다 먼저 그려졌다는 뜻이다. 포인터까지 막는 가둠(modal dialog)의 뒤가 그것이다. 초점만
         //    가두는 것(표의 칸 편집기)은 아무것도 빼지 않는다. 덮이지 않은 창 제목 줄의 단추와 위에 그린 toast·메뉴는 남는다.
+        //    창(root의 자리) 밖으로 넘친 부분은 보이는 자리가 아니라 견주지 않는다 (accessibility-design.md의 "modal 뒤의 내용").
         //  - 빠진 것도 `visibly_contains`에는 남는다. 아래의 접근 탐색(`access_top_level`·`access_children_of`·
         //    `access_parent_of`·`access_sibling_of`)은 모두 이 답을 따른다.
         [[nodiscard]] bool access_contains(const ui_element_id& id) const;
