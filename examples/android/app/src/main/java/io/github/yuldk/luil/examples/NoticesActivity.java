@@ -31,10 +31,11 @@ public final class NoticesActivity extends Activity {
         text.setPadding(inset, inset, inset, inset);
         text.setTextIsSelectable(true);
         try {
-            String notice = Arrays.asList(getAssets().list("")).contains("libsmb2-notice.txt")
+            String smb = Arrays.asList(getAssets().list("")).contains("libsmb2-notice.txt")
                 ? read("libsmb2-notice.txt") + "\n" + read("LICENCE-LGPL-2.1.txt")
                 : "SMB is not included in this build.";
-            text.setText("Open source libraries\n\n" + notice);
+            // 뒤의 글은 빌드의 고지 생성기가 만든 것이다 (examples/android/CMakeLists.txt). SMB는 그 목록에 없어 앞에 따로 싣는다.
+            text.setText("Open source libraries\n\n" + smb + "\n\n" + read("third_party_notices.txt"));
         } catch (IOException error) {
             text.setText("Could not read the library notices.");
         }

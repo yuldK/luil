@@ -67,9 +67,8 @@ android {
     // 예제마다 선택한 구성의 라이브러리만 싼다.
     sourceSets {
         getByName("main").java.srcDir(rootDir.resolve("../../src/android/java"))
-        if (luilPackage == "smb") {
-            getByName("main").assets.srcDir("$luilBuildDirectory/notices/smb")
-        }
+        // 고지 화면이 읽는 글이다. CMake가 선택한 구성의 것만 이 자리에 둔다.
+        getByName("main").assets.srcDir("$luilBuildDirectory/notices/$luilPackage")
         examples.keys.forEach { example ->
             listOf("Debug", "Release").forEach { configuration ->
                 maybeCreate("$example$configuration").jniLibs.directories.add("$luilBuildDirectory/jniLibs/$luilPackage/$example/$configuration")

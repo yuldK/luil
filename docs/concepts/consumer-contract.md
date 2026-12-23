@@ -37,7 +37,30 @@ target_link_libraries(my_app PRIVATE luil::luil)
 
 Skia 패키지의 기능별 아카이브를 쓰는 기능은 넷이고 모두 기본은 끈다: `LUIL_ENABLE_SVG`, `LUIL_ENABLE_TEXT_SHAPING`, `LUIL_ENABLE_AVIF`, `LUIL_ENABLE_LOTTIE` ([Skia 빌드 준비](../skia-build.md#기능별-아카이브)). 끈 기능은 아카이브를 링크하지 않고 고지에도 싣지 않으며, 공개 API는 그대로 남아 `unsupported_format`으로 답한다. 켠 기능은 기능별 아카이브가 든 패키지(win-x64 r3, android-arm64 r2 이후)를 요구한다. 설치본의 `luil-config.cmake`는 네 값을 같은 이름으로, 켠 Skia 기능의 목록을 `LUIL_SKIA_FEATURES`로 알린다. 텍스트 모양 잡기는 실행 시점에 플랫폼 ICU(Windows 10 1903, Android 12)를 열고, 없으면 모양 잡기 없이 그린다 ([SVG와 Lottie](../vector-image-design.md)).
 
-luil 자체 소스와 문서는 [MIT 라이선스](../../LICENSE)를 따른다. 고지 생성기는 소스 트리의 루트 LICENSE 또는 설치 패키지의 share/luil/LICENSE.luil에서 그 원문을 읽어 실행 파일 고지에 포함한다. Codicons와 의존성에는 각 원본의 라이선스가 적용된다. 고지 생성기는 Skia 패키지의 `NOTICE.md`를 우선 사용하고, 패키지에 `NOTICE.json`이 있으면 core와 켠 기능의 고지만 골라 싣는다. 직접 빌드한 Skia 소스 트리에는 Bazel 캐시의 Rust PNG crate 고지가 없으므로 생성기가 불완전한 고지를 경고한다. 배포용 고지는 이를 포함하는 패키지에서 생성한다.
+## 제3자 고지
+
+luil을 링크한 앱에는 다른 사람이 만든 코드와 자산이 함께 들어간다. 그 라이선스 원문을 앱과 함께 배포하는 것은 플랫폼에 상관없이 앱의 몫이다. luil 자체 소스와 문서는 [MIT 라이선스](../../LICENSE)를 따르고, Codicons와 의존성에는 각 원본의 라이선스가 적용된다.
+
+`luil_generate_third_party_notices(<출력 파일>)`은 모든 플랫폼에서 원문을 모아 글 파일 하나를 만든다. `add_subdirectory`로 들인 소비자는 `LUIL_ASSET_DIRECTORY`와 `LUIL_NLOHMANN_JSON_ROOT`를 위의 조각처럼 정하고 부른다. 함수는 출력 파일 옆에 중간 파일(`skia_notices.md`)도 쓰므로 번들이나 APK에 통째로 싣는 폴더를 출력 자리로 잡지 않는다.
+
+| 대상 | 생성 파일에 담기는 것 | 앱이 싣는 자리 |
+| --- | --- | --- |
+| 모든 플랫폼 | Skia와 그에 묶인 구성 요소(core와 켠 기능), luil, Unicode 데이터, MD4C, nlohmann/json, Codicons | 아래 |
+| Windows | 웹뷰를 켠 구성의 WebView2 SDK | 실행 파일 resource (`luil_configure_resource_script`의 `.rc` 조각) |
+| Android | GameActivity와 AppCompat (Apache License 2.0) | APK assets |
+| macOS·iOS | 위의 공통 항목 | 번들 자원 |
+
+Windows 밖에서는 파일을 싣는 것에 더해 사용자가 읽을 수 있는 화면도 앱이 만든다. luil의 Android 예제는 CMake가 만든 글을 assets에 싣고 [`NoticesActivity`](../../examples/android/app/src/main/java/io/github/yuldk/luil/examples/NoticesActivity.java)가 보여 준다.
+
+생성 파일에 **없는** 것은 앱이 더한다.
+
+- Rust 표준 라이브러리의 고지는 HTML이라 글 파일에 들어가지 않는다. Skia 패키지의 `licenses/rust/COPYRIGHT-library.html`을 함께 싣는다.
+- libsmb2는 [SMB](#smb)의 조건대로 따로 싣는다.
+- Android의 AppCompat은 다른 AndroidX·Kotlin 라이브러리를 끌어오고, 앱이 더한 Gradle 의존성도 APK에 실린다. 앱의 의존성 목록과 대조한다.
+
+목록에 FreeType이 있으면 그 라이선스(FTL)가 제품 문서에 FreeType을 밝히라고 요구한다. 권하는 문구는 생성 파일의 Skia 머리말에 있다.
+
+원문은 luil과 각 의존성의 소스 트리나 패키지에서 읽는다. 설치 패키지에서는 luil의 원문이 share/luil/LICENSE.luil에 있다. Skia는 패키지의 `NOTICE.md`를 우선 쓰고, `NOTICE.json`이 있으면 core와 켠 기능의 고지만 골라 싣는다. 직접 빌드한 Skia 소스 트리에는 Bazel 캐시의 Rust PNG crate 고지와 Windows 밖 구성 요소(FreeType 등)의 고지가 빠지므로 생성기가 불완전하다고 경고한다. 배포용 고지는 이를 모두 담은 패키지에서 만든다.
 
 ## SMB
 
@@ -49,7 +72,7 @@ luil 자체 소스와 문서는 [MIT 라이선스](../../LICENSE)를 따른다. 
   - **손으로 할 때.** 자리는 `<앱>.app/Frameworks/libsmb2.framework`, rpath는 `@executable_path/Frameworks`, 서명은 안쪽부터다 — 프레임워크를 앱과 같은 신원으로 먼저 서명(`codesign --force --sign <신원> <앱>.app/Frameworks/libsmb2.framework`, 권한 파일 없이)하고 그다음 앱을 서명한다. Xcode generator를 쓰면 `XCODE_EMBED_FRAMEWORKS`(`CodeSignOnCopy`)로 같은 일을 맡겨도 된다. 보관·배포 때 Xcode가 프레임워크를 다시 서명하는 것은 상관없다.
   - **바꿔 끼우기.** 사용자는 같은 설치 이름으로 지은 `libsmb2.framework`로 `Frameworks/`의 것을 갈고 번들을 다시 서명하면 된다. App Store로 배포할 때 이 조건을 어떻게 지킬지(예: 앱의 목적 파일을 요청자에게 내주기)는 앱이 따로 판단한다.
   - **Info.plist.** `NSBonjourServices`에 `_smb._tcp`, `NSLocalNetworkUsageDescription`에 로컬 네트워크 권한 창의 글을 싣는다. 찾기와 `.local` 풀기는 시스템 DNS-SD라 멀티캐스트 권한(`com.apple.developer.networking.multicast`)은 필요 없다 ([SMB client의 iOS](../smb-client-design.md#ios)).
-- 앱의 고지(설정의 오픈 소스 라이선스 화면 등)에 LGPL-2.1 전문(`third_party/libsmb2/LICENCE-LGPL-2.1.txt`)과 쓴 판(`libsmb2-6.2`)·소스 위치(https://github.com/sahlberg/libsmb2)를 싣는다. luil의 고지 생성기는 Windows 실행 파일 리소스용이라 Android·iOS에서는 앱이 직접 싣는다. iOS 프레임워크 안에도 전문(`LICENCE-LGPL-2.1.txt`)을 함께 넣어 바꿔 끼울 파일과 그 조건이 한 묶음으로 다니게 했지만, 사용자가 보는 고지 화면은 앱의 몫이다.
+- 앱의 고지(설정의 오픈 소스 라이선스 화면 등)에 LGPL-2.1 전문(`third_party/libsmb2/LICENCE-LGPL-2.1.txt`)과 쓴 판(`libsmb2-6.2`)·소스 위치(https://github.com/sahlberg/libsmb2)를 싣는다. [제3자 고지](#제3자-고지)의 생성 파일에는 libsmb2가 없으므로 앱이 따로 싣는다. iOS 프레임워크 안에도 전문(`LICENCE-LGPL-2.1.txt`)을 함께 넣어 바꿔 끼울 파일과 그 조건이 한 묶음으로 다니게 했지만, 사용자가 보는 고지 화면은 앱의 몫이다.
 - 예제에서는 Android 앱을 한 번 연 뒤 런처에서 아이콘을 길게 눌러 **Open source libraries**를 고른다. iOS는 기기의 설정에서 해당 앱을 연다. SMB를 켠 배포 후보는 화면의 버전·소스 주소와 전문을 [버전 안내](../../examples/libsmb2-notice.txt) 및 submodule의 원문과 대조한다. Android APK의 `lib/arm64-v8a/libsmb2.so`와 `assets/LICENCE-LGPL-2.1.txt`, iOS의 `Frameworks/libsmb2.framework`와 `Settings.bundle/Root.plist` 내용도 확인한다. 끈 구성에서는 공유 라이브러리와 전문이 빠지고 화면에 제외 사실이 표시되어야 한다.
 - luil은 libsmb2를 고치지 않고 쓴다. 고쳐 쓰려면 고친 소스도 LGPL로 공개해야 한다.
 - 같은 저장소의 libdcerpc 부분은 BSD-2 라이선스다.

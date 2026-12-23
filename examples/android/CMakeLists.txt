@@ -5,11 +5,19 @@
 set(luil_package plain)
 if(TARGET luil_smb2)
     set(luil_package smb)
-    configure_file("${LUIL_LIBSMB2_ROOT}/LICENCE-LGPL-2.1.txt"
-        "${CMAKE_BINARY_DIR}/notices/smb/LICENCE-LGPL-2.1.txt" COPYONLY)
-    configure_file("${CMAKE_CURRENT_SOURCE_DIR}/../libsmb2-notice.txt"
-        "${CMAKE_BINARY_DIR}/notices/smb/libsmb2-notice.txt" COPYONLY)
 endif()
+# APK assets에 싣는 자리다. 고지 화면(NoticesActivity)이 여기의 글을 읽는다.
+set(luil_notice_directory "${CMAKE_BINARY_DIR}/notices/${luil_package}")
+if(TARGET luil_smb2)
+    configure_file("${LUIL_LIBSMB2_ROOT}/LICENCE-LGPL-2.1.txt"
+        "${luil_notice_directory}/LICENCE-LGPL-2.1.txt" COPYONLY)
+    configure_file("${CMAKE_CURRENT_SOURCE_DIR}/../libsmb2-notice.txt"
+        "${luil_notice_directory}/libsmb2-notice.txt" COPYONLY)
+endif()
+# 생성기는 출력 파일 옆에 중간 파일을 쓰므로 만드는 자리와 assets를 나눈다.
+set(luil_android_notices "${LUIL_GENERATED_DIRECTORY}/third_party_notices.txt")
+luil_generate_third_party_notices("${luil_android_notices}")
+configure_file("${luil_android_notices}" "${luil_notice_directory}/third_party_notices.txt" COPYONLY)
 # 같은 빌드 디렉터리에서 옵션을 바꿔도 이전 패키지의 라이브러리와 고지는 읽지 않는다.
 file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/luil-android.properties" CONTENT "package=${luil_package}\n")
 set(luil_jni_root "${CMAKE_BINARY_DIR}/jniLibs/${luil_package}")

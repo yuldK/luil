@@ -301,8 +301,9 @@ Debug 산출물이 필요하지 않다. Visual Studio 같은 다중 구성 gener
 ## 라이선스와 배포
 
 `cmake/generate_notices.cmake`는 Skia와 포함된 구성 요소의 고지를 읽어
-실행 파일 리소스에 넣을 문서를 생성한다. 패키지의 `NOTICE.md`는
-정적으로 포함된 구성 요소의 고지를 제공한다.
+앱에 실을 문서를 생성한다. 패키지의 `NOTICE.md`는
+정적으로 포함된 구성 요소의 고지를 제공한다. 플랫폼마다 싣는 자리와 생성 문서에 없는 것은
+[소비자 계약](concepts/consumer-contract.md#제3자-고지)에 있다.
 
 패키지에 `NOTICE.json`이 있으면 **core와 켠 기능의 고지만** 골라 싣는다. `NOTICE.json`의
 `features.<기능>.notices`가 그 기능을 쓸 때 실행 파일에 들어오는 구성 요소의 id를, `notices`가

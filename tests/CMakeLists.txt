@@ -981,6 +981,11 @@ add_test(NAME luil_strings
     COMMAND "${CMAKE_COMMAND}" "-DSOURCE_DIR=${PROJECT_SOURCE_DIR}"
         "-DBINARY_DIR=${PROJECT_BINARY_DIR}" -P "${CMAKE_CURRENT_SOURCE_DIR}/string_table_tests.cmake")
 
+# 고지 생성기의 플랫폼 갈래를 본다. 여기서 빌드하지 않는 플랫폼도 함께 친다.
+add_test(NAME luil_notices
+    COMMAND "${CMAKE_COMMAND}" "-DSOURCE_DIR=${PROJECT_SOURCE_DIR}"
+        "-DBINARY_DIR=${PROJECT_BINARY_DIR}" -P "${CMAKE_CURRENT_SOURCE_DIR}/notices_tests.cmake")
+
 # `add_subdirectory`로 들인 소비자가 부모 scope에서 만든 고지에 끈 기능의 것이 없는지 본다.
 add_test(NAME luil_subdirectory_notices
     COMMAND "${CMAKE_COMMAND}" "-DBINARY_DIR=${PROJECT_BINARY_DIR}"

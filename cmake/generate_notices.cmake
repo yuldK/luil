@@ -1,7 +1,9 @@
 include_guard(GLOBAL)
 
-# 실행 파일 resource에 넣을 luil 라이선스와 제3자 고지를 만든다.
+# 앱에 실을 luil 라이선스와 제3자 고지를 글 파일 하나로 만든다.
 # 원문은 luil과 각 의존성의 소스 트리나 패키지에서 직접 읽는다.
+# 싣는 자리는 플랫폼마다 다르다 — Windows는 실행 파일 resource(luil_configure_resource_script),
+# Android는 APK assets, macOS·iOS는 번들 자원이다 (docs/concepts/consumer-contract.md).
 #
 # Skia 쪽 원문을 읽는 자리는 두 갈래다.
 #   1. 패키지  : `NOTICE.md` 한 장이 Skia와 그 external, rust crate까지 전부
@@ -152,6 +154,8 @@ function(luil_generate_third_party_notices output_file)
         set(unicode_license_file "${installed_resources}/LICENSE.unicode")
         set(md4c_license_file "${installed_resources}/LICENSE.md4c")
     endif()
+    # 설치 규칙은 Windows에만 있어, Android만 쓰는 이 원문은 설치본에 싣지 않는다.
+    set(apache_license_file "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../third_party/apache-2.0-LICENSE.txt")
     if(NOT DEFINED LUIL_SKIA_ROOT)
         message(FATAL_ERROR "LUIL_SKIA_ROOT is required to generate notices.")
     endif()
@@ -186,6 +190,11 @@ function(luil_generate_third_party_notices output_file)
             #    Microsoft에서 직접 받는다 (docs/concepts/consumer-contract.md).
             "Microsoft Edge WebView2 SDK|${LUIL_WEBVIEW2_ROOT}/LICENSE.txt")
     endif()
+    if(CMAKE_SYSTEM_NAME STREQUAL "Android")
+        # 앱 host가 GameActivity의 네이티브 절반을 링크하고, APK에는 그 Java 절반과 AppCompat이 실린다.
+        list(APPEND luil_notice_entries
+            "AndroidX GameActivity and AppCompat, Copyright The Android Open Source Project|${apache_license_file}")
+    endif()
     list(APPEND luil_notice_entries
         "Visual Studio Code Icons (Codicons)|${LUIL_ASSET_DIRECTORY}/LICENSE"
         "Visual Studio Code Icons (Codicons) - Code|${LUIL_ASSET_DIRECTORY}/LICENSE-CODE")
@@ -214,11 +223,16 @@ function(luil_generate_third_party_notices output_file)
         list(APPEND notice_entries ${luil_notice_entries})
     else()
         set(notice_entries
-            "Skia|${LUIL_SKIA_ROOT}/LICENSE"
-            "SPIRV-Cross|${LUIL_SKIA_ROOT}/third_party/externals/spirv-cross/LICENSE"
-            "SPIRV-Headers|${LUIL_SKIA_ROOT}/third_party/externals/spirv-headers/LICENSE"
-            "D3D12 Memory Allocator|${LUIL_SKIA_ROOT}/third_party/externals/d3d12allocator/LICENSE.txt"
-            "D3D12 Memory Allocator - Notices|${LUIL_SKIA_ROOT}/third_party/externals/d3d12allocator/NOTICES.txt"
+            "Skia|${LUIL_SKIA_ROOT}/LICENSE")
+        # Direct3D 렌더러의 것은 Windows 빌드에만 들어간다.
+        if(NOT CMAKE_SYSTEM_NAME MATCHES "^(Android|Darwin|iOS)$")
+            list(APPEND notice_entries
+                "SPIRV-Cross|${LUIL_SKIA_ROOT}/third_party/externals/spirv-cross/LICENSE"
+                "SPIRV-Headers|${LUIL_SKIA_ROOT}/third_party/externals/spirv-headers/LICENSE"
+                "D3D12 Memory Allocator|${LUIL_SKIA_ROOT}/third_party/externals/d3d12allocator/LICENSE.txt"
+                "D3D12 Memory Allocator - Notices|${LUIL_SKIA_ROOT}/third_party/externals/d3d12allocator/NOTICES.txt")
+        endif()
+        list(APPEND notice_entries
             # 이미지 코덱이다. Skia에 정적으로 들어가므로 실행 파일에 함께 실린다.
             #  - libjpeg-turbo의 LICENSE.md는 IJG 라이선스를 **참조만** 한다.
             #    원문은 README.ijg에 있고 IJG 라이선스가 그 동봉을 요구한다.
@@ -230,10 +244,12 @@ function(luil_generate_third_party_notices output_file)
 
         # 이 갈래는 rust crate 고지를 채우지 못한다 — bazel이 자기 캐시에 받아 두어
         # 트리에 자리가 없다. png를 rust 코덱으로 정했으므로 늘 모자란다.
+        # Windows 밖의 Skia에만 들어가는 것(FreeType·Expat 등)도 이 목록에 없다.
         message(WARNING
             "The generated notices are incomplete: this is a Skia source tree, "
             "and the rust png crate notices are not in it - Bazel keeps them in "
-            "its own cache.\n"
+            "its own cache. Outside Windows the FreeType, Expat and other "
+            "platform component notices are missing too.\n"
             "Package the Skia build to fill them in - that is what skia-prep's "
             "pack_skia.ps1 does, and the package it makes carries NOTICE.md.")
     endif()
