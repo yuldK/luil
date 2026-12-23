@@ -383,6 +383,11 @@ namespace luil::macos {
         return event;
     }
 
+    bool text_key(const key_input& input) noexcept
+    {
+        return control_key(input.key_code) == key_code::none;
+    }
+
     bool backspace_key(const std::uint16_t key_code) noexcept
     {
         return key_code == vk_delete;

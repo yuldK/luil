@@ -33,6 +33,10 @@ namespace luil::macos {
     //  - 글자 키는 Command·Control이 함께일 때, 또는 `key_capture`일 때만 키다. Option만 누른 글자 키는 글자(`option` 글자)다.
     [[nodiscard]] std::optional<key_pressed_event> key_event_for(const key_input& input, bool key_capture) noexcept;
 
+    // 글자를 내는 키인가 (Space 포함). 이름표에 없는 키(ISO·JIS 자판의 덧키)도 글자로 본다. Command·Control은 보지 않는다.
+    //  - 입력기를 거치지 않는 칸에서 글자 경로와 키 경로를 가른다. 입력기를 거치면 `insertText:`와 `doCommandBySelector:`가 가른다.
+    [[nodiscard]] bool text_key(const key_input& input) noexcept;
+
     // Backspace(⌫)와 그 글자다. Option+⌫는 낱말 지우기(U+007F, Windows의 Ctrl+Backspace)다.
     [[nodiscard]] bool backspace_key(std::uint16_t key_code) noexcept;
     [[nodiscard]] char32_t backspace_character(const key_input& input) noexcept;
