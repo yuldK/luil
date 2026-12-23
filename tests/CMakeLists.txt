@@ -981,6 +981,18 @@ add_test(NAME luil_strings
     COMMAND "${CMAKE_COMMAND}" "-DSOURCE_DIR=${PROJECT_SOURCE_DIR}"
         "-DBINARY_DIR=${PROJECT_BINARY_DIR}" -P "${CMAKE_CURRENT_SOURCE_DIR}/string_table_tests.cmake")
 
+# `add_subdirectory`로 들인 소비자가 부모 scope에서 만든 고지에 끈 기능의 것이 없는지 본다.
+add_test(NAME luil_subdirectory_notices
+    COMMAND "${CMAKE_COMMAND}" "-DBINARY_DIR=${PROJECT_BINARY_DIR}"
+        "-DSOURCE_DIR=${PROJECT_SOURCE_DIR}" "-DCONFIG=$<CONFIG>"
+        "-DGENERATOR=${CMAKE_GENERATOR}" "-DPLATFORM=${CMAKE_GENERATOR_PLATFORM}"
+        "-DSKIA_ROOT=${LUIL_SKIA_ROOT}"
+        "-DSKIA_BUILD_DEBUG=${LUIL_SKIA_BUILD_DEBUG}"
+        "-DSKIA_BUILD_RELEASE=${LUIL_SKIA_BUILD_RELEASE}"
+        "-DWEBVIEW2_ROOT=${LUIL_WEBVIEW2_ROOT}"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/subdirectory_notices_tests.cmake")
+set_tests_properties(luil_subdirectory_notices PROPERTIES TIMEOUT 120 LABELS "package")
+
 if(LUIL_INSTALL)
     add_test(NAME luil_installed_consumer
         COMMAND "${CMAKE_COMMAND}" "-DBINARY_DIR=${PROJECT_BINARY_DIR}"
