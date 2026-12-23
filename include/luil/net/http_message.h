@@ -101,6 +101,8 @@ namespace luil::net {
         //    헤더 주입은 밖에서 온 값이 그대로 실리는 앱이 부르는 사고다.
         //  - `Host`·`Content-Length`는 넣지 못한다 (대소문자를 가리지 않는다). 전송이 URL과 몸에서
         //    채우는 것이라, 적으면 요청 전체가 거절된다 (`invalid_header`).
+        //  - `Transfer-Encoding`도 넣지 못한다. 몸은 `body`의 바이트 그대로 나가므로, 이 줄이 실리면
+        //    서버가 요청의 끝을 잃는다.
         std::vector<http_header> headers {};
         // 보낼 몸이다. 비어 있으면 몸 없는 요청이다.
         //  - Android·macOS는 GET·HEAD에 몸을 실을 수 없어 그 요청을 선을 건드리기 전에 거절한다

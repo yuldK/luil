@@ -81,6 +81,12 @@ namespace luil::net {
                 failure = make_http_error(http_error_kind::invalid_header, u8"The Host and Content-Length request headers are set by the transport.");
                 return false;
             }
+            // 몸은 받은 바이트 그대로 나간다. 이 줄은 덩어리로 감쌌다고 말해 길이 줄까지 밀어내므로 서버가 몸의 끝을 잃는다.
+            if (same_header_name(header.name, u8"transfer-encoding"))
+            {
+                failure = make_http_error(http_error_kind::invalid_header, u8"The Transfer-Encoding request header is not supported.");
+                return false;
+            }
             headers.push_back(header);
         }
 
