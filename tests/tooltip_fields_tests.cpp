@@ -119,14 +119,19 @@ TEST_CASE("Markdown links can take a tooltip built from their destination", "[ui
     REQUIRE(links[0]->tooltip() == u8"https://example.test/docs (Ctrl+click)");
     REQUIRE(luil::access_info_of(*links[0]).help == u8"https://example.test/docs (Ctrl+click)");
     REQUIRE(luil::access_info_of(*links[0]).name == u8"docs");
-    // 빈 글을 돌려준 링크는 툴팁이 없다.
+    REQUIRE(luil::access_info_of(*links[0]).value == u8"https://example.test/docs");
+    // 빈 글을 돌려준 링크는 주소를 감춘다. 툴팁도 값도 없다.
     REQUIRE(links[1]->has_tooltip() == false);
+    REQUIRE(luil::access_info_of(*links[1]).value.empty());
 
-    // 짓는 함수가 없으면 어느 링크도 툴팁이 없다.
-    luil::markdown_element bare { luil::ui_element_id { luil::ui_element_kind::root, u8"bare" }, { .text = u8"[docs](https://example.test/docs)" } };
+    // 짓는 함수가 없으면 주소 그대로가 툴팁이자 값이다. 보이는 글이 다른 곳을 말해도 갈 곳이 보인다.
+    luil::markdown_element bare { luil::ui_element_id { luil::ui_element_kind::root, u8"bare" }, { .text = u8"[https://bank.example](https://other.example/login)" } };
     bare.arrange({ .slot = { 0.0f, 0.0f, 400.0f, 72.0f }, .measurer = &half_width });
     links.clear();
     collect_links(bare, links);
     REQUIRE(links.size() == 1);
-    REQUIRE(links[0]->has_tooltip() == false);
+    REQUIRE(links[0]->tooltip() == u8"https://other.example/login");
+    REQUIRE(luil::access_info_of(*links[0]).name == u8"https://bank.example");
+    REQUIRE(luil::access_info_of(*links[0]).value == u8"https://other.example/login");
+    REQUIRE(luil::access_info_of(*links[0]).help == u8"https://other.example/login");
 }
