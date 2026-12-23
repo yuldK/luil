@@ -5716,6 +5716,12 @@ static luil::pointer_button luil_other_mouse_button(NSEvent* event) noexcept
         self.owner->on_appearance_changed();
 }
 
+// 윈도우 메뉴와 앱 메뉴의 고지 항목의 target이다. 앱 modal 패널이 떠 있어도 명령을 받는다 (`NSMenuItem.target`의 약속).
+- (BOOL)worksWhenModal
+{
+    return YES;
+}
+
 - (void)luilShowNotices:(id)sender
 {
     static_cast<void>(sender);
