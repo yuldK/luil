@@ -41,6 +41,8 @@ Application-window 구현이 process 또는 window-set concern을 소유하므�
 
 반환값은 optional `LRESULT`다. 값이 있으면 공통 계층이 처리했으며 `nullopt`이면 concrete surface가 main-window, caption, popup, sizing 또는 lifecycle 동작을 계속 처리한다.
 
+모든 surface의 window procedure는 `guard_window_procedure`를 지난다. Application의 factory·element·policy나 할당이 던진 예외는 여기서 진단으로 보고하고 기본 처리로 물러선다. 예외가 User32 callback 경계를 넘으면 동작이 정해지지 않으며, 같은 element가 main window에 있든 popup에 있든 결과가 같아야 하기 때문이다. `BeginPaint`와 `EndPaint`의 짝은 예외가 나도 맞는다. Close factory와 popup dismiss factory는 부르는 자리에서 따로 거둔다. 경계까지 새면 `WM_CLOSE`의 기본 처리가 window를 없애거나 나머지 popup이 닫히지 않는다.
+
 Custom caption을 가진 main·secondary surface는 `caption_surface::handle_caption_message`에서 `WM_NCACTIVATE`를 함께 처리한다. 최소화되지 않은 창은 `DefWindowProcW(hwnd, WM_NCACTIVATE, wParam, -1)`에 맡겨 활성 상태 전환을 유지하면서 기본 비클라이언트 재그리기만 억제한다. 반환값도 그대로 전달한다. 비활성 요청에 무조건 0을 반환하면 전환을 거부하므로 사용하지 않는다. 최소화된 창은 원래 `lParam`으로 기본 처리한다 ([Microsoft 문서](https://learn.microsoft.com/en-us/windows/win32/winmsg/wm-ncactivate)).
 
 `WM_NCPAINT`, `WM_NCMOUSELEAVE`, `WM_SETTEXT`, `WM_SETICON`은 이 억제 대상에 넣지 않는다. DWM 프레임과 제목·아이콘 갱신, hover 정리와 시스템 메뉴의 기존 경로를 유지한다.

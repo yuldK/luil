@@ -250,6 +250,82 @@ namespace {
         root->arrange({ { 0.0f, 0.0f, 200.0f, 120.0f }, 1.0f });
         return std::make_shared<const luil::ui_tree>(std::move(root));
     }
+
+    // 그리다 던지는 앱 element다.
+    class throwing_panel final : public luil::ui_element
+    {
+    public:
+        using ui_element::ui_element;
+
+        void arrange(const luil::arrange_context& context) override
+        {
+            set_bounds(context.slot);
+        }
+
+        void draw(luil::draw_context&, const luil::interaction_snapshot&) const override
+        {
+            throw std::runtime_error { "draw" };
+        }
+    };
+
+    [[nodiscard]] std::shared_ptr<const luil::ui_tree> throwing_tree()
+    {
+        auto root { std::make_unique<throwing_panel>(luil::ui_element_id { luil::ui_element_kind::root, {} }) };
+        root->arrange({ { 0.0f, 0.0f, 200.0f, 100.0f }, 1.0f });
+        return std::make_shared<const luil::ui_tree>(std::move(root));
+    }
+}
+
+TEST_CASE("An element that throws while drawing does not cross the window procedure", "[win32][window][exception-barrier]")
+{
+    // 예외가 새면 `SendMessageW`가 돌아오지 않고 던지거나 프로세스가 끝난다. 돌아온 것과 보고 한 번이 검증이다.
+    fake_surface_context context {};
+    std::u8string error {};
+    SECTION("secondary window")
+    {
+        luil::win32::secondary_surface surface { context, u8"tool" };
+        const test_window window { surface, true };
+        REQUIRE(window.handle() != nullptr);
+        REQUIRE(surface.create_renderer(luil::renderer_mode::cpu, {}, 200, 100, error));
+        REQUIRE(surface.set_tree(throwing_tree()));
+        REQUIRE(SendMessageW(window.handle(), WM_PAINT, 0, 0) == 0);
+        REQUIRE(IsWindow(window.handle()) != FALSE);
+    }
+    SECTION("popup")
+    {
+        luil::win32::popup_surface surface { context, u8"menu", {} };
+        const popup_test_window window { surface };
+        REQUIRE(window.handle() != nullptr);
+        REQUIRE(surface.create_renderer(luil::renderer_mode::cpu, {}, 200, 100, error));
+        REQUIRE(surface.set_tree(throwing_tree()));
+        REQUIRE(SendMessageW(window.handle(), WM_PAINT, 0, 0) == 0);
+        REQUIRE(IsWindow(window.handle()) != FALSE);
+    }
+    REQUIRE(context.reports == 1);
+}
+
+TEST_CASE("A close factory that throws keeps the secondary window and can be asked again", "[win32][window][exception-barrier]")
+{
+    fake_surface_context context {};
+    luil::win32::secondary_surface surface { context, u8"tool" };
+    const test_window window { surface, true };
+    REQUIRE(window.handle() != nullptr);
+    int asked { 0 };
+    luil::win32::ui_window source {};
+    source.id = u8"tool";
+    source.close = [&asked]() -> luil::input_action {
+        ++asked;
+        throw std::runtime_error { "close" };
+    };
+    static_cast<void>(surface.adopt(source));
+
+    // 기본 처리로 새면 `WM_CLOSE`가 창을 없앤다.
+    SendMessageW(window.handle(), WM_CLOSE, 0, 0);
+    REQUIRE(IsWindow(window.handle()) != FALSE);
+    REQUIRE(context.reports == 1);
+    SendMessageW(window.handle(), WM_CLOSE, 0, 0);
+    REQUIRE(asked == 2);
+    REQUIRE(context.reports == 2);
 }
 
 TEST_CASE("Only leaving a secondary window and its popup dismisses menus", "[win32][secondary-activation]")

@@ -42,7 +42,7 @@ namespace luil::win32 {
             SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(self));
         }
         if (self != nullptr)
-            return self->procedure(message, word_parameter, long_parameter);
+            return guard_window_procedure(self->context_, window, message, word_parameter, long_parameter, [&] { return self->procedure(message, word_parameter, long_parameter); });
         return DefWindowProcW(window, message, word_parameter, long_parameter);
     }
 

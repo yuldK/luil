@@ -89,6 +89,28 @@ namespace luil::win32 {
             return options;
         }
 
+        // `BeginPaint`와 `EndPaint`의 짝이다. 앱의 element가 그리다 던져도 짝이 맞는다 — 건너뛰면 창의 그리기 DC가 새고
+        // 감춘 시스템 캐럿이 돌아오지 않는다.
+        class paint_scope
+        {
+        public:
+            explicit paint_scope(const HWND window) noexcept
+                : window_ { window }
+            {
+                BeginPaint(window_, &paint_);
+            }
+            paint_scope(const paint_scope&) = delete;
+            paint_scope& operator=(const paint_scope&) = delete;
+            ~paint_scope()
+            {
+                EndPaint(window_, &paint_);
+            }
+
+        private:
+            HWND window_ { nullptr };
+            PAINTSTRUCT paint_ {};
+        };
+
         // `SkFILEWStream`은 좁은 경로만 받아 한글 경로에서 끊긴다.
         // 그래서 인코딩은 메모리에 하고 파일은 Win32로 연다.
         [[nodiscard]] bool write_binary_file(const std::u8string& path, const SkData& data, std::u8string& error)
@@ -902,11 +924,12 @@ namespace luil::win32 {
         case WM_ERASEBKGND:
             return LRESULT { 1 };
         case WM_PAINT: {
-            PAINTSTRUCT paint {};
-            BeginPaint(window_, &paint);
             std::u8string error {};
-            const bool rendered { render(error) };
-            EndPaint(window_, &paint);
+            bool rendered { false };
+            {
+                const paint_scope paint { window_ };
+                rendered = render(error);
+            }
             if (rendered == false)
                 on_render_failed(error);
             return LRESULT { 0 };
