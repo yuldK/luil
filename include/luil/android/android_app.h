@@ -15,7 +15,7 @@ namespace luil::android {
     {
         // 렌더러다. `automatic`은 Vulkan을 먼저 쓰고, 만들거나 그리다 실패하면 CPU로
         // 물러선다. 한 번 물러서면 그 Activity가 끝날 때까지 Vulkan을 다시 쓰지 않는다
-        // (창이 다시 생겨도 CPU다). `gpu`는 Vulkan을 세우지 못하면 Activity를 끝낸다.
+        // (창이 다시 생겨도 CPU다). `gpu`는 Vulkan을 세우지 못하면 앱에 알리고 Activity를 끝낸다.
         renderer_mode renderer { renderer_mode::automatic };
         // Vulkan 렌더러를 **만들 때** 실패시킨다 (smoke test). Windows `window_config`의
         // `simulate_direct3d_failure`와 같은 자리다.
@@ -85,6 +85,9 @@ namespace luil::android {
     //    않는다. 볼륨 키는 앱이 받겠다고 했고 보이는 동안만 앱에 간다.
     //  - 햅틱(`haptic_request`, `app_host::perform_haptic`)은 메인 thread에서 `performHapticFeedback`으로 낸다.
     //    사용자의 터치 피드백 설정을 따른다.
+    //  - 실행 중 실패는 `app_delegate::on_runtime_failure`로 알린다. worker가 멈췄거나 그리지 못하면 훅이 돌아온 뒤
+    //    Activity를 끝낸다. 앱이 받지 않아도 사용자에게 상자를 띄우지 않고 logcat에만 남긴다.
+    //  - 화면 남기기와 녹화(`capture_request`, `record_request`)는 지원하지 않는다. 요청마다 `capture_failed`로 답한다.
     // 반환값은 0이면 정상 종료, 아니면 시작에 실패한 것이다.
     int run_application(android_app* app, const application_config& config, const application_environment& environment);
 }
