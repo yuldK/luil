@@ -90,6 +90,9 @@ namespace luil::ios {
 @interface LuilView : UIView <UITextInput>
 @property(nonatomic, assign) luil::ios::application* owner;
 @property(nonatomic, assign) BOOL luilKeyboardEnabled;
+// 사용자가 키보드를 내렸다. 칸의 초점과 글 입력은 그대로 두고 입력 view만 비운다 (`luilKeyboardEnabled`는 그대로라 하드웨어 키의
+// 글자가 계속 글 입력 체계로 간다).
+@property(nonatomic, assign) BOOL luilKeyboardDismissed;
 @property(nonatomic) UIKeyboardType keyboardType;
 @property(nonatomic) UIReturnKeyType returnKeyType;
 @property(nonatomic) UITextAutocorrectionType autocorrectionType;
@@ -785,11 +788,17 @@ namespace luil::ios {
             pump();
         }
 
-        // 사용자가 키보드를 내렸다 (iPad의 키보드 내리기 단추). 같은 칸을 다시 누르면 다시 띄운다.
+        // 키보드가 숨었다. 같은 칸을 다시 누르면 다시 띄운다.
+        //  - 첫 응답자를 놓고 숨었으면 사용자가 내린 것이다 (iPad의 키보드 내리기 단추). 첫 응답자를 되찾아도(아무 곳이나 누름, 앱이
+        //    다시 앞으로 옴) 뜨지 않게 입력 view를 비운다. 다시 띄우는 `show_keyboard`가 푼다.
+        //  - 첫 응답자를 지닌 채 숨은 것(하드웨어 키보드를 붙임, 떠 있는 키보드로 바꿈)은 입력 view를 그대로 둔다. 비우면 떠 있는
+        //    키보드까지 사라진다.
         void on_keyboard_hidden()
         {
             if (ime_ != nullptr)
                 ime_->set_keyboard_visible(false);
+            if (view_ != nil && view_.isFirstResponder == NO && view_.luilKeyboardEnabled)
+                view_.luilKeyboardDismissed = YES;
             reveal_pending_ = false;
             follow_ime_focus_ = false;
         }
@@ -1542,7 +1551,10 @@ namespace luil::ios {
             process_focus_request();
             // IME 연결은 표면이 있는 동안만 칸에 붙인다.
             if (ime_ != nullptr && view_ != nil)
+            {
                 ime_->synchronize();
+                drop_idle_keyboard();
+            }
             // 전체 선택이 앱에 닿아 선택이 섰으면 편집 메뉴를 다시 띄운다. 초점이 떠났으면 그만둔다.
             if (reopen_edit_menu_)
             {
@@ -1775,8 +1787,9 @@ namespace luil::ios {
                     // 조합 중의 누름은 조합을 먼저 확정한다. 확정 글이 먼저 들어가야 누름이 낸 caret 이동이 그 위에 선다.
                     if (std::holds_alternative<pointer_pressed_event>(value) && ime_ != nullptr && ime_->composing())
                         ime_->commit_composition();
-                    // 키보드를 내린 뒤 초점을 가진 텍스트 칸을 다시 누르면 키보드를 다시 띄운다.
-                    if (const auto* const released { std::get_if<pointer_released_event>(&value) }; released != nullptr && released->device != pointer_device::mouse)
+                    // 키보드를 내린 뒤 초점을 가진 텍스트 칸을 다시 누르면 키보드를 다시 띄운다. 마우스·트랙패드의 누름도 같다 —
+                    // 내린 키보드는 첫 응답자를 되찾는 것만으로 서지 않는다 (`on_keyboard_hidden`).
+                    if (const auto* const released { std::get_if<pointer_released_event>(&value) }; released != nullptr)
                         request_keyboard_at(released->surface, released->x, released->y);
                     host_->post_raw_input(std::move(value));
                 }
@@ -1932,11 +1945,22 @@ namespace luil::ios {
                 return;
             view_.secureTextEntry = secret;
             view_.luilKeyboardEnabled = show;
+            view_.luilKeyboardDismissed = NO;
             configure_keyboard();
             if (view_.isFirstResponder == NO)
                 [view_ becomeFirstResponder];
             [view_ reloadInputViews];
             represent_edit_menu();
+        }
+
+        // 키보드가 숨은 것으로 적힌 동안(`set_keyboard_visible(false)`)에는 초점이 떠나도 `ime_session`이 내리라고 하지 않는다. 글을
+        // 받을 칸이 없으면 여기서 입력 view를 비운다 — 두면 하드웨어 키보드를 뗄 때 받을 칸이 없는 키보드가 선다.
+        void drop_idle_keyboard()
+        {
+            if (view_.luilKeyboardEnabled == NO || (ime_->target().has_value() && committed_document().read_only == false))
+                return;
+            view_.luilKeyboardEnabled = NO;
+            [view_ reloadInputViews];
         }
 
         // 키보드를 다시 세우면(`reloadInputViews`) 시스템이 떠 있던 편집 메뉴를 닫는다. 길게 눌러 칸에 초점이 서는 순간 키보드와 메뉴가
@@ -2993,10 +3017,11 @@ namespace luil::ios {
     [self luilEdit:u8"copy-link"];
 }
 
-// 텍스트 칸에 초점이 없으면 빈 입력 view다. 첫 응답자로 남아 하드웨어 키를 받되 소프트 키보드는 뜨지 않는다.
+// 텍스트 칸에 초점이 없거나 사용자가 키보드를 내렸으면 빈 입력 view다. 첫 응답자로 남아 하드웨어 키를 받되 소프트 키보드는 뜨지
+// 않는다.
 - (UIView*)inputView
 {
-    return self.luilKeyboardEnabled ? nil : _emptyInput;
+    return self.luilKeyboardEnabled && self.luilKeyboardDismissed == NO ? nil : _emptyInput;
 }
 
 - (void)layoutSubviews
