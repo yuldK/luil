@@ -625,7 +625,7 @@ namespace luil::android {
                         dirty_ = true;
                     // 물은 뒤 1초가 지나도록 초점을 잃지 않았으면 시스템이 대화상자 없이 답한 것이다 (이미 거절해
                     // "다시 묻지 않음"인 권한 등).
-                    if (const auto recheck { permission_recheck() }; recheck.has_value() && std::chrono::steady_clock::now() >= *recheck)
+                    if (const auto recheck { permissions_->asks.answer_deadline() }; recheck.has_value() && std::chrono::steady_clock::now() >= *recheck)
                         refresh_permissions(true);
                     if (dirty_ && renderer_ != nullptr)
                         render();
@@ -756,14 +756,13 @@ namespace luil::android {
                 target_sdk_ = jni_ != nullptr ? read_target_sdk(*jni_, app_->activity->javaGameActivity) : 0;
                 refresh_permissions(false);
                 host_config.permission = [permissions = permissions_](const app_permission permission) { return permissions->state(permission).load(); };
-                host_config.request_permission = [permissions = permissions_, api_level = android_get_device_api_level(), target_sdk = target_sdk_, signal](const app_permission permission) {
-                    const char* const name { android_permission_name(permission, api_level, target_sdk) };
-                    if (name == nullptr || permissions->state(permission).load() == permission_state::granted)
+                host_config.request_permission = [permissions = permissions_, target_sdk = target_sdk_, signal](const app_permission permission) {
+                    // 필요 없거나 이미 받은 것은 줄에 세우지 않는다. 거짓을 받은 앱은 답을 기다리지 않는다.
+                    if (permissions->name_to_ask(permission, target_sdk) == nullptr)
                         return false;
-                    if (post_to_main_thread([name](JNIEnv& env, const jobject activity) { request_permission(env, activity, name); }) == false)
+                    const auto ask { [&permissions, target_sdk](const app_permission next) { return permissions->ask(next, target_sdk); } };
+                    if (permissions->asks.request(permission, std::chrono::steady_clock::now(), ask) == false)
                         return false;
-                    permissions->pending.store(permission);
-                    permissions->asked_at.store(std::chrono::steady_clock::now().time_since_epoch().count());
                     // 이 thread의 대기 시간을 다시 계산하게 깨운다 (`poll_timeout`의 다시 보기).
                     static_cast<void>(signal());
                     return true;
@@ -932,7 +931,7 @@ namespace luil::android {
                 case APP_CMD_GAINED_FOCUS:
                     // 알림 창·다른 앱에 다녀오면 시스템이 숨긴 막대를 다시 보일 수 있다.
                     restore_system_bars();
-                    focused_ = true;
+                    permissions_->asks.set_focused(true, std::chrono::steady_clock::now());
                     // 분할 화면처럼 재개 상태인 채 초점만 오가면 `APP_CMD_RESUME`이 오지 않는다.
                     refresh_reduce_motion();
                     post_appearance();
@@ -950,7 +949,7 @@ namespace luil::android {
                     break;
                 case APP_CMD_LOST_FOCUS:
                     // 다른 창(알림 창, 다른 앱, 권한 대화상자)으로 초점이 갔다.
-                    focused_ = false;
+                    permissions_->asks.set_focused(false, std::chrono::steady_clock::now());
                     static_cast<void>(dismiss_popups(popup_dismiss_reason::activation_changed));
                     break;
                 default:
@@ -1218,16 +1217,7 @@ namespace luil::android {
                 GameActivity_finish(app_->activity);
             }
 
-            // 물은 권한을 다시 볼 시각이다. 묻는 중이 아니거나 대화상자가 떠 초점을 잃었으면 없다.
-            [[nodiscard]] std::optional<std::chrono::steady_clock::time_point> permission_recheck() const
-            {
-                if (permissions_->pending.load().has_value() == false || focused_ == false)
-                    return std::nullopt;
-                const std::chrono::steady_clock::time_point asked { std::chrono::steady_clock::duration { permissions_->asked_at.load() } };
-                return asked + std::chrono::seconds { 1 };
-            }
-
-            // 권한의 상태를 다시 읽는다. `deliver`이고 묻는 중이었으면 그 답을 앱에 알리고 묻기를 끝낸다.
+            // 권한의 상태를 다시 읽는다. `deliver`이고 묻는 것의 답이 났으면 앱에 알리고 줄의 다음 것을 묻는다.
             void refresh_permissions(const bool deliver)
             {
                 const int api_level { android_get_device_api_level() };
@@ -1238,13 +1228,26 @@ namespace luil::android {
                     if (name != nullptr)
                         state = jni_ != nullptr && has_permission(*jni_, app_->activity->javaGameActivity, name) ? permission_state::granted : permission_state::denied;
                     permissions_->state(permission).store(state);
-                    if (deliver == false || permissions_->pending.load() != permission)
-                        continue;
-                    permissions_->pending.store(std::nullopt);
-                    if (environment_.delegate != nullptr && host_ != nullptr)
-                        if (app_message message { environment_.delegate->make_permission_message(permission, state) }; message.empty() == false)
-                            host_->post_app_message(std::move(message));
                 }
+                if (deliver == false)
+                    return;
+                const std::chrono::steady_clock::time_point now { std::chrono::steady_clock::now() };
+                const std::optional<app_permission> answered { permissions_->asks.answered(now) };
+                if (answered.has_value() == false)
+                    return;
+                post_permission_answer(*answered);
+                const auto ask { [this](const app_permission next) { return permissions_->ask(next, target_sdk_); } };
+                for (const app_permission skipped : permissions_->asks.advance(now, ask))
+                    post_permission_answer(skipped);
+            }
+
+            void post_permission_answer(const app_permission permission)
+            {
+                if (environment_.delegate == nullptr || host_ == nullptr)
+                    return;
+                const permission_state state { permissions_->state(permission).load() };
+                if (app_message message { environment_.delegate->make_permission_message(permission, state) }; message.empty() == false)
+                    host_->post_app_message(std::move(message));
             }
 
             // 이 Activity를 세운 intent에 알림 id가 실렸으면 `launched` 눌림으로 대기열에 넣는다 (os-notification-design.md 결정 5).
@@ -1318,7 +1321,7 @@ namespace luil::android {
             [[nodiscard]] int poll_timeout() const
             {
                 // 물은 권한을 다시 볼 때까지만 잔다.
-                if (const auto recheck { permission_recheck() }; recheck.has_value())
+                if (const auto recheck { permissions_->asks.answer_deadline() }; recheck.has_value())
                 {
                     const auto remaining { std::chrono::duration_cast<std::chrono::milliseconds>(*recheck - std::chrono::steady_clock::now()) };
                     const int limit { static_cast<int>(std::clamp<std::chrono::milliseconds::rep>(remaining.count(), 0, 1000)) };
@@ -2226,16 +2229,12 @@ namespace luil::android {
             bool finishing_ { false };
             // Activity가 보이는 중이다 (`APP_CMD_START`부터 `APP_CMD_STOP`까지).
             bool visible_ { false };
-            // 창이 초점을 가졌다. 권한 대화상자가 뜨면 잃는다.
-            bool focused_ { false };
-            // 권한의 상태와 묻는 중인 권한이다. 앱 host의 조회·묻기(아무 thread)와 이 thread(갱신)가 함께 든다.
+            // 권한의 상태와 묻기 줄이다. 앱 host의 조회·묻기(아무 thread)와 이 thread(갱신)가 함께 든다.
             struct permission_book
             {
                 std::atomic<permission_state> local_network { permission_state::not_required };
                 std::atomic<permission_state> notifications { permission_state::not_required };
-                std::atomic<std::optional<app_permission>> pending {};
-                // 물은 시각이다 (`steady_clock`의 눈금).
-                std::atomic<std::chrono::steady_clock::rep> asked_at { 0 };
+                permission_queue asks {};
 
                 [[nodiscard]] std::atomic<permission_state>& state(const app_permission permission) noexcept
                 {
@@ -2247,6 +2246,21 @@ namespace luil::android {
                         return notifications;
                     }
                     return local_network;
+                }
+
+                // 물어야 하는 권한의 Android 이름이다. 필요 없거나 이미 받았으면 nullptr다.
+                [[nodiscard]] const char* name_to_ask(const app_permission permission, const int target_sdk) noexcept
+                {
+                    if (state(permission).load() == permission_state::granted)
+                        return nullptr;
+                    return android_permission_name(permission, android_get_device_api_level(), target_sdk);
+                }
+
+                // 메인 thread에 묻기를 넘긴다. 묻지 않아도 되거나 넘기지 못하면 거짓이다.
+                [[nodiscard]] bool ask(const app_permission permission, const int target_sdk)
+                {
+                    const char* const name { name_to_ask(permission, target_sdk) };
+                    return name != nullptr && post_to_main_thread([name](JNIEnv& env, const jobject activity) { request_permission(env, activity, name); });
                 }
             };
             std::shared_ptr<permission_book> permissions_ { std::make_shared<permission_book>() };
