@@ -4174,8 +4174,8 @@ namespace luil::macos {
 
         // 입력기가 바꾸라고 한 구간이다 (`replacementRange`, 입력기가 보는 글의 자리).
         //  - 구간이 없거나, 글을 넘거나, 어차피 바뀔 자리(선택)면 nullopt다. 그때는 보통의 넣기가 맡는다.
-        //  - 조합 중에는 보지 않고 늘 조합 글을 바꾼다. 그때의 구간을 글의 처음부터 세는지 조합 글의 처음부터 세는지가 입력기마다
-        //    갈릴 수 있어, 잘못 읽으면 엉뚱한 글을 지운다.
+        //  - 조합 중에는 보지 않고 늘 조합 글을 바꾼다. setMarkedText의 구간은 조합 글의 처음부터, insertText의 구간은 글의
+        //    처음부터 세어 뜻이 다르다. 조합 글의 일부만 바꾸라는 요청은 받지 않는다.
         [[nodiscard]] std::optional<text_span> replacement_span(const NSRange range) const
         {
             if (range.location == NSNotFound || composition_.has_value())
