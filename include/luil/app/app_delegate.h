@@ -10,7 +10,12 @@
 #include <string>
 
 namespace luil {
-    // 앱이 보이는 상태다. 플랫폼의 수명 주기를 앱이 알아야 하는 둘로 줄인 것이다.
+    // 앱이 보이는 상태다. 플랫폼의 수명 주기를 앱이 알아야 하는 둘로 줄인 것이다. 앞에 선 앱인가(활성)가 아니다.
+    //  - Android는 Activity의 `onStart`·`onStop`, iOS는 장면의 `sceneWillEnterForeground:`·`sceneDidEnterBackground:`다.
+    //  - macOS는 창이 보이는가다. 앱을 숨기거나 창이 모두 최소화·가림·내림이면 background이고, 하나라도 다시 보이면 foreground다.
+    //    다른 앱으로 넘어가도 창이 보이면 바뀌지 않는다. 활성·비활성이 필요한 앱은 `NSApplicationDidBecomeActiveNotification`·
+    //    `NSApplicationDidResignActiveNotification`을 직접 받는다.
+    //  - Windows는 알리지 않는다.
     enum class app_lifecycle
     {
         // 사용자에게 보인다 (Android `onStart`).
