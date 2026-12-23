@@ -36,6 +36,8 @@ namespace luil::net {
                 if (store(request_, WinHttpOpenRequest(connection_, L"GET", parsed->target.c_str(), nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, parsed->secure ? WINHTTP_FLAG_SECURE : 0)) == false)
                     return fail(error);
                 DWORD redirects { WINHTTP_OPTION_REDIRECT_POLICY_NEVER };
+                if (add_headers(request.headers, error) == false)
+                    return false;
                 if (restrict_winhttp_request(request_, request.use_integrated_authentication) == false
                     || WinHttpSetOption(request_, WINHTTP_OPTION_REDIRECT_POLICY, &redirects, sizeof(redirects)) == FALSE
                     || WinHttpSetOption(request_, WINHTTP_OPTION_UPGRADE_TO_WEB_SOCKET, nullptr, 0) == FALSE
@@ -49,6 +51,8 @@ namespace luil::net {
                     error = { .kind = http_error_kind::cannot_connect, .message = u8"WebSocket upgrade was rejected." };
                     return false;
                 }
+                if (read_subprotocol(error) == false)
+                    return false;
                 // 열린 뒤의 수신은 다음 메시지까지 기다려야 하므로 받기 시한을 없앤다. WebSocket 핸들은 이 옵션을
                 // 받지 않아(ERROR_WINHTTP_INCORRECT_HANDLE_TYPE) upgrade 전의 request 핸들에 걸고 그 값을 물려받게 한다.
                 DWORD idle_timeout { 0 };
@@ -57,6 +61,11 @@ namespace luil::net {
                 if (store(socket_, WinHttpWebSocketCompleteUpgrade(request_, 0)) == false)
                     return fail(error);
                 return true;
+            }
+
+            std::u8string subprotocol() const override
+            {
+                return subprotocol_;
             }
 
             bool receive(websocket_packet& packet, const std::size_t limit, http_error& error) override
@@ -114,6 +123,49 @@ namespace luil::net {
             }
 
         private:
+            bool add_headers(const std::vector<http_header>& headers, http_error& error)
+            {
+                std::u8string text {};
+                for (const http_header& header : headers)
+                {
+                    text += header.name;
+                    text += u8": ";
+                    text += header.value;
+                    text += u8"\r\n";
+                }
+                if (text.empty())
+                    return true;
+                const auto wide { win32::utf8_to_utf16(text) };
+                if (wide.value.has_value() == false)
+                    return fail(error, wide.error.has_value() ? wide.error->native_error : 0ul);
+                // `REPLACE`라 앱의 `User-Agent`는 세션의 것을 갈아 끼운다.
+                return WinHttpAddRequestHeaders(request_, wide.value->c_str(), static_cast<DWORD>(wide.value->size()), WINHTTP_ADDREQ_FLAG_ADD | WINHTTP_ADDREQ_FLAG_REPLACE) != FALSE
+                    || fail(error);
+            }
+
+            // 답에 `Sec-WebSocket-Protocol`이 없으면 빈 글로 둔다. 여러 줄이면 쉼표로 이어, 청한 것 하나와
+            // 같지 않게 한다.
+            bool read_subprotocol(http_error& error)
+            {
+                subprotocol_.clear();
+                for (DWORD index { 0 };;)
+                {
+                    std::array<wchar_t, 512> value {};
+                    DWORD size { static_cast<DWORD>(value.size() * sizeof(wchar_t)) };
+                    if (WinHttpQueryHeaders(request_, WINHTTP_QUERY_CUSTOM, L"Sec-WebSocket-Protocol", value.data(), &size, &index) == FALSE)
+                    {
+                        const auto code { GetLastError() };
+                        return code == ERROR_WINHTTP_HEADER_NOT_FOUND || fail(error, code);
+                    }
+                    const auto narrow { win32::utf16_to_utf8({ value.data(), size / sizeof(wchar_t) }) };
+                    if (narrow.value.has_value() == false)
+                        return fail(error, narrow.error.has_value() ? narrow.error->native_error : 0ul);
+                    if (subprotocol_.empty() == false)
+                        subprotocol_ += u8", ";
+                    subprotocol_ += *narrow.value;
+                }
+            }
+
             bool store(std::atomic<HINTERNET>& slot, const HINTERNET value)
             {
                 const std::scoped_lock lock { handles_mutex_ };
@@ -138,6 +190,7 @@ namespace luil::net {
             std::atomic<HINTERNET> socket_ { nullptr };
             std::mutex handles_mutex_ {};
             std::mutex send_mutex_ {};
+            std::u8string subprotocol_ {};
             bool stopped_ { false };
         };
     }

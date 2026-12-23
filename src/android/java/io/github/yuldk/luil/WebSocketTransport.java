@@ -31,7 +31,9 @@ public final class WebSocketTransport {
     private OutputStream output;
     private int limit;
 
-    public void open(String address, int timeout, int maximum) throws Exception {
+    // extra is a block of "Name: value\r\n" lines already checked by the native client.
+    // Returns the subprotocol the server selected, or an empty string.
+    public String open(String address, int timeout, int maximum, String extra) throws Exception {
         URI uri = new URI(address);
         boolean secure = "wss".equals(uri.getScheme());
         String host = uri.getHost();
@@ -81,9 +83,9 @@ public final class WebSocketTransport {
         if (uri.getRawQuery() != null) path += "?" + uri.getRawQuery();
         String request = "GET " + path + " HTTP/1.1\r\nHost: " + authority
                 + "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13"
-                + "\r\nSec-WebSocket-Key: " + key + "\r\n\r\n";
+                + "\r\nSec-WebSocket-Key: " + key + "\r\n" + extra + "\r\n";
         for (int i = 0; i < request.length(); ++i)
-            if (request.charAt(i) > 127) throw new IOException("WebSocket URL must be ASCII-escaped");
+            if (request.charAt(i) > 127) throw new IOException("WebSocket request must be ASCII");
         output.write(request.getBytes(StandardCharsets.US_ASCII));
         output.flush();
         ByteArrayOutputStream header = new ByteArrayOutputStream();
@@ -110,9 +112,12 @@ public final class WebSocketTransport {
                 .digest((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").getBytes(StandardCharsets.US_ASCII)));
         if (!expected.equals(headers.get("sec-websocket-accept"))
                 || !token(headers.get("upgrade"), "websocket") || !token(headers.get("connection"), "upgrade")
-                || headers.containsKey("sec-websocket-extensions") || headers.containsKey("sec-websocket-protocol"))
+                || headers.containsKey("sec-websocket-extensions"))
             throw new IOException("Invalid WebSocket upgrade response");
         socket.setSoTimeout(0);
+        // Repeated lines were joined with a comma, so they never match a requested token.
+        String protocol = headers.get("sec-websocket-protocol");
+        return protocol == null ? "" : protocol;
     }
 
     private static boolean token(String value, String wanted) {

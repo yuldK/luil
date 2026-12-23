@@ -226,8 +226,10 @@ if(NOT LUIL_PLATFORM STREQUAL "android")
             macos_webview_post_tests.cpp
             macos_window_rules_tests.cpp)
 endif()
-# WebSocket 닫기 경쟁을 전송 대역으로 고정 순서에서 재현한다.
+# WebSocket 닫기 경쟁을 전송 대역으로 고정 순서에서 재현하고, upgrade 헤더·subprotocol 규칙과 협상 결과의 판정을 본다.
 target_sources(luil_core_tests PRIVATE
+    "${LUIL_SOURCE_DIRECTORY}/net/http_message.cpp"
+    "${LUIL_SOURCE_DIRECTORY}/net/http_request_rules.cpp"
     "${LUIL_SOURCE_DIRECTORY}/net/websocket_client.cpp"
     websocket_client_tests.cpp)
 # SMB client의 순수 규칙, 연결 장부, DNS 메시지(서버 찾기), "지원 안 함" client, 끊긴 소켓의 SIGPIPE 막기다. libsmb2 없이 어느 플랫폼에서나 돈다.
@@ -1051,7 +1053,9 @@ add_executable(luil_tests
     "${PROJECT_SOURCE_DIR}/examples/demo/basics_page.cpp"
     basics_page_tests.cpp
     # 선택 노드 여섯(dock·pager·time_picker·합자 caret·WebSocket·MFPlay)이다. 실제 글꼴·WinHTTP·Media Foundation을 쓰므로 여기다.
-    selected_nodes_tests.cpp)
+    selected_nodes_tests.cpp
+    # WinHTTP WebSocket 전송의 upgrade를 test 안의 되돌이 서버로 본다 (loopback_socket_win32.cpp).
+    websocket_upgrade_tests.cpp)
 # 변조를 시키는지 본다 (페이지가 <windows.h>를 불러 Windows 전용 test에서 읽는다).
 target_sources(luil_tests PRIVATE
     "${PROJECT_SOURCE_DIR}/examples/demo/network_page.cpp"

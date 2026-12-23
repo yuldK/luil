@@ -65,7 +65,7 @@ namespace luil::net {
                     const auto constructor { env->GetMethodID(class_, "<init>", "()V") };
                     if (android::jni_failed(*env) || constructor == nullptr)
                         return fail(error);
-                    open_ = env->GetMethodID(class_, "open", "(Ljava/lang/String;II)V");
+                    open_ = env->GetMethodID(class_, "open", "(Ljava/lang/String;IILjava/lang/String;)Ljava/lang/String;");
                     if (android::jni_failed(*env) || open_ == nullptr)
                         return fail(error);
                     receive_ = env->GetMethodID(class_, "receive", "()[B");
@@ -94,10 +94,27 @@ namespace luil::net {
                 const auto url { env->NewStringUTF(reinterpret_cast<const char*>(request.url.c_str())) };
                 if (android::jni_failed(*env) || url == nullptr)
                     return fail(error);
-                env->CallVoidMethod(object_, open_, url, static_cast<jint>(request.connect_timeout.count()), static_cast<jint>(limit));
-                if (android::jni_failed(*env))
+                // 헤더는 요청에 그대로 끼울 글 하나로 넘긴다. 공용 검사를 지나 ASCII뿐이라 Modified UTF-8과 같다.
+                std::u8string block {};
+                for (const http_header& header : request.headers)
+                {
+                    block += header.name;
+                    block += u8": ";
+                    block += header.value;
+                    block += u8"\r\n";
+                }
+                const auto headers { env->NewStringUTF(reinterpret_cast<const char*>(block.c_str())) };
+                if (android::jni_failed(*env) || headers == nullptr)
                     return fail(error);
-                return true;
+                const auto selected { static_cast<jstring>(env->CallObjectMethod(object_, open_, url, static_cast<jint>(request.connect_timeout.count()), static_cast<jint>(limit), headers)) };
+                if (android::jni_failed(*env) || selected == nullptr)
+                    return fail(error);
+                return read_subprotocol(*env, selected, error);
+            }
+
+            std::u8string subprotocol() const override
+            {
+                return subprotocol_;
             }
 
             bool receive(websocket_packet& packet, const std::size_t limit, http_error& error) override
@@ -169,6 +186,25 @@ namespace luil::net {
             }
 
         private:
+            // 고른 subprotocol을 옮긴다. ASCII가 아닌 글자는 token이 아닌 `?`로 두어 청한 것과 같아지지 않게 한다.
+            bool read_subprotocol(JNIEnv& env, const jstring text, http_error& error)
+            {
+                const auto length { env.GetStringLength(text) };
+                if (android::jni_failed(env) || length < 0)
+                    return fail(error);
+                std::u16string units(static_cast<std::size_t>(length), u'\0');
+                if (length != 0)
+                {
+                    env.GetStringRegion(text, 0, length, reinterpret_cast<jchar*>(units.data()));
+                    if (android::jni_failed(env))
+                        return fail(error);
+                }
+                subprotocol_.clear();
+                for (const char16_t unit : units)
+                    subprotocol_.push_back(unit < 0x80 ? static_cast<char8_t>(unit) : u8'?');
+                return true;
+            }
+
             bool write(const std::span<const std::uint8_t> bytes, const int kind, http_error& error)
             {
                 android::jni_thread_scope scope {};
@@ -199,6 +235,7 @@ namespace luil::net {
                 return false;
             }
             std::mutex mutex_ {};
+            std::u8string subprotocol_ {};
             bool stopped_ { false };
             jobject object_ { nullptr };
             jclass class_ { nullptr };

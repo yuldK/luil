@@ -18,16 +18,30 @@ namespace luil::net {
         std::uint16_t close_code { 1006 };
         std::u8string close_reason {};
         http_error error {};
+        // `opened`에서 서버가 고른 subprotocol이다. 고르지 않았으면 비어 있다. 다른 이벤트에서는 늘 비어 있다.
+        std::u8string subprotocol {};
     };
 
     struct websocket_request
     {
         // `ws://`·`wss://` 주소다. 사용자 정보는 받지 않는다. 링크 로컬 IPv6는 영역을 `[fe80::1%25eth0]`처럼 `%25`로 적는다 (RFC 6874).
+        // upgrade의 재지정은 따라가지 않는다.
         std::u8string url {};
         std::chrono::milliseconds connect_timeout { 10000 };
         // upgrade의 NTLM·Negotiate 요구에 OS 자격 증명으로 자동 응답한다. **기본은 거짓이다.**
         // 뜻과 주의는 `http_client_config::use_integrated_authentication`과 같다. Windows 구현만 읽는다.
         bool use_integrated_authentication { false };
+        // upgrade 요청에 더 싣는 헤더다 (`Authorization` 같은 것). 같은 이름이 여럿이면(대소문자를 가리지 않는다)
+        // 뒤의 것이 이긴다. 어기면 `create`가 실패한다.
+        //  - 이름은 RFC 9110의 token(`is_http_token`), 값은 보이는 ASCII와 공백·탭만이다.
+        //  - `Host`·`Upgrade`·`Connection`·`Content-Length`·`Transfer-Encoding`·`Sec-WebSocket-*`는 넣지 못한다.
+        //    핸드셰이크는 전송이 짓는다. subprotocol은 아래 칸에 적는다.
+        std::vector<http_header> headers {};
+        // 청하는 subprotocol이다 (바라는 것부터). 각각 token이고 겹치지 않아야 한다. 아니면 `create`가 실패한다.
+        //  - 서버가 고른 것은 `opened` 이벤트의 `subprotocol`이 말한다. 서버가 아무것도 고르지 않아도 연결은 열리고,
+        //    그 subprotocol이 꼭 필요한 앱은 그 칸을 보고 닫는다.
+        //  - 청하지 않은 것을 고른 서버와는 열지 않는다 (RFC 6455).
+        std::vector<std::u8string> subprotocols {};
     };
 
     struct websocket_client_config
@@ -47,7 +61,7 @@ namespace luil::net {
         websocket_client(const websocket_client&) = delete;
         websocket_client& operator=(const websocket_client&) = delete;
         ~websocket_client();
-        // URL·설정 오류는 여기서 실패한다. 연결·TLS·upgrade 오류는 closed 이벤트로 온다.
+        // URL·헤더·subprotocol·설정 오류는 여기서 실패한다. 연결·TLS·upgrade 오류는 closed 이벤트로 온다.
         [[nodiscard]] static std::unique_ptr<websocket_client> create(websocket_request request, websocket_client_config config, std::u8string& error);
         // 큐가 찼거나 연결이 아직 열리지 않았거나 닫는 중이면 false다. 숨은 무한 큐가 없다.
         [[nodiscard]] bool send_text(std::u8string_view text);

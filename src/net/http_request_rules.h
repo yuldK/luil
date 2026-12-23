@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -23,6 +24,20 @@ namespace luil::net {
     //  - 몸의 형식은 `content_type`이 말하고, 비어 있으면 앱이 `headers`에 직접 적은 Content-Type을
     //    존중한다. 둘 다 없을 때만 `application/octet-stream`이다.
     [[nodiscard]] bool collect_request_headers(const http_request& request, std::vector<http_header>& headers, http_error& failure);
+
+    // WebSocket upgrade에 실을 헤더를 짓는다. 앱의 헤더를 차례대로 두고, subprotocol이 있으면
+    // `Sec-WebSocket-Protocol` 한 줄을 끝에 더한다. 전송은 받은 그대로 싣는다.
+    //  - 이름은 토큰 문자만이다. 값은 보이는 ASCII와 공백·탭만이다 — 전송마다 ASCII 밖의 글자를 선에
+    //    옮기는 법이 달라, 같은 요청이 플랫폼마다 다른 바이트로 나가지 않게 한다.
+    //  - 핸드셰이크와 메시지 틀을 정하는 `Host`·`Upgrade`·`Connection`·`Content-Length`·`Transfer-Encoding`·
+    //    `Sec-WebSocket-*`는 앱이 넣지 못한다.
+    //  - 같은 이름이 여럿이면(대소문자를 가리지 않는다) 뒤의 것이 앞의 것을 갈아 끼운다.
+    //  - subprotocol은 토큰이고 겹치지 않아야 한다 (RFC 6455).
+    // 어기면 `invalid_header`이고 `collected`는 비어 있다.
+    [[nodiscard]] bool collect_websocket_headers(std::span<const http_header> headers, std::span<const std::u8string> subprotocols, std::vector<http_header>& collected, http_error& failure);
+
+    // 서버가 고른 subprotocol을 받아들이는가. 고르지 않았거나(빈 글) 청한 것 하나와 글자까지 같아야 한다.
+    [[nodiscard]] bool websocket_subprotocol_accepted(std::span<const std::u8string> requested, std::u8string_view selected) noexcept;
 
     // 동사를 본다. 확장 메서드의 이름이 token이 아니거나, `extension`이 아닌데 이름이 있거나, 표준 동사·CONNECT를
     // 이름으로 적었으면 `invalid_method`이고 아무것도 보내지 않는다.
