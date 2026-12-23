@@ -30,6 +30,7 @@
 #include "macos/file_dialog_macos.h"
 #include "macos/frame_capture.h"
 #include "macos/hotkey_macos.h"
+#include "macos/ime_document.h"
 #include "macos/input_script.h"
 #include "macos/macos_clipboard.h"
 #include "macos/macos_input.h"
@@ -394,7 +395,8 @@ namespace luil::macos {
         struct composition_state
         {
             text_input_target target { text_input_target::none };
-            // 조합을 시작한 때의 확정 글과, 조합 글이 대신하는 그 안의 구간이다 (UTF-8 byte).
+            text_field field {};
+            // 조합을 시작한 때의 확정 글(`input_document`)과, 조합 글이 대신하는 그 안의 구간이다 (UTF-8 byte).
             text_input_document base {};
             std::size_t begin { 0 };
             std::size_t end { 0 };
@@ -1177,7 +1179,8 @@ namespace luil::macos {
                 return;
             }
             // 읽기 전용 칸과 암호 칸에는 조합을 세우지 않는다. 키를 거치지 않는 입력(받아쓰기, 문자 보기)도 이 길로 온다.
-            if (const text_input_document document { committed_document() }; document.read_only || document.secret)
+            text_input_document document { input_document() };
+            if (document.read_only || document.secret)
             {
                 commit_composition();
                 return;
@@ -1186,7 +1189,8 @@ namespace luil::macos {
             {
                 composition_state state {};
                 state.target = *target;
-                state.base = committed_document();
+                state.field = focused_field();
+                state.base = std::move(document);
                 state.begin = std::min({ state.base.caret, state.base.anchor, state.base.text.size() });
                 state.end = std::min(std::max(state.base.caret, state.base.anchor), state.base.text.size());
                 composition_ = std::move(state);
@@ -1263,7 +1267,7 @@ namespace luil::macos {
         [[nodiscard]] NSRect candidate_rect() const
         {
             const text_location location { focused_text_location() };
-            text_input_document document { committed_document() };
+            text_input_document document { input_document() };
             std::size_t begin { std::min(document.caret, document.text.size()) };
             if (composition_.has_value())
             {
@@ -3916,6 +3920,20 @@ namespace luil::macos {
             return location;
         }
 
+        [[nodiscard]] text_field focused_field() const
+        {
+            if (host_ == nullptr)
+                return {};
+            const interaction_snapshot interaction { host_->acquire_interaction() };
+            return { interaction.focused_surface, interaction.focused_input };
+        }
+
+        // 입력기에 보일 초점 칸의 글이다. 방금 확정해 아직 tree에 실리지 않은 글까지 든다.
+        [[nodiscard]] text_input_document input_document() const
+        {
+            return shadow_.resolve(focused_field(), committed_document(), now());
+        }
+
         // 조합을 끝내고 확정 글을 칸에 넣는다. 조합이 대신하던 구간(시작할 때의 선택)을 확정 글로 바꾼다.
         void finish_composition(const std::u8string& text)
         {
@@ -3930,6 +3948,7 @@ namespace luil::macos {
             request.target = state.target;
             request.command = text::text_edit_command::insert;
             request.text = text;
+            request.sequence = shadow_.record(state.field, replace_text(state.base, state.begin, state.end, text), now());
             post_edit(std::move(request));
         }
 
@@ -4253,6 +4272,7 @@ namespace luil::macos {
         system_appearance system_ {};
         system_appearance_observer appearance_observer_ {};
         std::optional<composition_state> composition_ {};
+        committed_shadow shadow_ {};
         // `interpretKeyEvents:`가 도는 동안의 키와 그 창이다. 입력기가 먹었는지(`key_handled_`)를 함께 본다.
         std::optional<key_input> current_key_ {};
         native_surface* key_surface_ { nullptr };

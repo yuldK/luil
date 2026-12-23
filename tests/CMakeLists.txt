@@ -204,6 +204,7 @@ if(NOT LUIL_PLATFORM STREQUAL "android")
         PRIVATE
             "${LUIL_SOURCE_DIRECTORY}/macos/accessibility_mapping.cpp"
             "${LUIL_SOURCE_DIRECTORY}/macos/dock_plan.cpp"
+            "${LUIL_SOURCE_DIRECTORY}/macos/ime_document.cpp"
             "${LUIL_SOURCE_DIRECTORY}/macos/instance_message.cpp"
             "${LUIL_SOURCE_DIRECTORY}/macos/macos_input.cpp"
             "${LUIL_SOURCE_DIRECTORY}/macos/media_rules.cpp"
@@ -214,6 +215,7 @@ if(NOT LUIL_PLATFORM STREQUAL "android")
             dock_plan_tests.cpp
             ios_input_tests.cpp
             macos_accessibility_tests.cpp
+            macos_ime_document_tests.cpp
             macos_input_tests.cpp
             macos_instance_message_tests.cpp
             macos_media_rules_tests.cpp
