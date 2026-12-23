@@ -1248,6 +1248,10 @@ namespace luil::ios {
                 state->target->pump();
                 return true;
             };
+            callbacks.request_keyboard = [state](const std::u8string& surface, const ui_element_id& id) {
+                if (state->target != nullptr)
+                    state->target->request_keyboard_for(surface, id);
+            };
             callbacks.text_target = [state](const ui_element_kind kind) -> std::optional<text_input_target> {
                 if (state->target == nullptr || state->target->environment_.policy == nullptr)
                     return std::nullopt;
@@ -2081,6 +2085,16 @@ namespace luil::ios {
                 return;
             const text_location location { focused_text_location() };
             if (location.element != nullptr && location.tree->hit_test(x, y) == location.element)
+                ime_->request_keyboard();
+        }
+
+        // 보조 기술이 그 글 칸의 키보드를 청했다. 초점이 선 칸일 때만 띄운다 — 옮겨 가는 중인 칸은 `synchronize`가 띄운다.
+        void request_keyboard_for(const std::u8string& surface, const ui_element_id& id)
+        {
+            if (host_ == nullptr || ime_ == nullptr || ime_->target().has_value() == false)
+                return;
+            const interaction_snapshot interaction { host_->acquire_interaction() };
+            if (interaction.focused_surface == surface && interaction.focused_input == id)
                 ime_->request_keyboard();
         }
 

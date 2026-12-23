@@ -198,6 +198,7 @@ macOS의 짝은 [`src/macos/accessibility_macos.h`](../src/macos/accessibility_m
 iOS의 짝은 [`src/ios/accessibility_ios.h`](../src/ios/accessibility_ios.h)의 `accessibility_bridge`다. 표면이 하나라 Skia view 하나에 다리 하나가 서고, popup tree는 그 view에 겹쳐 선다. 요소는 `UIAccessibilityElement`이고 값·실행의 번역·좌표·알림 대조는 macOS와 같은 `accessibility_mapping`을 쓴다.
 
 - **물리기**(두 손가락 Z): 펼친 것이면 접는다. popup이나 대화 상자 안이면 하드웨어 Esc와 같은 차례로 host의 popup 닫힘(`popup.dismiss`)을 먼저 묻고, 닫을 것이 없을 때만 Esc 키를 보낸다. Esc 키만 보내면 controller는 메뉴와 가둠만 닫는다.
+- **글 칸**: 두 번 탭은 논리 초점과 키보드를 함께 청한다. 이미 초점인 칸은 초점이 바뀌지 않아 IME 연결이 스스로 띄우지 않으므로, 청이 없으면 내려 둔 키보드가 다시 뜨지 않는다.
 
 ## 검증
 
