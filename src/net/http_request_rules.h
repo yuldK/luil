@@ -23,6 +23,8 @@ namespace luil::net {
     //    `invalid_header`이고 아무것도 보내지 않는다.
     //  - `Host`·`Content-Length`는 전송이 URL과 몸에서 채운다. 앱이 적으면(대소문자를 가리지 않는다)
     //    `invalid_header`다.
+    //  - `Transfer-Encoding`도 `invalid_header`다. 몸을 덩어리로 감싸는 전송이 아니라, 적힌 대로 실으면 요청의 끝이
+    //    어긋난다.
     //  - 몸의 형식은 `content_type`이 말하고, 비어 있으면 앱이 `headers`에 직접 적은 Content-Type을
     //    존중한다. 둘 다 없을 때만 `application/octet-stream`이다.
     [[nodiscard]] bool collect_request_headers(const http_request& request, std::vector<http_header>& headers, http_error& failure);

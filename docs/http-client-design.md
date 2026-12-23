@@ -78,7 +78,7 @@ request.body = luil::net::http_text_body(u8R"(<d:propfind xmlns:d="DAV:"><d:allp
 
 Header 이름은 유효한 HTTP token character만 포함해야 한다. 이름이나 값에 CR, LF, NUL이 있거나 header text가 올바른 UTF-8이 아니면 network 동작 전에 거부한다. User header는 같은 이름의 기존 값을 대체한다.
 
-Body가 있으면 `content_type`이 `Content-Type` header가 된다. 비어 있으면 명시된 `Content-Type`을 유지하고, 그것도 없으면 `application/octet-stream`을 쓴다. `Host`와 `Content-Length`는 전송이 URL과 body에서 채우는 것이라, User header에 적으면(대소문자를 가리지 않는다) `invalid_header`로 거절하고 network에 닿지 않는다. 앱의 줄을 그대로 실으면 backend마다 어느 값이 나갈지 갈리고 틀린 길이가 요청 경계를 흐리며, 조용히 버리면 앱이 알 길이 없어서다. WinHTTP의 `DWORD` 길이 범위를 넘는 upload body는 전송 전에 거부한다.
+Body가 있으면 `content_type`이 `Content-Type` header가 된다. 비어 있으면 명시된 `Content-Type`을 유지하고, 그것도 없으면 `application/octet-stream`을 쓴다. `Host`와 `Content-Length`는 전송이 URL과 body에서 채우는 것이라, User header에 적으면(대소문자를 가리지 않는다) `invalid_header`로 거절하고 network에 닿지 않는다. 앱의 줄을 그대로 실으면 backend마다 어느 값이 나갈지 갈리고 틀린 길이가 요청 경계를 흐리며, 조용히 버리면 앱이 알 길이 없어서다. `Transfer-Encoding`도 같은 방식으로 거절한다. 몸은 `body`의 바이트 그대로 나가는데, 이 줄은 덩어리로 감쌌다고 말하고 길이 줄까지 밀어내 서버가 요청의 끝을 잃는다. WinHTTP의 `DWORD` 길이 범위를 넘는 upload body는 전송 전에 거부한다.
 
 ## Timeout과 redirect
 

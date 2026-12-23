@@ -963,9 +963,9 @@ TEST_CASE("http client refuses a header that carries a line break", "[net][clien
     CHECK(sink.size() == 0);
 }
 
-TEST_CASE("Host and Content-Length are refused whatever their case", "[net][message]")
+TEST_CASE("Host, Content-Length and Transfer-Encoding are refused whatever their case", "[net][message]")
 {
-    for (const std::u8string_view name : { u8"Host", u8"host", u8"HOST", u8"Content-Length", u8"content-length" })
+    for (const std::u8string_view name : { u8"Host", u8"host", u8"HOST", u8"Content-Length", u8"content-length", u8"Transfer-Encoding", u8"transfer-encoding" })
     {
         http_request request {};
         request.headers.push_back({ u8"Accept", u8"text/plain" });
@@ -980,13 +980,14 @@ TEST_CASE("Host and Content-Length are refused whatever their case", "[net][mess
     http_request request {};
     request.headers.push_back({ u8"X-Host", u8"a" });
     request.headers.push_back({ u8"Content-Language", u8"ko" });
+    request.headers.push_back({ u8"TE", u8"trailers" });
     std::vector<luil::net::http_header> headers {};
     luil::net::http_error failure {};
     CHECK(luil::net::collect_request_headers(request, headers, failure));
     CHECK(headers == request.headers);
 }
 
-TEST_CASE("http client refuses an app supplied Host or Content-Length before touching the wire", "[net][client]")
+TEST_CASE("http client refuses an app supplied framing or Host header before touching the wire", "[net][client]")
 {
     loopback_http_server server {};
     REQUIRE(server.port() != 0);
@@ -995,7 +996,8 @@ TEST_CASE("http client refuses an app supplied Host or Content-Length before tou
     collector sink {};
     const std::unique_ptr<http_client> client { make_client(sink) };
 
-    for (const luil::net::http_header& header : { luil::net::http_header { u8"Host", u8"other.invalid" }, luil::net::http_header { u8"Content-Length", u8"3" } })
+    for (const luil::net::http_header& header :
+        { luil::net::http_header { u8"Host", u8"other.invalid" }, luil::net::http_header { u8"Content-Length", u8"3" }, luil::net::http_header { u8"Transfer-Encoding", u8"chunked" } })
     {
         http_request request {};
         request.url = server.url("/forged");
