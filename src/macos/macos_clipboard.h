@@ -2,6 +2,7 @@
 
 #include "luil/ui/ui_events.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -33,8 +34,9 @@ namespace luil::macos {
     // 글·HTML·그림을 한 클립에 넣는다. 모두 비면 아무 일도 없이 거짓이다. 그림을 짓지 못하면 아무것도 넣지 않는다.
     [[nodiscard]] bool write_clipboard_data(const clipboard_data_copy_request& request, std::u8string& error);
 
-    // 글·HTML·그림과 번호를 함께 읽는다.
-    [[nodiscard]] clipboard_data read_clipboard_data(std::uint32_t tag);
+    // 글·HTML·그림과 번호를 함께 읽는다. 글이 `max_text_units`(UTF-16 코드 단위 수)를 넘으면 `text_too_large`와 그 길이만 싣고
+    // `text`·`html`을 비운다.
+    [[nodiscard]] clipboard_data read_clipboard_data(std::uint32_t tag, std::size_t max_text_units);
 
     // 지금 클립보드에 파일·그림이 있는가.
     [[nodiscard]] bool clipboard_has_files();

@@ -118,9 +118,11 @@ namespace luil::ios {
         return pasteboard.changeCount != before && [pasteboard.string isEqualToString:value];
     }
 
-    std::u8string read_clipboard_text()
+    std::u8string read_clipboard_text(const std::size_t max_units, std::size_t& rejected_units)
     {
-        return macos::from_ns_string(board().string);
+        NSString* const text { board().string };
+        rejected_units = text.length > max_units ? text.length : 0;
+        return rejected_units == 0 ? macos::from_ns_string(text) : std::u8string {};
     }
 
     bool write_clipboard_data(const clipboard_data_copy_request& request, std::u8string& error)
@@ -151,15 +153,24 @@ namespace luil::ios {
         return true;
     }
 
-    clipboard_data read_clipboard_data(const std::uint32_t tag)
+    clipboard_data read_clipboard_data(const std::uint32_t tag, const std::size_t max_text_units)
     {
         UIPasteboard* const source { board() };
         clipboard_data data {};
         data.tag = tag;
         data.sequence = clipboard_sequence();
-        data.text = macos::from_ns_string(source.string);
-        if (NSData* const html { [source dataForPasteboardType:UTTypeHTML.identifier] }; html != nil)
-            data.html = macos::from_ns_string([[NSString alloc] initWithData:html encoding:NSUTF8StringEncoding]);
+        // UTF-8로 옮기기 전에 길이를 본다. 넘으면 서식 조각만 넣는 일도 없게 HTML도 싣지 않는다.
+        if (NSString* const text { source.string }; text.length > max_text_units)
+        {
+            data.text_too_large = true;
+            data.text_units = text.length;
+        }
+        else
+        {
+            data.text = macos::from_ns_string(text);
+            if (NSData* const html { [source dataForPasteboardType:UTTypeHTML.identifier] }; html != nil)
+                data.html = macos::from_ns_string([[NSString alloc] initWithData:html encoding:NSUTF8StringEncoding]);
+        }
         NSData* image { [source dataForPasteboardType:UTTypePNG.identifier] };
         if (image == nil && source.hasImages)
         {

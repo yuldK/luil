@@ -180,14 +180,23 @@ namespace luil::macos {
         return [target writeObjects:@[ item ]];
     }
 
-    clipboard_data read_clipboard_data(const std::uint32_t tag)
+    clipboard_data read_clipboard_data(const std::uint32_t tag, const std::size_t max_text_units)
     {
         NSPasteboard* const source { board() };
         clipboard_data data {};
         data.tag = tag;
         data.sequence = clipboard_sequence();
-        data.text = from_ns_string([source stringForType:NSPasteboardTypeString]);
-        data.html = from_ns_string([source stringForType:NSPasteboardTypeHTML]);
+        // UTF-8로 옮기기 전에 길이를 본다. 넘으면 서식 조각만 넣는 일도 없게 HTML도 싣지 않는다.
+        if (NSString* const text { [source stringForType:NSPasteboardTypeString] }; text.length > max_text_units)
+        {
+            data.text_too_large = true;
+            data.text_units = text.length;
+        }
+        else
+        {
+            data.text = from_ns_string(text);
+            data.html = from_ns_string([source stringForType:NSPasteboardTypeHTML]);
+        }
         NSData* image { [source dataForType:NSPasteboardTypePNG] };
         if (image == nil)
             if (NSData* const tiff { [source dataForType:NSPasteboardTypeTIFF] }; tiff != nil)
