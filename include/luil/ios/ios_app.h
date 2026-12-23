@@ -13,7 +13,7 @@ namespace luil::ios {
     struct application_config
     {
         // 렌더러다. `automatic`은 Metal(Ganesh)을 먼저 쓰고, 만들거나 그리다 실패하면 CPU로 물러선다. 한 번 물러서면 다시
-        // Metal을 쓰지 않는다. `gpu`(`direct3d`도 같은 뜻으로 받는다)는 Metal을 세우지 못하면 그리지 않는다.
+        // Metal을 쓰지 않는다. `gpu`(`direct3d`도 같은 뜻으로 받는다)는 Metal을 세우지 못하거나 그리다 잃으면 더 그리지 않는다.
         renderer_mode renderer { renderer_mode::automatic };
         // Metal 렌더러를 **만들 때** 실패시킨다 (smoke test). Windows `window_config`의 `simulate_direct3d_failure`와 같은 자리다.
         bool simulate_gpu_failure { false };
@@ -68,6 +68,8 @@ namespace luil::ios {
     //    요청은 받고 조용하다.
     //  - 클립보드는 일반 붙여넣기 판(UIPasteboard)의 글·HTML·그림이다. 파일 대화 상자는 문서 선택기(UIDocumentPicker)다.
     //  - OS 알림은 UserNotifications다. 알림 권한은 `app_permission::notifications`로 묻는다.
+    //  - 실행 중 실패는 `app_delegate::on_runtime_failure`로 알린다. 치명적인 실패가 나면 창을 닫지 않고 마지막 화면을 남긴 채 더
+    //    그리지 않는다. 앱이 받지 않았으면 대화상자(UIAlertController)로 보인다. 뒤에 있었으면 앞으로 올 때 보인다.
     // 시작에 실패하면(logic driver가 없다 등) 1을 돌려준다. 그 밖에는 돌아오지 않는다.
     int run_application(int argc, char** argv, const application_config& config, const application_environment& environment);
 
