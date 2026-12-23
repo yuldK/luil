@@ -1,8 +1,13 @@
 # macOS 예제다. 앱 쪽 절반은 Windows 예제와 같은 파일이고 진입점(macos_main.cpp)만 따로다.
 #  - 예제는 앱 번들(`<이름>.app`)이다. OS 알림(UserNotifications)은 번들 식별자가 있고 서명된 앱에서만 선다.
 #    실행 파일은 번들 안 `Contents/MacOS/<이름>`이고 `$<TARGET_FILE:...>`가 그것을 가리켜 smoke test가 그대로 돈다.
-#  - Windows의 .rc 조각(codicon·고지)은 없다. codicon은 라이브러리가 싣는다.
+#  - Windows의 .rc 조각(codicon·고지)은 없다. codicon은 라이브러리가 싣고, 제3자 고지는 번들 자원
+#    `Contents/Resources/third_party_notices.txt`다.
 set(luil_examples_directory "${CMAKE_CURRENT_LIST_DIR}")
+# 생성기는 configure마다 다시 쓰므로, 내용이 바뀔 때만 다시 링크하도록 복사본을 번들에 넣는다.
+set(luil_macos_notices "${CMAKE_CURRENT_BINARY_DIR}/notices/third_party_notices.txt")
+luil_generate_third_party_notices("${LUIL_GENERATED_DIRECTORY}/third_party_notices.txt")
+configure_file("${LUIL_GENERATED_DIRECTORY}/third_party_notices.txt" "${luil_macos_notices}" COPYONLY)
 
 # 대상을 앱 번들로 세운다. Info.plist는 examples/macos/Info.plist.in을 대상마다 채운 것이다.
 #  - IDENTIFIER는 번들 식별자(역 도메인), NAME은 Finder·Dock·알림에 보이는 이름이다.
@@ -19,6 +24,13 @@ function(luil_add_macos_bundle target)
     set_target_properties("${target}" PROPERTIES
         MACOSX_BUNDLE TRUE
         MACOSX_BUNDLE_INFO_PLIST "${plist}")
+    # 서명(luil_sign_macos_bundle)보다 먼저 걸려 함께 봉인된다.
+    set_property(TARGET "${target}" APPEND PROPERTY LINK_DEPENDS "${luil_macos_notices}")
+    add_custom_command(TARGET "${target}" POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_BUNDLE_CONTENT_DIR:${target}>/Resources"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${luil_macos_notices}"
+            "$<TARGET_BUNDLE_CONTENT_DIR:${target}>/Resources/third_party_notices.txt"
+        VERBATIM)
 endfunction()
 
 # 번들에 ad-hoc 서명(`-`)을 한다. 다른 빌드 뒤 단계(자원 복사)를 다 건 다음에 불러 그 파일까지 봉인한다.

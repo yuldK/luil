@@ -986,6 +986,11 @@ add_test(NAME luil_notices
     COMMAND "${CMAKE_COMMAND}" "-DSOURCE_DIR=${PROJECT_SOURCE_DIR}"
         "-DBINARY_DIR=${PROJECT_BINARY_DIR}" -P "${CMAKE_CURRENT_SOURCE_DIR}/notices_tests.cmake")
 
+# iOS 설정 앱의 고지 plist를 짓는 함수를 본다. CMake만 써서 여기서도 돈다.
+add_test(NAME luil_ios_settings_notices
+    COMMAND "${CMAKE_COMMAND}" "-DSOURCE_DIR=${PROJECT_SOURCE_DIR}"
+        "-DBINARY_DIR=${PROJECT_BINARY_DIR}" -P "${CMAKE_CURRENT_SOURCE_DIR}/ios_settings_notices_tests.cmake")
+
 # `add_subdirectory`로 들인 소비자가 부모 scope에서 만든 고지에 끈 기능의 것이 없는지 본다.
 add_test(NAME luil_subdirectory_notices
     COMMAND "${CMAKE_COMMAND}" "-DBINARY_DIR=${PROJECT_BINARY_DIR}"

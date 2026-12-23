@@ -27,6 +27,16 @@ endif()
 set(luil_preferences "${CMAKE_CURRENT_BINARY_DIR}/Settings.bundle/Root.plist")
 configure_file("${luil_examples_directory}/ios/Settings.plist.in" "${luil_preferences}" @ONLY)
 
+# 제3자 고지다. 글은 번들 자원으로 싣고, 설정 앱의 하위 화면이 같은 글을 보인다. libsmb2는 생성 목록에 없어
+# 위의 화면이 따로 싣는다. 생성기는 configure마다 다시 쓰므로, 내용이 바뀔 때만 다시 링크하도록 복사본을 번들에 넣는다.
+set(luil_ios_notices "${CMAKE_CURRENT_BINARY_DIR}/notices/third_party_notices.txt")
+luil_generate_third_party_notices("${LUIL_GENERATED_DIRECTORY}/third_party_notices.txt")
+configure_file("${LUIL_GENERATED_DIRECTORY}/third_party_notices.txt" "${luil_ios_notices}" COPYONLY)
+include("${LUIL_CMAKE_DIRECTORY}/ios/settings_notices.cmake")
+# 파일 이름은 Settings.plist.in의 PSChildPaneSpecifier가 가리키는 이름이다.
+set(luil_notice_preferences "${CMAKE_CURRENT_BINARY_DIR}/Settings.bundle/ThirdPartyNotices.plist")
+luil_ios_write_settings_notices("${luil_ios_notices}" "${luil_notice_preferences}")
+
 set(LUIL_IOS_BUNDLE_PREFIX "io.github.yuldk.luil" CACHE STRING "Bundle identifier prefix of the iOS examples.")
 set(LUIL_IOS_CODE_SIGN_IDENTITY "" CACHE STRING "Code signing identity for the iOS device examples (empty: unsigned).")
 set(LUIL_IOS_PROVISIONING_PROFILE "" CACHE FILEPATH "Provisioning profile (.mobileprovision) for the iOS device examples.")
@@ -59,11 +69,18 @@ function(luil_add_ios_bundle target)
         set(identity "-")
     endif()
     # 서명 전에 iOS 설정 앱에서 읽는 안내를 앱 번들에 넣는다.
-    set_property(TARGET "${target}" APPEND PROPERTY LINK_DEPENDS "${luil_preferences}")
+    set_property(TARGET "${target}" APPEND PROPERTY LINK_DEPENDS
+        "${luil_preferences}"
+        "${luil_notice_preferences}"
+        "${luil_ios_notices}")
     add_custom_command(TARGET "${target}" POST_BUILD
         COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_BUNDLE_DIR:${target}>/Settings.bundle"
         COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${luil_preferences}"
             "$<TARGET_BUNDLE_DIR:${target}>/Settings.bundle/Root.plist"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${luil_notice_preferences}"
+            "$<TARGET_BUNDLE_DIR:${target}>/Settings.bundle/ThirdPartyNotices.plist"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${luil_ios_notices}"
+            "$<TARGET_BUNDLE_DIR:${target}>/third_party_notices.txt"
         VERBATIM)
     if(NOT TARGET luil_smb2)
         # 같은 예제를 ON에서 OFF로 바꾸면 이전 서명 때 넣은 프레임워크가 남아 있을 수 있다.

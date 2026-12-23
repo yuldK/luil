@@ -9,6 +9,11 @@
             <key>Title</key><string>Open source libraries</string>
             <key>FooterText</key><string>@luil_notice@</string>
         </dict>
+        <dict>
+            <key>Type</key><string>PSChildPaneSpecifier</string>
+            <key>Title</key><string>Third-party notices</string>
+            <key>File</key><string>ThirdPartyNotices</string>
+        </dict>
     </array>
 </dict>
 </plist>
