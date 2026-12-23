@@ -699,6 +699,52 @@ TEST_CASE("pager: pages are laid out side by side and clipped", "[selected][page
     CHECK(tree->root()->accessibility().name == u8"pages");
 }
 
+TEST_CASE("pager: only pages in view hold Tab stops and accessible controls", "[selected][pager][interaction][keyboard][accessibility]")
+{
+    const auto button_id = [](const int page) { return luil::ui_element_id { luil::application_element_kind(902), u8(std::to_string(page)) }; };
+    const auto build = [&button_id](const float offset, const int hidden_by_app = -1) {
+        luil::pager_config config {};
+        config.offset = offset;
+        config.change = [](luil::pager_command command) { return luil::make_app_action(command); };
+        auto pager { std::make_unique<luil::pager_element>(luil::ui_element_id { luil::ui_element_kind::pager, u8"p" }, std::move(config)) };
+        for (int page { 0 }; page < 3; ++page)
+        {
+            auto button { std::make_unique<luil::text_button_element>(button_id(page), luil::text_button_config { .text = u8"go" }) };
+            button->set_action(luil::ui_trigger::left_click, [](const luil::ui_action_context&) { return std::vector<luil::input_action> {}; });
+            button->set_visible(page != hidden_by_app);
+            pager->add_page(std::move(button));
+        }
+        return std::make_shared<luil::ui_tree>(luil::make_arranged_tree(std::move(pager), { 0.0f, 0.0f, 400.0f, 300.0f }, 1.0f));
+    };
+    const luil::ui_element_id pager_id { luil::ui_element_kind::pager, u8"p" };
+
+    auto tree { build(0.0f) };
+    CHECK(tree->focus_order() == std::vector<luil::ui_element_id> { pager_id, button_id(0) });
+    CHECK(tree->access_children_of(*tree->root()).size() == 1u);
+    luil::interaction_controller controller {};
+    controller.set_tree(tree);
+    for (int press { 0 }; press < 4; ++press)
+    {
+        static_cast<void>(controller.process(luil::key_pressed_event { luil::key_code::tab }));
+        CHECK((controller.snapshot().focused == pager_id || controller.snapshot().focused == button_id(0)));
+    }
+
+    CHECK(build(1.0f)->focus_order() == std::vector<luil::ui_element_id> { pager_id, button_id(1) });
+    // 걸쳐 보이는 두 쪽은 모두 남는다.
+    CHECK(build(0.5f)->focus_order() == std::vector<luil::ui_element_id> { pager_id, button_id(0), button_id(1) });
+    // 앱이 숨긴 쪽은 창에 들어와도 되살리지 않는다.
+    CHECK(build(1.0f, 1)->focus_order() == std::vector<luil::ui_element_id> { pager_id });
+
+    // 초점을 쥔 컨트롤의 쪽이 넘어가면 초점이 그 숨은 자리에 남지 않는다.
+    luil::interaction_controller carried {};
+    carried.set_tree(build(0.0f));
+    static_cast<void>(carried.process(luil::key_pressed_event { luil::key_code::tab }));
+    static_cast<void>(carried.process(luil::key_pressed_event { luil::key_code::tab }));
+    REQUIRE(carried.snapshot().focused == button_id(0));
+    carried.set_tree(build(1.0f));
+    CHECK(carried.snapshot().focused != button_id(0));
+}
+
 TEST_CASE("pager: a touch swipe moves with the finger and settles on release", "[selected][pager][interaction][touch]")
 {
     for (const float scale : { 1.0f, 2.0f })
