@@ -4,6 +4,9 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
 #include <optional>
 #include <string>
 #include <vector>
@@ -730,6 +733,30 @@ TEST_CASE("A read-only box over the IME limit reports nothing until it can be ed
     session.synchronize();
     REQUIRE(platform.over_limit == std::vector<luil::text_input_target> { note });
     REQUIRE(platform.keyboard.empty());
+}
+
+TEST_CASE("A platform without a text buffer edits a box over the default IME limit", "[android][ime][limit]")
+{
+    fake_host host {};
+    fake_platform platform {};
+    luil::android::ime_session::platform hooks { platform.hooks() };
+    hooks.text_limit = std::numeric_limits<std::size_t>::max();
+    luil::android::ime_session session { host, std::move(hooks) };
+    const std::u8string text(luil::android::ime_text_limit + 1, u8'a');
+    const auto end { static_cast<std::int32_t>(text.size()) };
+    host.target = note;
+    host.committed = { text, text.size(), text.size() };
+    session.synchronize();
+    REQUIRE(platform.sent.size() == 1u);
+    REQUIRE(platform.sent.back().text == text);
+    REQUIRE(platform.keyboard == std::vector<bool> { true });
+
+    // 상한을 넘은 채로 친 글도 버리지 않는다.
+    session.accept({ text + u8"b", { end + 1, end + 1 }, {} });
+    REQUIRE(host.edits.size() == 1u);
+    REQUIRE(host.edits.back().text == text + u8"b");
+    REQUIRE(platform.sent.size() == 1u);
+    REQUIRE(platform.over_limit.empty());
 }
 
 TEST_CASE("IME input that would cross the limit is dropped and the IME is restored", "[android][ime][limit]")
