@@ -566,6 +566,35 @@ TEST_CASE("Multiline text inputs pass their paste policy to clipboard requests",
     }
 }
 
+TEST_CASE("A multiline text box lets Alt navigation reach the app but keeps the word navigation modifier", "[ui][interaction][text][multiline]")
+{
+    recording_policy policy {};
+    luil::interaction_controller controller { &policy };
+    auto input { std::make_unique<test_multiline_text_input>(luil::ui_element_id { kind_query_input }) };
+    input->arrange({ { 20.0f, 40.0f, 160.0f, 40.0f }, 1.0f });
+    controller.set_tree(std::make_shared<const luil::ui_tree>(std::move(input)));
+    static_cast<void>(controller.process(luil::pointer_pressed_event { 50.0f, 50.0f, luil::pointer_button::left, at(0) }));
+    static_cast<void>(controller.process(luil::pointer_released_event { 50.0f, 50.0f, luil::pointer_button::left, at(20) }));
+    const int placed { policy.edit_count };
+
+    // 위·아래·Page·Home·End는 줄 이동보다 앱 단축키가 먼저다.
+    for (const luil::key_code code : { luil::key_code::arrow_up, luil::key_code::arrow_down, luil::key_code::page_up, luil::key_code::page_down, luil::key_code::home, luil::key_code::end })
+    {
+        policy.last_key = luil::key_code::none;
+        static_cast<void>(controller.process(luil::key_pressed_event { .key = code, .alt = true, .time = at(40) }));
+        REQUIRE(policy.last_key == code);
+        REQUIRE(policy.edit_count == placed);
+    }
+
+    // Alt가 낱말 이동을 맡는 자리(macOS의 Option)의 Home은 지금처럼 칸의 것이다.
+    policy.last_key = luil::key_code::none;
+    luil::key_pressed_event option_home { .key = luil::key_code::home, .alt = true, .time = at(60) };
+    option_home.primary_shortcut = false;
+    option_home.word_navigation = true;
+    static_cast<void>(controller.process(option_home));
+    REQUIRE(policy.last_key == luil::key_code::none);
+}
+
 TEST_CASE("Text editing separates primary shortcuts from word navigation", "[ui][interaction][text][events]")
 {
     recording_policy policy {};

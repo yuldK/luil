@@ -57,6 +57,8 @@ Android와 iOS에서 앱이 다른 칸에 초점을 요청하면 이전 칸의 �
 
 Z·Y·A·C·X·V의 편집 단축키는 Alt가 없을 때만 칸의 것이다. Windows는 AltGr를 Ctrl+Alt로 알리므로, Alt를 보지 않으면 AltGr로 치는 글자가 되돌리기·전체 선택·붙여넣기가 되고 뒤이어 그 글자까지 들어간다. 주 단축키와 Alt를 함께 누른 조합은 다른 글자 키처럼 칸 밖(키 처리기와 앱의 `on_key`)으로 흐른다. 앱이 Ctrl+Alt+글자에 명령을 두면 그 글자를 AltGr로 치는 배열에서는 글을 치는 도중에 명령이 함께 실행되므로 피한다.
 
+Alt를 든 화살표·Home·End·Page Up·Page Down도 칸이 받지 않는다. Alt+←("뒤로") 같은 앱 단축키가 칸에 초점이 있는 동안에도 닿아야 한다. Alt가 낱말 이동 수정자인 자리(`word_navigation`, macOS의 Option)만 칸의 caret 이동이다.
+
 ## 여러 줄 칸
 
 [`text_area_element`](../../include/luil/ui/text_area_element.h)는 줄 바꿈·세로 스크롤·여러 줄 붙여넣기를 받는 칸이다. 한 줄 칸과 같은 초안(`text_edit_state`), 같은 view(`text_input_view`), 같은 편집 명령을 쓴다. 앱은 `text_target_of`에 그 kind를 이름 대고 `apply_text_edit`로 적용하면 된다. `text_input()`이 `multiline`을 참으로 답하므로 붙여넣기는 줄 바꿈과 탭을 보존한다.
