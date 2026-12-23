@@ -80,7 +80,7 @@ NDK 경로와 Ninja 위치는 사람마다 다르므로 저장소의 preset에 �
 
 ### 예제 APK
 
-CMake는 예제의 공유 라이브러리(`luil_<예제>`)를 `<빌드>/jniLibs/<smb 또는 plain>/<예제>/<구성>/arm64-v8a`에 둔다. CMake 구성 단계가 `<빌드>/luil-android.properties`에 `package=smb` 또는 `package=plain`을 기록한다. 옵션을 바꾸면 같은 구성으로 네이티브 대상을 다시 빌드한 뒤 [`examples/android`](../../examples/android/)에서 Gradle을 실행한다. Gradle은 선택한 디렉터리만 읽고, 세 flavor(`hello`, `widgets`, `mobile_demo`)를 GameActivity의 Java 절반과 함께 APK로 싼다. 예제 쪽 Java는 라이브러리 고지 화면([`NoticesActivity`](../../examples/android/app/src/main/java/io/github/yuldk/luil/examples/NoticesActivity.java))과 그리로 가는 바로 가기를 다는 `ExampleActivity`뿐이고, 앱은 네이티브 라이브러리의 `android_main`이다. Android Studio의 JBR을 쓰며 `examples/android/local.properties`에 `sdk.dir`을 적는다.
+CMake는 예제의 공유 라이브러리(`luil_<예제>`)를 `<빌드>/jniLibs/<smb 또는 plain>/<예제>/<구성>/arm64-v8a`에 둔다. CMake 구성 단계가 `<빌드>/luil-android.properties`에 `package=smb` 또는 `package=plain`을 기록하고, APK assets에 실을 [제3자 고지](consumer-contract.md#제3자-고지)를 `<빌드>/notices/<smb 또는 plain>/`에 만든다. 옵션을 바꾸면 같은 구성으로 네이티브 대상을 다시 빌드한 뒤 [`examples/android`](../../examples/android/)에서 Gradle을 실행한다. Gradle은 선택한 디렉터리만 읽고, 세 flavor(`hello`, `widgets`, `mobile_demo`)를 GameActivity의 Java 절반과 함께 APK로 싼다. 예제 쪽 Java는 라이브러리 고지 화면([`NoticesActivity`](../../examples/android/app/src/main/java/io/github/yuldk/luil/examples/NoticesActivity.java))과 그리로 가는 바로 가기를 다는 `ExampleActivity`뿐이고, 앱은 네이티브 라이브러리의 `android_main`이다. Android Studio의 JBR을 쓰며 `examples/android/local.properties`에 `sdk.dir`을 적는다.
 
 ```powershell
 $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"

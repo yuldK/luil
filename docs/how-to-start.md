@@ -82,6 +82,7 @@ target_link_libraries(my_app PRIVATE luil::luil)
 `luil_generate_third_party_notices`와 `luil_configure_resource_script`를 사용해
 생성한 `.rc` 파일을 실행 파일 소스에 포함한다.
 [예제의 CMake 구성](../examples/CMakeLists.txt)에 호출 방법이 있다.
+Windows 밖의 앱도 같은 함수로 고지를 만들어 싣는다 ([제3자 고지](concepts/consumer-contract.md#제3자-고지)).
 
 ## 설치 패키지로 연결
 
