@@ -1329,6 +1329,11 @@ namespace luil {
         //  - 초점이 텍스트 칸이 아닌 자리에 있으면 **그 자리가 먼저다.** 기본
         //    버튼은 초점이 Enter를 받지 못할 때만 나선다.
         [[nodiscard]] bool default_button() const noexcept;
+        // 참이면 이 요소와 그 자손은 누른 채 둔 Enter·Space의 자동 반복을 실행하지 않는다 (`set_ignores_key_repeat`).
+        [[nodiscard]] bool ignores_key_repeat() const noexcept
+        {
+            return ignores_key_repeat_;
+        }
         // 지금 실제로 초점을 받을 수 있는가.
         // 배치되고 보이고 활성인 자리만이다 — 불변식을 한곳에 두어 자리 판정을
         // 뒤집어도 깨지지 않게 한다.
@@ -1538,6 +1543,17 @@ namespace luil {
         //  - 테가 아니라 채움이다. 초점 테는 `ui_tree`가 얹으므로, 둘 다 테면
         //    한 화면에서 구별되지 않는다 (enter-default-design.md).
         void set_default_button(bool value) noexcept;
+        // 누른 채 둔 Enter·Space의 자동 반복(`key_pressed_event::repeat`)을 삼킨다. 기본은 거짓이라 반복도 누름처럼
+        // 실행된다. 두 번 실행되면 안 되는 명령의 자리에 단다 (enter-default-design.md).
+        //  - 초점이 이 요소나 그 자손에 있으면 반복은 실행 키·키 처리기·기본 버튼·앱 정책 어디에도 가지 않는다.
+        //  - 기본 버튼이 이 요소이거나 그 자손이면 초점이 어디에 있든 그 버튼으로 가는 Enter의 반복도 삼킨다.
+        //    대화 전체에 달면 그 대화의 버튼이, tree의 root에 달면 그 화면 전체가 이 규칙을 따른다.
+        //  - 텍스트 칸에 치는 글자(Space, 여러 줄 칸의 Enter)는 그대로 반복된다. 메뉴는 이 값과 상관없이 Enter의 반복을
+        //    삼킨다.
+        void set_ignores_key_repeat(bool value) noexcept
+        {
+            ignores_key_repeat_ = value;
+        }
         // 자리 판정(`tab_stop`)의 기본값을 뒤집는다.
         // **종류가 아니라 자리로 정한다**: 같은 클래스가 두 역할을 하기 때문이다 —
         // `button_element` 하나가 보통 버튼이자 창 버튼이고, 창 버튼은 Tab의
@@ -1737,6 +1753,7 @@ namespace luil {
         ui_action dismiss_action_ {};
         ui_action focus_leave_action_ {};
         bool default_button_ { false };
+        bool ignores_key_repeat_ { false };
         ui_cursor cursor_ { ui_cursor::inherit };
         ui_cursor active_cursor_ { ui_cursor::inherit };
         std::chrono::milliseconds cursor_idle_hide_ { 0 };

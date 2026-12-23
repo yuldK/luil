@@ -848,6 +848,153 @@ TEST_CASE("A menu ignores the auto-repeat of a held Enter", "[ui][interaction][p
     REQUIRE(intent_of(actions[0])->name == u8"item");
 }
 
+namespace {
+    struct repeat_tree
+    {
+        std::unique_ptr<test_panel> root {};
+        test_panel* group {};
+        test_panel* other {};
+        test_panel* confirm {};
+    };
+
+    // root ⊃ 묶음 ⊃ (보통 단추, 기본 버튼). 눌린 횟수는 단추마다 센다.
+    [[nodiscard]] repeat_tree make_repeat_tree(int* const other_clicks, int* const confirm_clicks)
+    {
+        repeat_tree built {};
+        built.root = std::make_unique<test_panel>(luil::ui_element_id { luil::ui_element_kind::root });
+        built.root->arrange({ { 0.0f, 0.0f, 200.0f, 200.0f }, 1.0f });
+        auto group { std::make_unique<test_panel>(luil::ui_element_id { kind_menu_item, u8"group" }) };
+        group->arrange({ { 0.0f, 0.0f, 200.0f, 100.0f }, 1.0f });
+        const auto make_button = [](const std::u8string_view name, const float x, int* const clicks) {
+            auto button { std::make_unique<test_panel>(luil::ui_element_id { kind_button, std::u8string { name } }) };
+            button->arrange({ { x, 10.0f, 40.0f, 20.0f }, 1.0f });
+            button->set_action(luil::ui_trigger::left_click, [clicks](const luil::ui_action_context&) -> std::vector<luil::input_action> {
+                ++*clicks;
+                return { luil::input_action { luil::app_message { fake_intent { u8"click" } } } };
+            });
+            return button;
+        };
+        auto other { make_button(u8"other", 10.0f, other_clicks) };
+        auto confirm { make_button(u8"confirm", 60.0f, confirm_clicks) };
+        confirm->set_default_button(true);
+        built.group = group.get();
+        built.other = other.get();
+        built.confirm = confirm.get();
+        group->add(std::move(other));
+        group->add(std::move(confirm));
+        built.root->add(std::move(group));
+        return built;
+    }
+
+    [[nodiscard]] luil::key_pressed_event held(const luil::key_code code)
+    {
+        luil::key_pressed_event event { code };
+        event.repeat = true;
+        return event;
+    }
+}
+
+TEST_CASE("A held Enter or Space repeats the button unless the element swallows repeats", "[ui][interaction][keys]")
+{
+    int other_clicks { 0 };
+    int confirm_clicks { 0 };
+    recording_policy policy {};
+    luil::interaction_controller controller { &policy };
+    repeat_tree built { make_repeat_tree(&other_clicks, &confirm_clicks) };
+    REQUIRE(built.other->ignores_key_repeat() == false);
+
+    SECTION("Repeats run the focused button and the default button by default")
+    {
+        controller.set_tree(std::make_shared<const luil::ui_tree>(std::move(built.root)));
+        REQUIRE(controller.process(held(luil::key_code::enter)).size() == 1u);
+        REQUIRE(confirm_clicks == 1);
+        static_cast<void>(controller.process(luil::key_pressed_event { luil::key_code::tab }));
+        REQUIRE(controller.process(held(luil::key_code::enter)).size() == 1u);
+        REQUIRE(controller.process(held(luil::key_code::space)).size() == 1u);
+        REQUIRE(other_clicks == 2);
+    }
+    SECTION("A button that swallows repeats still runs on a fresh press")
+    {
+        built.other->set_ignores_key_repeat(true);
+        controller.set_tree(std::make_shared<const luil::ui_tree>(std::move(built.root)));
+        static_cast<void>(controller.process(luil::key_pressed_event { luil::key_code::tab }));
+        for (const luil::key_code code : { luil::key_code::enter, luil::key_code::space })
+        {
+            REQUIRE(controller.process(held(code)).empty());
+            // 삼킨 것도 받은 것이다. 기본 버튼과 앱 정책으로 새지 않는다.
+            REQUIRE(controller.last_key_handled());
+        }
+        REQUIRE(other_clicks == 0);
+        REQUIRE(confirm_clicks == 0);
+        REQUIRE(policy.last_key == luil::key_code::none);
+        REQUIRE(controller.process(luil::key_pressed_event { luil::key_code::enter }).size() == 1u);
+        REQUIRE(other_clicks == 1);
+    }
+    SECTION("A default button that swallows repeats does so wherever the focus is")
+    {
+        built.confirm->set_ignores_key_repeat(true);
+        controller.set_tree(std::make_shared<const luil::ui_tree>(std::move(built.root)));
+        REQUIRE(controller.process(held(luil::key_code::enter)).empty());
+        REQUIRE(controller.last_key_handled());
+        REQUIRE(confirm_clicks == 0);
+        REQUIRE(policy.last_key == luil::key_code::none);
+        // 다른 단추에 초점이 있으면 그 단추의 반복은 그 단추의 설정을 따른다.
+        static_cast<void>(controller.process(luil::key_pressed_event { luil::key_code::tab }));
+        REQUIRE(controller.process(held(luil::key_code::enter)).size() == 1u);
+        REQUIRE(other_clicks == 1);
+        REQUIRE(confirm_clicks == 0);
+    }
+    SECTION("A container covers its buttons and keeps repeats from the handlers around them")
+    {
+        int handled { 0 };
+        built.group->set_ignores_key_repeat(true);
+        built.group->set_key_handler([&handled](const luil::key_pressed_event&) -> std::optional<std::vector<luil::input_action>> {
+            ++handled;
+            return std::nullopt;
+        });
+        controller.set_tree(std::make_shared<const luil::ui_tree>(std::move(built.root)));
+        REQUIRE(controller.process(held(luil::key_code::enter)).empty());
+        static_cast<void>(controller.process(luil::key_pressed_event { luil::key_code::tab }));
+        REQUIRE(controller.process(held(luil::key_code::space)).empty());
+        REQUIRE(other_clicks == 0);
+        REQUIRE(confirm_clicks == 0);
+        REQUIRE(handled == 0);
+    }
+}
+
+TEST_CASE("A root that swallows repeats covers a screen with no focus and keeps typed line breaks", "[ui][interaction][keys]")
+{
+    recording_policy policy {};
+    luil::interaction_controller controller { &policy };
+
+    SECTION("Without focus or a default button the repeat does not reach the policy")
+    {
+        auto root { std::make_unique<test_panel>(luil::ui_element_id { luil::ui_element_kind::root }) };
+        root->arrange({ { 0.0f, 0.0f, 200.0f, 200.0f }, 1.0f });
+        root->set_ignores_key_repeat(true);
+        controller.set_tree(std::make_shared<const luil::ui_tree>(std::move(root)));
+        REQUIRE(controller.process(held(luil::key_code::enter)).empty());
+        REQUIRE(controller.process(held(luil::key_code::space)).empty());
+        REQUIRE(policy.last_key == luil::key_code::none);
+        // 실행 키가 아닌 반복은 그대로 흐른다.
+        static_cast<void>(controller.process(held(luil::key_code::arrow_down)));
+        REQUIRE(policy.last_key == luil::key_code::arrow_down);
+    }
+    SECTION("A held Enter still breaks lines in a multiline box")
+    {
+        auto input { std::make_unique<test_multiline_text_input>(luil::ui_element_id { kind_query_input }) };
+        input->arrange({ { 20.0f, 40.0f, 160.0f, 40.0f }, 1.0f });
+        input->set_ignores_key_repeat(true);
+        controller.set_tree(std::make_shared<const luil::ui_tree>(std::move(input)));
+        static_cast<void>(controller.process(luil::pointer_pressed_event { 50.0f, 50.0f, luil::pointer_button::left, at(0) }));
+        static_cast<void>(controller.process(luil::pointer_released_event { 50.0f, 50.0f, luil::pointer_button::left, at(20) }));
+        const int placed { policy.edit_count };
+        REQUIRE(controller.process(held(luil::key_code::enter)).size() == 1u);
+        REQUIRE(policy.edit_count == placed + 1);
+        REQUIRE(policy.last_edit.command == luil::text::text_edit_command::insert);
+    }
+}
+
 TEST_CASE("An accessibility click calls the policy click hook for that element", "[ui][interaction][policy][access]")
 {
     recording_policy policy {};
