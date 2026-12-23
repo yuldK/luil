@@ -708,6 +708,8 @@ luil_add_source_filter(luil_net_files "net"
     net/dns_message.cpp
     net/dns_message.h
     "${public_headers}/net/smb_client.h"
+    net/smb_name_lookup.cpp
+    net/smb_name_lookup.h
     net/smb_pool.cpp
     net/smb_pool.h
     net/smb_rules.cpp
