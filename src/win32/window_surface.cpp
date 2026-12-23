@@ -930,8 +930,10 @@ namespace luil::win32 {
                 const paint_scope paint { window_ };
                 rendered = render(error);
             }
-            if (rendered == false)
-                on_render_failed(error);
+            if (rendered)
+                render_failing_ = false;
+            else
+                report_render_failure(error);
             return LRESULT { 0 };
         }
         default:
@@ -1193,9 +1195,12 @@ namespace luil::win32 {
         return true;
     }
 
-    void window_surface::on_render_failed(const std::u8string& error)
+    void window_surface::report_render_failure(const std::u8string& error)
     {
-        context_.report_error(error);
+        if (std::exchange(render_failing_, true))
+            context_.report_error(error);
+        else
+            context_.surface_render_failed(id_, error);
     }
 
     bool window_surface::post_pointer_message(const UINT message, const WPARAM word_parameter, const LPARAM long_parameter, const std::optional<bool> captured, const bool closed_popup)

@@ -515,6 +515,7 @@ namespace luil::win32 {
     // 창을 만들고 메시지 루프를 돈다.
     // driver가 null이면 smoke 모드처럼 host 없이 caption만 있는 화면을 그린다.
     // 반환값은 프로세스 종료 코드다.
+    //  - 창을 세우지 못했거나 계속할 수 없는 실패로 끝났으면 1이다 (`app_delegate::on_runtime_failure`).
     //  - smoke에서 Direct3D가 없으면 77이다.
     //  - CTest의 SKIP_RETURN_CODE와 짝이다.
     struct window_environment

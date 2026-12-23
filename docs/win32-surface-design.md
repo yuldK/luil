@@ -55,7 +55,7 @@ Pointer capture는 `surface_context`가 관리하는 process-global state다. `S
 
 각 surface는 자체 `skia_renderer`를 생성하고 resize한다. Draw 전에 frame palette, high-contrast state, font setting, surface별 interaction, caption state, text-input state를 `frame_state`로 합친다.
 
-Direct3D backend는 shared DirectComposition device를 받지만 window별 swap-chain과 visual resource를 만든다. CPU rendering은 window별 bitmap presentation path다. Main window는 application presentation 실패를 종료로 처리할 수 있고 auxiliary surface는 자신만 report하고 닫을 수 있다.
+Direct3D backend는 shared DirectComposition device를 받지만 window별 swap-chain과 visual resource를 만든다. CPU rendering은 window별 bitmap presentation path다. Main window를 그리지 못하면 application에 알린 뒤 window를 닫고, auxiliary surface의 실패는 알리기만 한다. 둘 다 `surface_context::surface_render_failed`를 지나 `app_delegate::on_runtime_failure`로 간다.
 
 WebView hole은 arranged tree만 clipped rectangle을 알기 때문에 draw 직전에 결정한다. CPU surface에는 composition underlay가 없으므로 WebView를 숨기고 transparent hole을 만들지 않는다.
 
@@ -72,6 +72,8 @@ Draw 뒤 owner는 모든 surface의 가장 이른 `next_update`를 schedule한�
 - 접근성 발행본의 기준선은 옮기지 않는다. `announce_accessibility_changes`는 직전 발행본과 대조하며 그 자리에서 기준선을 새로 잡으므로, 캡처가 그것을 부르면 다음 draw가 그 사이의 변화를 놓친다.
 - WebView는 composition이 우리 **아래**에 얹는 layer라 담기지 않는다. Hole도 내지 않는다 — 내면 그 자리가 검게 남는다.
 
+- 저장하지 못하면 `app_delegate::on_runtime_failure`가 `capture_failed`로 요청한 경로와 surface를 알린다. 성공은 알리지 않는다.
+
 PNG가 아닌 이유는 Skia package에 png encoder가 없기 때문이다(`skia_use_libpng_encode = false`, rust encoder도 build되지 않았다). WebP encoder는 있고 `SkWebpEncoder::EncodeAnimated`까지 있다.
 
 ## 녹화
@@ -81,7 +83,7 @@ PNG가 아닌 이유는 Skia package에 png encoder가 없기 때문이다(`skia
 **상한을 두지 않는다.** Encoder가 frame 전부를 한 번에 받으므로 멈출 때까지 메모리에 쌓이고 한 장이 너비×높이×4바이트다. 언제 멈출지는 부르는 쪽이 안다. Library가 임의의 문턱(최대 길이, fps, 메모리)을 정하면 필요한 녹화가 조용히 잘린다.
 
 - 그린 뒤에 모은다. 실패한 frame은 화면에 닿지 않았으므로 녹화에도 없다.
-- 첫 frame이 canvas 크기다. Encoder가 모든 frame이 같기를 요구하므로 창 크기가 바뀐 동안의 frame은 담기지 않는다. 몇 장을 흘렸는지는 `stop`이 알린다 — 조용히 흘리지 않는다.
+- 첫 frame이 canvas 크기다. Encoder가 모든 frame이 같기를 요구하므로 창 크기가 바뀐 동안의 frame은 담기지 않는다. 흘린 frame이 있으면 파일은 저장하고 `stop`이 `capture_failed`로 알린다 — 조용히 흘리지 않는다. `stop`에는 경로가 없으므로 통지에는 `start`의 경로를 싣는다.
 - Frame 하나를 그리는 비용이 그리기 한 번 더다. 녹화 중에는 surface가 매 frame 두 번 그린다.
 
 ## Text input

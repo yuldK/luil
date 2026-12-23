@@ -35,9 +35,15 @@ namespace {
         luil::app_host* input_host { nullptr };
         int activation_dismissals { 0 };
         int reports { 0 };
+        std::vector<std::u8string> render_failures {};
         bool capture_active { false };
         std::vector<std::u8string> canceled_surfaces {};
         std::vector<std::u8string> scrolled_surfaces {};
+
+        void surface_render_failed(const std::u8string& surface, const std::u8string&) noexcept override
+        {
+            render_failures.push_back(surface);
+        }
 
         [[nodiscard]] const luil::win32::window_config& config() const noexcept override
         {
@@ -302,6 +308,27 @@ TEST_CASE("An element that throws while drawing does not cross the window proced
         REQUIRE(IsWindow(window.handle()) != FALSE);
     }
     REQUIRE(context.reports == 1);
+}
+
+TEST_CASE("A surface that keeps failing to draw is reported once until it draws again", "[win32][window][runtime-failure]")
+{
+    fake_surface_context context {};
+    luil::win32::secondary_surface surface { context, u8"tool" };
+    const test_window window { surface, true };
+    REQUIRE(window.handle() != nullptr);
+    // 렌더러가 없는 표면은 그릴 때마다 실패한다. 통지가 frame마다 앱에 가면 앱은 그것만 처리한다.
+    for (int frame = 0; frame < 3; ++frame)
+        SendMessageW(window.handle(), WM_PAINT, 0, 0);
+    REQUIRE(context.render_failures == std::vector<std::u8string> { u8"tool" });
+    REQUIRE(context.reports == 2);
+
+    std::u8string error {};
+    REQUIRE(surface.create_renderer(luil::renderer_mode::cpu, {}, 200, 100, error));
+    REQUIRE(surface.set_tree(tool_tree(u8"drawn")));
+    SendMessageW(window.handle(), WM_PAINT, 0, 0);
+    // 다시 그려진 뒤의 실패는 새 실패다.
+    surface.report_render_failure(u8"again");
+    REQUIRE(context.render_failures.size() == 2);
 }
 
 TEST_CASE("A close factory that throws keeps the secondary window and can be asked again", "[win32][window][exception-barrier]")

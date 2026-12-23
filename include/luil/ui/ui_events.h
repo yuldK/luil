@@ -823,6 +823,7 @@ namespace luil {
     //  - 화면을 긁지 않고 그리기와 **같은 길**을 raster로 한 번 더 태운다. 창이
     //    가려져 있거나 최소화되어 있어도, 다른 desktop에 있어도 같은 그림이다.
     //  - 웹뷰는 합성이 우리 아래에 얹는 층이라 담기지 않는다.
+    //  - 저장하지 못하면 `app_delegate::on_runtime_failure`가 이 경로와 함께 알린다. 성공은 알리지 않는다.
     struct capture_request
     {
         // 남길 파일 경로다 (UTF-8). 이미 있으면 덮어쓴다.
@@ -847,7 +848,8 @@ namespace luil {
     //    인코더가 프레임 전부를 한 번에 받으므로 멈출 때까지 메모리에 쌓이고,
     //    한 장이 너비×높이×4바이트다. 오래 켜 두면 그만큼 든다.
     //  - 첫 frame의 크기가 캔버스 크기다. 녹화 중 창 크기가 바뀌면 그 frame들은
-    //    담기지 않고, 멈출 때 몇 장을 흘렸는지 알린다.
+    //    담기지 않는다. 멈출 때 파일은 저장하고 흘렸다고 알린다.
+    //  - 저장하지 못했거나 frame을 흘렸으면 `app_delegate::on_runtime_failure`가 시작할 때의 경로와 함께 알린다.
     struct record_request
     {
         record_command command { record_command::start };

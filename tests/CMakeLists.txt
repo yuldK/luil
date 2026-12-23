@@ -1011,6 +1011,7 @@ add_executable(luil_tests
     docked_surface_tests.cpp
     secondary_surface_tests.cpp
     platform_services_tests.cpp
+    runtime_failure_tests.cpp
     secret_store_tests.cpp
     surface_input_tests.cpp
     taskbar_button_tests.cpp

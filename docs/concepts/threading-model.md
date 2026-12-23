@@ -26,7 +26,30 @@ input은 interaction snapshot을 값으로 게시하고 UI는 자신의 표면 i
 
 `app_host`의 wake callback은 비어 있을 수 있다. 따라서 logic/input/channel/slot 조립과 종료·메시지 처리는 HWND 없이도 테스트할 수 있으며, Win32 callback은 host를 사용하는 애플리케이션이 주입한다.
 
-driver와 input 처리에서 예외가 스레드 진입 경계까지 전파되면 host는 fault를 기록하고 처리를 멈춘다. 앱 오류는 메시지나 frame의 상태 값으로 전달하고, UI는 `faulted()`를 확인해 종료할 수 있다.
+## 실행 중 실패
+
+앱 오류는 메시지나 frame의 상태 값으로 전달한다. 그 길로 나르지 못한 실패는 라이브러리가 [`app_delegate::on_runtime_failure`](../../include/luil/app/app_delegate.h) 하나로 앱에 알린다.
+
+| 종류 | 언제 | 함께 싣는 것 | `fatal` |
+| --- | --- | --- | --- |
+| `worker_stopped` | driver나 input 처리의 예외가 thread 진입 경계까지 나왔다 | `app_host::fault_message()` | 참 |
+| `render_failed` | 표면을 그리지 못했거나 새 크기로 맞추지 못했다. 실행 중에 연 표면의 렌더러를 세우지 못한 것도 포함한다 (`automatic`은 CPU로 물러선 뒤에도 실패했을 때) | 표면 id | 주 창만 참 |
+| `capture_failed` | `capture_request`·`record_request`를 하지 못했다. 녹화는 저장됐지만 frame을 흘린 때도 포함한다 | 요청 경로와 표면 id | 거짓 |
+
+**worker가 멈추면 host가 UI thread를 깨운다.** 예외를 삼킨 thread는 어느 thread가 무엇으로 멈췄는지 `fault_message()`에 남기고, 정리를 마친 뒤 `wake_signals::snapshot`을 부른다. 멈춘 thread는 더 게시하지 않아 놓친 신호를 메울 다음 게시가 없으므로, 신호가 거짓을 돌려주면 짧은 상한(약 0.2초) 안에서 다시 보낸다. 내용을 지키는 자물쇠는 다른 자물쇠와 함께 잡지 않는다.
+
+훅을 부르는 규칙은 다음과 같다. 모든 플랫폼 host가 같은 계약을 따른다.
+
+- **UI thread에서, 이벤트 하나를 처리하는 차례에 부른다.** 실패는 그리기나 크기 변경 한가운데서 난다. 그 자리에서 훅을 부르면 앱이 띄운 대화상자의 루프가 같은 자리로 다시 들어온다. host는 난 자리에서 쌓기만 하고 다음 차례에 낸다.
+- **실패 하나에 한 번이고 겹치지 않는다.** 훅이 도는 동안 난 실패는 훅이 돌아온 뒤에 낸다. 이어지는 render 실패는 다시 그려질 때까지 한 번만 알린다. 치명적인 render 실패 뒤에는 그 창을 더 그리지 않는다.
+- **훅이 도는 동안 `app_host`는 살아 있다.** 사용자의 닫기는 미뤘다가 훅 뒤에 다시 낸다. 세션 종료처럼 미룰 수 없는 일은 thread만 멈추고 host는 훅이 돌아온 뒤에 놓는다.
+- **훅의 답은 "앱이 받았는가"다.** 거짓이거나 훅이 던졌으면 라이브러리가 맡는다. 진단은 답과 관계없이 남긴다. `fatal`이면 사용자에게 알리고(Windows는 메시지 상자) 창을 닫는다. 받았으면 알리지 않고 닫는다.
+- **`fatal`이면 답과 관계없이 끝난다.** 창 닫기의 정리 길을 그대로 지나므로 마지막 배치 보고와 종료 저장이 일어난다. `ui_frame::close`는 거치지 않는다. 그 동작을 받을 logic이 없을 수 있다. 앱이 스스로 끝나지 않는 iOS는 창을 닫지 않고 마지막 화면을 남긴다.
+- 종료 중에 난 예외는 알리지 않고 진단만 남긴다. 앱은 이미 정리에 들어갔다.
+
+지금은 Win32 host가 이 훅을 부른다. 나머지 host는 `faulted()`를 보고 자기 방식으로 끝내거나 기록만 한다.
+
+Win32 host는 치명적인 실패로 끝나면 `run_application_window`가 1을 돌려준다. 주 창을 막은 모달 대화상자가 떠 있거나, 사용자가 창을 끌고 있거나, 메뉴가 열려 있으면 그것이 끝날 때까지 통지를 미룬다. 그 루프 안에서 창을 닫으면 루프를 부른 쪽이 사라진 창으로 돌아온다. 앱의 factory나 delegate가 UI thread에서 던진 예외는 이 훅으로 오지 않는다. 난 자리에서 거두고 진단만 남긴다.
 
 ## 플랫폼 host
 
@@ -36,6 +59,7 @@ driver와 input 처리에서 예외가 스레드 진입 경계까지 전파되�
 - OS 입력을 `raw_input_event`로 옮겨 `post_raw_input`에 넣는다. 터치·펜은 `pointer_sample`의 접촉 단계로 옮겨 공용 추적기에 넣는다.
 - `take_ui_commands`·`take_app_ui_commands`·`take_clipboard_requests`가 꺼낸 명령을 UI thread에서 실행한다.
 - 링크로 묶이는 두 함수를 하나씩 정의한다. 글꼴 자원을 주는 `platform_font_source()`와 회복할 수 없는 종료인 `platform_fail_fast()`다. 등록 순서가 없어 창 없는 test와 input thread도 같은 자원을 본다.
+- 신호를 처리할 때마다 `app_host::faulted()`를 보고, 참이면 "실행 중 실패"의 규칙대로 한 번 알리고 끝낸다. 그리기와 화면 남기기의 실패도 같은 훅으로 보낸다.
 - 표면마다 GPU·CPU 렌더러 생성 함수를 `renderer_factories`로 넘겨 `renderer_host`를 세운다.
 
 Win32 host는 [`win32_window.h`](../../include/luil/win32/win32_window.h)의 `run_application_window()`이고, Android가 같은 자리에 서는 모양은 [Android 플랫폼 구조](../android-design.md)에 있다.
