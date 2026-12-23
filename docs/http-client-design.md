@@ -23,6 +23,7 @@ auto client = luil::net::http_client::create(std::move(config), error);
 - 유일한 response callback인 `deliver`
 - 기본값이 `luil`인 `user_agent`
 - system proxy 사용 여부
+- 기본이 꺼짐인 `use_integrated_authentication` ([아래](#앱이-적지-않은-것은-나가지-않는다))
 - active WinHTTP request handle 수를 제한하는 `max_in_flight`(기본 32)
 - accepted ticket 중 delivery가 끝나지 않은 수를 제한하는 `max_pending_responses`(기본 128)
 - text transcoder override
@@ -167,6 +168,19 @@ Destructor는 `stop()`을 호출한다. `deliver`가 참조하는 resource를 �
 ## TLS와 trust boundary
 
 HTTPS는 지원되는 환경에서 TLS 1.2 또는 1.3을 사용하고 WinHTTP certificate validation을 유지한다. Certificate error 무시와 HTTPS-to-HTTP redirect 허용 API는 없다. Proxy 사용은 configuration에서 명시하며, system proxy 비활성화는 통제된 loopback test에 유용하다. `use_system_proxy = false`는 session뿐 아니라 request handle마다 `WINHTTP_OPTION_PROXY`로 직접 연결을 지정한다. Session만 `NO_PROXY`로 열면 WinHTTP가 요청마다 process 밖 proxy 해석 RPC를 띄우기 때문이다.
+
+### 앱이 적지 않은 것은 나가지 않는다
+
+Windows의 HTTP client와 [WebSocket](selected-nodes.md#websocket-연결) 전송은 아래 설정을 거는 함수 하나([`winhttp_session.cpp`](../src/net/winhttp/winhttp_session.cpp))를 함께 쓴다.
+
+기본에서는 앱이 적은 header가 요청에 실리는 자격의 전부다. 그렇지 않으면 한 계정의 로그인 상태가 다음 요청에 따라붙고, OS에 로그온한 사용자의 신원이 앱도 모르게 서버로 나간다.
+
+- **Cookie.** WinHTTP의 cookie 저장을 request handle마다 끈다. 받은 `Set-Cookie`는 response header에 남고, 다음 요청에도 redirect에도 다시 실리지 않는다. Cookie가 필요한 앱은 header를 읽어 `Cookie`를 직접 적는다. macOS 구현도 cookie 저장소를 두지 않는다.
+- **통합 인증.** `use_integrated_authentication`이 거짓(기본)이면 request handle의 자동 로그온 등급을 가장 높게 걸고 자동 인증 기능도 끈다. 서버나 proxy의 NTLM·Negotiate 요구에 답하지 않아 401·407이 그대로 response가 된다. 등급만으로는 모자란다 — 가장 높은 등급은 `localhost`나 IP 주소로 적은 서버에는 듣지 않는다.
+- **켠 client**는 WinHTTP의 기본 등급(중간)을 따른다. 로컬 인트라넷으로 판정한 곳에만 답하는 등급이지만 그 판정은 WinHTTP의 것(proxy 우회 대상)이고 redirect를 따라간 서버에도 적용되므로, 믿는 서버만 부르는 client에서 켠다. WebSocket은 `websocket_request::use_integrated_authentication`이 같은 일을 한다.
+- 두 칸은 Windows만 읽는다.
+
+request handle에 이 설정을 걸지 못하면 요청을 보내지 않고 `system_error`로 답한다.
 
 ## Android 백엔드
 

@@ -1,6 +1,7 @@
 #include "net/websocket_transport.h"
 
 #include "net/winhttp/http_url.h"
+#include "net/winhttp/winhttp_session.h"
 #include "win32/utf8.h"
 #include <windows.h>
 #include <winhttp.h>
@@ -35,7 +36,8 @@ namespace luil::net {
                 if (store(request_, WinHttpOpenRequest(connection_, L"GET", parsed->target.c_str(), nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, parsed->secure ? WINHTTP_FLAG_SECURE : 0)) == false)
                     return fail(error);
                 DWORD redirects { WINHTTP_OPTION_REDIRECT_POLICY_NEVER };
-                if (WinHttpSetOption(request_, WINHTTP_OPTION_REDIRECT_POLICY, &redirects, sizeof(redirects)) == FALSE
+                if (restrict_winhttp_request(request_, request.use_integrated_authentication) == false
+                    || WinHttpSetOption(request_, WINHTTP_OPTION_REDIRECT_POLICY, &redirects, sizeof(redirects)) == FALSE
                     || WinHttpSetOption(request_, WINHTTP_OPTION_UPGRADE_TO_WEB_SOCKET, nullptr, 0) == FALSE
                     || WinHttpSendRequest(request_, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) == FALSE
                     || WinHttpReceiveResponse(request_, nullptr) == FALSE)

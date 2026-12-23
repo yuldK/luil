@@ -5,6 +5,7 @@
 #include "net/winhttp/http_request_context.h"
 #include "net/winhttp/http_url.h"
 #include "net/winhttp/winhttp_error.h"
+#include "net/winhttp/winhttp_session.h"
 #include "win32/utf8.h"
 
 #include <algorithm>
@@ -807,6 +808,13 @@ namespace luil::net {
 
             static_cast<void>(WinHttpSetTimeouts(handle, timeout_value(context->request.connect_timeout), timeout_value(context->request.connect_timeout), timeout_value(context->request.send_timeout),
                 timeout_value(context->request.receive_timeout)));
+
+            // 걸지 못하면 보내지 않는다.
+            if (restrict_winhttp_request(handle, configuration_.use_integrated_authentication) == false)
+            {
+                settle(make_winhttp_error(GetLastError(), 0));
+                return true;
+            }
 
             // 몸이 있으면 정책과 무관하게 따라가지 않는다 — WinHTTP가 재지정된 요청에
             // 몸을 다시 실어 주지 않아 몸 없는 요청이 조용히 대신 나간다.

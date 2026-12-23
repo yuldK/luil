@@ -121,6 +121,7 @@ auto client = luil::net::websocket_client::create(
 기본 메시지와 대기 바이트 상한은 각각 8 MiB, 대기 개수는 64다. 메시지 상한의 허용 최댓값은 64 MiB다.
 UTF-8, close code/길이, Android frame 길이·mask·continuation·control 규칙을 확인한다.
 Windows는 WinHTTP가 framing과 ping/pong을 맡고 Android는 Java 전송부가 맡는다.
+Windows의 cookie·통합 인증 규칙은 HTTP client와 같다 ([HTTP client](http-client-design.md#앱이-적지-않은-것은-나가지-않는다)).
 Android는 앱의 평문 통신 정책을 지키고 TLS의 신뢰 사슬·호스트 이름을 검사한다.
 URL은 ASCII escape한 ws/wss 주소이며 URL 자격 증명·재지정·사용자 지정 헤더·서브프로토콜·압축 확장은 지원하지 않는다.
 
