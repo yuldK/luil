@@ -1084,7 +1084,7 @@ add_executable(luil_tests
     selected_nodes_tests.cpp
     # WinHTTP WebSocket 전송의 upgrade를 test 안의 되돌이 서버로 본다 (loopback_socket_win32.cpp).
     websocket_upgrade_tests.cpp)
-# 변조를 시키는지 본다 (페이지가 <windows.h>를 불러 Windows 전용 test에서 읽는다).
+# 데스크톱 데모의 네트워크 페이지 원본을 이 test 실행 파일에서도 컴파일한다.
 target_sources(luil_tests PRIVATE
     "${PROJECT_SOURCE_DIR}/examples/demo/network_page.cpp"
     )
