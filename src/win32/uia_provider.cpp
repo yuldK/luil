@@ -517,6 +517,19 @@ namespace luil::win32 {
         return bounds;
     }
 
+    ui_element_id take_focus_announcement(ui_element_id& announced, const ui_element_id& focused, const bool lent)
+    {
+        if (lent)
+        {
+            announced = {};
+            return {};
+        }
+        if (focused == announced)
+            return {};
+        announced = focused;
+        return focused;
+    }
+
     // --- uia_root_provider ---
 
     uia_root_provider::uia_root_provider(uia_surface_host& host) noexcept
@@ -974,7 +987,7 @@ namespace luil::win32 {
             *result = nullptr;
             if (host_ == nullptr)
                 return UIA_E_ELEMENTNOTAVAILABLE;
-            // 정본은 논리 초점이다 — popup의 초점은 OS focus로는 보이지 않는다
+            // 표면이 알릴 초점을 답한다. popup의 초점과 메뉴 강조는 OS focus로는 보이지 않는다
             // (accessibility-design.md).
             const ui_element_id focused { host_->accessibility_focus() };
             if (focused == ui_element_id {})
@@ -1452,11 +1465,15 @@ namespace luil::win32 {
             case UIA_IsEnabledPropertyId:
                 set_bool(*result, element->enabled());
                 break;
-            case UIA_IsKeyboardFocusablePropertyId:
+            case UIA_IsKeyboardFocusablePropertyId: {
                 // 보조 버튼(`set_tab_stop(false)`)은 여기서 거짓이 된다 —
                 // 키보드로 갈 수 없는 자리를 갈 수 있다고 말하지 않는다.
-                set_bool(*result, element->focusable());
+                //  - 알릴 초점이 선 메뉴 항목은 참이다. 방향키로 닿은 자리라, 초점은 있는데 초점을 받을 수 없다고
+                //    답하면 두 속성이 어긋난다.
+                const uia_surface_host* const host { root_->host() };
+                set_bool(*result, element->focusable() || (host != nullptr && host->accessibility_focus() == id_));
                 break;
+            }
             case UIA_HasKeyboardFocusPropertyId: {
                 const uia_surface_host* const host { root_->host() };
                 set_bool(*result, host != nullptr && host->accessibility_focus() == id_);

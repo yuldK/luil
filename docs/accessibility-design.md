@@ -105,7 +105,11 @@ Clip되거나 hidden인 element의 rectangle은 비어 있다. Scroll viewport �
 
 ## Focus
 
-`HasKeyboardFocus`는 Win32 focus만이 아니라 surface의 Luil logical focus를 보고한다. No-activate popup과 embedded WebView의 유효한 focus 상태는 일반 child `HWND`만으로 표현되지 않기 때문이다.
+`HasKeyboardFocus`는 Win32 focus만이 아니라 surface가 알릴 초점을 보고한다. No-activate popup과 embedded WebView의 유효한 focus 상태는 일반 child `HWND`만으로 표현되지 않기 때문이다.
+
+알릴 초점은 `access_announced_focus` 하나가 그 surface로 거른 발행본에서 정한다. 순서는 열린 메뉴의 키보드 강조(`menu_highlight`), 키보드로 선 메뉴 막대의 항목, Luil logical focus다. 메뉴 항목은 초점을 받지 않고 방향키는 logical focus를 옮기지 않으므로, 강조를 알리지 않으면 메뉴를 고르는 동안 보조 기술이 아무것도 듣지 못한다. Logical focus는 바꾸지 않아 키와 글은 그대로 초점 자리로 가고, 접근 실행의 문맥도 logical focus를 싣는다. 초점 event, root의 `GetFocus`, `HasKeyboardFocus`가 같은 답을 쓰며, 알릴 초점이 선 메뉴 항목은 `IsKeyboardFocusable`도 참이다.
+
+강조가 다른 surface의 popup에 있는 동안 나머지 surface는 초점 event를 내지 않고 마지막 알림을 잊는다. 강조가 걷히면 같은 자리라도 다시 알린다. 클라이언트가 마지막으로 들은 자리가 그 메뉴의 항목이기 때문이다. 방금 뜬 popup은 클라이언트가 아직 `WM_GETOBJECT`를 묻지 않았을 수 있으므로, 듣는 클라이언트가 있으면 강조를 알리는 자리에서 fragment root를 먼저 만든다.
 
 `SetFocus`는 focusable이고 도달 가능한 element만 허용한다. COM callback 안에서 focus를 직접 바꾸지 않고 `access_focus_event`를 input pump에 post하며, input controller가 keyboard navigation과 같은 규칙을 적용한다. Logical focus가 바뀌면 surface는 새 accessible element에 `UIA_AutomationFocusChangedEventId`를 보낸다. Surface filter는 다른 window의 focus가 잘못된 fragment에 보고되는 것을 막는다.
 

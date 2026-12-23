@@ -662,7 +662,7 @@ namespace luil::win32 {
         [[nodiscard]] HWND accessibility_embedded_window(const ui_element& element) const override;
         [[nodiscard]] ui_element_id accessibility_window_element(HWND window) const override;
 
-        // 이 표면으로 걸러진 초점이 바뀌었으면 UIA에 알린다.
+        // 이 표면이 알릴 초점(`accessibility_focus`)이 바뀌었으면 UIA에 알린다.
         // 그리는 길에 얹는다 — 초점 변화는 언제나 발행본 게시로 오고 게시는 모든
         // 표면을 깨운다 (accessibility-design.md).
         void announce_accessibility_focus(const ui_element_id& focused);
@@ -681,7 +681,7 @@ namespace luil::win32 {
         // 창이 죽는다. 클라이언트가 쥔 참조를 풀고 provider를 끊는다.
         void revoke_uia_provider() noexcept;
 
-        // 첫 `WM_GETOBJECT`에서 만든다. UIA 클라이언트가 없으면 영영 없다.
+        // 첫 `WM_GETOBJECT`나, 듣는 클라이언트가 있을 때의 첫 메뉴 강조 알림에서 만든다. UIA 클라이언트가 없으면 영영 없다.
         uia_root_provider* uia_root_ { nullptr };
         // 마지막으로 알린 초점이다 (빈 id면 없음).
         ui_element_id announced_focus_ {};

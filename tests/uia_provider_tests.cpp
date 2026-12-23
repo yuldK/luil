@@ -4557,3 +4557,65 @@ TEST_CASE("Folding an accessible list also hides its unbuilt rows", "[win32][uia
     list->Release();
     root->Release();
 }
+
+TEST_CASE("The highlighted item of an open menu is the focused element a client reads and hears", "[win32][uia][menu]")
+{
+    luil::menu_config menu {};
+    menu.items = { { .key = u8"new", .label = u8"New" }, { .key = u8"open", .label = u8"Open" } };
+    fake_uia_host host {};
+    host.tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::make_unique<luil::menu_element>(std::move(menu)), { 0.0f, 0.0f, 160.0f, 80.0f }, 1.0f));
+    // 실제 표면이 답하는 그 규칙으로 정한다 (`window_surface::accessibility_focus`).
+    luil::interaction_snapshot interaction {};
+    interaction.menu_highlight = { luil::ui_element_kind::menu_item, u8"open" };
+    host.focus = luil::access_announced_focus(*host.tree, interaction);
+
+    auto* const root { new luil::win32::uia_root_provider { host } };
+    recording_event_sink events {};
+    events.root = root;
+    root->set_event_sink_for_test(events);
+    auto* const opened { root->make_element_provider(interaction.menu_highlight) };
+    auto* const other { root->make_element_provider({ luil::ui_element_kind::menu_item, u8"new" }) };
+    const auto flag = [](luil::win32::uia_element_provider& provider, const PROPERTYID property) {
+        VARIANT value {};
+        REQUIRE(provider.GetPropertyValue(property, &value) == S_OK);
+        REQUIRE(value.vt == VT_BOOL);
+        return value.boolVal == VARIANT_TRUE;
+    };
+
+    IRawElementProviderFragment* focused { nullptr };
+    REQUIRE(root->GetFocus(&focused) == S_OK);
+    REQUIRE(focused != nullptr);
+    REQUIRE(static_cast<luil::win32::uia_element_provider*>(focused)->element_id() == interaction.menu_highlight);
+    focused->Release();
+    REQUIRE(flag(*opened, UIA_HasKeyboardFocusPropertyId));
+    REQUIRE(flag(*opened, UIA_IsKeyboardFocusablePropertyId));
+    REQUIRE_FALSE(flag(*other, UIA_HasKeyboardFocusPropertyId));
+    REQUIRE_FALSE(flag(*other, UIA_IsKeyboardFocusablePropertyId));
+
+    root->announce_focus(host.focus);
+    REQUIRE(events.records.size() == 1u);
+    REQUIRE(events.records.front().kind == u8"focus");
+    REQUIRE(events.records.front().owner == u8"open");
+
+    opened->Release();
+    other->Release();
+    root->Release();
+}
+
+TEST_CASE("A surface speaks its focus again after lending it to a menu highlight elsewhere", "[win32][uia][menu]")
+{
+    const luil::ui_element_id field { kind_item, u8"field" };
+    const luil::ui_element_id item { luil::ui_element_kind::menu_item, u8"open" };
+    luil::ui_element_id announced {};
+
+    REQUIRE(luil::win32::take_focus_announcement(announced, field, false) == field);
+    REQUIRE(luil::win32::take_focus_announcement(announced, field, false) == luil::ui_element_id {});
+    // 다른 표면의 메뉴가 강조를 알리는 동안은 말하지 않는다.
+    REQUIRE(luil::win32::take_focus_announcement(announced, field, true) == luil::ui_element_id {});
+    REQUIRE(luil::win32::take_focus_announcement(announced, field, true) == luil::ui_element_id {});
+    REQUIRE(luil::win32::take_focus_announcement(announced, field, false) == field);
+    // 강조가 이 표면에 서면 항목을 알린다. 알릴 것이 없어지면 낼 것이 없고, 다시 서면 다시 알린다.
+    REQUIRE(luil::win32::take_focus_announcement(announced, item, false) == item);
+    REQUIRE(luil::win32::take_focus_announcement(announced, {}, false) == luil::ui_element_id {});
+    REQUIRE(luil::win32::take_focus_announcement(announced, item, false) == item);
+}

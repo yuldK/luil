@@ -258,11 +258,12 @@ namespace luil::win32 {
         app_host* const host { context_.host() };
         if (host == nullptr)
             return {};
-        // 그리기와 같은 필터를 지난 초점이다 — id는 tree 안에서만 안정적이라
+        // 그리기와 같은 필터를 지난 발행본이다 — id는 tree 안에서만 안정적이라
         // 남의 표면의 초점을 자기 것으로 답하면 안 된다 (multi-window-design.md).
-        //  - 접근 잎 안의 초점은 그 잎이 받는다 (`access_focus_target`).
-        const ui_element_id focused { interaction_for_surface(host->acquire_interaction(), id_).focused };
-        return tree_ != nullptr ? access_focus_target(*tree_, focused) : focused;
+        //  - 초점 이벤트·`GetFocus`·`HasKeyboardFocus`가 이 답 하나를 쓴다. 메뉴 강조와 막대 항목도 여기서 갈린다
+        //    (`access_announced_focus`).
+        const interaction_snapshot interaction { interaction_for_surface(host->acquire_interaction(), id_) };
+        return tree_ != nullptr ? access_announced_focus(*tree_, interaction) : interaction.focused;
     }
 
     ui_element_id window_surface::accessibility_action_focus() const
@@ -393,16 +394,25 @@ namespace luil::win32 {
         return ui_element_id { ui_element_kind::webview, webview };
     }
 
-    void window_surface::announce_accessibility_focus(const ui_element_id& logical)
+    void window_surface::announce_accessibility_focus(const ui_element_id& focused)
     {
-        // 접근 잎 안의 초점은 그 잎으로 알린다 (`access_focus_target`).
-        const ui_element_id focused { tree_ != nullptr ? access_focus_target(*tree_, logical) : logical };
-        if (focused == announced_focus_)
+        app_host* const host { context_.host() };
+        const interaction_snapshot published { host != nullptr ? host->acquire_interaction() : interaction_snapshot {} };
+        const bool highlighting { published.menu_highlight != ui_element_id {} };
+        const bool highlighting_here { highlighting && published.menu_surface == id_ };
+        const ui_element_id next { take_focus_announcement(announced_focus_, focused, highlighting && highlighting_here == false) };
+        if (next == ui_element_id {} || UiaClientsAreListening() == FALSE)
             return;
-        announced_focus_ = focused;
-        if (uia_root_ == nullptr || focused == ui_element_id {} || UiaClientsAreListening() == FALSE)
-            return;
-        uia_root_->announce_focus(focused);
+        if (uia_root_ == nullptr)
+        {
+            // 방금 뜬 메뉴 popup은 클라이언트가 아직 묻지 않아 provider가 없다. 강조를 알릴 때는 먼저 세운다 —
+            // 없으면 메뉴를 연 뒤의 첫 강조가 알려지지 않는다. 그 밖의 초점은 클라이언트가 물은 표면만 알린다.
+            if (window_ == nullptr || highlighting_here == false)
+                return;
+            uia_root_ = new uia_root_provider { *this };
+            seed_accessibility_baseline();
+        }
+        uia_root_->announce_focus(next);
     }
 
     void window_surface::seed_accessibility_baseline()
@@ -998,13 +1008,9 @@ namespace luil::win32 {
 
         // 초점 변화는 언제나 발행본 게시로 오고 게시는 모든 표면을 깨우므로,
         // 그리는 길이 곧 알리는 길이다 (accessibility-design.md).
-        //  - 메뉴 막대가 키보드로 선 동안은 그 항목이 알릴 자리다. 키보드 초점(텍스트 칸)은 그대로이고 막대가 쉬면
-        //    다시 그 자리를 알린다. 열린 메뉴 안의 강조는 지금처럼 알리지 않는다.
-        ui_element_id announced { state.interaction.focused };
-        if (const menu_bar_element* const bar { state.tree != nullptr ? active_menu_bar(*state.tree) : nullptr };
-            bar != nullptr && bar->config().state.keyboard && bar->config().state.current.empty() == false)
-            announced = ui_element_id { ui_element_kind::menu_bar_item, bar->config().state.current };
-        announce_accessibility_focus(announced);
+        //  - 열린 메뉴의 강조와 키보드로 선 메뉴 막대 항목도 알릴 초점이다 (`access_announced_focus`). 키보드
+        //    초점(텍스트 칸)은 그대로이고 강조나 막대가 걷히면 다시 그 자리를 알린다.
+        announce_accessibility_focus(accessibility_focus());
         // 웹뷰를 자리에 앉히고 비울 자리를 받는다. **`prepare_frame` 뒤라야 한다** —
         // 주 표면은 자기 tree를 거기서 집으므로, 앞에 두면 한 frame 낡은 tree에서
         // 자리표를 찾게 된다.
