@@ -2,6 +2,7 @@
 
 #include "host/webview_message_gate.h"
 #include "macos/macos_text.h"
+#include "macos/webview_post.h"
 
 #import <AppKit/AppKit.h>
 #import <WebKit/WebKit.h>
@@ -564,9 +565,9 @@ namespace luil::macos {
         if (target.want.post_revision != 0 && target.want.post_revision != target.posted_revision)
         {
             target.posted_revision = target.want.post_revision;
-            // JSON은 그대로 JavaScript 식이다. 다리가 그 값을 `message` 사건의 `data`로 낸다.
-            if (NSString* const json { make_ns_string(target.want.post_message) }; json != nil && json.length > 0)
-                [target.view evaluateJavaScript:[NSString stringWithFormat:@"window.__luilWebViewDeliver&&window.__luilWebViewDeliver(%@)", json] completionHandler:nil];
+            // 다리가 그 값을 `message` 사건의 `data`로 낸다. JSON이 아닌 글은 보내지 않는다 (webview_post.h).
+            if (const std::optional<std::u8string> script { webview_post_script(target.want.post_message) }; script.has_value())
+                [target.view evaluateJavaScript:make_ns_string(*script) completionHandler:nil];
         }
     }
 
