@@ -4636,3 +4636,170 @@ TEST_CASE("Runtime ids of cells are told apart by their table and from rows", "[
 
     root->Release();
 }
+
+namespace {
+    // 지어지지 않은 항목의 행이 값을 가진 앱 모델이다. 라이브러리의 가상 목록 행은 상태와 값을 싣지 않으므로
+    // 앱이 만든 container가 있어야 그 갈래를 지난다.
+    class valued_row final : public luil::ui_element
+    {
+    public:
+        valued_row(luil::ui_element_id id, const luil::access_role role)
+            : ui_element { std::move(id) }
+            , role_ { role }
+        {
+        }
+
+        void arrange(const luil::arrange_context& context) override
+        {
+            set_bounds(context.slot);
+        }
+
+        void draw(luil::draw_context&, const luil::interaction_snapshot&) const override
+        {
+        }
+
+        [[nodiscard]] luil::access_info accessibility() const override
+        {
+            luil::access_info info {};
+            info.role = role_;
+            info.name = u8"row";
+            info.value = u8"nine";
+            if (role_ != luil::access_role::edit)
+            {
+                info.checked = true;
+                info.range = luil::access_range { .minimum = 0.0f, .maximum = 10.0f, .value = 4.0f, .step = 1.0f, .page = 5.0f };
+            }
+            return info;
+        }
+
+        [[nodiscard]] std::optional<std::vector<luil::input_action>> access_actions(const luil::access_request& request) const override
+        {
+            if (request.command != luil::access_command::set_value)
+                return std::nullopt;
+            return std::vector<luil::input_action> { luil::make_app_action(probe_value_intent { request.value }) };
+        }
+
+    private:
+        luil::access_role role_;
+    };
+
+    class valued_list final : public luil::ui_element
+        , private luil::access_item_model
+    {
+    public:
+        valued_list()
+            : ui_element { { kind_panel, u8"valued" } }
+        {
+        }
+
+        void arrange(const luil::arrange_context& context) override
+        {
+            set_bounds(context.slot);
+        }
+
+        void draw(luil::draw_context&, const luil::interaction_snapshot&) const override
+        {
+        }
+
+        [[nodiscard]] luil::access_info accessibility() const override
+        {
+            luil::access_info info {};
+            info.role = luil::access_role::list;
+            return info;
+        }
+
+        [[nodiscard]] const luil::access_item_model* access_items() const noexcept override
+        {
+            return this;
+        }
+
+    private:
+        [[nodiscard]] std::size_t access_item_count() const noexcept override
+        {
+            return 2u;
+        }
+        [[nodiscard]] luil::ui_element_id access_item_id(const std::size_t index) const override
+        {
+            if (index == 0u)
+                return { kind_item, u8"check" };
+            return index == 1u ? luil::ui_element_id { kind_item, u8"text" } : luil::ui_element_id {};
+        }
+        [[nodiscard]] std::optional<std::size_t> access_item_index(const luil::ui_element_id& id) const override
+        {
+            for (std::size_t index { 0 }; index < access_item_count(); ++index)
+                if (access_item_id(index) == id)
+                    return index;
+            return std::nullopt;
+        }
+        [[nodiscard]] std::u8string_view access_item_name(std::size_t) const override
+        {
+            return u8"row";
+        }
+        [[nodiscard]] std::vector<std::size_t> access_selected_indices() const override
+        {
+            return {};
+        }
+        [[nodiscard]] luil::access_item_position access_item_position_of(std::size_t) const override
+        {
+            return {};
+        }
+        [[nodiscard]] std::unique_ptr<luil::ui_element> access_item_probe(const std::size_t index) const override
+        {
+            if (index >= access_item_count())
+                return nullptr;
+            return std::make_unique<valued_row>(access_item_id(index), index == 0u ? luil::access_role::check_box : luil::access_role::edit);
+        }
+        [[nodiscard]] std::optional<std::vector<luil::input_action>> access_realize(std::size_t) const override
+        {
+            return std::nullopt;
+        }
+    };
+}
+
+TEST_CASE("The pattern an unbuilt model item advertises answers its value", "[win32][uia][virtual]")
+{
+    fake_uia_host host {};
+    host.tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::make_unique<valued_list>(), { 0.0f, 0.0f, 100.0f, 100.0f }, 1.0f));
+    auto* const root { new luil::win32::uia_root_provider { host } };
+    const luil::ui_element_id list { kind_panel, u8"valued" };
+    auto* const check { root->make_element_provider({ kind_item, u8"check" }, list) };
+    REQUIRE(serves_pattern(*check, UIA_TogglePatternId));
+    REQUIRE(serves_pattern(*check, UIA_RangeValuePatternId));
+    REQUIRE(serves_pattern(*check, UIA_ValuePatternId));
+
+    ToggleState state { ToggleState_Off };
+    REQUIRE(check->get_ToggleState(&state) == S_OK);
+    REQUIRE(state == ToggleState_On);
+    double number { 0.0 };
+    REQUIRE(check->get_Value(&number) == S_OK);
+    REQUIRE(number == 4.0);
+    REQUIRE(check->get_Maximum(&number) == S_OK);
+    REQUIRE(number == 10.0);
+    REQUIRE(check->get_Minimum(&number) == S_OK);
+    REQUIRE(number == 0.0);
+    REQUIRE(check->get_LargeChange(&number) == S_OK);
+    REQUIRE(number == 5.0);
+    REQUIRE(check->get_SmallChange(&number) == S_OK);
+    REQUIRE(number == 1.0);
+    BSTR text { nullptr };
+    REQUIRE(check->get_Value(&text) == S_OK);
+    REQUIRE(std::wstring_view { text } == L"nine");
+    SysFreeString(text);
+    BOOL read_only { TRUE };
+    REQUIRE(check->get_IsReadOnly(&read_only) == S_OK);
+    REQUIRE(read_only == FALSE);
+    REQUIRE(check->SetValue(7.0) == S_OK);
+    REQUIRE(host.dispatched.size() == 1u);
+
+    // 글은 지어진 칸에만 쓸 수 있다. 읽기 전용이라 답하고 문서 패턴은 내걸지 않는다.
+    auto* const editor { root->make_element_provider({ kind_item, u8"text" }, list) };
+    REQUIRE(serves_pattern(*editor, UIA_ValuePatternId));
+    REQUIRE_FALSE(serves_pattern(*editor, UIA_TextPatternId));
+    REQUIRE(editor->get_IsReadOnly(&read_only) == S_OK);
+    REQUIRE(read_only == TRUE);
+    CHECK(editor->SetValue(L"typed") == static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE));
+
+    editor->Release();
+    check->Release();
+    root->Release();
+}
