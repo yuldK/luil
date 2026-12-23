@@ -23,6 +23,14 @@ namespace luil::net {
     inline constexpr std::uint16_t dns_type_aaaa { 28 };
     inline constexpr std::uint16_t dns_type_srv { 33 };
 
+    // mDNS 패킷 하나의 상한이다 (점보 프레임까지, RFC 6762 17).
+    inline constexpr std::size_t dns_packet_limit { 9000 };
+    // 찾기 한 번에 모으는 레코드, 짓는 서버, 서버 하나의 주소의 상한이다. 같은 망의 아무 기기나 응답을 얼마든지 보낼 수
+    // 있고, 모은 레코드는 서버를 지을 때 서로 견주므로 수를 묶어야 메모리와 시간이 함께 묶인다.
+    inline constexpr std::size_t dns_record_limit { 2048 };
+    inline constexpr std::size_t smb_server_limit { 256 };
+    inline constexpr std::size_t smb_address_limit { 16 };
+
     // "a.b.local"을 라벨로 나눈다. 빈 라벨은 버린다.
     [[nodiscard]] dns_name make_dns_name(std::string_view dotted);
     [[nodiscard]] bool same_dns_name(const dns_name& left, const dns_name& right) noexcept;
@@ -76,12 +84,18 @@ namespace luil::net {
     // 포인터가 앞쪽이 아닌 자리를 가리키면(고리) nullopt다.
     [[nodiscard]] std::optional<dns_message> parse_dns_message(std::span<const std::uint8_t> packet);
 
+    // 받은 패킷 하나의 레코드를 `records`에 모은다. 응답이 아니거나 읽지 못하는 패킷은 버린다. 이미 있는 것과 같은 레코드
+    // (TTL은 견주지 않는다)와 쓰지 않는 TXT는 더하지 않고, `dns_record_limit`에 닿으면 더 받지 않는다. `scope`는 받은
+    // 인터페이스 이름이다.
+    void add_dns_response(std::span<const std::uint8_t> packet, std::string_view scope, std::vector<dns_record>& records);
+
     // 모은 레코드에서 SMB 서버(`_smb._tcp.local`의 인스턴스)를 짓는다. PTR이 인스턴스를, 그 SRV가 호스트와 포트를,
     // 호스트의 A·AAAA가 주소를 준다. 주소는 IPv4가 먼저이고, 링크 로컬 IPv6는 레코드의 `scope`를 붙이며 그것을 모르면
-    // 뺀다. SRV가 없는 인스턴스는 뺀다. 이름 차례다.
+    // 뺀다. SRV가 없는 인스턴스는 뺀다. 서버는 `smb_server_limit`, 주소는 서버마다 `smb_address_limit`까지다. 이름 차례다.
     [[nodiscard]] std::vector<smb_server_found> collect_smb_servers(std::span<const dns_record> records);
 
-    // 아직 SRV를 모르는 인스턴스와 주소를 모르는 호스트에 물을 질문이다 (찾기의 둘째 걸음).
+    // 아직 SRV를 모르는 인스턴스와 주소를 모르는 호스트에 물을 질문이다 (찾기의 둘째 걸음). 질의가 `dns_packet_limit`
+    // 안에 드는 만큼만 낸다.
     [[nodiscard]] std::vector<dns_question> missing_smb_questions(std::span<const dns_record> records);
 
     // 주소 하나의 글 꼴이다 ("192.168.0.10", "fe80::1%wlan0"). 범위를 모르는 링크 로컬 IPv6는 빈 글이다.

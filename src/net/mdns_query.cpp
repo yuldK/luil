@@ -11,12 +11,9 @@
 #include <algorithm>
 #include <cerrno>
 #include <cstring>
-#include <optional>
 
 namespace luil::net {
     namespace {
-        // mDNS 패킷의 상한이다 (점보 프레임까지, RFC 6762 17).
-        constexpr std::size_t max_packet { 9000 };
         // poll 한 번이 기다리는 상한이다. 멈춤을 이만큼 안에 본다.
         constexpr int poll_slice_ms { 100 };
 
@@ -50,19 +47,6 @@ namespace luil::net {
         [[nodiscard]] bool is_version6(const std::string& address)
         {
             return address.find(':') != std::string::npos;
-        }
-
-        // 받은 패킷 하나를 읽어 레코드를 더한다.
-        void accept_packet(const std::uint8_t* const data, const std::size_t size, const std::string& scope, std::vector<dns_record>& records)
-        {
-            const std::optional<dns_message> message { parse_dns_message(std::span<const std::uint8_t> { data, size }) };
-            if (message.has_value() == false || message->response() == false)
-                return;
-            for (dns_record record : message->records)
-            {
-                record.scope = scope;
-                records.push_back(std::move(record));
-            }
         }
     }
 
@@ -170,7 +154,7 @@ namespace luil::net {
             return false;
         }
 
-        std::vector<std::uint8_t> buffer(max_packet);
+        std::vector<std::uint8_t> buffer(dns_packet_limit);
         while (true)
         {
             if (stop && stop(records))
@@ -205,7 +189,7 @@ namespace luil::net {
                     if (from->sin6_scope_id != 0 && ::if_indextoname(from->sin6_scope_id, name) != nullptr)
                         scope = name;
                 }
-                accept_packet(buffer.data(), static_cast<std::size_t>(size), scope, records);
+                add_dns_response(std::span<const std::uint8_t> { buffer.data(), static_cast<std::size_t>(size) }, scope, records);
             }
         }
     }

@@ -31,8 +31,8 @@ namespace luil::net {
     // 이 기기의 켜진 멀티캐스트 인터페이스(루프백 밖)마다 mDNS 묶음 주소를 낸다 (IPv4와 IPv6).
     [[nodiscard]] std::vector<mdns_destination> mdns_destinations();
 
-    // 질의 하나를 모든 곳으로 보내고 `deadline`까지 답을 모아 `records`에 더한다. 응답(QR 비트)만 읽고, 읽지 못하는 패킷은
-    // 버린다. IPv6로 온 답의 레코드에는 받은 인터페이스 이름을 붙인다. `stop`이 참이면 일찍 끝낸다 — 모은 레코드를 보고
+    // 질의 하나를 모든 곳으로 보내고 `deadline`까지 답을 모아 `records`에 더한다. 모으는 규칙(응답만 읽기, 중복과 상한)은
+    // `add_dns_response`다. IPv6로 온 답의 레코드에는 받은 인터페이스 이름을 붙인다. `stop`이 참이면 일찍 끝낸다 — 모은 레코드를 보고
     // 끝낼 수도 있다. 소켓을 열지 못했거나 어느 곳으로도 보내지 못했으면 거짓이고 `error`가 이유다.
     [[nodiscard]] bool mdns_exchange(std::span<const std::uint8_t> query, std::span<const mdns_destination> destinations, std::chrono::steady_clock::time_point deadline,
         const std::function<bool(const std::vector<dns_record>&)>& stop, std::vector<dns_record>& records, std::string& error);
