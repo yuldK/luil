@@ -43,6 +43,9 @@ namespace luil {
         // code face로 배치하고 바탕을 `raised_background`로 칠한다. 고대비에서는 그 바탕이 창 바탕과 같아 face만 남는 단서다.
         //  - 배치가 없는 측정기 길은 보통 글꼴로 재고 그리며 바탕만 칠한다.
         bool code { false };
+
+        // 모든 필드를 견준다. 구간이 바뀌었는지를 보는 자리는 이것을 써야 새 필드가 빠지지 않는다.
+        [[nodiscard]] bool operator==(const text_span&) const = default;
     };
 
     struct line_decoration

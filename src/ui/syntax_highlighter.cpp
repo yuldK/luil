@@ -43,22 +43,6 @@ namespace luil {
             return length >= 2 && text[start + length - 2] == u8'\r' ? length - 2 : length - 1;
         }
 
-        [[nodiscard]] bool same_span(const text_span& first, const text_span& second) noexcept
-        {
-            return first.begin == second.begin
-                && first.end == second.end
-                && first.color == second.color
-                && first.bold == second.bold
-                && first.background == second.background
-                && first.italic == second.italic;
-        }
-
-        [[nodiscard]] bool same_spans(const std::vector<text_span>& first, const std::vector<text_span>& second) noexcept
-        {
-            return first.size() == second.size()
-                && std::equal(first.begin(), first.end(), second.begin(), same_span);
-        }
-
         [[nodiscard]] bool is_ascii(const std::u8string_view text) noexcept
         {
             return std::ranges::all_of(text, [](const char8_t byte) { return byte < 0x80; });
@@ -169,7 +153,7 @@ namespace luil {
     std::shared_ptr<const std::vector<text_span>> syntax_highlighter::spans()
     {
         if (published_ == nullptr
-            || (touched_ && same_spans(*published_, spans_) == false))
+            || (touched_ && *published_ != spans_))
             published_ = std::make_shared<const std::vector<text_span>>(spans_);
         touched_ = false;
         return published_;

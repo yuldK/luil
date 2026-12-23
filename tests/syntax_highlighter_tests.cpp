@@ -119,19 +119,15 @@ namespace {
         return config;
     }
 
+    // 구간의 모든 필드를 견준다. `text_span`은 출력 연산자가 없어 `REQUIRE`에는 참·거짓만 넘긴다.
     [[nodiscard]] bool same_span(const text_span& first, const text_span& second) noexcept
     {
-        return first.begin == second.begin
-            && first.end == second.end
-            && first.color == second.color
-            && first.bold == second.bold
-            && first.background == second.background
-            && first.italic == second.italic;
+        return first == second;
     }
 
     [[nodiscard]] bool same_spans(const std::vector<text_span>& first, const std::vector<text_span>& second) noexcept
     {
-        return first.size() == second.size() && std::equal(first.begin(), first.end(), second.begin(), same_span);
+        return first == second;
     }
 
     // 같은 글을 처음부터 칠한 구간이다. 증분 결과가 이것과 같아야 한다.
@@ -545,6 +541,33 @@ TEST_CASE("The highlight is steady when nothing changed and publishes a new vect
     const auto after_two { highlighter.spans() };
     REQUIRE(after_two != after_edit);
     REQUIRE(highlighter.spans() == after_two);
+}
+
+TEST_CASE("A repaint that only turns underline or code on publishes a new vector", "[ui][syntax]")
+{
+    // 첫 글자만 다른 같은 길이의 글에서 범위와 색은 그대로이고 밑줄이나 code face만 바뀐다.
+    luil::syntax_highlighter_config config {};
+    config.lexer = [](const std::u8string_view line, const int state, std::vector<text_span>& spans) {
+        if (line.empty() == false)
+            spans.push_back({ .begin = 0, .end = line.size(), .underline = line.front() == u8'u', .code = line.front() == u8'c' });
+        return state;
+    };
+    luil::syntax_highlighter highlighter { config };
+    highlighter.update(u8"a text");
+    const auto plain { highlighter.spans() };
+    REQUIRE(plain->size() == 1);
+
+    highlighter.update(u8"u text");
+    const auto underlined { highlighter.spans() };
+    REQUIRE(underlined != plain);
+    REQUIRE(underlined->front().underline);
+    REQUIRE(plain->front().underline == false);
+
+    highlighter.update(u8"c text");
+    const auto coded { highlighter.spans() };
+    REQUIRE(coded != underlined);
+    REQUIRE(coded->front().code);
+    REQUIRE(coded->front().underline == false);
 }
 
 TEST_CASE("A new document starts from nothing after reset", "[ui][syntax]")
