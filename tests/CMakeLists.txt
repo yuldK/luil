@@ -695,6 +695,10 @@ if(LUIL_PLATFORM STREQUAL "macos")
         # 목록은 `%%`로 이어 건넨다 (명령 줄의 `;`는 인자를 가른다). 실행기가 다시 목록으로 푼다.
         # SKIP의 정규식이 출력에 나오면 실패가 아니라 건너뜀이다 (그 세션에서는 검증할 수 없는 경우).
         function(luil_add_window_script_test name script)
+            # 입력 대본을 넣지 않은 구성에는 창 test가 없다. 대본이 돌지 않아 앱이 끝나지 않는다 (preset `macos-arm64-core`가 켠다).
+            if(NOT LUIL_ENABLE_APPLE_DEVELOPMENT_HOOKS)
+                return()
+            endif()
             cmake_parse_arguments(PARSE_ARGV 2 test "" "SKIP" "ARGUMENTS;EXPECT;ONCE;ABSENT")
             list(JOIN test_ARGUMENTS "%%" arguments)
             list(JOIN test_EXPECT "%%" expect)

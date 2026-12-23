@@ -393,6 +393,10 @@ endif()
 if(LUIL_ENABLE_SMB)
     enable_language(C)
 endif()
+# macOS·iOS host의 개발용 길이다. 환경 변수로 입력 대본을 돌리고(`LUIL_MACOS_INPUT_SCRIPT`, macOS) 그린 frame을 파일에
+# 남긴다(`LUIL_MACOS_FRAME_CAPTURE`). **기본은 끈다** — 배포한 앱이 환경 변수만으로 입력을 받거나 화면을 내놓지 않게 한다.
+# 끈 구성은 그 소스를 넣지 않는다. 다른 플랫폼에서는 뜻이 없다 (docs/concepts/build-system.md).
+option(LUIL_ENABLE_APPLE_DEVELOPMENT_HOOKS "Build the macOS/iOS development hooks driven by environment variables (input script, frame capture)." OFF)
 # Skia 패키지의 기능별 아카이브를 쓰는 기능이다. **모두 기본은 끈다.**
 # 끈 기능은 그 아카이브를 링크하지도, 그 고지를 싣지도 않고, 공개 API는 그대로
 # 남아 "지원 안 함"으로 답한다 (SMB와 같은 규칙). 켠 기능도 앱이 그 API를 부르지
