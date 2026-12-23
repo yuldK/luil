@@ -365,6 +365,8 @@ namespace luil::macos {
         bool shadow_stale { true };
         // 사용자가 가장자리를 끌어 크기를 바꾸는 중이다. 배치는 끝에 한 번 알린다 (Win32 `WM_EXITSIZEMOVE`와 같다).
         bool live_resizing { false };
+        // 가림 알림이 마지막으로 알린 값이다. 알림이 오기 전의 새 창은 가리지 않은 것으로 본다 (`report_lifecycle`).
+        bool occluded { false };
         // 배경 효과 view(창 내용 맨 아래)와 마지막으로 알린 상태다. 효과가 섰으면 바탕을 `backdrop_background`로 칠한다.
         NSVisualEffectView* effect { nil };
         bool backdrop_applied { false };
@@ -665,10 +667,9 @@ namespace luil::macos {
             pump();
         }
 
-        // 앱이 앞에 섰거나 다른 앱에 자리를 내줬다. 창 사이를 오가는 것은 수명 주기가 아니다.
+        // 앱이 앞에 섰거나 다른 앱에 자리를 내줬다. 수명 주기는 활성이 아니라 보임을 따른다 (`report_lifecycle`).
         void on_active(const bool active)
         {
-            post_lifecycle(active ? app_lifecycle::foreground : app_lifecycle::background);
             watch_clipboard(active);
             // 걸지 못한 전역 단축키는 앱이 앞으로 올 때 한 번 다시 건다 (Win32의 주 창 활성화와 같은 자리).
             if (active && hotkeys_ != nullptr && host_ != nullptr)
@@ -712,7 +713,14 @@ namespace luil::macos {
 
         void on_occlusion_changed(native_surface& surface)
         {
+            surface.occluded = (surface.window.occlusionState & NSWindowOcclusionStateVisible) == 0;
             surface.dirty = true;
+            pump();
+        }
+
+        // 창을 최소화했거나 앱을 숨기거나 다시 냈다. 수명 주기는 `pump`가 알린다.
+        void on_visibility_changed()
+        {
             pump();
         }
 
@@ -2623,7 +2631,32 @@ namespace luil::macos {
                 paint(*surface);
             for (std::unique_ptr<native_surface>& popup : popups_)
                 paint(*popup);
+            report_lifecycle();
             arm_timer();
+        }
+
+        // 창이 보이는가가 바뀌었으면 앱에 알린다. 앱을 숨기거나 창이 모두 최소화·가림·내림이면 background다 (활성은 보지 않는다).
+        //  - 보임이 바뀌는 알림(가림, 최소화, 앱 숨김)은 모두 `pump`로 온다.
+        //  - smoke 구동은 창의 가림을 보지 않는다 (`window_visible`).
+        void report_lifecycle()
+        {
+            const auto presence = [](const native_surface& surface) -> window_presence {
+                return { surface.window.visible == YES, surface.window.miniaturized == YES, surface.occluded };
+            };
+            std::vector<window_presence> windows {};
+            windows.reserve(1 + secondary_.size() + popups_.size());
+            windows.push_back(presence(main_));
+            for (const std::unique_ptr<native_surface>& surface : secondary_)
+                windows.push_back(presence(*surface));
+            for (const std::unique_ptr<native_surface>& popup : popups_)
+                windows.push_back(presence(*popup));
+
+            const bool shown { config_.smoke_test || application_shown([NSApp isHidden] == YES, windows) };
+            if (const std::optional<app_lifecycle> changed { lifecycle_change(lifecycle_, shown) }; changed.has_value())
+            {
+                lifecycle_ = changed;
+                post_lifecycle(*changed);
+            }
         }
 
         // 다음에 깰 시각에 시계를 건다. 창마다의 그림 예고와 초점 요청의 기한 가운데 가장 이른 쪽이다.
@@ -4448,6 +4481,8 @@ namespace luil::macos {
         bool key_handled_ { false };
         // 암호 칸의 글자와 보안 입력이다.
         secret_keyboard secret_keyboard_ {};
+        // 앱에 마지막으로 알린 수명 주기다 (`report_lifecycle`).
+        std::optional<app_lifecycle> lifecycle_ {};
         // 답을 기다리는 Command·Control 조합과 되넘기는 중인 키다 (`key_equivalent`).
         std::map<std::uint64_t, NSEvent*> held_keys_ {};
         std::uint64_t last_key_ticket_ { 0 };
@@ -5194,6 +5229,13 @@ static luil::pointer_button luil_other_mouse_button(NSEvent* event) noexcept
     static_cast<void>(notification);
     if (self.owner != nullptr)
         self.owner->on_active(false);
+}
+
+- (void)applicationDidHide:(NSNotification*)notification
+{
+    static_cast<void>(notification);
+    if (self.owner != nullptr)
+        self.owner->on_visibility_changed();
 }
 
 - (void)applicationDidUnhide:(NSNotification*)notification
