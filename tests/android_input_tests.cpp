@@ -377,6 +377,22 @@ TEST_CASE("Leaving the window cancels a held touch", "[android][input]")
     REQUIRE(translator.cancel_all(luil::android::event_time(20)).empty());
 }
 
+TEST_CASE("Gamepad buttons and the remaining media keys are left to the system", "[android][input][keys]")
+{
+    using luil::android::app_takes_key;
+    // 모두 받겠다고 해도 게임패드 버튼과 미디어 키는 먹지 않는다. 먹으면 시스템이 대신할 키를 보내지 않는다.
+    const luil::android::key_claims all { .popups_visible = true, .back_claimed = true, .volume_keys_claimed = true };
+    for (std::int32_t key { AKEYCODE_BUTTON_A }; key <= AKEYCODE_BUTTON_MODE; ++key)
+        REQUIRE(app_takes_key(key, all) == false);
+    for (std::int32_t key { AKEYCODE_BUTTON_1 }; key <= AKEYCODE_BUTTON_16; ++key)
+        REQUIRE(app_takes_key(key, all) == false);
+    for (const std::int32_t key : { AKEYCODE_MEDIA_REWIND, AKEYCODE_MEDIA_FAST_FORWARD, AKEYCODE_MEDIA_RECORD, AKEYCODE_MEDIA_EJECT, AKEYCODE_MEDIA_SKIP_FORWARD })
+        REQUIRE(app_takes_key(key, all) == false);
+    // 방향 pad와 A의 대신 키는 앱의 것이다.
+    REQUIRE(app_takes_key(AKEYCODE_DPAD_CENTER, all));
+    REQUIRE(app_takes_key(AKEYCODE_DPAD_UP, all));
+}
+
 TEST_CASE("A cancelled back release does not go back", "[android][input][keys]")
 {
     using luil::android::back_key_released;

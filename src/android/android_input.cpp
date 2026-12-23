@@ -451,11 +451,26 @@ namespace luil::android {
         case AKEYCODE_MEDIA_STOP:
         case AKEYCODE_MEDIA_NEXT:
         case AKEYCODE_MEDIA_PREVIOUS:
+        case AKEYCODE_MEDIA_REWIND:
+        case AKEYCODE_MEDIA_FAST_FORWARD:
+        case AKEYCODE_MEDIA_RECORD:
+        case AKEYCODE_MEDIA_CLOSE:
+        case AKEYCODE_MEDIA_EJECT:
+        case AKEYCODE_MEDIA_AUDIO_TRACK:
+        case AKEYCODE_MEDIA_TOP_MENU:
+        case AKEYCODE_MEDIA_SKIP_FORWARD:
+        case AKEYCODE_MEDIA_SKIP_BACKWARD:
+        case AKEYCODE_MEDIA_STEP_FORWARD:
+        case AKEYCODE_MEDIA_STEP_BACKWARD:
         case AKEYCODE_HEADSETHOOK:
             return false;
         default:
-            return true;
+            break;
         }
+        // 게임패드 버튼은 앱이 먹지 않아야 시스템이 대신할 키를 만든다 (A는 `DPAD_CENTER`, B는 `BACK`).
+        // 만든 키는 다시 이 필터를 지난다.
+        const bool gamepad { (key_code >= AKEYCODE_BUTTON_A && key_code <= AKEYCODE_BUTTON_MODE) || (key_code >= AKEYCODE_BUTTON_1 && key_code <= AKEYCODE_BUTTON_16) };
+        return gamepad == false;
     }
 
     void input_translator::set_dead_key_combiner(dead_key_combiner combine)

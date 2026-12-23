@@ -102,6 +102,8 @@ namespace luil::android {
     //  - 뒤로 가기: popup이 떠 있거나 앱이 받겠다고 했을 때만 앱의 것이다. 아니면 Activity가 앱을 끝낸다.
     //  - 볼륨 올림·내림: 앱이 받겠다고 했을 때만 앱의 것이다. 아니면 시스템이 소리 크기를 바꾼다.
     //  - 홈·음소거·카메라·전원·앱 전환·미디어 키는 언제나 시스템의 것이다. 앱이 먹으면 소리도 못 끈다.
+    //  - 게임패드 버튼(`BUTTON_A`~`BUTTON_MODE`, `BUTTON_1`~`BUTTON_16`)도 남긴다. 처리하지 않은 버튼에만 시스템이
+    //    대신할 키(A는 확인, B는 뒤로 가기)를 보낸다. 그래서 게임패드 버튼 자체는 앱에 오지 않는다.
     //  - 그 밖의 키는 앱의 것이다.
     [[nodiscard]] bool app_takes_key(std::int32_t key_code, const key_claims& claims) noexcept;
 
