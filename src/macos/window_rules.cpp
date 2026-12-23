@@ -66,6 +66,22 @@ namespace luil::macos {
         return { adjusted.left, adjusted.top, adjusted.left + proposed.width(), adjusted.top + proposed.height() };
     }
 
+    bool application_shown(const bool application_hidden, const std::span<const window_presence> windows) noexcept
+    {
+        if (application_hidden)
+            return false;
+        return std::ranges::any_of(windows, [](const window_presence& window) { return window.visible && window.miniaturized == false && window.occluded == false; });
+    }
+
+    std::optional<app_lifecycle> lifecycle_change(const std::optional<app_lifecycle> reported, const bool shown) noexcept
+    {
+        if (shown && reported != app_lifecycle::foreground)
+            return app_lifecycle::foreground;
+        if (shown == false && reported == app_lifecycle::foreground)
+            return app_lifecycle::background;
+        return std::nullopt;
+    }
+
     popup_screen_frame place_popup_on_screen(
         const screen_point origin, const int offset_x, const int offset_y, const int width, const int height, const screen_area& work, const bool anchor_is_popup) noexcept
     {
