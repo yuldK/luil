@@ -318,7 +318,8 @@ namespace luil::win32 {
         public IGridItemProvider,
         public ITableProvider,
         public ITableItemProvider,
-        public IScrollProvider
+        public IScrollProvider,
+        public IWindowProvider
     {
     public:
         // `container`가 있으면 이 provider는 모델 container의 항목이다. 그 행이 tree에 없어도 container의 모델이
@@ -453,7 +454,21 @@ namespace luil::win32 {
         HRESULT STDMETHODCALLTYPE get_HorizontallyScrollable(BOOL* result) override;
         HRESULT STDMETHODCALLTYPE get_VerticallyScrollable(BOOL* result) override;
 
+        // IWindowProvider다 (modal 대화상자). `get_IsModal`만 뜻이 있고, 창의 조작은 `UIA_E_INVALIDOPERATION`이다.
+        HRESULT STDMETHODCALLTYPE SetVisualState(WindowVisualState state) override;
+        HRESULT STDMETHODCALLTYPE Close() override;
+        HRESULT STDMETHODCALLTYPE WaitForInputIdle(int milliseconds, BOOL* result) override;
+        HRESULT STDMETHODCALLTYPE get_CanMaximize(BOOL* result) override;
+        HRESULT STDMETHODCALLTYPE get_CanMinimize(BOOL* result) override;
+        HRESULT STDMETHODCALLTYPE get_IsModal(BOOL* result) override;
+        HRESULT STDMETHODCALLTYPE get_WindowVisualState(WindowVisualState* result) override;
+        HRESULT STDMETHODCALLTYPE get_WindowInteractionState(WindowInteractionState* result) override;
+        HRESULT STDMETHODCALLTYPE get_IsTopmost(BOOL* result) override;
+
     private:
+        // Window 패턴의 고정된 답이다. 요소가 사라졌으면 `UIA_E_ELEMENTNOTAVAILABLE`이다.
+        template<typename value_type>
+        [[nodiscard]] HRESULT window_answer(value_type* result, value_type value) const;
         // 지금 tree에서 이 id를 다시 찾는다. 없으면 nullptr다.
         [[nodiscard]] const ui_element* resolve(const ui_tree** tree = nullptr) const;
         // `resolve`에 모델 항목을 더한 것이다.

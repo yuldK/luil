@@ -192,6 +192,13 @@ namespace luil::win32 {
             variant.lVal = value;
         }
 
+        // 뒤를 가둔 대화상자다 (modal dialog, modal 시트, 덮개 풍선). 가두지 않는 대화상자는 modal이 아니고, 가두기만
+        // 하는 것(표의 칸 편집기)은 대화상자가 아니다.
+        [[nodiscard]] bool modal_dialog(const ui_element& element)
+        {
+            return element.focus_trap() && element.accessibility().role == access_role::dialog;
+        }
+
         // kind:owner — 자동화 script가 요소를 집는 손잡이다 (AutomationId).
         [[nodiscard]] std::wstring automation_id_of(const ui_element_id& id)
         {
@@ -1250,6 +1257,8 @@ namespace luil::win32 {
             *object = static_cast<ITableItemProvider*>(this);
         else if (riid == __uuidof(IScrollProvider))
             *object = static_cast<IScrollProvider*>(this);
+        else if (riid == __uuidof(IWindowProvider))
+            *object = static_cast<IWindowProvider*>(this);
         else
         {
             *object = nullptr;
@@ -1377,6 +1386,11 @@ namespace luil::win32 {
                 if (info.scroll.has_value())
                     *result = static_cast<IScrollProvider*>(this);
                 break;
+            case UIA_WindowPatternId:
+                // modal인지를 이 패턴으로 묻는 client가 있다. 창의 조작은 하지 않는다.
+                if (modal_dialog(*element))
+                    *result = static_cast<IWindowProvider*>(this);
+                break;
             case UIA_ValuePatternId:
                 // 텍스트 칸은 글이 비어도 값 패턴이다 — 빈 글이 곧 값이다.
                 if (info.role == access_role::edit || info.role == access_role::combo_box || info.value.empty() == false)
@@ -1476,6 +1490,11 @@ namespace luil::win32 {
                 break;
             case UIA_ControlTypePropertyId:
                 set_int(*result, control_type_for(element->accessibility().role));
+                break;
+            case UIA_IsDialogPropertyId:
+                // 화면 읽기가 대화상자로 알고 제목과 내용을 읽는 표지다. 뒤의 내용은 접근 tree에 없으므로 가둔 것만 단다.
+                if (modal_dialog(*element))
+                    set_bool(*result, true);
                 break;
             case UIA_AutomationIdPropertyId: {
                 const std::wstring identifier { automation_id_of(id_) };
@@ -1986,6 +2005,78 @@ namespace luil::win32 {
             *result = toggle_state_of(info);
             return S_OK;
         });
+    }
+
+    // IWindowProvider다. modal 대화상자가 내건다. 대화상자는 OS 창이 아니라 tree 안의 요소라 창의 조작(닫기, 크기와
+    // 자리 바꾸기)은 받지 않는다 — 닫는 길은 안의 단추와 Esc다.
+    template<typename value_type>
+    HRESULT uia_element_provider::window_answer(value_type* result, const value_type value) const
+    {
+        return guarded([&]() -> HRESULT {
+            if (result == nullptr)
+                return E_POINTER;
+            if (resolve() == nullptr)
+                return UIA_E_ELEMENTNOTAVAILABLE;
+            *result = value;
+            return S_OK;
+        });
+    }
+
+    HRESULT uia_element_provider::SetVisualState(const WindowVisualState)
+    {
+        return UIA_E_INVALIDOPERATION;
+    }
+
+    HRESULT uia_element_provider::Close()
+    {
+        return UIA_E_INVALIDOPERATION;
+    }
+
+    HRESULT uia_element_provider::WaitForInputIdle(const int, BOOL* result)
+    {
+        if (result == nullptr)
+            return E_POINTER;
+        *result = FALSE;
+        return UIA_E_INVALIDOPERATION;
+    }
+
+    HRESULT uia_element_provider::get_CanMaximize(BOOL* result)
+    {
+        return window_answer(result, FALSE);
+    }
+
+    HRESULT uia_element_provider::get_CanMinimize(BOOL* result)
+    {
+        return window_answer(result, FALSE);
+    }
+
+    HRESULT uia_element_provider::get_IsModal(BOOL* result)
+    {
+        return guarded([&]() -> HRESULT {
+            if (result == nullptr)
+                return E_POINTER;
+            *result = FALSE;
+            const ui_element* const element { resolve() };
+            if (element == nullptr)
+                return UIA_E_ELEMENTNOTAVAILABLE;
+            *result = modal_dialog(*element) ? TRUE : FALSE;
+            return S_OK;
+        });
+    }
+
+    HRESULT uia_element_provider::get_WindowVisualState(WindowVisualState* result)
+    {
+        return window_answer(result, WindowVisualState_Normal);
+    }
+
+    HRESULT uia_element_provider::get_WindowInteractionState(WindowInteractionState* result)
+    {
+        return window_answer(result, WindowInteractionState_ReadyForUserInteraction);
+    }
+
+    HRESULT uia_element_provider::get_IsTopmost(BOOL* result)
+    {
+        return window_answer(result, FALSE);
     }
 
     HRESULT uia_element_provider::Select()

@@ -102,7 +102,7 @@ element가 다음을 모두 만족하면 빠진다.
 
 대화가 뜨고 닫히면 뒤의 내용이 빠지고 다시 서는 것이 구조 변화로 나간다. 대화가 떠 있는 동안 뒤의 live region은 알리지 않고, 대화가 닫혀 다시 서면 글을 가진 채 새로 선 것처럼 알린다.
 
-대화의 root는 `access_role::dialog`다. Windows는 이것을 ControlType Window로 낸다. UIA의 modal 값이나 iOS의 `accessibilityViewIsModal` 같은 플랫폼 modal 속성은 내지 않는다.
+대화의 root는 `access_role::dialog`다. Windows는 이것을 ControlType Window로 낸다. 초점을 가둔 대화상자에는 `IsDialog` 속성을 달고 Window 패턴을 내건다(`IsModal`은 참, 창의 조작은 받지 않는다). 화면 읽기가 대화상자의 제목과 내용을 읽는 근거가 `IsDialog`이고, modal인지를 Window 패턴으로 묻는 client가 있어 둘 다 낸다. 비modal 풍선·시트는 pane이라 어느 것도 달지 않는다. iOS의 `accessibilityViewIsModal` 같은 다른 플랫폼의 modal 속성은 내지 않는다.
 
 ## Provider identity와 수명
 
