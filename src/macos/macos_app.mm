@@ -628,16 +628,12 @@ namespace luil::macos {
 
         // `[NSApp run]`을 끝낸다.
         //  - modal 세션(대화상자·패널의 `runModal`)이 도는 동안의 `stop:`은 그 세션만 끝낸다. 그대로 두면 창이 모두 사라진 프로세스가
-        //    남는다. 세션을 먼저 끊고, 세션이 끝난 뒤의 바깥 run loop(기본 모드)에서 다시 부른다.
+        //    남는다. 세션을 먼저 끊고, 세션이 끝난 뒤의 바깥 run loop에서 다시 부른다 (`schedule_modal_abort`).
+        //  - 거듭 불려도 된다. `stop:`은 끝낸다는 표시를 다시 세울 뿐이고, 빈 이벤트가 남아도 다루는 곳이 없다.
         void end_run()
         {
             if ([NSApp modalWindow] != nil)
             {
-                const std::shared_ptr<wake_state> state { wake_ };
-                CFRunLoopPerformBlock(CFRunLoopGetMain(), kCFRunLoopDefaultMode, ^{
-                  if (state->target != nullptr)
-                      state->target->end_run();
-                });
                 schedule_modal_abort(16);
                 return;
             }
@@ -651,6 +647,8 @@ namespace luil::macos {
         // 다음 차례에 modal 세션을 끊는다. `abortModal`은 예외로 세션을 빠져나갈 수 있어, 다른 일이 쌓인 stack이 아닌 빈 블록에서
         // 마지막에 부른다.
         //  - 겹친 세션은 안쪽부터 하나씩 끝난다. 끊기지 않는 세션에 매달려 돌지 않게 횟수를 둔다. 남으면 종료를 다시 청할 때 잇는다.
+        //  - 뒤를 이을 블록은 `abortModal` 바로 앞, 같은 블록 안에서 넣는다. run loop는 블록 목록을 떼어 내 돌리므로, 먼저 넣어 둔
+        //    블록은 예외가 그 목록과 함께 버린다. 도는 중에 넣은 블록은 새 목록에 들어가 남는다.
         void schedule_modal_abort(const int attempts)
         {
             if (attempts <= 0)
@@ -658,12 +656,34 @@ namespace luil::macos {
             const std::shared_ptr<wake_state> state { wake_ };
             CFRunLoopRef const loop { CFRunLoopGetMain() };
             CFRunLoopPerformBlock(loop, kCFRunLoopCommonModes, ^{
-              if (state->target == nullptr || [NSApp modalWindow] == nil)
+              if (state->target == nullptr)
                   return;
+              if ([NSApp modalWindow] == nil)
+              {
+                  state->target->end_run();
+                  return;
+              }
               state->target->schedule_modal_abort(attempts - 1);
+              state->target->schedule_end_run();
               [NSApp abortModal];
             });
             CFRunLoopWakeUp(loop);
+        }
+
+        // 바깥 run loop(기본 모드)로 돌아오면 `end_run`을 부른다.
+        //  - modal 세션 안에서 기본 모드가 돌 수도 있다. 그때 `end_run`을 부르면 세션 끊기가 겹겹이 불어나므로 자리만 다시 잡는다.
+        //    run loop를 깨우지 않아 기다리는 동안 헛돌지 않는다.
+        void schedule_end_run()
+        {
+            const std::shared_ptr<wake_state> state { wake_ };
+            CFRunLoopPerformBlock(CFRunLoopGetMain(), kCFRunLoopDefaultMode, ^{
+              if (state->target == nullptr)
+                  return;
+              if ([NSApp modalWindow] != nil)
+                  state->target->schedule_end_run();
+              else
+                  state->target->end_run();
+            });
         }
 
         // --- 창 알림 ---
