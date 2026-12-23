@@ -22,11 +22,11 @@
 // 돈다 — libsmb2의 서버 고리는 프로세스의 모든 libsmb2 문맥을 돌아, 한 프로세스에 두면 client 문맥까지 건드린다.
 //  - 사용자는 `reader`, 암호는 `secret`이다. 틀린 암호는 STATUS_LOGON_FAILURE로 답한다. 손으로 볼 때를 위해 guest도
 //    받는다 (mobile demo를 이 서버에 붙여 볼 때 사용자 칸을 비운다).
-//  - 서명을 할 수 있다고 알리지 않는다. 계정으로 붙는 client는 서명 정책을 `follow_server`로 둔다. 서명을 요구하는 client는
-//    거절당한다.
+//  - 둘째 인자가 `signing`이면 서명을 할 수 있다고 알린다. 그때 서명을 요구하는 client의 요청을 검증하고 답에 서명한다.
+//    없으면 알리지 않는다. 계정으로 붙는 client는 서명 정책을 `follow_server`로 둔다. 서명을 요구하는 client는 거절당한다.
 //  - `drop-once` 폴더를 처음 열면 답하지 않고 연결을 끊는다 (끊긴 연결의 재시도 자리). 그다음부터는 빈 폴더다.
 //  - `slow` 폴더는 열기에 2초가 걸린다 (취소·정지 자리). 그동안 서버 전체가 멈춘다.
-//  - 인자는 들을 포트 하나다. 시험이 SIGKILL로 거둔다.
+//  - 첫 인자는 들을 포트다. 시험이 SIGKILL로 거둔다.
 namespace {
     struct node
     {
@@ -274,6 +274,7 @@ int main(const int argc, char** const argv)
     server.port = static_cast<uint16_t>(std::atoi(argv[1]));
     server.handlers = &handlers;
     server.allow_anonymous = 1;
+    server.signing_enabled = argc > 2 && std::strcmp(argv[2], "signing") == 0 ? 1 : 0;
     std::strcpy(server.hostname, "luil-test");
     return smb2_serve_port(&server, 16, on_new_client, nullptr) == 0 ? 0 : 1;
 }
