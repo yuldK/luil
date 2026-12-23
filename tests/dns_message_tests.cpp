@@ -1,4 +1,5 @@
 #include "net/dns_message.h"
+#include "net/smb_rules.h"
 
 #include "dns_test_packets.h"
 
@@ -208,6 +209,28 @@ TEST_CASE("A server without addresses asks for them and uses its host name meanw
     REQUIRE(servers.size() == 1u);
     CHECK(servers[0].addresses.empty());
     CHECK(servers[0].server() == u8"backup.local:4445");
+}
+
+TEST_CASE("Names from the network reach the app as valid UTF-8 without control characters", "[net][dns][smb]")
+{
+    using namespace std::string_view_literals;
+    dns_test::packet response {};
+    // 표시 이름에 깨진 바이트, NUL, 제어 문자가 있다.
+    constexpr std::string_view instance { "Bad\xff\0\x07name._smb._tcp.local"sv };
+    response.ptr("_smb._tcp.local", instance);
+    response.srv(instance, 445, "nas.local");
+    // 호스트 이름이 깨진 서버는 주소가 있어도 싣지 않는다.
+    response.ptr("_smb._tcp.local", "Broken host._smb._tcp.local");
+    response.srv("Broken host._smb._tcp.local", 445, "na\xc0s.local");
+    response.a("na\xc0s.local", { 10, 0, 0, 2 });
+    const std::vector<luil::net::dns_record> records { parse(response.finish())->records };
+
+    std::vector<luil::net::smb_server_found> servers { luil::net::collect_smb_servers(records) };
+    REQUIRE(servers.size() == 2u);
+    luil::net::smb_filter_found_servers(servers);
+    REQUIRE(servers.size() == 1u);
+    CHECK(servers[0].name == u8"Bad\uFFFD\uFFFD\uFFFDname");
+    CHECK(servers[0].host == u8"nas.local");
 }
 
 TEST_CASE("DNS names compare without ASCII case and keep dots inside labels", "[net][dns]")
