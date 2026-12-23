@@ -361,10 +361,6 @@ namespace demo {
                 live_client_.store(client_.get());
             }
 
-            //  - 시험 키의 비밀 값은 들이지 않는다. 데모는 서명하지 않고 미리 서명한 바이트만 낸다.
-
-            // `받은 파일 지우기`다. 폴더를 통째로 비우고 다시 세운다 (상태 파일의 sequence도 함께 지워진다).
-
             // OS 알림 단추 하나를 OS에 옮기고 답과 지금 상태를 토스트 페이지에 넘긴다. logic thread에서 돈다.
             //  - 보내기와 바꾸기는 같은 id라 바꾸기가 알림 센터의 그 알림을 바꾼다. 보내기만 그림을 싣는다.
             void run_os_notification(const os_notification_action action)
@@ -776,9 +772,7 @@ namespace demo {
             {
                 if (luil::net::http_client* const client { live_client_.load() }; client != nullptr)
                     client->stop();
-                // 되돌이 서버보다 먼저다. 이 줄 뒤로 `report`가 불리지 않는다.
                 files_.stop_watcher();
-                // `deliver`가 쥔 host보다 먼저다. 세운 자리(`bind_host`)와 같이 UI thread라 원자적 손잡이가 필요 없다.
                 if (luil::testing::loopback_http_server* const server { live_server_.load() }; server != nullptr)
                     server->stop();
             }
@@ -795,7 +789,7 @@ namespace demo {
 
                 auto root { std::make_unique<luil::root_element>() };
                 root->arrange({ { 0.0f, 0.0f, width, height }, scale });
-                // 테마 페이지가 읽은 스타일이다 (비면 내장 스타일). 캡션과 본문을 이 스타일로 배치하고 frame에도 같은 포인터를 싣는다.
+                // 창의 요소를 배치할 때 주는 스타일이다. 비워 두어 내장 스타일로 배치하고 그린다.
                 const luil::ui_style* const style { nullptr };
 
                 // 높이는 height_for가 미리 알려 준다 (미리 arrange해 보는 우회가 필요 없다).
@@ -882,7 +876,7 @@ namespace demo {
                 basics_.add_overlay(*root, width, height, scale);
                 if (auto toasts { toasts_.make_overlay() }; toasts != nullptr)
                 {
-                    // 풍선은 배치 때 글을 잰다. frame에 싣는 스타일과 같은 포인터라야 테마 페이지의 글자 크기에서 잰 줄과 그린 글이 맞는다.
+                    // 풍선은 배치 때 글을 잰다. 그릴 때와 같은 스타일로 배치해야 잰 줄과 그린 글이 맞는다.
                     toasts->arrange({ .slot = { 0.0f, 0.0f, width, height }, .scale = scale, .style = style });
                     root->add(std::move(toasts));
                 }
@@ -891,8 +885,6 @@ namespace demo {
                 frame->tree = std::make_shared<const luil::ui_tree>(std::move(root));
                 frame->appearance = theme_.appearance();
                 frame->backdrop = theme_.backdrop();
-                // 테마 페이지가 실행 중에 읽은 스타일이다. 비어 있으면 내장 스타일이다. 위의 캡션·본문 배치에 준 것과 같은 포인터다 —
-                // 팔레트·그리기 치수는 이쪽에서, 컴포넌트 칸·글 크기는 배치에서 읽어 한쪽만 주면 잰 폭과 그린 글이 어긋난다.
                 // 검사기는 페이지의 상태 하나로 켠다. 어느 페이지를 보든 켠 채 다른 페이지를 들여다볼 수 있다.
                 frame->inspector = inspector_.config();
                 // 코드 글꼴은 이름을 줘야 고정폭이 된다. 비워 두면 내장 UI 글꼴이다 (appearance.h).
@@ -1727,8 +1719,6 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPWSTR, _In_ int)
     const auto arguments { luil::win32::command_line_arguments() };
     if (arguments.has_value() == false)
         return 1;
-    //  - 도우미는 창·single_instance·앱 식별을 세우지 않고 끝난다. 데모는 적용하지 않지만 앱의 첫머리 꼴을 그대로 보인다.
-
     // 같은 세션에서 둘째로 뜬 데모도 막지 않고 띄운다 — 데모는 창을 여럿 띄워 보는 자리이기도 하다. 제목만 다르다.
     //  - 프로세스가 끝날 때까지 쥔다. wWinMain의 지역이라 메시지 루프가 끝난 뒤에 놓인다.
     const luil::single_instance instance { u8"luil-demo" };
