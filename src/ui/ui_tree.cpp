@@ -299,9 +299,16 @@ namespace luil {
             return nullptr;
         const ui_element* const exact { root_->hit_test(x, y) };
         // 꺼진 행을 눌렀는데 이웃 행이 받으면 안 된다. 꺼진 요소는 액션을 비워 정확한 판정에 걸리지 않기도 한다.
-        for (const rect_f& area : disabled_areas_)
-            if (area.contains(x, y))
+        //  - 그 위에 그려진 것(대화 상자, 불투명 판)이 맞았으면 꺼진 요소는 가려진 것이라 세지 않는다. 색인이 그리기
+        //    순서이므로 맞은 것보다 뒤에 있는 것만 막는다. 조상은 앞에 서므로 행 안의 꺼진 부품은 그대로 막는다.
+        for (const disabled_area& disabled : disabled_areas_)
+        {
+            if (disabled.area.contains(x, y) == false)
+                continue;
+            const auto drawn { exact != nullptr ? std::ranges::find(index_, exact) : index_.begin() };
+            if (std::find(drawn, index_.end(), disabled.element) != index_.end())
                 return exact;
+        }
         const ui_element* nearest { nullptr };
         float distance { 0.0f };
         for (const hit_target& target : hit_targets_)
@@ -909,7 +916,7 @@ namespace luil {
         const rect_f& box { element.bounds() };
         const std::optional<rect_f> drawn { clip.has_value() ? intersect(box, *clip) : std::optional<rect_f> { box } };
         if (element.enabled() == false && drawn.has_value())
-            disabled_areas_.push_back(*drawn);
+            disabled_areas_.push_back({ &element, *drawn });
         const bool small { box.width > 0.0f && box.height > 0.0f && (box.width < minimum || box.height < minimum) };
         // 누름이나 끌기를 받는 것만이다. tooltip만 있는 글이나 꺼진 단추를 넓히면 그 옆의 누름을 삼킨다.
         const bool pressable { element.action(ui_trigger::left_click) != nullptr || element.drag() != nullptr || element.pointer_drag() != nullptr || element.tab_stop() };

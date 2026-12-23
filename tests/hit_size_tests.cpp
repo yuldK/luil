@@ -203,6 +203,45 @@ TEST_CASE("A press on a disabled row does not reach its widened neighbor", "[ui]
     REQUIRE(owner_at(tree, 50.0f, 125.0f).empty());
 }
 
+TEST_CASE("A disabled element does not narrow what is drawn over it", "[ui][hit-size]")
+{
+    for (const bool trapped : { false, true })
+    {
+        CAPTURE(trapped);
+        auto root { page() };
+        // 액션까지 비운 꺼진 바탕과, 액션을 든 채 꺼진 행이다.
+        root->put(u8"field", { 0.0f, 0.0f, 400.0f, 125.0f }).set_enabled(false);
+        root->put(u8"row", { 0.0f, 125.0f, 400.0f, 175.0f }).press().set_enabled(false);
+        part& panel { root->put(u8"panel", { 100.0f, 80.0f, 200.0f, 100.0f }) };
+        panel.set_hit_opaque(true);
+        panel.set_focus_trap(trapped);
+        panel.put(u8"close", { 250.0f, 120.0f, 20.0f, 20.0f }).press();
+        // 판 안의 꺼진 자리는 판 안의 이웃을 그대로 막는다.
+        panel.put(u8"off", { 270.0f, 120.0f, 20.0f, 20.0f }).set_enabled(false);
+        const luil::ui_tree tree { tree_of(std::move(root)) };
+
+        REQUIRE(owner_at(tree, 245.0f, 122.0f) == u8"close");
+        REQUIRE(owner_at(tree, 245.0f, 130.0f) == u8"close");
+        REQUIRE(owner_at(tree, 275.0f, 130.0f) == u8"panel");
+        REQUIRE(owner_at(tree, 150.0f, 130.0f) == u8"panel");
+        REQUIRE(owner_at(tree, 50.0f, 130.0f) == u8"row");
+    }
+}
+
+TEST_CASE("A disabled row beside a trap that covers nothing keeps its own area", "[ui][hit-size]")
+{
+    auto root { page() };
+    root->put(u8"disabled", { 0.0f, 120.0f, 400.0f, 20.0f }).set_enabled(false);
+    // 표의 칸 편집기처럼 초점만 가두고 뒤를 덮지 않는다.
+    part& editor { root->put(u8"editor", { 100.0f, 100.0f, 100.0f, 20.0f }) };
+    editor.set_focus_trap(true);
+    editor.put(u8"clear", { 180.0f, 100.0f, 20.0f, 20.0f }).press();
+    const luil::ui_tree tree { tree_of(std::move(root)) };
+
+    REQUIRE(owner_at(tree, 190.0f, 95.0f) == u8"clear");
+    REQUIRE(owner_at(tree, 190.0f, 125.0f).empty());
+}
+
 TEST_CASE("Only the trapped surface widens while a modal is up", "[ui][hit-size]")
 {
     auto root { page() };
