@@ -2621,7 +2621,26 @@ namespace luil::win32 {
                 // popup은 소유 창으로 쓰지 않고 그 사슬의 뿌리(주 창·보조 창)를 쓴다 (`file_dialog_owner_root`의 이유).
                 const std::u8string owner_id { file_dialog_owner_root(*frame) };
                 const auto* const owner { anchor_surface(owner_id) };
-                complete_file_dialog(run_file_dialog(owner != nullptr ? owner->window() : nullptr, *frame->file_dialog));
+                complete_file_dialog(show_file_dialog(owner != nullptr ? owner->window() : nullptr, *frame->file_dialog));
+            }
+
+            // 파일 대화상자를 띄우고 닫힐 때까지 기다린다.
+            //  - 주인이 보조 창이면 대화상자는 주 창을 막지 않는다. 그 루프 안에서 실패를 알리고 닫지 않게 열린 동안을
+            //    표지로 두고, 돌아온 뒤에 미룬 통지를 다시 청한다 (`deliver_failure`).
+            [[nodiscard]] file_dialog_result show_file_dialog(const HWND owner, const file_dialog_request& request)
+            {
+                struct open_scope
+                {
+                    application_window& self;
+                    ~open_scope()
+                    {
+                        self.file_dialog_open_ = false;
+                        self.signal_failures();
+                    }
+                };
+                file_dialog_open_ = true;
+                const open_scope scope { *this };
+                return run_file_dialog(owner, request);
             }
 
             void complete_file_dialog(const file_dialog_result& result)
@@ -2798,7 +2817,9 @@ namespace luil::win32 {
                 }
                 // 앱이나 OS의 모달 대화상자가 주 창을 막고 있다. 그 루프 안에서 닫으면 대화상자를 부른 쪽이 사라진 창으로
                 // 돌아온다. 대화상자가 닫힐 때(`WM_ENABLE`) 다시 온다.
-                if (IsWindowEnabled(window_) == FALSE)
+                //  - 파일 대화상자는 주인이 보조 창이면 주 창을 막지 않아 표지로 본다. 다시 청하는 것은 띄운 쪽이다
+                //    (`show_file_dialog`).
+                if (IsWindowEnabled(window_) == FALSE || file_dialog_open_)
                     return;
                 // 창을 끌거나 메뉴를 연 채다. 까닭은 같지만 끝났다는 알림이 한 가지가 아니라 잠시 뒤 다시 본다.
                 if (in_system_modal_loop())
@@ -4309,6 +4330,8 @@ namespace luil::win32 {
             webview_focus_history webview_focus_ {};
             // 마지막으로 본 게시본이다. 자리 계산이 그리기 시점에 목록을 다시 본다.
             file_dialog_gate file_dialog_gate_ {};
+            // 파일 대화상자가 떠 있다 (`show_file_dialog`).
+            bool file_dialog_open_ { false };
             std::shared_ptr<const ui_frame> last_frame_ {};
             std::unique_ptr<app_host> host_ {};
             // 주 창의 표면이다.
