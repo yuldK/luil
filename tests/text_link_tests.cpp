@@ -159,6 +159,17 @@ TEST_CASE("Address detection finds web, www and mail links and trims sentence pu
     REQUIRE(luil::detect_text_links({}).empty());
 }
 
+TEST_CASE("Address detection trims a long run of unmatched closing brackets", "[ui][document][link]")
+{
+    // 짝 있는 괄호는 남기고 남는 닫는 괄호만 모두 뺀다. 긴 글에서도 한 번 훑어 끝난다.
+    const std::u8string text { u8"http://a.b/x_(y)[z]{w}" + std::u8string(100000, u8')') + std::u8string(100000, u8']') + u8"." };
+    const std::vector<luil::text_link> links { luil::detect_text_links(text) };
+    REQUIRE(links.size() == 1);
+    REQUIRE(links[0].begin == 0);
+    REQUIRE(links[0].destination == u8"http://a.b/x_(y)[z]{w}");
+    REQUIRE(links[0].end == links[0].destination.size());
+}
+
 TEST_CASE("Link queries find the link under an offset and the links of a range", "[ui][document][link]")
 {
     const std::vector<luil::text_link> links { { 2, 5, u8"a" }, { 8, 9, u8"b" } };
