@@ -6,14 +6,11 @@
 
 #include <utility>
 
-// 편집 메뉴의 항목은 대상 없이 first responder(창의 Skia view)로 간다.
+// 편집 메뉴의 항목은 대상 없이 first responder로 간다. 잘라내기·복사·붙여넣기·모두 선택은 AppKit이 선언한 selector이고,
+// 실행 취소와 다시 실행은 선언이 없어 여기에 둔다.
 @protocol LuilEditActions
-- (void)luilUndo:(id)sender;
-- (void)luilRedo:(id)sender;
-- (void)luilCut:(id)sender;
-- (void)luilCopy:(id)sender;
-- (void)luilPaste:(id)sender;
-- (void)luilSelectAll:(id)sender;
+- (void)undo:(id)sender;
+- (void)redo:(id)sender;
 @end
 
 // 메뉴가 열리기 직전에 글을 지금 언어로 맞추고, 가리기를 받는다.
@@ -85,15 +82,18 @@ namespace luil::macos {
         }
         quit_ = add_item(application, @selector(terminate:), @"q", nil);
 
-        // 편집 메뉴는 메뉴 막대의 자리만 세운다. 단축키는 view가 직접 받는다 (Command 조합은 입력기를 거치지 않는다).
+        // 편집 메뉴는 AppKit의 표준 selector와 키 등가물이다. 대상을 두지 않아 첫 응답자에게 간다 — 웹뷰의 입력 칸, 저장 패널의 이름 칸,
+        // 대화상자의 NSTextField가 이 메뉴로 잘라내고 붙인다. luil view가 첫 응답자면 view가 조합을 메뉴보다 먼저 받고
+        // (`performKeyEquivalent:`), 항목을 눌렀을 때만 view의 같은 selector가 불린다.
         edit_menu_ = add_menu();
-        undo_ = add_item(edit_menu_, @selector(luilUndo:), @"", nil);
-        redo_ = add_item(edit_menu_, @selector(luilRedo:), @"", nil);
+        undo_ = add_item(edit_menu_, @selector(undo:), @"z", nil);
+        // 대문자 등가물은 Shift를 함께 뜻한다.
+        redo_ = add_item(edit_menu_, @selector(redo:), @"Z", nil);
         [edit_menu_ addItem:[NSMenuItem separatorItem]];
-        cut_ = add_item(edit_menu_, @selector(luilCut:), @"", nil);
-        copy_ = add_item(edit_menu_, @selector(luilCopy:), @"", nil);
-        paste_ = add_item(edit_menu_, @selector(luilPaste:), @"", nil);
-        select_all_ = add_item(edit_menu_, @selector(luilSelectAll:), @"", nil);
+        cut_ = add_item(edit_menu_, @selector(cut:), @"x", nil);
+        copy_ = add_item(edit_menu_, @selector(copy:), @"c", nil);
+        paste_ = add_item(edit_menu_, @selector(paste:), @"v", nil);
+        select_all_ = add_item(edit_menu_, @selector(selectAll:), @"a", nil);
 
         // 시스템의 `performMiniaturize:`·`performZoom:`은 제목 막대의 단추를 누르는 것이라 테두리 없는 창에서는 소리만 낸다.
         // caption의 창 단추와 같은 host의 길을 쓴다.

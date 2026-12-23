@@ -4831,42 +4831,43 @@ static luil::pointer_button luil_other_mouse_button(NSEvent* event) noexcept
         self.owner->snapshot_surface(luil::macos::from_ns_string(surface), path);
 }
 
-- (void)luilUndo:(id)sender
+// 편집 메뉴의 표준 selector다 (`install_menu`).
+- (void)undo:(id)sender
 {
     static_cast<void>(sender);
     if (self.owner != nullptr)
         self.owner->menu_edit(luil::key_code::key_z, false);
 }
 
-- (void)luilRedo:(id)sender
+- (void)redo:(id)sender
 {
     static_cast<void>(sender);
     if (self.owner != nullptr)
         self.owner->menu_edit(luil::key_code::key_z, true);
 }
 
-- (void)luilCut:(id)sender
+- (void)cut:(id)sender
 {
     static_cast<void>(sender);
     if (self.owner != nullptr)
         self.owner->menu_edit(luil::key_code::key_x, false);
 }
 
-- (void)luilCopy:(id)sender
+- (void)copy:(id)sender
 {
     static_cast<void>(sender);
     if (self.owner != nullptr)
         self.owner->menu_edit(luil::key_code::key_c, false);
 }
 
-- (void)luilPaste:(id)sender
+- (void)paste:(id)sender
 {
     static_cast<void>(sender);
     if (self.owner != nullptr)
         self.owner->menu_edit(luil::key_code::key_v, false);
 }
 
-- (void)luilSelectAll:(id)sender
+- (void)selectAll:(id)sender
 {
     static_cast<void>(sender);
     if (self.owner != nullptr)
