@@ -504,6 +504,11 @@ namespace luil::win32 {
                 return webviews_.relay_pointer(surface, message, word_parameter, client_x, client_y);
             }
 
+            [[nodiscard]] std::optional<HCURSOR> webview_cursor(const std::u8string& surface, const int client_x, const int client_y, const bool surface_captured) override
+            {
+                return webviews_.cursor_at(surface, client_x, client_y, surface_captured);
+            }
+
             void webview_pointer_left(const std::u8string& surface) override
             {
                 webviews_.relay_pointer_left(surface);
@@ -2585,6 +2590,15 @@ namespace luil::win32 {
                             surface->announce_webview_structure(id);
                     });
                     webviews_.set_focus_reporter([this](const std::u8string& id, const std::u8string& anchor, const webview_focus_signal signal) { report_webview_focus(id, anchor, signal); });
+                    // 페이지의 커서는 포인터를 넘긴 뒤 늦게 바뀐다. 가만히 있는 포인터에는 `WM_SETCURSOR`가 오지 않는다.
+                    webviews_.set_cursor_reporter([this](const std::u8string& anchor) {
+                        if (auto* const surface { anchor_surface(anchor) }; surface != nullptr)
+                        {
+                            // 잡지 않은 창과 잡은 창 가운데 맞는 쪽만 일한다.
+                            surface->refresh_hover_cursor();
+                            surface->refresh_captured_cursor();
+                        }
+                    });
                     webview_deliver_bound_ = true;
                 }
 
