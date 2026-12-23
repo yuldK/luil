@@ -18,6 +18,19 @@
 // 같은 네트워크의 NAS에 붙는 Android 17 앱은 먼저 로컬 네트워크 권한을 받아야 한다
 // (`app_host::request_permission(app_permission::local_network)`). 없으면 연결이 시간 상한까지 기다리다 실패한다.
 namespace luil::net {
+    // 연결이 SMB 서명을 요구하는가다. 요구하면 요청에 서명하고, 서명을 못 하는 서버에는 붙지 않는다
+    // (`smb_error_kind::signing_failed`). **서명 표시가 없는 답까지 거절하지는 못한다** — libsmb2가 그런 답을 그대로 받는다
+    // (docs/smb-client-design.md의 "서명").
+    enum class smb_signing
+    {
+        // 사용자 계정(비지 않은 사용자 이름과 암호, `guest` 밖)이면 요구하고, 그 밖(guest·익명)은 서버를 따른다.
+        automatic,
+        // 늘 요구한다. 서명에 쓸 열쇠가 없는 연결(guest·익명)은 실패한다.
+        required,
+        // 서버가 요구할 때만 서명한다. 서명을 못 하는 서버에 계정으로 붙을 때 고른다.
+        follow_server,
+    };
+
     // SMB 공유 하나에 붙는 정보다.
     struct smb_location
     {
@@ -34,8 +47,10 @@ namespace luil::net {
         std::u8string user {};
         // 암호다. **client는 이것을 기록에 남기지 않는다** (오류 글·logcat에도).
         std::u8string password {};
-        // SMB3 암호화를 요구한다. 서버가 하지 못하면 연결이 실패한다. 끄면 서버가 요구할 때만 서명한다.
+        // SMB3 암호화를 요구한다. 서버가 하지 못하면 연결이 실패한다.
         bool encrypt { false };
+        // 서명을 요구하는가다. 기본은 계정이 있으면 요구한다.
+        smb_signing signing { smb_signing::automatic };
     };
 
     enum class smb_operation
@@ -155,6 +170,9 @@ namespace luil::net {
         stopped,
         // 그 밖의 SMB·시스템 오류다. `message`에 libsmb2의 글이 그대로 있다.
         failed,
+        // 서명을 요구했는데 서버가 서명하지 못하거나 이 로그온에 서명 열쇠가 없다. 옛 서버라면
+        // `smb_location::signing`을 `follow_server`로 둔다.
+        signing_failed,
     };
 
     // 실패는 예외가 아니라 값이다 (`http_error`와 같은 성격).
@@ -236,8 +254,8 @@ namespace luil::net {
         std::size_t max_read_bytes { 16u * 1024u * 1024u };
         // `stop`이 진행 중인 요청을 기다리는 상한이다.
         std::chrono::milliseconds stop_budget { 1000 };
-        // 쉬는 연결을 닫기까지의 시간이다 (연결 다시 쓰기). 같은 서버·공유·도메인·사용자·암호·암호화 요구의 요청이 이 안에
-        // 다시 오면 연결·로그온·공유 연결을 건너뛴다. 0이면 다시 쓰지 않고 요청마다 닫는다 (다시 쓰기 전의 동작).
+        // 쉬는 연결을 닫기까지의 시간이다 (연결 다시 쓰기). 같은 서버·공유·도메인·사용자·암호·암호화 요구·서명 요구의 요청이
+        // 이 안에 다시 오면 연결·로그온·공유 연결을 건너뛴다. 0이면 다시 쓰지 않고 요청마다 닫는다 (다시 쓰기 전의 동작).
         std::chrono::milliseconds idle_timeout { 30000 };
         // 서버(호스트와 포트) 하나에 동시에 두는 연결(쓰는 중·쉬는 중)의 상한이다. 모두 쓰는 중이면 요청이 하나가 돌아올
         // 때까지 기다리고, 그 시간도 `timeout`에 든다. 기본값은 기본 `max_in_flight`와 같아 줄이지 않으면 기다릴 일이 없다.

@@ -52,6 +52,8 @@ namespace mobile_demo {
                 return u8"정지";
             case luil::net::smb_error_kind::failed:
                 return u8"실패";
+            case luil::net::smb_error_kind::signing_failed:
+                return u8"서명 실패";
             }
             return u8"실패";
         }

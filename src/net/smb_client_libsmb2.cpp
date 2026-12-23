@@ -375,6 +375,8 @@ namespace luil::net {
             failure.message = from_c(smb2_get_error(context));
             if (failure.message.empty())
                 failure.message = u8"The SMB request failed.";
+            if (connecting && smb_signing_refused(failure.message))
+                failure.kind = smb_error_kind::signing_failed;
             return call.done ? pump_outcome::refused : pump_outcome::broken;
         }
 
@@ -402,8 +404,13 @@ namespace luil::net {
                 failure = smb_error { smb_error_kind::failed, u8"Could not create an SMB context.", -ENOMEM };
                 return nullptr;
             }
-            // 서명은 서버가 요구할 때 따르고, 암호화는 앱이 켰을 때만 요구한다.
-            smb2_set_security_mode(context, SMB2_NEGOTIATE_SIGNING_ENABLED);
+            // 서명을 요구하면 둘 다 건다. security mode는 서버에 알리는 값이고, 이쪽이 요청에 서명할지는 `smb2_set_sign`이
+            // 정한다. 요구하지 않으면 서버가 요구할 때 따른다. 암호화는 앱이 켰을 때만 요구한다.
+            const bool sign { smb_signing_required(location) };
+            const int security_mode { sign ? SMB2_NEGOTIATE_SIGNING_ENABLED | SMB2_NEGOTIATE_SIGNING_REQUIRED : SMB2_NEGOTIATE_SIGNING_ENABLED };
+            smb2_set_security_mode(context, static_cast<std::uint16_t>(security_mode));
+            if (sign)
+                smb2_set_sign(context, 1);
             smb2_set_seal(context, location.encrypt ? 1 : 0);
             const std::string domain { to_c(location.domain) };
             std::string password { to_c(location.password) };

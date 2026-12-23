@@ -38,6 +38,14 @@ namespace luil::net {
     //  - 시간 상한은 음수가 아니다.
     [[nodiscard]] bool check_smb_request(const smb_request& request, std::size_t max_read_bytes, smb_error& failure);
 
+    // 이 위치의 연결이 서명을 요구하는가 (`smb_location::signing`). `automatic`은 사용자 이름과 암호가 모두 있고 사용자가
+    // `guest`(ASCII 대소문자를 접는다)가 아닐 때 요구한다. 암호가 빈 로그온은 서명 열쇠가 없어 요구할 수 없다.
+    [[nodiscard]] bool smb_signing_required(const smb_location& location) noexcept;
+
+    // 연결·로그온 단계의 실패 글이 서명 때문인가. libsmb2는 이 실패를 errno로 가릴 수 없게 알려(-ENOMEM, -EACCES) 글을
+    // 본다. 글은 submodule이 고정한 판의 것이고, 판을 올릴 때 함께 맞춘다.
+    [[nodiscard]] bool smb_signing_refused(std::u8string_view message) noexcept;
+
     // 공유 안의 경로를 libsmb2가 받는 꼴로 다듬는다. 앞뒤의 `/`를 떼고 겹친 `/`를 하나로 줄인다. 맨 위는 빈 글이다.
     [[nodiscard]] std::string smb_share_path(std::u8string_view path);
 

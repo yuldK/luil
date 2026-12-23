@@ -67,6 +67,16 @@ TEST_CASE("A connection key differs when any part differs", "[net][smb][pool]")
     smb_connection_key sealed { key_for() };
     sealed.encrypt = true;
     CHECK_FALSE(key_for() == sealed);
+    // 서명 요구는 풀이한 값이 열쇠다. 정책이 달라도 풀이가 같으면 같은 연결이다.
+    luil::net::smb_location location {};
+    location.server = u8"192.168.0.10";
+    location.user = u8"reader";
+    location.password = u8"secret";
+    const smb_connection_key automatic { luil::net::make_smb_connection_key(location, u8"photos") };
+    location.signing = luil::net::smb_signing::required;
+    CHECK(automatic == luil::net::make_smb_connection_key(location, u8"photos"));
+    location.signing = luil::net::smb_signing::follow_server;
+    CHECK_FALSE(automatic == luil::net::make_smb_connection_key(location, u8"photos"));
     // 비운 사용자는 guest로 붙는다.
     CHECK(key_for(u8"192.168.0.10", u8"") == key_for(u8"192.168.0.10", u8"guest"));
 }

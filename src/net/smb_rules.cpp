@@ -1,5 +1,6 @@
 #include "net/smb_rules.h"
 
+#include <algorithm>
 #include <cerrno>
 #include <limits>
 #include <string>
@@ -88,6 +89,25 @@ namespace luil::net {
         }
         failure = invalid(u8"The operation is not known.");
         return false;
+    }
+
+    bool smb_signing_required(const smb_location& location) noexcept
+    {
+        if (location.signing != smb_signing::automatic)
+            return location.signing == smb_signing::required;
+        if (location.user.empty() || location.password.empty())
+            return false;
+        constexpr std::u8string_view guest { u8"guest" };
+        const auto same_letter = [](const char8_t left, const char8_t right) {
+            const char8_t folded { left >= u8'A' && left <= u8'Z' ? static_cast<char8_t>(left - u8'A' + u8'a') : left };
+            return folded == right;
+        };
+        return std::ranges::equal(location.user, guest, same_letter) == false;
+    }
+
+    bool smb_signing_refused(const std::u8string_view message) noexcept
+    {
+        return message.starts_with(u8"Signing requested but server does not support signing.") || message.starts_with(u8"Signing required by server.");
     }
 
     std::string smb_share_path(const std::u8string_view path)
