@@ -268,6 +268,36 @@ TEST_CASE("Containers that only fix lengths do not answer a size", "[ui][layout]
     REQUIRE(wanted->height == 2.0f * luil::label_element::height_for({ .font_size = 12.0f }) + 4.0f + 4.0f);
 }
 
+TEST_CASE("A grid answers the height its wrapping text takes at the width it is given", "[ui][layout][grid]")
+{
+    // 라벨 열 24, 간격 8이면 유연 열은 폭 100에서 68이다. 글 30자는 180이라 여러 줄로 접힌다.
+    luil::grid_config config { .columns = { luil::grid_track::fit(), luil::grid_track::flexible() }, .column_spacing = 8.0f };
+    auto grid { std::make_unique<luil::grid_element>(named(u8"form"), config) };
+    grid->add(label(u8"name", u8"note"), { .row = 0, .column = 0 });
+    grid->add(std::make_unique<luil::label_element>(named(u8"body"), luil::label_config { .text = u8"aaaa bbbb cccc dddd eeee ffff.", .font_size = 12.0f, .wrap = true }), { .row = 0, .column = 1 });
+    const float line { luil::label_element::height_for({ .font_size = 12.0f }) };
+
+    const std::optional<luil::size_f> unlimited { grid->preferred_size(measuring(), infinite) };
+    const std::optional<luil::size_f> narrow { grid->preferred_size(measuring(), 100.0f) };
+    REQUIRE(unlimited.has_value());
+    REQUIRE(narrow.has_value());
+    REQUIRE(unlimited->height == line);
+    REQUIRE(narrow->height > line);
+    // 폭 답은 주어진 폭과 무관한 잰 폭이다.
+    REQUIRE(narrow->width == unlimited->width);
+
+    // 맞춤 길이로 담으면 다음 형제가 접힌 글 아래에 선다.
+    auto column { std::make_unique<luil::stack_element>(named(u8"column"), luil::stack_config {}) };
+    auto* const form { grid.get() };
+    column->add_fit(std::move(grid));
+    column->add_fit(label(u8"next", u8"next"));
+    const luil::ui_tree tree { arranged(std::move(column), { 0.0f, 0.0f, 100.0f, 300.0f }) };
+    const luil::rect_f body { bounds_of(tree, u8"body") };
+    REQUIRE(form->column_widths()[1] == 68.0f);
+    REQUIRE(body.height == narrow->height);
+    REQUIRE(bounds_of(tree, u8"next").y >= body.y + body.height);
+}
+
 TEST_CASE("A grid flexible column at its minimum takes room from the other flexible columns", "[ui][layout][grid]")
 {
     // 400을 1:3으로 나누면 100·300이다. 첫 열이 하한 200에 서면 둘째 열은 나머지 200을 받는다 — 넘치지 않는다.
