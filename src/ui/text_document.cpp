@@ -1,6 +1,8 @@
 #include "luil/ui/text_document.h"
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <iterator>
 
 namespace luil {
@@ -41,19 +43,29 @@ namespace luil {
         }
 
         // 주소 뒤에 붙은 문장 부호와 짝 없는 닫는 괄호를 뺀 끝이다.
+        //  - 괄호는 한 번만 세고 뺀 만큼 줄인다. 하나를 뺄 때마다 다시 세면 닫는 괄호가 길게 이어진 글에서 길이의 제곱이 든다.
         [[nodiscard]] std::size_t trim_url_end(const std::u8string_view text, const std::size_t begin, std::size_t end)
         {
-            const auto unmatched = [&](const char8_t open, const char8_t close) {
-                if (text[end - 1] != close)
-                    return false;
-                const auto body { text.substr(begin, end - begin) };
-                return std::count(body.begin(), body.end(), close) > std::count(body.begin(), body.end(), open);
-            };
+            constexpr std::u8string_view opens { u8"([{" };
+            constexpr std::u8string_view closes { u8")]}" };
+            // 괄호 종류마다 닫는 것이 여는 것보다 많은 수다.
+            std::array<std::ptrdiff_t, closes.size()> unmatched {};
+            for (const char8_t character : text.substr(begin, end - begin))
+            {
+                if (const std::size_t open { opens.find(character) }; open != std::u8string_view::npos)
+                    --unmatched[open];
+                else if (const std::size_t close { closes.find(character) }; close != std::u8string_view::npos)
+                    ++unmatched[close];
+            }
             while (end > begin)
-                if (std::u8string_view { u8".,;:!?'*" }.find(text[end - 1]) != std::u8string_view::npos || unmatched(u8'(', u8')') || unmatched(u8'[', u8']') || unmatched(u8'{', u8'}'))
-                    --end;
-                else
+            {
+                const char8_t last { text[end - 1] };
+                if (const std::size_t close { closes.find(last) }; close != std::u8string_view::npos && unmatched[close] > 0)
+                    --unmatched[close];
+                else if (std::u8string_view { u8".,;:!?'*" }.find(last) == std::u8string_view::npos)
                     break;
+                --end;
+            }
             return end;
         }
 
