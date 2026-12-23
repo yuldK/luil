@@ -59,14 +59,15 @@ namespace luil {
         //    알리지 않는다.
         render_process_failed,
         // 브라우저 프로세스가 죽었다. **그 환경의 웹뷰가 전부 사라진다** —
-        // 앱이 목록에서 뺐다가 다시 실어야 새로 선다. 그동안 자리표의 placeholder가
-        // 그 자리를 지킨다.
+        // 앱이 목록에서 뺐다가 다시 싣거나 `anchor`·`user_data_folder`를 바꾸어 실어야
+        // 새로 선다. 그동안 자리표의 placeholder가 그 자리를 지킨다.
         browser_process_failed,
         // 웹뷰를 세우지 못했다. `failure`가 갈래이고 `hresult`가 까닭, `error`가 설명이다.
         //  - 앱이 사용자에게 런타임 설치나 갱신을 안내하는 근거다. 런타임이 있는지, 판이
         //    무엇인지를 앱이 따로 물을 필요가 없다.
-        //  - 웹뷰마다 한 번이다. 앱이 목록에서 뺐다가 다시 실으면 다시 시도하고, 또 실패하면
-        //    또 알린다. 그동안 자리표의 placeholder가 그 자리를 지킨다.
+        //  - 웹뷰마다 한 번이다. 앱이 목록에서 뺐다가 다시 싣거나 `anchor`·`user_data_folder`를
+        //    바꾸어 실으면 다시 시도하고, 또 실패하면 또 알린다. 그동안 자리표의 placeholder가
+        //    그 자리를 지킨다.
         //  - 상한(`maximum_events_per_second`)을 지나지 않는다 — 페이지가 일으킨 사건이 아니다.
         creation_failed,
         presentation_changed,

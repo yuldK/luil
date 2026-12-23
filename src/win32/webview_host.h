@@ -1,5 +1,6 @@
 #pragma once
 
+#include "host/popup_reconcile.h"
 #include "host/webview_layout.h"
 #include "luil/app/webview.h"
 #include "luil/theme/ui_theme.h"
@@ -107,8 +108,9 @@ namespace luil::win32 {
         // 만들기는 **비동기**라 이 호출이 돌아온 뒤에도 한동안 서지 않는다. 그동안
         // 자리표의 placeholder가 그 자리를 지킨다 — "웹뷰가 섰는가"를 따로 묻지
         // 않아도 되는 이유다 (webview_element.h).
-        //  - 만들다 실패한 id는 기억해 다음 frame에 다시 시도하지 않는다. 앱이
-        //    목록에서 뺐다가 다시 실으면 그때 새로 시도한다 (`failed_popups_`와 같은 규칙).
+        //  - 만들다 실패한 웹뷰는 기억해 다음 frame에 다시 시도하지 않는다. 앱이 목록에서
+        //    뺐다가 다시 싣거나 `anchor`·`user_data_folder`를 바꾸어 실으면 새로 시도한다.
+        //    실패의 까닭이 그 값에 있을 수 있고, 두 값은 바꾸면 다시 만드는 값이다 (`ui_webview`).
         void synchronize(std::span<const webview_target> wanted, IDCompositionDevice* composition);
 
         // 이 웹뷰의 자리를 적용한다. 없는 id는 아무 일도 하지 않는다.
@@ -217,7 +219,7 @@ namespace luil::win32 {
         // WebView2의 콜백 안에서 알게 되고, 그 안에서 그 웹뷰의 참조를 놓거나
         // `entries_`를 줄이면 콜백을 부른 객체와 돌고 있는 순회를 발밑에서 빼는
         // 일이다. 다음 `synchronize`가 실패한 항목을 대조로 없앤다.
-        //  - 앱이 목록에서 뺄 때까지 다시 만들지 않는다 (`synchronize`).
+        //  - 앱이 목록에서 빼거나 `anchor`·`user_data_folder`를 바꿀 때까지 다시 만들지 않는다 (`synchronize`).
         //  - 서는 중이던 항목이면 `creation_failed`로 알린다. `failure`가 `none`이면
         //    알리지 않는다 — 이미 선 것이 무너진 일은 그 자리의 사건이 알린다.
         void fail(const std::u8string& id, webview_creation_failure failure, HRESULT result, std::u8string reason);
@@ -249,8 +251,8 @@ namespace luil::win32 {
         std::vector<std::unique_ptr<entry>> entries_ {};
         // 컨트롤러 만들기의 시작 번호다 (`finish_controller`의 `serial`).
         std::uint64_t creation_serial_ { 0 };
-        // 만들다 실패한 id다. 목록에 남아 있는 한 매 frame 생성→실패가 반복되므로
-        // 기억해 건너뛴다 (popup·보조 창과 같은 규칙). stub에서는 알린 id다.
-        std::vector<std::u8string> failed_ {};
+        // 만들다 실패한 웹뷰와 그때의 `anchor`·`user_data_folder`다. 같은 값으로 목록에 남아 있는 한 매 frame
+        // 생성→실패가 반복되므로 기억해 건너뛴다. stub에서는 알린 웹뷰다.
+        std::vector<webview_placement> failed_ {};
     };
 }

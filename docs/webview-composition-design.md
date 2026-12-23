@@ -125,9 +125,9 @@ WebView를 세우지 못하면 `creation_failed`를 WebView마다 한 번 보낸
 | `controller_failed` | Environment는 섰지만 composition controller나 core view를 얻지 못했다. | 그 값, 없으면 0 |
 | `not_built` | `LUIL_ENABLE_WEBVIEW=OFF` build의 stub host다. | 0 |
 
-`tests/webview_failure_tests.cpp`는 두 id를 같은 실패 프로필로 여러 번 게시해 실제 host와 stub에서 id마다 한 번씩 `creation_failed`를 받는지 확인한다. 두 id를 뺀 뒤 다시 실으면 각 수명의 첫 실패를 다시 받는다.
+`tests/webview_failure_tests.cpp`는 두 id를 같은 실패 프로필로 여러 번 게시해 실제 host와 stub에서 id마다 한 번씩 `creation_failed`를 받는지 확인한다. 두 id를 뺀 뒤 다시 실으면 각 수명의 첫 실패를 다시 받는다. 실패한 웹뷰의 anchor나 user-data folder만 바꿔 실어도 다시 시도하는지 함께 확인한다.
 
-Environment 생성이 동기적으로 실패하면 실패 원인을 environment에 남겨, 같은 frame에서 그 folder를 쓰는 WebView도 같은 원인을 받는다. 알림은 생성 중이던 항목이 실패로 바뀔 때만 나간다. 이미 선 WebView의 browser process가 죽은 경우는 `browser_process_failed`가 알리므로 `creation_failed`를 다시 보내지 않는다. 이 event는 page가 일으킨 것이 아니므로 rate limit을 지나지 않는다. Application이 id를 목록에서 뺐다가 다시 publish하면 다시 시도하고, 또 실패하면 또 알린다.
+Environment 생성이 동기적으로 실패하면 실패 원인을 environment에 남겨, 같은 frame에서 그 folder를 쓰는 WebView도 같은 원인을 받는다. 알림은 생성 중이던 항목이 실패로 바뀔 때만 나간다. 이미 선 WebView의 browser process가 죽은 경우는 `browser_process_failed`가 알리므로 `creation_failed`를 다시 보내지 않는다. 이 event는 page가 일으킨 것이 아니므로 rate limit을 지나지 않는다. Application이 id를 목록에서 뺐다가 다시 publish하거나 anchor 또는 user-data folder를 바꿔 publish하면 다시 시도하고, 또 실패하면 또 알린다. 쓸 수 없는 folder처럼 실패의 원인이 그 값에 있을 수 있고, 두 값은 바꾸면 controller를 다시 만드는 값이기 때문이다.
 
 ## Policy와 trust boundary
 
@@ -157,7 +157,7 @@ Rate window는 첫 event부터 1초간이다. Limit 0은 모든 gated event를 �
 
 Main render process 종료는 `render_process_failed`를 보내고 page를 한 번 reload한다. 10초 안에 다시 종료되면 알리기만 하고 reload하지 않아 crash-reload loop를 막는다. Iframe render process 종료는 main document를 reload하지 않는다.
 
-Browser process 종료는 `browser_process_failed`를 보내고 WebView를 failed로 표시해 reconciliation에서 정리한다. 새 controller가 필요하면 application이 id를 제거한 뒤 다시 publish한다. GPU와 utility process failure는 WebView2 recovery에 맡긴다.
+Browser process 종료는 `browser_process_failed`를 보내고 WebView를 failed로 표시해 reconciliation에서 정리한다. 새 controller가 필요하면 application이 id를 제거한 뒤 다시 publish하거나 anchor 또는 user-data folder를 바꿔 publish한다. GPU와 utility process failure는 WebView2 recovery에 맡긴다.
 
 ## 수명 규칙
 
