@@ -134,7 +134,9 @@ shaper나 run iterator를 만들지 못하면 예외 대신 배치 전체를 pri
 `remake_text_layout`은 기준 배치의 글꼴을 빌리되 요청한 `font_size`로 다시 잰다.
 `approximate_ligature_carets()`는 SkShaper가 OpenType ligature caret 표를 내주지 않아
 글자소 수로 분할한 경우를 알린다. UTF-8 byte offset과 soft-wrap affinity를 계속 쓴다.
-`draw_text_layout`의 구간도 유효한 글자소 경계다. 부분 합자는 같은 glyph의 해당 영역을 잘라 칠한다.
+`draw_text_layout`의 구간도 유효한 글자소 경계다. 구간에 든 cluster의 glyph를 자르지 않고 그린다. 방향이 섞인
+줄에서 원문의 한 구간은 화면의 한 사각형이 아니므로, 양 끝 caret 사이로 자르면 구간의 글자가 빠진다. 구간의
+경계가 합자 안에 들 때만 그 cluster를 caret 자리에서 잘라 칠한다.
 
 옵션 ON의 공용 `measure_text`·`draw_text`는 같은 native cache를 사용하므로 라벨·버튼 등도
 shaping 결과의 폭과 glyph로 그린다. 입력 칸은 배치한 값을 그리기·hit test·선택·IME 범위에 공유한다.
@@ -163,5 +165,5 @@ byte 수는 원문·기하·glyph buffer와 cache key·색인의 보유량이며
 CRLF·빈 줄, 선택, 동일 x 경계와 동시 읽기를 확인한다. 합자 기하 시험의 입력은 합성 cluster이며
 실제 HarfBuzz를 거치지 않는다.
 
-`text_layout_native_tests.cpp`는 실제 글꼴·glyph 그리기, 공용 측정의 폭, 입력/문서 질의,
-cache 재사용·revision·상한과 발행된 글꼴 참조를 확인하는 Windows 실행 시험이다.
+`text_layout_native_tests.cpp`는 실제 글꼴·glyph 그리기, 방향이 섞인 줄과 합자의 부분 그리기, 공용 측정의 폭,
+입력/문서 질의, cache 재사용·revision·상한과 발행된 글꼴 참조를 확인하는 Windows 실행 시험이다.

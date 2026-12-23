@@ -22,6 +22,7 @@
 
 #include <algorithm>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <string>
 #include <thread>
@@ -573,4 +574,130 @@ TEST_CASE("Visible native text ranges preserve gaps in bidirectional rows", "[ui
     CHECK(ranges[0].end == 3);
     CHECK(ranges[1].begin == 7);
     CHECK(ranges[1].end == 9);
+}
+
+namespace {
+    // 흰 바탕에 빨강과 파랑으로 나눠 그린 글의 화소다.
+    struct ink_count
+    {
+        int red { 0 };
+        int blue { 0 };
+    };
+    struct two_tone_canvas
+    {
+        static constexpr float left { 20.0f };
+        static constexpr float top { 10.0f };
+
+        void draw(const luil::text_layout& layout, const SkColor color, const std::size_t begin, const std::size_t end)
+        {
+            SkPaint paint {};
+            paint.setAntiAlias(true);
+            paint.setColor(color);
+            luil::draw_text_layout(canvas, layout, { left, top }, paint, begin, end);
+        }
+
+        // 배치의 [from, to) 열에 선 잉크다.
+        [[nodiscard]] ink_count ink(const float from, const float to) const
+        {
+            ink_count result {};
+            for (int y { 0 }; y < bitmap.height(); ++y)
+                for (int x { static_cast<int>(left + from) }; x < static_cast<int>(left + to); ++x)
+                {
+                    const SkColor color { bitmap.getColor(x, y) };
+                    result.red += SkColorGetR(color) > SkColorGetB(color) ? 1 : 0;
+                    result.blue += SkColorGetB(color) > SkColorGetR(color) ? 1 : 0;
+                }
+            return result;
+        }
+
+        [[nodiscard]] static SkBitmap allocated()
+        {
+            SkBitmap bitmap {};
+            bitmap.allocN32Pixels(600, 120);
+            bitmap.eraseColor(SK_ColorWHITE);
+            return bitmap;
+        }
+
+        SkBitmap bitmap { allocated() };
+        SkCanvas canvas { bitmap };
+    };
+}
+
+TEST_CASE("Partial drawing keeps every glyph of a bidirectional row in its own color", "[ui][text-layout][native][bidi]")
+{
+    if (luil::ui_text_shaping_enabled() == false)
+        SKIP("Text shaping is disabled");
+
+    for (const std::u8string& text : { std::u8string { u8"ab אבג cd" }, std::u8string { u8"אבג ab דהו" }, std::u8string { u8"ab cd" } })
+    {
+        const auto layout { luil::make_text_layout({ .text = text, .font_size = 40.0f }) };
+        REQUIRE(layout.lines().size() == 1);
+        two_tone_canvas whole {};
+        whole.draw(layout, SK_ColorRED, 0, text.size());
+        for (const auto split : luil::text::grapheme_boundaries(text))
+        {
+            two_tone_canvas parts {};
+            parts.draw(layout, SK_ColorRED, 0, split);
+            parts.draw(layout, SK_ColorBLUE, split, text.size());
+            for (const auto& cluster : layout.clusters())
+            {
+                CAPTURE(split, cluster.begin, cluster.left, cluster.right);
+                // 이웃 글자가 넘어온 가장자리는 뺀다.
+                const auto expected { whole.ink(cluster.left + 2.0f, cluster.right - 2.0f) };
+                const auto drawn { parts.ink(cluster.left + 2.0f, cluster.right - 2.0f) };
+                if (text[cluster.begin] != u8' ')
+                    REQUIRE(expected.red > 0);
+                CHECK(drawn.red == (cluster.begin < split ? expected.red : 0));
+                CHECK(drawn.blue == (cluster.begin < split ? 0 : expected.red));
+            }
+        }
+    }
+}
+
+TEST_CASE("Partial drawing splits a ligature at its caret in either direction", "[ui][text-layout][native][bidi][ligature]")
+{
+    // 여섯 글자가 두 글자씩의 cluster 셋이다. 앞 cluster는 왼쪽에서 오른쪽, 뒤 둘은 오른쪽에서 왼쪽이라 화면에서 자리가 바뀐다.
+    //  - 글꼴에 합자가 있는지에 매이지 않게 cluster를 손으로 짓고, glyph는 cluster 하나를 채우는 네모다.
+    struct boxes final : luil::text_layout_draw_data
+    {
+        void draw(SkCanvas& canvas, const luil::zoom_point origin, const SkPaint& paint, const std::size_t begin, const std::size_t end) const override
+        {
+            for (std::size_t index { 0 }; index < 3; ++index)
+                if (index * 2 < end && index * 2 + 2 > begin)
+                    canvas.drawRect(SkRect::MakeXYWH(origin.x + lefts[index], origin.y - 20.0f, 40.0f, 20.0f), paint);
+        }
+        std::size_t storage_bytes() const noexcept override
+        {
+            return sizeof(boxes);
+        }
+        luil::text_layout relayout(luil::text_layout_request) const override
+        {
+            return {};
+        }
+        std::vector<float> lefts { 0.0f, 80.0f, 40.0f };
+    };
+    const auto shape = [](std::u8string_view, std::size_t) {
+        luil::text_layout_segment segment {};
+        segment.height = 30.0f;
+        segment.baseline = 25.0f;
+        segment.width = 120.0f;
+        segment.ink_bounds = { 0.0f, -20.0f, 120.0f, 20.0f };
+        segment.clusters = { { 0, 2, 0, 0.0f, 40.0f }, { 2, 4, 0, 80.0f, 120.0f, true }, { 4, 6, 0, 40.0f, 80.0f, true } };
+        segment.drawing = std::make_shared<boxes>();
+        return segment;
+    };
+    const auto layout { luil::build_text_layout({ .text = u8"abcdef" }, luil::text_layout_backend::harfbuzz, shape) };
+    // 글자마다 화면에서 차지하는 20px 칸의 왼쪽이다.
+    const std::vector<float> cells { 0.0f, 20.0f, 100.0f, 80.0f, 60.0f, 40.0f };
+    for (std::size_t begin { 0 }; begin < 6; ++begin)
+        for (std::size_t end { begin + 1 }; end <= 6; ++end)
+        {
+            two_tone_canvas surface {};
+            surface.draw(layout, SK_ColorRED, begin, end);
+            for (std::size_t letter { 0 }; letter < 6; ++letter)
+            {
+                CAPTURE(begin, end, letter);
+                CHECK(surface.ink(cells[letter], cells[letter] + 20.0f).red == (letter >= begin && letter < end ? 400 : 0));
+            }
+        }
 }
