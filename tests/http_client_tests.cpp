@@ -6,6 +6,9 @@
 #include "luil/net/http_message.h"
 #include "luil/net/websocket_client.h"
 #include "net/http_request_rules.h"
+#if defined(_WIN32)
+#include "net/winhttp/http_url.h"
+#endif
 #include "sample_image_bytes.h"
 
 #include <nlohmann/json.hpp>
@@ -1056,6 +1059,59 @@ TEST_CASE("http client follows a redirect unless the policy says otherwise", "[n
         CHECK(server.request_count() == 1);
     }
 }
+
+// https에서 http로 내려가는 걸음과 같은 규칙의 자리다. TLS 서버 없이 볼 수 있는 것이 이 갈래다.
+TEST_CASE("a redirect to a scheme that is not followed is the answer", "[net][client]")
+{
+    loopback_http_server server {};
+    REQUIRE(server.port() != 0);
+    server.set_handler([](const loopback_request&) {
+        loopback_response response {};
+        response.status = 302;
+        response.headers.push_back(std::pair<std::string, std::string> { "Location", "ftp://example.invalid/file" });
+        return response;
+    });
+
+    collector sink {};
+    const std::unique_ptr<http_client> client { make_client(sink) };
+    REQUIRE(static_cast<bool>(send_to(*client, server.url("/start"))));
+    REQUIRE(sink.wait_for(1, 10s));
+
+    const http_response response { sink.at(0) };
+    CHECK(response.error.empty());
+    CHECK(response.status_code == 302);
+    CHECK(response.header(u8"Location") == u8"ftp://example.invalid/file");
+    CHECK(response.final_url == server.url("/start"));
+    CHECK(server.request_count() == 1);
+}
+
+#if defined(_WIN32)
+// WinHTTP가 재지정 실패로 끝낸 걸음 가운데 받은 3xx를 답으로 돌려줄 것을 가르는 자리다.
+TEST_CASE("Only a redirect the client refuses to follow turns a redirect failure into the answer", "[net][client]")
+{
+    using luil::net::refused_redirect_is_answer;
+
+    for (const int status : { 301, 302, 303, 307, 308 })
+        CHECK(refused_redirect_is_answer(u8"https://a.invalid/x", status, u8"http://b.invalid/y"));
+    CHECK(refused_redirect_is_answer(u8"HTTPS://a.invalid/x", 302, u8"HTTP://a.invalid/x"));
+    CHECK(refused_redirect_is_answer(u8"https://a.invalid/x", 302, u8"ftp://b.invalid/y"));
+    CHECK(refused_redirect_is_answer(u8"http://a.invalid/x", 302, u8"ftp://b.invalid/y"));
+    CHECK(refused_redirect_is_answer(u8"http://a.invalid/x", 302, u8"mailto:someone@b.invalid"));
+
+    // 따라갈 수 있는 곳에서 난 실패는 오류로 남는다.
+    CHECK_FALSE(refused_redirect_is_answer(u8"https://a.invalid/x", 302, u8"https://b.invalid/y"));
+    CHECK_FALSE(refused_redirect_is_answer(u8"http://a.invalid/x", 302, u8"http://b.invalid/y"));
+    CHECK_FALSE(refused_redirect_is_answer(u8"http://a.invalid/x", 302, u8"https://b.invalid/y"));
+    CHECK_FALSE(refused_redirect_is_answer(u8"https://a.invalid/x", 302, u8"/relative"));
+    CHECK_FALSE(refused_redirect_is_answer(u8"https://a.invalid/x", 302, u8"//b.invalid/y"));
+    CHECK_FALSE(refused_redirect_is_answer(u8"https://a.invalid/x", 302, u8"path/with:colon"));
+    CHECK_FALSE(refused_redirect_is_answer(u8"https://a.invalid/x", 302, u8""));
+    // 재지정이 아닌 답은 그대로 답이 되지 않는다.
+    CHECK_FALSE(refused_redirect_is_answer(u8"https://a.invalid/x", 200, u8"http://b.invalid/y"));
+    CHECK_FALSE(refused_redirect_is_answer(u8"https://a.invalid/x", 304, u8"http://b.invalid/y"));
+    CHECK_FALSE(refused_redirect_is_answer(u8"https://a.invalid/x", 0, u8"http://b.invalid/y"));
+}
+#endif
 
 TEST_CASE("http client clears app headers before a cross origin redirect", "[net][client]")
 {
