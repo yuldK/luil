@@ -4273,7 +4273,7 @@ namespace luil::macos {
             {
                 if (environment_.delegate == nullptr || host_ == nullptr)
                     return;
-                if (app_message message { environment_.delegate->make_clipboard_data_message(read_clipboard_data(read->tag)) }; message.empty() == false)
+                if (app_message message { environment_.delegate->make_clipboard_data_message(read_clipboard_data(read->tag, read->max_units)) }; message.empty() == false)
                     host_->post_app_message(std::move(message));
                 return;
             }
@@ -4302,9 +4302,26 @@ namespace luil::macos {
                 return;
             }
             const auto* const paste { std::get_if<clipboard_paste_request>(&request) };
-            if (paste == nullptr || environment_.policy == nullptr)
+            if (paste == nullptr || host_ == nullptr || environment_.policy == nullptr)
                 return;
-            std::u8string text { from_ns_string([[NSPasteboard generalPasteboard] stringForType:NSPasteboardTypeString]) };
+            std::size_t max_units { default_max_paste_units };
+            try
+            {
+                max_units = paste->max_units.has_value() ? *paste->max_units : environment_.policy->paste_limit_of(paste->target);
+            }
+            catch (...)
+            {
+                log_error(u8"The text edit policy threw an exception.");
+                return;
+            }
+            // 한 줄 칸에도 글 전체를 넣으므로 전체 길이를 잰다. UTF-8로 옮기기 전에 판정한다.
+            NSString* const source { [[NSPasteboard generalPasteboard] stringForType:NSPasteboardTypeString] };
+            if (source.length > max_units)
+            {
+                reject_paste({ paste->target, paste->multiline, source.length, max_units });
+                return;
+            }
+            std::u8string text { from_ns_string(source) };
             if (text.empty())
                 return;
             // 한 줄 칸에는 줄 바꿈을 넣지 않는다 (Win32 붙여넣기와 같다).
@@ -4315,6 +4332,22 @@ namespace luil::macos {
             edit.command = text::text_edit_command::insert;
             edit.text = std::move(text);
             dispatch(environment_.policy->make_text_edit_action(edit));
+        }
+
+        // 상한을 넘은 붙여넣기다. 일부만 넣지 않는다. 넣지 않은 까닭은 앱이 알린다.
+        void reject_paste(const clipboard_paste_rejection& rejection)
+        {
+            if (environment_.delegate == nullptr)
+                return;
+            try
+            {
+                if (app_message message { environment_.delegate->make_paste_rejected_message(rejection) }; message.empty() == false)
+                    host_->post_app_message(std::move(message));
+            }
+            catch (...)
+            {
+                log_error(u8"The clipboard paste delegate threw an exception.");
+            }
         }
 
         void note_clipboard_written()
