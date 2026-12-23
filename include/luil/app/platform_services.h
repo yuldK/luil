@@ -153,7 +153,9 @@ namespace luil {
     };
 
     // 주소의 scheme(RFC 3986: 알파벳 하나 뒤에 알파벳·숫자·`+-.`, 그리고 `:`)이 목록에 있는가.
-    //  - scheme이 없거나 깨졌으면, `:` 뒤가 비었으면, 공백으로 시작·끝나거나 제어 문자가 섞였으면 거짓이다.
+    //  - scheme이 없거나 깨졌으면, `:` 뒤가 비었으면, 제어 문자가 섞였으면 거짓이다.
+    //  - URI에 올 수 없는 빈칸·`"`·`<`·`>`·백틱이 어디든 있으면 거짓이다 (처리기의 명령 줄에 다른 인자가 끼는 것을 막는다).
+    //    그런 글자를 담으려는 앱은 `%20`·`%22`처럼 percent-encode해 넘긴다.
     [[nodiscard]] bool url_scheme_allowed(std::u8string_view url, std::span<const std::u8string> schemes);
 
     // 기본 브라우저·메일 앱으로 주소를 연다. 어느 thread에서나 부른다.

@@ -431,6 +431,14 @@ TEST_CASE("Only URLs whose scheme is on the allow list may be opened", "[platfor
     REQUIRE(allowed(u8"java\tscript:alert(1)") == false);
     REQUIRE(allowed(u8"https://example.com/\n") == false);
     REQUIRE(allowed(u8"https://example.com/\u0085") == false);
+    // 처리기의 `"%1"` 인용을 닫거나 인자를 가르는 글자는 어디에 있든 막는다.
+    REQUIRE(allowed(u8"mailto:a@example.com\" --switch \"value") == false);
+    REQUIRE(allowed(u8"https://example.com/\"") == false);
+    REQUIRE(allowed(u8"https://example.com/a b") == false);
+    REQUIRE(allowed(u8"https://example.com/<a>") == false);
+    REQUIRE(allowed(u8"https://example.com/`a`") == false);
+    // percent-encode한 것은 그대로 연다.
+    REQUIRE(allowed(u8"https://example.com/a%20b%22"));
 
     // 사용자 지정 목록은 기본 목록을 대신한다. 목록 쪽 대소문자도 가리지 않는다.
     const std::vector<std::u8string> custom { u8"VSCODE", u8"git+ssh" };
@@ -451,6 +459,9 @@ TEST_CASE("Opening a URL with a blocked scheme opens nothing and fails", "[platf
     }
     // 허용 목록을 비우면 무엇도 열지 않는다.
     REQUIRE(luil::open_url(u8"https://example.com", { .schemes = {} }).status == luil::platform_status::failed);
+    // 따옴표가 든 주소다. 검사가 빠져도 앱이 뜨지 않게 등록된 처리기가 없는 scheme으로 본다.
+    const luil::platform_result quoted { luil::open_url(u8"luil-test-unregistered:a\" b", { .schemes = { u8"luil-test-unregistered" } }) };
+    REQUIRE(quoted.status == luil::platform_status::failed);
 }
 
 TEST_CASE("Background priority goes down and back up on the calling thread", "[platform]")
