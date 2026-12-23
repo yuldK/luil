@@ -153,6 +153,7 @@ namespace luil::win32 {
         //    창의 모양이 남는다.
         //  - 자리의 판정은 `relay_pointer`와 같다. `surface_captured`인데 누름을 쥔 웹뷰가 없으면 tree의 끌기라
         //    답하지 않는다.
+        //  - 웹뷰가 커서를 한 번도 알려 오지 않았으면 답하지 않는다.
         //  - 값이 nullptr이면 페이지가 커서를 감춘 것이다 (`cursor: none`).
         [[nodiscard]] std::optional<HCURSOR> cursor_at(const std::u8string& anchor, int client_x, int client_y, bool surface_captured) const;
         // 페이지가 커서를 바꾸면 그 웹뷰의 앵커를 알린다. 거는 것은 창이 `cursor_at`으로 한다.
