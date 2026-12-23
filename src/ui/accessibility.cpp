@@ -1,5 +1,6 @@
 #include "luil/ui/accessibility.h"
 
+#include "luil/ui/menu_bar_element.h"
 #include "luil/ui/ui_element.h"
 #include "luil/ui/ui_tree.h"
 #include "ui/ui_element_id_hash.h"
@@ -199,6 +200,16 @@ namespace luil {
         if (parent != nullptr && parent->access_leaf())
             return parent->id();
         return {};
+    }
+
+    ui_element_id access_announced_focus(const ui_tree& tree, const interaction_snapshot& interaction)
+    {
+        if (interaction.menu_highlight != ui_element_id {})
+            if (const ui_element_id highlighted { access_focus_target(tree, interaction.menu_highlight) }; highlighted != ui_element_id {})
+                return highlighted;
+        if (const menu_bar_element* const bar { active_menu_bar(tree) }; bar != nullptr && bar->config().state.keyboard && bar->config().state.current.empty() == false)
+            return access_focus_target(tree, ui_element_id { ui_element_kind::menu_bar_item, bar->config().state.current });
+        return access_focus_target(tree, interaction.focused);
     }
 
     const ui_element* access_parent(const ui_tree& tree, const ui_element_id& id)

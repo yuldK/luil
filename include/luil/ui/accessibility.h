@@ -13,6 +13,7 @@ namespace luil {
     class ui_element;
     class ui_tree;
     struct ui_element_id;
+    struct interaction_snapshot;
 
     // 보조 기술이 읽는 역할이다.
     // platform 어휘(UIA ControlType)가 아니라 이 저장소의 element가 실제로 하는
@@ -480,4 +481,13 @@ namespace luil {
     // (`interactive() || hit_opaque()`)로는 읽을 것이 빠진다.
     // hit를 흡수하는 자리(scrim)에 가리면 아무것도 아니다 (nullptr).
     [[nodiscard]] const ui_element* access_element_at(const ui_tree& tree, float x, float y);
+
+    // 이 tree에서 보조 기술에 알릴 초점이다. `interaction`은 그 표면으로 거른 발행본이다 (`interaction_for_surface`).
+    //  - 열린 메뉴에 키보드 강조(`menu_highlight`)가 있으면 그 항목이다. 메뉴 항목은 초점을 받지 않고 방향키는 논리
+    //    초점을 옮기지 않으므로, 강조를 알리지 않으면 메뉴를 고르는 동안 보조 기술이 아무것도 듣지 못한다.
+    //  - 강조가 이 tree에 없고 메뉴 막대가 키보드로 섰으면 그 막대 항목이다.
+    //  - 그 밖에는 논리 초점이다.
+    //  - 어느 것이든 접근 tree에 선 자리로 옮겨 답한다 (`access_focus_target`). 알릴 것이 없으면 빈 id다.
+    //  - 알릴 자리만 정한다. 논리 초점은 그대로라 키와 글은 여전히 초점 자리로 간다.
+    [[nodiscard]] ui_element_id access_announced_focus(const ui_tree& tree, const interaction_snapshot& interaction);
 }

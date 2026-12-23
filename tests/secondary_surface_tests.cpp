@@ -2,6 +2,7 @@
 #include "win32/popup_surface.h"
 
 #include "luil/ui/ui_element.h"
+#include "luil/ui/menu_element.h"
 #include "luil/ui/ui_tree.h"
 #include "luil/ui/panel_element.h"
 #include "luil/ui/dialog_elements.h"
@@ -1130,5 +1131,77 @@ TEST_CASE("A secondary window reports its placement when moving ends and when it
     SendMessageW(window.handle(), WM_EXITSIZEMOVE, 0, 0);
     std::this_thread::sleep_for(std::chrono::milliseconds { 20 });
     REQUIRE(driver.reports.load() == 3);
+    host.shutdown();
+}
+
+namespace {
+    // 보조 창 하나에 메뉴 tree를 싣는 logic이다.
+    class menu_driver final : public luil::logic_driver
+    {
+    public:
+        void handle(luil::app_message) override
+        {
+        }
+        [[nodiscard]] std::shared_ptr<const luil::ui_frame> make_frame() override
+        {
+            auto frame { std::make_shared<luil::ui_frame>() };
+            frame->windows.push_back(luil::ui_window { .id = u8"tool", .tree = tree });
+            return frame;
+        }
+        [[nodiscard]] luil::app_message make_close_message() override
+        {
+            closed.store(true);
+            return luil::app_message { capture_close {} };
+        }
+        [[nodiscard]] bool shutdown_completed() const override
+        {
+            return closed.load();
+        }
+        std::shared_ptr<const luil::ui_tree> tree {};
+        std::atomic<bool> closed { false };
+    };
+
+    class menu_policy final : public luil::interaction_policy
+    {
+    public:
+        [[nodiscard]] std::optional<luil::menu_kinds> menu() const override
+        {
+            return luil::menu_kinds { luil::ui_element_kind::menu, luil::ui_element_kind::menu_item };
+        }
+    };
+}
+
+TEST_CASE("A surface answers the highlighted menu item as its focus and other surfaces keep their own", "[win32][uia][menu]")
+{
+    luil::menu_config config {};
+    config.items = { { .key = u8"new", .label = u8"New" }, { .key = u8"open", .label = u8"Open" } };
+    menu_driver driver {};
+    driver.tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::make_unique<luil::menu_element>(std::move(config)), { 0.0f, 0.0f, 160.0f, 80.0f }, 1.0f));
+    menu_policy policy {};
+    luil::app_host host { {}, driver, &policy };
+    fake_surface_context context {};
+    context.input_host = &host;
+    luil::win32::secondary_surface surface { context, u8"tool" };
+    REQUIRE(surface.set_tree(driver.tree));
+    const auto deadline { std::chrono::steady_clock::now() + std::chrono::seconds { 3 } };
+    while (host.acquire_frame() == nullptr && std::chrono::steady_clock::now() < deadline)
+        std::this_thread::sleep_for(std::chrono::milliseconds { 1 });
+    REQUIRE(host.acquire_frame() != nullptr);
+
+    const luil::ui_element_id first { luil::ui_element_kind::menu_item, u8"new" };
+    luil::key_pressed_event down { luil::key_code::arrow_down };
+    down.surface = u8"tool";
+    host.post_raw_input(down);
+    while (host.acquire_interaction().menu_highlight != first && std::chrono::steady_clock::now() < deadline)
+        std::this_thread::sleep_for(std::chrono::milliseconds { 1 });
+    REQUIRE(host.acquire_interaction().menu_highlight == first);
+
+    const luil::win32::uia_surface_host& highlighted { surface };
+    REQUIRE(highlighted.accessibility_focus() == first);
+    // 같은 tree를 든 다른 표면은 남의 강조를 자기 초점으로 답하지 않는다.
+    luil::win32::secondary_surface elsewhere { context, u8"other" };
+    REQUIRE(elsewhere.set_tree(driver.tree));
+    const luil::win32::uia_surface_host& quiet { elsewhere };
+    REQUIRE(quiet.accessibility_focus() == luil::ui_element_id {});
     host.shutdown();
 }

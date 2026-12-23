@@ -171,7 +171,7 @@ public:
 - `WM_SYSKEYUP`의 `VK_MENU`는 무장이었으면 `alt_tap`을 게시한다. 막대가 있으면 무장 여부와 상관없이 0을 돌려 메뉴 모드를 막는다. `VK_F10`의 뗌도 같다. `WM_SYSCHAR`도 막대가 있으면 삼키되 Space(Alt+Space 시스템 메뉴)는 넘긴다. Alt+F4는 `WM_SYSKEYDOWN`에서 그대로 시스템에 간다.
 - `menu_keys` 동안 `WM_KEYDOWN`을 TIP(`text_input_->handle_key`)에 먼저 주지 않고, `post_key_event`의 글자 키 판정이 키 잡기와 같이 수식 키 없는 글자를 키로 보낸다.
 - 막대를 세울 키(Alt 뗌, F10, Alt+글자)를 보내기 전에 조합 중이면 확정한다. 누름 전 확정(`commit_composition_before_press`)과 같다.
-- 막대가 키보드로 선 동안 `announce_accessibility_focus`에 막대 항목 id를 준다. 열린 메뉴 안의 강조는 지금처럼 알리지 않는다.
+- 막대가 키보드로 선 동안은 그 막대 항목이, 열린 메뉴에 강조가 있으면 그 메뉴 항목이 UIA가 알릴 초점이다. 고르는 규칙은 `access_announced_focus` 하나이고 [accessibility-design.md의 Focus](accessibility-design.md#focus)가 적는다.
 - 막대가 있는지는 게시된 tree를 보고(`caption_band_in`처럼), 모드는 발행된 상호작용을 본다(`key_capturing`처럼).
 
 **Android.** Java 소스는 0줄이다. 막대 요소·클릭·popup overlay는 공용 층이다.
@@ -207,7 +207,6 @@ public:
 
 - caption 안 자리. 항목에 `set_caption_client(true)`를 다는 길은 열어 둔다.
 - 넘친 항목의 줄 바꿈·더 보기 단추, 항목 사용자 지정.
-- 열린 메뉴 안 강조의 UIA 초점 알림. 컨텍스트 메뉴를 포함한 메뉴 전체의 일이다.
 - 시스템 설정(SPI_GETKEYBOARDCUES)을 따른 상시 밑줄과 Alt를 누르는 동안의 밑줄 미리 보기.
 - 데스크톱 명령표를 `app_bar_element` 넘침 메뉴로 접는 helper.
 - 다른 프로그램이 건 Alt 조합. 그 글자 키는 OS가 가져가 이 창에 알림이 없어 Alt 단독으로 읽힐 수 있다. Win32 기본 메뉴도 같다고 알려져 있다. 이 앱의 전역 단축키는 위의 `cancel_alt_tap()`이 푼다.

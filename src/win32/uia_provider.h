@@ -133,6 +133,12 @@ namespace luil::win32 {
 
     class uia_element_provider;
 
+    // 표면이 이번에 초점 이벤트를 낼 id다. 낼 것이 없으면 빈 id다.
+    //  - `announced`는 표면이 드는 마지막 알림이다. 같은 자리는 다시 알리지 않는다.
+    //  - `lent`는 알릴 초점이 다른 표면의 메뉴 강조에 가 있다는 뜻이다. 이 표면은 아무것도 알리지 않고 기억을 비운다 —
+    //    클라이언트가 마지막으로 들은 자리는 그 메뉴의 항목이라, 강조가 걷히면 같은 자리도 다시 알려야 한다.
+    [[nodiscard]] ui_element_id take_focus_announcement(ui_element_id& announced, const ui_element_id& focused, bool lent);
+
     // UIA 이벤트가 실제로 나가는 창구다 (`UiaRaise*` 호출 하나가 메서드 하나다).
     // 기본 구현은 OS로 쏘고 test는 mock을 꽂아 "각 변화에 정확히 한 번, 옳은
     // 낱말로" 나가는지를 잰다 — COM 밖으로 나가는 호출은 이 경계 없이는 잴 수

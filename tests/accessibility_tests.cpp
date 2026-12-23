@@ -15,6 +15,7 @@
 #include "luil/ui/info_bar_element.h"
 #include "luil/ui/label_element.h"
 #include "luil/ui/list_element.h"
+#include "luil/ui/menu_bar_element.h"
 #include "luil/ui/menu_element.h"
 #include "luil/ui/modal_host_element.h"
 #include "luil/ui/progress_element.h"
@@ -1997,4 +1998,50 @@ TEST_CASE("Removing an unnamed subtree announces its surviving live region", "[u
     REQUIRE(changes[0].id == board);
     REQUIRE(changes[1].kind == luil::access_change_kind::live_region);
     REQUIRE(changes[1].id == board);
+}
+
+TEST_CASE("The announced focus follows the open menu highlight before the menu bar and the logical focus", "[ui][access][menu]")
+{
+    luil::menu_bar_config bar {};
+    bar.owner = u8"main";
+    bar.items = { { .key = u8"file", .label = u8"File" } };
+    bar.state.current = u8"file";
+    bar.set_state = [](const luil::menu_bar_state&) { return luil::input_action {}; };
+    luil::menu_config menu {};
+    menu.items = { { .key = u8"new", .label = u8"New" }, { .key = u8"open", .label = u8"Open" } };
+
+    const luil::ui_element_id field { kind_item, u8"field" };
+    const luil::ui_element_id opened { luil::ui_element_kind::menu_item, u8"open" };
+    const luil::ui_element_id missing { luil::ui_element_kind::menu_item, u8"missing" };
+    const luil::ui_element_id bar_item { luil::ui_element_kind::menu_bar_item, u8"file" };
+
+    const auto make_tree = [&](const bool keyboard_bar) {
+        auto root { std::make_unique<test_panel>(luil::ui_element_id { kind_panel, u8"root" }) };
+        luil::menu_bar_config current { bar };
+        current.state.keyboard = keyboard_bar;
+        root->add(std::make_unique<luil::menu_bar_element>(std::move(current)));
+        root->add(std::make_unique<luil::menu_element>(menu));
+        root->add(std::make_unique<luil::label_element>(field, luil::label_config { .text = u8"field" }));
+        return luil::make_arranged_tree(std::move(root), { 0.0f, 0.0f, 200.0f, 100.0f }, 1.0f);
+    };
+
+    const luil::ui_tree raised { make_tree(true) };
+    const luil::ui_tree resting { make_tree(false) };
+    luil::interaction_snapshot interaction {};
+    interaction.focused = field;
+
+    REQUIRE(luil::access_announced_focus(resting, interaction) == field);
+    REQUIRE(luil::access_announced_focus(raised, interaction) == bar_item);
+
+    interaction.menu_highlight = opened;
+    REQUIRE(luil::access_announced_focus(resting, interaction) == opened);
+    REQUIRE(luil::access_announced_focus(raised, interaction) == opened);
+
+    // 이 tree에 없는 강조는 알릴 자리가 아니다. 그 아래 순서로 물러선다.
+    interaction.menu_highlight = missing;
+    REQUIRE(luil::access_announced_focus(resting, interaction) == field);
+    REQUIRE(luil::access_announced_focus(raised, interaction) == bar_item);
+
+    interaction.focused = {};
+    REQUIRE(luil::access_announced_focus(resting, interaction) == luil::ui_element_id {});
 }
