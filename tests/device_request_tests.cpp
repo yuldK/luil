@@ -4,7 +4,9 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <chrono>
 #include <string_view>
+#include <vector>
 
 namespace {
     // 시험이 바꾼 플랫폼 성질을 데스크톱 기본값으로 되돌린다. 성질은 프로세스 전역이다.
@@ -165,4 +167,95 @@ TEST_CASE("The notification permission is asked only on Android 13 for apps targ
     REQUIRE(android_permission_name(luil::app_permission::notifications, 37, 37) == name);
     // targetSdk를 읽지 못했으면(0) 묻지 않는다. 그때 시스템이 첫 채널을 만들 때 스스로 묻는다.
     REQUIRE(android_permission_name(luil::app_permission::notifications, 33, 0) == std::string_view {});
+}
+
+TEST_CASE("A second permission waits for the answer to the first", "[android][device][permission][queue]")
+{
+    using namespace std::chrono_literals;
+    constexpr luil::app_permission notifications { luil::app_permission::notifications };
+    constexpr luil::app_permission network { luil::app_permission::local_network };
+    luil::android::permission_queue queue {};
+    std::vector<luil::app_permission> asked {};
+    const auto ask = [&asked](const luil::app_permission permission) {
+        asked.push_back(permission);
+        return true;
+    };
+    const luil::android::permission_queue::time_point start {};
+    queue.set_focused(true, start);
+    REQUIRE(queue.request(notifications, start, ask));
+    REQUIRE(queue.request(network, start, ask));
+    // 같은 것을 또 물어도 한 번만 묻는다.
+    REQUIRE(queue.request(notifications, start, ask));
+    REQUIRE(queue.request(network, start, ask));
+    REQUIRE(asked == std::vector<luil::app_permission> { notifications });
+
+    // 대화상자가 떠 초점을 잃은 동안은 답이 없다.
+    queue.set_focused(false, start + 10ms);
+    REQUIRE(queue.answer_deadline().has_value() == false);
+    REQUIRE(queue.answered(start + 10s).has_value() == false);
+    queue.set_focused(true, start + 2s);
+    REQUIRE(queue.answered(start + 2s) == notifications);
+    REQUIRE(queue.advance(start + 2s, ask).empty());
+    REQUIRE(asked == std::vector<luil::app_permission> { notifications, network });
+
+    // 다음 것의 답은 앞의 초점 잃음으로 나지 않는다.
+    REQUIRE(queue.answered(start + 2s).has_value() == false);
+    queue.set_focused(false, start + 2s + 10ms);
+    queue.set_focused(true, start + 3s);
+    REQUIRE(queue.answered(start + 3s) == network);
+    REQUIRE(queue.advance(start + 3s, ask).empty());
+    REQUIRE(queue.answered(start + 10s).has_value() == false);
+}
+
+TEST_CASE("A permission answered without a dialog is read after the wait", "[android][device][permission][queue]")
+{
+    using namespace std::chrono_literals;
+    constexpr luil::app_permission notifications { luil::app_permission::notifications };
+    luil::android::permission_queue queue {};
+    const auto ask = [](luil::app_permission) { return true; };
+    const luil::android::permission_queue::time_point start {};
+    queue.set_focused(true, start);
+    REQUIRE(queue.request(notifications, start + 5s, ask));
+    REQUIRE(queue.answer_deadline() == start + 5s + luil::android::permission_answer_wait);
+    REQUIRE(queue.answered(start + 5s + 999ms).has_value() == false);
+    REQUIRE(queue.answered(start + 6s) == notifications);
+}
+
+TEST_CASE("Gaining focus at startup is not an answer to a permission asked before it", "[android][device][permission][queue]")
+{
+    using namespace std::chrono_literals;
+    constexpr luil::app_permission notifications { luil::app_permission::notifications };
+    luil::android::permission_queue queue {};
+    const auto ask = [](luil::app_permission) { return true; };
+    const luil::android::permission_queue::time_point start {};
+    // 앱을 띄우며 물으면 창은 아직 초점이 없다.
+    REQUIRE(queue.request(notifications, start, ask));
+    queue.set_focused(true, start + 3s);
+    REQUIRE(queue.answered(start + 3s).has_value() == false);
+    // 초점이 선 때부터 잰다. 그 사이 대화상자가 뜨면 초점을 잃는다.
+    REQUIRE(queue.answer_deadline() == start + 4s);
+    queue.set_focused(false, start + 3s + 100ms);
+    queue.set_focused(true, start + 8s);
+    REQUIRE(queue.answered(start + 8s) == notifications);
+}
+
+TEST_CASE("A queued permission that cannot be asked is answered with its current state", "[android][device][permission][queue]")
+{
+    using namespace std::chrono_literals;
+    constexpr luil::app_permission notifications { luil::app_permission::notifications };
+    constexpr luil::app_permission network { luil::app_permission::local_network };
+    luil::android::permission_queue queue {};
+    const auto ask = [](luil::app_permission) { return true; };
+    const auto refuse = [](luil::app_permission) { return false; };
+    const luil::android::permission_queue::time_point start {};
+    queue.set_focused(true, start);
+    // 묻지 못하면 줄에 남지 않는다.
+    REQUIRE(queue.request(notifications, start, refuse) == false);
+    REQUIRE(queue.answer_deadline().has_value() == false);
+    REQUIRE(queue.request(notifications, start, ask));
+    REQUIRE(queue.request(network, start, ask));
+    REQUIRE(queue.answered(start + 1s) == notifications);
+    REQUIRE(queue.advance(start + 1s, refuse) == std::vector<luil::app_permission> { network });
+    REQUIRE(queue.answer_deadline().has_value() == false);
+    REQUIRE(queue.request(network, start + 2s, ask));
 }

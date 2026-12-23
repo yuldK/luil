@@ -2,7 +2,12 @@
 
 #include "luil/app/app_host.h"
 
+#include <chrono>
+#include <deque>
+#include <functional>
+#include <mutex>
 #include <optional>
+#include <vector>
 
 // 앱의 기기 요청(`device_request`)을 Android의 값으로 옮기는 순수 층이다.
 // JNI도 NDK 헤더도 쓰지 않아 Windows의 core test에서도 돈다. 값은 Java 상수라 NDK 헤더에 없다.
@@ -40,6 +45,48 @@ namespace luil::android {
     //  - targetSdk가 낮은 앱이 13 이상 기기에서 돌면 시스템이 첫 알림 채널을 만들 때 스스로 묻는다. 그때 권한은
     //    `not_required`이고 답 전까지 `notification_status`가 `blocked`다.
     inline constexpr int api_level_notification_permission { 33 };
+
+    // 묻고도 초점을 잃지 않으면 이만큼 뒤에 지금 상태를 답으로 본다.
+    inline constexpr std::chrono::seconds permission_answer_wait { 1 };
+
+    // 권한 묻기를 한 번에 하나로 줄 세우고, 지금 묻는 것의 답을 언제 낼지 정한다.
+    //  - Android는 요청이 떠 있는 동안의 둘째 `requestPermissions`를 대화상자 없이 취소한다. 그래서 앞의 답을 낸 뒤
+    //    다음을 묻는다.
+    //  - 답을 받는 callback이 없어 창의 초점으로 답을 안다 (device-request-design.md). 물은 뒤 초점을 잃었다가 되찾으면
+    //    답이다. 잃지 않았으면 초점을 가진 채 `permission_answer_wait`가 지난 때가 답이다. 묻기 전에 잃은 초점을
+    //    되찾는 것(앱을 띄우며 물었을 때)은 답이 아니다.
+    //  - 아무 thread에서 불러도 된다. `ask`는 잠금 안에서 불리므로 이 객체를 다시 부르지 않는다.
+    class permission_queue
+    {
+    public:
+        using time_point = std::chrono::steady_clock::time_point;
+        // 플랫폼에 묻는다. 묻지 않았으면(이미 받았거나 넘길 길이 없다) 거짓이다.
+        using ask_function = std::function<bool(app_permission)>;
+
+        // 묻기를 넣는다. 묻는 것이 없으면 곧바로 `ask`를 부르고 그 답을 돌려준다. 있으면 줄에 세우고 참이다. 이미
+        // 묻는 중이거나 줄에 선 권한이면 참이다. 참을 받은 권한의 답은 한 번 온다.
+        [[nodiscard]] bool request(app_permission permission, time_point now, const ask_function& ask);
+        // 창이 초점을 얻거나 잃었다.
+        void set_focused(bool focused, time_point now);
+        // 초점을 그대로 가질 때 답을 읽을 시각이다. 묻는 중이 아니거나 초점이 없으면 없다.
+        [[nodiscard]] std::optional<time_point> answer_deadline() const;
+        // 지금 상태가 곧 답인 권한이다. 아직이면 없다.
+        [[nodiscard]] std::optional<app_permission> answered(time_point now) const;
+        // `answered`의 답을 낸 뒤 부른다. 줄의 다음 것을 묻는다. 돌려주는 것은 묻지 못한 것들이라 지금 상태가 답이다.
+        [[nodiscard]] std::vector<app_permission> advance(time_point now, const ask_function& ask);
+
+    private:
+        void begin(app_permission permission, time_point now) noexcept;
+        [[nodiscard]] std::optional<time_point> deadline_locked() const noexcept;
+
+        mutable std::mutex mutex_ {};
+        std::optional<app_permission> asking_ {};
+        std::deque<app_permission> waiting_ {};
+        time_point asked_at_ {};
+        time_point focused_at_ {};
+        bool focused_ { false };
+        bool lost_focus_since_asking_ { false };
+    };
 
     // `HapticFeedbackConstants.*`다.
     inline constexpr int haptic_constant_long_press { 0 };

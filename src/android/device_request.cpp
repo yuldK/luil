@@ -1,6 +1,83 @@
 #include "android/device_request.h"
 
+#include <algorithm>
+
 namespace luil::android {
+    bool permission_queue::request(const app_permission permission, const time_point now, const ask_function& ask)
+    {
+        const std::lock_guard lock { mutex_ };
+        if (asking_ == permission || std::ranges::find(waiting_, permission) != waiting_.end())
+            return true;
+        if (asking_.has_value())
+        {
+            waiting_.push_back(permission);
+            return true;
+        }
+        if (ask(permission) == false)
+            return false;
+        begin(permission, now);
+        return true;
+    }
+
+    void permission_queue::set_focused(const bool focused, const time_point now)
+    {
+        const std::lock_guard lock { mutex_ };
+        if (focused && focused_ == false)
+            focused_at_ = now;
+        if (focused == false && focused_ && asking_.has_value())
+            lost_focus_since_asking_ = true;
+        focused_ = focused;
+    }
+
+    std::optional<permission_queue::time_point> permission_queue::answer_deadline() const
+    {
+        const std::lock_guard lock { mutex_ };
+        return deadline_locked();
+    }
+
+    std::optional<app_permission> permission_queue::answered(const time_point now) const
+    {
+        const std::lock_guard lock { mutex_ };
+        const std::optional<time_point> deadline { deadline_locked() };
+        if (deadline.has_value() == false || (lost_focus_since_asking_ == false && now < *deadline))
+            return std::nullopt;
+        return asking_;
+    }
+
+    std::vector<app_permission> permission_queue::advance(const time_point now, const ask_function& ask)
+    {
+        const std::lock_guard lock { mutex_ };
+        asking_.reset();
+        std::vector<app_permission> skipped {};
+        while (waiting_.empty() == false)
+        {
+            const app_permission next { waiting_.front() };
+            waiting_.pop_front();
+            if (ask(next))
+            {
+                begin(next, now);
+                break;
+            }
+            skipped.push_back(next);
+        }
+        return skipped;
+    }
+
+    void permission_queue::begin(const app_permission permission, const time_point now) noexcept
+    {
+        asking_ = permission;
+        asked_at_ = now;
+        lost_focus_since_asking_ = false;
+    }
+
+    std::optional<permission_queue::time_point> permission_queue::deadline_locked() const noexcept
+    {
+        if (asking_.has_value() == false || focused_ == false)
+            return std::nullopt;
+        // 묻고 나서 초점이 선 것이면 그때부터 잰다. 대화상자가 뜨기 전에 답으로 보지 않게 한다.
+        return std::max(asked_at_, focused_at_) + permission_answer_wait;
+    }
+
     std::optional<int> activity_orientation(const screen_orientation request, const int rotation, const bool landscape) noexcept
     {
         switch (request)

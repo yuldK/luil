@@ -218,6 +218,12 @@ targetSdk 37 이상인 앱은 이것 없이 로컬 주소로 가는 TCP 연결�
   - 이미 "다시 묻지 않음"으로 거절한 권한처럼 시스템이 대화상자 없이 답하면 초점을 잃지 않는다. 물은 뒤 1초가
     지나도록 초점이 그대로면 그때 다시 읽은 상태를 답으로 알린다.
   - 설정 앱에서 권한을 바꾸고 돌아오면(`APP_CMD_RESUME`) 상태를 다시 읽는다. 묻는 중이 아니었으면 메시지는 없다.
+- **한 번에 하나만 묻는다.** Android는 요청이 떠 있는 동안의 둘째 `requestPermissions`를 대화상자 없이 취소한다. 그래서
+  host는 묻는 중에 온 묻기를 줄에 세우고(`permission_queue`), 앞의 답을 낸 뒤 다음을 묻는다. 앱은 잇달아 물어도
+  권한마다 답을 한 번씩 받는다. 차례가 왔을 때 묻지 못하면(그 사이 설정에서 받았거나 메인 thread로 넘기지 못함) 지금
+  상태를 답으로 알린다.
+  - 초점을 되찾은 것은 **물은 뒤에 초점을 잃었을 때만** 답이다. 앱을 띄우며 물으면 첫 초점이 대화상자보다 먼저 와
+    묻지도 않은 거절이 되기 때문이다. 1초는 물은 때와 초점이 선 때 가운데 늦은 쪽부터 잰다.
 - **알림 권한.** `app_permission::notifications`는 [OS 알림](os-notification-design.md)이 쓴다. 기기와 앱의 targetSdk가
   둘 다 33 이상일 때만 `POST_NOTIFICATIONS`를 묻고(`api_level_notification_permission`), 묻기와 답은 위의 로컬 네트워크와
   같은 길이다. 앱의 매니페스트에 `<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />`가 있어야 한다
