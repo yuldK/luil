@@ -244,6 +244,10 @@ TEST_CASE("Text rows grow with the system text scale and drawn parts do not", "[
         REQUIRE(luil::scaled_control_height(28.0f) == Catch::Approx(42.0f));
         REQUIRE(luil::check_element::height_for({}, metrics) == Catch::Approx(36.0f));
         REQUIRE(luil::menu_row_height(metrics) == Catch::Approx(39.0f));
+        // 입력 칸 아래의 오류 줄도 글이 서는 줄이다.
+        luil::text_input_config input {};
+        input.error = u8"error";
+        REQUIRE(luil::text_input_element::error_height_for(input) == Catch::Approx(24.0f));
         REQUIRE(luil::slider_element::height_for({}, metrics) == 20.0f);
         REQUIRE(luil::check_element::indicator_width_for({}, metrics) == 14.0f);
 

@@ -334,6 +334,11 @@ namespace luil {
         // 칸 아래 줄에 경고 글리프와 함께 그리는 경고 글이다. 비어 있지 않으면 `warning`으로도 본다.
         //  - 오류 줄과 같은 자리·높이다 (`error_height_for`). 보조 기술에는 도움말(`help`)로 읽힌다.
         std::u8string warning_text {};
+        // 글 크기다 (논리 픽셀). 0이면 11이다.
+        //  - 스타일의 본문 크기를 따르지 않는다. 본문을 키운 앱은 같은 값을 여기에도 준다.
+        //  - 안내 글과 꼬리 글도 이 크기다. 칸 아래 오류·경고 글과 그 줄의 높이는 같은 비율로 커진다 (`error_height_for`).
+        //  - 칸의 높이는 앱이 준 자리 그대로다.
+        float font_size { 0.0f };
     };
 
     // 앞 글리프와 지우기 버튼의 크기, 그리고 글과의 간격이다 (논리 픽셀). 지우기 버튼과 아래 스핀 단추의 값은 데스크톱의
@@ -341,7 +346,8 @@ namespace luil {
     inline constexpr float text_input_glyph_size { 14.0f };
     inline constexpr float text_input_clear_size { 18.0f };
     inline constexpr float text_input_icon_gap { 5.0f };
-    // 스핀 단추 기둥의 폭과 칸 아래 오류 줄의 높이다 (논리 픽셀).
+    // 스핀 단추 기둥의 폭과 칸 아래 오류 줄의 높이다 (논리 픽셀). 오류 줄은 글이 기본 크기(11)이고 글자 배율이 1일 때의
+    // 값이다. 자리를 셀 때는 `text_input_element::error_height_for`를 쓴다.
     inline constexpr float text_input_spin_width { 14.0f };
     inline constexpr float text_input_error_height { 16.0f };
 
@@ -379,6 +385,7 @@ namespace luil {
         [[nodiscard]] static float trailing_width_for(const text_input_config& config, const ui_metrics& metrics) noexcept;
         [[nodiscard]] static float trailing_width_for(const text_input_config& config, const measure_context& context);
         // 칸 아래 줄의 높이다 (논리 픽셀). 오류 글이 없고 보이는 경고 글도 없으면 0이다.
+        //  - `text_input_config::font_size`에 비례하고 시스템 글자 배율을 따른다 (`scaled_control_height`).
         [[nodiscard]] static float error_height_for(const text_input_config& config) noexcept;
         // 오류 상태다 (`invalid`이거나 오류 글이 있다).
         [[nodiscard]] bool invalid() const noexcept;
@@ -399,7 +406,7 @@ namespace luil {
         [[nodiscard]] std::optional<rect_f> focus_ring_bounds() const override;
 
     private:
-        // 글자 크기(논리 11 × scale)다.
+        // 글자 크기(`text_input_config::font_size` × scale, 물리 픽셀)다.
         // arrange가 정하고 그리기와 hit test가 같이 쓴다.
         [[nodiscard]] float font_size() const noexcept;
         // 입력 상자다. 오류 줄이 있으면 slot에서 그 줄을 뺀 위쪽이다.

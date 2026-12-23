@@ -7,6 +7,7 @@
 #include "luil/ui/check_element.h"
 #include "luil/ui/dialog_elements.h"
 #include "luil/ui/draw_primitives.h"
+#include "luil/ui/font_scale.h"
 #include "luil/ui/image_decode.h"
 #include "luil/ui/message_box.h"
 #include "luil/ui/number_input.h"
@@ -343,7 +344,7 @@ namespace demo {
         page.add(make_counter_row(), 32.0f);
         page.gap(16.0f);
         // 숫자 칸의 오류 줄 자리를 늘 잡아 둔다 — 오류가 생겨도 아래 줄이 밀리지 않는다.
-        page.add(make_input_row(), 50.0f + luil::text_input_error_height);
+        page.add(make_input_row(), 50.0f + luil::scaled_control_height(luil::text_input_error_height));
         page.gap(16.0f);
         page.add(make_memo(), 118.0f);
         page.gap(16.0f);

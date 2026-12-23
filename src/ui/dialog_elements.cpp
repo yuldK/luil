@@ -514,9 +514,22 @@ namespace luil {
     }
 
     namespace {
-        // 꼬리 글의 글자 크기다 (논리 픽셀). 입력 글과 같다.
+        // 입력 글과 칸 아래 줄 글의 기본 크기다 (논리 픽셀).
         constexpr float text_input_font_size { 11.0f };
+        constexpr float text_input_note_font_size { 10.0f };
         constexpr float text_input_inset { 7.0f };
+
+        // 입력 글과 꼬리 글의 크기다 (논리 픽셀). 폭 재기와 배치가 함께 묻는다.
+        [[nodiscard]] float input_font_size_of(const text_input_config& config) noexcept
+        {
+            return std::isfinite(config.font_size) && config.font_size > 0.0f ? config.font_size : text_input_font_size;
+        }
+
+        // 칸 아래 줄이 입력 글을 따라 커지는 비율이다.
+        [[nodiscard]] float input_note_ratio(const text_input_config& config) noexcept
+        {
+            return input_font_size_of(config) / text_input_font_size;
+        }
 
         [[nodiscard]] bool input_invalid(const text_input_config& config) noexcept
         {
@@ -532,7 +545,7 @@ namespace luil {
         {
             if (config.trailing_text.empty())
                 return 0.0f;
-            return std::ceil(context.text_width(config.trailing_text, text_input_font_size)) + text_input_icon_gap;
+            return std::ceil(context.text_width(config.trailing_text, input_font_size_of(config))) + text_input_icon_gap;
         }
     }
 
@@ -543,9 +556,9 @@ namespace luil {
 
     float text_input_element::error_height_for(const text_input_config& config) noexcept
     {
-        if (config.error.empty() == false)
-            return text_input_error_height;
-        return input_warned(config) && config.warning_text.empty() == false ? text_input_error_height : 0.0f;
+        if (config.error.empty() && (input_warned(config) == false || config.warning_text.empty()))
+            return 0.0f;
+        return scaled_control_height(text_input_error_height * input_note_ratio(config));
     }
 
     bool text_input_element::invalid() const noexcept
@@ -666,7 +679,7 @@ namespace luil {
     {
         set_bounds(context.slot);
         scale_ = context.scale > 0.0f ? context.scale : 1.0f;
-        font_size_ = scaled_font_size(11.0f, scale_);
+        font_size_ = scaled_font_size(input_font_size_of(config_), scale_);
         // 코드 글꼴 칸은 코드 글꼴로 잰다. 문맥에 넣은 측정기(test)는 글꼴보다 앞선다.
         layout_measurer_ = config_.face == text_layout_face::code && context.measurer == nullptr ? default_code_text_measurer() : context.measure_text();
         // 꼬리 글은 UI 글꼴이다 — 코드 칸에서도 칸의 표식이지 값이 아니다.
@@ -1004,7 +1017,7 @@ namespace luil {
         // 오류 글은 상자 아래 줄이다. 한 줄이라 길면 끝을 줄이고, 보조 기술은 전체 글을 읽는다.
         if (config_.error.empty() == false)
         {
-            const SkFont error_font { sk_ref_sp(context.ui_typeface), scaled_font_size(10.0f, scale) };
+            const SkFont error_font { sk_ref_sp(context.ui_typeface), scaled_font_size(text_input_note_font_size * input_note_ratio(config_), scale) };
             const float line { bounds().y + bounds().height - box.y - box.height };
             const float error_baseline { box.y + box.height + centered_text_baseline(error_font, line) };
             const SkPaint error_paint { solid_paint(context.palette.error_accent) };
@@ -1015,10 +1028,10 @@ namespace luil {
             // 경고 글은 같은 줄에 경고 글리프를 앞세운다. 노란 계열 경고색은 밝은 바탕의 글로 읽히지 않아 글은 보조 글자색이고,
             // 상태는 글리프와 테두리의 색이 말한다.
             const float line { bounds().y + bounds().height - box.y - box.height };
-            const float glyph_size { 12.0f * scale };
+            const float glyph_size { 12.0f * input_note_ratio(config_) * scale };
             const SkFont glyph_font { sk_ref_sp(context.codicon_typeface), glyph_size };
             draw_centered_glyph(context.canvas, severity_glyph(ui_severity::warning), { box.x + 2.0f * scale, box.y + box.height, glyph_size, line }, glyph_font, solid_paint(severity_color(context.palette, ui_severity::warning)));
-            const SkFont warning_font { sk_ref_sp(context.ui_typeface), scaled_font_size(10.0f, scale) };
+            const SkFont warning_font { sk_ref_sp(context.ui_typeface), scaled_font_size(text_input_note_font_size * input_note_ratio(config_), scale) };
             const float warning_baseline { box.y + box.height + centered_text_baseline(warning_font, line) };
             const float warning_left { box.x + 2.0f * scale + glyph_size + 4.0f * scale };
             const SkPaint warning_paint { solid_paint(context.palette.secondary_foreground) };

@@ -8,6 +8,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <chrono>
+#include <limits>
 #include <utility>
 #include <vector>
 
@@ -173,6 +174,46 @@ TEST_CASE("A text input reserves room for the glyph and the clear button", "[ui]
     searchable.clear = [](const luil::ui_action_context&) -> std::vector<luil::input_action> { return {}; };
     REQUIRE(luil::text_input_element::leading_width_for(searchable) == luil::text_input_glyph_size + luil::text_input_icon_gap);
     REQUIRE(luil::text_input_element::trailing_width_for(searchable, luil_test::desktop_metrics()) == luil::text_input_clear_size + luil::text_input_icon_gap);
+}
+
+TEST_CASE("A text input's own font size drives the hit offsets, the unit text and the note line", "[ui][text-input]")
+{
+    // 글자마다 크기의 절반을 먹는 측정기다.
+    const luil::text_measurer half_width { [](const std::u8string_view text, const float pixel_size) { return static_cast<float>(text.size()) * pixel_size * 0.5f; } };
+    const luil::measure_context measure { .scale = 1.0f, .measurer = &half_width };
+    const auto offset_in = [&](const luil::text_input_config& config, const float scale) {
+        luil::text_input_view value {};
+        value.text = u8"abcdefgh";
+        luil::text_input_element input { { luil::application_element_kind(50), u8"sized" }, value, config };
+        input.arrange({ .slot = { 0.0f, 0.0f, 200.0f * scale, 28.0f * scale }, .scale = scale, .measurer = &half_width });
+        // 글은 여백 7 뒤에서 시작한다. 그 뒤 33 논리 픽셀은 11에서 여섯 글자, 22에서 세 글자다.
+        return input.offset_at(40.0f * scale, half_width);
+    };
+    luil::text_input_config config {};
+    config.trailing_text = u8"MB";
+    config.error = u8"error";
+
+    REQUIRE(offset_in(config, 1.0f) == 6u);
+    REQUIRE(luil::text_input_element::trailing_width_for(config, measure) == 11.0f + luil::text_input_icon_gap);
+    REQUIRE(luil::text_input_element::error_height_for(config) == luil::text_input_error_height);
+
+    config.font_size = 22.0f;
+    REQUIRE(offset_in(config, 1.0f) == 3u);
+    REQUIRE(offset_in(config, 2.0f) == 3u);
+    REQUIRE(luil::text_input_element::trailing_width_for(config, measure) == 22.0f + luil::text_input_icon_gap);
+    REQUIRE(luil::text_input_element::error_height_for(config) == luil::text_input_error_height * 2.0f);
+    config.error.clear();
+    REQUIRE(luil::text_input_element::error_height_for(config) == 0.0f);
+    config.warning_text = u8"warning";
+    REQUIRE(luil::text_input_element::error_height_for(config) == luil::text_input_error_height * 2.0f);
+
+    // 쓸 수 없는 값은 기본이다.
+    for (const float broken : { 0.0f, -3.0f, std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity() })
+    {
+        config.font_size = broken;
+        REQUIRE(offset_in(config, 1.0f) == 6u);
+        REQUIRE(luil::text_input_element::error_height_for(config) == luil::text_input_error_height);
+    }
 }
 
 TEST_CASE("A text input makes the clear button only when the app gives an action", "[ui][dialog]")
