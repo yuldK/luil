@@ -462,8 +462,9 @@ namespace luil::net {
                 auto* const directory { static_cast<smb2dir*>(call.data) };
                 while (const smb2dirent* const item { smb2_readdir(context, directory) })
                 {
+                    // 서버가 정한 글이다. 경로처럼 읽히는 이름은 싣지 않는다 (`.`과 `..`도 여기서 빠진다).
                     const std::u8string name { from_c(item->name) };
-                    if (name == u8"." || name == u8"..")
+                    if (smb_safe_name(name) == false)
                         continue;
                     response.entries.push_back(to_entry(name, item->st));
                 }
@@ -543,7 +544,9 @@ namespace luil::net {
                     for (std::uint32_t index { 0 }; index < count; ++index)
                     {
                         const srvsvc_SHARE_INFO_1& item { items->share_info_1[index] };
-                        response.shares.push_back(make_smb_share(from_c(item.netname.utf8), item.type, from_c(item.remark.utf8)));
+                        std::u8string name { from_c(item.netname.utf8) };
+                        if (smb_safe_name(name))
+                            response.shares.push_back(make_smb_share(std::move(name), item.type, from_c(item.remark.utf8)));
                     }
                 }
                 else if (outcome == pump_outcome::done)
@@ -751,6 +754,7 @@ namespace luil::net {
             if (work.discovery)
             {
                 find_servers(work, response);
+                smb_filter_found_servers(response.servers);
                 return;
             }
             const smb_request& request { work.request };

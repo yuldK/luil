@@ -246,3 +246,28 @@ TEST_CASE("Discovery is not a request that send accepts", "[net][smb][mdns]")
     request.operation = luil::net::smb_operation::discover;
     CHECK(refused(request));
 }
+
+TEST_CASE("A server name that reads as a path is not handed to the app", "[net][smb]")
+{
+    for (const std::u8string_view name : { u8"", u8".", u8"..", u8"../../databases/app.db", u8"a/b", u8"/etc", u8"a\\b", u8"..\\x", u8"line\nbreak", u8"del\x7f" })
+        CHECK_FALSE(luil::net::smb_safe_name(name));
+    for (const std::u8string_view name : { u8"note.txt", u8"summer 2026", u8".hidden", u8"...", u8"..backup", u8"사진", u8"IPC$" })
+        CHECK(luil::net::smb_safe_name(name));
+}
+
+TEST_CASE("A found server with a path in its host or address is filtered", "[net][smb][mdns]")
+{
+    luil::net::smb_server_found good {};
+    good.name = u8"Office NAS (1/2)";
+    good.host = u8"nas.local";
+    good.addresses = { u8"192.168.0.10", u8"../x", u8"fe80::1%wlan0" };
+    luil::net::smb_server_found bad {};
+    bad.name = u8"bad";
+    bad.host = u8"a/b.local";
+    std::vector<luil::net::smb_server_found> servers { good, bad };
+    luil::net::smb_filter_found_servers(servers);
+    REQUIRE(servers.size() == 1u);
+    // 표시 이름은 그대로 두고, 어긴 주소만 빠진다.
+    CHECK(servers.front().name == u8"Office NAS (1/2)");
+    CHECK(servers.front().addresses == std::vector<std::u8string> { u8"192.168.0.10", u8"fe80::1%wlan0" });
+}

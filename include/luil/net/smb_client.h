@@ -40,7 +40,7 @@ namespace luil::net {
 
     enum class smb_operation
     {
-        // 폴더의 항목을 읽는다 (`.`과 `..`은 뺀다).
+        // 폴더의 항목을 읽는다. `.`·`..`과 경로처럼 읽히는 이름은 뺀다 (`smb_entry::name`).
         list,
         // 항목 하나의 상태를 읽는다.
         stat,
@@ -71,6 +71,9 @@ namespace luil::net {
     // 폴더의 항목이나 상태 하나다.
     struct smb_entry
     {
+        // 이름이다. **서버가 정한 글이다.** `list`는 빈 이름, `.`·`..`, 경로 구분자(`/`·`\`)나 제어 문자가 든 항목을 싣지
+        // 않는다. 그 밖의 글자(앞의 점, 긴 이름, 파일 시스템이 예약한 이름)는 그대로 온다. 로컬 경로로 쓰기 전에 앱이
+        // 검사한다.
         std::u8string name {};
         bool directory { false };
         // 바이트다. 폴더는 0이다.
@@ -91,6 +94,7 @@ namespace luil::net {
     // 공유 하나다. 숨은 공유(이름이 `$`로 끝난다)와 디스크가 아닌 공유를 앱이 거를 수 있게 서버가 준 대로 싣는다.
     struct smb_share
     {
+        // 이름이다. 서버가 정한 글이고 `smb_entry::name`과 같은 규칙으로 거른다.
         std::u8string name {};
         smb_share_kind kind { smb_share_kind::disk };
         // 관리용 공유다 (`C$`·`ADMIN$`·`IPC$` 같은 것, STYPE_SPECIAL).
@@ -106,9 +110,10 @@ namespace luil::net {
     // 같은 네트워크에서 찾은 SMB 서버다 (`smb_client::discover`, DNS-SD `_smb._tcp.local`).
     struct smb_server_found
     {
-        // 표시 이름이다 (DNS-SD 인스턴스 이름, "Living room NAS").
+        // 표시 이름이다 (DNS-SD 인스턴스 이름, "Living room NAS"). 네트워크의 다른 기기가 정한 글이라 거르지 않는다.
+        // 경로 구분자나 제어 문자가 있을 수 있으니 로컬 경로로 쓰기 전에 앱이 검사한다.
         std::u8string name {};
-        // 호스트 이름이다 ("nas.local").
+        // 호스트 이름이다 ("nas.local"). 경로 구분자나 제어 문자가 든 서버는 찾기의 답에 싣지 않는다.
         std::u8string host {};
         // 주소다. IPv4가 먼저이고, 링크 로컬 IPv6는 받은 인터페이스를 붙인다 ("fe80::1%wlan0").
         std::vector<std::u8string> addresses {};

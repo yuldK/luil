@@ -157,6 +157,20 @@ namespace luil::net {
         return connecting ? smb_error_kind::cannot_connect : smb_error_kind::failed;
     }
 
+    bool smb_safe_name(const std::u8string_view name) noexcept
+    {
+        if (name.empty() || name == u8"." || name == u8".." || has_control(name))
+            return false;
+        return name.find_first_of(u8"/\\") == std::u8string_view::npos;
+    }
+
+    void smb_filter_found_servers(std::vector<smb_server_found>& servers)
+    {
+        std::erase_if(servers, [](const smb_server_found& server) { return smb_safe_name(server.host) == false; });
+        for (smb_server_found& server : servers)
+            std::erase_if(server.addresses, [](const std::u8string& address) { return smb_safe_name(address) == false; });
+    }
+
     std::u8string smb_server_found::server() const
     {
         if (addresses.empty())
