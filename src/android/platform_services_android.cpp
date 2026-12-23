@@ -288,7 +288,7 @@ namespace luil {
     platform_result open_url(const std::u8string_view url, const open_url_options& options)
     {
         if (url_scheme_allowed(url, options.schemes) == false)
-            return { platform_status::failed, u8"The URL has no scheme or its scheme is not allowed.", std::nullopt };
+            return { platform_status::failed, u8"The URL has no allowed scheme or holds a character that a URL cannot carry.", std::nullopt };
         const jobject context { android::application_context() };
         // 부른 thread에서 바로 띄운다. 메인 thread로 넘기면 답(처리할 앱이 없음)을 돌려줄 수 없고,
         // UI thread가 메인 thread를 기다리면 glue가 UI thread를 기다리는 자리에서 서로 막힌다.
