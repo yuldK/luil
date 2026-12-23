@@ -1,5 +1,7 @@
 #include "net/smb_pool.h"
 
+#include "net/smb_rules.h"
+
 #include <algorithm>
 #include <utility>
 
@@ -54,6 +56,7 @@ namespace luil::net {
         key.user = location.user.empty() ? std::u8string { u8"guest" } : location.user;
         key.password = location.password;
         key.encrypt = location.encrypt;
+        key.sign = smb_signing_required(location);
         return key;
     }
 

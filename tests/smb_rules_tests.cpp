@@ -247,6 +247,41 @@ TEST_CASE("Discovery is not a request that send accepts", "[net][smb][mdns]")
     CHECK(refused(request));
 }
 
+TEST_CASE("Signing is required for an account and follows the server for guest and anonymous", "[net][smb]")
+{
+    using luil::net::smb_signing;
+    using luil::net::smb_signing_required;
+    luil::net::smb_location location { list_request().location };
+    CHECK(location.signing == smb_signing::automatic);
+    CHECK(smb_signing_required(location));
+    location.user = u8"guests";
+    CHECK(smb_signing_required(location));
+    for (const std::u8string_view user : { u8"", u8"guest", u8"Guest", u8"GUEST" })
+    {
+        location.user = user;
+        CHECK_FALSE(smb_signing_required(location));
+    }
+    // 암호가 빈 로그온은 서명 열쇠가 없다.
+    location = list_request().location;
+    location.password.clear();
+    CHECK_FALSE(smb_signing_required(location));
+    // 정책을 적으면 계정과 상관없이 그것을 따른다.
+    location.signing = smb_signing::required;
+    CHECK(smb_signing_required(location));
+    location = list_request().location;
+    location.signing = smb_signing::follow_server;
+    CHECK_FALSE(smb_signing_required(location));
+}
+
+TEST_CASE("libsmb2 signing refusals are told apart from other connect failures", "[net][smb]")
+{
+    CHECK(luil::net::smb_signing_refused(u8"Signing requested but server does not support signing."));
+    CHECK(luil::net::smb_signing_refused(u8"Signing required by server. Session Key is not available "));
+    CHECK_FALSE(luil::net::smb_signing_refused(u8"Session setup failed with (0xc000006d) STATUS_LOGON_FAILURE"));
+    CHECK_FALSE(luil::net::smb_signing_refused(u8"Encryption requested but server does not support encryption."));
+    CHECK_FALSE(luil::net::smb_signing_refused(u8""));
+}
+
 TEST_CASE("A server name that reads as a path is not handed to the app", "[net][smb]")
 {
     for (const std::u8string_view name : { u8"", u8".", u8"..", u8"../../databases/app.db", u8"a/b", u8"/etc", u8"a\\b", u8"..\\x", u8"line\nbreak", u8"del\x7f" })

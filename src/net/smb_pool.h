@@ -19,7 +19,7 @@ namespace luil::net {
     // ("NAS:445"와 "nas"는 같다, "[FE80::1]:445"는 "[fe80::1]"이다). 괄호 없는 IPv6 주소는 통째로 호스트다.
     [[nodiscard]] std::u8string smb_server_key(std::u8string_view server);
 
-    // 연결의 열쇠다. 하나라도 다르면 다른 연결이다 (서버·공유·도메인·사용자·암호·암호화 요구).
+    // 연결의 열쇠다. 하나라도 다르면 다른 연결이다 (서버·공유·도메인·사용자·암호·암호화 요구·서명 요구).
     //  - 공유·도메인·사용자는 그대로 견준다. 대소문자를 접으면 서버마다 다른 규칙에서 다른 계정의 연결을 다시 쓸 수 있다.
     //  - 비운 사용자는 `guest`와 같다 (client가 그렇게 붙는다).
     //  - 암호는 견주기에만 쓰고 어디에도 적지 않는다. 열쇠가 사라질 때 그 자리를 지운다 (복사본까지 지운다고 보장하지는
@@ -32,6 +32,9 @@ namespace luil::net {
         std::u8string user {};
         std::u8string password {};
         bool encrypt { false };
+        // 위치의 서명 정책을 풀이한 값이다 (`smb_signing_required`). 서명을 요구하지 않고 연 연결을 요구하는 요청에 빌려주지
+        // 않는다.
+        bool sign { false };
 
         smb_connection_key() = default;
         smb_connection_key(const smb_connection_key&) = default;

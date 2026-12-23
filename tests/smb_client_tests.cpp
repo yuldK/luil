@@ -262,6 +262,8 @@ namespace {
         request.location.share = u8"photos";
         request.location.user = u8"reader";
         request.location.password = u8"secret";
+        // 시험 서버는 서명을 할 수 있다고 알리지 않는다. 계정의 기본값(서명 요구)으로는 붙지 않는다.
+        request.location.signing = luil::net::smb_signing::follow_server;
         request.timeout = timeout;
         return request;
     }
@@ -308,6 +310,23 @@ TEST_CASE("A wrong password answers logon_failure", "[net][smb][android][server]
     const smb_response response { sink.snapshot().at(0) };
     CHECK(response.error.kind == smb_error_kind::logon_failure);
     CHECK(response.error.message.find(u8"wrong") == std::u8string::npos);
+}
+
+TEST_CASE("An account that requires signing refuses a server that cannot sign", "[net][smb][android][server]")
+{
+    test_server server {};
+    collector sink {};
+    const auto client { make_client(sink) };
+    smb_request request { list_on(server.server(), 10s) };
+    request.location.signing = luil::net::smb_signing::automatic;
+    std::u8string error {};
+    REQUIRE(static_cast<bool>(client->send(request, error)));
+    REQUIRE(sink.wait_for(1, 15s));
+    const smb_response response { sink.snapshot().at(0) };
+    INFO(describe(response));
+    CHECK(response.error.kind == smb_error_kind::signing_failed);
+    CHECK(response.entries.empty());
+    CHECK(server.alive());
 }
 
 namespace {
