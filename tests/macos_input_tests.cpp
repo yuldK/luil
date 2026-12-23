@@ -1,9 +1,19 @@
 #include "macos/macos_input.h"
 
+#include "luil/ui/ui_element.h"
+#include "luil/ui/ui_interaction.h"
+#include "luil/ui/ui_tree.h"
+
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
+#include <string>
+#include <utility>
+#include <vector>
 
 // macOS 키 변환이다 (src/macos/macos_input.h). AppKit을 모르는 순수 층이라 core test에서 돈다.
 namespace {
@@ -208,4 +218,131 @@ TEST_CASE("macOS hotkeys map Ctrl to Command and Alt to Option", "[macos][input]
     CHECK(luil::macos::carbon_hotkey_modifiers_of(luil::key_chord { .key = luil::key_code::key_k, .alt = true }) == option);
     CHECK(luil::macos::carbon_hotkey_modifiers_of(luil::key_chord { .key = luil::key_code::f8, .control = true, .shift = true, .alt = true })
         == (command | shift | option));
+}
+
+namespace {
+    constexpr luil::ui_element_kind kind_plain { luil::application_element_kind(0) };
+    constexpr luil::ui_element_kind kind_field { luil::application_element_kind(1) };
+
+    // 누를 수 있는 element 하나다. `kind_field`면 글을 모두 고른 글 칸이다.
+    class focus_target final : public luil::ui_element
+    {
+    public:
+        explicit focus_target(const luil::ui_element_kind kind)
+            : ui_element { luil::ui_element_id { kind } }
+        {
+            set_action(luil::ui_trigger::left_click, [](const luil::ui_action_context&) -> std::vector<luil::input_action> { return {}; });
+        }
+
+        void arrange(const luil::arrange_context& context) override
+        {
+            set_bounds(context.slot);
+        }
+
+        void draw(luil::draw_context&, const luil::interaction_snapshot&) const override
+        {
+        }
+
+        [[nodiscard]] std::optional<std::size_t> offset_at(float, const luil::text_measurer&) const override
+        {
+            return std::size_t { 0 };
+        }
+
+        [[nodiscard]] std::optional<luil::text_input_snapshot> text_input() const override
+        {
+            if (id().kind != kind_field)
+                return std::nullopt;
+            return luil::text_input_snapshot { u8"abc", 3u, 0u };
+        }
+    };
+
+    // Command+K만 앱의 단축키다.
+    class shortcut_policy final : public luil::interaction_policy
+    {
+    public:
+        [[nodiscard]] std::optional<luil::text_input_target> text_target_of(const luil::ui_element_kind kind) const override
+        {
+            if (kind == kind_field)
+                return luil::text_input_target { 1 };
+            return std::nullopt;
+        }
+
+        [[nodiscard]] luil::input_action make_text_edit_action(const luil::text_edit_request&) const override
+        {
+            return luil::input_action { luil::ui_command::window_minimize };
+        }
+
+        [[nodiscard]] std::vector<luil::input_action> on_key(const luil::ui_tree*, const luil::key_pressed_event& event, const luil::interaction_snapshot&) override
+        {
+            if (event.key == luil::key_code::key_k && event.meta)
+                return { luil::input_action { luil::ui_command::window_minimize } };
+            return {};
+        }
+    };
+
+    // macOS host가 Command 조합 하나를 만드는 길이다.
+    [[nodiscard]] luil::key_pressed_event command_chord(const std::uint16_t code, const char32_t base, const bool control = false)
+    {
+        luil::macos::key_input input { key(code, base) };
+        input.command = true;
+        input.control = control;
+        const std::optional<luil::key_pressed_event> event { luil::macos::key_event_for(input, false) };
+        REQUIRE(event.has_value());
+        return *event;
+    }
+}
+
+// macOS host는 tree와 앱이 갖지 않았다고 답한 조합만 메뉴와 시스템에 되넘긴다 (`key_pressed_event::report_ticket`).
+TEST_CASE("Command combinations nobody uses are reported as unused", "[macos][input]")
+{
+    constexpr std::uint16_t vk_h { 0x04 };
+    constexpr std::uint16_t vk_v { 0x09 };
+    constexpr std::uint16_t vk_w { 0x0D };
+    constexpr std::uint16_t vk_k { 0x28 };
+    constexpr std::uint16_t vk_m { 0x2E };
+    const std::array<luil::key_pressed_event, 4> system_chords {
+        command_chord(vk_w, U'w'),
+        command_chord(vk_m, U'm'),
+        command_chord(vk_h, U'h'),
+        command_chord(vk_space, U' ', true),
+    };
+
+    shortcut_policy policy {};
+    luil::interaction_controller controller { &policy };
+    SECTION("No focus")
+    {
+    }
+    SECTION("A focused control")
+    {
+        auto button { std::make_unique<focus_target>(kind_plain) };
+        button->arrange({ { 0.0f, 0.0f, 40.0f, 20.0f }, 1.0f });
+        controller.set_tree(std::make_shared<const luil::ui_tree>(std::move(button)));
+        static_cast<void>(controller.process(luil::pointer_pressed_event { 5.0f, 5.0f, luil::pointer_button::left }));
+        static_cast<void>(controller.process(luil::pointer_released_event { 5.0f, 5.0f, luil::pointer_button::left }));
+        REQUIRE(controller.snapshot().focused.kind == kind_plain);
+    }
+    SECTION("A focused text field")
+    {
+        auto field { std::make_unique<focus_target>(kind_field) };
+        field->arrange({ { 0.0f, 0.0f, 40.0f, 20.0f }, 1.0f });
+        controller.set_tree(std::make_shared<const luil::ui_tree>(std::move(field)));
+        static_cast<void>(controller.process(luil::pointer_pressed_event { 5.0f, 5.0f, luil::pointer_button::left }));
+        static_cast<void>(controller.process(luil::pointer_released_event { 5.0f, 5.0f, luil::pointer_button::left }));
+        REQUIRE(controller.snapshot().focused_input.kind == kind_field);
+        // 글 칸이 쓰는 편집 조합은 받은 것이다. 편집 메뉴가 같은 키를 다시 보내지 않는다.
+        for (const luil::key_pressed_event& edit : { command_chord(vk_c, U'c'), command_chord(vk_v, U'v'), command_chord(vk_z, U'z') })
+        {
+            static_cast<void>(controller.process(edit));
+            CHECK(controller.last_key_handled());
+        }
+    }
+
+    for (const luil::key_pressed_event& chord : system_chords)
+    {
+        static_cast<void>(controller.process(chord));
+        CHECK(controller.last_key_handled() == false);
+    }
+    // 앱이 쓰는 조합은 받은 것이다.
+    static_cast<void>(controller.process(command_chord(vk_k, U'k')));
+    CHECK(controller.last_key_handled());
 }
