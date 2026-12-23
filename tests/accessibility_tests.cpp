@@ -1566,6 +1566,8 @@ TEST_CASE("An inner bar its own list cannot reveal is still the outer window's i
     inner.items = { { .key = u8"only", .label = u8"하나" } };
     inner.select = [](const std::u8string&) { return luil::input_action {}; };
     inner.scroll = [](const float) { return luil::make_app_action(access_intent { u8"list" }); };
+    // 넘치지 않는 목록은 기본값에서 막대를 숨긴다. 막대가 서는 모양을 보려면 자리를 지키게 한다.
+    inner.bar = luil::scrollbar_visibility::always;
 
     luil::scroll_area_config page {};
     page.owner = u8"page";

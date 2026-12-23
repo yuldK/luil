@@ -1,6 +1,7 @@
 #pragma once
 
 #include "luil/ui/layout_metrics.h"
+#include "luil/ui/scroll_area_element.h"
 #include "luil/ui/scroll_view_element.h"
 #include "luil/ui/scrollbar_element.h"
 #include "luil/ui/ui_element.h"
@@ -97,6 +98,7 @@ namespace luil {
         // 세로인지 격자인지에 달려 있어 앱이 정한다.
         ui_cursor row_active_cursor { ui_cursor::inherit };
         // 없으면 스크롤 막대를 만들지 않는다 (짧은 목록).
+        //  - 있어도 막대가 보이는 것은 `bar`를 따른다. 기본은 넘칠 때만이다.
         std::function<input_action(float delta)> scroll {};
         // 스크롤을 **이 자리로** 하라는 절대 메시지다 (offset은 논리 픽셀).
         // 안에 서는 막대의 `scrollbar_config::scroll_to`로 그대로 이어진다 —
@@ -107,6 +109,9 @@ namespace luil {
         scroll_edges edges {};
         // 행의 hover·눌림 채움 모양이다. 기본은 고른 행과 같은 들임·모서리다 (`row_fill_shape`). `full`이 예전 모양이다.
         row_fill_shape hover_shape { row_fill_shape::selection };
+        // 스크롤 막대를 언제 세우는가 (`virtual_list_config::bar`와 같다). `scroll`이 있을 때만 뜻이 있다.
+        //  - 기본(`automatic`)은 넘치지 않으면 막대를 숨기고 그 폭을 행에 돌려준다. 끌 수 없는 꽉 찬 막대가 서지 않는다.
+        scrollbar_visibility bar { scrollbar_visibility::automatic };
     };
 
     // 목록 오른쪽에 서는 스크롤 막대의 폭이다 (논리 픽셀).

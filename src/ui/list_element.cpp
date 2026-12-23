@@ -13,6 +13,7 @@
 #include "include/core/SkRect.h"
 #include "include/core/SkTypeface.h"
 
+#include <algorithm>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -371,14 +372,19 @@ namespace luil {
         set_bounds(context.slot);
         const float scale { context.scale > 0.0f ? context.scale : 1.0f };
 
-        // 막대가 오른쪽 끝의 자리를 가져가고 창이 나머지를 받는다.
+        // 막대가 서면 오른쪽 끝의 자리를 가져가고 창이 나머지를 받는다.
         //  - 창이 실제로 좁아지므로 **행의 글이 막대 밑을 지나지 않는다.**
-        float view_width { context.slot.width };
-        if (scrollbar_ != nullptr)
-            view_width -= list_scrollbar_width * scale;
-        if (view_width < 0.0f)
-            view_width = 0.0f;
-        view_->arrange(context.for_child({ context.slot.x, context.slot.y, view_width, context.slot.height }));
+        const auto arrange_view = [this, &context](const float width) {
+            view_->arrange(context.for_child({ context.slot.x, context.slot.y, std::max(0.0f, width), context.slot.height }));
+        };
+        bool bar_shown { scrollbar_ != nullptr && config_.bar != scrollbar_visibility::never };
+        arrange_view(context.slot.width - (bar_shown ? list_scrollbar_width * scale : 0.0f));
+        // 흘릴 것이 있는지는 창이 답한다. 넘치지 않는 자동 막대는 자리를 내주고 행이 온 폭에 선다.
+        if (bar_shown && config_.bar == scrollbar_visibility::automatic && view_->maximum_scroll() <= 0.0f)
+        {
+            bar_shown = false;
+            arrange_view(context.slot.width);
+        }
 
         // 다듬은 값을 그대로 물려받아 앱이 같은 값을 상태에 되돌릴 수 있게 한다.
         maximum_scroll_ = view_->maximum_scroll();
@@ -405,6 +411,7 @@ namespace luil {
 
         if (scrollbar_ == nullptr)
             return;
+        scrollbar_->set_visible(bar_shown);
         // 목록에 이름이 있으면 막대도 그 이름으로 읽힌다 — 앱이 손댈 수 없는
         // 안쪽 부품이라 이름을 물려주는 것이 유일한 길이다 (`ui_element::access_name`).
         scrollbar_->set_access_name(access_name());
