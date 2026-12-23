@@ -424,6 +424,11 @@ namespace luil::android {
         }
     }
 
+    bool back_key_released(const std::int32_t action, const std::int32_t flags) noexcept
+    {
+        return action == AKEY_EVENT_ACTION_UP && (flags & AKEY_EVENT_FLAG_CANCELED) == 0;
+    }
+
     bool app_takes_key(const std::int32_t key_code, const key_claims& claims) noexcept
     {
         switch (key_code)

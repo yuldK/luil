@@ -377,6 +377,16 @@ TEST_CASE("Leaving the window cancels a held touch", "[android][input]")
     REQUIRE(translator.cancel_all(luil::android::event_time(20)).empty());
 }
 
+TEST_CASE("A cancelled back release does not go back", "[android][input][keys]")
+{
+    using luil::android::back_key_released;
+    REQUIRE(back_key_released(AKEY_EVENT_ACTION_UP, 0));
+    REQUIRE(back_key_released(AKEY_EVENT_ACTION_UP, AKEY_EVENT_FLAG_FROM_SYSTEM | AKEY_EVENT_FLAG_VIRTUAL_HARD_KEY));
+    REQUIRE(back_key_released(AKEY_EVENT_ACTION_UP, AKEY_EVENT_FLAG_CANCELED) == false);
+    REQUIRE(back_key_released(AKEY_EVENT_ACTION_UP, AKEY_EVENT_FLAG_FROM_SYSTEM | AKEY_EVENT_FLAG_CANCELED) == false);
+    REQUIRE(back_key_released(AKEY_EVENT_ACTION_DOWN, 0) == false);
+}
+
 TEST_CASE("The system keeps its keys unless the app claims back or the volume keys", "[android][input][keys]")
 {
     using luil::android::app_takes_key;

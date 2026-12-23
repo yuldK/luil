@@ -1390,11 +1390,11 @@ namespace luil::android {
                 {
                     const GameActivityKeyEvent& key { inputs->keyEvents[index] };
                     // 뒤로 가기는 popup이 떠 있거나 앱이 받겠다고 했을 때만 여기로 온다
-                    // (`key_event_filter`). 떼는 순간 Esc처럼 popup을 닫고, 닫을 popup이 없으면 앱의
+                    // (`key_event_filter`). 떼는 순간(취소한 뗌은 뺀다) Esc처럼 popup을 닫고, 닫을 popup이 없으면 앱의
                     // 뒤로 가기 동작을, 그것도 없으면 뒤로 가기의 기본 동작을 한다.
                     if (key.keyCode == AKEYCODE_BACK)
                     {
-                        if (key.action == AKEY_EVENT_ACTION_UP && dismiss_popups(popup_dismiss_reason::escape_key) == false)
+                        if (back_key_released(key.action, key.flags) && dismiss_popups(popup_dismiss_reason::escape_key) == false)
                             navigate_back();
                         continue;
                     }

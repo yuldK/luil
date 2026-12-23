@@ -105,6 +105,10 @@ namespace luil::android {
     //  - 그 밖의 키는 앱의 것이다.
     [[nodiscard]] bool app_takes_key(std::int32_t key_code, const key_claims& claims) noexcept;
 
+    // 뒤로 가기 키 이벤트(`action`·`flags`)가 뒤로 가라는 것인가. 뗌이고 취소(`AKEY_EVENT_FLAG_CANCELED`)가 아닐 때다.
+    //  - 뒤로 버튼을 누른 채 밖으로 끌어 그만두면 시스템은 취소를 표시한 뗌을 보낸다.
+    [[nodiscard]] bool back_key_released(std::int32_t action, std::int32_t flags) noexcept;
+
     // Android 이벤트 시각을 공통 단조 시계로 옮긴다.
     // libc++의 `steady_clock`은 `CLOCK_MONOTONIC`이라 값을 그대로 옮긴다
     // (기기 test가 이 사실을 고정한다).

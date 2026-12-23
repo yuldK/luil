@@ -88,7 +88,7 @@ Android 앱 host는 GameActivity가 모아 준 움직임·키 이벤트를 [`inp
 - **터치패드의 커서는 마우스다.** 캡처하지 않은 터치패드는 source가 `SOURCE_MOUSE`인데 도구는 `TOOL_TYPE_FINGER`라 도구만 보면 손가락이 된다. source가 마우스인 손가락 도구는 마우스 길로 보낸다. 그래야 hover와 tooltip, 두 손가락 클릭의 우클릭 메뉴, 누른 채 끌어 글 고르기가 된다. 다만 버튼 없이 누른 접촉은 터치 길에 두고 뗄 때까지 지킨다. 두 손가락 쓸기와 집기는 화면의 손가락을 흉내 낸 접촉이라 버튼 없이 시작하며, 마우스로 보면 스크롤이 왼쪽 끌기가 된다. 몸짓을 알려 주는 `classification`은 옛 판의 터치패드 처리에 없어 버튼으로 가른다.
 - 좌표는 안전 영역의 원점만큼 빼 tree 좌표로 옮기고, 배율은 `density / 160`이다.
 - **시각의 단위가 섞여 있다.** 움직임 이벤트의 현재 시각은 Java `MotionEvent`처럼 밀리초이고 과거 표본과 키 이벤트는 나노초다. 기기에서 `CLOCK_MONOTONIC`과 맞대 확인했다. libc++의 `steady_clock`은 `CLOCK_MONOTONIC`이라 값을 옮기기만 한다 (기기 test가 고정한다).
-- 시스템 키(뒤로·볼륨·카메라·전원·미디어)는 Activity에 남긴다. 뒤로 가기와 볼륨 올림·내림만 앱이 받겠다고 했을 때 앱에 간다 ([기기 요청](device-request-design.md#볼륨-키)). 키와 글자는 Win32와 같은 어휘로 나눈다 (Backspace는 U+0008, Ctrl+Backspace는 U+007F).
+- 시스템 키(뒤로·볼륨·카메라·전원·미디어)는 Activity에 남긴다. 뒤로 가기와 볼륨 올림·내림만 앱이 받겠다고 했을 때 앱에 간다 ([기기 요청](device-request-design.md#볼륨-키)). 뒤로 가기는 뗄 때 하고, 취소를 표시한 뗌(`FLAG_CANCELED`, 뒤로 버튼을 누른 채 밖으로 끌어 그만둔 것)은 버린다. 키와 글자는 Win32와 같은 어휘로 나눈다 (Backspace는 U+0008, Ctrl+Backspace는 U+007F).
 
 ## 내부 이벤트와 접촉 소유권
 
