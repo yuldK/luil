@@ -139,6 +139,39 @@ TEST_CASE("a caption drag moves the window by the pointer and keeps its size", "
     CHECK(luil::macos::moving_bounds_kept_size(moved, { 0, 50, 10, 60 }) == luil::screen_rect { 0, 50, 400, 150 });
 }
 
+TEST_CASE("an application stays shown while any of its windows can be seen", "[macos][window][lifecycle]")
+{
+    using luil::macos::application_shown;
+    using luil::macos::window_presence;
+    const window_presence seen { true, false, false };
+    const window_presence covered { true, false, true };
+    const window_presence minimized { false, true, false };
+    const window_presence hidden {};
+
+    const std::vector<window_presence> one_left { covered, minimized, seen };
+    const std::vector<window_presence> none_left { covered, minimized, hidden };
+
+    CHECK(application_shown(false, one_left));
+    CHECK_FALSE(application_shown(false, none_left));
+    CHECK_FALSE(application_shown(false, {}));
+    // 앱을 숨기면 창의 값이 아직 보임이어도 사라진 것이다.
+    CHECK_FALSE(application_shown(true, one_left));
+}
+
+TEST_CASE("only a change of visibility is reported as a lifecycle", "[macos][window][lifecycle]")
+{
+    using luil::app_lifecycle;
+    using luil::macos::lifecycle_change;
+
+    CHECK(lifecycle_change(std::nullopt, true) == app_lifecycle::foreground);
+    // 처음부터 보이지 않으면 알릴 것이 없다.
+    CHECK_FALSE(lifecycle_change(std::nullopt, false).has_value());
+    CHECK_FALSE(lifecycle_change(app_lifecycle::foreground, true).has_value());
+    CHECK(lifecycle_change(app_lifecycle::foreground, false) == app_lifecycle::background);
+    CHECK_FALSE(lifecycle_change(app_lifecycle::background, false).has_value());
+    CHECK(lifecycle_change(app_lifecycle::background, true) == app_lifecycle::foreground);
+}
+
 TEST_CASE("a popup stands on the screen at its anchor offset", "[macos][popup]")
 {
     const luil::screen_area work { 0, 50, 2560, 1600 };

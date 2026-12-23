@@ -2,6 +2,7 @@
 
 #include "host/caption_layout.h"
 #include "host/popup_reconcile.h"
+#include "luil/app/app_delegate.h"
 #include "luil/app/app_host.h"
 
 #include <optional>
@@ -41,6 +42,22 @@ namespace luil::macos {
     [[nodiscard]] screen_rect dragged_window_bounds(const screen_rect& start, screen_point pressed, screen_point pointer) noexcept;
     // 앱이 고친 자리(`win32::window_delegate::on_window_moving`)를 창 크기 그대로 받는다. 왼쪽 위만 쓴다.
     [[nodiscard]] screen_rect moving_bounds_kept_size(const screen_rect& proposed, const screen_rect& adjusted) noexcept;
+
+    // 창 하나가 지금 사용자에게 보이는가를 가르는 값이다 (`NSWindow`의 `isVisible`·`isMiniaturized`·`occlusionState`).
+    struct window_presence
+    {
+        bool visible { false };
+        bool miniaturized { false };
+        // 다른 창이나 잠긴 화면이 다 가렸다.
+        bool occluded { false };
+    };
+
+    // 앱이 사용자에게 보이는가다. 앱이 숨었거나 창이 모두 내려갔거나 최소화·가림이면 거짓이다. 활성(앞에 선 앱)인가는 보지 않는다.
+    [[nodiscard]] bool application_shown(bool application_hidden, std::span<const window_presence> windows) noexcept;
+
+    // 보임이 바뀌어 앱에 알릴 수명 주기다 (`app_delegate::make_lifecycle_message`). 알릴 것이 없으면 비어 있다.
+    //  - `reported`는 마지막으로 알린 값이다. 한 번도 foreground를 알리지 않았으면 background를 내지 않는다.
+    [[nodiscard]] std::optional<app_lifecycle> lifecycle_change(std::optional<app_lifecycle> reported, bool shown) noexcept;
 
     // popup 하나가 화면에 서는 자리다 (화면 픽셀).
     struct popup_screen_frame
