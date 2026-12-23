@@ -516,7 +516,7 @@ namespace luil {
                 const bool hovered { linked && children()[links_.at(span.link_id)]->id() == interaction.hovered };
                 if (span.code || span.strike || linked)
                 {
-                    const auto foreground { linked ? context.palette.accent : context.palette.primary_foreground };
+                    const auto foreground { linked ? context.palette.link_foreground : context.palette.primary_foreground };
                     for (const auto& part : placed.text.selection_rects(span.begin, span.end))
                     {
                         if (span.code && block.code == false)

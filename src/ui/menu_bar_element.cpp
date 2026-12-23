@@ -5,6 +5,7 @@
 #include "luil/ui/ui_tree.h"
 #include "ui/access_key.h"
 #include "ui/default_text.h"
+#include "ui/hover_ink.h"
 #include "ui/text_button_paint.h"
 
 #include "include/core/SkCanvas.h"
@@ -73,7 +74,8 @@ namespace luil {
                 // hover와 키보드로 선 항목은 hover 바탕, 열린 항목과 누르는 항목은 눌림 바탕이다. 그 밖에는 바탕이 없다.
                 const bool pressed { open_ || interaction.pressed == id() };
                 const bool hovered { interaction.hovered == id() || current_ };
-                if (enabled() && (pressed || hovered))
+                const bool filled { enabled() && (pressed || hovered) };
+                if (filled)
                 {
                     const text_button_state state { .enabled = true, .hovered = hovered, .pressed = pressed };
                     const float radius { context.metrics.control_corner_radius * scale };
@@ -85,7 +87,7 @@ namespace luil {
 
                 const std::u8string text { access_key_display(item_.label, item_.access_key) };
                 const SkFont font { make_text_font(context, { .size = context.metrics.body_font_size, .weight = context.metrics.font_weights.body_text }) };
-                const SkPaint foreground { solid_paint(enabled() ? context.palette.primary_foreground : context.palette.disabled_foreground) };
+                const SkPaint foreground { solid_paint(ink_over_hover_fill(context, filled, enabled() ? context.palette.primary_foreground : context.palette.disabled_foreground)) };
                 const float width { measure_text(text, font) };
                 const float x { box.x + std::max(0.0f, (box.width - width) / 2.0f) };
                 const float baseline { box.y + centered_text_baseline(font, box.height) };

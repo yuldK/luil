@@ -132,7 +132,7 @@ namespace luil {
         // 글 안의 하이퍼링크다 (`text_link`, 글에서 찾으려면 `detect_text_links`). begin 순서이고 겹치지 않는다.
         // 공유한 vector는 게시 뒤 고치지 않는다.
         //  - offset은 `spans`처럼 확정 글 기준이다. 조합 중에는 칸이 조합 글만큼 옮겨 그린다.
-        //  - 강조색과 밑줄로 그리고, 링크마다 보조 기술의 Hyperlink가 선다. 머무르면 주소를 tooltip으로 보인다.
+        //  - 링크색(`link_foreground`)과 밑줄로 그리고, 링크마다 보조 기술의 Hyperlink가 선다. 머무르면 주소를 tooltip으로 보인다.
         //  - 읽기 전용 칸은 클릭으로, 편집 칸은 Ctrl+클릭으로 연다. 편집 칸의 그냥 클릭은 caret을 놓는다 — 링크 안의 글도
         //    고칠 수 있어야 해서다. 터치는 탭이 caret이고, 길게 누르면 편집 메뉴에 "링크 열기·주소 복사"가 선다.
         std::shared_ptr<const std::vector<text_link>> links {};

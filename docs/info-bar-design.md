@@ -26,7 +26,7 @@ using toast_severity = ui_severity;  // 옛 이름이다. toast_severity::info �
 
 ```cpp
 // src/ui/severity_paint.h (비공개, badge_paint.h 모양)
-// 지금 토스트가 쓰는 값 그대로다. info는 보조 글자색, success는 키 컬러, warning·error는 각자의 강조색이다.
+// info는 보조 글자색이고 success·warning·error는 각자의 강조색이다. 토스트와 정보 막대가 같이 쓴다.
 [[nodiscard]] ui_color severity_color(const ui_color_palette& palette, ui_severity severity) noexcept;
 // info·pass·warning·error codicon이다.
 [[nodiscard]] char32_t severity_glyph(ui_severity severity) noexcept;
@@ -118,9 +118,11 @@ column.add_fit(std::make_unique<luil::info_bar_element>(std::move(bar)));  // �
 | 심각도 | 테·글리프 색 | 고대비의 색 | 글리프 |
 | --- | --- | --- | --- |
 | info | `secondary_foreground` | 창 전경색 | `icon_info` |
-| success | `accent` | hotlight | `icon_pass` |
+| success | `success_accent` | hotlight | `icon_pass` |
 | warning | `warning_accent` | 창 전경색 | `icon_warning` |
 | error | `error_accent` | 창 전경색 | `icon_error` |
+
+success가 키 컬러를 쓰지 않는 까닭은 앱의 강조색이 붉을 때 성공이 오류처럼 읽히기 때문이다.
 
 고대비는 `raised_background`를 창 배경으로 접고 info·warning·error의 색을 같게 접는다(`high_contrast_palette_for`). 테가 경계를, 글리프가 뜻을 남긴다.
 

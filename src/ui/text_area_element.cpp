@@ -950,8 +950,7 @@ namespace luil {
 
         if (text.empty() && focused == false && config_.placeholder.empty() == false)
         {
-            SkPaint placeholder { solid_paint(context.palette.primary_foreground) };
-            placeholder.setAlphaf(0.5f);
+            const SkPaint placeholder { solid_paint(enabled() ? context.palette.placeholder_foreground : context.palette.disabled_foreground) };
             static_cast<void>(draw_text_within(context.canvas, config_.placeholder, left, baseline_of(0), viewport.width - 2.0f * text_area_padding_x * scale, font, placeholder));
         }
 
@@ -1122,12 +1121,12 @@ namespace luil {
                     {
                         context.canvas.save();
                         context.canvas.clipRect(link_box);
-                        draw_outside_selection(context.palette.accent);
+                        draw_outside_selection(context.palette.link_foreground);
                         context.canvas.restore();
                     }
                     const bool emphasized { element != nullptr && element->emphasized(interaction) };
                     context.canvas.drawRect(SkRect::MakeXYWH(link_box.x(), baseline_of(index) + 1.0f * scale, link_box.width(), (emphasized ? 2.0f : 1.0f) * scale),
-                        solid_paint(enabled() ? context.palette.accent : context.palette.disabled_foreground));
+                        solid_paint(enabled() ? context.palette.link_foreground : context.palette.disabled_foreground));
                 }
                 for (const auto& match : highlights)
                 {

@@ -56,6 +56,19 @@ accent 카탈로그는 `assets/accents.json`에서 빌드 시 생성된다. `sys
 
 구문 색 여섯(`syntax_keyword`·`syntax_string`·`syntax_comment`·`syntax_number`·`syntax_type`·`syntax_function`, JSON은 `syntaxKeyword`…`syntaxFunction`)은 코드 칸의 `text_span`이 `text_color_role::keyword`…`function`으로 고르는 색이다. 경고·오류색처럼 키 컬러와 무관한 중립 색이라 `compose_palette`가 그대로 옮기고, 키가 없는 스타일은 본문색(`primaryForeground`)으로 물러선다. 내장값은 창·표면·입력 칸의 바탕 위에서 대비 4.5:1 이상이다. 고대비 팔레트는 여섯을 모두 시스템 창 글자색 하나로 접으므로, 렉서는 의미를 색에만 싣지 않고 굵기·기울임(`text_span::bold`·`italic`)에도 싣는 편이 좋다 ([구문 강조](../syntax-highlight-design.md)).
 
+글과 선으로 읽히는 색은 채움 색과 따로 선다. `accent`와 `accent_hover`는 채움·테두리의 색이라 어두운 바탕에서는 글의 대비가 모자라기 때문이다.
+
+| 팔레트 역할 | 보통 테마 | 고대비 | 쓰는 자리 |
+| --- | --- | --- | --- |
+| `link_foreground` | `accent.emphasis_foreground` | 링크 색 | 링크 단추·마크다운·입력 칸의 링크, `text_color_role::accent` |
+| `focus_ring` | `accent`, `hover`, `emphasis_foreground` 차례로 창·표면·올라온 바탕에서 3:1 이상인 첫 색 (없으면 마지막) | highlight 바탕색 | 키보드 초점 테 |
+| `placeholder_foreground` | `neutral_color_palette::placeholder_foreground` | 비활성 글자색 | 한 줄·여러 줄 입력 칸의 자리 표시 글 |
+| `success_accent` | `neutral_color_palette::success_accent` | 링크 색 | 성공 알림, 추가된 줄의 바탕 |
+
+`focus_ring`은 테마 이름이 아니라 바탕과의 대비로 고른다. 합성은 자기가 어두운 쪽인지 모르고, 앱은 `dark`에 밝은 바탕을 둘 수 있다. 내장 색의 글자 역할은 창·표면·올라온 바탕에서 4.5:1 이상이다. 팔레트를 `compose_palette()` 없이 손으로 채우면 이 넷도 채워야 한다. 비운 값은 투명이다.
+
+hover·눌림 채움(`button_hover_background`·`button_pressed_background`) 위의 본문 글자는 `button_hover_foreground`다. 고대비의 채움은 highlight라 보조 글자·글리프·선·채운 표시까지 그 짝을 쓰고, 채운 표시 위의 체크는 채움 바탕색으로 판다. 고대비에서는 알파도 섞지 않으므로 진행·슬라이더의 트랙은 테를 두르고 스크롤 손잡이는 온전한 색이다.
+
 ```cpp
 auto style { std::make_shared<luil::ui_style>(luil::default_ui_style()) };
 style->dark.window_background = luil::make_ui_color(26, 27, 38);

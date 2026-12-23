@@ -8,7 +8,7 @@ namespace luil {
         switch (severity)
         {
         case ui_severity::success:
-            return palette.accent;
+            return palette.success_accent;
         case ui_severity::warning:
             return palette.warning_accent;
         case ui_severity::error:

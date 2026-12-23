@@ -14,7 +14,7 @@ namespace luil {
         case text_color_role::secondary:
             return palette.secondary_foreground;
         case text_color_role::accent:
-            return palette.accent;
+            return palette.link_foreground;
         case text_color_role::warning:
             return palette.warning_accent;
         case text_color_role::error:

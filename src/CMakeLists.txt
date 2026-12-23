@@ -175,6 +175,7 @@ luil_add_source_filter(luil_core_files "ui/interaction"
 luil_add_source_filter(luil_core_files "ui/drawing"
     ui/draw_primitives.cpp
     "${public_headers}/ui/draw_primitives.h"
+    ui/hover_ink.h
     ui/font_synthesis.cpp
     ui/font_synthesis.h
     ui/text_block.cpp

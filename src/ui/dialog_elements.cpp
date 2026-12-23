@@ -6,6 +6,7 @@
 #include "luil/ui/button_element.h"
 #include "luil/ui/draw_primitives.h"
 #include "luil/ui/text_block.h"
+#include "ui/hover_ink.h"
 #include "ui/severity_paint.h"
 #include "ui/text_button_paint.h"
 #include "ui/text_layout_internal.h"
@@ -259,6 +260,9 @@ namespace luil {
     ui_color text_button_label_color(const text_button_config& config, const text_button_fill fill, const text_button_state& state, const ui_color_palette& palette)
     {
         const bool hot { state.enabled && (state.pressed || state.hovered) };
+        // 바탕이 hover·눌림 채움으로 바뀌었는가다. 고대비의 그 채움은 highlight라 글자도 짝(`button_hover_foreground`)이어야
+        // 읽힌다. 앱이 `fill` 선택자로 바탕을 정했으면 그 바탕은 상태에 따라 바뀌지 않아 글자도 두고 본다.
+        const bool on_hover_fill { hot && config.fill == nullptr };
         ui_color label_color { palette.primary_foreground };
         // 채운 바탕 위의 글자는 그 바탕을 위해 만든 색이어야 읽힌다. 채운 강조와 옅은 강조는 바탕의 밝기가
         // 달라 글자 역할도 다르다.
@@ -267,11 +271,14 @@ namespace luil {
         else if (config.visual == text_button_visual::accent)
             label_color = palette.accent_emphasis_foreground;
         else if (config.visual == text_button_visual::danger)
-            // 옅은 바탕이라 뜻을 나르는 것은 글자다 — 오류색 그대로 쓴다.
-            label_color = palette.error_accent;
+            // 옅은 바탕이라 뜻을 나르는 것은 글자다 — 오류색 그대로 쓴다. 위험 채움이 hover 채움과 같은 팔레트(고대비)만
+            // 그 짝을 쓴다.
+            label_color = on_hover_fill && palette.danger_button_hover_background == palette.button_hover_background ? palette.button_hover_foreground : palette.error_accent;
         else if (config.visual == text_button_visual::link)
-            // 바탕이 없으니 hover를 글자 색이 말한다.
-            label_color = hot ? palette.accent_hover : palette.accent;
+            // 바탕이 없으니 hover를 글자 색이 말한다. 채움용 `accent_hover`는 글로 읽히지 않아 본문색으로 바꾼다.
+            label_color = hot ? palette.primary_foreground : palette.link_foreground;
+        else if (on_hover_fill && fill == text_button_fill::plain)
+            label_color = palette.button_hover_foreground;
         if (config.label_color)
             label_color = config.label_color(palette);
         return state.enabled ? label_color : palette.disabled_foreground;
@@ -328,7 +335,9 @@ namespace luil {
             const SkFont trailing_font { make_text_font(context, { .size = size, .weight = context.metrics.font_weights.body_text }) };
             const float trailing_width { std::min(measure_text(config.trailing_text, trailing_font), std::max(0.0f, box.width - 2.0f * padding)) };
             const float trailing_left { box.x + box.width - padding - trailing_width };
-            SkPaint dim { solid_paint(state.enabled ? context.palette.secondary_foreground : context.palette.disabled_foreground) };
+            const bool filled { state.enabled && (state.pressed || state.hovered) && config.fill == nullptr && fill != text_button_fill::none && fill != text_button_fill::solid_accent };
+            const ui_color rest { state.enabled ? context.palette.secondary_foreground : context.palette.disabled_foreground };
+            SkPaint dim { solid_paint(ink_over_hover_fill(context, filled, rest)) };
             static_cast<void>(draw_text_within(context.canvas, config.trailing_text, trailing_left, baseline, trailing_width, trailing_font, dim));
             area_right = std::max(area_left, trailing_left - text_button_trailing_gap * scale);
         }
@@ -827,12 +836,12 @@ namespace luil {
         };
         draw_inset_border(context.canvas, box, radius, ((invalid || warned) && focused ? 2.0f : 1.0f) * scale, border);
 
-        // 앞 글리프는 글의 일부가 아니라 칸의 표식이라 흐린 보조색이다.
+        // 앞 글리프는 글의 일부가 아니라 칸의 표식이라 흐린 보조색이다. 꺼진 칸은 안내 글과 함께 비활성 색이다.
         if (config_.leading_glyph != 0)
         {
             const float glyph_size { text_input_glyph_size * scale };
             const SkFont glyph_font { sk_ref_sp(context.codicon_typeface), glyph_size };
-            const SkPaint dim { solid_paint(context.palette.secondary_foreground) };
+            const SkPaint dim { solid_paint(enabled() ? context.palette.secondary_foreground : context.palette.disabled_foreground) };
             draw_centered_glyph(context.canvas, config_.leading_glyph, { box.x + text_input_inset * scale, box.y, glyph_size, box.height }, glyph_font, dim);
         }
 
@@ -848,8 +857,7 @@ namespace luil {
             // 초점이 없을 때만 흐리게 그린다.
             if (focused == false && config_.placeholder.empty() == false)
             {
-                SkPaint placeholder { solid_paint(context.palette.primary_foreground) };
-                placeholder.setAlphaf(0.5f);
+                const SkPaint placeholder { solid_paint(enabled() ? context.palette.placeholder_foreground : context.palette.disabled_foreground) };
                 static_cast<void>(draw_text_within(context.canvas, config_.placeholder, left, baseline, visible, font, placeholder));
             }
         }
@@ -906,7 +914,7 @@ namespace luil {
             else
                 draw_text(context.canvas, text, left - scroll, baseline, font, foreground);
             context.canvas.restore();
-            // 링크는 강조색 글자와 밑줄이다. 조각은 배치가 링크 자식에 놓은 그대로다.
+            // 링크는 링크색 글자와 밑줄이다. 조각은 배치가 링크 자식에 놓은 그대로다.
             for (const auto& [index, element] : link_elements_)
             {
                 const rect_f part { element->bounds() };
@@ -922,13 +930,13 @@ namespace luil {
                             context.canvas.clipRect(piece, SkClipOp::kDifference);
                     }
                     if (layout.valid())
-                        draw_text_layout(context.canvas, layout, { left - scroll, box.y }, solid_paint(context.palette.accent));
+                        draw_text_layout(context.canvas, layout, { left - scroll, box.y }, solid_paint(context.palette.link_foreground));
                     else
-                        draw_text(context.canvas, text, left - scroll, baseline, font, solid_paint(context.palette.accent));
+                        draw_text(context.canvas, text, left - scroll, baseline, font, solid_paint(context.palette.link_foreground));
                     context.canvas.restore();
                 }
                 context.canvas.drawRect(SkRect::MakeXYWH(part.x, baseline + 1.0f * scale, part.width, (element->emphasized(interaction) ? 2.0f : 1.0f) * scale),
-                    solid_paint(enabled() ? context.palette.accent : context.palette.disabled_foreground));
+                    solid_paint(enabled() ? context.palette.link_foreground : context.palette.disabled_foreground));
             }
             // 고른 구간의 글자는 그 바탕의 짝이다. 링크가 없는 칸은 옅은 바탕에서 본문 글자와 같은 값이라 덧그리지 않고,
             // 고대비에서만 highlight 글자로 바뀐다. 링크 밑줄은 고른 구간 안에서도 남는다.

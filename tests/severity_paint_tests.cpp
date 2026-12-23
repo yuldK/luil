@@ -15,12 +15,13 @@ namespace {
 
 TEST_CASE("Each severity paints the palette role the toast always used", "[ui][severity]")
 {
-    // 토스트의 익명 함수에 있던 값 그대로다. info는 중립이라 강조하지 않고 success가 정상의 키 컬러를 쓴다.
+    // info는 중립이라 강조하지 않는다. success는 키 컬러가 아니라 성공 색이라 강조색이 붉어도 오류처럼 읽히지 않는다.
     for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
     {
         const luil::ui_color_palette palette { luil::color_palette_for(theme) };
         REQUIRE(luil::severity_color(palette, luil::ui_severity::info) == palette.secondary_foreground);
-        REQUIRE(luil::severity_color(palette, luil::ui_severity::success) == palette.accent);
+        REQUIRE(luil::severity_color(palette, luil::ui_severity::success) == palette.success_accent);
+        REQUIRE(palette.success_accent != palette.accent);
         REQUIRE(luil::severity_color(palette, luil::ui_severity::warning) == palette.warning_accent);
         REQUIRE(luil::severity_color(palette, luil::ui_severity::error) == palette.error_accent);
     }

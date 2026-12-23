@@ -4,6 +4,7 @@
 #include "luil/ui/dialog_elements.h"
 #include "luil/ui/draw_primitives.h"
 #include "luil/ui/text_block.h"
+#include "ui/hover_ink.h"
 
 #include "include/core/SkCanvas.h"
 #include "include/core/SkFont.h"
@@ -98,6 +99,7 @@ namespace luil {
                 context.canvas.drawRRect(SkRRect::MakeRectXY(body, radius, radius), fill);
             }
             draw_hover_fill(context, box, id, interaction, enabled, radius / scale);
+            const bool filled { hover_fill_shown(interaction, id, enabled) };
 
             // 테가 몸 안쪽에 온전히 들어오도록 반 픽셀 오므린다.
             ui_color line { context.palette.group_border };
@@ -117,7 +119,7 @@ namespace luil {
                 text_color = context.palette.disabled_foreground;
             else if (config.checked)
                 text_color = context.palette.accent_emphasis_foreground;
-            const SkPaint foreground { solid_paint(text_color) };
+            const SkPaint foreground { solid_paint(ink_over_hover_fill(context, filled, text_color)) };
             const SkFont font { make_text_font(context, { .size = context.metrics.body_font_size, .weight = context.metrics.font_weights.body_text }) };
             const float baseline { box.y + centered_text_baseline(font, box.height) };
             const float content_left { box.x + (chip_leading + chip_mark + chip_mark_gap) * scale };
@@ -223,8 +225,13 @@ namespace luil {
         draw_hover_fill(context, box, id(), interaction, enabled(), context.metrics.control_corner_radius);
 
         // 꺼진 표시의 선과 켜진 표시의 채움은 팔레트의 역할로만 고른다.
-        const ui_color line { enabled() ? context.palette.control_border : context.palette.disabled_foreground };
-        const ui_color fill { enabled() ? context.palette.accent : context.palette.disabled_foreground };
+        //  - 고대비의 hover 채움 위에서는 선·채움이 짝 색이 되므로, 채운 표시 위의 체크·손잡이는 채움 바탕색으로 판다.
+        const bool filled { hover_fill_shown(interaction, id(), enabled()) };
+        const ui_color line { ink_over_hover_fill(context, filled, enabled() ? context.palette.control_border : context.palette.disabled_foreground) };
+        const ui_color fill { ink_over_hover_fill(context, filled, enabled() ? context.palette.accent : context.palette.disabled_foreground) };
+        ui_color on_mark { enabled() ? context.palette.accent_foreground : context.palette.window_background };
+        if (filled && context.theme == color_theme::high_contrast)
+            on_mark = context.palette.button_hover_background;
         const rect_f mark { indicator_bounds(scale) };
         // 일부 상태는 체크박스에만 있다 (`check_config::mixed`).
         const bool mixed { config_.mixed && config_.style == check_style::checkbox };
@@ -250,7 +257,7 @@ namespace luil {
                 // 채운 네모 위의 가운데 줄이다. 켜짐과 같은 채움이라 "무언가 켜져 있다"가 보이고, 표시가 달라
                 // 전부 켜진 것과 갈린다. 고대비에서도 채움과 줄이 팔레트의 짝(accent·accent_foreground)이라 대비가 산다.
                 context.canvas.drawRRect(SkRRect::MakeRectXY(shape, radius, radius), solid);
-                SkPaint dash { solid_paint(enabled() ? context.palette.accent_foreground : context.palette.window_background) };
+                SkPaint dash { solid_paint(on_mark) };
                 dash.setStyle(SkPaint::kStroke_Style);
                 dash.setStrokeWidth(1.8f * scale);
                 dash.setAntiAlias(true);
@@ -263,7 +270,7 @@ namespace luil {
                 context.canvas.drawRRect(SkRRect::MakeRectXY(shape, radius, radius), solid);
                 // 채운 네모 위의 체크 표시다.
                 // 꺼진 칸은 회색 채움 위에 바탕색으로 판 표시다.
-                SkPaint tick { solid_paint(enabled() ? context.palette.accent_foreground : context.palette.window_background) };
+                SkPaint tick { solid_paint(on_mark) };
                 tick.setStyle(SkPaint::kStroke_Style);
                 tick.setStrokeWidth(1.8f * scale);
                 tick.setAntiAlias(true);
@@ -304,7 +311,7 @@ namespace luil {
             const float knob { mark.height - 5.0f * scale };
             const float slack { (mark.height - knob) / 2.0f };
             const float knob_x { config_.checked ? mark.x + mark.width - knob - slack : mark.x + slack };
-            SkPaint handle { solid_paint(config_.checked ? (enabled() ? context.palette.accent_foreground : context.palette.window_background) : line) };
+            SkPaint handle { solid_paint(config_.checked ? on_mark : line) };
             handle.setAntiAlias(true);
             context.canvas.drawOval(SkRect::MakeXYWH(knob_x, mark.y + slack, knob, knob), handle);
             break;
@@ -318,7 +325,7 @@ namespace luil {
         if (text_width <= 0.0f)
             return;
         const SkFont font { make_text_font(context, { .size = context.metrics.body_font_size, .weight = context.metrics.font_weights.body_text }) };
-        const SkPaint foreground { solid_paint(enabled() ? context.palette.primary_foreground : context.palette.disabled_foreground) };
+        const SkPaint foreground { solid_paint(ink_over_hover_fill(context, filled, enabled() ? context.palette.primary_foreground : context.palette.disabled_foreground)) };
         static_cast<void>(draw_text_within(context.canvas, config_.label, text_left, box.y + centered_text_baseline(font, box.height), text_width, font, foreground));
     }
     access_info check_element::accessibility() const

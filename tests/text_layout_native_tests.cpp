@@ -465,7 +465,7 @@ TEST_CASE("An underline span draws a line under its glyphs in the span color", "
     if (luil::ui_text_shaping_enabled() == false)
         SKIP("The configured application retains the legacy text input path");
 
-    // 강조색 구간이라 글자와 밑줄이 강조색이다. 밑줄이 있으면 강조색 화소가 그만큼 는다.
+    // 강조색 구간이라 글자와 밑줄이 글로 읽히는 강조색(`link_foreground`)이다. 밑줄이 있으면 그 색 화소가 그만큼 는다.
     const luil::ui_color_palette palette { luil::color_palette_for(luil::color_theme::dark) };
     const auto accent_pixels = [&](const bool underline) {
         luil::text_span span { 0, 6, luil::text_color_role::accent };
@@ -475,7 +475,7 @@ TEST_CASE("An underline span draws a line under its glyphs in the span color", "
         const luil::ui_tree tree { luil::make_arranged_tree(std::make_unique<luil::text_area_element>(luil::ui_element_id { luil::application_element_kind(4) }, luil::text_input_view { .text = u8"office" }, std::move(config)), { 0.0f, 0.0f, 400.0f, 200.0f }, 2.0f) };
         luil::testing::raster_frame frame { 400, 200, palette };
         frame.draw(tree, luil::interaction_snapshot {});
-        return frame.count_color({ 0.0f, 0.0f, 400.0f, 200.0f }, palette.accent);
+        return frame.count_color({ 0.0f, 0.0f, 400.0f, 200.0f }, palette.link_foreground);
     };
     const int plain { accent_pixels(false) };
     const int lined { accent_pixels(true) };

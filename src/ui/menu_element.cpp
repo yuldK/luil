@@ -8,6 +8,7 @@
 #include "luil/ui/scrollbar_element.h"
 #include "luil/ui/text_block.h"
 #include "ui/access_key.h"
+#include "ui/hover_ink.h"
 
 #include <algorithm>
 #include <cmath>
@@ -71,7 +72,12 @@ namespace luil {
                 // 키보드 강조는 hover와 같은 자리 표시다.
                 // 하위 메뉴를 연 항목도 강조로 남는다 — 포인터와 키 강조가 자식으로 옮겨 가도 어느 항목의 자식인지 보인다.
                 const bool highlighted { interaction.hovered == id() || interaction.menu_highlight == id() || opened_ || shown_as_default(interaction) };
-                if (enabled() && (highlighted || interaction.pressed == id()))
+                const bool filled { enabled() && (highlighted || interaction.pressed == id()) };
+                // 채움 위의 글·글리프·선은 모두 이 색을 거친다. 고대비의 채움은 highlight라 창 글자색은 묻힌다.
+                const auto ink = [&context, filled](const ui_color rest) {
+                    return ink_over_hover_fill(context, filled, rest);
+                };
+                if (filled)
                 {
                     const ui_color background { interaction.pressed == id() ? context.palette.button_pressed_background : context.palette.button_hover_background };
                     const float radius { context.metrics.control_corner_radius * scale };
@@ -83,13 +89,13 @@ namespace luil {
                 const rect_f line { box.x, box.y, box.width, item_.description.empty() || item_.kind == menu_item_kind::header ? box.height : menu_row_height() * scale };
                 float text_left { box.x + inset };
                 const SkFont glyph_font { sk_ref_sp(context.codicon_typeface), 13.0f * scale };
-                const SkPaint glyph { solid_paint(enabled() ? context.palette.secondary_foreground : context.palette.disabled_foreground) };
+                const SkPaint glyph { solid_paint(ink(enabled() ? context.palette.secondary_foreground : context.palette.disabled_foreground)) };
                 const bool marked { item_.kind == menu_item_kind::check || item_.kind == menu_item_kind::radio };
                 // 표식 칸이다. 따로 두는 메뉴(`separate_mark_column`)면 아이콘은 다음 칸에 선다.
                 if (item_.kind == menu_item_kind::radio && item_.checked)
                 {
                     context.canvas.drawCircle(text_left + 8.0f * scale, line.y + line.height * 0.5f, 3.0f * scale,
-                        solid_paint(enabled() ? context.palette.primary_foreground : context.palette.disabled_foreground));
+                        solid_paint(ink(enabled() ? context.palette.primary_foreground : context.palette.disabled_foreground)));
                 }
                 // 일부 켜짐은 켬보다 앞서 가운데 줄이다.
                 const char32_t mark { item_.kind == menu_item_kind::check ? (item_.mixed ? codicons::icon_dash : (item_.checked ? codicons::icon_check : 0)) : 0 };
@@ -110,7 +116,7 @@ namespace luil {
                     const float width { box.x + box.width - inset - text_left };
                     if (width > 0.0f)
                         static_cast<void>(draw_text_within(context.canvas, item_.label, text_left, line.y + centered_text_baseline(font, line.height), width, font,
-                            solid_paint(context.palette.secondary_foreground)));
+                            solid_paint(ink(context.palette.secondary_foreground))));
                     return;
                 }
                 if (item_.description.empty() == false)
@@ -121,7 +127,7 @@ namespace luil {
                     const float width { box.x + box.width - inset - text_left };
                     if (width > 0.0f)
                         static_cast<void>(draw_text_within(context.canvas, item_.description, text_left, top + centered_text_baseline(font, box.y + box.height - top), width, font,
-                            solid_paint(context.palette.secondary_foreground)));
+                            solid_paint(ink(context.palette.secondary_foreground))));
                 }
 
                 const SkFont shortcut_font { make_text_font(context, { .size = context.metrics.body_font_size, .weight = context.metrics.font_weights.body_text }) };
@@ -129,18 +135,18 @@ namespace luil {
                 if (arrow_width > 0.0f)
                     draw_centered_glyph(context.canvas, codicons::icon_chevron_right,
                         { box.x + box.width - inset - arrow_width, line.y, arrow_width, line.height },
-                        SkFont { sk_ref_sp(context.codicon_typeface), 13.0f * scale }, solid_paint(context.palette.primary_foreground));
+                        SkFont { sk_ref_sp(context.codicon_typeface), 13.0f * scale }, solid_paint(ink(context.palette.primary_foreground)));
                 const float shortcut_width { measure_text(item_.shortcut_text, shortcut_font) };
                 const float shortcut_gap { item_.shortcut_text.empty() ? 0.0f : 16.0f * scale };
                 if (shortcut_width > 0.0f)
                     draw_text(context.canvas, item_.shortcut_text, box.x + box.width - inset - arrow_width - shortcut_width,
                         line.y + centered_text_baseline(shortcut_font, line.height), shortcut_font,
-                        solid_paint(enabled() ? context.palette.secondary_foreground : context.palette.disabled_foreground));
+                        solid_paint(ink(enabled() ? context.palette.secondary_foreground : context.palette.disabled_foreground)));
                 const float text_width { box.x + box.width - inset - text_left - shortcut_width - shortcut_gap - arrow_width };
                 if (text_width > 0.0f)
                 {
                     const SkFont font { make_text_font(context, { .size = context.metrics.body_font_size, .weight = context.metrics.font_weights.body_text }) };
-                    const SkPaint foreground { solid_paint(enabled() ? context.palette.primary_foreground : context.palette.disabled_foreground) };
+                    const SkPaint foreground { solid_paint(ink(enabled() ? context.palette.primary_foreground : context.palette.disabled_foreground)) };
                     // 접근 키 글자가 라벨에 없으면 "(N)"을 붙여 그린다. 폭(`width_for`)도 같은 글로 잰다.
                     const std::u8string text { access_key_display(item_.label, item_.access_key) };
                     const float baseline { line.y + centered_text_baseline(font, line.height) };
@@ -429,7 +435,9 @@ namespace luil {
         const float length { std::min(track, std::max(scrollbar_minimum_thumb * scale, track * (box.height / scale) / content_height_)) };
         const float top { track_top + (track - length) * (scroll_offset_ / maximum_scroll_) };
         const SkRect thumb { SkRect::MakeXYWH(box.x + box.width - 1.0f * scale - width, top, width, length) };
-        context.canvas.drawRRect(SkRRect::MakeRectXY(thumb, width * 0.5f, width * 0.5f), solid_paint(with_alpha(context.palette.primary_foreground, 0.35f)));
+        // 고대비는 알파를 섞지 않는다. 옅은 막대는 사용자가 맞춘 대비를 무너뜨려 보이지 않는다.
+        const ui_color thumb_color { context.theme == color_theme::high_contrast ? context.palette.primary_foreground : with_alpha(context.palette.primary_foreground, 0.35f) };
+        context.canvas.drawRRect(SkRRect::MakeRectXY(thumb, width * 0.5f, width * 0.5f), solid_paint(thumb_color));
     }
 
     float menu_element::scroll_delta_to_reveal(const rect_f& target) const
