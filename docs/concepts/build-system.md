@@ -129,7 +129,7 @@ open build/macos-arm64/Debug/luil_demo.app
 - `open`으로 띄우면 Launch Services가 번들로 세운다. 터미널에 로그를 보려면 안의 실행 파일을 바로 띄운다: `build/macos-arm64/Debug/luil_demo.app/Contents/MacOS/luil_demo`. smoke test(`$<TARGET_FILE:...>`)도 이 실행 파일을 부른다.
 - demo의 견본 그림은 `Contents/Resources/assets`에, 동영상 데모의 견본은 `Contents/Resources/video`에 둔다. `Contents/MacOS`에 코드가 아닌 파일이 있으면 codesign이 번들 서명을 거절해서다. demo의 `executable_directory()`가 번들 안에서는 그 자원 폴더를 답한다 (Windows는 그대로 실행 파일 옆이다).
 
-test는 빌드한 기계에서 그대로 돈다. Windows 프리셋은 Windows 호스트에서만, 이 프리셋은 macOS 호스트에서만 보인다 (`condition`). 키 변환(`src/macos/macos_input.cpp`)은 AppKit을 모르는 순수 층이라 core test에 들어가고, 예제의 `--smoke-test`가 창을 보이지 않은 채 첫 frame을 그려 host를 확인한다. 플랫폼 서비스는 `luil`을 링크한 `luil_macos_platform_tests`가 실제 OS로 본다 (Windows의 `luil_tests` 자리다). 창 정책(창 밖 popup 판, 테두리 없는 창, caption 끌기, 처음 자리)은 표지 `window`가 붙은 test가 예제 `luil_tool_window`를 실제 창으로 띄워 입력 대본(`tests/macos/*.script`)으로 본다 ([macOS 창 정책](../macos-window-design.md#검증)). 창이 잠깐 앞에 서고 활성을 Finder에 넘기는 test도 있어, 로그인한 화면이 있는 기계에서 돈다. 빼려면 `ctest -LE window`다.
+test는 빌드한 기계에서 그대로 돈다. Windows 프리셋은 Windows 호스트에서만, 이 프리셋은 macOS 호스트에서만 보인다 (`condition`). 키 변환(`src/macos/macos_input.cpp`)은 AppKit을 모르는 순수 층이라 core test에 들어가고, 예제의 `--smoke-test`가 창을 보이지 않은 채 첫 frame을 그려 host를 확인한다. 플랫폼 서비스는 `luil`을 링크한 `luil_macos_platform_tests`가 실제 OS로 본다 (Windows의 `luil_tests` 자리다). 창 정책(창 밖 popup 판, 테두리 없는 창, caption 끌기, 처음 자리)은 표지 `window`가 붙은 test가 예제 `luil_tool_window`를 실제 창으로 띄워 입력 대본(`tests/macos/*.script`)으로 본다 ([macOS 창 정책](../macos-window-design.md#검증)). 그 test는 입력 대본을 넣은 구성(`LUIL_ENABLE_APPLE_DEVELOPMENT_HOOKS`)에만 있다. 창이 잠깐 앞에 서고 활성을 Finder에 넘기는 test도 있어, 로그인한 화면이 있는 기계에서 돈다. 빼려면 `ctest -LE window`다.
 
 ### 앱 host
 
@@ -166,7 +166,7 @@ test는 빌드한 기계에서 그대로 돈다. Windows 프리셋은 Windows �
 | 단일 인스턴스 | 사용자 임시 폴더의 잠금 파일(`flock`)이 첫째를 가린다. 둘째는 그 옆의 Unix 소켓으로 인자와 작업 폴더를 보낸다. 첫째는 배경 thread가 받아 메인 thread의 받는 함수에 건넨다. host는 `application_environment::instance`가 첫째면 받은 인자를 `window_delegate::on_instance_arguments`로 넘긴다 ([인자 넘기기](../single-instance-args-design.md#macos)) |
 | 동영상 | `win32::media_player`는 AVPlayer와 내용 view 맨 위의 AVPlayerLayer view(`parent_window`는 `NSWindow*`), `win32::video_frame_player`는 AVPlayerItemVideoOutput의 BGRA 장이다. AVFoundation·CoreMedia·CoreVideo를 링크한다 ([동영상 재생](../video-playback-design.md#macos)) |
 
-개발용 환경 변수 둘이 있다. 화면 기록·손쉬운 사용 권한 없이 host를 확인하는 길이다.
+개발용 환경 변수 둘이 있다. 화면 기록·손쉬운 사용 권한 없이 host를 확인하는 길이다. 둘 다 `LUIL_ENABLE_APPLE_DEVELOPMENT_HOOKS`를 켠 구성에만 있다. **기본은 끈다** — 그 구성은 해당 소스(`input_script.mm`, `frame_capture.mm`)를 넣지 않아, 배포한 앱이 환경 변수로 입력을 받거나 화면을 파일로 내놓지 않는다. `macos-arm64-core`와 그것을 잇는 `macos-arm64` preset이 켠다. iOS preset은 켜지 않고, iOS에서 켜면 frame 갈무리만 선다.
 
 | 변수 | 뜻 |
 | --- | --- |

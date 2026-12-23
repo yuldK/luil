@@ -1017,7 +1017,6 @@ if(LUIL_PLATFORM STREQUAL "macos")
         macos/file_dialog_macos.h
         macos/file_dialog_macos.mm
         macos/frame_capture.h
-        macos/frame_capture.mm
         macos/hotkey_macos.h
         macos/hotkey_macos.mm
         macos/metal_skia_renderer.h
@@ -1026,7 +1025,6 @@ if(LUIL_PLATFORM STREQUAL "macos")
         "${public_headers}/win32/drop_data.h"
         macos/drop_data_macos.mm
         macos/input_script.h
-        macos/input_script.mm
         "${public_headers}/app/webview.h"
         macos/webview_host.h
         macos/webview_host.mm
@@ -1067,12 +1065,19 @@ if(LUIL_PLATFORM STREQUAL "macos")
         net/macos/macos_text_transcode.cpp
         net/macos/websocket_transport.mm
         net/smb_client_unsupported.cpp)
+    # 환경 변수로 모는 개발용 길(frame 갈무리, 입력 대본)은 켠 구성에만 넣는다. 끈 구성은 헤더의 빈 대역이 대신한다.
+    if(LUIL_ENABLE_APPLE_DEVELOPMENT_HOOKS)
+        luil_add_source_filter(luil_macos_files "macos" macos/frame_capture.mm macos/input_script.mm)
+    endif()
     add_library(luil STATIC ${luil_macos_files})
     add_library(luil::luil ALIAS luil)
     target_include_directories(luil
         PRIVATE
             "${LUIL_SOURCE_DIRECTORY}"
             "${LUIL_GENERATED_PRIVATE_INCLUDE_DIRECTORY}")
+    if(LUIL_ENABLE_APPLE_DEVELOPMENT_HOOKS)
+        target_compile_definitions(luil PRIVATE LUIL_ENABLE_APPLE_DEVELOPMENT_HOOKS)
+    endif()
     # Objective-C++ 소스는 ARC로 컴파일한다. 창·view·시계의 수명을 손으로 세지 않는다.
     target_compile_options(luil PRIVATE "$<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>")
     target_link_libraries(luil
@@ -1148,7 +1153,6 @@ if(LUIL_PLATFORM STREQUAL "ios")
         macos/metal_skia_renderer.h
         macos/metal_skia_renderer.mm
         macos/frame_capture.h
-        macos/frame_capture.mm
         macos/desktop_compat.cpp
         macos/platform_services_macos.mm
         macos/secret_store_macos.mm
@@ -1175,12 +1179,19 @@ if(LUIL_PLATFORM STREQUAL "ios")
     else()
         luil_add_source_filter(luil_ios_files "net" net/smb_client_unsupported.cpp)
     endif()
+    # 환경 변수로 모는 frame 갈무리는 켠 구성에만 넣는다 (macOS와 같다).
+    if(LUIL_ENABLE_APPLE_DEVELOPMENT_HOOKS)
+        luil_add_source_filter(luil_ios_files "macos" macos/frame_capture.mm)
+    endif()
     add_library(luil STATIC ${luil_ios_files})
     add_library(luil::luil ALIAS luil)
     target_include_directories(luil
         PRIVATE
             "${LUIL_SOURCE_DIRECTORY}"
             "${LUIL_GENERATED_PRIVATE_INCLUDE_DIRECTORY}")
+    if(LUIL_ENABLE_APPLE_DEVELOPMENT_HOOKS)
+        target_compile_definitions(luil PRIVATE LUIL_ENABLE_APPLE_DEVELOPMENT_HOOKS)
+    endif()
     # Objective-C++ 소스는 ARC로 컴파일한다 (macOS와 같다).
     target_compile_options(luil PRIVATE "$<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>")
     target_link_libraries(luil

@@ -262,6 +262,7 @@
                 "CMAKE_OSX_DEPLOYMENT_TARGET": "11.0",
                 "CMAKE_CONFIGURATION_TYPES": "Debug;Release",
                 "LUIL_BUILD_TESTS": "ON",
+                "LUIL_ENABLE_APPLE_DEVELOPMENT_HOOKS": "ON",
                 "LUIL_ENABLE_SVG": "ON",
                 "LUIL_ENABLE_TEXT_SHAPING": "ON",
                 "LUIL_ENABLE_TEXT_SHAPING_FALLBACK": "ON",

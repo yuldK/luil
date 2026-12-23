@@ -8,6 +8,7 @@
 //  - 이벤트는 앱 자신의 큐에 넣는다 (`-[NSApplication postEvent:atStart:]`). 다른 앱에는 닿지 않는다.
 //  - 좌표는 창 내용 영역의 점(논리 픽셀, 왼쪽 위 원점)이다.
 //  - 정하지 않으면 아무 일도 없다.
+//  - `LUIL_ENABLE_APPLE_DEVELOPMENT_HOOKS`를 끈 구성(기본)은 대본을 넣지 않는다. 빈 대역이 서고 환경 변수를 읽지 않는다.
 //
 // 줄 하나가 명령 하나다. `#`로 시작하는 줄과 빈 줄은 건너뛴다.
 //   wait <ms>               — 기다린다
@@ -40,5 +41,11 @@
 //   deactivate | activate   — 앱을 뒤로 보내거나(Finder에 활성을 넘긴다) 앞으로 세운다 (`activateIgnoringOtherApps:`)
 //   settle <active|inactive> <ms> — 앱이 그 활성 상태가 될 때까지 기다린다 (활성 전환은 비동기다). 기한이 지나면 그렇다고 적고 넘어간다
 //   quit                    — 지금 창의 닫기 길을 밟는다 (`performClose:`, 닫기 단추가 없는 창은 delegate의 `windowShouldClose:`)
+#ifdef LUIL_ENABLE_APPLE_DEVELOPMENT_HOOKS
 void luil_run_input_script(NSWindow* window, NSView* view);
+#else
+inline void luil_run_input_script(NSWindow*, NSView*)
+{
+}
+#endif
 #endif

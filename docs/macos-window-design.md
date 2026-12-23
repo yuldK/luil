@@ -141,7 +141,7 @@ Skia view의 포인터 추적(`NSTrackingArea`)은 `inactive_hover`(기본 참)�
 
 - core test [`macos_window_rules_tests.cpp`](../tests/macos_window_rules_tests.cpp): 저장 배치 거르기, caption 판정(창 단추·앱 단추·끌기 띠·caption이 아래에 선 tree·caption 없는 tree), 두 번 누르기 설정, 끌기 걸음과 앱이 고친 자리, popup의 화면 자리(창 밖·화면 끝 밀기·하위 메뉴 뒤집기·긴 판).
 - core test [`macos_menu_rules_tests.cpp`](../tests/macos_menu_rules_tests.cpp): 메뉴가 받는 조합과 앱에 가는 조합(`standard_menu_items`가 거짓인 경우 포함), 최소화·확대를 켜는 조건, 한국어·영어 메뉴 글. 플랫폼 test [`macos_app_menu_tests.mm`](../tests/macos_app_menu_tests.mm): 창 없이 세운 실제 `NSMenu`의 차례·단축키·언어 전환과 ⌘M 실행.
-- 창 test(CTest 표지 `window`): 예제 `luil_tool_window`를 띄워 [입력 대본](../tests/macos)을 돌린다. [`run_window_script.cmake`](../tests/macos/run_window_script.cmake)가 앱의 `luil tool:`·`luil script:` 줄을 차례대로 본다.
+- 창 test(CTest 표지 `window`, `LUIL_ENABLE_APPLE_DEVELOPMENT_HOOKS`를 켠 구성): 예제 `luil_tool_window`를 띄워 [입력 대본](../tests/macos)을 돌린다. [`run_window_script.cmake`](../tests/macos/run_window_script.cmake)가 앱의 `luil tool:`·`luil script:` 줄을 차례대로 본다.
 
   | test | 항목 |
   | --- | --- |
