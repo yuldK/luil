@@ -44,7 +44,10 @@ namespace luil {
     };
 
     // 같은 문서의 저장은 순서대로 실행한다. 뒤에 대기하는 연속 자동 저장은 최신본으로 합친다.
-    //  - 같은 폴더의 임시 파일에 다 쓰고 디스크까지 내린 뒤 이름을 바꾼다. 실패하면 임시 파일을 지운다.
+    //  - 같은 폴더의 임시 파일에 다 쓰고 디스크까지 내린 뒤 대상 자리에 놓는다. 실패하면 임시 파일을 지운다.
+    //  - Windows: 대상이 있으면 그 속성(숨김·시스템·보관·색인 제외)·생성 시각·따로 준 접근 규칙(DACL)을 새 파일에 옮긴다.
+    //    소유자, 대체 데이터 스트림, 압축·암호화 지정은 옮기지 않는다. 다른 프로세스가 잠깐 쥐어 이름을 바꾸지 못하면
+    //    310 ms 안에서 여섯 번까지 시도한다. 읽기 전용 대상은 `failed`다.
     //  - 폴더가 없으면 `failed`다 (만들지 않는다).
     [[nodiscard]] platform_result replace_file_atomically(std::u8string_view path, std::span<const std::uint8_t> contents);
     [[nodiscard]] platform_result replace_file_atomically(std::u8string_view path, std::span<const std::uint8_t> contents, file_save_options options);

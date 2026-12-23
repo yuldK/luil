@@ -12,6 +12,7 @@
 
 #include <windows.h>
 
+#include <aclapi.h>
 #include <objbase.h>
 #include <shellapi.h>
 #include <shlobj.h>
@@ -71,6 +72,78 @@ namespace luil {
             mark_search search { property.c_str(), nullptr };
             EnumWindows(&pick_marked_window, reinterpret_cast<LPARAM>(&search));
             return search.found;
+        }
+
+        // 대상의 속성(숨김·시스템·보관·색인 제외)과 생성 시각을 다 쓴 임시 파일에 옮긴다. 옮기지 못해도 저장은 한다.
+        void carry_basic_information(const HANDLE temporary, const wchar_t* const target) noexcept
+        {
+            WIN32_FILE_ATTRIBUTE_DATA existing {};
+            if (GetFileAttributesExW(target, GetFileExInfoStandard, &existing) == FALSE)
+                return;
+            // 0인 시각은 바꾸지 않는다는 뜻이다.
+            FILE_BASIC_INFO information {};
+            information.CreationTime.LowPart = existing.ftCreationTime.dwLowDateTime;
+            information.CreationTime.HighPart = static_cast<LONG>(existing.ftCreationTime.dwHighDateTime);
+            // 읽기 전용은 옮기지 않는다. 교체에 실패한 임시 파일을 지우지 못한다 (읽기 전용 대상은 교체도 되지 않는다).
+            information.FileAttributes = existing.dwFileAttributes & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM | FILE_ATTRIBUTE_ARCHIVE | FILE_ATTRIBUTE_NOT_CONTENT_INDEXED);
+            static_cast<void>(SetFileInformationByHandle(temporary, FileBasicInfo, &information, sizeof(information)));
+        }
+
+        // 물려받지 않고 그 파일에 따로 준 접근 규칙이 있는가.
+        [[nodiscard]] bool has_explicit_rule(ACL& rules) noexcept
+        {
+            for (DWORD index { 0 }; index < rules.AceCount; ++index)
+            {
+                void* rule { nullptr };
+                if (GetAce(&rules, index, &rule) != FALSE && (static_cast<const ACE_HEADER*>(rule)->AceFlags & INHERITED_ACE) == 0)
+                    return true;
+            }
+            return false;
+        }
+
+        // 대상에 따로 준 접근 규칙이나 상속을 끊은 표시가 있으면 임시 파일에 옮긴다. 옮기지 못해도 저장은 한다.
+        //  - 물려받은 규칙뿐이면 손대지 않는다. 같은 폴더의 임시 파일이 같은 규칙을 물려받는다.
+        void carry_access_rules(const wchar_t* const temporary, const wchar_t* const target) noexcept
+        {
+            ACL* rules { nullptr };
+            PSECURITY_DESCRIPTOR descriptor { nullptr };
+            if (GetNamedSecurityInfoW(target, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, nullptr, nullptr, &rules, nullptr, &descriptor) != ERROR_SUCCESS)
+                return;
+            SECURITY_DESCRIPTOR_CONTROL control {};
+            DWORD revision { 0 };
+            if (rules != nullptr && GetSecurityDescriptorControl(descriptor, &control, &revision) != FALSE)
+            {
+                const bool detached { (control & SE_DACL_PROTECTED) != 0 };
+                if (detached || has_explicit_rule(*rules))
+                {
+                    const SECURITY_INFORMATION information { DACL_SECURITY_INFORMATION | (detached ? PROTECTED_DACL_SECURITY_INFORMATION : UNPROTECTED_DACL_SECURITY_INFORMATION) };
+                    // API는 이름을 고치지 않지만 형이 `LPWSTR`이다.
+                    static_cast<void>(SetNamedSecurityInfoW(const_cast<wchar_t*>(temporary), SE_FILE_OBJECT, information, nullptr, nullptr, rules, nullptr));
+                }
+            }
+            LocalFree(descriptor);
+        }
+
+        // 다 쓴 임시 파일의 이름을 대상 이름으로 바꾼다. 성공하면 `ERROR_SUCCESS`, 아니면 마지막 오류 번호다.
+        //  - 이름 바꾸기 한 번이라 읽는 쪽은 옛 파일이나 새 파일을 본다. `ReplaceFileW`는 속성을 남기지만 바꾸는 사이에
+        //    대상 이름이 없는 틈이 있어 쓰지 않는다.
+        //  - 잠깐의 잠금은 `file_publish_attempts`까지 다시 시도한다. 읽기 전용 대상과 폴더는 기다려도 같아 바로 답한다.
+        [[nodiscard]] DWORD publish_file(const wchar_t* const temporary, const wchar_t* const target, const win32::file_operations& operations) noexcept
+        {
+            DWORD delay { win32::file_publish_first_retry_ms };
+            for (int attempt { 1 };; ++attempt)
+            {
+                if (operations.replace(temporary, target, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != FALSE)
+                    return ERROR_SUCCESS;
+                const DWORD code { GetLastError() };
+                const bool transient { code == ERROR_SHARING_VIOLATION || code == ERROR_LOCK_VIOLATION || code == ERROR_ACCESS_DENIED };
+                const DWORD attributes { GetFileAttributesW(target) };
+                const bool fixed { attributes != INVALID_FILE_ATTRIBUTES && (attributes & (FILE_ATTRIBUTE_READONLY | FILE_ATTRIBUTE_DIRECTORY)) != 0 };
+                if (transient == false || fixed || attempt >= win32::file_publish_attempts)
+                    return code;
+                Sleep(delay);
+                delay *= 2;
+            }
         }
 
         // 다듬은 절대 경로다 (상대 경로는 이 프로세스의 지금 폴더 기준). 읽지 못하면 빈 값이다.
@@ -351,7 +424,13 @@ namespace luil {
                 if (code == ERROR_FILE_EXISTS || code == ERROR_ALREADY_EXISTS)
                     continue;
                 if (code == ERROR_PATH_NOT_FOUND)
+                {
+                    // 폴더가 있는데도 이 답이면 임시 파일의 접미사가 붙어 경로의 길이 한도를 넘은 것이다.
+                    const std::size_t separator { target->find_last_of(L"\\/") };
+                    if (separator == std::wstring::npos || GetFileAttributesW(target->substr(0, separator + 1).c_str()) != INVALID_FILE_ATTRIBUTES)
+                        return failure(u8"The file path is too long for a temporary file next to it.");
                     return failure(u8"The folder of the file does not exist.");
+                }
                 return failure(make_hresult_error(u8"Failed to create the temporary file", HRESULT_FROM_WIN32(code)));
             }
             if (file.valid() == false)
@@ -369,9 +448,11 @@ namespace luil {
             }
             if (operations.flush(file.get()) == FALSE)
                 return last_error(u8"Failed to flush the temporary file");
+            carry_basic_information(file.get(), target->c_str());
         }
-        if (operations.replace(temporary.name.c_str(), target->c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) == FALSE)
-            return last_error(u8"Failed to replace the file");
+        carry_access_rules(temporary.name.c_str(), target->c_str());
+        if (const DWORD code { publish_file(temporary.name.c_str(), target->c_str(), operations) }; code != ERROR_SUCCESS)
+            return failure(win32::make_hresult_error(u8"Failed to replace the file", HRESULT_FROM_WIN32(code)));
         temporary.owned = false;
         return success();
     }
