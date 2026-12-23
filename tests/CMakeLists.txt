@@ -363,7 +363,6 @@ if(LUIL_PLATFORM STREQUAL "android")
         PRIVATE
             "${LUIL_SOURCE_DIRECTORY}/android/file_watcher_android.cpp"
             file_watcher_tests.cpp)
-    # 핫 리로드 도우미는 감시자 위에 얇게 선다. 위의 감시자 소스에 도우미만 더해 같은 길로 기기 셸에서 실제 폴더를 본다.
     # 설정 읽기의 JNI 흐름은 가짜 JNIEnv로 잠근다. 틀과 예외 거둠을 실패 지점마다 친다 (android_settings_tests.cpp).
     target_sources(luil_core_tests
         PRIVATE
@@ -1089,7 +1088,6 @@ add_executable(luil_tests
 target_sources(luil_tests PRIVATE
     "${PROJECT_SOURCE_DIR}/examples/demo/network_page.cpp"
     )
-# 핫 리로드 도우미를 실제 폴더와 OS 알림으로 본다 (Android는 luil_core_tests의 inotify 묶음이 같은 시험을 싣는다).
 target_include_directories(luil_tests
     PRIVATE
         "${LUIL_SOURCE_DIRECTORY}"
