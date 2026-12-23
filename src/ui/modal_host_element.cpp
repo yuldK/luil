@@ -52,15 +52,20 @@ namespace luil {
 
     void modal_host_element::set_content(std::unique_ptr<ui_element> content)
     {
+        // 빈 내용은 담지 않는다 (stack·grid·sheet_host와 같은 규칙). 앞서 담은 것이 있으면 그대로 둔다.
+        if (content == nullptr)
+            return;
         // dialog의 빈 자리를 눌러도 뒤의 scrim으로 새지 않는다.
         // 앱이 손으로 흡수 액션을 다는 대신 host가 세운다 — 잊으면 바깥 클릭으로
         // 닫히는 dialog가 자기 몸을 눌러도 닫힌다.
         content->set_hit_opaque(true);
         measured_ = content.get();
+        // 다시 부르면 앞의 내용을 갈아 끼운다 (panel과 같다). 남겨 두면 배치되지 않는 앞 내용의 id가 tree에 함께 선다.
+        const ui_element* const previous { content_ };
         if (config_.surface.has_value() == false)
         {
             content_ = content.get();
-            add_child(std::move(content));
+            replace_child(previous, std::move(content));
             return;
         }
 
@@ -74,7 +79,7 @@ namespace luil {
         auto surface { std::make_unique<panel_element>(ui_element_id { ui_element_kind::none, config_.owner }, *config_.surface) };
         surface->set_content(std::move(content));
         content_ = surface.get();
-        add_child(std::move(surface));
+        replace_child(previous, std::move(surface));
     }
 
     void modal_host_element::arrange(const arrange_context& context)

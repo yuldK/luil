@@ -27,6 +27,8 @@ modal->set_content(make_delete_dialog());
 
 `owner`는 같은 tree의 여러 modal host id를 구분한다. 앱은 dialog가 열려 있을 때만 host를 tree에 포함한다.
 
+`set_content(nullptr)`은 아무것도 담지 않는다. 내용을 넣지 않은 host는 scrim만 세운다. 다른 컨테이너가 빈 자식을 거르는 것과 같아, 앱은 조건부로 만든 내용을 그대로 넘길 수 있다. 다시 부르면 앞의 내용을 갈아 끼운다.
+
 `name`은 dialog의 이름이다. 화면 읽기는 dialog가 뜨는 순간 그 이름을 말하므로 안에 담은 캡션 글과 같은 말을 적는다 — 그 글은 dialog 안의 한 줄일 뿐이라, 이름이 비면 "대화상자"라고만 들린다 ([접근성](accessibility-design.md)).
 
 ## 포인터 차단

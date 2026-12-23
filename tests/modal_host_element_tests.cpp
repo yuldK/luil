@@ -192,6 +192,33 @@ TEST_CASE("A modal host takes the scrim and the Esc route from its config", "[ui
     REQUIRE(invisible.children()[0]->tab_stop() == false);
 }
 
+TEST_CASE("A modal host ignores empty content and replaces the content it already has", "[ui][modal]")
+{
+    for (const bool surfaced : { false, true })
+    {
+        CAPTURE(surfaced);
+        luil::modal_host_config config {};
+        if (surfaced)
+            config.surface = luil::panel_config {};
+
+        auto empty { std::make_unique<luil::modal_host_element>(config) };
+        empty->set_content(nullptr);
+        REQUIRE(empty->children().size() == 1u);
+        const luil::ui_tree only_scrim { luil::make_arranged_tree(std::move(empty), { 0.0f, 0.0f, 400.0f, 200.0f }, 1.0f) };
+        REQUIRE(only_scrim.find(luil::ui_element_id { luil::ui_element_kind::modal_scrim }) != nullptr);
+
+        auto host { std::make_unique<luil::modal_host_element>(config) };
+        host->set_content(std::make_unique<luil::panel_element>(luil::ui_element_id { kind_dialog, u8"first" }, luil::panel_config {}));
+        host->set_content(make_content());
+        // 빈 내용은 앞서 담은 것을 거두지 않는다.
+        host->set_content(nullptr);
+        REQUIRE(host->children().size() == 2u);
+        const luil::ui_tree tree { luil::make_arranged_tree(std::move(host), { 0.0f, 0.0f, 400.0f, 200.0f }, 1.0f) };
+        REQUIRE(tree.find(luil::ui_element_id { kind_dialog, u8"first" }) == nullptr);
+        REQUIRE(tree.find(luil::ui_element_id { kind_dialog, u8"body" }) != nullptr);
+    }
+}
+
 TEST_CASE("A scrim selector answers with the alpha it chose, not with the opacity", "[ui][modal][raster]")
 {
     // 이 축은 픽셀로 본다. scrim의 색은 host가 만든 panel의 설정 안에 있어 밖에서
