@@ -505,6 +505,16 @@ namespace {
             records.push_back(std::move(entry));
         }
 
+        void text_changed(luil::win32::uia_element_provider& provider) override
+        {
+            records.push_back({ u8"text", provider.element_id().owner });
+        }
+
+        void text_selection_changed(luil::win32::uia_element_provider& provider) override
+        {
+            records.push_back({ u8"caret", provider.element_id().owner });
+        }
+
         void live_region_changed(luil::win32::uia_element_provider& provider) override
         {
             records.push_back({ .kind = u8"live", .owner = provider.element_id().owner });
@@ -4801,5 +4811,78 @@ TEST_CASE("The pattern an unbuilt model item advertises answers its value", "[wi
 
     editor->Release();
     check->Release();
+    root->Release();
+}
+
+TEST_CASE("A focused text box raises text and selection events when its caret or text moves", "[win32][uia][text]")
+{
+    fake_uia_host host {};
+    auto* const root { new luil::win32::uia_root_provider { host } };
+    recording_event_sink events {};
+    events.root = root;
+    root->set_event_sink_for_test(events);
+    const luil::ui_element_id note { kind_item, u8"note" };
+    const auto show = [&](luil::text_input_view value) {
+        host.tree = make_note_tree(std::move(value));
+        root->announce_text(note);
+    };
+    const auto kinds = [&] {
+        std::vector<std::u8string> out {};
+        for (const auto& record : events.records)
+        {
+            REQUIRE(record.owner == u8"note");
+            out.push_back(record.kind);
+        }
+        events.records.clear();
+        return out;
+    };
+
+    // 처음 본 칸은 기억만 한다. 기준선이 선 뒤에는 덮어 세우지 않는다.
+    host.tree = make_note_tree({ .text = u8"ab", .caret = 2u, .anchor = 2u });
+    root->seed_text(note);
+    host.tree = make_note_tree({ .text = u8"ab", .caret = 1u, .anchor = 1u });
+    root->seed_text(note);
+    REQUIRE(events.records.empty());
+    root->announce_text(note);
+    REQUIRE(kinds() == std::vector<std::u8string> { u8"caret" });
+
+    show({ .text = u8"ab", .caret = 1u, .anchor = 1u });
+    REQUIRE(kinds().empty());
+    show({ .text = u8"ab", .caret = 2u, .anchor = 0u });
+    REQUIRE(kinds() == std::vector<std::u8string> { u8"caret" });
+    show({ .text = u8"abc", .caret = 3u, .anchor = 3u });
+    REQUIRE(kinds() == std::vector<std::u8string> { u8"text", u8"caret" });
+    // caret이 그대로인 채 뒤 글자를 지워도 선택 사건이 함께 간다.
+    show({ .text = u8"abc", .caret = 1u, .anchor = 1u });
+    events.records.clear();
+    show({ .text = u8"ac", .caret = 1u, .anchor = 1u });
+    REQUIRE(kinds() == std::vector<std::u8string> { u8"text", u8"caret" });
+    // 조합 중인 글은 조합 문서로 견준다.
+    show({ .text = u8"ac", .caret = 1u, .anchor = 1u, .composing = true, .composition_text = u8"a가c", .composition_caret = 4u });
+    REQUIRE(kinds() == std::vector<std::u8string> { u8"text", u8"caret" });
+
+    // 초점이 떠났다 돌아오면 처음 본 칸이다.
+    root->announce_text({});
+    show({ .text = u8"zz", .caret = 0u, .anchor = 0u });
+    REQUIRE(kinds().empty());
+    root->Release();
+}
+
+TEST_CASE("A secret box raises no text events", "[win32][uia][text]")
+{
+    fake_uia_host host {};
+    auto* const root { new luil::win32::uia_root_provider { host } };
+    recording_event_sink events {};
+    events.root = root;
+    root->set_event_sink_for_test(events);
+    const luil::ui_element_id note { kind_item, u8"note" };
+    for (const std::size_t caret : { 0u, 1u, 2u })
+    {
+        auto page { std::make_unique<test_panel>(luil::ui_element_id { kind_panel, u8"root" }) };
+        page->add(std::make_unique<luil::text_input_element>(note, luil::text_input_view { .text = u8"pw", .caret = caret, .anchor = caret }, luil::text_input_config { .secret = true }));
+        host.tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(page), { 0.0f, 0.0f, 200.0f, 100.0f }, 1.0f));
+        root->announce_text(note);
+    }
+    REQUIRE(events.records.empty());
     root->Release();
 }

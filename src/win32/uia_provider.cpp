@@ -492,6 +492,20 @@ namespace luil::win32 {
                     return;
                 static_cast<void>(UiaRaiseAutomationEvent(&provider, UIA_LiveRegionChangedEventId));
             }
+
+            void text_changed(uia_element_provider& provider) override
+            {
+                if (UiaClientsAreListening() == FALSE)
+                    return;
+                static_cast<void>(UiaRaiseAutomationEvent(&provider, UIA_Text_TextChangedEventId));
+            }
+
+            void text_selection_changed(uia_element_provider& provider) override
+            {
+                if (UiaClientsAreListening() == FALSE)
+                    return;
+                static_cast<void>(UiaRaiseAutomationEvent(&provider, UIA_Text_TextSelectionChangedEventId));
+            }
         };
 
         [[nodiscard]] uia_event_sink& default_event_sink() noexcept
@@ -557,6 +571,53 @@ namespace luil::win32 {
     {
         uia_element_provider* const provider { make_element_provider(id) };
         events_->focus_changed(*provider);
+        provider->Release();
+    }
+
+    std::optional<uia_root_provider::seen_text> uia_root_provider::observe_text(const ui_element_id& focused) const
+    {
+        const ui_tree* const tree { host_ != nullptr ? host_->accessibility_tree() : nullptr };
+        if (tree == nullptr || tree->access_contains(focused) == false)
+            return std::nullopt;
+        const ui_element* const element { tree->find(focused) };
+        // Text pattern을 내거는 자리와 같은 술어다 (`GetPatternProvider`).
+        if (element == nullptr || element->accessibility().role != access_role::edit)
+            return std::nullopt;
+        const std::optional<access_text_document> document { text_document_of(*element) };
+        if (document.has_value() == false)
+            return std::nullopt;
+        return seen_text { document->text, document->caret, document->anchor };
+    }
+
+    void uia_root_provider::seed_text(const ui_element_id& focused)
+    {
+        if (observed_text_.has_value())
+            return;
+        if (const std::optional<seen_text> seen { observe_text(focused) }; seen.has_value())
+            observed_text_ = observed_text { focused, std::u8string { seen->text }, seen->caret, seen->anchor };
+    }
+
+    void uia_root_provider::announce_text(const ui_element_id& focused)
+    {
+        const std::optional<seen_text> seen { observe_text(focused) };
+        if (seen.has_value() == false)
+        {
+            observed_text_.reset();
+            return;
+        }
+        // 그릴 때마다 오는 길이라 긴 글은 바뀐 때에만 복사한다.
+        const bool same_box { observed_text_.has_value() && observed_text_->id == focused };
+        const bool rewritten { same_box && observed_text_->text != seen->text };
+        const bool moved { same_box && (observed_text_->caret != seen->caret || observed_text_->anchor != seen->anchor) };
+        if (same_box && rewritten == false && moved == false)
+            return;
+        observed_text_ = observed_text { focused, std::u8string { seen->text }, seen->caret, seen->anchor };
+        if (same_box == false)
+            return;
+        uia_element_provider* const provider { make_element_provider(focused) };
+        if (rewritten)
+            events_->text_changed(*provider);
+        events_->text_selection_changed(*provider);
         provider->Release();
     }
 
