@@ -348,6 +348,99 @@ TEST_CASE("A modal dialog over the window holds the failure back until it closes
     REQUIRE(probe.failures.size() == 1);
 }
 
+namespace {
+    // 파일 대화상자의 루프 안에서 도는 timer가 보는 것이다. `TIMERPROC`에는 인자를 실을 자리가 없다.
+    struct file_dialog_watch
+    {
+        failure_probe* probe { nullptr };
+        luil::app_host* host { nullptr };
+        std::chrono::steady_clock::time_point started {};
+        std::optional<std::chrono::steady_clock::time_point> faulted {};
+        HWND dialog { nullptr };
+        UINT_PTR timer { 0 };
+        bool owned_by_secondary { false };
+        bool held_back { false };
+    };
+
+    file_dialog_watch dialog_watch {};
+
+    BOOL CALLBACK find_dialog(const HWND window, const LPARAM parameter)
+    {
+        wchar_t name[16] {};
+        if (GetClassNameW(window, name, 16) == 0 || std::wstring_view { name } != L"#32770" || GetWindow(window, GW_OWNER) == nullptr || IsWindowVisible(window) == FALSE)
+            return TRUE;
+        *reinterpret_cast<HWND*>(parameter) = window;
+        return FALSE;
+    }
+
+    void CALLBACK watch_file_dialog(HWND, UINT, const UINT_PTR timer, DWORD)
+    {
+        const auto now { std::chrono::steady_clock::now() };
+        const bool late { now - dialog_watch.started > std::chrono::seconds { 15 } };
+        if (dialog_watch.dialog == nullptr)
+        {
+            EnumThreadWindows(GetCurrentThreadId(), &find_dialog, reinterpret_cast<LPARAM>(&dialog_watch.dialog));
+            if (dialog_watch.dialog != nullptr)
+            {
+                dialog_watch.owned_by_secondary = GetWindow(dialog_watch.dialog, GW_OWNER) != dialog_watch.probe->window && IsWindowEnabled(dialog_watch.probe->window) != FALSE;
+                dialog_watch.host->post_app_message(luil::app_message { stop_logic { "the app broke" } });
+            }
+            else if (late)
+            {
+                // 대화상자가 서지 않는 환경이다.
+                KillTimer(nullptr, timer);
+                PostMessageW(dialog_watch.probe->window, luil::win32::app_close_message, 0, 0);
+            }
+            return;
+        }
+        // 대화상자가 떠 있는데 통지가 왔다. 창이 닫히며 host가 사라졌을 수 있어 더 보지 않는다.
+        if (dialog_watch.probe->failures.empty() == false)
+        {
+            KillTimer(nullptr, timer);
+            PostMessageW(dialog_watch.dialog, WM_CLOSE, 0, 0);
+            return;
+        }
+        if (dialog_watch.faulted.has_value() == false && dialog_watch.host->faulted())
+            dialog_watch.faulted = now;
+        // 멈춘 뒤 통지가 올 시간을 주고 닫는다.
+        if ((dialog_watch.faulted.has_value() && now - *dialog_watch.faulted > std::chrono::milliseconds { 500 }) || late)
+        {
+            KillTimer(nullptr, timer);
+            dialog_watch.held_back = dialog_watch.faulted.has_value() && dialog_watch.probe->failures.empty() && IsWindow(dialog_watch.probe->window) != FALSE;
+            PostMessageW(dialog_watch.dialog, WM_CLOSE, 0, 0);
+        }
+    }
+}
+
+// 주인이 보조 창인 파일 대화상자는 주 창을 막지 않는다. 실제 셸 대화상자를 띄우므로 기본 실행에서 뺀다.
+//  - `luil_tests "[.file-dialog-runtime]"`로 따로 올린다.
+TEST_CASE("A file dialog owned by a secondary window holds the failure back until it closes", "[win32][window][runtime-failure][.file-dialog-runtime]")
+{
+    failure_probe probe {};
+    probe.on_failure = [](luil::app_host&, const luil::runtime_failure&) { return true; };
+    luil::ui_window side { .id = u8"side", .width = 400, .height = 280 };
+    probe.frame->windows.push_back(std::move(side));
+    probe.frame->file_dialog = luil::file_dialog_request { .id = 1, .owner_surface = u8"side" };
+    dialog_watch = { .probe = &probe };
+    probe.exercise = [](luil::app_host& host) {
+        dialog_watch.host = &host;
+        dialog_watch.started = std::chrono::steady_clock::now();
+        // 이 호출이 돌아간 뒤에 대화상자가 열리고, 그 루프가 timer를 돌린다.
+        dialog_watch.timer = SetTimer(nullptr, 0, 20, &watch_file_dialog);
+        REQUIRE(dialog_watch.timer != 0);
+    };
+
+    const int code { probe.run() };
+    // 창이 대화상자보다 먼저 닫혔으면 timer가 남아 있을 수 있다.
+    KillTimer(nullptr, dialog_watch.timer);
+    if (dialog_watch.dialog == nullptr)
+        SKIP("The file dialog could not open here");
+    REQUIRE(dialog_watch.owned_by_secondary);
+    REQUIRE(dialog_watch.held_back);
+    REQUIRE(code == 1);
+    REQUIRE(probe.failures.size() == 1);
+}
+
 TEST_CASE("An open menu holds the failure back until it closes", "[win32][window][runtime-failure]")
 {
     failure_probe probe {};
