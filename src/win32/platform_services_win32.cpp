@@ -3,6 +3,7 @@
 
 #include "win32/atomic_file.h"
 #include "win32/command_line.h"
+#include "win32/executable_path.h"
 #include "win32/instance_message.h"
 #include "win32/owned_handle.h"
 #include "win32/utf8.h"
@@ -72,6 +73,100 @@ namespace luil {
             return search.found;
         }
 
+        // 다듬은 절대 경로다 (상대 경로는 이 프로세스의 지금 폴더 기준). 읽지 못하면 빈 값이다.
+        [[nodiscard]] std::optional<std::wstring> full_path(const std::wstring& path)
+        {
+            std::wstring buffer(32768, L'\0');
+            const DWORD length { GetFullPathNameW(path.c_str(), static_cast<DWORD>(buffer.size()), buffer.data(), nullptr) };
+            if (length == 0 || length >= buffer.size())
+                return std::nullopt;
+            buffer.resize(length);
+            return buffer;
+        }
+
+        [[nodiscard]] std::wstring system_directory()
+        {
+            std::wstring buffer(MAX_PATH, L'\0');
+            const UINT length { GetSystemDirectoryW(buffer.data(), static_cast<UINT>(buffer.size())) };
+            buffer.resize(length < buffer.size() ? length : 0u);
+            return buffer;
+        }
+
+        // 맨 프로그램 이름을 찾는 폴더다: 실행 파일의 폴더, 시스템 폴더, Windows 폴더, `PATH`의 절대 경로.
+        //  - `CreateProcessW`의 기본 순서는 지금 폴더를 시스템 폴더보다 먼저 본다. 문서를 열어 지금 폴더가 그 문서의
+        //    폴더가 된 앱이 거기 놓인 실행 파일을 띄우게 되므로 직접 찾는다.
+        [[nodiscard]] std::vector<std::wstring> program_search_directories()
+        {
+            std::vector<std::wstring> directories {};
+            if (const std::wstring executable { win32::current_executable_path() }; executable.empty() == false)
+                directories.push_back(std::filesystem::path { executable }.parent_path().wstring());
+            if (std::wstring directory { system_directory() }; directory.empty() == false)
+                directories.push_back(std::move(directory));
+            std::wstring windows(MAX_PATH, L'\0');
+            if (const UINT length { GetWindowsDirectoryW(windows.data(), static_cast<UINT>(windows.size())) }; length != 0 && length < windows.size())
+            {
+                windows.resize(length);
+                directories.push_back(std::move(windows));
+            }
+            std::wstring variable(32768, L'\0');
+            const DWORD length { GetEnvironmentVariableW(L"PATH", variable.data(), static_cast<DWORD>(variable.size())) };
+            if (length != 0 && length < variable.size())
+            {
+                variable.resize(length);
+                for (std::wstring& entry : win32::absolute_path_entries(variable))
+                    directories.push_back(std::move(entry));
+            }
+            return directories;
+        }
+
+        // `cmd.exe`의 인자 하나를 잇는다 (`win32::make_batch_command_line`의 규칙).
+        void append_batch_word(std::wstring& line, const std::wstring_view word, const bool quote)
+        {
+            if (quote)
+                line.push_back(L'"');
+            std::size_t backslashes { 0 };
+            for (const wchar_t character : word)
+            {
+                if (character == L'\\')
+                {
+                    ++backslashes;
+                }
+                else
+                {
+                    // 따옴표 앞의 백슬래시는 배치 파일이 넘겨받는 프로그램을 위해 두 배로 하고 따옴표는 겹쳐 쓴다.
+                    if (character == L'"')
+                    {
+                        line.append(backslashes, L'\\');
+                        line.push_back(L'"');
+                    }
+                    // 뒤에 붙는 `character`까지 합치면 `%%cd:~,%`다. `%`는 따옴표 안에서도 펼쳐진다.
+                    else if (character == L'%')
+                    {
+                        line += L"%%cd:~,";
+                    }
+                    backslashes = 0;
+                }
+                line.push_back(character);
+            }
+            if (quote)
+            {
+                line.append(backslashes, L'\\');
+                line.push_back(L'"');
+            }
+        }
+
+        [[nodiscard]] bool batch_word_needs_quotes(const std::wstring_view word) noexcept
+        {
+            constexpr std::wstring_view plain_punctuation { L"#$*+-./:?@\\_" };
+            // 끝의 백슬래시는 배치 파일이 `"%~1"`처럼 감쌀 때 닫는 따옴표를 삼킨다.
+            if (word.empty() || word.back() == L'\\')
+                return true;
+            return std::ranges::any_of(word, [plain_punctuation](const wchar_t character) {
+                const bool alphanumeric { (character >= L'0' && character <= L'9') || (character >= L'A' && character <= L'Z') || (character >= L'a' && character <= L'z') };
+                return alphanumeric == false && plain_punctuation.find(character) == std::wstring_view::npos;
+            });
+        }
+
         // 이 프로세스의 작업 폴더다. 읽지 못하면 오류 글을 `error`에 둔다.
         [[nodiscard]] std::optional<std::u8string> current_directory(std::u8string& error)
         {
@@ -128,6 +223,77 @@ namespace luil {
                 line += quote_argument(argument);
             }
             return line;
+        }
+
+        bool batch_file_path(const std::wstring_view path) noexcept
+        {
+            if (path.size() < 4)
+                return false;
+            const wchar_t* const extension { path.data() + path.size() - 4 };
+            return CompareStringOrdinal(extension, 4, L".bat", 4, TRUE) == CSTR_EQUAL || CompareStringOrdinal(extension, 4, L".cmd", 4, TRUE) == CSTR_EQUAL;
+        }
+
+        std::optional<std::wstring> make_batch_command_line(const std::wstring_view script, const std::span<const std::wstring> arguments)
+        {
+            constexpr std::wstring_view line_breakers { L"\r\n\0", 3 };
+            if (script.empty() || script.find(L'"') != std::wstring_view::npos || script.find_first_of(line_breakers) != std::wstring_view::npos)
+                return std::nullopt;
+            // 바깥 따옴표 한 벌은 `/s /c`가 벗긴다. 안에 남는 것이 `cmd`가 읽는 명령이다.
+            std::wstring line { L"cmd.exe /e:ON /v:OFF /d /s /c \"" };
+            append_batch_word(line, script, true);
+            for (const std::wstring& argument : arguments)
+            {
+                if (argument.find_first_of(line_breakers) != std::wstring::npos)
+                    return std::nullopt;
+                line.push_back(L' ');
+                append_batch_word(line, argument, batch_word_needs_quotes(argument));
+            }
+            line.push_back(L'"');
+            return line;
+        }
+
+        std::vector<std::wstring> absolute_path_entries(const std::wstring_view path_variable)
+        {
+            const auto separator = [](const wchar_t character) { return character == L'\\' || character == L'/'; };
+            std::vector<std::wstring> entries {};
+            std::wstring entry {};
+            bool quoted { false };
+            const auto finish = [&entries, &entry, separator]() {
+                const bool drive { entry.size() >= 3 && entry[1] == L':' && separator(entry[2]) };
+                const bool share { entry.size() >= 2 && separator(entry[0]) && separator(entry[1]) };
+                if (drive || share)
+                    entries.push_back(entry);
+                entry.clear();
+            };
+            for (const wchar_t character : path_variable)
+            {
+                if (character == L'"')
+                    quoted = !quoted;
+                else if (character == L';' && quoted == false)
+                    finish();
+                else
+                    entry.push_back(character);
+            }
+            finish();
+            return entries;
+        }
+
+        std::optional<std::wstring> find_program(const std::wstring_view name, const std::span<const std::wstring> directories)
+        {
+            const bool has_extension { name.find(L'.') != std::wstring_view::npos };
+            for (const std::wstring& directory : directories)
+            {
+                std::wstring candidate { directory };
+                if (candidate.empty() == false && candidate.back() != L'\\' && candidate.back() != L'/')
+                    candidate.push_back(L'\\');
+                candidate += name;
+                if (has_extension == false)
+                    candidate += L".exe";
+                const DWORD attributes { GetFileAttributesW(candidate.c_str()) };
+                if (attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0)
+                    return candidate;
+            }
+            return std::nullopt;
         }
     }
 
@@ -437,8 +603,43 @@ namespace luil {
             if (directory.has_value() == false)
                 return failure(u8"The working directory is not valid UTF-8.");
         }
+        // 띄울 파일이다. 비어 있으면 `CreateProcessW`가 명령 줄의 첫 낱말(폴더를 적은 경로)을 읽는다.
+        std::optional<std::wstring> application {};
+        // 폴더 구분자도 드라이브 표시도 없으면 맨 이름이다. 지금 폴더를 빼고 직접 찾는다.
+        if (executable->find_first_of(L"\\/:") == std::wstring::npos)
+        {
+            application = win32::find_program(*executable, program_search_directories());
+            if (application.has_value() == false)
+                return { platform_status::not_found, {}, std::nullopt };
+        }
+        // 배치 파일인지는 OS가 다듬은 경로로 본다 (`tool.bat.`도 `tool.bat`을 연다).
+        const std::optional<std::wstring> target { full_path(application.has_value() ? *application : *executable) };
+        if (target.has_value() == false)
+            return failure(u8"Failed to resolve the program path.");
         // CreateProcessW는 명령 줄 버퍼를 고쳐 쓸 수 있어 쓰기 가능한 사본을 준다.
-        std::wstring command_line { win32::make_command_line(*executable, wide_arguments) };
+        std::wstring command_line {};
+        if (win32::batch_file_path(*target))
+        {
+            // `cmd.exe`는 없는 파일도 띄운 뒤 종료 코드로만 알리므로 먼저 본다.
+            if (GetFileAttributesW(target->c_str()) == INVALID_FILE_ATTRIBUTES)
+                return { platform_status::not_found, {}, std::nullopt };
+            std::optional<std::wstring> batch { win32::make_batch_command_line(*target, wide_arguments) };
+            if (batch.has_value() == false)
+                return failure(u8"A batch file argument holds a line break or a NUL character.");
+            // `cmd.exe`가 읽는 명령 줄의 상한이다. 넘으면 `cmd`가 아무것도 돌리지 않고 끝난다.
+            if (batch->size() > 8191)
+                return failure(u8"The command line of the batch file is longer than 8191 characters.");
+            command_line = std::move(*batch);
+            // `%ComSpec%`나 맨 이름은 남이 바꿔 놓을 수 있어 시스템 폴더의 것을 쓴다.
+            const std::wstring directory_of_cmd { system_directory() };
+            if (directory_of_cmd.empty())
+                return failure(u8"Failed to find the system directory.");
+            application = directory_of_cmd + L"\\cmd.exe";
+        }
+        else
+        {
+            command_line = win32::make_command_line(*executable, wide_arguments);
+        }
         STARTUPINFOW startup {};
         startup.cb = sizeof(startup);
         if (options.show_window == false)
@@ -448,8 +649,9 @@ namespace luil {
         }
         PROCESS_INFORMATION process {};
         const DWORD flags { options.show_window ? 0u : static_cast<DWORD>(CREATE_NO_WINDOW) };
-        // 프로그램 경로를 따로 주지 않고 명령 줄의 첫 낱말로 찾는다 — PATH에서 찾는 것이 그쪽이다.
-        if (CreateProcessW(nullptr, command_line.data(), nullptr, nullptr, FALSE, flags | CREATE_UNICODE_ENVIRONMENT, nullptr, directory.has_value() ? directory->c_str() : nullptr, &startup, &process)
+        if (CreateProcessW(application.has_value() ? application->c_str() : nullptr, command_line.data(), nullptr, nullptr, FALSE, flags | CREATE_UNICODE_ENVIRONMENT, nullptr
+            , directory.has_value() ? directory->c_str() : nullptr, &startup, &process
+            )
             == FALSE)
         {
             if (GetLastError() == ERROR_FILE_NOT_FOUND || GetLastError() == ERROR_PATH_NOT_FOUND)

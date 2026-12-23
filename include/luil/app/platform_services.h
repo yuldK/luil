@@ -136,6 +136,12 @@ namespace luil {
     };
 
     // 외부 프로그램을 띄운다. 인자는 Windows 명령 줄 규칙(따옴표 안의 백슬래시와 따옴표)으로 이어 넘긴다.
+    //  - Windows: 폴더를 적지 않은 이름은 실행 파일의 폴더, 시스템 폴더, Windows 폴더, `PATH`의 절대 경로에서 찾는다.
+    //    **지금 폴더는 보지 않는다.** 확장자가 없으면 `.exe`를 붙인다. 지금 폴더의 파일은 `.\tool.exe`처럼 적는다.
+    //  - Windows: 배치 파일(`.bat`·`.cmd`)은 시스템의 `cmd.exe`로 돌리며 인자를 `cmd`의 규칙으로 인용한다 (`&`·`|`·`%`·`!`가
+    //    든 인자도 글자 그대로 간다). 줄 바꿈이 든 인자와 8191자를 넘는 명령 줄은 `failed`다. 스크립트가 인자를 다시
+    //    해석하는 것(`%~1`로 따옴표를 벗기기, `call`, 지연 확장 켜기)은 막지 못한다 — 믿을 수 없는 값을 받는 배치 파일은
+    //    `"%~1"`처럼 감싸 쓴다.
     //  - Android는 `unsupported`다 (다른 앱은 프로세스가 아니라 Intent로 열린다. 주소는 `open_url`이 연다).
     [[nodiscard]] platform_result launch_program(std::u8string_view program, std::span<const std::u8string> arguments, const launch_options& options = {});
 
