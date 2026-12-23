@@ -1345,10 +1345,10 @@ namespace luil {
         // 참이면 상호작용이 없어도 자기 bounds 안의 hit를 흡수한다.
         // 위에 떠 있는 표면(메뉴·토스트·scrim)의 빈 자리 클릭이 아래
         // element로 새지 않게 한다 — 흡수만 하고 아무 일도 하지 않는다.
-        [[nodiscard]] bool hit_opaque() const noexcept;
         //  - 끌어 놓기(`drop_hit_test`)도 막는다 — 그 자리는 "막힌 자리"라 조상의 drop 대상까지 가지 않고, OS 파일
         //    놓기는 창 전체 처리로 물러서지 않고 거절된다. 메뉴·scrim·toast에 맞는 규약이다.
         //  - 클릭을 흡수하려고 켠 평범한 카드·패널은 `drop_transparent`로 끌어 놓기만 통과시킨다.
+        [[nodiscard]] bool hit_opaque() const noexcept;
         // 최소 누름 자리(`ui_control_sizes::min_hit_size`)까지 넓혀도 되는가. 기본은 참이다.
         //  - 글 속 링크처럼 자기만의 판정을 가진 요소와, 넓히면 둘레의 밀기를 빼앗는 스크롤 막대가 끈다.
         //  - 누름이나 끌기를 받지 않는 요소는 참이어도 넓히지 않는다 (`ui_tree::hit_test`).
