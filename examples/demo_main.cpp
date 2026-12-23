@@ -863,6 +863,8 @@ namespace demo {
                 shell_config.direction = luil::stack_direction::row;
                 auto shell { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"shell" }, shell_config) };
                 shell->add(std::make_unique<luil::sidebar_element>(sidebar_config, sidebar_collapsed_ ? nullptr : make_navigation()), sidebar_width);
+                // 셸의 확인용 상태 글은 검사기 페이지가 보인다. 그 페이지를 짓기 전에 넘긴다.
+                inspector_.set_shell_status(make_shell_status(sidebar_width));
                 // 페이지는 늘 화면 전환 요소로 감싼다. 떠나는 화면이 없으면 새 화면만 그리는 껍질이다.
                 auto page { std::make_unique<luil::page_transition_element>(luil::page_transition_config { u8"page", page_motion_ }, build_page(content_width, content_height, scale)) };
                 const luil::page_transition_element* const page_slot { page.get() };
@@ -873,52 +875,16 @@ namespace demo {
                 content_scale_ = scale;
                 root->add(std::move(shell));
 
-                // 막대와 그 오른쪽 상태 label 둘이다. 막대는 메뉴 popup의 자리를 정하므로 아래에서 다시 읽는다.
+                // 메뉴 막대다. 메뉴 popup의 자리를 정하므로 아래에서 다시 읽는다.
                 const luil::menu_bar_element* menu_bar { nullptr };
                 {
-                    constexpr float state_label_width { 150.0f };
-                    constexpr float last_label_width { 220.0f };
-                    constexpr float label_gap { 12.0f };
-                    const float labels_width { (state_label_width + last_label_width + label_gap * 2.0f) * scale };
                     auto bar { shell_menu_.make_bar() };
-                    bar->arrange({ .slot = { 0.0f, menu_bar_top, std::max(0.0f, width - labels_width), menu_bar_row }, .scale = scale, .style = style });
+                    bar->arrange({ .slot = { 0.0f, menu_bar_top, width, menu_bar_row }, .scale = scale, .style = style });
                     menu_bar = bar.get();
                     root->add(std::move(bar));
-                    auto state { shell_menu_.make_state_label() };
-                    state->arrange({ { width - labels_width + label_gap * scale, menu_bar_top, state_label_width * scale, menu_bar_row }, scale });
-                    root->add(std::move(state));
-                    auto last { shell_menu_.make_last_label() };
-                    last->arrange({ { width - (last_label_width + label_gap) * scale, menu_bar_top, last_label_width * scale, menu_bar_row }, scale });
-                    root->add(std::move(last));
                 }
                 if (placement_.fullscreen == false && caption_height <= 0.0f)
                     add_search(menu_bar_top, menu_bar_row);
-
-                // 사이드바 접힘 스프링의 상태다. 접힌 동안은 사이드바 내용이 없어서 이 label이 폭을 말한다.
-                {
-                    constexpr float motion_label_width { 160.0f };
-                    constexpr float motion_label_height { 18.0f };
-                    const bool moving { luil::spring_finished(sidebar_motion_, frame_time_) == false };
-                    std::u8string motion_text { u8"도는 중" };
-                    if (moving == false)
-                        motion_text = u8"사이드바 " + to_u8(static_cast<int>(std::lround(sidebar_width))) + u8" · 멈춤";
-                    auto motion { make_label(luil::ui_element_id { kind_text, u8"sidebar-motion" }, std::move(motion_text), 11.0f, luil::label_color_role::dim) };
-                    motion->arrange({ { 6.0f * scale, content_top + (content_height - motion_label_height - 4.0f) * scale, motion_label_width * scale, motion_label_height * scale }, scale });
-                    root->add(std::move(motion));
-
-                    // 페이지 전환의 상태다. 도는 동안은 tree를 다시 짓지 않으므로 시작 frame의 "도는 중"이 끝 tick까지 남는다.
-                    constexpr float transition_label_width { 190.0f };
-                    const std::u8string_view name { page_transition_name(page_transition_mode_) };
-                    std::u8string transition_text { u8"페이지 전환: 꺼짐" };
-                    if (name.empty() == false)
-                    {
-                        const bool turning { page_motion_.prior != nullptr && luil::page_transition_finished(page_motion_, frame_time_) == false };
-                        transition_text = u8"페이지 전환: " + std::u8string { name } + (turning ? u8" · 도는 중" : u8" · 멈춤");
-                    }
-                    auto transition { make_label(luil::ui_element_id { kind_text, u8"page-transition-state" }, std::move(transition_text), 11.0f, luil::label_color_role::dim) };
-                    transition->arrange({ { 6.0f * scale, content_top + (content_height - motion_label_height * 2.0f - 4.0f) * scale, transition_label_width * scale, motion_label_height * scale }, scale });
-                    root->add(std::move(transition));
-                }
 
                 // 오버레이들: dialog는 화면을 덮고 토스트는 오른쪽 아래에 쌓인다.
                 basics_.add_overlay(*root, width, height, scale);
@@ -1180,6 +1146,27 @@ namespace demo {
                 config.resize_finish = []() { return luil::make_app_action(sidebar_resize_finish_intent {}); };
                 config.handle_access_name = u8"내비게이션 폭 손잡이";
                 return config;
+            }
+
+            // 검사기 페이지가 보일 셸의 상태 글이다. 스프링과 전환은 이번 frame의 시각(`frame_time_`)에서 센다.
+            [[nodiscard]] inspector_shell_status make_shell_status(const float sidebar_width) const
+            {
+                inspector_shell_status status {};
+                status.menu_state = shell_menu_.state_text();
+                status.menu_last = shell_menu_.last_command_text();
+                // 사이드바 접힘 스프링의 상태다. 접힌 동안은 사이드바 내용이 없어서 이 글이 폭을 말한다.
+                status.sidebar_motion = u8"도는 중";
+                if (luil::spring_finished(sidebar_motion_, frame_time_))
+                    status.sidebar_motion = u8"사이드바 " + to_u8(static_cast<int>(std::lround(sidebar_width))) + u8" · 멈춤";
+                // 페이지 전환의 상태다. 도는 동안은 tree를 다시 짓지 않으므로 시작 frame의 "도는 중"이 끝 tick까지 남는다.
+                const std::u8string_view name { page_transition_name(page_transition_mode_) };
+                status.page_transition = u8"페이지 전환: 꺼짐";
+                if (name.empty() == false)
+                {
+                    const bool turning { page_motion_.prior != nullptr && luil::page_transition_finished(page_motion_, frame_time_) == false };
+                    status.page_transition = u8"페이지 전환: " + std::u8string { name } + (turning ? u8" · 도는 중" : u8" · 멈춤");
+                }
+                return status;
             }
 
             // 사이드바 내용: 페이지를 오가는 배타 선택이다.

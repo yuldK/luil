@@ -201,7 +201,7 @@ public:
 - `tests/default_text_tests.cpp`(luil_core_tests): 기본 문구 `menu_bar_name`.
 - `tests/demo_gallery_tests.cpp`가 데모 막대의 조립·메뉴 자리·고른 명령을, `tests/mobile_demo_page_tests.cpp`가 모바일 첫 화면에 막대가 없음을 잠근다.
 
-데모. `examples/demo/shell_menu.cpp`·`.h`가 파일(F)·편집(E)·보기(V) 막대를 짓고 `demo_main.cpp`가 caption 아래(caption이 아래면 창 위)에 놓는다. 막대는 앱 내용이라 전체 화면에서도 남는다. 막대 오른쪽 label 둘(owner `shell-menu-state`·`shell-menu-last`)이 막대 상태와 마지막 명령을 그려 UIA가 되읽는다.
+데모. `examples/demo/shell_menu.cpp`·`.h`가 파일(F)·편집(E)·보기(V) 막대를 짓고 `demo_main.cpp`가 caption 아래(caption이 아래면 창 위)에 놓는다. 막대는 앱 내용이라 전체 화면에서도 남는다. 막대 상태와 마지막 명령은 검사기 페이지(`--page=inspector`)의 label 둘(owner `shell-menu-state`·`shell-menu-last`)이 그려 UIA가 되읽는다. 막대 줄에 늘 세우면 처음 보는 사람에게 디버그 화면으로 읽혀 확인용 글은 그 페이지에 모은다.
 
 ## 범위 밖
 

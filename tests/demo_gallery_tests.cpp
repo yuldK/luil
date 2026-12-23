@@ -1630,24 +1630,24 @@ namespace {
         auto bar { menu.make_bar() };
         bar->arrange({ .slot = { 0.0f, 32.0f, 500.0f, luil::menu_bar_height }, .scale = 1.0f });
         root->add(std::move(bar));
-        auto state { menu.make_state_label() };
-        state->arrange({ { 520.0f, 32.0f, 150.0f, luil::menu_bar_height }, 1.0f });
-        root->add(std::move(state));
-        auto last { menu.make_last_label() };
-        last->arrange({ { 680.0f, 32.0f, 220.0f, luil::menu_bar_height }, 1.0f });
-        root->add(std::move(last));
         return luil::ui_tree { std::move(root) };
     }
 
-    [[nodiscard]] std::u8string shell_label(const luil::ui_tree& tree, const std::u8string& owner)
+    // 데모 셸처럼 막대의 지금 글을 실은 검사기 페이지의 tree다. 사이드바와 전환의 글은 셸이 짓는 값이라 견본을 싣는다.
+    [[nodiscard]] luil::ui_tree shell_status_tree(const demo::shell_menu& menu)
     {
-        const luil::ui_element* const label { tree.find({ demo::kind_text, owner }) };
-        REQUIRE(label != nullptr);
-        return label->accessibility().name;
+        demo::inspector_page page {};
+        page.set_shell_status({
+            .menu_state = menu.state_text(),
+            .menu_last = menu.last_command_text(),
+            .sidebar_motion = u8"사이드바 200 · 멈춤",
+            .page_transition = u8"페이지 전환: 밀기 · 멈춤",
+        });
+        return inspector_tree(page);
     }
 }
 
-TEST_CASE("The demo shell menu bar has File, Edit and View with access keys and state labels", "[demo][menu-bar]")
+TEST_CASE("The demo shell menu bar has File, Edit and View with access keys", "[demo][menu-bar]")
 {
     demo::shell_menu menu {};
     const luil::ui_tree tree { shell_bar_tree(menu) };
@@ -1669,8 +1669,23 @@ TEST_CASE("The demo shell menu bar has File, Edit and View with access keys and 
         REQUIRE(found->accessibility().access_key == item.access_key);
         REQUIRE(found->accessibility().expanded == false);
     }
-    REQUIRE(shell_label(tree, u8"shell-menu-state") == u8"메뉴 막대: 쉼");
-    REQUIRE(shell_label(tree, u8"shell-menu-last") == u8"마지막 메뉴 명령: 없음");
+}
+
+TEST_CASE("The inspector page shows the demo shell's status labels under their own owners", "[demo][inspector][menu-bar]")
+{
+    demo::shell_menu menu {};
+    const luil::ui_tree tree { shell_status_tree(menu) };
+    REQUIRE(label_text(tree, u8"shell-menu-state") == u8"메뉴 막대: 쉼");
+    REQUIRE(label_text(tree, u8"shell-menu-last") == u8"마지막 메뉴 명령: 없음");
+    REQUIRE(label_text(tree, u8"sidebar-motion") == u8"사이드바 200 · 멈춤");
+    REQUIRE(label_text(tree, u8"page-transition-state") == u8"페이지 전환: 밀기 · 멈춤");
+
+    // 셸이 아직 글을 넘기지 않아도 label은 선다. 요소 수가 글에 따라 달라지지 않는다.
+    demo::inspector_page empty {};
+    const luil::ui_tree blank { inspector_tree(empty) };
+    REQUIRE(label_text(blank, u8"shell-menu-state").empty());
+    REQUIRE(luil::inspect_nodes(blank).size() == luil::inspect_nodes(tree).size());
+    REQUIRE(label_text(blank, u8"inspector-count") == label_text(tree, u8"inspector-count"));
 }
 
 TEST_CASE("The demo shell menu labels follow the bar state from the keyboard and the pointer", "[demo][menu-bar]")
@@ -1686,7 +1701,7 @@ TEST_CASE("The demo shell menu labels follow the bar state from the keyboard and
     REQUIRE(menu.handle(luil::app_message { demo::shell_menu_state_intent { { u8"edit", true, false } } }));
     REQUIRE(menu.state_text() == u8"편집 열림 · 포인터");
     const luil::ui_tree open { shell_bar_tree(menu) };
-    REQUIRE(shell_label(open, u8"shell-menu-state") == u8"편집 열림 · 포인터");
+    REQUIRE(label_text(shell_status_tree(menu), u8"shell-menu-state") == u8"편집 열림 · 포인터");
     REQUIRE(open.find({ luil::ui_element_kind::menu_bar_item, u8"edit" })->accessibility().expanded == true);
 
     REQUIRE(menu.handle(luil::app_message { demo::shell_menu_state_intent {} }));

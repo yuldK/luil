@@ -189,7 +189,7 @@ shell->add_flexible(std::make_unique<luil::page_transition_element>(luil::page_t
 - `tests/spring_tests.cpp`: `spring_rest_time`이 `spring_finished`와 맞고 끝나지 않는 config에서 상한을 답하는지.
 - `tests/uia_provider_tests.cpp`(`luil_tests`): 전환 중인 tree의 UIA 자식이 새 화면 것뿐인지.
 - `tests/mobile_demo_page_tests.cpp`: 기기 페이지의 전환 스위치와 상태 label.
-- 데모는 상태를 label `page-transition-state`로 그려 UIA가 되읽는다. 도는 동안 tree를 다시 짓지 않아 시작 frame의 "도는 중"이 끝 tick까지 남는다. 데스크톱은 보기 메뉴의 "페이지 전환" 라디오와 `--page-transition=none|slide|fade|zoom|spring`으로 고르고, `--page-transition-ms=`(스프링이면 `response`)로 길이를 늘려 도는 중을 읽는다.
+- 데모는 상태를 label `page-transition-state`로 그려 UIA가 되읽는다. 데스크톱 데모의 label은 검사기 페이지에 있어, 도는 중은 다른 페이지에서 검사기 페이지로 들어가며 읽는다. 모바일 데모의 label은 기기 페이지에 있다. 도는 동안 tree를 다시 짓지 않아 시작 frame의 "도는 중"이 끝 tick까지 남는다. 데스크톱은 보기 메뉴의 "페이지 전환" 라디오와 `--page-transition=none|slide|fade|zoom|spring`으로 고르고, `--page-transition-ms=`(스프링이면 `response`)로 길이를 늘려 도는 중을 읽는다.
 
 ## 범위 밖
 

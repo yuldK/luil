@@ -119,6 +119,17 @@ namespace demo {
         sample->set_content(std::move(sample_stack));
         // 안쪽 여백 위아래 8, 줄 22와 22, 단추 28, 간격 8 둘이라 높이는 104다.
         column->add(std::move(sample), 104.0f);
+
+        // 데모 셸의 지금 상태다. 글이 비어도 label은 늘 세운다 — 요소 수와 선택 이동이 글에 따라 달라지지 않는다.
+        column->add(make_label({ kind_text, u8"inspector-shell-title" }, u8"데모 셸의 지금 상태", 12.0f, luil::label_color_role::dim), 20.0f);
+        auto menu_status { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"inspector-shell-menu" }, status_config) };
+        menu_status->add(make_label({ kind_text, u8"shell-menu-state" }, shell_status_.menu_state, 14.0f, luil::label_color_role::primary), 160.0f);
+        menu_status->add(make_label({ kind_text, u8"shell-menu-last" }, shell_status_.menu_last, 14.0f, luil::label_color_role::primary), 240.0f);
+        column->add(std::move(menu_status), 24.0f);
+        auto motion_status { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"inspector-shell-motion" }, status_config) };
+        motion_status->add(make_label({ kind_text, u8"sidebar-motion" }, shell_status_.sidebar_motion, 14.0f, luil::label_color_role::primary), 160.0f);
+        motion_status->add(make_label({ kind_text, u8"page-transition-state" }, shell_status_.page_transition, 14.0f, luil::label_color_role::primary), 280.0f);
+        column->add(std::move(motion_status), 24.0f);
         return column;
     }
 }
