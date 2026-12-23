@@ -13,6 +13,8 @@ namespace luil {
         , active_ { activate != nullptr }
     {
         set_inline_link(true);
+        // 글 조각만 눌린다. 자리를 넓히면 링크 둘레의 글을 눌러도 열린다.
+        set_hit_expandable(false);
         // 칸이 Tab의 자리다. 링크마다 자리를 주면 긴 글에서 Tab이 칸을 벗어나지 못한다.
         set_tab_stop(false);
         if (active_)

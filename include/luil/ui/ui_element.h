@@ -815,7 +815,7 @@ namespace luil {
         [[nodiscard]] text::line_break_policy line_break_for(std::optional<text::line_break_policy> chosen) const noexcept;
         // 이 문맥이 쓸 측정기다 (비었으면 `default_text_measurer`).
         [[nodiscard]] const text_measurer& measure_text() const;
-        // 이 문맥이 쓸 스타일 치수다 (비었으면 내장 스타일).
+        // 이 문맥이 쓸 스타일 치수다. `metrics`, `style`의 치수, 내장 스타일 차례로 먼저 있는 것이다.
         [[nodiscard]] const ui_metrics& style_metrics() const noexcept;
         // `font_size`(논리 픽셀) 글 한 줄의 폭이다 (논리 픽셀). 그리기와 같은 물리 크기(`scaled_font_size`)로 재서
         // 배율로 나눈다.
@@ -850,7 +850,7 @@ namespace luil {
         const text_measurer* measurer { nullptr };
 
         // 내용 크기를 재는 element가 글자 크기를 읽는 스타일 치수다 (`ui_style::metrics`).
-        //  - 비어 있으면 내장 스타일의 치수다 (`default_ui_style`).
+        //  - 비어 있으면 아래 `style`의 치수이고, 그것도 비면 내장 스타일의 치수다 (`default_ui_style`).
         //  - 그리기의 `draw_context::metrics`는 그리는 tree의 스타일(`ui_tree::style`)에서 온다. 스타일을 실은 tree는
         //    잰 폭과 그린 글이 맞는다. 치수만 넘긴 tree는 스타일을 들지 않아 `ui_frame::style`의 치수를 같게 맞춰야 한다.
         //  - 포인터만 들고 배치가 끝나면 잊는다 (`measurer`와 같다).
@@ -1349,6 +1349,10 @@ namespace luil {
         //  - 끌어 놓기(`drop_hit_test`)도 막는다 — 그 자리는 "막힌 자리"라 조상의 drop 대상까지 가지 않고, OS 파일
         //    놓기는 창 전체 처리로 물러서지 않고 거절된다. 메뉴·scrim·toast에 맞는 규약이다.
         //  - 클릭을 흡수하려고 켠 평범한 카드·패널은 `drop_transparent`로 끌어 놓기만 통과시킨다.
+        // 최소 누름 자리(`ui_control_sizes::min_hit_size`)까지 넓혀도 되는가. 기본은 참이다.
+        //  - 글 속 링크처럼 자기만의 판정을 가진 요소와, 넓히면 둘레의 밀기를 빼앗는 스크롤 막대가 끈다.
+        //  - 누름이나 끌기를 받지 않는 요소는 참이어도 넓히지 않는다 (`ui_tree::hit_test`).
+        [[nodiscard]] bool hit_expandable() const noexcept;
         // 참이면 `hit_opaque`여도 끌어 놓기는 막지 않는다. 자식의 drop 대상은 그대로 먼저 받고, 받는 것이 없으면
         // 아래(조상의 drop 대상, 그다음 창 전체 처리)로 내려간다. 포인터 hit에는 영향이 없다. 기본은 거짓이다.
         [[nodiscard]] bool drop_transparent() const noexcept;
@@ -1504,6 +1508,7 @@ namespace luil {
         void set_pointer_focus_target(ui_element_id target);
         void set_clip_children(bool value) noexcept;
         void set_hit_opaque(bool value) noexcept;
+        void set_hit_expandable(bool value) noexcept;
         void set_drop_transparent(bool value) noexcept;
         // 포인터를 올려야 그려지는 부품이다 (`hover_only`).
         void set_hover_only(bool value) noexcept;
@@ -1741,6 +1746,7 @@ namespace luil {
         ui_element_id pointer_focus_target_ {};
         bool clip_children_ { false };
         bool hit_opaque_ { false };
+        bool hit_expandable_ { true };
         bool drop_transparent_ { false };
         bool hover_only_ { false };
         bool inline_link_ { false };

@@ -526,6 +526,8 @@ namespace luil {
         : ui_element(ui_element_id { ui_element_kind::virtual_list, config.owner })
         , config_(std::move(config))
     {
+        // 목록 자신은 Tab의 자리일 뿐 누르는 자리가 아니다 (`hit_test`).
+        set_hit_expandable(false);
         // 찾기 표는 element마다 한 번 짓는다. 행 짓기·선택 읽기·항목 물음이 같은 표를 쓴다.
         if (config_.multiple_selection && config_.selection_view.has_value() == false)
             selection_keys_.insert(config_.selection.begin(), config_.selection.end());
