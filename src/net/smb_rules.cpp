@@ -1,5 +1,7 @@
 #include "net/smb_rules.h"
 
+#include "luil/text/utf8_text.h"
+
 #include <algorithm>
 #include <cerrno>
 #include <limits>
@@ -33,6 +35,22 @@ namespace luil::net {
             error.kind = smb_error_kind::invalid_request;
             error.message = message;
             return error;
+        }
+
+        // 사람이 읽을 이름이다. 올바른 UTF-8이 아닌 바이트와 NUL·제어 문자는 대체 글자(U+FFFD)가 된다.
+        [[nodiscard]] std::u8string readable_name(const std::u8string_view name)
+        {
+            const std::u8string valid { text::utf8_is_valid(name) ? std::u8string { name } : text::utf8_replace_invalid(name) };
+            std::u8string result {};
+            result.reserve(valid.size());
+            for (const char8_t character : valid)
+            {
+                if (character < 0x20 || character == 0x7f)
+                    result += text::utf8_encode(text::utf8_replacement_character);
+                else
+                    result.push_back(character);
+            }
+            return result;
         }
     }
 
@@ -186,9 +204,16 @@ namespace luil::net {
 
     void smb_filter_found_servers(std::vector<smb_server_found>& servers)
     {
-        std::erase_if(servers, [](const smb_server_found& server) { return smb_safe_name(server.host) == false; });
+        // 이름과 호스트는 같은 망의 다른 기기가 정한 바이트인데, 공개 `u8string`은 올바른 UTF-8이어야 한다.
+        // 호스트에 대체 글자를 넣으면 그 서버를 가리키지 않으므로 서버를 뺀다.
+        std::erase_if(servers, [](const smb_server_found& server) { return text::utf8_is_valid(server.host) == false || smb_safe_name(server.host) == false; });
         for (smb_server_found& server : servers)
+        {
+            server.name = readable_name(server.name);
             std::erase_if(server.addresses, [](const std::u8string& address) { return smb_safe_name(address) == false; });
+        }
+        // 글자를 바꾼 이름이 있으면 차례가 달라진다.
+        std::ranges::sort(servers, {}, &smb_server_found::name);
     }
 
     std::u8string smb_server_found::server() const

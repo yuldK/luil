@@ -516,6 +516,7 @@ if(LUIL_PLATFORM STREQUAL "android")
             "${LUIL_SOURCE_DIRECTORY}/net/smb_pool.cpp"
             "${LUIL_SOURCE_DIRECTORY}/net/smb_rules.cpp"
             "${LUIL_SOURCE_DIRECTORY}/net/socket_no_sigpipe.cpp"
+            "${LUIL_SOURCE_DIRECTORY}/text/utf8_text.cpp"
             mdns_query_tests.cpp
             smb_client_tests.cpp
             socket_no_sigpipe_tests.cpp)
@@ -565,6 +566,7 @@ if(LUIL_PLATFORM STREQUAL "ios")
             "${LUIL_SOURCE_DIRECTORY}/net/smb_pool.cpp"
             "${LUIL_SOURCE_DIRECTORY}/net/smb_rules.cpp"
             "${LUIL_SOURCE_DIRECTORY}/net/socket_no_sigpipe.cpp"
+            "${LUIL_SOURCE_DIRECTORY}/text/utf8_text.cpp"
             smb_client_tests.cpp
             socket_no_sigpipe_tests.cpp)
         target_include_directories(luil_smb_tests

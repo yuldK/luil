@@ -126,10 +126,11 @@ namespace luil::net {
     // 같은 네트워크에서 찾은 SMB 서버다 (`smb_client::discover`, DNS-SD `_smb._tcp.local`).
     struct smb_server_found
     {
-        // 표시 이름이다 (DNS-SD 인스턴스 이름, "Living room NAS"). 네트워크의 다른 기기가 정한 글이라 거르지 않는다.
-        // 경로 구분자나 제어 문자가 있을 수 있으니 로컬 경로로 쓰기 전에 앱이 검사한다.
+        // 표시 이름이다 (DNS-SD 인스턴스 이름, "Living room NAS"). 네트워크의 다른 기기가 정한 글이다. 올바른 UTF-8이
+        // 아닌 바이트와 NUL·제어 문자는 대체 글자(U+FFFD)로 바꾸고 그 밖은 거르지 않는다. 경로 구분자가 있을 수 있으니
+        // 로컬 경로로 쓰기 전에 앱이 검사한다.
         std::u8string name {};
-        // 호스트 이름이다 ("nas.local"). 경로 구분자나 제어 문자가 든 서버는 찾기의 답에 싣지 않는다.
+        // 호스트 이름이다 ("nas.local"). 올바른 UTF-8이 아니거나 경로 구분자·제어 문자가 든 서버는 찾기의 답에 싣지 않는다.
         std::u8string host {};
         // 주소다. IPv4가 먼저이고, 링크 로컬 IPv6는 받은 인터페이스를 붙인다 ("fe80::1%wlan0").
         std::vector<std::u8string> addresses {};

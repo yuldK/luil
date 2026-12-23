@@ -305,4 +305,17 @@ TEST_CASE("A found server with a path in its host or address is filtered", "[net
     // 표시 이름은 그대로 두고, 어긴 주소만 빠진다.
     CHECK(servers.front().name == u8"Office NAS (1/2)");
     CHECK(servers.front().addresses == std::vector<std::u8string> { u8"192.168.0.10", u8"fe80::1%wlan0" });
+
+    // 올바른 UTF-8인 이름은 글자를 그대로 두고, 차례는 바꾼 뒤의 이름을 따른다.
+    luil::net::smb_server_found control {};
+    control.name = u8"\x01 first";
+    control.host = u8"a.local";
+    luil::net::smb_server_found korean {};
+    korean.name = u8"거실 NAS";
+    korean.host = u8"b.local";
+    std::vector<luil::net::smb_server_found> named { control, korean };
+    luil::net::smb_filter_found_servers(named);
+    REQUIRE(named.size() == 2u);
+    CHECK(named[0].name == u8"거실 NAS");
+    CHECK(named[1].name == u8"\uFFFD first");
 }
