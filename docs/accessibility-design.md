@@ -89,7 +89,9 @@ modal dialog, modal 시트, modal teaching tip이 떠 있으면 뒤의 내용은
 element가 다음을 모두 만족하면 빠진다.
 
 - 보이는 가둠(`ui_element::focus_trap`)이 있다.
-- 그 가둠 안의 `hit_opaque` 자리(scrim) 하나가 element의 보이는 자리를 통째로 품는다. 보이는 자리가 없는 element(흘러 나간 행)는 감싼 것의 답을 따른다.
+- 그 가둠 안의 `hit_opaque` 자리(scrim) 하나가 element의 보이는 자리를 통째로 품는다. 보이는 자리는 자르는 조상과 창(tree root의 자리) 안에 남은 부분이다. scrim은 창만큼만 크므로 창 밖으로 넘친 부분은 견주지 않는다.
+  - 자르는 조상이 모두 잘라 낸 element(흘러 나간 행)는 감싼 것의 답을 따른다.
+  - 자르는 조상 없이 창 밖으로 완전히 나간 element는 가장 가까운 창 가장자리가 덮였는지를 따른다. 제목 줄만 드러난 창에서도 modal 아래로 나간 것은 빠지고, 뒤를 막지 않는 가둠에서는 남는다.
 - element가 그 가둠보다 먼저 그려진다.
 
 초점의 임자인 가둠(`ui_tree::focus_trap`) 하나만 보지 않는다. dialog 안에 표의 칸 편집기가 서면 초점의 임자는 편집기지만 dialog의 scrim은 여전히 뒤를 막는다.

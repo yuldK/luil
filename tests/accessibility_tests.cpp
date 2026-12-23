@@ -1807,6 +1807,59 @@ TEST_CASE("Rows scrolled out behind a modal leave with the list that holds them"
     REQUIRE(owners_of(tree.access_top_level()) == std::vector<std::u8string> { u8"confirm" });
 }
 
+TEST_CASE("Content that overflows the window is judged by the part inside it", "[ui][access][modal]")
+{
+    // 덮개는 창만큼만 크다. 창 밖으로 나간 부분은 사람이 볼 수도 누를 수도 없다.
+    const auto build = [](const float top) {
+        auto root { std::make_unique<test_canvas>(luil::ui_element_id { kind_panel, u8"root" }) };
+        root->add(make_access_button(u8"inside"), { 10.0f, 40.0f, 80.0f, 30.0f });
+        root->add(make_access_button(u8"wide"), { 350.0f, 40.0f, 120.0f, 30.0f });
+        root->add(make_access_button(u8"below"), { 10.0f, 310.0f, 80.0f, 30.0f });
+        root->add(make_access_button(u8"title"), { 350.0f, 0.0f, 120.0f, 30.0f });
+        root->add(make_access_button(u8"beside"), { 410.0f, 0.0f, 40.0f, 30.0f });
+        // 창 아래로 넘친 목록이다. 걸친 행도 창 안쪽만 견준다.
+        auto list { std::make_unique<test_canvas>(luil::ui_element_id { kind_panel, u8"list" }) };
+        list->set_clip_children(true);
+        list->add(make_access_button(u8"crossing"), { 200.0f, 290.0f, 100.0f, 20.0f });
+        list->add(make_access_button(u8"sunk"), { 200.0f, 320.0f, 100.0f, 20.0f });
+        root->add(std::move(list), { 200.0f, 200.0f, 100.0f, 200.0f });
+        if (top < 300.0f)
+        {
+            auto modal { std::make_unique<luil::modal_host_element>(luil::modal_host_config { .owner = u8"confirm" }) };
+            root->add(std::move(modal), { 0.0f, top, 400.0f, 300.0f - top });
+        }
+        return luil::make_arranged_tree(std::move(root), { 0.0f, 0.0f, 400.0f, 300.0f }, 1.0f);
+    };
+
+    // 덮는 것이 없으면 넘친 것도 모두 읽는다.
+    REQUIRE(owners_of(build(300.0f).access_top_level()) == std::vector<std::u8string> { u8"inside", u8"wide", u8"below", u8"title", u8"beside", u8"crossing", u8"sunk" });
+
+    const luil::ui_tree whole { build(0.0f) };
+    REQUIRE(owners_of(whole.access_top_level()) == std::vector<std::u8string> { u8"confirm" });
+    REQUIRE(luil::access_reachable(whole, { kind_item, u8"wide" }) == false);
+    REQUIRE(luil::access_reachable(whole, { kind_item, u8"below" }) == false);
+
+    // 제목 줄이 드러난 창이다. 완전히 나간 것은 가장 가까운 창 가장자리가 덮였는지를 따른다.
+    const luil::ui_tree partial { build(30.0f) };
+    REQUIRE(owners_of(partial.access_top_level()) == std::vector<std::u8string> { u8"title", u8"beside", u8"confirm" });
+    REQUIRE(luil::access_reachable(partial, { kind_item, u8"title" }));
+}
+
+TEST_CASE("A small panel in a keyboard trap does not take overflowing content away", "[ui][access][modal]")
+{
+    auto root { std::make_unique<test_canvas>(luil::ui_element_id { kind_panel, u8"root" }) };
+    root->add(make_access_button(u8"below"), { 10.0f, 110.0f, 80.0f, 30.0f });
+    root->add(make_access_button(u8"covered"), { 110.0f, 20.0f, 20.0f, 20.0f });
+    auto editor { std::make_unique<test_panel>(luil::ui_element_id { kind_panel, u8"editor" }) };
+    editor->set_focus_trap(true);
+    editor->set_hit_opaque(true);
+    editor->add(make_access_button(u8"field"));
+    root->add(std::move(editor), { 100.0f, 10.0f, 80.0f, 40.0f });
+
+    const luil::ui_tree tree { luil::make_arranged_tree(std::move(root), { 0.0f, 0.0f, 200.0f, 100.0f }, 1.0f) };
+    REQUIRE(owners_of(tree.access_top_level()) == std::vector<std::u8string> { u8"below", u8"field" });
+}
+
 namespace {
     struct access_day_intent
     {

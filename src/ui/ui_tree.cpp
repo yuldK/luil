@@ -168,12 +168,27 @@ namespace luil {
             const ui_element& trap;
             const std::vector<rect_f>& barriers;
             std::unordered_set<const ui_element*>& blocked;
+            // tree의 표면(창)이다. root의 자리에 크기가 없으면 비고, 그때는 창으로 자르지 않는다.
+            std::optional<rect_f> surface {};
             // 그리기 순서로 가둠에 닿았다. 그 뒤의 것은 가둠 위에 그려져 덮이지 않는다.
             bool reached { false };
         };
 
+        // 상자를 표면 안으로 끌어들인다. 걸친 것은 안쪽 부분이고, 완전히 나간 것은 가장 가까운 가장자리의 두께 없는 자리다.
+        [[nodiscard]] rect_f pull_inside(const rect_f& box, const rect_f& surface) noexcept
+        {
+            const float right { surface.x + surface.width };
+            const float bottom { surface.y + surface.height };
+            const float x { std::clamp(box.x, surface.x, right) };
+            const float y { std::clamp(box.y, surface.y, bottom) };
+            return { x, y, std::clamp(box.x + box.width, surface.x, right) - x, std::clamp(box.y + box.height, surface.y, bottom) - y };
+        }
+
         // 그리기 순서로 훑어 덮인 요소를 모은다. 답은 "이 가지에 읽을 자리가 남는가"다.
-        //  - 보이는 자리가 없는 것(흘러 나간 행)은 `covered`, 곧 감싼 것의 답을 따른다.
+        //  - 자르는 조상이 남긴 자리가 없는 것(흘러 나간 행)은 `covered`, 곧 감싼 것의 답을 따른다.
+        //  - scrim은 창만큼만 크므로 창 밖으로 나간 부분은 견주지 않는다. 완전히 나간 것은 가장 가까운 창 가장자리로
+        //    본다. root의 답을 따르면 제목 줄만 드러난 창에서 modal 아래로 나간 것이 남고, 모두 빼면 뒤를 막지 않는
+        //    가둠에서도 빠진다.
         [[nodiscard]] bool mark_blocked(const ui_element& element, const std::optional<rect_f>& clip, bool covered, trap_cover& cover)
         {
             if (&element == &cover.trap)
@@ -181,9 +196,13 @@ namespace luil {
                 cover.reached = true;
                 return true;
             }
-            if (const std::optional<rect_f> shown { shown_part(element, clip) }; shown.has_value())
+            std::optional<rect_f> shown { shown_part(element, clip) };
+            // 자르는 조상이 있으면 그 자리가 이미 표면 안이다.
+            if (shown.has_value() && clip.has_value() == false && cover.surface.has_value())
+                shown = pull_inside(*shown, *cover.surface);
+            if (shown.has_value())
                 covered = covered_by_any(cover.barriers, *shown);
-            const std::optional<rect_f> next { child_clip(element, clip) };
+            const std::optional<rect_f> next { element.clip_children() ? shown.value_or(rect_f {}) : clip };
             bool keeps_child { false };
             for (const std::unique_ptr<ui_element>& child : element.children())
             {
@@ -221,13 +240,14 @@ namespace luil {
             std::unordered_set<const ui_element*> blocked {};
             std::vector<const ui_element*> traps {};
             collect_traps(root, traps);
+            const std::optional<rect_f> surface { shown_part(root, std::nullopt) };
             for (const ui_element* const trap : traps)
             {
                 std::vector<rect_f> barriers {};
                 collect_barriers(root, *trap, std::nullopt, false, barriers);
                 if (barriers.empty())
                     continue;
-                trap_cover cover { *trap, barriers, blocked };
+                trap_cover cover { *trap, barriers, blocked, surface };
                 static_cast<void>(mark_blocked(root, std::nullopt, false, cover));
             }
             return blocked;
