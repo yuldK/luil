@@ -210,6 +210,7 @@ if(NOT LUIL_PLATFORM STREQUAL "android")
             "${LUIL_SOURCE_DIRECTORY}/macos/media_rules.cpp"
             "${LUIL_SOURCE_DIRECTORY}/macos/menu_rules.cpp"
             "${LUIL_SOURCE_DIRECTORY}/macos/notification_rules.cpp"
+            "${LUIL_SOURCE_DIRECTORY}/macos/webview_post.cpp"
             "${LUIL_SOURCE_DIRECTORY}/macos/window_rules.cpp"
             "${LUIL_SOURCE_DIRECTORY}/ios/ios_input.cpp"
             dock_plan_tests.cpp
@@ -222,6 +223,7 @@ if(NOT LUIL_PLATFORM STREQUAL "android")
             macos_menu_rules_tests.cpp
             macos_notification_tests.cpp
             macos_tray_tests.cpp
+            macos_webview_post_tests.cpp
             macos_window_rules_tests.cpp)
 endif()
 # WebSocket 닫기 경쟁을 전송 대역으로 고정 순서에서 재현한다.
