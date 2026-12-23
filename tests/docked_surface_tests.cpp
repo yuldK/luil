@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <type_traits>
 #include <vector>
@@ -19,6 +20,7 @@ namespace {
         std::vector<luil::popup_dismiss_reason> dismissed {};
         std::vector<std::u8string> moved {};
         int display_hints { 0 };
+        int reports { 0 };
 
         [[nodiscard]] luil::app_host* host() noexcept override
         {
@@ -114,6 +116,7 @@ namespace {
 
         void report_error(const std::u8string&) noexcept override
         {
+            ++reports;
         }
 
         void displays_changed() override
@@ -139,6 +142,30 @@ namespace {
         {
         }
     };
+
+    // 그리다 던지는 앱 element다.
+    class throwing_panel final : public luil::ui_element
+    {
+    public:
+        using ui_element::ui_element;
+
+        void arrange(const luil::arrange_context& context) override
+        {
+            set_bounds(context.slot);
+        }
+
+        void draw(luil::draw_context&, const luil::interaction_snapshot&) const override
+        {
+            throw std::runtime_error { "draw" };
+        }
+    };
+
+    [[nodiscard]] std::shared_ptr<const luil::ui_tree> throwing_tree()
+    {
+        auto root { std::make_unique<throwing_panel>(luil::ui_element_id { luil::ui_element_kind::root, {} }) };
+        root->arrange({ { 0.0f, 0.0f, 200.0f, 100.0f }, 1.0f });
+        return std::make_shared<const luil::ui_tree>(std::move(root));
+    }
 
     // 실제 도킹 표면 창 클래스로 숨은 창을 세운다. 보이게 하는 시험은 화면 밖 자리(-30000)에만 건다 — 맨 위 창이 사람의
     // 화면을 덮지 않게.
@@ -212,6 +239,20 @@ TEST_CASE("A docked surface window has no caption, no taskbar button and never a
     // Alt+F4도 창을 없애지 않는다. 표면을 없애는 것은 앱이 목록에서 빼는 것뿐이다.
     SendMessageW(window.handle(), WM_CLOSE, 0, 0);
     REQUIRE(IsWindow(window.handle()) != FALSE);
+}
+
+TEST_CASE("An element that throws on a docked surface does not cross its window procedure", "[win32][docked][exception-barrier]")
+{
+    fake_surface_context context {};
+    luil::win32::docked_surface surface { context, u8"widget" };
+    const docked_test_window window { surface };
+    REQUIRE(window.handle() != nullptr);
+    std::u8string error {};
+    REQUIRE(surface.create_renderer(luil::renderer_mode::cpu, {}, 200, 100, error));
+    REQUIRE(surface.set_tree(throwing_tree()));
+    REQUIRE(SendMessageW(window.handle(), WM_PAINT, 0, 0) == 0);
+    REQUIRE(IsWindow(window.handle()) != FALSE);
+    REQUIRE(context.reports == 1);
 }
 
 TEST_CASE("Lowering an owned popup leaves its dock topmost or schedules restoration", "[win32][docked][popup]")

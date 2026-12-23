@@ -990,32 +990,10 @@ namespace luil::win32 {
                     SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(self));
                 }
 
+                // 예외는 User32 경계를 넘지 못한다 (`guard_window_procedure`).
                 if (self != nullptr)
-                    return self->window_procedure(message, word_parameter, long_parameter);
+                    return guard_window_procedure(*self, window, message, word_parameter, long_parameter, [&] { return self->handle_window_message(message, word_parameter, long_parameter); });
                 return DefWindowProcW(window, message, word_parameter, long_parameter);
-            }
-
-            // 주 창의 메시지다.
-            // 예외는 User32 경계를 넘지 못한다 — 사용자 delegate와 할당이 던진
-            // 것은 여기서 보고하고 안전한 기본값으로 물러선다
-            // (`deliver_file_drop`이 세운 불변식을 경계 전체로 넓힌 것이다).
-            //  - 커널 콜백 스택에서 배달되는 중첩 메시지는 경계를 되감을 수조차
-            //    없다. MSVC에서 try 진입 비용은 사실상 0이다.
-            LRESULT window_procedure(const UINT message, const WPARAM word_parameter, const LPARAM long_parameter)
-            {
-                try
-                {
-                    return handle_window_message(message, word_parameter, long_parameter);
-                }
-                catch (...)
-                {
-                    report_runtime_error(u8"An exception escaped a window message handler.");
-                    // 앱 신호 메시지(WM_APP 계열)는 기본 처리가 없어 0으로 답한다.
-                    // 나머지는 OS 기본 처리가 창을 일관된 상태로 이끈다.
-                    if (message >= WM_APP)
-                        return 0;
-                    return DefWindowProcW(window_, message, word_parameter, long_parameter);
-                }
             }
 
             // 주 창의 메시지 처리 본체다.
@@ -3106,6 +3084,26 @@ namespace luil::win32 {
                     destroy_popup(popups_.back()->id());
             }
 
+            // popup 하나의 닫힘 요청을 낸다. 냈으면 참이다.
+            //  - 앱 factory의 예외는 그 popup에서 거둔다. 새면 나머지 popup이 닫히지 않고 이 계기를 낳은 메시지(크기 변경,
+            //    활성 전환)의 남은 처리도 건너뛴다.
+            [[nodiscard]] bool request_popup_dismiss(popup_surface& popup, const popup_dismiss_reason reason)
+            {
+                try
+                {
+                    std::optional<input_action> action { popup.take_dismiss_action(reason) };
+                    if (action.has_value() == false)
+                        return false;
+                    dispatch_action(std::move(*action));
+                    return true;
+                }
+                catch (...)
+                {
+                    report_runtime_error(u8"The popup dismiss factory threw an exception.");
+                    return false;
+                }
+            }
+
             // 닫힘 계기 하나를 모든 popup에 알린다.
             // 닫자는 메시지만 내고 창을 없애는 것은 다음 frame의 대조다.
             // 무엇 하나라도 냈으면 참이다.
@@ -3128,24 +3126,11 @@ namespace luil::win32 {
                         }
                     }
                     if (deepest != nullptr)
-                    {
-                        if (auto action { deepest->take_dismiss_action(reason) }; action.has_value())
-                        {
-                            dispatch_action(std::move(*action));
-                            return true;
-                        }
-                        return false;
-                    }
+                        return request_popup_dismiss(*deepest, reason);
                 }
                 bool requested { false };
                 for (const std::unique_ptr<popup_surface>& popup : popups_)
-                {
-                    if (std::optional<input_action> action { popup->take_dismiss_action(reason) }; action.has_value())
-                    {
-                        dispatch_action(std::move(*action));
-                        requested = true;
-                    }
-                }
+                    requested = request_popup_dismiss(*popup, reason) || requested;
                 return requested;
             }
 

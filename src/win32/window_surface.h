@@ -230,6 +230,29 @@ namespace luil::win32 {
         }
     };
 
+    // 창 프로시저의 본체를 부르고, 예외가 User32 경계를 넘지 못하게 막는다.
+    // 앱이 준 factory·element·policy와 할당이 던진 것은 여기서 보고하고 안전한 기본값으로 물러선다.
+    //  - 주 창·보조 창·popup·도킹 표면이 모두 이것을 지난다. 같은 element가 어느 창에 있든 결과가 같다.
+    //  - 커널 콜백 스택에서 배달되는 중첩 메시지는 경계를 되감을 수조차 없다. MSVC에서 try 진입 비용은 사실상 0이다.
+    //  - `window`는 프로시저가 받은 창이다. 본체가 표면에서 창을 떼었을 수 있어 표면의 값을 쓰지 않는다.
+    template<typename body_type>
+    [[nodiscard]] LRESULT guard_window_procedure(surface_context& context, const HWND window, const UINT message, const WPARAM word_parameter, const LPARAM long_parameter, body_type&& body)
+    {
+        try
+        {
+            return body();
+        }
+        catch (...)
+        {
+            context.report_error(u8"An exception escaped a window message handler.");
+            // 앱 신호 메시지(WM_APP 계열)는 기본 처리가 없어 0으로 답한다.
+            // 나머지는 OS 기본 처리가 창을 일관된 상태로 이끈다.
+            if (message >= WM_APP)
+                return 0;
+            return DefWindowProcW(window, message, word_parameter, long_parameter);
+        }
+    }
+
     // 표면 하나의 TSF 창구다.
     // 초점 표면(`focused_surface`)이 이 표면의 것일 때만 대상을 보고해
     // 세션들이 thread manager의 초점을 서로 다투지 않는다

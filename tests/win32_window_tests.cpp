@@ -815,6 +815,37 @@ TEST_CASE("Opening a popup focuses its input even with the same field on the mai
     REQUIRE(std::abs(placements.front().height - 30) <= 1);
 }
 
+TEST_CASE("A popup whose dismiss factory throws does not keep the other popups open", "[win32][window][live-placement][exception-barrier]")
+{
+    const auto saved { saved_test_placement(test_monitor()) };
+    int asked { 0 };
+    auto frame { std::make_shared<luil::ui_frame>() };
+    luil::ui_popup broken { .id = u8"broken", .width = 40, .height = 20 };
+    broken.dismiss = [&asked](luil::popup_dismiss_reason) -> luil::input_action {
+        ++asked;
+        throw std::runtime_error { "dismiss" };
+    };
+    luil::ui_popup healthy { .id = u8"healthy", .width = 40, .height = 20 };
+    healthy.dismiss = [&asked](luil::popup_dismiss_reason) {
+        asked += 100;
+        return luil::input_action {};
+    };
+    for (luil::ui_popup* const popup : { &broken, &healthy })
+        popup->tree = std::make_shared<const luil::ui_tree>(std::make_unique<luil::root_element>());
+    frame->popups.push_back(std::move(broken));
+    frame->popups.push_back(std::move(healthy));
+
+    live_placement_delegate probe {};
+    probe.exercise = [&](luil::app_host& host) {
+        // popup은 이 frame의 대조가 끝나야 선다. 같은 frame을 다시 대조시켜 둘을 세운다.
+        probe.publish(host, std::make_shared<luil::ui_frame>(*frame));
+        asked = 0;
+        REQUIRE(SetWindowPos(probe.window, nullptr, 0, 0, saved.width - 40, saved.height - 40, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE));
+        REQUIRE(asked == 101);
+    };
+    probe.run(saved, frame);
+}
+
 TEST_CASE("App close requests bypass the latch without enabling another user close", "[win32][window][close]")
 {
     const luil::win32::com_sta_scope com {};

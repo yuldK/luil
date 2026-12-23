@@ -53,7 +53,7 @@ namespace luil::win32 {
             SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(self));
         }
         if (self != nullptr)
-            return self->procedure(message, word_parameter, long_parameter);
+            return guard_window_procedure(self->context_, window, message, word_parameter, long_parameter, [&] { return self->procedure(message, word_parameter, long_parameter); });
         return DefWindowProcW(window, message, word_parameter, long_parameter);
     }
 
@@ -241,6 +241,17 @@ namespace luil::win32 {
         if (close_ == nullptr || close_requested_)
             return;
         close_requested_ = true;
-        context_.dispatch_action(close_());
+        // 앱의 factory는 noexcept가 아니다. `WM_CLOSE`에서 새면 경계의 기본 처리가 창을 없애므로 여기서 거둔다 —
+        // 창을 없애는 것은 다음 frame의 대조뿐이다.
+        try
+        {
+            context_.dispatch_action(close_());
+        }
+        catch (...)
+        {
+            // 닫자는 동작을 내지 못했다. 다음 닫기가 다시 묻게 한다.
+            close_requested_ = false;
+            context_.report_error(u8"The secondary window close factory threw an exception.");
+        }
     }
 }
