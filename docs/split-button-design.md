@@ -190,7 +190,7 @@ popups.push_back(luil::make_menu_popup(std::move(menu), std::move(popup)));
 **Android.** Java 소스는 0줄이다. 그리기·hit·`ui_popup` overlay가 모두 공용 층이라 JNI도 unsupported도 없다.
 
 - overlay는 popup을 내용 영역 안으로 들이기만 한다(`std::clamp`). 위로 뒤집는 것은 helper고 `limit`이 내용 영역이다.
-- hover가 없고 눌림 강조만 선다. 터치 판정 영역을 넓히는 장치가 없어 화살표가 좁다. 기본 폭 28 논리 픽셀은 손가락에 작을 수 있어 터치 앱은 `arrow_width`와 슬롯 높이를 키운다.
+- hover가 없고 눌림 강조만 선다. 두 단추가 맞붙어 있어 [최소 누름 자리](theme-preset-design.md#최소-누름-자리)는 바깥쪽으로만 넓어지고 화살표의 안쪽 경계는 그대로다. 기본 폭 28 논리 픽셀이 좁으면 터치 앱은 `arrow_width`를 키운다.
 - 외장 키보드의 Alt·F4는 `android_input.cpp`가 같은 키 이벤트로 옮겨 같은 처리기가 받는다. 소프트 키보드에는 Alt가 없다.
 - 접근성 role·상태는 Android에서 소비되지 않는다([number-input-design.md](number-input-design.md)와 같은 까닭이다).
 
@@ -216,4 +216,4 @@ popups.push_back(luil::make_menu_popup(std::move(menu), std::move(popup)));
 - 한 노드 SplitButton 역할(결정 1).
 - 마지막으로 쓴 동작이 본체가 되는 동작. 앱의 상태다.
 - `dropdown_element`·`combo_box_element`에 Alt+↓ 달기. 같은 처리기를 쓰는 한 줄이지만 기존 요소의 동작이 바뀐다.
-- 위·옆 방향 배치와 꼬리. [안내 풍선](teaching-tip-design.md)이 네 방향 자리 함수와 꼬리를 둔다. 터치 판정 영역을 넓히는 장치도 없다.
+- 위·옆 방향 배치와 꼬리. [안내 풍선](teaching-tip-design.md)이 네 방향 자리 함수와 꼬리를 둔다.

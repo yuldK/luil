@@ -320,6 +320,8 @@ namespace luil {
                 : ui_element { std::move(id) }
                 , name_ { std::move(name) }
             {
+                // 글 조각만 눌린다. 자리를 넓히면 링크 둘레의 글을 눌러도 열린다.
+                set_hit_expandable(false);
                 if (config.activate_link)
                 {
                     set_cursor(ui_cursor::hand);

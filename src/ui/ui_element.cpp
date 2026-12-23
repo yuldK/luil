@@ -553,6 +553,16 @@ namespace luil {
         return hit_opaque_;
     }
 
+    bool ui_element::hit_expandable() const noexcept
+    {
+        return hit_expandable_;
+    }
+
+    void ui_element::set_hit_expandable(const bool value) noexcept
+    {
+        hit_expandable_ = value;
+    }
+
     void ui_element::set_hit_opaque(const bool value) noexcept
     {
         hit_opaque_ = value;

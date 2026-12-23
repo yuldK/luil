@@ -71,7 +71,10 @@ namespace luil {
     public:
         // `style`은 이 tree를 배치한 앱 스타일이다 (`style()`). 손으로 배치한 tree는 뿌리의 `arrange_context::style`에
         // 준 것과 같은 값을 싣는다. 비우면 싣지 않는다.
-        explicit ui_tree(std::unique_ptr<ui_element> root, std::shared_ptr<const ui_style> style = {});
+        //  - `scale`과 `metrics`는 배치에 쓴 배율과 치수다. 최소 누름 자리(`hit_test`)만 쓰고 담아 두지 않는다.
+        //  - 배율을 주지 않으면(0) 뿌리가 `root_element`일 때 그 배치의 것, 아니면 1이다. 치수는 `metrics`, `style`,
+        //    `root_element`의 배치, 내장 스타일 차례로 먼저 있는 것이다.
+        explicit ui_tree(std::unique_ptr<ui_element> root, std::shared_ptr<const ui_style> style = {}, float scale = 0.0f, const ui_metrics* metrics = nullptr);
         ui_tree(ui_tree&&) noexcept = default;
         ui_tree& operator=(ui_tree&&) noexcept = default;
         ui_tree(const ui_tree&) = delete;
@@ -85,6 +88,11 @@ namespace luil {
         //  - host는 이 tree를 이 스타일의 팔레트와 치수로 그린다. 비었으면 `ui_frame::style`, 그것도 비었으면 내장
         //    스타일이다 (theme-preset-design.md의 "스타일이 닿는 길").
         [[nodiscard]] const std::shared_ptr<const ui_style>& style() const noexcept;
+        // 좌표에서 누름을 받을 element다. 없으면 nullptr다.
+        //  - 그려진 자리로 하는 판정(`ui_element::hit_test`)이 먼저다. 맞은 것이 있으면 이웃의 넓힌 자리에 빼앗기지 않는다.
+        //  - 아무것도 맞지 않았거나 작은 요소의 조상(행, 입력 칸)만 맞았으면, 최소 누름 자리까지 넓힌 자리에 좌표가 든
+        //    요소 중 그려진 자리가 가장 가까운 것이다. 거리가 같으면 위에 그려진 쪽이다
+        //    (theme-preset-design.md의 "최소 누름 자리").
         [[nodiscard]] const ui_element* hit_test(float x, float y) const;
         // 좌표에서 tooltip을 보일, 누름을 통과시키는 요소다 (`ui_element::set_tooltip_passthrough`). 없으면 nullptr다.
         //  - hit test와 같은 순서(위에 그려진 것 먼저, 자르는 컨테이너 밖은 보지 않는다)로 훑어, 그 칸보다 위에서 누름을
@@ -278,6 +286,9 @@ namespace luil {
         [[nodiscard]] static bool contains_id(const ui_element& element, const ui_element_id& id);
         // element에서 그 id까지의 경로를 path에 쌓는다 (root 쪽이 앞). 찾지 못하면 path는 그대로다.
         [[nodiscard]] static bool find_path(const ui_element& element, const ui_element_id& id, std::vector<const ui_element*>& path);
+        // `minimum`(물리 픽셀)까지 넓힐 요소를 그리기 순서로 모은다. `clip`은 조상이 자른 자리다 (없으면 자르지 않는다).
+        // 가둠이 있으면 그 안의 것만 모은다.
+        void collect_hit_targets(const ui_element& element, float minimum, std::optional<rect_f> clip, bool inside_trap);
         void draw_focus_ring(draw_context& context, const interaction_snapshot& interaction) const;
         void draw_tooltip(draw_context& context, const interaction_snapshot& interaction) const;
         void draw_drag_visual(draw_context& context, const drag_visual& drag) const;
@@ -306,6 +317,14 @@ namespace luil {
         };
         static constexpr std::size_t no_access_position { static_cast<std::size_t>(-1) };
 
+        // 최소 누름 자리까지 넓힌 요소다. `drawn`은 보이는 자리, `area`는 넓혀서 다시 자른 자리다.
+        struct hit_target
+        {
+            const ui_element* element { nullptr };
+            rect_f drawn {};
+            rect_f area {};
+        };
+
         std::unique_ptr<ui_element> root_ {};
         // 배치에 쓴 앱 스타일이다 (`style()`).
         std::shared_ptr<const ui_style> style_ {};
@@ -318,6 +337,8 @@ namespace luil {
         std::vector<const ui_element*> visible_index_ {};
         // 보이는 경로 위의 hover 영역 element들이다 (`hover_regions_at`). 대개 비어 있어 이동마다 훑어도 싸다.
         std::vector<const ui_element*> hover_regions_ {};
+        // 최소 누름 자리보다 작아 넓힌 요소들이다 (그리기 순서). 넓히지 않는 tree에서는 비어 있어 `hit_test`가 지는 값이 없다.
+        std::vector<hit_target> hit_targets_ {};
         // id → element 해시 색인이다. find가 문자열 선형 비교 대신 이것을 쓴다.
         // 같은 id는 첫 등록이 이긴다.
         std::unordered_map<ui_element_id, const ui_element*, id_hash> lookup_ {};

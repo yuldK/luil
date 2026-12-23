@@ -3,6 +3,7 @@
 #include "luil/generated/codicons.h"
 #include "luil/theme/ui_style.h"
 #include "luil/ui/draw_primitives.h"
+#include "luil/ui/root_element.h"
 #include "luil/ui/text_block.h"
 
 #include "include/core/SkCanvas.h"
@@ -233,7 +234,7 @@ namespace luil {
         }
     }
 
-    ui_tree::ui_tree(std::unique_ptr<ui_element> root, std::shared_ptr<const ui_style> style)
+    ui_tree::ui_tree(std::unique_ptr<ui_element> root, std::shared_ptr<const ui_style> style, const float scale, const ui_metrics* const metrics)
         : root_ { std::move(root) }
         , style_ { std::move(style) }
     {
@@ -246,6 +247,21 @@ namespace luil {
             find_default_button(*root_, default_button_);
             if (default_button_ != nullptr && within_focus_trap(default_button_->id()) == false)
                 default_button_ = nullptr;
+
+            const root_element* const arranged { dynamic_cast<const root_element*>(root_.get()) };
+            const ui_metrics* const carried { metrics != nullptr ? metrics : style_ != nullptr ? &style_->metrics : nullptr };
+            const float minimum { carried != nullptr ? min_hit_size_of(carried->controls)
+                : arranged != nullptr ? arranged->arranged_min_hit_size()
+                : min_hit_size_of(default_ui_style().metrics.controls)
+            };
+            const float pixels { minimum * (scale > 0.0f ? scale : arranged != nullptr ? arranged->arranged_scale() : 1.0f) };
+            if (pixels > 0.0f)
+            {
+                // 표면 밖으로는 넓히지 않는다. popup의 바깥 누름이 가장자리 항목의 것이 되면 안 된다.
+                const rect_f& surface { root_->bounds() };
+                const bool bounded { surface.width > 0.0f && surface.height > 0.0f };
+                collect_hit_targets(*root_, pixels, bounded ? std::optional<rect_f> { surface } : std::nullopt, trap_ == nullptr);
+            }
         }
     }
 
@@ -259,9 +275,43 @@ namespace luil {
         return style_;
     }
 
+    namespace {
+        // `element`가 `ancestor`의 자손인가. 자신은 세지 않는다. id가 겹쳐도 흔들리지 않게 포인터로 묻는다.
+        [[nodiscard]] bool holds(const ui_element& ancestor, const ui_element& element)
+        {
+            for (const std::unique_ptr<ui_element>& child : ancestor.children())
+                if (child.get() == &element || holds(*child, element))
+                    return true;
+            return false;
+        }
+
+        [[nodiscard]] float squared_distance(const rect_f& box, const float x, const float y) noexcept
+        {
+            const float across { std::max({ box.x - x, 0.0f, x - (box.x + box.width) }) };
+            const float down { std::max({ box.y - y, 0.0f, y - (box.y + box.height) }) };
+            return across * across + down * down;
+        }
+    }
+
     const ui_element* ui_tree::hit_test(const float x, const float y) const
     {
-        return root_ != nullptr ? root_->hit_test(x, y) : nullptr;
+        if (root_ == nullptr)
+            return nullptr;
+        const ui_element* const exact { root_->hit_test(x, y) };
+        const ui_element* nearest { nullptr };
+        float distance { 0.0f };
+        for (const hit_target& target : hit_targets_)
+        {
+            if (target.area.contains(x, y) == false)
+                continue;
+            const float reach { squared_distance(target.drawn, x, y) };
+            // 뒤의 것이 위에 그려지므로 같은 거리면 뒤의 것이다.
+            if ((nearest != nullptr && reach > distance) || (exact != nullptr && holds(*exact, *target.element) == false))
+                continue;
+            nearest = target.element;
+            distance = reach;
+        }
+        return nearest != nullptr ? nearest : exact;
     }
 
     namespace {
@@ -365,7 +415,7 @@ namespace luil {
         {
             if (root != nullptr)
                 root->arrange({ .slot = slot, .scale = scale, .surface = surface, .metrics = metrics });
-            return ui_tree { std::move(root) };
+            return ui_tree { std::move(root), {}, scale, metrics };
         }
         // 그리기가 tree의 스타일을 읽으므로, 배치가 따로 받은 치수도 그 사본에 담아야 잰 폭과 그린 글이 맞는다.
         auto carried { std::make_shared<ui_style>(*style) };
@@ -378,7 +428,7 @@ namespace luil {
     {
         if (root != nullptr)
             root->arrange({ .slot = slot, .scale = scale, .surface = surface, .metrics = style != nullptr ? &style->metrics : nullptr, .style = style.get() });
-        return ui_tree { std::move(root), std::move(style) };
+        return ui_tree { std::move(root), std::move(style), scale };
     }
 
     ui_cursor ui_tree::cursor_at(const float x, const float y, const interaction_snapshot& interaction) const
@@ -845,6 +895,35 @@ namespace luil {
                     return found;
             return std::nullopt;
         }
+    }
+
+    void ui_tree::collect_hit_targets(const ui_element& element, const float minimum, std::optional<rect_f> clip, bool inside_trap)
+    {
+        if (element.visible() == false)
+            return;
+        inside_trap = inside_trap || &element == trap_;
+        const rect_f& box { element.bounds() };
+        const bool small { box.width > 0.0f && box.height > 0.0f && (box.width < minimum || box.height < minimum) };
+        // 누름이나 끌기를 받는 것만이다. tooltip만 있는 글이나 꺼진 단추를 넓히면 그 옆의 누름을 삼킨다.
+        const bool pressable { element.action(ui_trigger::left_click) != nullptr || element.drag() != nullptr || element.pointer_drag() != nullptr || element.tab_stop() };
+        if (small && inside_trap && pressable && element.enabled() && element.hit_expandable() && element.tooltip_passthrough() == false)
+        {
+            const float across { std::max(0.0f, minimum - box.width) / 2.0f };
+            const float down { std::max(0.0f, minimum - box.height) / 2.0f };
+            const rect_f widened { box.x - across, box.y - down, box.width + across * 2.0f, box.height + down * 2.0f };
+            const std::optional<rect_f> drawn { clip.has_value() ? intersect(box, *clip) : std::optional<rect_f> { box } };
+            const std::optional<rect_f> area { clip.has_value() ? intersect(widened, *clip) : std::optional<rect_f> { widened } };
+            if (drawn.has_value() && area.has_value())
+                hit_targets_.push_back({ &element, *drawn, *area });
+        }
+        if (element.clip_children())
+        {
+            clip = clip.has_value() ? intersect(*clip, box) : std::optional<rect_f> { box };
+            if (clip.has_value() == false)
+                return;
+        }
+        for (const std::unique_ptr<ui_element>& child : element.children())
+            collect_hit_targets(*child, minimum, clip, inside_trap);
     }
 
     std::optional<rect_f> ui_tree::visible_bounds(const ui_element& target) const

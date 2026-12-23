@@ -16,6 +16,8 @@ namespace luil {
         : ui_element { id }
         , config_ { std::move(config) }
     {
+        // 막대 옆의 내용을 손가락으로 미는 것이 막대 끌기로 바뀌지 않게 한다.
+        set_hit_expandable(false);
         // factory가 없으면 끌기 자체를 만들지 않는다 (표시 전용 막대).
         // "없는 것은 두지 않는다" — 잡히는데 아무 일도 없는 조합을 만들지 않는다.
         if (config_.scroll == nullptr)

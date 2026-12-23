@@ -169,6 +169,11 @@ TEST_CASE("Height functions and preferred sizes answer with the given style's co
     picker.hex.emplace();
     REQUIRE(luil::color_picker_element::size_for(picker, metrics).height == luil::color_picker_element::size_for(picker, { .controls = luil::desktop_control_sizes() }).height + 48.0f - luil::color_picker_swatch_size);
 
+    // 스타일만 준 문맥도 그 스타일의 치수로 잰다. 따로 준 치수가 스타일보다 앞선다.
+    REQUIRE(button.preferred_size({ .style = &style }, 400.0f)->height == 48.0f);
+    const luil::ui_metrics desktop { .controls = luil::desktop_control_sizes() };
+    REQUIRE(button.preferred_size({ .metrics = &desktop, .style = &style }, 400.0f)->height == 28.0f);
+
     // 치수를 주지 않으면 내장 스타일로 답한다.
     REQUIRE(luil::slider_element::height_for({}) == luil::default_ui_style().metrics.controls.slider_row_height);
     REQUIRE(luil::menu_row_height() == luil::menu_row_height(luil::default_ui_style().metrics));

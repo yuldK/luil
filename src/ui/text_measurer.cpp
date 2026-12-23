@@ -58,7 +58,7 @@ namespace luil {
 
     const ui_metrics& measure_context::style_metrics() const noexcept
     {
-        return metrics != nullptr ? *metrics : default_ui_style().metrics;
+        return metrics != nullptr ? *metrics : app_style().metrics;
     }
 
     float measure_context::text_width(const std::u8string_view text, const float font_size) const
