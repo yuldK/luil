@@ -171,6 +171,9 @@ namespace luil {
             return builder.guard([&] {
                 if (type == MD_BLOCK_CODE && builder.current.has_value() && builder.current->text.ends_with(u8"\n"))
                     builder.current->text.pop_back();
+                // 빈 목록 항목은 안쪽에 블록이 없다. 글머리표를 여기서 그 항목의 줄로 내지 않으면 다음 블록 앞에 붙는다.
+                if (type == MD_BLOCK_LI && builder.prefix.empty() == false)
+                    builder.start();
                 if (type == MD_BLOCK_P || type == MD_BLOCK_H || type == MD_BLOCK_CODE || type == MD_BLOCK_HR || type == MD_BLOCK_LI || type == MD_BLOCK_DOC)
                     builder.finish();
                 if (type == MD_BLOCK_UL || type == MD_BLOCK_OL)
