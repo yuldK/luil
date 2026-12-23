@@ -1398,10 +1398,23 @@ namespace luil {
         inertia_.reset();
         if (event.device == pointer_device::touch)
             return process_touch_press(event);
-        // 실제 마우스·펜의 새 누름은 진행 중인 터치 조작을 취소하고 시작한다.
+        // 실제 마우스·펜의 새 누름은 진행 중인 터치 조작과 쥐고 있던 손잡이를 취소하고 시작한다.
         // 취소된 접촉의 나머지 이벤트는 id가 맞는 접촉이 없어 삼켜진다.
-        if (touch_.has_value())
-            cancel_touch();
+        //  - 끝을 듣는 손잡이·컨테이너에는 시스템의 취소처럼 마지막 이동의 값으로 먼저 알린다. 알리지 않으면 시트가
+        //    끌던 자리에 남는다. 알림의 액션이 새 누름의 액션보다 앞선다.
+        if (touch_.has_value() || pointer_drag_id_ != ui_element_id {})
+        {
+            std::vector<input_action> actions {
+                touch_.has_value() ? end_touch_drag(*touch_, touch_->last_x, touch_->last_y, {}) : end_pointer_drag(pointer_drag_x_, pointer_drag_y_, {}, pointer_drag_modifiers_)
+            };
+            if (touch_.has_value())
+                cancel_touch();
+            else
+                cancel_pointer_gesture();
+            for (input_action& action : process_press(event))
+                actions.push_back(std::move(action));
+            return actions;
+        }
         last_view_tap_.reset();
         // 새 누름은 기존 조작을 인계받는다. 옛 선택·손잡이·drop 후보를 섞지 않는다.
         cancel_pointer_gesture();

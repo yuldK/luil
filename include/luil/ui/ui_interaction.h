@@ -777,11 +777,11 @@ namespace luil {
         [[nodiscard]] std::optional<pan_target> resolve_pan(const ui_tree& tree, float x, float y, scroll_axis axis);
         // 진행 중인 터치 접촉을 액션 없이 거둔다.
         void cancel_touch() noexcept;
-        // 끌기를 쥔 터치 접촉이 끝난다 (뗌·취소). 넘겨받은 컨테이너의 `release`, 손잡이의 `on_release`다.
-        //  - `velocity`는 놓은 순간의 속도다. 취소·유실이면 0을 넘긴다.
+        // 끌기를 쥔 터치 접촉이 끝난다 (뗌·취소·유실·새 누름의 인계). 넘겨받은 컨테이너의 `release`, 손잡이의 `on_release`다.
+        //  - `velocity`는 놓은 순간의 속도다. 뗌이 아니면 0을 넘긴다.
         [[nodiscard]] std::vector<input_action> end_touch_drag(const touch_contact& contact, float x, float y, drag_velocity velocity, float final_delta = 0.0f);
-        // 마우스·펜이 쥔 손잡이 끌기가 끝난다 (뗌·취소·입력 큐 유실). 손잡이의 `on_release`다. 끝 상태를 지우기 전에
-        // 부른다 — 누른 표면으로 손잡이를 찾는다.
+        // 마우스·펜이 쥔 손잡이 끌기가 끝난다 (뗌·취소·입력 큐 유실·새 누름의 인계). 손잡이의 `on_release`다. 끝 상태를
+        // 지우기 전에 부른다 — 누른 표면으로 손잡이를 찾는다.
         [[nodiscard]] std::vector<input_action> end_pointer_drag(float x, float y, drag_velocity velocity, modifier_keys modifiers) const;
         // 마우스·펜 손잡이 끌기의 뗌이 손잡이의 두 번 누르기를 이루면 그 액션이다. 짝 상태(`last_click_*`)를 갱신한다.
         [[nodiscard]] std::vector<input_action> pointer_drag_double_click(const pointer_released_event& event);

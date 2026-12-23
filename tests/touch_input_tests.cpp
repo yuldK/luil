@@ -104,6 +104,8 @@ namespace {
         float scale { 1.0f };
         bool draggable { false };
         bool handle { false };
+        // 손잡이가 끝(`on_release`)을 듣는다.
+        bool handle_end { false };
         bool visible { true };
         bool enabled { true };
         bool covered { false };
@@ -142,6 +144,8 @@ namespace {
                     return {};
                 return { luil::make_app_action(fake_intent { u8"move" }) };
             };
+            if (options.handle_end)
+                drag.on_release = [](const luil::ui_action_context&, const luil::drag_velocity) -> std::vector<luil::input_action> { return { luil::make_app_action(fake_intent { u8"end" }) }; };
             card->set_pointer_drag_target(std::move(drag));
         }
         area->add(std::move(card));
@@ -1547,6 +1551,36 @@ TEST_CASE("A new device press cancels the old handle before taking over", "[ui][
     REQUIRE(controller.process(luil::pointer_released_event { 60.0f, 120.0f, luil::pointer_button::left, at(30) }).empty());
     REQUIRE(controller.process(as_pen(luil::pointer_moved_event { 60.0f, 90.0f, at(40) })).empty());
     REQUIRE(names_of(controller.process(as_pen(luil::pointer_released_event { 60.0f, 90.0f, luil::pointer_button::right, at(50) }))) == std::vector<std::u8string> { u8"menu" });
+}
+
+// 시트처럼 끝에서 멈출 자리를 정하는 손잡이는 끝을 듣지 못하면 끌던 자리에 남는다.
+TEST_CASE("A press that takes over a held handle tells it the drag ended", "[ui][interaction][touch][pen]")
+{
+    std::vector<float> scrolled {};
+    luil::interaction_controller controller {};
+    controller.set_tree(card_tree(&scrolled, { .handle = true, .handle_end = true }));
+    const std::vector<std::u8string> ended { u8"end" };
+
+    SECTION("a second button of the same mouse on empty space")
+    {
+        static_cast<void>(controller.process(luil::pointer_pressed_event { 60.0f, 120.0f, luil::pointer_button::left, at(0) }));
+        REQUIRE(names_of(controller.process(luil::pointer_pressed_event { 350.0f, 120.0f, luil::pointer_button::right, at(20) })) == ended);
+        REQUIRE(controller.process(luil::pointer_released_event { 60.0f, 120.0f, luil::pointer_button::left, at(30) }).empty());
+    }
+    SECTION("a pen while the mouse holds the handle")
+    {
+        static_cast<void>(controller.process(luil::pointer_pressed_event { 60.0f, 120.0f, luil::pointer_button::left, at(0) }));
+        REQUIRE(names_of(controller.process(as_pen(luil::pointer_pressed_event { 60.0f, 120.0f, luil::pointer_button::right, at(20) }))) == ended);
+        // 새 조작이 된 펜의 뗌은 우클릭 하나다. 끝을 다시 알리지 않는다.
+        REQUIRE(names_of(controller.process(as_pen(luil::pointer_released_event { 60.0f, 120.0f, luil::pointer_button::right, at(30) }))) == std::vector<std::u8string> { u8"menu" });
+    }
+    SECTION("a mouse while a finger holds the handle")
+    {
+        static_cast<void>(controller.process(touch_press(60.0f, 120.0f, 0)));
+        static_cast<void>(controller.process(touch_move(60.0f, 90.0f, 40)));
+        REQUIRE(names_of(controller.process(luil::pointer_pressed_event { 350.0f, 120.0f, luil::pointer_button::left, at(60) })) == ended);
+        REQUIRE(controller.process(touch_release(60.0f, 90.0f, 80)).empty());
+    }
 }
 
 TEST_CASE("Touch handles stop when hidden disabled or covered", "[ui][interaction][touch]")
