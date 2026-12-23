@@ -524,7 +524,9 @@ namespace luil::macos {
             placement_ready_ = true;
             report_placement(main_);
             luil_run_input_script(main_.window, main_.view);
-            [NSApp run];
+            // 첫 `pump`가 이미 끝냈으면 돌지 않는다. run 앞의 `stop:`은 아무 일도 하지 않는다.
+            if (quitting_ == false)
+                [NSApp run];
             stop();
             return 0;
         }
@@ -569,6 +571,12 @@ namespace luil::macos {
         //    훅이 확인 창을 띄우거나 주 창을 숨기면 앱이 남아 세션 종료가 멈춘다. `quit`이 `app_host::shutdown`을 마친다.
         void request_terminate()
         {
+            // 거두었는데 run이 아직 돈다. 다시 끝낸다.
+            if (quitting_)
+            {
+                end_run();
+                return;
+            }
             if (session_ending())
             {
                 exiting_ = true;
@@ -604,20 +612,58 @@ namespace luil::macos {
         }
 
         // 스레드를 모두 정리하고 run loop를 끝낸다. 창은 그 뒤에 닫는다.
+        // host와 창은 한 번만 거둔다. run을 끝내는 일은 거듭 불러도 된다 (`end_run`).
         void quit()
         {
-            if (quitting_)
+            if (quitting_ == false)
+            {
+                quitting_ = true;
+                stop();
+                for (std::unique_ptr<native_surface>& surface : secondary_)
+                    [surface->window orderOut:nil];
+                [main_.window orderOut:nil];
+            }
+            end_run();
+        }
+
+        // `[NSApp run]`을 끝낸다.
+        //  - modal 세션(대화상자·패널의 `runModal`)이 도는 동안의 `stop:`은 그 세션만 끝낸다. 그대로 두면 창이 모두 사라진 프로세스가
+        //    남는다. 세션을 먼저 끊고, 세션이 끝난 뒤의 바깥 run loop(기본 모드)에서 다시 부른다.
+        void end_run()
+        {
+            if ([NSApp modalWindow] != nil)
+            {
+                const std::shared_ptr<wake_state> state { wake_ };
+                CFRunLoopPerformBlock(CFRunLoopGetMain(), kCFRunLoopDefaultMode, ^{
+                  if (state->target != nullptr)
+                      state->target->end_run();
+                });
+                schedule_modal_abort(16);
                 return;
-            quitting_ = true;
-            stop();
-            for (std::unique_ptr<native_surface>& surface : secondary_)
-                [surface->window orderOut:nil];
-            [main_.window orderOut:nil];
+            }
             [NSApp stop:nil];
             // `stop:`은 이벤트 하나를 처리한 뒤에야 run을 끝낸다. 빈 이벤트를 넣어 곧바로 끝나게 한다.
             NSEvent* const event { [NSEvent otherEventWithType:NSEventTypeApplicationDefined location:NSZeroPoint modifierFlags:0 timestamp:0
                                                   windowNumber:0 context:nil subtype:0 data1:0 data2:0] };
             [NSApp postEvent:event atStart:YES];
+        }
+
+        // 다음 차례에 modal 세션을 끊는다. `abortModal`은 예외로 세션을 빠져나갈 수 있어, 다른 일이 쌓인 stack이 아닌 빈 블록에서
+        // 마지막에 부른다.
+        //  - 겹친 세션은 안쪽부터 하나씩 끝난다. 끊기지 않는 세션에 매달려 돌지 않게 횟수를 둔다. 남으면 종료를 다시 청할 때 잇는다.
+        void schedule_modal_abort(const int attempts)
+        {
+            if (attempts <= 0)
+                return;
+            const std::shared_ptr<wake_state> state { wake_ };
+            CFRunLoopRef const loop { CFRunLoopGetMain() };
+            CFRunLoopPerformBlock(loop, kCFRunLoopCommonModes, ^{
+              if (state->target == nullptr || [NSApp modalWindow] == nil)
+                  return;
+              state->target->schedule_modal_abort(attempts - 1);
+              [NSApp abortModal];
+            });
+            CFRunLoopWakeUp(loop);
         }
 
         // --- 창 알림 ---
@@ -2640,6 +2686,9 @@ namespace luil::macos {
         //  - smoke 구동은 창의 가림을 보지 않는다 (`window_visible`).
         void report_lifecycle()
         {
+            // 그리다가 끝낸 `pump`다. 거두며 내린 창은 앱에 알리지 않는다.
+            if (stopped_)
+                return;
             const auto presence = [](const native_surface& surface) -> window_presence {
                 return { surface.window.visible == YES, surface.window.miniaturized == YES, surface.occluded };
             };
