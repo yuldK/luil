@@ -15,7 +15,7 @@
 | 단일 인스턴스 | 이름 있는 뮤텍스 `Local\luil-instance:<이름>`. 둘째는 `send_to_primary`로 첫째의 주 창(창 속성 표식)에 인자와 작업 폴더를 `WM_COPYDATA`로 보낸다 | 지원 안 함. OS가 앱 하나에 프로세스 하나를 둔다. `primary()`는 참이고 `send_to_primary`는 `unsupported`다 |
 | 파일 잠금 | `LockFileEx`(배타, 기다리지 않음) | `flock(LOCK_EX \| LOCK_NB)` |
 | 파일 관리자에서 보이기 | `SHOpenFolderAndSelectItems`(그 파일을 고른 채로) | 지원 안 함 |
-| 외부 프로그램 실행 | `CreateProcessW`(인자를 Windows 규칙으로 따옴표 처리) | 지원 안 함 |
+| 외부 프로그램 실행 | `CreateProcessW`(인자를 Windows 규칙으로, 배치 파일이면 `cmd` 규칙으로 따옴표 처리) | 지원 안 함 |
 | 주소 열기 | `ShellExecuteExW`(open, 대화 상자 없이 끝날 때까지) | JNI로 `ACTION_VIEW` Intent를 Application context에서 `startActivity` |
 | 배경 우선순위 | 지금 thread의 `THREAD_MODE_BACKGROUND_BEGIN`·`END`(CPU·I/O·메모리 우선순위를 함께 내린다) | 지금 thread의 `setpriority` nice 10 / 0 |
 | 막힌 동기 I/O 취소 | `CancelSynchronousIo`(지은 thread의 핸들을 붙든다) | 지원 안 함 |
@@ -55,6 +55,23 @@ const auto result = luil::replace_file_atomically(path, bytes, { .revision = ver
   - `working_directory`;
   - `show_window`(거짓이면 콘솔 창을 띄우지 않는다);
   - `wait`(참이면 끝날 때까지 기다려 `exit_code`를 싣는다).
+
+### Windows에서 무엇을 띄우는가
+
+폴더 구분자도 드라이브 표시도 없는 이름은 실행 파일의 폴더, 시스템 폴더, Windows 폴더, `PATH`의 절대 경로에서 차례로 찾아 그 경로로 띄운다. 확장자가 없으면 `.exe`만 붙인다. `CreateProcessW`의 기본 순서는 부른 프로세스의 **지금 폴더**를 시스템 폴더보다 먼저 본다. 파일 연결이나 파일 대화 상자로 지금 폴더가 문서 폴더가 된 앱이 `git`을 띄우면 문서 옆에 놓인 `git.exe`가 대신 돈다. 그래서 지금 폴더와 `PATH`의 상대 칸(`.`, 빈 칸)은 보지 않는다. 지금 폴더의 파일은 `.\tool.exe`처럼 폴더를 적는다. 폴더를 적은 경로는 적은 대로 띄운다(상대 경로는 부른 프로세스의 지금 폴더 기준이다).
+
+### 배치 파일의 인용
+
+`.bat`·`.cmd`는 OS가 `cmd.exe`로 돌린다. `cmd`는 `CommandLineToArgvW`의 규칙을 모른다. 빈칸 없는 `a&calc`는 두 명령이 되고, `\"`는 따옴표를 닫는 것으로 읽혀 그 뒤의 메타문자가 따옴표 밖으로 나온다. 배치 파일을 거절하면 빌드 도구·설치 스크립트처럼 배치로 배포되는 도구를 띄울 길이 없어지므로, `cmd`의 규칙으로 명령 줄을 따로 짓는다.
+
+- 대상이 배치 파일인지는 `GetFullPathNameW`로 다듬은 경로의 확장자로 본다. OS가 끝의 점·빈칸을 떼고 열기 때문이다.
+- `cmd.exe`는 시스템 폴더의 것을 절대 경로로 띄운다. 스크립트도 절대 경로로 넘긴다.
+- 명령 줄은 `cmd.exe /e:ON /v:OFF /d /s /c ""스크립트" 인자…"`다. `/d`는 레지스트리의 AutoRun을, `/v:OFF`는 `!` 확장을 끈다.
+- 영문자·숫자와 `#$*+-./:?@\_`만으로 된 인자 말고는 따옴표로 감싸고, 안의 따옴표는 `""`로 겹친다.
+- `%`는 따옴표 안에서도 펼쳐진다. `%` 자리에 `%%cd:~,%`를 쓴다. `%cd:~,%`는 길이 0인 조각이라 사라지고 `%` 하나만 남는다(`/e:ON`이 필요하다).
+- 줄 바꿈이 든 인자는 `cmd`가 거기서 명령을 끊으므로 `failed`다. `cmd`의 명령 줄 상한 8191자를 넘어도 `failed`다.
+
+막는 것은 `cmd`가 명령 줄을 읽는 한 번이다. 스크립트가 받은 값을 다시 해석하는 것은 스크립트의 몫이다. `%~1`로 따옴표를 벗겨 그대로 쓰거나, `call`로 한 번 더 펼치거나, 지연 확장을 켜면 값이 다시 읽힌다.
 
 ## 주소 열기
 
@@ -123,6 +140,7 @@ JNI로 `new Intent(Intent.ACTION_VIEW, Uri.parse(url))`을 짓고 `FLAG_ACTIVITY
   - 단일 인스턴스 둘과 놓은 뒤의 첫째, 파일 잠금 둘;
   - 단일 인스턴스의 `name()`과 `send_to_primary`: 별도 thread의 시험 창이 받은 목록·작업 폴더·표지, 앱의 FALSE 답, 응답 없음의 시한, 입력 위반, 표식 없는 창, 241 코드 단위 경계(운반 형식은 `tests/instance_message_tests.cpp`, 첫째 쪽 받기는 `tests/win32_window_tests.cpp`);
   - 명령 줄 따옴표 규칙, `cmd /c exit 3`의 종료 코드(창 없이);
+  - 배치 파일의 판정과 `cmd` 명령 줄(명령 줄을 짓는 함수만 본다. 배치 파일을 띄우지 않는다), `PATH` 칸 거르기와 이름 찾기, 지금 폴더에 놓은 파일을 맨 이름으로 띄우지 않는 것;
   - 없는 경로의 보이기(탐색기를 열지 않는 갈래만);
   - `url_scheme_allowed` 표(허용·대소문자·`javascript:`·`file:`·경로·scheme 없음·앞뒤 공백·제어 문자·사용자 지정 목록·빈 목록), 막힌 주소의 `open_url`이 열지 않고 `failed`인 것(허용된 주소를 실제로 여는 갈래는 브라우저가 떠서 보지 않는다);
   - 배경 우선순위 왕복, 파이프 읽기에 막힌 thread의 취소와 막힌 것이 없을 때의 `not_found`.

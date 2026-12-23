@@ -289,6 +289,109 @@ TEST_CASE("Command line arguments survive spaces, quotes and trailing backslashe
     LocalFree(parsed);
 }
 
+TEST_CASE("A batch file is told apart by its extension", "[platform][launch]")
+{
+    REQUIRE(luil::win32::batch_file_path(L"C:\\tools\\run.bat"));
+    REQUIRE(luil::win32::batch_file_path(L"C:\\tools\\run.CMD"));
+    REQUIRE(luil::win32::batch_file_path(L"C:\\tools\\run.exe") == false);
+    REQUIRE(luil::win32::batch_file_path(L"C:\\tools\\run.bat.exe") == false);
+    REQUIRE(luil::win32::batch_file_path(L"C:\\tools\\bat") == false);
+}
+
+// 명령 줄을 짓는 함수만 본다. 배치 파일을 띄우지 않는다.
+TEST_CASE("Batch file arguments are quoted for cmd so that they stay literal", "[platform][launch]")
+{
+    const auto line_of = [](const std::wstring_view argument) {
+        const std::vector<std::wstring> arguments { std::wstring { argument } };
+        const std::optional<std::wstring> line { luil::win32::make_batch_command_line(L"C:\\t\\run.bat", arguments) };
+        REQUIRE(line.has_value());
+        const std::wstring_view head { L"cmd.exe /e:ON /v:OFF /d /s /c \"\"C:\\t\\run.bat\" " };
+        REQUIRE(line->starts_with(head));
+        REQUIRE(line->ends_with(L"\""));
+        return line->substr(head.size(), line->size() - head.size() - 1);
+    };
+    REQUIRE(line_of(L"plain-1.txt") == L"plain-1.txt");
+    REQUIRE(line_of(L"C:\\a\\b") == L"C:\\a\\b");
+    REQUIRE(line_of(L"") == L"\"\"");
+    REQUIRE(line_of(L"two words") == L"\"two words\"");
+    REQUIRE(line_of(L"a&calc") == L"\"a&calc\"");
+    REQUIRE(line_of(L"a|b") == L"\"a|b\"");
+    REQUIRE(line_of(L"a^b") == L"\"a^b\"");
+    REQUIRE(line_of(L"<in>") == L"\"<in>\"");
+    REQUIRE(line_of(L"(x)") == L"\"(x)\"");
+    REQUIRE(line_of(L"wait!") == L"\"wait!\"");
+    REQUIRE(line_of(L"a,b;c=d") == L"\"a,b;c=d\"");
+    // `%`는 따옴표 안에서도 펼쳐지므로 길이 0인 조각을 끼운다.
+    REQUIRE(line_of(L"%PATH%") == L"\"%%cd:~,%PATH%%cd:~,%\"");
+    // 따옴표는 `\"`가 아니라 겹쳐 쓴다 — 따옴표의 수가 짝수로 남아 `&`가 따옴표 밖으로 나오지 않는다.
+    REQUIRE(line_of(L"\"&calc") == L"\"\"\"&calc\"");
+    REQUIRE(line_of(L"a\\\"b") == L"\"a\\\\\"\"b\"");
+    REQUIRE(line_of(L"C:\\dir\\") == L"\"C:\\dir\\\\\"");
+
+    // 스크립트 경로의 `%`도 펼쳐지지 않는다.
+    const std::optional<std::wstring> script { luil::win32::make_batch_command_line(L"C:\\100%\\run.cmd", {}) };
+    REQUIRE(script.has_value());
+    REQUIRE(*script == L"cmd.exe /e:ON /v:OFF /d /s /c \"\"C:\\100%%cd:~,%\\run.cmd\"\"");
+}
+
+TEST_CASE("A batch command line that cmd would cut short is refused", "[platform][launch]")
+{
+    for (const std::wstring& argument : { std::wstring { L"a\nb" }, std::wstring { L"a\rb" }, std::wstring { L"a\0b", 3 } })
+    {
+        const std::vector<std::wstring> arguments { argument };
+        REQUIRE(luil::win32::make_batch_command_line(L"C:\\t\\run.bat", arguments).has_value() == false);
+    }
+    REQUIRE(luil::win32::make_batch_command_line(L"", {}).has_value() == false);
+    REQUIRE(luil::win32::make_batch_command_line(L"C:\\t\\\"run.bat", {}).has_value() == false);
+}
+
+TEST_CASE("Only absolute PATH entries are searched for a program name", "[platform][launch]")
+{
+    const std::vector<std::wstring> entries { luil::win32::absolute_path_entries(L".;;tools;..\\up;C:\\a;\\rooted;C:relative;\"C:\\b;c\";\\\\server\\share;d:/e") };
+    REQUIRE(entries == std::vector<std::wstring> { L"C:\\a", L"C:\\b;c", L"\\\\server\\share", L"d:/e" });
+}
+
+TEST_CASE("A program name is looked up in the given folders in order", "[platform][launch]")
+{
+    const scratch_folder folder {};
+    std::filesystem::create_directories(folder.path() / L"first" / L"tool.exe");
+    std::filesystem::create_directories(folder.path() / L"second");
+    std::ofstream { folder.path() / L"second" / L"tool.exe" } << "x";
+    std::ofstream { folder.path() / L"second" / L"run.cmd" } << "x";
+    const std::vector<std::wstring> directories { (folder.path() / L"first").wstring(), (folder.path() / L"second").wstring() };
+    // 같은 이름의 폴더는 프로그램이 아니다.
+    REQUIRE(luil::win32::find_program(L"tool", directories) == (folder.path() / L"second" / L"tool.exe").wstring());
+    REQUIRE(luil::win32::find_program(L"run.cmd", directories) == (folder.path() / L"second" / L"run.cmd").wstring());
+    // 확장자가 없으면 `.exe`만 붙인다.
+    REQUIRE(luil::win32::find_program(L"run", directories).has_value() == false);
+}
+
+TEST_CASE("A bare program name is not taken from the current folder", "[platform][launch]")
+{
+    const scratch_folder folder {};
+    // 실행할 수 없는 내용이라, 지금 폴더에서 집더라도 아무것도 뜨지 않고 `failed`로 드러난다.
+    std::ofstream { folder.path() / L"luil-planted-program.exe" } << "not a program";
+    struct current_folder
+    {
+        std::filesystem::path previous { std::filesystem::current_path() };
+        ~current_folder()
+        {
+            std::error_code ignored {};
+            std::filesystem::current_path(previous, ignored);
+        }
+    };
+    const current_folder restore {};
+    std::filesystem::current_path(folder.path());
+    REQUIRE(luil::launch_program(u8"luil-planted-program.exe", {}, { .show_window = false }).status == luil::platform_status::not_found);
+    REQUIRE(luil::launch_program(u8"luil-planted-program", {}, { .show_window = false }).status == luil::platform_status::not_found);
+}
+
+TEST_CASE("A missing batch file is not found instead of starting cmd", "[platform][launch]")
+{
+    const scratch_folder folder {};
+    REQUIRE(luil::launch_program(folder.file(L"absent.bat"), {}, { .show_window = false }).status == luil::platform_status::not_found);
+}
+
 TEST_CASE("A launched program reports its exit code without a window", "[platform]")
 {
     const std::vector<std::u8string> arguments { u8"/c", u8"exit 3" };
