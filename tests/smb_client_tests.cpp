@@ -1310,6 +1310,28 @@ TEST_CASE("A path that cannot be sent is not reported as a refusal of the server
     CHECK(server.alive());
 }
 
+TEST_CASE("A failure is not reported with the reason of the request before it", "[net][smb][android][server]")
+{
+    // libsmb2는 따라갈 수 없는 링크의 실패에 NT 상태를 새로 적지 않는다. 같은 연결에서 앞 요청이 권한 거절로 끝났어도 뒤 요청의
+    // 갈래가 그것이 되지 않아야 한다.
+    test_server server {};
+    collector sink {};
+    const auto client { make_client(sink) };
+    smb_request request { in_folder(server.server(), u8"locked") };
+    request.operation = luil::net::smb_operation::read;
+    request.length = 16;
+    const smb_response denied { exchange(*client, sink, request, 0) };
+    INFO(describe(denied));
+    REQUIRE(denied.error.kind == smb_error_kind::access_denied);
+
+    request.path = u8"link";
+    const smb_response unfollowed { exchange(*client, sink, request, 1) };
+    INFO(describe(unfollowed));
+    CHECK(unfollowed.connection == smb_connection_use::reused);
+    CHECK(unfollowed.error.kind == smb_error_kind::failed);
+    CHECK(server.alive());
+}
+
 TEST_CASE("A server that answers with an SMB 2 dialect is refused when encryption is required", "[net][smb][android][server]")
 {
     // 제안은 3.x뿐인데 서버가 2.1을 골랐다. 계정의 로그온도 보내지 않고 그만둔다.

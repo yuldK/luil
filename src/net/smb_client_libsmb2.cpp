@@ -620,6 +620,9 @@ namespace luil::net {
         {
             const smb_request& request { work.request };
             const std::string path { smb_share_path(request.path) };
+            // 다시 쓴 문맥에는 앞 요청의 오류가 남아 있다. libsmb2가 글만 적고 NT 상태를 새로 적지 않는 실패가 있어, 지우지 않으면 앞
+            // 요청의 까닭으로 갈래를 정한다. 빈 글을 적으면 NT 상태도 지워진다.
+            smb2_set_error(context, "");
             // 서버가 요청에 답한 실패(없음·거부)면 연결은 그대로 쓸 수 있다.
             const auto answered = [&response](const pump_outcome outcome) {
                 return attempt { outcome, outcome == pump_outcome::refused && (response.error.kind == smb_error_kind::not_found || response.error.kind == smb_error_kind::access_denied) };

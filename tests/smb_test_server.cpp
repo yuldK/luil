@@ -36,6 +36,8 @@
 //  - 공유 이름이 `sealed`면 공유가 암호화를 요구한다고 알린다. 공유의 내용은 같다.
 //  - `drop-once` 폴더를 처음 열면 답하지 않고 연결을 끊는다 (끊긴 연결의 재시도 자리). 그다음부터는 빈 폴더다.
 //  - `slow` 폴더는 열기에 2초가 걸린다 (취소·정지 자리). 그동안 서버 전체가 멈춘다.
+//  - `locked`를 열면 STATUS_ACCESS_DENIED로, `link`를 열면 링크에서 멈췄다(STATUS_STOPPED_ON_SYMLINK)고 답한다. 링크가 가리키는 곳은
+//    싣지 않는다. 둘 다 목록에는 없다.
 //  - 첫 인자는 들을 포트다. 시험이 SIGKILL로 거둔다.
 namespace {
     struct node
@@ -314,6 +316,18 @@ namespace {
         return 0;
     }
 
+    // 열기를 이 NT 상태로 거절한다. 처리기가 음수로 돌려주면 libsmb2는 늘 STATUS_NOT_IMPLEMENTED로 답하므로 오류를 스스로 답한다.
+    [[nodiscard]] int refuse_create(smb2_context* const context, const std::uint32_t status)
+    {
+        smb2_error_reply error {};
+        smb2_pdu* const answer { smb2_cmd_error_reply_async(context, &error, SMB2_CREATE, static_cast<int>(status), nullptr, nullptr) };
+        if (answer == nullptr)
+            return -1;
+        smb2_set_pdu_message_id(context, answer, smb2_get_last_request_message_id(context));
+        smb2_queue_pdu(context, answer);
+        return 1;
+    }
+
     int on_create(smb2_server*, smb2_context* const context, smb2_create_request* const request, smb2_create_reply* const reply)
     {
         if (request == nullptr || reply == nullptr)
@@ -328,17 +342,10 @@ namespace {
         }
         if (path == "slow")
             std::this_thread::sleep_for(std::chrono::seconds { 2 });
-        if (path == share_pipe_name && pipe_mode == share_pipe::locked)
-        {
-            // 오류를 스스로 답한다. 처리기가 음수로 돌려주면 libsmb2는 늘 STATUS_NOT_IMPLEMENTED로 답한다.
-            smb2_error_reply error {};
-            smb2_pdu* const answer { smb2_cmd_error_reply_async(context, &error, SMB2_CREATE, static_cast<int>(SMB2_STATUS_ACCESS_DENIED), nullptr, nullptr) };
-            if (answer == nullptr)
-                return -1;
-            smb2_set_pdu_message_id(context, answer, smb2_get_last_request_message_id(context));
-            smb2_queue_pdu(context, answer);
-            return 1;
-        }
+        if (path == "locked" || (path == share_pipe_name && pipe_mode == share_pipe::locked))
+            return refuse_create(context, SMB2_STATUS_ACCESS_DENIED);
+        if (path == "link")
+            return refuse_create(context, SMB2_STATUS_STOPPED_ON_SYMLINK);
         if (path == share_pipe_name && pipe_mode != share_pipe::none)
         {
             const std::uint64_t id { next_handle++ };
