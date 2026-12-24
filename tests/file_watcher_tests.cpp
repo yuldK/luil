@@ -24,8 +24,10 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <future>
 #include <memory>
 #include <mutex>
+#include <new>
 #include <span>
 #include <string>
 #include <thread>
@@ -832,6 +834,42 @@ TEST_CASE("Stop leaves behind an open that cannot be cancelled", "[file_watch][p
     watcher.reset();
     blocked.release();
     REQUIRE(blocked.wait_left() == 0);
+}
+
+TEST_CASE("A watcher thread that fails answers the waiting add and ends the live watches as lost", "[file_watch][platform]")
+{
+    const scratch_folder first {};
+    const scratch_folder second {};
+    const auto sink { std::make_shared<recorder>() };
+    const std::shared_ptr<luil::file_watcher> watcher { make_watcher(test_config(*sink)) };
+    const luil::file_watch_ticket ticket { add(*watcher, first.text(), luil::file_watch_scope::folder) };
+
+    luil::win32::set_file_watch_adopt_hook_for_tests([] { throw std::bad_alloc {}; });
+    // 답이 오지 않는 회귀에서 test가 멈추지 않게 다른 thread에서 부른다. 멈춘 thread가 남아도 감시자와 묶음 받이는 살아 있다.
+    auto refusal = [watcher, sink, path = second.text()] {
+        std::u8string error {};
+        const luil::file_watch_ticket accepted { watcher->add(path, luil::file_watch_scope::folder, error) };
+        return accepted ? std::u8string {} : error;
+    };
+    std::packaged_task<std::u8string()> adding { std::move(refusal) };
+    std::future<std::u8string> answer { adding.get_future() };
+    std::thread { std::move(adding) }.detach();
+    const bool answered { answer.wait_for(10s) == std::future_status::ready };
+    luil::win32::set_file_watch_adopt_hook_for_tests({});
+    REQUIRE(answered);
+    REQUIRE(answer.get().empty() == false);
+
+    REQUIRE(sink->wait_end(luil::file_watch_end::lost));
+    const std::vector<file_change_batch> batches { sink->batches() };
+    REQUIRE(batches.size() == 1);
+    REQUIRE(batches.front().ticket == ticket);
+    REQUIRE(batches.front().error.empty() == false);
+
+    // 끝난 감시자는 더 걸지 않는다.
+    std::u8string error {};
+    REQUIRE_FALSE(watcher->add(second.text(), luil::file_watch_scope::folder, error));
+    REQUIRE(error.empty() == false);
+    watcher->stop();
 }
 
 TEST_CASE("Adding from deliver opens the folder and stop still ends it", "[file_watch][platform]")
