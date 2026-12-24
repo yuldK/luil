@@ -492,9 +492,6 @@ namespace luil {
         [[nodiscard]] bool operator==(const device_request&) const noexcept = default;
     };
 
-    // logic thread가 게시하고 UI thread가 읽는 한 frame의 상태다.
-    // 프레임워크가 아는 값만 담으며, tree 밖의 앱 데이터는 여기에 싣지 않는다.
-    //  - 필요하면 앱이 driver 구현에서 따로 공유한다.
     // 앱이 쓰기 전에 사용자에게 물어야 하는 권한이다 (device-request-design.md).
     enum class app_permission
     {
@@ -551,6 +548,11 @@ namespace luil {
         superseded,
     };
 
+    // logic thread가 게시하고 UI thread가 읽는 한 frame의 상태다.
+    // 프레임워크가 아는 값만 담으며, tree 밖의 앱 데이터는 여기에 싣지 않는다.
+    //  - 필요하면 앱이 driver 구현에서 따로 공유한다.
+    //  - 시간에 따라 변하는 내용(경과 시간 표시 등)의 다시 그리기는 frame이 아니라 그 element가
+    //    `ui_element::next_update`로 예고한다.
     struct ui_frame
     {
         std::shared_ptr<const ui_tree> tree {};
@@ -638,8 +640,6 @@ namespace luil {
         //  - 건 결과는 `hotkey_report`가 항목마다 알린다 (Win32·macOS). 하지 못하는 플랫폼(Android·iOS)은 받고 무시한다
         //    (`ui_platform::capabilities::global_hotkeys`).
         std::vector<global_hotkey> hotkeys {};
-        // 시간에 따라 변하는 내용(경과 시간 표시 등)의 다시 그리기는 frame이 아니라
-        // 그 element가 `ui_element::next_update`로 예고한다.
         // Windows Direct3D 주 창에서 대기 중인 옛 그림보다 새 그림을 우선한다.
         // 연속 영상처럼 뒤 프레임이 앞 프레임을 대체할 수 있을 때만 켠다.
         // 연속 프레임에서만 켠다. GPU나 표시 큐가 바쁘면 그 장을 건너뛸 수 있다. 마지막 정지 장에서는 끈다.
