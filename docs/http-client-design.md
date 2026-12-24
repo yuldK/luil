@@ -143,7 +143,7 @@ JSON은 byte와 nesting depth 제한을 별도로 적용한다. Text는 UTF-8과
 
 기본 transcoder는 깨진 바이트도 UTF-8과 같이 다룬다. 표에 없거나 잘린 바이트를 대체 문자로 바꾼 글을 주고 `parse_error`에 그 사실을 남긴다. 바이트 하나 때문에 큰 글 전체를 잃으면 화면에서 빈 응답과 구별되지 않고, 플랫폼마다 결과가 갈리면 앱이 같은 서버를 다르게 다뤄야 한다. 원본 byte는 언제나 남으므로 엄격한 판정이 필요한 앱은 `parse_error`를 보거나 자기 transcoder를 넣는다. 홀수 길이와 짝 없는 surrogate의 UTF-16은 옮기지 않는다 — 잘린 것이 온전한 답으로 보인다. 대체 문자 자체는 플랫폼의 표를 따른다 (Windows는 code page의 기본 글자, Android는 U+FFFD).
 
-EUC-KR은 CP949, Shift-JIS는 CP932, ISO-8859-1과 그 별칭은 Windows-1252로 읽는다. Android와 macOS·iOS는 이 별칭을 [`http_engine_rules.h`](../src/net/http_engine_rules.h)의 표 하나로 보고, test가 그 표를 Windows의 표와 견준다.
+EUC-KR은 CP949, Shift-JIS는 CP932, ISO-8859-1과 그 별칭은 Windows-1252로 읽는다. Android와 macOS·iOS는 이 별칭을 [`http_engine_rules.h`](../src/net/http_engine_rules.h)의 표 하나로 보고, UTF-16도 [`http_utf16_text.h`](../src/net/http_utf16_text.h)의 변환 하나로 옮긴다. Test가 그 표와 변환을 Windows의 것과 견준다. Windows는 실패에 Win32 code를 적으므로 변환을 따로 둔다.
 
 Image parsing은 [이미지 디코딩](image-decode-design.md)과 같은 제한과 보장을 사용한다. `parse.image.animated = false`는 thumbnail용 still frame 하나만 decode한다.
 
