@@ -14,7 +14,8 @@ if(PLATFORM)
     list(APPEND generator_options -A "${PLATFORM}")
 endif()
 run_checked("${CMAKE_COMMAND}" -S "${SOURCE_DIR}/package_consumer" -B "${work}/consumer"
-    ${generator_options} "-DCMAKE_PREFIX_PATH=${work}/relocated package" "-DCMAKE_CONFIGURATION_TYPES=${CONFIG}" "-DCMAKE_BUILD_TYPE=${CONFIG}")
+    ${generator_options} "-DCMAKE_PREFIX_PATH=${work}/relocated package" "-DCMAKE_CONFIGURATION_TYPES=${CONFIG}" "-DCMAKE_BUILD_TYPE=${CONFIG}"
+    "-DLUIL_CONSUMER_VERSION=${VERSION}")
 run_checked("${CMAKE_COMMAND}" --build "${work}/consumer" --config "${CONFIG}")
 if(EXISTS "${work}/consumer/${CONFIG}/package_consumer.exe")
     run_checked("${work}/consumer/${CONFIG}/package_consumer.exe")

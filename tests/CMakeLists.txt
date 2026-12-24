@@ -1087,6 +1087,7 @@ if(LUIL_INSTALL)
         COMMAND "${CMAKE_COMMAND}" "-DBINARY_DIR=${PROJECT_BINARY_DIR}"
             "-DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}" "-DCONFIG=$<CONFIG>"
             "-DGENERATOR=${CMAKE_GENERATOR}" "-DPLATFORM=${CMAKE_GENERATOR_PLATFORM}"
+            "-DVERSION=${PROJECT_VERSION}"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/install_consumer.cmake")
     set_tests_properties(luil_installed_consumer PROPERTIES TIMEOUT 120 LABELS "package")
 endif()

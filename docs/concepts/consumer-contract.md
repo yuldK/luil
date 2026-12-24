@@ -50,6 +50,10 @@ target_link_libraries(my_app PRIVATE luil::luil)
 
 Skia 패키지의 기능별 아카이브를 쓰는 기능은 넷이고 모두 기본은 끈다: `LUIL_ENABLE_SVG`, `LUIL_ENABLE_TEXT_SHAPING`, `LUIL_ENABLE_AVIF`, `LUIL_ENABLE_LOTTIE` ([Skia 빌드 준비](../skia-build.md#기능별-아카이브)). 끈 기능은 아카이브를 링크하지 않고 고지에도 싣지 않으며, 공개 API는 그대로 남아 `unsupported_format`으로 답한다. 켠 기능은 기능별 아카이브가 든 패키지(win-x64 r3, android-arm64 r2 이후)를 요구한다. 설치본의 `luil-config.cmake`는 네 값을 같은 이름으로, 켠 Skia 기능의 목록을 `LUIL_SKIA_FEATURES`로 알린다. 텍스트 모양 잡기는 실행 시점에 플랫폼 ICU(Windows 10 1903, Android 12)를 열고, 없으면 모양 잡기 없이 그린다 ([SVG와 Lottie](../vector-image-design.md)).
 
+### 판 호환
+
+1.0 전의 minor 판은 API를 깨뜨릴 수 있다. 그래서 설치 패키지는 **같은 minor만** 호환이라고 답한다. `find_package(luil 0.1)`은 설치된 0.1의 뒤 patch를 받아들이고 0.2는 configure에서 거절한다. 소비자는 minor를 올릴 때 요청하는 판번을 함께 올린다. 1.0부터는 같은 major를 호환으로 본다 ([`install.cmake`](../../cmake/install.cmake)). `add_subdirectory`로 들인 소비자는 판번 검사를 거치지 않으므로 핀을 올릴 때 직접 확인한다.
+
 ## 제3자 고지
 
 luil을 링크한 앱에는 다른 사람이 만든 코드와 자산이 함께 들어간다. 그 라이선스 원문을 앱과 함께 배포하는 것은 플랫폼에 상관없이 앱의 몫이다. luil 자체 소스와 문서는 [MIT 라이선스](../../LICENSE)를 따르고, Codicons와 의존성에는 각 원본의 라이선스가 적용된다.
