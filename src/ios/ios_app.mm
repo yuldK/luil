@@ -17,6 +17,7 @@
 #include "host/text_input_host.h"
 #include "host/webview_layout.h"
 #include "ios/accessibility_ios.h"
+#include "ios/app_call_guard.h"
 #include "ios/file_dialog_ios.h"
 #include "ios/ios_clipboard.h"
 #include "ios/ios_input.h"
@@ -147,6 +148,13 @@ namespace luil::ios {
         [[nodiscard]] std::chrono::steady_clock::time_point now() noexcept
         {
             return std::chrono::steady_clock::now();
+        }
+
+        // 앱의 delegate를 부른다. 던지면 `failure`를 진단으로 남기고 빈 값을 준다 (ios/app_call_guard.h).
+        template<typename call_type>
+        auto call_app(const char8_t* const failure, call_type&& call) noexcept
+        {
+            return guard_app_call(call, [failure] { log_error(failure); });
         }
 
         // UI thread를 깨우는 길이다 (macOS와 같다). 다른 thread가 부르면 메인 run loop에 블록을 하나 올린다.
@@ -655,7 +663,7 @@ namespace luil::ios {
             });
             observe_system();
             if (environment_.delegate != nullptr)
-                environment_.delegate->on_started(*host_);
+                call_app(u8"The start delegate threw an exception.", [this] { environment_.delegate->on_started(*host_); });
             return true;
         }
 
@@ -1217,14 +1225,18 @@ namespace luil::ios {
         {
             if (host_ == nullptr || environment_.delegate == nullptr || stopped_)
                 return;
-            if (app_message message { environment_.delegate->make_permission_message(permission, state) }; message.empty() == false)
+            const auto make = [&] { return environment_.delegate->make_permission_message(permission, state); };
+            if (app_message message { call_app(u8"The permission delegate threw an exception.", make) }; message.empty() == false)
                 host_->post_app_message(std::move(message));
         }
 
         void answer_file_dialog(const file_dialog_result& result)
         {
             if (host_ != nullptr && environment_.delegate != nullptr && stopped_ == false)
-                host_->post_file_dialog_message(environment_.delegate->make_file_dialog_message(result));
+            {
+                const auto make = [&] { return environment_.delegate->make_file_dialog_message(result); };
+                host_->post_file_dialog_message(call_app(u8"The file dialog delegate threw an exception.", make));
+            }
             file_dialog_gate_.finish();
         }
 
@@ -1253,7 +1265,8 @@ namespace luil::ios {
                 return;
             reported_clipboard_sequence_ = sequence;
             const clipboard_change change { owned_clipboard_sequence_ == sequence, sequence, false, clipboard_has_image() };
-            if (app_message message { environment_.delegate->make_clipboard_changed_message(change) }; message.empty() == false)
+            const auto make = [&] { return environment_.delegate->make_clipboard_changed_message(change); };
+            if (app_message message { call_app(u8"The clipboard change delegate threw an exception.", make) }; message.empty() == false)
                 host_->post_app_message(std::move(message));
         }
 
@@ -1565,7 +1578,8 @@ namespace luil::ios {
             metrics.outside = outside;
             metrics.text_scale = text_scale;
             metrics.reduce_motion = system_.reduce_motion;
-            if (app_message message { environment_.delegate->make_metrics_message(metrics) }; message.empty() == false)
+            const auto make = [&] { return environment_.delegate->make_metrics_message(metrics); };
+            if (app_message message { call_app(u8"The window metrics delegate threw an exception.", make) }; message.empty() == false)
                 host_->post_app_message(std::move(message));
         }
 
@@ -1634,7 +1648,8 @@ namespace luil::ios {
             if (environment_.delegate == nullptr || host_ == nullptr)
                 return;
             background_work work { lifecycle == app_lifecycle::background ? host_->hold_background_work() : background_work {} };
-            if (app_message message { environment_.delegate->make_lifecycle_message(lifecycle) }; message.empty() == false)
+            const auto make = [&] { return environment_.delegate->make_lifecycle_message(lifecycle); };
+            if (app_message message { call_app(u8"The lifecycle delegate threw an exception.", make) }; message.empty() == false)
                 host_->post_app_message_holding(std::move(message), std::move(work));
         }
 
@@ -1645,7 +1660,8 @@ namespace luil::ios {
             if (background_expired_ || host_ == nullptr || stopped_ || environment_.delegate == nullptr)
                 return;
             background_expired_ = true;
-            if (app_message message { environment_.delegate->make_background_expired_message() }; message.empty() == false)
+            const auto make = [this] { return environment_.delegate->make_background_expired_message(); };
+            if (app_message message { call_app(u8"The background expiration delegate threw an exception.", make) }; message.empty() == false)
                 host_->post_app_message_holding(std::move(message), {});
         }
 
@@ -1889,8 +1905,7 @@ namespace luil::ios {
             for (const ui_command command : host_->take_ui_commands())
                 execute_command(command);
             for (const app_ui_command& command : host_->take_app_ui_commands())
-                if (environment_.delegate != nullptr)
-                    environment_.delegate->execute_app_ui_command(*host_, command);
+                execute_app_command(command);
             for (const clipboard_request& request : host_->take_clipboard_requests())
                 execute_clipboard(request);
             for (capture_command& request : host_->take_capture_requests())
@@ -1979,8 +1994,8 @@ namespace luil::ios {
                 host_->post_app_message(std::move(*message));
             else if (const auto* const command { std::get_if<ui_command>(&action) }; command != nullptr)
                 execute_command(*command);
-            else if (const auto* const command { std::get_if<app_ui_command>(&action) }; command != nullptr && environment_.delegate != nullptr)
-                environment_.delegate->execute_app_ui_command(*host_, *command);
+            else if (const auto* const command { std::get_if<app_ui_command>(&action) }; command != nullptr)
+                execute_app_command(*command);
             else if (const auto* const copy { std::get_if<clipboard_copy_request>(&action) }; copy != nullptr)
                 execute_clipboard(*copy);
             else if (const auto* const paste { std::get_if<clipboard_paste_request>(&action) }; paste != nullptr)
@@ -1997,6 +2012,12 @@ namespace luil::ios {
                 execute_record(*record);
         }
 
+        void execute_app_command(const app_ui_command& command)
+        {
+            if (environment_.delegate != nullptr)
+                call_app(u8"The app UI command delegate threw an exception.", [&] { environment_.delegate->execute_app_ui_command(*host_, command); });
+        }
+
         // 클립보드 요청이다 (ios/ios_clipboard.h). 텍스트 칸의 붙여넣기는 그 칸의 insert 편집으로 보낸다.
         void execute_clipboard(const clipboard_request& request)
         {
@@ -2010,7 +2031,8 @@ namespace luil::ios {
                 file_clipboard_content content {};
                 content.supported = false;
                 content.tag = read->tag;
-                if (app_message message { environment_.delegate->make_file_clipboard_message(content) }; message.empty() == false)
+                const auto make = [&] { return environment_.delegate->make_file_clipboard_message(content); };
+                if (app_message message { call_app(u8"The file clipboard delegate threw an exception.", make) }; message.empty() == false)
                     host_->post_app_message(std::move(message));
                 return;
             }
@@ -2018,7 +2040,8 @@ namespace luil::ios {
             {
                 if (environment_.delegate == nullptr || host_ == nullptr)
                     return;
-                if (app_message message { environment_.delegate->make_clipboard_data_message(read_clipboard_data(read->tag, read->max_units)) }; message.empty() == false)
+                const auto make = [&] { return environment_.delegate->make_clipboard_data_message(read_clipboard_data(read->tag, read->max_units)); };
+                if (app_message message { call_app(u8"The clipboard data delegate threw an exception.", make) }; message.empty() == false)
                     host_->post_app_message(std::move(message));
                 return;
             }
