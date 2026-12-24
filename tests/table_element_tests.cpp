@@ -2636,7 +2636,9 @@ TEST_CASE("Keys from a control inside the table are not the header cursor's", "[
     luil::table_config columns_only { menus };
     columns_only.rows.context_menu = nullptr;
     REQUIRE(message_at<row_menu_intent>(from(std::move(menus), u8"row-a/name", luil::key_code::f10, false, true), 0) != nullptr);
+    // 바깥에 메뉴 임자가 없으면 키는 앱까지 간다.
     REQUIRE(from(columns_only, u8"row-a/name", luil::key_code::f10, false, true).empty());
+    REQUIRE(policy.keys == 1);
 
     // 행 메뉴 없는 표의 칸 안 단추에서는 표를 감싼 요소의 메뉴가 열린다. 머리글에 선 본문에서는 열의 메뉴다.
     auto wrapper { std::make_unique<luil::panel_element>(luil::ui_element_id { kind_editor, u8"wrapper" }, luil::panel_config {}) };
@@ -2691,6 +2693,10 @@ TEST_CASE("The header cursor ring replaces the row cursor ring", "[ui][table][ra
     luil::testing::raster_frame read_only_frame { 400, 600, palette, 2.0f };
     draw(read_only_config({}), read_only_frame);
     CHECK(read_only_frame.count_color(row, palette.focus_ring) > 0);
+    // 행 커서를 비우면 테가 서지 않는다.
+    luil::testing::raster_frame empty_frame { 400, 600, palette, 2.0f };
+    empty_frame.draw(*published(read_only_config({}), 2.0f), focused);
+    CHECK(empty_frame.count_color(row, palette.focus_ring) == 0);
     luil::table_config read_only { read_only_config({}) };
     read_only.rows.cursor = u8"row-b";
     luil::interaction_controller controller {};
