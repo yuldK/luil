@@ -84,7 +84,8 @@ Skia view의 포인터 추적(`NSTrackingArea`)은 `inactive_hover`(기본 참)�
 
 제목 막대가 없는 창의 확대는 host가 든다. `NSWindow.isZoomed`는 그런 창에서 참을 돌려준다 (`styleMask`를 Borderless로 바꾼 창, 높이가 작은 창 포함). 그 판정에 기대면 `maximized = true`에 옛 보통 자리를 실어 보고하게 되므로 기대지 않는다.
 
-- 제목 막대가 있는 창은 시스템 확대(`zoom:`)와 `isZoomed`다.
+- 제목 막대가 있는 창은 시스템 확대(`zoom:`)와 `isZoomed`다. AppKit은 돌아갈 자리를 알려 주지 않으므로, host가 마지막 보통 상태의 자리를 주 창·보조 창마다 쥐고 확대된 동안 그 자리를 `maximized = true`와 함께 보고한다. 확대된 사각형을 보고하면 그 값으로 다시 연 창은 확대를 풀어도 큰 크기에 남는다. 확대 애니메이션의 중간 크기는 쥐지 않는다 (보조 창의 규칙은 [`placement_to_return`](../src/macos/window_rules.h)).
+- 저장 배치의 `maximized`로 연 보조 창은 그 배치의 사각형이 돌아갈 자리다. 보조 창이 전체 화면인 동안은 배치를 보고하지 않는다. `fullscreen`은 주 창의 값이라 화면을 덮은 크기를 달리 적을 칸이 없다.
 - 제목 막대가 없는 창의 확대(`ui_command::window_toggle_maximize`, caption 확대 단추, 두 번 누르기)는 그 화면의 보이는 영역을 채우고 돌아갈 자리를 든다. `maximized`는 앱이 확대한 동안만 참이다. 그동안 x·y·크기는 돌아갈 자리를, 나머지 때는 실제 사각형을 보고한다.
 - 저장 배치의 `maximized`로 창을 여는 길도 주 창·보조 창 모두 같은 확대(`set_zoomed`)를 거친다. `zoom:`을 직접 부르면 테두리 없는 창은 host가 든 상태가 서지 않는다.
 
@@ -149,7 +150,7 @@ worker 예외, 그리기 실패, 화면 남기기 실패는 [실행 중 실패](
 
 ## 검증
 
-- core test [`macos_window_rules_tests.cpp`](../tests/macos_window_rules_tests.cpp): 저장 배치 거르기, caption 판정(창 단추·앱 단추·끌기 띠·caption이 아래에 선 tree·caption 없는 tree), 두 번 누르기 설정, 끌기 걸음과 앱이 고친 자리, popup의 화면 자리(창 밖·화면 끝 밀기·하위 메뉴 뒤집기·긴 판).
+- core test [`macos_window_rules_tests.cpp`](../tests/macos_window_rules_tests.cpp): 저장 배치 거르기, 확대된 창이 돌아갈 자리, caption 판정(창 단추·앱 단추·끌기 띠·caption이 아래에 선 tree·caption 없는 tree), 두 번 누르기 설정, 끌기 걸음과 앱이 고친 자리, popup의 화면 자리(창 밖·화면 끝 밀기·하위 메뉴 뒤집기·긴 판).
 - core test [`macos_menu_rules_tests.cpp`](../tests/macos_menu_rules_tests.cpp): 메뉴가 받는 조합과 앱에 가는 조합(`standard_menu_items`가 거짓인 경우 포함), 최소화·확대를 켜는 조건, 한국어·영어 메뉴 글. 플랫폼 test [`macos_app_menu_tests.mm`](../tests/macos_app_menu_tests.mm): 창 없이 세운 실제 `NSMenu`의 차례·단축키·언어 전환과 ⌘M 실행.
 - core test [`macos_runtime_failures_tests.cpp`](../tests/macos_runtime_failures_tests.cpp): 치명적인 실패의 판정, 하나씩 난 차례대로 내기, 도는 동안 난 실패와 닫기의 미룸, 치명적인 실패 뒤와 끝난 앱의 버림.
 - 창 test(CTest 표지 `window`, `LUIL_ENABLE_APPLE_DEVELOPMENT_HOOKS`를 켠 구성): 예제 `luil_tool_window`를 띄워 [입력 대본](../tests/macos)을 돌린다. [`run_window_script.cmake`](../tests/macos/run_window_script.cmake)가 앱의 `luil tool:`·`luil script:` 줄을 차례대로 본다.
