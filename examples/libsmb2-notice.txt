@@ -24,3 +24,7 @@ without express or implied warranty of any kind.
 
 These notices must be retained in any copies of any part of this
 documentation and/or software.
+
+This library includes the SHA and HMAC sample code of RFC 4634, "US Secure Hash Algorithms (SHA and HMAC-SHA)",
+D. Eastlake 3rd and T. Hansen, July 2006 (lib/sha.h, lib/sha-private.h, lib/sha1.c, lib/sha224-256.c,
+lib/sha384-512.c, lib/usha.c, lib/hmac.c).
