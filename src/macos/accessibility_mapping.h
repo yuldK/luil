@@ -6,6 +6,7 @@
 
 #include <cstddef>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -153,9 +154,38 @@ namespace luil::macos {
     [[nodiscard]] std::size_t ax_line_of(const std::vector<std::size_t>& line_starts, std::size_t offset) noexcept;
 
     // 이 tree에서 보조 기술에 알릴 초점이다. `interaction`은 이 표면으로 거른 발행본이다 (`interaction_for_surface`).
-    //  - 메뉴 막대가 키보드로 선 동안은 그 항목이다 (Win32 표면과 같은 규칙).
-    //  - tree에 없으면 빈 id다.
+    //  - 고르는 규칙은 공용의 `access_announced_focus`다 (UIA와 같다): 열린 메뉴의 키보드 강조, 키보드로 선 메뉴 막대의
+    //    항목, 논리 초점의 차례다. 알릴 것이 없으면 빈 id다.
     [[nodiscard]] ui_element_id ax_focus_of(const ui_tree& tree, const interaction_snapshot& interaction);
+
+    // 다리 하나에 앉은 tree 하나다 (주 tree 또는 popup). 초점을 고를 때 본다.
+    struct ax_focus_layer
+    {
+        std::u8string_view surface {};
+        // 아직 없으면 nullptr다. 그 겹은 건너뛴다.
+        const ui_tree* tree { nullptr };
+    };
+
+    // 고른 초점이다. `layer`는 넘긴 겹의 차례다.
+    struct ax_focus_target
+    {
+        std::size_t layer { 0 };
+        ui_element_id id {};
+
+        [[nodiscard]] bool operator==(const ax_focus_target&) const = default;
+    };
+
+    // 겹들(그리는 순서, 뒤가 위)에서 보조 기술에 알릴 초점 하나다. `interaction`은 거르지 않은 발행본이다.
+    //  - 열린 메뉴의 강조가 선 겹이 먼저다. 메뉴가 키를 받는 동안은 그 위에 뜬 다른 popup의 초점보다 강조가 앞선다.
+    //  - 그 밖에는 위의 겹부터 `ax_focus_of`를 묻는다. 없으면 nullopt다.
+    [[nodiscard]] std::optional<ax_focus_target> ax_focus_among(std::span<const ax_focus_layer> layers, const interaction_snapshot& interaction);
+    // 알릴 초점이 이 다리 밖의 메뉴 강조에 가 있는가. macOS의 popup은 판마다 다리가 따로라 메뉴를 연 창의 다리가 그렇다.
+    [[nodiscard]] bool ax_focus_lent(std::span<const ax_focus_layer> layers, const interaction_snapshot& interaction) noexcept;
+    // 이번에 초점 알림을 낼 것인가다. `announced`는 다리가 마지막으로 알린 요소의 열쇠이고, `key`는 지금 것이다 (없으면 빈 글).
+    //  - 같은 요소의 재게시는 알리지 않는다.
+    //  - `lent`면 알리지 않고 기억을 비운다. 보조 기술이 마지막으로 들은 자리는 그 메뉴의 항목이라, 강조가 걷히면 같은
+    //    자리도 다시 알려야 한다 (Win32의 `take_focus_announcement`와 같은 규칙).
+    [[nodiscard]] bool ax_take_focus(std::u8string& announced, const std::u8string& key, bool lent);
 
     // 계층 행의 깊이다 (AXDisclosureLevel, 뿌리 줄이 0).
     //  - 모델 container(가상 목록)의 행은 목록의 평평한 자식이라 깊이는 모델에만 있다. 모델의 깊이를 답한다 (UIA Level과 같은 원천).
