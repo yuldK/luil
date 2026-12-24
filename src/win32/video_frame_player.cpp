@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cassert>
 #include <cstdio>
 #include <span>
 #include <cmath>
@@ -56,9 +57,18 @@ namespace luil::win32 {
         media_state state { media_state::empty };
         bool com_started {};
         bool mf_started {};
+        // COM을 초기화한 thread다. `com_started`일 때만 뜻이 있다.
+        DWORD thread {};
+
+        // COM 초기화는 thread마다 짝을 맞춘다. 초기화하기 전에는 어느 thread든 된다.
+        [[nodiscard]] bool on_opening_thread() const noexcept
+        {
+            return com_started == false || GetCurrentThreadId() == thread;
+        }
 
         ~engine()
         {
+            assert(on_opening_thread());
             if (media)
                 (void)media->Shutdown();
             media.Reset();
@@ -173,6 +183,7 @@ namespace luil::win32 {
         if (e.check(CoInitializeEx(nullptr, COINIT_MULTITHREADED), key::video_error_com) == false)
             return;
         e.com_started = true;
+        e.thread = GetCurrentThreadId();
         if (e.check(MFStartup(MF_VERSION), key::video_error_mf) == false)
             return;
         e.mf_started = true;
@@ -221,6 +232,7 @@ namespace luil::win32 {
     void video_frame_player::play()
     {
         auto& e { *engine_ };
+        assert(e.on_opening_thread());
         if (e.state != media_state::ready && e.state != media_state::stopped && e.state != media_state::ended)
             return;
         if (e.media->IsEnded() && e.check(e.media->SetCurrentTime(0), key::video_error_rewind) == false)
@@ -234,6 +246,7 @@ namespace luil::win32 {
     void video_frame_player::stop()
     {
         auto& e { *engine_ };
+        assert(e.on_opening_thread());
         if (e.state != media_state::playing && e.state != media_state::ended && e.state != media_state::ready)
             return;
         if (e.check(e.media->Pause(), key::video_error_stop) && e.check(e.media->SetCurrentTime(0), key::video_error_rewind))
@@ -247,6 +260,7 @@ namespace luil::win32 {
     void video_frame_player::update()
     {
         auto& e { *engine_ };
+        assert(e.on_opening_thread());
         if (needs_tick() == false)
             return;
         ComPtr<IMFMediaError> error {};

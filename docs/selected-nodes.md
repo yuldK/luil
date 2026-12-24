@@ -104,7 +104,8 @@ Format 2의 윤곽 점, device/variation 보정, 누락·손상된 표, 맞지 �
 Android 재생 백엔드는 없다. `parent_window == nullptr`면 오디오 전용이다.
 macOS는 같은 헤더와 훅을 AVFoundation으로 세운다. `parent_window`는 `NSWindow*`이고 UI thread는 메인 thread다 ([동영상 재생의 macOS](video-playback-design.md#macos)).
 
-미디어 객체와 HWND는 UI thread에 둔다. `window_delegate`의 다음 훅으로 `run_application_window`에도 연결할 수 있다.
+미디어 객체와 HWND는 UI thread에 둔다. 영상 장을 tree에 싣는 `video_frame_player`는 논리 스레드의 것이며 thread·생성·오류 방식이 다르다 ([두 재생기의 계약](video-playback-design.md#두-재생기의-계약)).
+`window_delegate`의 다음 훅으로 `run_application_window`에도 연결할 수 있다.
 
 - `on_native_window_created(host, window)`: `on_started` 앞에 주 창 HWND를 받는다.
 - `on_native_frame(host, frame)`: 읽기 전용 tree에서 video slot을 찾아 네이티브 표면의 자리를 맞춘다.

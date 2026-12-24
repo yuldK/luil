@@ -20,6 +20,20 @@ namespace luil::win32 {
 
     // 논리 스레드가 만들고 닫는다. UI 트리는 마지막으로 복사된 불변 프레임만 가진다.
     // Windows는 Media Engine, macOS·iOS는 AVPlayer와 AVPlayerItemVideoOutput이다. 모두 소리를 함께 낸다.
+    //
+    // `media_player`와 thread·생성·오류 방식이 다르다. 저쪽은 창에 네이티브 표면을 두므로 창의 UI thread에 묶이고,
+    // 이쪽은 논리 스레드가 tick에서 장을 복사해 tree에 싣는다.
+    //  - thread: Windows는 MTA인 논리 스레드다. `open`이 그 thread의 COM을 MTA로 초기화하므로 앱이 먼저 초기화하지 않아도
+    //    된다. STA로 초기화한 thread(창의 UI thread)에서 열면 `failed`가 된다. 논리 스레드는 창 메시지를 돌리지 않아 STA를
+    //    두지 않는다. macOS·iOS는 아무 thread 하나다. 어느 쪽이든 `open`한 thread에서 조작하고 없앤다.
+    //  - 생성: 생성자는 OS 자원을 만들지 않고 `open`이 만든다. 그래서 `media_player::create` 같은 factory가 없다.
+    //  - 원본: 로컬 파일 경로만 받는다. UTF-8 글은 `std::u8string`으로 `path`를 만든다 (Windows는 `std::string`을 ANSI 코드
+    //    페이지로 읽는다).
+    //  - 오류: 조작은 값을 돌려주지 않는다. 실패는 `state()`의 `failed`와 `error()`로 조회한다. 부른 자리에서 난 실패는
+    //    돌아올 때 이미 `failed`이고, 여는 중·재생 중에 난 실패는 `update`가 알아낸다. 다시 `open`하면 지워진다.
+    //  - 닫기: `close()`가 없고 소멸이 닫기다. Windows의 소멸은 `open`이 한 COM 초기화를 그 thread에서 되돌려야 하므로
+    //    다른 thread에서 없애지 않는다 (Debug 빌드는 assert한다). `logic_driver`의 멤버로 둔 재생기는 driver의 소멸에
+    //    맡기지 말고 닫는 메시지를 처리할 때 `reset`한다.
     class video_frame_player final
     {
     public:
@@ -28,7 +42,8 @@ namespace luil::win32 {
         // 같은 MTA 논리 스레드(macOS는 아무 thread 하나)에서 호출한다. 다시 열면 이전 재생기를 닫는다.
         void open(const std::filesystem::path& path);
         void play();
-        // 처음 장으로 되감는다. 이후 play()로 다시 재생할 수 있다.
+        // 처음 장으로 되감는다. 이후 play()로 다시 재생할 수 있다. 닫기인 `media_player::stop`이 아니라
+        // `media_player::rewind`에 맞는 조작이다.
         void stop();
         // needs_tick() 동안 주기적으로 부른다. 새 이미지가 있을 때만 트리를 게시한다.
         void update();
