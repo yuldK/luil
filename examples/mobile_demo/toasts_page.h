@@ -3,6 +3,7 @@
 // 토스트 페이지다: 심각도별 토스트와 액션 버튼이 있는 계속 남는 토스트, 그리고 닫기 전까지 남는 정보 막대.
 // 토스트 목록과 만료 판정은 여기(앱)가 소유하고, 다른 페이지도
 // toast_request_intent로 토스트를 띄울 수 있다.
+// 토스트는 닫기 단추로 지우고, 손가락으로 누르고 있는 동안에는 만료 시계가 멈춘다 (info-bar-design.md "시계 멈춤").
 // 정보 막대가 열려 있는지는 앱 상태다. 막대는 닫기를 누르면 스스로 사라지지 않고, 이 페이지가 다음 frame에 막대를 짓지 않는다.
 // 안내 풍선은 "새 기능" 단추를 가리킨다 (teaching-tip-design.md). 손가락 칸(44)의 단추를 쓰고 뒤로 가기로도 닫힌다.
 //  - 풍선은 토스트 더미와 함께 `make_overlay`가 낸다. 대상의 보이는 자리는 셸이 넘긴 이번 frame의 root에서 찾는다.
@@ -19,10 +20,23 @@
 
 namespace mobile_demo {
     // --- 이 페이지의 메시지 ---
-    // 계속 남는 토스트의 실행 취소·닫기다.
+    // 계속 남는 토스트의 실행 취소다. 그 토스트를 지운다.
     struct toast_undo_intent
     {
         std::u8string id {};
+    };
+
+    // 토스트의 닫기 단추다.
+    struct toast_close_intent
+    {
+        std::u8string id {};
+    };
+
+    // 사용자가 토스트를 다루기 시작했거나 끝냈다 (`toast_config::attention`).
+    struct toast_attention_intent
+    {
+        std::u8string id {};
+        bool attended { false };
     };
 
     // 정보 막대의 동작 단추나 닫기를 눌렀다. 어느 막대인지는 심각도로 가른다.
@@ -108,9 +122,15 @@ namespace mobile_demo {
             luil::toast_severity severity { luil::toast_severity::info };
             std::chrono::steady_clock::time_point shown_at {};
             std::chrono::milliseconds duration { 0 };
+            // 시계를 멈춘 시각이다. 비면 흐른다. 다시 흘릴 때 멈춘 만큼 `shown_at`을 뒤로 민다.
+            std::optional<std::chrono::steady_clock::time_point> paused_at {};
         };
 
         void push(std::u8string text, luil::toast_severity severity, std::chrono::milliseconds duration);
+        // 목록에서 그 토스트를 지운다. 없으면 아무것도 하지 않는다.
+        void remove(std::u8string_view id);
+        // 다루는 중이면 시계를 멈추고, 끝났으면 다시 흘린다.
+        void attend(std::u8string_view id, bool attended);
         // 안내 풍선 구역(대상 단추, 여는 단추 둘, 상태 설명)을 페이지에 더한다.
         void add_tip_section(page_column& column, float width, float scale);
         void finish_tip(std::u8string reason);

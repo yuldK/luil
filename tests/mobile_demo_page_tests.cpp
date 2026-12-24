@@ -47,6 +47,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -1247,6 +1248,100 @@ TEST_CASE("The mobile info bars are measured again when the width changes", "[ui
         const luil::rect_f last { screen->bounds(mobile_demo::kind_text, u8"info-bar-last-action") };
         REQUIRE(last.y + last.height <= screen->height + 0.5f);
     }
+}
+
+namespace {
+    // 창 400x800의 토스트 덮개다 (배율 1). 토스트가 없으면 nullptr다.
+    [[nodiscard]] std::shared_ptr<const luil::ui_tree> toast_overlay(mobile_demo::toasts_page& page)
+    {
+        auto overlay { page.make_overlay() };
+        if (overlay == nullptr)
+            return nullptr;
+        return std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(overlay), { 0.0f, 0.0f, 400.0f, 800.0f }, 1.0f));
+    }
+
+    // 손가락이 낸 앱 메시지를 페이지에 돌려준다. 돌려준 수를 돌려준다.
+    int deliver_touch(mobile_demo::toasts_page& page, const std::vector<luil::input_action>& actions)
+    {
+        int delivered { 0 };
+        for (const luil::input_action& action : actions)
+            if (const auto* const message { std::get_if<luil::app_message>(&action) }; message != nullptr)
+            {
+                REQUIRE(page.handle(*message));
+                ++delivered;
+            }
+        return delivered;
+    }
+}
+
+TEST_CASE("Holding a finger on a mobile toast stops its clock until the finger lifts", "[ui][toast][mobile-demo]")
+{
+    mobile_demo::toasts_page page {};
+    deliver(page, mobile_demo::toast_request_intent { u8"저장했다.", luil::toast_severity::success, std::chrono::milliseconds { 200 } });
+    const auto due { page.next_expiry() };
+    REQUIRE(due.has_value());
+    const auto tree { toast_overlay(page) };
+    REQUIRE(tree != nullptr);
+    const luil::ui_element* const toast { tree->find({ luil::ui_element_kind::toast, u8"toast-1" }) };
+    REQUIRE(toast != nullptr);
+    const luil::rect_f box { toast->bounds() };
+    const float x { box.x + 60.0f };
+    const float y { box.y + box.height / 2.0f };
+
+    luil::interaction_controller controller {};
+    controller.set_tree(tree);
+    luil::pointer_pressed_event pressed { x, y, luil::pointer_button::left, time_point {} };
+    pressed.device = luil::pointer_device::touch;
+    REQUIRE(deliver_touch(page, controller.process(pressed)) == 1);
+    // 멈춘 토스트는 다음 만료를 예고하지 않고, 보여 줄 시간이 지나도 지우지 않는다.
+    CHECK(page.next_expiry().has_value() == false);
+    std::this_thread::sleep_for(std::chrono::milliseconds { 300 });
+    page.prune();
+    // 다시 지은 토스트는 만료 시각이 지나도 흐려지지 않는다.
+    const auto held { toast_overlay(page) };
+    REQUIRE(held != nullptr);
+    const luil::ui_element* const stopped { held->find({ luil::ui_element_kind::toast, u8"toast-1" }) };
+    REQUIRE(stopped != nullptr);
+    CHECK(static_cast<const luil::toast_element*>(stopped)->opacity_at(*due + std::chrono::seconds { 1 }) == 1.0f);
+
+    luil::pointer_released_event released { x, y, luil::pointer_button::left, time_point {} + std::chrono::milliseconds { 40 } };
+    released.device = luil::pointer_device::touch;
+    REQUIRE(deliver_touch(page, controller.process(released)) == 1);
+    // 떼면 멈춘 만큼 뒤에서 남은 시간을 마저 센다.
+    const auto resumed { page.next_expiry() };
+    REQUIRE(resumed.has_value());
+    CHECK(*resumed >= *due + std::chrono::milliseconds { 300 });
+}
+
+TEST_CASE("The close button of a mobile toast removes it and a late attention report is taken", "[ui][toast][mobile-demo]")
+{
+    mobile_demo::toasts_page page {};
+    deliver(page, mobile_demo::toast_request_intent { u8"저장했다.", luil::toast_severity::success });
+    deliver(page, mobile_demo::toast_request_intent { u8"항목을 지웠다.", luil::toast_severity::info, std::chrono::milliseconds { 0 } });
+    for (const std::u8string_view id : { u8"toast-1", u8"toast-2" })
+    {
+        const auto tree { toast_overlay(page) };
+        REQUIRE(tree != nullptr);
+        const luil::ui_element* const close { tree->find({ luil::ui_element_kind::toast_close, std::u8string { id } }) };
+        REQUIRE(close != nullptr);
+        const luil::rect_f box { close->bounds() };
+        const float x { box.x + box.width / 2.0f };
+        const float y { box.y + box.height / 2.0f };
+        luil::interaction_controller controller {};
+        controller.set_tree(tree);
+        luil::pointer_pressed_event pressed { x, y, luil::pointer_button::left, time_point {} };
+        pressed.device = luil::pointer_device::touch;
+        deliver_touch(page, controller.process(pressed));
+        luil::pointer_released_event released { x, y, luil::pointer_button::left, time_point {} + std::chrono::milliseconds { 40 } };
+        released.device = luil::pointer_device::touch;
+        deliver_touch(page, controller.process(released));
+        const auto rest { toast_overlay(page) };
+        CHECK((rest == nullptr || rest->find({ luil::ui_element_kind::toast, std::u8string { id } }) == nullptr));
+    }
+    CHECK(toast_overlay(page) == nullptr);
+    CHECK(page.next_expiry().has_value() == false);
+    // 사라진 토스트의 "끝"은 늦게 와도 이 페이지의 메시지다.
+    deliver(page, mobile_demo::toast_attention_intent { u8"toast-1", false });
 }
 
 TEST_CASE("The demo code lexer paints six roles with bold keywords and italic comments", "[demo][syntax]")
