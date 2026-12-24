@@ -1038,7 +1038,8 @@ add_test(NAME luil_fetch_scripts
         "-DBINARY_DIR=${PROJECT_BINARY_DIR}" -P "${CMAKE_CURRENT_SOURCE_DIR}/fetch_scripts_tests.cmake")
 set_tests_properties(luil_fetch_scripts PROPERTIES TIMEOUT 300 LABELS "package")
 
-# `add_subdirectory`로 들인 소비자가 부모 scope에서 만든 고지에 끈 기능의 것이 없는지 본다.
+# `add_subdirectory`로 들인 소비자가 시작 가이드대로 부모 scope에서 고지와 .rc를 만드는지,
+# 고지에 끈 기능의 것이 없는지 본다.
 add_test(NAME luil_subdirectory_notices
     COMMAND "${CMAKE_COMMAND}" "-DBINARY_DIR=${PROJECT_BINARY_DIR}"
         "-DSOURCE_DIR=${PROJECT_SOURCE_DIR}" "-DCONFIG=$<CONFIG>"

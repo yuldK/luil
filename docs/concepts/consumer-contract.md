@@ -20,9 +20,6 @@ host API(`app_host`, `logic_driver`, `ui_frame`, `ui_popup`, `ui_window`, `windo
 
 ```cmake
 add_subdirectory(third_party/luil)
-set(LUIL_SOURCE_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/third_party/luil/src")
-set(LUIL_ASSET_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/third_party/luil/assets/codicons")
-set(LUIL_NLOHMANN_JSON_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/third_party/luil/third_party/nlohmann_json")
 set(app_notices "${CMAKE_CURRENT_BINARY_DIR}/third_party_notices.txt")
 set(app_resources "${CMAKE_CURRENT_BINARY_DIR}/luil_resources.rc")
 luil_generate_third_party_notices("${app_notices}")
@@ -31,7 +28,7 @@ target_sources(my_app PRIVATE "${app_resources}")
 target_link_libraries(my_app PRIVATE luil::luil)
 ```
 
-이 코드는 `my_app` 실행 파일이 이미 정의된 위치에서 사용한다. 소스 트리용 리소스 생성 함수가 읽는 세 디렉터리는 부모 호출 scope에도 명시한다. `LUIL_SKIA_ROOT`와 `LUIL_WEBVIEW2_ROOT`는 라이브러리 구성에서 선택한 캐시 값을 사용한다. 앱의 아이콘·manifest·버전 리소스는 별도로 더한다. 부모 프로젝트는 RC 언어를 사용할 수 있어야 하며 Skia와 같은 정적 CRT(`/MT`, Debug는 `/MTd`)를 설정해야 한다. 라이브러리를 하위 프로젝트로 포함할 때 luil은 소비자의 CRT 설정을 바꾸지 않는다.
+이 코드는 `my_app` 실행 파일이 이미 정의된 위치에서 사용한다. 리소스 생성 함수가 읽는 luil의 디렉터리(`LUIL_SOURCE_DIRECTORY`, `LUIL_ASSET_DIRECTORY`, `LUIL_NLOHMANN_JSON_ROOT`)는 luil이 캐시에 두므로 소비자가 정하지 않는다. `LUIL_SKIA_ROOT`와 `LUIL_WEBVIEW2_ROOT`는 라이브러리 구성에서 선택한 캐시 값을 사용한다. 앱의 아이콘·manifest·버전 리소스는 별도로 더한다. 부모 프로젝트는 RC 언어를 사용할 수 있어야 하며 Skia와 같은 정적 CRT(`/MT`, Debug는 `/MTd`)를 설정해야 한다. 라이브러리를 하위 프로젝트로 포함할 때 luil은 소비자의 CRT 설정을 바꾸지 않는다.
 
 모든 라이브러리 구성에 Skia와 nlohmann/json이 필요하다. Skia는 clang-cl로 컴파일된 것이어야 하며 configure가 패키지의 `toolchain.json`으로 확인한다. 소비자 자신의 컴파일러는 MSVC 그대로이고 clang 설치는 필요하지 않다 ([Skia 빌드 준비](../skia-build.md)). WebView2 SDK는 `LUIL_ENABLE_WEBVIEW`를 켠 구성에 필요하며, 끈 구성은 SDK 없이 빌드되고 웹뷰는 placeholder로 남는다. `LUIL_ENABLE_DIRECT3D=OFF`(CPU 전용) 구성은 웹뷰도 기본으로 끈다. 설치본의 `luil-config.cmake`는 두 값을 `LUIL_ENABLE_DIRECT3D`, `LUIL_ENABLE_WEBVIEW`로 알린다.
 
@@ -41,7 +38,7 @@ Skia 패키지의 기능별 아카이브를 쓰는 기능은 넷이고 모두 �
 
 luil을 링크한 앱에는 다른 사람이 만든 코드와 자산이 함께 들어간다. 그 라이선스 원문을 앱과 함께 배포하는 것은 플랫폼에 상관없이 앱의 몫이다. luil 자체 소스와 문서는 [MIT 라이선스](../../LICENSE)를 따르고, Codicons와 의존성에는 각 원본의 라이선스가 적용된다.
 
-`luil_generate_third_party_notices(<출력 파일>)`은 모든 플랫폼에서 원문을 모아 글 파일 하나를 만든다. `add_subdirectory`로 들인 소비자는 `LUIL_ASSET_DIRECTORY`와 `LUIL_NLOHMANN_JSON_ROOT`를 위의 조각처럼 정하고 부른다. 함수는 출력 파일 옆에 중간 파일(`skia_notices.md`)도 쓰므로 번들이나 APK에 통째로 싣는 폴더를 출력 자리로 잡지 않는다.
+`luil_generate_third_party_notices(<출력 파일>)`은 모든 플랫폼에서 원문을 모아 글 파일 하나를 만든다. `add_subdirectory`로 들인 소비자도 디렉터리 변수를 정하지 않고 부른다. 함수는 출력 파일 옆에 중간 파일(`skia_notices.md`)도 쓰므로 번들이나 APK에 통째로 싣는 폴더를 출력 자리로 잡지 않는다.
 
 | 대상 | 생성 파일에 담기는 것 | 앱이 싣는 자리 |
 | --- | --- | --- |

@@ -73,19 +73,32 @@ Windows에서는 `run_application_window`를 부른 thread가 UI 스레드다. C
 
 ## 소스 트리로 연결
 
+luil을 `third_party/luil`에 둔 앱의 `CMakeLists.txt`는 이렇게 시작한다.
+
 ```cmake
+cmake_minimum_required(VERSION 4.2)
+# Skia 패키지와 같은 정적 CRT다. 하위 폴더로 들인 luil은 소비자의 CRT 설정을 바꾸지 않는다.
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+project(my_app LANGUAGES CXX RC)
 add_subdirectory(third_party/luil)
+
+add_executable(my_app WIN32 main.cpp)
+set(app_notices "${CMAKE_CURRENT_BINARY_DIR}/third_party_notices.txt")
+set(app_resources "${CMAKE_CURRENT_BINARY_DIR}/luil_resources.rc")
+luil_generate_third_party_notices("${app_notices}")
+luil_configure_resource_script("${app_resources}" "${app_notices}")
+target_sources(my_app PRIVATE "${app_resources}")
 target_link_libraries(my_app PRIVATE luil::luil)
 ```
 
+앱 실행 파일에는 Codicons 폰트와 제3자 고지를 담은 리소스가 필요하다. 위의 두 함수가
+고지 글과 그것을 담는 `.rc` 파일을 만들고, `.rc`를 실행 파일 소스에 더한다. 앱의
+아이콘·manifest·버전 리소스는 별도로 더한다. 자세한 조건은
+[소비자 계약](concepts/consumer-contract.md#빌드와-실행-파일-리소스)에 있다.
+Windows 밖의 앱도 같은 함수로 고지를 만들어 싣는다 ([제3자 고지](concepts/consumer-contract.md#제3자-고지)).
+
 공개 헤더의 include 경로는 항상 `luil/`로 시작한다.
 전체 API는 `<luil/luil.h>`, 개별 API는 `<luil/ui/ui_element.h>`처럼 포함한다.
-
-앱 실행 파일에는 Codicons 폰트와 제3자 고지를 담은 리소스가 필요하다.
-`luil_generate_third_party_notices`와 `luil_configure_resource_script`를 사용해
-생성한 `.rc` 파일을 실행 파일 소스에 포함한다.
-[예제의 CMake 구성](../examples/CMakeLists.txt)에 호출 방법이 있다.
-Windows 밖의 앱도 같은 함수로 고지를 만들어 싣는다 ([제3자 고지](concepts/consumer-contract.md#제3자-고지)).
 
 ## 설치 패키지로 연결
 
