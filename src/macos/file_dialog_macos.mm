@@ -1,5 +1,6 @@
 #include "macos/file_dialog_macos.h"
 
+#include "macos/file_dialog_filters.h"
 #include "macos/macos_text.h"
 
 #import <AppKit/AppKit.h>
@@ -12,25 +13,14 @@
 
 namespace luil::macos {
     namespace {
-        // 거르개의 확장자들을 형식으로 옮긴다. 점과 별표는 뗀다 (`*.png`, `.png`, `png`를 같게 본다). `*`는 모두라 거르지 않는다.
-        [[nodiscard]] NSArray<UTType*>* content_types(const std::vector<file_filter>& filters, bool& everything)
+        // 확장자들을 형식으로 옮긴다. 순서를 지킨다 — 저장 패널은 확장자 없이 쓴 이름에 첫 형식의 확장자를 붙인다.
+        [[nodiscard]] NSArray<UTType*>* content_types(const std::vector<std::u8string>& extensions)
         {
             NSMutableArray<UTType*>* const types { [NSMutableArray array] };
-            everything = filters.empty();
-            for (const file_filter& filter : filters)
-                for (std::u8string extension : filter.extensions)
-                {
-                    while (extension.empty() == false && (extension.front() == u8'*' || extension.front() == u8'.'))
-                        extension.erase(extension.begin());
-                    if (extension.empty())
-                    {
-                        everything = true;
-                        continue;
-                    }
-                    if (NSString* const text { make_ns_string(extension) }; text != nil)
-                        if (UTType* const type { [UTType typeWithFilenameExtension:text] }; type != nil)
-                            [types addObject:type];
-                }
+            for (const std::u8string& extension : extensions)
+                if (NSString* const text { make_ns_string(extension) }; text != nil)
+                    if (UTType* const type { [UTType typeWithFilenameExtension:text] }; type != nil)
+                        [types addObject:type];
             return types;
         }
 
@@ -43,10 +33,13 @@ namespace luil::macos {
             }
             if (NSString* const folder { make_ns_string(request.initial_folder) }; folder != nil && folder.length > 0)
                 panel.directoryURL = [NSURL fileURLWithPath:folder isDirectory:YES];
-            bool everything { false };
-            NSArray<UTType*>* const types { content_types(request.filters, everything) };
-            if (everything == false && types.count > 0)
+            const panel_filter filter { panel_filter_of(request) };
+            NSArray<UTType*>* const types { content_types(filter.extensions) };
+            if (types.count > 0)
+            {
                 panel.allowedContentTypes = types;
+                panel.allowsOtherFileTypes = filter.other_extensions_allowed ? YES : NO;
+            }
             panel.canCreateDirectories = YES;
         }
 
