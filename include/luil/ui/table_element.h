@@ -272,6 +272,9 @@ namespace luil {
         //    없어도 낸다. 눌러도 초점이 본문에 남는 행 안의 부품(체크 상자·삼각형)도 같다. 초점이 표를 떠나도 빈 키를 낸다.
         //  - **앱은 그 밖의 길로 행 커서를 옮기거나 행을 고르면(앱 명령, 화면 밖 행을 고르는 보조 기술)
         //    `header_column`도 비운다.** 편집 중(`editing`)에는 서지 않는다.
+        //  - 머리글의 키는 초점이 본문 자신에 있을 때만 받는다. `build_header`의 단추나 칸 안 단추에 초점이 있으면
+        //    `header_column`이 남아 있어도 그 단추에서 올라온 키는 머리글 커서가 없을 때와 같다. 예외는 행 메뉴 없이
+        //    `column_menu`만 준 표다. 칸 안 단추의 메뉴 키는 아무 메뉴도 열지 않고 표를 감싼 요소로도 넘어가지 않는다.
         table_column_message_factory move_header_column {};
     };
 
@@ -384,7 +387,7 @@ namespace luil {
         //    왼쪽 끝이 표의 시작이라 늘 0이다 — 경계와 맞춰 답하면 본문에 초점이 갈 때마다 표가 되돌아간다.
         //  - 한계: 왼쪽 밖이나 고정 구역 아래에 일부 숨은 칸은 이 길로 들이지 못한다. 셀 커서와 F2 길은 들인다.
         [[nodiscard]] float scroll_delta_to_reveal(const rect_f& target) const override;
-        // 머리글 커서가 서 있을 때만 Alt+←·→(`u8"resize-column"`, `resize_column`이 있을 때)와
+        // 머리글 커서가 서 있을 때만 본문에 초점이 있는 동안의 키인 Alt+←·→(`u8"resize-column"`, `resize_column`이 있을 때)와
         // Ctrl+Shift+←·→(`u8"move-column"`, `reorder_column`이 있을 때)를 답한다. 뒤의 것은 앱이 쓰지 않은 키만 받는다.
         [[nodiscard]] std::vector<key_hint> key_hints() const override;
 
@@ -410,7 +413,7 @@ namespace luil {
         void install_header_keys();
         // 걸음 키가 머리글의 것이면 낼 메시지다. 본문의 것이면 nullopt다. `modified`는 Shift·Ctrl이 함께인가다.
         [[nodiscard]] std::optional<std::vector<input_action>> step_header(value_step step, bool modified) const;
-        // 머리글 커서가 서 있을 때 본문이 쓰지 않은 키다.
+        // 머리글 커서가 서 있고 초점이 본문 자신에 있을 때, 본문의 걸음·실행이 받지 않은 키다.
         [[nodiscard]] std::optional<std::vector<input_action>> handle_header_key(const key_pressed_event& event) const;
         [[nodiscard]] std::vector<input_action> go_header(std::size_t column) const;
         [[nodiscard]] std::vector<input_action> sort_header_column() const;

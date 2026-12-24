@@ -4209,6 +4209,10 @@ namespace luil {
             // 목록은 살아 있다 (`process_step_key`가 초점 element만 거르는 것과 같은 판단이다).
             if (element->enabled() == false)
                 continue;
+            // 초점이 선 element 자신만의 처리기가 먼저다. 자손에서 올라온 키는 거기 가지 않는다.
+            if (const key_handler* const own { element->id() == snapshot_.focused ? element->focused_key_handler() : nullptr }; own != nullptr)
+                if (std::optional<std::vector<input_action>> actions { (*own)(event) }; actions.has_value())
+                    return actions;
             const key_handler* const handler { element->key_handler_of() };
             if (handler == nullptr)
                 continue;

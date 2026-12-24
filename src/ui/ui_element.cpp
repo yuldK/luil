@@ -304,6 +304,11 @@ namespace luil {
         return key_handler_ != nullptr ? &key_handler_ : nullptr;
     }
 
+    const key_handler* ui_element::focused_key_handler() const noexcept
+    {
+        return focused_key_handler_ != nullptr ? &focused_key_handler_ : nullptr;
+    }
+
     bool ui_element::interactive() const noexcept
     {
         if (has_tooltip() || regions_ || cursor_ != ui_cursor::inherit || drag_source_.has_value() || drop_target_.has_value() || pointer_drag_target_.has_value())
@@ -480,6 +485,11 @@ namespace luil {
     void ui_element::set_key_handler(key_handler handler)
     {
         key_handler_ = std::move(handler);
+    }
+
+    void ui_element::set_focused_key_handler(key_handler handler)
+    {
+        focused_key_handler_ = std::move(handler);
     }
 
     bool ui_element::clip_children() const noexcept

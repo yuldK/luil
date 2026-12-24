@@ -2574,6 +2574,70 @@ TEST_CASE("Pressing a body row sends the header cursor back", "[ui][table][keys]
     REQUIRE(click(controller, 100.0f, 38.0f).size() == 1u);
 }
 
+TEST_CASE("Keys from a control inside the table are not the header cursor's", "[ui][table][keys][table-header-keys]")
+{
+    // 머리글 커서가 선 채 표 안의 단추(`target`)에 초점을 두고 키 하나를 보낸다.
+    editor_policy policy {};
+    const auto from = [&policy](luil::table_config config, const std::u8string& target, const luil::key_code key, const bool alt = false, const bool shift = false) {
+        luil::interaction_controller controller { &policy };
+        controller.set_tree(published(std::move(config)));
+        static_cast<void>(controller.process(luil::access_focus_event { { kind_cell, target }, {}, at(5) }));
+        REQUIRE(controller.snapshot().focused == luil::ui_element_id { kind_cell, target });
+        policy.keys = 0;
+        return controller.process(luil::key_pressed_event { key, false, shift, alt, false, at(10) });
+    };
+    const auto with_buttons = [] {
+        luil::table_config config { header_config(u8"author") };
+        config.build_cell = [](const luil::virtual_list_item& row, std::size_t, const luil::table_column& column, bool) -> std::unique_ptr<luil::ui_element> {
+            return std::make_unique<swatch_probe>(row.key + u8"/" + column.key, 0u);
+        };
+        config.build_header = [](const luil::table_column& column) -> std::unique_ptr<luil::ui_element> { return std::make_unique<swatch_probe>(u8"head/" + column.key, 0u); };
+        return config;
+    };
+
+    for (const std::u8string target : { u8"row-a/name", u8"head/name" })
+    {
+        // ←·→는 표의 가로 스크롤이다. 왼쪽 끝에서는 키만 삼킨다.
+        const std::vector<luil::input_action> right { from(with_buttons(), target, luil::key_code::arrow_right) };
+        REQUIRE(right.size() == 1u);
+        REQUIRE(message_at<scroll_x_intent>(right, 0) != nullptr);
+        REQUIRE(from(with_buttons(), target, luil::key_code::arrow_left).empty());
+
+        // 표가 쓰지 않는 키는 앱까지 간다.
+        for (const luil::key_code key : { luil::key_code::arrow_up, luil::key_code::arrow_down, luil::key_code::home, luil::key_code::end, luil::key_code::page_down, luil::key_code::f2 })
+        {
+            REQUIRE(from(with_buttons(), target, key).empty());
+            REQUIRE(policy.keys == 1);
+        }
+        REQUIRE(from(with_buttons(), target, luil::key_code::arrow_left, true).empty());
+        REQUIRE(policy.keys == 1);
+    }
+
+    // 본문이 걸음 키를 받지 않는 표에서도 ↑는 머리글로 들어가지 않는다.
+    luil::table_config read_only { with_buttons() };
+    read_only.rows.move = nullptr;
+    read_only.header_column.clear();
+    REQUIRE(from(std::move(read_only), u8"row-a/name", luil::key_code::arrow_up).empty());
+    REQUIRE(policy.keys == 1);
+
+    // 트리 표의 칸에서 올라온 ←는 그대로 계층 키다.
+    luil::table_config tree { with_buttons() };
+    tree.tree_column = u8"name";
+    tree.rows.items[0].expansion = luil::list_expansion::expanded;
+    tree.rows.set_expanded = [](const std::u8string& key, const bool expanded) { return luil::make_app_action(cell_intent { expanded ? u8"open" : u8"close", { key, {} } }); };
+    const std::vector<luil::input_action> closed { from(std::move(tree), u8"row-a/name", luil::key_code::arrow_left) };
+    REQUIRE(message_at<cell_intent>(closed, 0) != nullptr);
+
+    // 칸에서 연 메뉴는 행의 것이다.
+    luil::table_config menus { with_buttons() };
+    menus.column_menu = [](const std::u8string& key, const luil::ui_action_context& context) { return luil::make_app_action(menu_intent { key, context.x, context.y }); };
+    menus.rows.context_menu = [](const std::u8string& key, const luil::ui_action_context&) { return luil::make_app_action(row_menu_intent { key }); };
+    luil::table_config columns_only { menus };
+    columns_only.rows.context_menu = nullptr;
+    REQUIRE(message_at<row_menu_intent>(from(std::move(menus), u8"row-a/name", luil::key_code::f10, false, true), 0) != nullptr);
+    REQUIRE(from(std::move(columns_only), u8"row-a/name", luil::key_code::f10, false, true).empty());
+}
+
 TEST_CASE("The header cursor ring replaces the row cursor ring", "[ui][table][raster][table-header-keys]")
 {
     const luil::ui_color_palette palette { luil::color_palette_for(luil::color_theme::dark) };

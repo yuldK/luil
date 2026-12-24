@@ -27,6 +27,7 @@ list->set_key_handler([](const luil::key_pressed_event& event) -> std::optional<
 ```
 
 - 답의 규약은 `key_step_target`·`key_search_target`과 같다. 쓰지 않는 키는 반드시 `std::nullopt`로 돌려준다. 빈 목록은 "삼켰다"는 뜻이라 그 위로 가지 않는다.
+- 자손에서 올라온 키를 받으면 안 되는 element는 `set_focused_key_handler`를 쓴다. 초점이 그 element 자신에 있을 때만 오고, 같은 element의 `key_handler`보다 먼저 묻는다. 답의 규약은 같다. 초점을 쥔 채 안에 따로 커서를 두는 컨트롤의 자리다. 표 본문의 [머리글 커서](table-design.md#머리글의-키보드-커서)가 그렇다. 처리기는 초점이 어디에 있는지 모르므로, 하나로 받으면 칸 안 단추의 키까지 그 커서가 먹는다.
 - 처리기는 hit 대상을 넓히지 않는다. 키는 포인터가 아니라 초점을 따른다.
 - 처리기는 게시된 tree에서 input thread가 부른다. 앱 상태를 바꾸지 않고 메시지만 낸다.
 
@@ -50,7 +51,7 @@ list->set_key_handler([](const luil::key_pressed_event& event) -> std::optional<
 5. 확대 보기, 값 단계
 6. focus group
 7. 진행 중인 끌기의 Esc 취소
-8. **초점 element부터 root까지의 `key_handler`**
+8. **초점 element의 `focused_key_handler`, 이어서 초점 element부터 root까지의 `key_handler`**
 9. 가둠의 Esc dismiss
 10. 기본 버튼의 Enter
 11. 앱 정책의 `on_key`
@@ -79,6 +80,7 @@ list->set_key_handler([](const luil::key_pressed_event& event) -> std::optional<
 - 경로가 자신부터 root까지이고, 숨은 가지에는 경로가 없다.
 - 행 안 단추가 쓰지 않는 Ctrl+A를 목록이 받고, 앱 정책까지 가지 않는다.
 - 가장 안쪽에서 답한 처리기가 멈추고, 빈 답은 소비, nullopt는 위로 흐른다.
+- 초점이 자신에 있을 때만 받는 처리기에는 자손에서 올라온 키가 가지 않는다.
 - 아무도 소비하지 않은 키는 앱 정책이 받는다.
 - 비활성 조상은 건너뛰고 그 위는 묻는다.
 - 초점 텍스트 칸이 Ctrl+A를 목록보다 먼저 가진다.
