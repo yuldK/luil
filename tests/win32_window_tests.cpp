@@ -1,5 +1,6 @@
 #include "luil/ui/root_element.h"
 #include "luil/ui/dialog_elements.h"
+#include "luil/ui/stack_element.h"
 #include "luil/ui/ui_platform.h"
 #include "luil/ui/ui_tree.h"
 #include "luil/win32/win32_window.h"
@@ -784,6 +785,74 @@ TEST_CASE("Secondary placement coalesces moves and waits for the drag loop to en
         REQUIRE(reports.size() == 3);
     };
     probe.run(saved_test_placement(monitor), frame);
+}
+
+TEST_CASE("The window runner hands the app interaction preferences to the controller", "[win32][window][interaction-preferences]")
+{
+    // 영역 둘에 초점 자리를 둘씩 둔다. Tab·F6·Tab 뒤의 초점은 F6이 영역을 옮겼으면 둘째 영역의 둘째 자리, 아니면 첫 영역의 둘째 자리다.
+    static constexpr auto stop_id = [](const char8_t* const name) { return luil::ui_element_id { luil::application_element_kind(0), name }; };
+    const auto focus_after_keys = [](const bool region_cycle_keys) {
+        const auto make_region = [](const std::u8string_view name, const char8_t* const first, const char8_t* const second) {
+            auto region { std::make_unique<luil::stack_element>(luil::ui_element_id { luil::application_element_kind(1), std::u8string { name } }, luil::stack_config {}) };
+            region->set_focus_region(true);
+            for (const char8_t* const stop : { first, second })
+                region->add(std::make_unique<luil::text_input_element>(stop_id(stop), luil::text_input_view {}, luil::text_input_config {}), 30.0f);
+            return region;
+        };
+        auto root { std::make_unique<luil::stack_element>(luil::ui_element_id { luil::ui_element_kind::root }, luil::stack_config {}) };
+        root->add(make_region(u8"first", u8"a1", u8"a2"), 60.0f);
+        root->add(make_region(u8"second", u8"b1", u8"b2"), 60.0f);
+        auto frame { std::make_shared<luil::ui_frame>() };
+        frame->tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(root), { 0, 0, 200, 120 }, 1));
+
+        class key_delegate final : public luil::win32::window_delegate
+        {
+        public:
+            void on_native_window_created(luil::app_host&, void* const handle) override
+            {
+                window_ = static_cast<HWND>(handle);
+            }
+
+            void on_started(luil::app_host& host) override
+            {
+                const auto deadline { std::chrono::steady_clock::now() + std::chrono::seconds { 3 } };
+                while (host.acquire_frame() == nullptr && std::chrono::steady_clock::now() < deadline)
+                    std::this_thread::sleep_for(std::chrono::milliseconds { 1 });
+                for (const WPARAM key : { WPARAM { VK_TAB }, WPARAM { VK_F6 }, WPARAM { VK_TAB } })
+                    SendMessageW(window_, WM_KEYDOWN, key, 1);
+                while (std::chrono::steady_clock::now() < deadline)
+                {
+                    MSG message {};
+                    while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE))
+                    {
+                        TranslateMessage(&message);
+                        DispatchMessageW(&message);
+                    }
+                    focused = host.acquire_interaction().focused;
+                    if (focused == stop_id(u8"a2") || focused == stop_id(u8"b2"))
+                        break;
+                    MsgWaitForMultipleObjects(0, nullptr, FALSE, 5, QS_ALLINPUT);
+                }
+                host.post_ui_command(luil::ui_command::application_exit);
+            }
+
+            luil::ui_element_id focused {};
+
+        private:
+            HWND window_ { nullptr };
+        };
+        close_origin_driver driver { frame };
+        key_delegate delegate {};
+        luil::win32::window_config config {};
+        config.class_name = L"Luil.Test.InteractionPreferences";
+        config.renderer = luil::renderer_mode::cpu;
+        config.interaction.region_cycle_keys = region_cycle_keys;
+        REQUIRE(luil::win32::run_application_window(config, { &driver, nullptr, &delegate }) == 0);
+        drain_quit_message();
+        return delegate.focused;
+    };
+    CHECK(focus_after_keys(true) == stop_id(u8"b2"));
+    CHECK(focus_after_keys(false) == stop_id(u8"a2"));
 }
 
 TEST_CASE("Secondary and minimum sizes are client sizes without frame padding", "[win32][window][client-size]")

@@ -512,6 +512,37 @@ namespace luil {
         focus_removal focus_on_removal { focus_removal::clear };
     };
 
+    // `interaction_config`에서 앱이 고르는 값이다. 플랫폼의 창 runner가 설정으로 받아 controller에 넘긴다.
+    //  - Windows(`win32::window_config::interaction`)와 Android(`android::application_config::interaction`)의 runner가 읽는다.
+    //    macOS와 iOS의 runner 설정에는 아직 이 칸이 없다.
+    //  - 뜻과 기본값은 `interaction_config`의 같은 이름의 칸과 같다. 시작할 때 정하고 실행 중에는 바꾸지 않는다.
+    //  - 플랫폼이 채우는 칸(`double_click_time`·`touch`·`measure_text`·`text_edit_menu`)은 여기 없다. 함께 받으면 앱의 기본값이
+    //    시스템 설정과 글꼴 측정기를 덮는다. 터치 몸짓은 runner 설정의 `touch`로 정한다.
+    struct interaction_preferences
+    {
+        float double_click_distance { 4.0f };
+        float drag_start_distance { 6.0f };
+        std::chrono::milliseconds typeahead_reset_time { 1000 };
+        drag_auto_scroll_config auto_scroll {};
+        bool double_click_with_modifiers { true };
+        bool region_cycle_keys { false };
+        focus_removal focus_on_removal { focus_removal::clear };
+
+        [[nodiscard]] bool operator==(const interaction_preferences&) const noexcept = default;
+    };
+
+    // 앱이 고른 값을 controller 설정의 같은 이름의 칸에 옮긴다. 플랫폼이 채우는 칸은 건드리지 않는다.
+    inline void apply_interaction_preferences(interaction_config& config, const interaction_preferences& preferences) noexcept
+    {
+        config.double_click_distance = preferences.double_click_distance;
+        config.drag_start_distance = preferences.drag_start_distance;
+        config.typeahead_reset_time = preferences.typeahead_reset_time;
+        config.auto_scroll = preferences.auto_scroll;
+        config.double_click_with_modifiers = preferences.double_click_with_modifiers;
+        config.region_cycle_keys = preferences.region_cycle_keys;
+        config.focus_on_removal = preferences.focus_on_removal;
+    }
+
     // 주 창 밖 표면(popup·보조 창)들의 tree다.
     // 순서는 frame의 순서 그대로다.
     // controller에는 "표면"만 있고 popup인지 창인지 구분이 없다 (multi-window-design.md).

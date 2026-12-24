@@ -71,3 +71,24 @@ Tab의 기본 순서는 보이는 tree의 그리기 순서이며 `order_focus()`
 상태 기계는 이벤트 timestamp를 사용한다. 새 tree를 받으면 마지막 포인터 좌표로 hover를 재판정하며, 표면이 사라지면 그곳에서 시작한 press·drag를 거둔다. input 큐의 sequence가 건너뛰면 유실된 뗌 이벤트에 대비해 `cancel_dropped_gestures()`로 진행 중인 몸짓과 터치 접촉을 취소한다. 끝을 듣는 손잡이(`pointer_drag_target::on_release`)와 넘겨받은 컨테이너에는 끝을 알리고, 그 액션은 pump가 앱에 보낸다.
 
 drag & drop과 `auto_scroll`을 켠 끌기 손잡이는 흘리는 창의 가장자리에서 그 창을 흘린다. 흐름은 터치 길게 누르기·관성과 같이 `next_deadline`·`advance`로 시간을 받고, 휠과 같은 `scroll_source::scroll` 메시지로 나간다. 계약은 [끄는 동안의 가장자리 자동 스크롤](../drag-auto-scroll-design.md)에 있다.
+
+## 앱이 고르는 입력 설정
+
+controller의 설정(`interaction_config`)에는 주인이 다른 두 묶음이 있다.
+
+- **플랫폼이 채우는 칸**: `double_click_time`, `touch`, `measure_text`, `text_edit_menu`. 창 runner가 시스템 설정과 글꼴에서 채운다.
+- **앱이 고르는 칸**: `interaction_preferences`에 모은 아래 값이다. 기본값은 두 구조체에서 같다.
+
+| 칸 | 기본값 | 의미 |
+| --- | --- | --- |
+| `double_click_distance` | 4 | 두 번 누르기의 짝이 되는 두 누름의 거리 (논리 픽셀) |
+| `drag_start_distance` | 6 | 끌기가 시작되는 거리 (논리 픽셀) |
+| `typeahead_reset_time` | 1초 | 글자 탐색이 처음부터 다시 시작하는 간격 |
+| `auto_scroll` | drag & drop에서 켬 | [끄는 동안의 가장자리 자동 스크롤](../drag-auto-scroll-design.md) |
+| `double_click_with_modifiers` | 켬 | [수식 키가 눌린 두 번 누르기](../keyboard-selection-design.md) |
+| `region_cycle_keys` | 끔 | [F6 초점 영역 순환](../focus-region-design.md) |
+| `focus_on_removal` | `clear` | [초점을 쥔 요소가 사라질 때](../focus-entry-design.md) |
+
+앱은 Windows의 `win32::window_config::interaction`과 Android의 `android::application_config::interaction`에 값을 준다. runner는 `apply_interaction_preferences`로 옮긴 뒤 자기 칸을 채우므로 앱의 값이 시스템의 두 번 누르기 시간을 덮지 않는다. 시작할 때 정하고 실행 중에는 바꾸지 않는다.
+
+macOS와 iOS의 `application_config`에는 아직 이 칸이 없어 기본값으로 돈다. `app_host`를 직접 조립하는 앱은 `app_host::config::interaction`을 스스로 채운다.

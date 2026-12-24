@@ -77,7 +77,7 @@ dialog가 떠 있는 동안 그 dialog가 연 단추가 꺼지거나 사라질 �
 
 ## 사라진 초점의 가까운 자리
 
-초점을 쥔 요소가 tree에서 빠지거나, 숨거나, 꺼지면 controller는 기본으로 초점을 거둔다 (`focus_removal::clear`). 화면 밖 지시 없이 툴바 단추가 사라지는 앱에서는 다음 Tab이 처음부터 시작해 키보드 사용자가 자리를 잃는다. `interaction_config::focus_on_removal = focus_removal::nearest`는 그때 옛 자리에서 가장 가까운 초점 자리로 옮긴다.
+초점을 쥔 요소가 tree에서 빠지거나, 숨거나, 꺼지면 controller는 기본으로 초점을 거둔다 (`focus_removal::clear`). 화면 밖 지시 없이 툴바 단추가 사라지는 앱에서는 다음 Tab이 처음부터 시작해 키보드 사용자가 자리를 잃는다. `interaction_config::focus_on_removal = focus_removal::nearest`는 그때 옛 자리에서 가장 가까운 초점 자리로 옮긴다. 앱은 창 runner의 설정에서 고른다 ([앱이 고르는 입력 설정](concepts/interaction.md#앱이-고르는-입력-설정)).
 
 - 옛 자리는 그 표면의 **직전 tree**에서 읽는다. 거기서는 초점이 서 있었으니 보이는 가지 위이고, 지금 tree는 숨긴 가지의 길(`ancestry_of`)을 답하지 않는다.
 - 부모부터 root까지 한 층씩 올라가며 앞 형제(가까운 것부터, 그 가지의 마지막 자리), 뒤 형제(가까운 것부터, 그 가지의 첫 자리), 부모 자신 순으로 본다. Shift+Tab 한 번이 닿을 자리를 먼저 고르는 순서다.
