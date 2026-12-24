@@ -62,9 +62,12 @@ namespace luil {
     //  - `minimum`·`maximum`은 그 끝이 정해져 있을 때만 간다.
     [[nodiscard]] std::optional<std::u8string> stepped_number_input(std::u8string_view text, const number_input_range& range, value_step step);
 
-    // 넣는 글(타자·붙여넣기·IME 확정)에서 그 범위의 숫자에 나올 수 있는 글자만 남기는 거르기다 (`apply_text_edit`).
-    //  - 숫자, 최솟값이 음수면 부호, `decimals`가 있으면 마침표를 남긴다. 전각 글자는 ASCII로 바꾼다.
-    //  - 조각만 보므로 이어 붙여 틀린 글("1..2")은 막지 못한다 — 그것은 `check_number_input`이 잡는다.
+    // 한 글자씩 치는 입력에서 그 범위의 숫자에 나올 수 없는 글자를 버리는 거르기다 (`apply_text_edit`).
+    //  - 코드포인트 하나짜리 조각만 거른다. 숫자, 최솟값이 음수면 부호, `decimals`가 있으면 마침표를 남기고
+    //    전각 글자는 ASCII로 바꾼다.
+    //  - 둘 이상이 한 번에 들어온 조각(붙여넣기, IME 확정)은 그대로 넣는다. 글자를 버리면 "3,5"가 35가 되어 값이
+    //    조용히 바뀐다. 못 읽는 글은 `check_number_input`이 잡으므로 앱이 그 결과를 칸의 `error`로 보인다.
+    //  - 전체 교체(`replace_all`)에서는 새로 들어온 구간만 본다 (`text_selection_filter::inserted_only`).
     [[nodiscard]] text_insert_filter number_input_filter(const number_input_range& range);
     // 같은 거르기를 선택 끝점까지 옮기는 꼴로 준다. 다른 필터와 합쳐 `apply_text_edit`의 `text_selection_filter` 꼴에 넘길 때 쓴다.
     [[nodiscard]] text_selection_filter number_selection_filter(const number_input_range& range);

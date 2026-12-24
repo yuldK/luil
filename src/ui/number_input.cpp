@@ -290,7 +290,14 @@ namespace luil {
     {
         const bool signed_values { range.minimum < 0.0 };
         const bool fractions { decimals_of(range) > 0 };
-        return text_selection_filter { [signed_values, fractions](const std::u8string_view text, const std::size_t caret, const std::size_t anchor) {
+        const auto transform = [signed_values, fractions](const std::u8string_view text, const std::size_t caret, const std::size_t anchor) {
+            // 친 글자 하나만 거른다. 여러 글자가 한 번에 온 조각에서 글자를 버리면 남은 숫자가 다른 값이 된다.
+            std::size_t first { 0 };
+            if (text.empty() == false)
+                static_cast<void>(next_code_point(text, first));
+            if (first < text.size())
+                return filtered_text { std::u8string { text }, caret, anchor };
+
             filtered_text kept {};
             kept.text.reserve(text.size());
             for (std::size_t at { 0 }; at < text.size();)
@@ -304,6 +311,7 @@ namespace luil {
                     kept.anchor = kept.text.size();
             }
             return kept;
-        } };
+        };
+        return text_selection_filter { .transform = transform, .inserted_only = true };
     }
 }
