@@ -1717,7 +1717,8 @@ namespace luil::android {
                 const std::shared_ptr<const ui_frame> frame { host_->acquire_frame() };
                 if (frame == overlay_frame_ && frame != nullptr)
                     return;
-                overlay_frame_ = frame;
+                // router의 자리가 앞 frame의 스타일과 tree를 가리킨다. 끝에서 자리를 다시 넘길 때까지 놓지 않는다.
+                const std::shared_ptr<const ui_frame> previous_frame { std::exchange(overlay_frame_, frame) };
                 auto previous { std::move(overlays_) };
                 overlays_.clear();
                 if (frame != nullptr)
@@ -1826,7 +1827,7 @@ namespace luil::android {
                     entry.bounds.y = insets_.top + y;
                     areas.push_back(overlay_area {
                         entry.id, { static_cast<float>(x), static_cast<float>(y), static_cast<float>(entry.bounds.width), static_cast<float>(entry.bounds.height) }
-                        , entry.scroll_y, entry.max_scroll_y, entry.tree.get(), scale_
+                        , entry.scroll_y, entry.max_scroll_y, entry.tree.get(), scale_, overlay_frame_ != nullptr ? overlay_frame_->style.get() : nullptr
                     });
                     if (entry.placed != nullptr)
                     {

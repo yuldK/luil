@@ -22,6 +22,9 @@ namespace luil {
         // 같은 frame의 tree다. 자리를 다시 넘길 때까지 호스트가 소유한다.
         const ui_tree* tree { nullptr };
         float scale { 1.0f };
+        // 같은 frame의 `ui_frame::style`이다. tree에 스타일이 없을 때 그리기가 쓰는 값이라 휠 한 칸도 이것을 따른다.
+        // 비면 내장 스타일이다. 자리를 다시 넘길 때까지 호스트가 소유한다.
+        const ui_style* style { nullptr };
     };
 
     [[nodiscard]] float overlay_scroll_to_show(float offset, float maximum, float height, const rect_f& target) noexcept;
