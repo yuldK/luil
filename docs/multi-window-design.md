@@ -6,7 +6,7 @@ Application은 `ui_frame::windows`에 secondary top-level window를 publish한�
 
 캡션·작업 표시줄 단추 없이 화면 가장자리에 붙고 활성화되지 않는 판은 보조 창이 아니라 도킹 표면이다 ([도킹 표면](docked-surface-design.md)).
 
-공개 창 계약은 [`include/luil/app/ui_window.h`](../include/luil/app/ui_window.h), frame 계약은 [`include/luil/app/ui_frame.h`](../include/luil/app/ui_frame.h)에 있다. Platform 동작은 [`src/win32/secondary_surface.h`](../src/win32/secondary_surface.h)와 [`src/win32/win32_window.cpp`](../src/win32/win32_window.cpp)의 reconciliation code에 구현되어 있다.
+공개 창 계약은 [`include/luil/app/ui_window.h`](../include/luil/app/ui_window.h), frame 계약은 [`include/luil/app/ui_frame.h`](../include/luil/app/ui_frame.h)에 있다. Platform 동작은 [`src/win32/secondary_surface.h`](../src/win32/secondary_surface.h)와 [`src/win32/application_window_secondary.cpp`](../src/win32/application_window_secondary.cpp)의 reconciliation code에 구현되어 있다.
 
 ## Window publish
 
