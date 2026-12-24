@@ -257,6 +257,9 @@ target_sources(luil_core_tests PRIVATE
     "${LUIL_SOURCE_DIRECTORY}/net/http_request_rules.cpp"
     "${LUIL_SOURCE_DIRECTORY}/net/websocket_client.cpp"
     websocket_client_tests.cpp)
+# macOS·iOS WebSocket 전송의 keepalive 판단이다. 헤더만 있어 어느 플랫폼에서나 돈다.
+target_sources(luil_core_tests PRIVATE
+    macos_websocket_keepalive_tests.cpp)
 # 전송을 직접 모는 HTTP 백엔드(Android·macOS·iOS)의 순수 규칙이다. 헤더만 있어 어느 플랫폼에서나 돈다.
 target_sources(luil_core_tests PRIVATE
     http_engine_rules_tests.cpp)

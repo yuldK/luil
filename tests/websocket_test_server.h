@@ -31,6 +31,7 @@ namespace luil::testing {
     //  - `/badframe`: mask를 켠 frame을 보낸다 (서버가 보내는 frame은 mask를 켜지 못한다, RFC 6455 5.1).
     //  - `/silent`: Close에 답하지 않는다.
     //  - `/noread`: 연 뒤 아무것도 읽지 않는다. client의 보내기는 TCP 버퍼가 차면 멈춘다.
+    //  - `/patient`: 받은 것을 되돌려 주며, client가 1분 넘게 조용해도 남아 ping에 답한다.
     class websocket_test_server
     {
     public:
@@ -276,6 +277,8 @@ namespace luil::testing {
             if (target.empty())
                 return;
             upgrades_.fetch_add(1);
+            if (target == "/patient")
+                loopback_socket::set_receive_timeout(socket, std::chrono::seconds { 90 });
             if (target == "/reject")
             {
                 constexpr std::string_view refusal { "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n" };

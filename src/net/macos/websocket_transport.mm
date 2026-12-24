@@ -1,6 +1,7 @@
 #include "net/websocket_transport.h"
 
 #include "macos/macos_text.h"
+#include "net/macos/websocket_keepalive.h"
 
 #import <Foundation/Foundation.h>
 
@@ -23,6 +24,8 @@
 //  - **우리가 먼저 닫으면 상대의 답을 기다리지 않는다.** `cancelWithCloseCode:`는 Close를 보내고 곧 task를
 //    접으며, 그 뒤의 받기는 우리가 보낸 코드로 끝난다. 그래서 macOS의 로컬 닫기는 상대가 답하지 않아도 깨끗한
 //    닫기(보낸 코드, 오류 없음)로 끝나고 `close_timeout`에 걸리지 않는다 (Windows는 답을 기다린다).
+//  - 시스템은 ping을 스스로 보내지 않는다. 경로가 말없이 사라진 연결을 알아채려고 받기를 기다리는 thread가 침묵을 재고
+//    ping을 보낸다 (websocket_keepalive.h). 타이머를 두지 않아 닫힌 뒤에 도는 것이 없다.
 //  - 상한을 넘는 메시지는 시스템이 1009로 닫고 받기가 `EMSGSIZE`로 실패한다 (`body_too_large`). 잘못된
 //    UTF-8과 frame은 시스템이 1002로 닫는다.
 namespace luil::net {
@@ -40,6 +43,10 @@ namespace luil::net {
             bool opened { false };
             bool completed { false };
             bool stopped { false };
+            // 시스템에 맡긴 메시지가 아직 다 나가지 않았다.
+            bool sending { false };
+            // 우리 ping의 답이 마지막으로 온 시각이다.
+            std::chrono::steady_clock::time_point ponged {};
             NSError* failure { nil };
             // 서버가 upgrade 답에서 고른 subprotocol이다. 고르지 않았으면 비어 있다.
             std::u8string subprotocol {};
@@ -51,6 +58,14 @@ namespace luil::net {
             bool done { false };
             NSURLSessionWebSocketMessage* message { nil };
             NSError* error { nil };
+        };
+
+        // 받기 하나의 기다림이 끝난 까닭이다. `silent`는 상대가 ping에도 답하지 않은 것이다.
+        enum class receive_end
+        {
+            done,
+            stopped,
+            silent,
         };
     }
 }
@@ -294,8 +309,17 @@ namespace luil::net {
                         }
                         state->changed.notify_all();
                     }];
-                    if (wait(*pending) == false)
+                    switch (wait_for_message(task, *pending))
+                    {
+                    case receive_end::done:
+                        break;
+                    case receive_end::stopped:
                         return stopped(error);
+                    case receive_end::silent:
+                        [task cancel];
+                        error = { .kind = http_error_kind::timed_out, .message = u8"The WebSocket peer stopped responding." };
+                        return false;
+                    }
 
                     if (pending->message != nil)
                         return unpack(pending->message, packet, limit, error);
@@ -329,9 +353,14 @@ namespace luil::net {
 
                     const auto pending { std::make_shared<operation>() };
                     const std::shared_ptr<socket_state> state { state_ };
+                    {
+                        const std::scoped_lock lock { state_->mutex };
+                        state_->sending = true;
+                    }
                     [task sendMessage:message completionHandler:^(NSError* failure) {
                         {
                             const std::scoped_lock lock { state->mutex };
+                            state->sending = false;
                             pending->done = true;
                             pending->error = failure;
                         }
@@ -386,6 +415,66 @@ namespace luil::net {
                 std::unique_lock lock { state_->mutex };
                 state_->changed.wait(lock, [&] { return pending.done || state_->stopped; });
                 return pending.done && state_->stopped == false;
+            }
+
+            // 받기의 결말을 기다리며 침묵을 잰다. 받기를 기다리는 동안만 재므로 앱이 받은 것을 처리하느라 읽지 않는 시간은 세지 않는다.
+            [[nodiscard]] receive_end wait_for_message(NSURLSessionWebSocketTask* const task, const operation& pending)
+            {
+                websocket_keepalive keepalive { std::chrono::steady_clock::now() };
+                std::int64_t received { task.countOfBytesReceived };
+                while (true)
+                {
+                    bool sending { false };
+                    {
+                        std::unique_lock lock { state_->mutex };
+                        state_->changed.wait_until(lock, keepalive.due(), [&] { return pending.done || state_->stopped; });
+                        if (state_->stopped)
+                            return receive_end::stopped;
+                        if (pending.done)
+                            return receive_end::done;
+                        keepalive.heard(state_->ponged);
+                        sending = state_->sending;
+                    }
+                    // task에는 잠금 밖에서 묻는다. 큰 메시지는 다 모일 때까지 받기가 끝나지 않고 그 사이의 pong도 뒤에 서므로,
+                    // 받은 바이트가 늘었으면 산 연결로 본다.
+                    const auto now { std::chrono::steady_clock::now() };
+                    if (const std::int64_t total { task.countOfBytesReceived }; total != received)
+                    {
+                        received = total;
+                        keepalive.heard(now);
+                    }
+                    switch (keepalive.next(now, sending))
+                    {
+                    case websocket_keepalive::action::wait:
+                        break;
+                    case websocket_keepalive::action::ping:
+                        ping(task);
+                        break;
+                    case websocket_keepalive::action::give_up:
+                        return receive_end::silent;
+                    }
+                }
+            }
+
+            // 답이 오면 시각만 적는다. 기다리는 쪽이 시한에 깨어 읽으므로 깨우지 않는다.
+            //  - 상태를 약하게 쥔다. 답 없는 ping의 처리기가 전송이 사라진 뒤까지 상태를 붙잡지 않는다.
+            //  - 연결을 잃어 불린 처리기는 오류를 들고 온다. 그것은 답이 아니다.
+            void ping(NSURLSessionWebSocketTask* const task)
+            {
+                const std::weak_ptr<socket_state> weak { state_ };
+                // 조용한 연결의 받기는 몇 시간이고 끝나지 않는다. 그 바깥 pool에 쌓지 않는다.
+                @autoreleasepool
+                {
+                    [task sendPingWithPongReceiveHandler:^(NSError* failure) {
+                        if (failure != nil)
+                            return;
+                        const std::shared_ptr<socket_state> state { weak.lock() };
+                        if (state == nullptr)
+                            return;
+                        const std::scoped_lock lock { state->mutex };
+                        state->ponged = std::chrono::steady_clock::now();
+                    }];
+                }
             }
 
             [[nodiscard]] static bool unpack(NSURLSessionWebSocketMessage* const message, websocket_packet& packet, const std::size_t limit, http_error& error)
