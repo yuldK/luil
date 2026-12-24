@@ -19,6 +19,7 @@
 #include "win32/main_surface.h"
 #include "win32/popup_surface.h"
 #include "win32/secondary_surface.h"
+#include "win32/surface_window_class.h"
 #include "win32/system_appearance_win32.h"
 #include "win32/taskbar_button.h"
 #include "win32/text_scale.h"
@@ -231,7 +232,6 @@ namespace luil::win32 {
         bool dismiss_popups(popup_dismiss_reason reason) override;
 
         // --- 보조 top-level 창: application_window_secondary.cpp ---
-        [[nodiscard]] bool ensure_secondary_class();
         [[nodiscard]] std::vector<surface_content> synchronize_windows();
         [[nodiscard]] secondary_surface* find_secondary(const std::u8string& id);
         void create_secondary(const ui_window& source);
@@ -239,7 +239,6 @@ namespace luil::win32 {
         void destroy_all_secondary_windows();
 
         // --- 도킹 표면과 모니터 목록: application_window_docks.cpp ---
-        [[nodiscard]] bool ensure_docked_class();
         [[nodiscard]] docked_surface* find_docked(const std::u8string& id);
         [[nodiscard]] std::vector<surface_content> synchronize_docks();
         [[nodiscard]] docked_surface* create_docked(const ui_docked_surface& source, const std::optional<screen_rect>& bounds);
@@ -428,11 +427,9 @@ namespace luil::win32 {
         // 살아 있는 popup 표면들이다.
         // frame의 popup 목록과 대조해 유지한다.
         std::vector<std::unique_ptr<popup_surface>> popups_ {};
-        std::wstring popup_class_name_ {};
-        bool popup_class_registered_ { false };
+        surface_window_class popup_class_ {};
         // 둥근 popup의 창 클래스다 (drop shadow가 없다).
-        std::wstring rounded_popup_class_name_ {};
-        bool rounded_popup_class_registered_ { false };
+        surface_window_class rounded_popup_class_ {};
         // DWM이 창 모서리 선택을 받는가다 (Windows 11). 주 창을 만들 때 한 번 묻는다.
         bool corner_preference_supported_ { false };
         // 만들다 실패한 popup·보조 창의 id다.
@@ -444,13 +441,11 @@ namespace luil::win32 {
         // 살아 있는 보조 창 표면들이다.
         // frame의 windows 목록과 대조해 유지한다.
         std::vector<std::unique_ptr<secondary_surface>> windows_ {};
-        std::wstring secondary_class_name_ {};
-        bool secondary_class_registered_ { false };
+        surface_window_class secondary_class_ {};
         // 살아 있는 도킹 표면들이다 (docked-surface-design.md). frame의 docked_surfaces 목록과 대조해 유지한다.
         std::vector<std::unique_ptr<docked_surface>> docks_ {};
         std::vector<std::u8string> failed_docks_ {};
-        std::wstring docked_class_name_ {};
-        bool docked_class_registered_ { false };
+        surface_window_class docked_class_ {};
         // 마지막으로 읽은 모니터 목록이다. 가장자리 자리를 이것으로 풀고, 바뀌면 앱에 알린다.
         std::vector<display_info> displays_ {};
         bool displays_read_ { false };

@@ -1117,6 +1117,7 @@ add_executable(luil_tests
     runtime_failure_tests.cpp
     secret_store_tests.cpp
     surface_input_tests.cpp
+    surface_window_class_tests.cpp
     taskbar_button_tests.cpp
     text_render_policy_raster_tests.cpp
     toast_payload_tests.cpp

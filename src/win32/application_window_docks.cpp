@@ -10,22 +10,6 @@ namespace luil::win32 {
     // frame의 docked_surfaces 목록이 곧 상태다. 보조 창과 달리 자리는 frame마다 앱의 것이라, 대조할 때마다 다시 풀어
     // 바뀐 것만 창에 건다. 가장자리 자리는 모니터 목록으로 풀고, 목록이 바뀌면 같은 값으로 다시 푼다.
 
-    bool application_window::ensure_docked_class()
-    {
-        if (docked_class_registered_)
-            return true;
-        docked_class_name_ = config_.class_name + L".Docked";
-        WNDCLASSEXW docked_class {};
-        docked_class.cbSize = sizeof(docked_class);
-        docked_class.style = CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS;
-        docked_class.lpfnWndProc = &docked_surface::static_procedure;
-        docked_class.hInstance = instance_;
-        docked_class.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-        docked_class.lpszClassName = docked_class_name_.c_str();
-        docked_class_registered_ = RegisterClassExW(&docked_class) != 0 || GetLastError() == ERROR_CLASS_ALREADY_EXISTS;
-        return docked_class_registered_;
-    }
-
     docked_surface* application_window::find_docked(const std::u8string& id)
     {
         for (const std::unique_ptr<docked_surface>& docked : docks_)
@@ -94,7 +78,10 @@ namespace luil::win32 {
 
     docked_surface* application_window::create_docked(const ui_docked_surface& source, const std::optional<screen_rect>& bounds)
     {
-        if (ensure_docked_class() == false)
+        const std::wstring* const class_name {
+            docked_class_.ensure(instance_, config_.class_name + L".Docked", CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS, &docked_surface::static_procedure),
+        };
+        if (class_name == nullptr)
         {
             failed_docks_.push_back(source.id);
             return nullptr;
@@ -107,7 +94,7 @@ namespace luil::win32 {
 
         auto docked { std::make_unique<docked_surface>(*this, source.id) };
         // 소유자가 없다. 주 창이 최소화·숨김이어도 도킹 표면은 그대로 보인다 (작업 표시줄 곁의 위젯).
-        const HWND handle { CreateWindowExW(docked_extended_style(), docked_class_name_.c_str(), title.c_str(), docked_window_style(), initial.left, initial.top, initial.width(), initial.height(), nullptr, nullptr, instance_, docked.get()) };
+        const HWND handle { CreateWindowExW(docked_extended_style(), class_name->c_str(), title.c_str(), docked_window_style(), initial.left, initial.top, initial.width(), initial.height(), nullptr, nullptr, instance_, docked.get()) };
         if (handle == nullptr)
         {
             failed_docks_.push_back(source.id);

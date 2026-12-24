@@ -18,20 +18,9 @@ namespace luil::win32 {
     //    그림자를 얹는다.
     const std::wstring* application_window::ensure_popup_class(const bool rounded)
     {
-        bool& registered { rounded ? rounded_popup_class_registered_ : popup_class_registered_ };
-        std::wstring& name { rounded ? rounded_popup_class_name_ : popup_class_name_ };
-        if (registered)
-            return &name;
-        name = config_.class_name + (rounded ? L".PopupRounded" : L".Popup");
-        WNDCLASSEXW popup_class {};
-        popup_class.cbSize = sizeof(popup_class);
-        popup_class.style = CS_HREDRAW | CS_VREDRAW | (rounded ? 0u : CS_DROPSHADOW);
-        popup_class.lpfnWndProc = &popup_surface::static_procedure;
-        popup_class.hInstance = instance_;
-        popup_class.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-        popup_class.lpszClassName = name.c_str();
-        registered = RegisterClassExW(&popup_class) != 0 || GetLastError() == ERROR_CLASS_ALREADY_EXISTS;
-        return registered ? &name : nullptr;
+        if (rounded)
+            return rounded_popup_class_.ensure(instance_, config_.class_name + L".PopupRounded", CS_HREDRAW | CS_VREDRAW, &popup_surface::static_procedure);
+        return popup_class_.ensure(instance_, config_.class_name + L".Popup", CS_HREDRAW | CS_VREDRAW | CS_DROPSHADOW, &popup_surface::static_procedure);
     }
 
     // frame의 스타일과 OS 지원으로 popup 하나의 모양을 푼다 (host의 `resolve_popup_shape_for`).
