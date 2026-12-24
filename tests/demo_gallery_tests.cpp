@@ -49,6 +49,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
 #include <variant>
 
@@ -2677,6 +2678,20 @@ TEST_CASE("The toasts page stops a toast's clock while it is attended and remove
     REQUIRE(page.make_overlay() == nullptr);
     // 지운 토스트의 늦은 알림은 흘려보낸다.
     REQUIRE(page.handle(luil::app_message { demo::toast_attention_intent { u8"toast-1", false } }));
+}
+
+TEST_CASE("A toast of the desktop demo let go near its end keeps a second to be read", "[demo][toasts]")
+{
+    demo::toasts_page page {};
+    REQUIRE(page.handle(luil::app_message { demo::toast_request_intent { u8"저장했다.", luil::toast_severity::success, std::chrono::milliseconds { 1010 } } }));
+    // 남은 시간이 바닥보다 짧아진 뒤에 다룬다.
+    std::this_thread::sleep_for(std::chrono::milliseconds { 60 });
+    REQUIRE(page.handle(luil::app_message { demo::toast_attention_intent { u8"toast-1", true } }));
+    const auto let_go { std::chrono::steady_clock::now() };
+    REQUIRE(page.handle(luil::app_message { demo::toast_attention_intent { u8"toast-1", false } }));
+    const auto due { page.next_expiry() };
+    REQUIRE(due.has_value());
+    CHECK(*due >= let_go + std::chrono::milliseconds { 1000 });
 }
 
 namespace {

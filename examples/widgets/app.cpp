@@ -1,10 +1,14 @@
 #include "widgets/app.h"
 
+#include <algorithm>
 #include <string>
 #include <utility>
 
 namespace widgets {
     namespace {
+        // 다루기를 끝낸 토스트에 적어도 남겨 두는 시간이다. 흐려지는 시간(`luil::toast_fade`)보다 길어야 다시 또렷하게 선다.
+        constexpr std::chrono::milliseconds toast_minimum_remaining { 1000 };
+
         [[nodiscard]] luil::caption_config make_caption()
         {
             luil::caption_config caption {};
@@ -194,6 +198,10 @@ namespace widgets {
             {
                 entry.shown_at += now - *entry.paused_at;
                 entry.paused_at.reset();
+                // 거의 다 지난 때에 멈춘 토스트가 떠나자마자 사라지지 않게 남은 시간의 바닥을 둔다.
+                entry.shown_at = std::max<std::chrono::steady_clock::time_point>(entry.shown_at
+                    , now + std::min(toast_duration, toast_minimum_remaining) - toast_duration
+                );
             }
         }
     }

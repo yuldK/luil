@@ -16,6 +16,8 @@
 namespace mobile_demo {
     namespace {
         constexpr std::array<luil::ui_severity, 4> bar_severities { luil::ui_severity::info, luil::ui_severity::success, luil::ui_severity::warning, luil::ui_severity::error };
+        // 다루기를 끝낸 토스트에 적어도 남겨 두는 시간이다. 흐려지는 시간(`luil::toast_fade`)보다 길어야 다시 또렷하게 선다.
+        constexpr std::chrono::milliseconds toast_minimum_remaining { 1000 };
 
         // 막대마다의 글이다. owner는 막대와 상태 label의 키이고, 낱말은 label에 적히는 심각도 이름이다.
         struct bar_text
@@ -180,6 +182,11 @@ namespace mobile_demo {
         {
             found->shown_at += now - *found->paused_at;
             found->paused_at.reset();
+            // 거의 다 지난 때에 멈춘 토스트가 떠나자마자 사라지지 않게 남은 시간의 바닥을 둔다. 보여 줄 시간보다 길게 주지는 않는다.
+            if (found->duration.count() > 0)
+                found->shown_at = std::max<std::chrono::steady_clock::time_point>(found->shown_at
+                    , now + std::min(found->duration, toast_minimum_remaining) - found->duration
+                );
         }
     }
 

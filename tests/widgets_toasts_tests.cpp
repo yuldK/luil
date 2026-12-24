@@ -7,6 +7,7 @@
 #include <chrono>
 #include <memory>
 #include <string>
+#include <thread>
 #include <variant>
 #include <vector>
 
@@ -78,6 +79,20 @@ TEST_CASE("Holding a toast of the widgets example stops its clock until it is le
     driver.tick(*resumed);
     const auto gone { frame_of(driver) };
     CHECK(gone->tree->find({ luil::ui_element_kind::toast, u8"toast-1" }) == nullptr);
+}
+
+TEST_CASE("A toast of the widgets example let go near its end keeps a second to be read", "[widgets][toast]")
+{
+    widgets::widgets_driver driver {};
+    driver.handle(luil::app_message { widgets::toast_intent { u8"저장했다.", luil::toast_severity::success } });
+    // 남은 시간이 바닥보다 짧아진 뒤에 다룬다.
+    std::this_thread::sleep_for(widgets::toast_duration - std::chrono::milliseconds { 950 });
+    driver.handle(luil::app_message { widgets::toast_attention_intent { u8"toast-1", true } });
+    const auto let_go { std::chrono::steady_clock::now() };
+    driver.handle(luil::app_message { widgets::toast_attention_intent { u8"toast-1", false } });
+    const auto due { driver.next_tick() };
+    REQUIRE(due.has_value());
+    CHECK(*due >= let_go + std::chrono::milliseconds { 1000 });
 }
 
 TEST_CASE("The close button of a widgets toast removes it", "[widgets][toast]")
