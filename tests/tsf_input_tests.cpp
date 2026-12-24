@@ -10,6 +10,7 @@
 #include <textstor.h>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <chrono>
 #include <cstdint>
@@ -1058,6 +1059,122 @@ TEST_CASE("A typed character the app does not take leaves the IME on the app tex
     REQUIRE(app.draft.text == u8"가나");
     REQUIRE(tip.compose(L"다"));
     REQUIRE(host.compositions.back().text == u8"가나다");
+}
+
+// 앱의 글로 돌아가기 전에 다음 음절을 시작하면 입력기의 글에는 앱이 버린 글자가 남아 있다. 그 위에 이어 친 음절도 남아야 한다.
+TEST_CASE("Syllables typed right after a character the field drops all land", "[win32][tsf][dropped-character]")
+{
+    const com_scope com {};
+    if (com.ready() == false)
+        SKIP("COM apartment initialization failed.");
+
+    stub_host host {};
+    const std::unique_ptr<luil::win32::tsf_input_session> session {
+        luil::win32::tsf_input_session::create(nullptr, host),
+    };
+    if (session == nullptr)
+        SKIP("Text Services Framework is not available on this machine.");
+    host.focused = luil::text_input_target { 1 };
+    session->synchronize();
+    slow_app app { host, *session };
+    const bool inserted_only { GENERATE(false, true) };
+    CAPTURE(inserted_only);
+    if (inserted_only)
+        app.filter = luil::text_selection_filter {
+            .transform = [](const std::u8string_view text, const std::size_t caret, const std::size_t anchor) {
+                luil::filtered_text kept {};
+                for (std::size_t at { 0 }; at < text.size(); ++at)
+                {
+                    if (text[at] == u8' ')
+                        continue;
+                    kept.text.push_back(text[at]);
+                    kept.caret += at < caret ? 1u : 0u;
+                    kept.anchor += at < anchor ? 1u : 0u;
+                }
+                return kept;
+            },
+            .inserted_only = true,
+        };
+    else
+        app.filter = [](const std::u8string_view text) {
+            std::u8string kept { text };
+            std::erase(kept, u8' ');
+            return kept;
+        };
+    fake_tip tip {};
+    REQUIRE(tip.compose(L"가"));
+    REQUIRE(tip.commit());
+    app.type(U' ');
+
+    SECTION("One syllable")
+    {
+        REQUIRE(tip.compose(L"나"));
+        app.handle();
+        app.frame(stalled_frame);
+        REQUIRE(session->composing());
+        REQUIRE(tip.commit());
+        app.handle();
+        app.frame();
+        CHECK(app.draft.text == u8"가나");
+    }
+
+    SECTION("A run of syllables with an app that keeps up")
+    {
+        REQUIRE(tip.compose(L"나"));
+        app.handle();
+        app.frame();
+        REQUIRE(tip.commit_then_compose(L"다"));
+        app.handle();
+        app.frame();
+        CHECK(session->composing());
+        REQUIRE(tip.commit_then_compose(L"라"));
+        app.handle();
+        app.frame();
+        CHECK(session->composing());
+        REQUIRE(tip.commit());
+        app.handle();
+        app.frame();
+        CHECK(app.draft.text == u8"가나다라");
+    }
+
+    SECTION("A run of syllables with an app that falls behind")
+    {
+        // 앱이 번호를 돌려준 적이 없어 답 없는 편집은 한도까지만 기다린다. 그 안에서 늦는다.
+        REQUIRE(tip.compose(L"나"));
+        app.frame(std::chrono::milliseconds { 100 });
+        REQUIRE(tip.commit_then_compose(L"다"));
+        app.frame(std::chrono::milliseconds { 100 });
+        app.handle(1);
+        app.frame();
+        REQUIRE(session->composing());
+        REQUIRE(tip.commit());
+        app.handle();
+        app.frame();
+        CHECK(app.draft.text == u8"가나다");
+    }
+
+    SECTION("More dropped characters between the syllables")
+    {
+        app.type(U' ');
+        REQUIRE(tip.compose(L"나"));
+        app.handle(2);
+        app.frame();
+        REQUIRE(tip.commit());
+        app.type(U' ');
+        REQUIRE(tip.compose(L"다"));
+        app.handle();
+        app.frame();
+        CHECK(session->composing());
+        REQUIRE(tip.commit());
+        app.handle();
+        app.frame();
+        CHECK(app.draft.text == u8"가나다");
+    }
+
+    // 버린 글자를 걷어 낸 뒤에는 입력기가 앱의 글 위에 선다.
+    CHECK(tip.terminated == 0);
+    REQUIRE(tip.compose(L"끝"));
+    CHECK(host.compositions.back().text == app.draft.text + u8"끝");
 }
 
 // 앱이 글자를 넣는 대신 다른 글을 실으면(구분 글자로 항목을 만드는 칸) 기다리지 않는다.
