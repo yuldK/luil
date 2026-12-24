@@ -80,6 +80,11 @@ namespace luil {
     struct text_selection_filter
     {
         std::function<filtered_text(std::u8string_view, std::size_t, std::size_t)> transform;
+        // 참이면 전체 교체(`replace_all`)에서도 새로 들어온 구간만 `transform`에 준다. 거짓이면 글 전체를 준다.
+        //  - 새 구간은 지금 초안과 견주어 찾고 그 앞뒤의 글은 그대로 둔다. IME와 보조 기술은 글 전체를 보내므로,
+        //    "방금 들어온 조각"에 거는 규칙(`number_selection_filter`)은 이 값이 참이어야 한다.
+        //  - 그런 필터를 감싸 합칠 때는 이 값도 함께 옮긴다.
+        bool inserted_only { false };
 
         [[nodiscard]] std::u8string operator()(const std::u8string_view text) const
         {

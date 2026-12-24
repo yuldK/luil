@@ -2,6 +2,7 @@
 
 #include "luil/ui/number_input.h"
 
+#include "luil/text/utf8_text.h"
 #include "luil/ui/app_message.h"
 #include "luil/ui/dialog_elements.h"
 #include "luil/ui/ui_element.h"
@@ -48,6 +49,27 @@ namespace {
     [[nodiscard]] std::optional<std::u8string> stepped(const std::u8string_view text, const luil::number_input_range& range, const value_step step)
     {
         return luil::stepped_number_input(text, range, step);
+    }
+
+    // 조각의 글자마다 숫자 거르기를 거는 선택 필터다. 글 전체에서 글자를 버리므로 끝점이 옮겨지는지 잴 수 있다.
+    [[nodiscard]] luil::text_selection_filter digit_by_digit()
+    {
+        const auto digits { luil::number_selection_filter(seconds_range()) };
+        const auto by_character = [digits](const std::u8string_view text, const std::size_t caret, const std::size_t anchor) {
+            luil::filtered_text kept {};
+            for (std::size_t at { 0 }; at < text.size();)
+            {
+                const std::size_t length { luil::text::utf8_decode(text, at).length };
+                kept.text += digits(text.substr(at, length));
+                at += length;
+                if (at <= caret)
+                    kept.caret = kept.text.size();
+                if (at <= anchor)
+                    kept.anchor = kept.text.size();
+            }
+            return kept;
+        };
+        return { by_character };
     }
 
     class number_policy final : public luil::interaction_policy
@@ -226,31 +248,91 @@ TEST_CASE("A number field steps decimals exactly and writes the configured place
     REQUIRE(luil::format_number_input(0.004, range) == u8"0.00");
 }
 
-TEST_CASE("A number filter keeps only what a number of the range can contain", "[number][input]")
+TEST_CASE("A number filter drops a typed character a number of the range cannot contain", "[number][input]")
 {
-    // 붙여넣은 금액과 IME 전각 확정 조각이다.
     const luil::text_insert_filter positive_integers { luil::number_input_filter(seconds_range()) };
-    REQUIRE(positive_integers(u8"1 200 원") == u8"1200");
-    REQUIRE(positive_integers(u8"３０") == u8"30");
-    REQUIRE(positive_integers(u8"-1.5") == u8"15");
+    REQUIRE(positive_integers(u8"7") == u8"7");
+    REQUIRE(positive_integers(u8"３") == u8"3");
+    for (const std::u8string_view dropped : { u8"원", u8" ", u8",", u8".", u8"-", u8"+" })
+        REQUIRE(positive_integers(dropped).empty());
+    REQUIRE(positive_integers(u8"").empty());
 
     const luil::text_insert_filter signed_decimals { luil::number_input_filter({ .minimum = -10.0, .maximum = 10.0, .decimals = 1 }) };
-    REQUIRE(signed_decimals(u8"−1.5") == u8"-1.5");
-    REQUIRE(signed_decimals(u8"．5") == u8".5");
-    // 조각만 보므로 이어 붙여 틀린 글은 검사가 잡는다.
-    REQUIRE(signed_decimals(u8"1..2") == u8"1..2");
-    REQUIRE(luil::check_number_input(u8"1..2", { .minimum = -10.0, .maximum = 10.0, .decimals = 1 }).problem == number_input_problem::not_a_number);
-
-    // 편집 다리에 그대로 꽂힌다.
-    luil::text::text_edit_state state {};
-    luil::apply_text_edit(state, luil::text_edit_request { .target = number_target, .command = luil::text::text_edit_command::insert, .text = u8"12초" }, positive_integers);
-    REQUIRE(state.text == u8"12");
+    REQUIRE(signed_decimals(u8"−") == u8"-");
+    REQUIRE(signed_decimals(u8"．") == u8".");
+    REQUIRE(signed_decimals(u8",").empty());
 }
 
-TEST_CASE("Full replacements map both UTF-8 selection ends through number filtering", "[number][input]")
+TEST_CASE("A number filter inserts a pasted or committed piece as it is and the check reports it", "[number][input]")
+{
+    const luil::number_input_range integers { seconds_range() };
+    const luil::number_input_range tenths { .minimum = -10.0, .maximum = 10.0, .decimals = 1 };
+    const auto pasted = [](const std::u8string_view text, const luil::number_input_range& range) {
+        luil::text::text_edit_state state {};
+        luil::apply_text_edit(state, luil::text_edit_request { .target = number_target, .command = luil::text::text_edit_command::insert, .text = std::u8string { text } }, luil::number_input_filter(range));
+        return state.text;
+    };
+
+    // 글자를 버리면 127·35가 되어 값이 조용히 바뀐다.
+    REQUIRE(pasted(u8"12.7", integers) == u8"12.7");
+    REQUIRE(luil::check_number_input(pasted(u8"12.7", integers), integers).problem == number_input_problem::too_precise);
+    REQUIRE(pasted(u8"3,5", tenths) == u8"3,5");
+    REQUIRE(luil::check_number_input(pasted(u8"3,5", tenths), tenths).problem == number_input_problem::not_a_number);
+    REQUIRE(pasted(u8"-1", integers) == u8"-1");
+    REQUIRE(luil::check_number_input(pasted(u8"-1", integers), integers).problem == number_input_problem::below_minimum);
+    REQUIRE(pasted(u8"1 200 원", integers) == u8"1 200 원");
+    // 전각 숫자도 그대로 두고 검사가 읽는다.
+    REQUIRE(pasted(u8"３０", integers) == u8"３０");
+    REQUIRE(luil::check_number_input(pasted(u8"３０", integers), integers) == luil::number_input_check { number_input_problem::none, 30.0 });
+}
+
+TEST_CASE("A full replacement filters only the piece that is new to the draft", "[number][input]")
+{
+    // IME와 소프트 키보드는 친 글자 하나도 글 전체로 보낸다.
+    const auto filter { luil::number_input_filter(seconds_range()) };
+    luil::text::text_edit_state state {};
+    const auto replace = [&state, &filter](std::u8string text, const std::size_t caret) {
+        luil::apply_text_edit(state, luil::text_edit_request { .target = number_target, .command = luil::text::text_edit_command::replace_all, .offset = caret, .text = std::move(text) }, filter);
+    };
+
+    replace(u8"1", 1);
+    replace(u8"15", 2);
+    REQUIRE(state.text == u8"15");
+    replace(u8"15.", 3);
+    REQUIRE(state.text == u8"15");
+    REQUIRE(state.caret == 2u);
+    REQUIRE(state.anchor == 2u);
+    // 가운데에 친 글자를 버리면 caret은 친 자리에 남는다.
+    replace(u8"1원5", 4);
+    REQUIRE(state.text == u8"15");
+    REQUIRE(state.caret == 1u);
+    REQUIRE(state.anchor == 1u);
+    // 친 전각 숫자는 ASCII로 옮기고 뒤의 caret은 줄어든 길이만큼 당긴다.
+    replace(u8"1３5", 5);
+    REQUIRE(state.text == u8"135");
+    REQUIRE(state.caret == 3u);
+
+    // 여러 글자가 한 번에 들어온 확정은 그대로 둔다. 그 뒤 caret을 옮기거나 더 쳐도 담긴 글은 다시 거르지 않는다.
+    luil::text::text_edit_set_text(state, u8"", true);
+    replace(u8"3,5", 3);
+    REQUIRE(state.text == u8"3,5");
+    replace(u8"3,5", 1);
+    REQUIRE(state.text == u8"3,5");
+    REQUIRE(state.caret == 1u);
+    replace(u8"3,51", 4);
+    REQUIRE(state.text == u8"3,51");
+    replace(u8"3,51원", 7);
+    REQUIRE(state.text == u8"3,51");
+    REQUIRE(state.caret == 4u);
+    // 지우기는 거를 것이 없다.
+    replace(u8"3,1", 2);
+    REQUIRE(state.text == u8"3,1");
+}
+
+TEST_CASE("Full replacements map both UTF-8 selection ends through a selection filter", "[number][input]")
 {
     luil::text::text_edit_state state {};
-    const auto filter { luil::number_input_filter(seconds_range()) };
+    const luil::text_selection_filter filter { digit_by_digit() };
     luil::text_edit_request edit { .command = luil::text::text_edit_command::replace_all, .offset = 3, .text = u8"１234" };
     luil::apply_text_edit(state, edit, filter);
     REQUIRE(state.caret == 1u);
@@ -270,7 +352,7 @@ TEST_CASE("Full replacements map both UTF-8 selection ends through number filter
 TEST_CASE("A composed selection filter maps both selection ends through the typed overload", "[number][input]")
 {
     // 숫자 거르기 뒤에 네 글자로 자르는 필터를 앱이 합친다.
-    const auto digits { luil::number_selection_filter(seconds_range()) };
+    const auto digits { digit_by_digit() };
     const auto cap = [digits](const std::u8string_view text, const std::size_t caret, const std::size_t anchor) {
         auto kept { digits.transform(text, caret, anchor) };
         kept.text.resize(std::min<std::size_t>(kept.text.size(), 4u));

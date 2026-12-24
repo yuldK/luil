@@ -3,6 +3,7 @@
 
 #include "luil/messaging/envelope.h"
 #include "luil/text/case_fold.h"
+#include "luil/text/text_change.h"
 #include "luil/ui/menu_bar_element.h"
 #include "luil/ui/zoom_view_element.h"
 #include "ui/access_key.h"
@@ -1266,6 +1267,33 @@ namespace luil {
                 return true;
             return filter != nullptr && state.text == filter(*request.base);
         }
+
+        // 전체 교체에서 지금 초안에 없던 구간만 거른다. 이미 담긴 글(붙여 넣은 채로 둔 글)은 다시 거르지 않는다.
+        void replace_filtering_inserted(text::text_edit_state& state, const text_edit_request& request, const text_selection_filter& filter)
+        {
+            const text::text_change change { text::text_change_between(state.text, request.text) };
+            const std::size_t end { change.offset + change.inserted };
+            const std::size_t anchor { request.anchor.value_or(request.offset) };
+            std::u8string text { request.text };
+            filtered_text kept {};
+            // 지우기나 caret만 옮긴 교체에는 거를 조각이 없다.
+            if (change.inserted != 0)
+            {
+                const auto within = [&change, end](const std::size_t offset) { return std::clamp(offset, change.offset, end) - change.offset; };
+                kept = filter.transform(std::u8string_view { request.text }.substr(change.offset, change.inserted), within(request.offset), within(anchor));
+                text.replace(change.offset, change.inserted, kept.text);
+            }
+            // 받은 글의 끝점을 거른 글의 자리로 옮긴다. 구간 앞은 그대로고 뒤는 길이 차이만큼 밀린다.
+            const auto moved = [&change, &kept, end](const std::size_t offset, const std::size_t inside) {
+                if (offset <= change.offset)
+                    return offset;
+                if (offset >= end)
+                    return offset - change.inserted + kept.text.size();
+                return change.offset + inside;
+            };
+            text::text_edit_replace_all(state, text, moved(request.offset, kept.caret));
+            state.anchor = text::text_edit_clamp_offset(state.text, moved(anchor, kept.anchor));
+        }
     }
 
     void apply_text_edit(text::text_edit_state& state, const text_edit_request& request, const text_insert_filter& filter)
@@ -1344,6 +1372,11 @@ namespace luil {
         case text::text_edit_command::replace_all:
             if (const auto* const mapping { filter.target<text_selection_filter>() }; mapping != nullptr && mapping->transform != nullptr)
             {
+                if (mapping->inserted_only)
+                {
+                    replace_filtering_inserted(state, request, *mapping);
+                    return;
+                }
                 const auto result { mapping->transform(request.text, request.offset, request.anchor.value_or(request.offset)) };
                 text::text_edit_replace_all(state, result.text, result.caret);
                 state.anchor = text::text_edit_clamp_offset(state.text, result.anchor);

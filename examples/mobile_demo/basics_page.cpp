@@ -47,7 +47,7 @@ namespace mobile_demo {
             return luil::text_line_height(note_text_size, note_line_height - note_text_size) + 4.0f + scaled_input_height();
         }
 
-        // 숫자 칸의 범위다. 붙여넣기와 IME 확정은 라이브러리 거르기(`number_input_filter`)가 숫자만 남긴다 — 전각 숫자도 ASCII로 옮긴다.
+        // 숫자 칸의 범위다. 라이브러리 거르기(`number_input_filter`)는 친 글자 하나만 거른다(전각 숫자는 ASCII로 옮긴다). 붙여넣기와 IME 확정 조각은 그대로 들어간다.
         [[nodiscard]] luil::number_input_range number_range()
         {
             return { .minimum = 0.0 };

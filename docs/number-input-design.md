@@ -40,14 +40,15 @@ config.number = luil::text_input_number {
 - 값은 `10^decimals` 배의 정수로 다룬다. 0.1을 세 번 더해도 0.30000000000000004가 되지 않는다. 다룰 수 있는 크기는 그 정수가 ±10^15 안에 드는 만큼이다. 넘치면 부호에 따라 범위 밖(`below_minimum`·`above_maximum`)이다.
 - IME 조합 중인 글은 읽지 않는다. 검사는 확정 글(`text_input_view::text`)로 한다. 조합하는 동안 오류 줄이 깜빡이지 않는다.
 
-## 걸러 넣기(붙여넣기·IME)
+## 걸러 넣기(타자·붙여넣기·IME)
 
-`number_input_filter(range)`는 `apply_text_edit`에 넘기는 `text_insert_filter`다. 넣는 글에서 그 범위의 숫자에 나올 수 있는 글자만 남긴다.
+`number_input_filter(range)`는 `apply_text_edit`에 넘기는 `text_insert_filter`다. **한 글자씩 치는 입력만 거르고, 여러 글자가 한 번에 들어오는 조각(붙여넣기, IME 확정)은 그대로 넣는다.**
 
-- 숫자는 남긴다. `-`·`+`는 최솟값이 0보다 작을 때만, `.`은 `decimals`가 0보다 클 때만 남긴다. 전각 글자는 ASCII로 바꿔 남긴다.
-- 공백·쉼표·그 밖의 글자는 버린다. 붙여넣은 "1 200 원"은 "1200"이 된다.
-- 넣는 조각만 보고 거르므로 "1..2"처럼 조각을 이어 붙여 틀린 글은 막지 못한다. 그것은 검사가 `not_a_number`로 잡는다. 거르기는 "칸에 들어갈 수 없는 글자"를 막고, 검사는 "숫자로 읽히는가·범위 안인가"를 본다.
-- `number_input_filter`는 `text_selection_filter`를 담고 있다. 전체 교체에서는 전각 문자와 버린 문자를 반영해 원문 caret과 anchor를 각각 변환한다. 앱이 필터를 별도 문자열 전용 람다로 감싸면 위치 변환은 전달되지 않는다. 다른 필터와 합칠 때는 `number_selection_filter(range)`로 받은 `text_selection_filter`를 새 `text_selection_filter` 안에서 부르고, 그것을 `apply_text_edit`의 `text_selection_filter` 꼴에 넘긴다.
+- 코드포인트 하나짜리 조각은 그 범위의 숫자에 나올 수 있는 글자일 때만 남는다. 숫자는 남긴다. `-`·`+`는 최솟값이 0보다 작을 때만, `.`은 `decimals`가 0보다 클 때만 남긴다. 전각 글자는 ASCII로 바꿔 남긴다. 그 밖은 버린다.
+- 둘 이상이 온 조각은 손대지 않는다. 글자를 버려 숫자만 남기면 정수 칸에 붙인 "12.7"이 127이, 소수 칸에 붙인 "3,5"가 35가 되고 범위 안이면 오류 없이 확정된다. 원문을 남기면 검사가 `too_precise`·`not_a_number`를 내고, 앱이 오류 줄로 보이며, 사용자가 원문을 보고 고친다. 전각 숫자는 그대로 두어도 검사가 읽는다.
+- 그러므로 거르기를 쓰는 앱도 `check_number_input`의 결과를 `error`로 보이고 저장을 막아야 한다. 칸의 글에 숫자가 아닌 것이 남을 수 있다.
+- **전체 교체(`replace_all`)에서는 새로 들어온 구간만 본다.** IME, 소프트 키보드, 보조 기술은 친 글자 하나도 글 전체로 보낸다. 글 전체를 거르면 붙여 넣어 남긴 원문이 caret을 옮기는 것만으로 바뀌고, 글 전체의 길이로 판정하면 친 글자가 걸러지지 않는다. `apply_text_edit`이 지금 초안과 견주어 바뀐 구간을 찾아 그것만 필터에 주고, 앞뒤의 글은 그대로 둔다. 필터가 `text_selection_filter::inserted_only`로 이것을 청한다.
+- `number_input_filter`는 `text_selection_filter`를 담고 있다. 전체 교체에서는 바꾸거나 버린 글자를 반영해 원문 caret과 anchor를 각각 변환한다. 앱이 필터를 별도 문자열 전용 람다로 감싸면 위치 변환과 새 구간만 보는 규칙이 함께 사라진다. 다른 필터와 합칠 때는 `number_selection_filter(range)`로 받은 `text_selection_filter`를 새 `text_selection_filter` 안에서 부르고 `inserted_only`를 옮겨 담아, `apply_text_edit`의 `text_selection_filter` 꼴에 넘긴다.
 
 ## 증감
 
@@ -103,9 +104,9 @@ config.number = luil::text_input_number {
 
 - `tests/number_input_tests.cpp`:
   - 읽기: 전각 숫자, U+2212, 공백, 쉼표 거부, 자릿수, 넘침;
-  - 범위 밖 판정과 거르기(붙여넣기 조각, IME 확정 조각);
+  - 범위 밖 판정과 거르기(친 글자 하나는 거르고 붙여넣기 조각은 그대로, 전체 교체의 새 구간);
   - 눈금 맞추기·접기·빈 글에서의 증감과 소수 표기;
   - 칸의 ↑↓·PageUp/PageDown 증감, ←→ caret 유지, 조합 중 삼킴, 스핀 단추 클릭;
   - 오류 줄의 높이, 상자 영역, 접근 이름·오류·invalid.
 - `tests/uia_provider_tests.cpp`: `IsDataValidForForm`·`HelpText`·`FullDescription` 읽기, 오류 글이 생길 때의 속성 변화와 알림.
-- 데모 "기본" 페이지(`--page=basics`)의 "숫자 칸": 0–3600을 5씩 증감하고, 스핀 단추가 있으며, 범위 밖이면 오류 줄이 선다. 붙여넣기와 IME 확정은 `number_input_filter`가 거른다.
+- 데모 "기본" 페이지(`--page=basics`)의 "숫자 칸": 0–3600을 5씩 증감하고, 스핀 단추가 있으며, 범위 밖이면 오류 줄이 선다. 친 글자는 `number_input_filter`가 거르고, 붙여 넣은 "12.7"처럼 읽을 수 없는 조각은 남아 오류 줄이 선다.
