@@ -84,6 +84,8 @@ IME의 편집에는 `text_edit_request::sequence`가 실린다. 앱은 `apply_te
 
 상한과 알림은 네 플랫폼(Windows·macOS·iOS·Android)이 모두 지킨다. 붙여넣기 요청에 거는 것이라 입력기를 거쳐 들어오는 글(키보드의 클립보드 제안 등)은 재지 않는다.
 
+상한은 글(`clipboard_data::text`)의 길이만 잰다. 글이 상한 안이면 HTML 조각은 이 상한과 견주지 않고 읽는다(Windows만 16 MiB를 넘는 조각을 버린다). Android의 칸 붙여넣기에서 글 URI 항목은 시스템의 `coerceToText`가 Java 쪽에서 글을 다 읽은 뒤에야 길이를 알 수 있어, 상한은 네이티브로 복사하는 것만 막는다.
+
 | 앱이 하려는 일 | 길 |
 | --- | --- |
 | 넣지 않은 까닭 알리기 | `app_delegate::make_paste_rejected_message`가 `clipboard_paste_rejection`(대상, 길이, 상한)을 받는다. 다루지 않으면 붙여넣기가 아무 일도 하지 않은 것처럼 보인다 |
