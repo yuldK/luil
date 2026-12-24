@@ -17,6 +17,7 @@
 #include "include/core/SkTypeface.h"
 
 #include <algorithm>
+#include <atomic>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -408,6 +409,9 @@ namespace luil {
                     std::vector<input_action> moved { move_row(request.command == access_command::move_next) };
                     if (moved.empty())
                         return std::nullopt;
+                    // 이 발행본에서 이미 옮긴 행이다. 두 번째 옮김은 옛 순서로 셈한 것이라 앞의 옮김을 되돌릴 수 있다.
+                    if (access_moved_.exchange(true))
+                        return std::vector<input_action> {};
                     return moved;
                 }
                 // 행의 클릭은 **고르기**다. 펼침은 삼각형이 쥔다.
@@ -436,6 +440,9 @@ namespace luil {
                     return {};
                 return { (*reorder_)(item_.key, *target) };
             }
+
+            // 보조 기술의 옮기기를 낸 적이 있는가다. element는 발행본마다 새로 서므로 새 발행본에서는 다시 받는다.
+            mutable std::atomic<bool> access_moved_ { false };
 
             // 삼각형이 서는 자리의 왼쪽이다 (행 원점 기준, 물리 픽셀).
             // 깊이가 미는 것은 이 값 하나라, 삼각형과 글이 같은 만큼 함께 밀린다.

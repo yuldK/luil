@@ -295,6 +295,9 @@ namespace luil {
     //  - `select`·`expand`·`collapse`는 **방향을 본다.** 이 저장소의 실행은 전부
     //    클릭 하나라 뒤집기인데, UIA의 Expand는 "펼쳐진 상태로 만들라"이지
     //    "펼침을 뒤집으라"가 아니다.
+    //  - `move_previous`·`move_next`는 목록 행과 탭이 발행본(그 element) 하나에 한 번만 낸다. 두 번째는 빈 목록이다 —
+    //    앱이 새 tree를 싣기 전의 element는 옛 순서를 들고 있어, 다시 내면 앞의 옮김을 되돌린다
+    //    (keyboard-reorder-design.md). 그래서 이 두 명령은 실행할 때만 묻는다. 할 수 있는지는 `access_info::move`가 답한다.
     //  - **비활성은 보지 않는다.** `enabled()`는 info에 싣지 않고 부르는 쪽이 직접
     //    읽는 값이고(accessibility-design.md), 어느 낱말로 거절할지를 아는 것도
     //    그쪽이다 (accessibility-action-design.md).
