@@ -790,8 +790,8 @@ namespace luil::win32 {
                 // 창이 어느 모니터에 뜰지는 만들어 봐야 알므로, 만든 뒤 그 모니터의
                 // 배율을 곱해 다시 잡는다 — 안 하면 150% 모니터에서 창이 2/3 크기로 뜬다.
                 // client == window rect(WM_NCCALCSIZE가 0을 돌려준다)라 프레임 보정은 없다.
-                if (initial_placement_.has_value() == false && dpi_ != 96)
-                    SetWindowPos(window_, nullptr, 0, 0, scale_for_dpi(config_.initial_width), scale_for_dpi(config_.initial_height), SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+                if (initial_placement_.has_value() == false)
+                    fit_initial_bounds();
                 if (initial_placement_.has_value() && initial_placement_->placement.maximized)
                 {
                     // 생성 중 WM_GETMINMAXINFO는 WM_NCCREATE보다 먼저 올 수 있어
@@ -884,6 +884,39 @@ namespace luil::win32 {
                 }
                 quit_on_destroy_ = true;
                 return true;
+            }
+
+            // 저장 배치 없이 여는 주 창의 크기와 자리를 정한다. 크기는 창이 뜬 모니터의 배율을 곱한 값이고, 그 모니터의
+            // 작업 영역을 넘으면 작업 영역으로 줄인다. 자리가 작업 영역 밖으로 삐져나오면 안으로 민다.
+            //  - 작업 영역은 최대화한 창이 서는 사각형이다 (`maximized_window_bounds`). 작업 영역을 꽉 채운 창이 자동
+            //    숨김 appbar를 덮지 않는다.
+            //  - 그러지 않으면 배율이 높은 화면에서 첫 화면의 오른쪽·아래가 화면 밖과 작업 표시줄 뒤로 나간다.
+            //  - 최소 크기가 작업 영역보다 크면 OS가 최소 크기를 지키고 왼쪽 위가 작업 영역에 맞는다.
+            void fit_initial_bounds() noexcept
+            {
+                RECT current {};
+                if (GetWindowRect(window_, &current) == FALSE)
+                    return;
+                int x { current.left };
+                int y { current.top };
+                int width { scale_for_dpi(config_.initial_width) };
+                int height { scale_for_dpi(config_.initial_height) };
+                MONITORINFO information {};
+                information.cbSize = sizeof(information);
+                if (GetMonitorInfoW(MonitorFromWindow(window_, MONITOR_DEFAULTTONEAREST), &information) != FALSE)
+                {
+                    const RECT available { maximized_window_bounds(information) };
+                    const screen_area work { available.left, available.top, available.right, available.bottom };
+                    width = std::min(width, work.right - work.left);
+                    height = std::min(height, work.bottom - work.top);
+                    const auto [clamped_x, clamped_y] { clamp_popup_position(x, y, width, height, work) };
+                    x = clamped_x;
+                    y = clamped_y;
+                }
+                // 크기와 자리를 한 번에 옮긴다. 나누면 중간 사각형이 옆 모니터에 걸려 배율이 바뀔 수 있다.
+                const RECT fitted { x, y, x + width, y + height };
+                if (EqualRect(&fitted, &current) == FALSE)
+                    SetWindowPos(window_, nullptr, x, y, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
             }
 
             [[nodiscard]] int run()

@@ -975,6 +975,9 @@ TEST_CASE("Initial placement uses the target monitor DPI and its minimum size", 
         config.minimum_client_width = 600;
         config.minimum_client_height = 400;
         config.initial_position = luil::win32::window_position { information.rcWork.left + 100, information.rcWork.top + 100 };
+        // 물리친 배치는 위의 자리와 이 크기로 선다. 작업 영역을 넘으면 자리를 안으로 밀므로 어느 모니터에나 들어가는 크기를 둔다.
+        config.initial_width = 640;
+        config.initial_height = 420;
         luil::window_placement saved { saved_test_placement(information) };
         saved.width = MulDiv(config.minimum_client_width, static_cast<int>(dpi_x), 96);
         saved.height = MulDiv(config.minimum_client_height, static_cast<int>(dpi_x), 96);
@@ -1117,6 +1120,37 @@ TEST_CASE("A first run without a saved placement reports where the window landed
     REQUIRE(probe.reported_before_close->width == MulDiv(config.initial_width, static_cast<int>(probe.dpi), 96));
     REQUIRE(probe.reported_before_close->height == MulDiv(config.initial_height, static_cast<int>(probe.dpi), 96));
     REQUIRE(probe.reported_before_close->maximized == false);
+}
+
+TEST_CASE("The first window without a saved placement is fitted into the work area", "[win32][window][first-fit]")
+{
+    const MONITORINFO monitor { test_monitor() };
+    const RECT& work { monitor.rcWork };
+
+    // 어느 모니터에서도 작업 영역을 넘는 크기다. 자리를 OS에 맡긴 창은 작업 영역에 꼭 맞는다.
+    luil::win32::window_config oversized {};
+    oversized.initial_width = 20000;
+    oversized.initial_height = 20000;
+    const placement_probe fitted { run_placement_probe(oversized) };
+    CHECK(fitted.before_show.left == work.left);
+    CHECK(fitted.before_show.top == work.top);
+    CHECK(fitted.before_show.right == work.right);
+    CHECK(fitted.before_show.bottom == work.bottom);
+    REQUIRE(fitted.reported_before_close.has_value());
+    CHECK(fitted.reported_before_close->width == work.right - work.left);
+    CHECK(fitted.reported_before_close->height == work.bottom - work.top);
+
+    // 크기는 작업 영역 안이지만 정한 자리에서는 오른쪽·아래가 넘치는 창이다. 크기를 두고 자리만 안으로 민다.
+    //  - 창의 대부분이 이 모니터에 놓이는 자리를 고른다. 옆 모니터에 더 많이 걸치면 그 모니터의 작업 영역으로 민다.
+    luil::win32::window_config corner {};
+    corner.initial_position = luil::win32::window_position { work.right - 400, work.bottom - 300 };
+    corner.initial_width = 500;
+    corner.initial_height = 340;
+    const placement_probe pushed { run_placement_probe(corner) };
+    CHECK(pushed.before_show.right == work.right);
+    CHECK(pushed.before_show.bottom == work.bottom);
+    CHECK(pushed.before_show.right - pushed.before_show.left == MulDiv(corner.initial_width, static_cast<int>(pushed.dpi), 96));
+    CHECK(pushed.before_show.bottom - pushed.before_show.top == MulDiv(corner.initial_height, static_cast<int>(pushed.dpi), 96));
 }
 
 TEST_CASE("Initial placement respects inactive startup policies", "[win32][window]")
