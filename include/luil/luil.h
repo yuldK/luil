@@ -139,6 +139,7 @@
 #include "luil/app/app_delegate.h"
 #include "luil/app/app_host.h"
 #include "luil/app/window_values.h"
+#include "luil/app/ui_popup.h"
 #include "luil/app/color_picker_popup.h"
 #include "luil/app/date_picker_popup.h"
 #include "luil/app/file_dialog.h"

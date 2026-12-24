@@ -2,7 +2,7 @@
 
 `ui_popup::metrics`는 popup이 실제로 선 내용 영역의 물리 크기와 배율을 앱에 알린다. 앱은 그 배율로 popup의 tree를 배치한다. 보조 창의 `ui_window::metrics`, 도킹 표면의 `ui_docked_surface::metrics`와 같은 자리의 통지다.
 
-공개 형식은 [app_host.h](../include/luil/app/app_host.h)의 `popup_metrics`·`ui_popup::metrics`다. 값 규칙은 core의 [popup_metrics.h](../src/host/popup_metrics.h)(`measure_popup`, `popup_metrics_report`)가 맡고, 각 host는 popup을 세운 값을 거기에 넘긴다.
+공개 형식은 [ui_popup.h](../include/luil/app/ui_popup.h)의 `popup_metrics`·`ui_popup::metrics`다. 값 규칙은 core의 [popup_metrics.h](../src/host/popup_metrics.h)(`measure_popup`, `popup_metrics_report`)가 맡고, 각 host는 popup을 세운 값을 거기에 넘긴다.
 
 ## 왜 필요한가
 

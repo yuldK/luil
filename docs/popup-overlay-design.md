@@ -6,7 +6,7 @@ Win32에서 `ui_popup::transparent = true`를 주면 tree의 픽셀 알파로 �
 
 `ui_popup`은 주 창이나 보조 창 위에 떠야 하는 메뉴, dropdown, 긴 tooltip을 별도 Win32 popup surface로 표현한다. Popup은 독립 tree와 렌더러를 가지지만 활성화되지 않으며 frame의 선언으로 수명이 결정된다.
 
-공개 형식은 [app_host.h](../include/luil/app/app_host.h)에 있다. 플랫폼 표면은 [popup_surface.h](../src/win32/popup_surface.h)에 정의된다.
+공개 형식은 [ui_popup.h](../include/luil/app/ui_popup.h)에 있다. 플랫폼 표면은 [popup_surface.h](../src/win32/popup_surface.h)에 정의된다.
 
 ## Frame 선언 모델
 
@@ -75,7 +75,7 @@ Popup 창은 지금 OS의 모양을 따른다. Windows 11처럼 DWM이 창 모�
 - **그림자.** 직각 창은 창 클래스의 `CS_DROPSHADOW`(메뉴·tooltip이 쓰는 그 그림자)다. 둥근 창에는 쓰지 않는다 — 둥글게 잘린 창 밑에 사각 그림자가 깔려 모서리 밖으로 보인다. 둥근 창에는 DWM이 같은 모양의 그림자를 얹는다. 그림자는 창 클래스의 스타일이라 popup마다 고를 수 없으므로 **클래스를 모양별로 둘** 둔다(`.Popup`·`.PopupRounded`). 그래서 같은 id의 popup이 둥근 창과 직각 창 사이를 오가면 대조(`reconcile_popups`)가 옮기지 않고 다시 만든다 — 앵커가 바뀐 popup과 같은 판정이다(`popup_placement::rounded`). 둥근 정도만 바뀐 것(둥글게 ↔ 작게)은 같은 창에 다시 건다.
 - **테두리.** `ui_popup::border`는 "경계를 둔다"이다. 직각 창은 표면이 tree를 다 그린 뒤 1px `tooltip_border` 선을 긋는다(`frame_state::border`). 둥근 창은 그 사각 선을 긋지 않는다 — OS 테두리와 겹치고 모서리에서 사각으로 튀어나온다. 대신 OS 테두리 색을 `DWMWA_BORDER_COLOR`로 같은 역할색(창 바탕 위에 얹은 불투명 결과 — DWM은 알파를 받지 않는다)에 맞춘다. 경계를 끄면 둥근 창은 `DWMWA_COLOR_NONE`으로 OS 테두리도 없앤다. 직각 창에도 OS 테두리는 `DWMWA_COLOR_NONE`이다 — 경계는 표면의 선 하나다. 고대비는 OS 색(`DWMWA_COLOR_DEFAULT`)이 맞다.
 - **명암.** popup에도 `DWMWA_USE_IMMERSIVE_DARK_MODE`를 건다. 어두운 바탕이면 OS 그림자와 테두리가 어두운 모드의 것이라 어울린다. 명암은 테마 이름이 아니라 바탕의 밝기(`is_dark_background`)가 정한다 — 주 창과 같은 규칙이다. 색과 명암은 표면이 그릴 때마다 frame의 팔레트로 견주고 바뀐 때만 DWM에 말한다.
-- **tree의 반지름.** popup 안의 tree가 창과 같은 반지름으로 그리려면 [`popup_corner_radius`](../include/luil/app/app_host.h)가 고른 모서리의 실제 반지름(논리 픽셀)을 답한다. 둥근 모서리를 못 쓰면 0이다. 자기 둘레에 사각 선을 긋는 tree(메뉴)는 둥근 창에서 그 선을 끈다 — `make_menu_popup`이 popup 모양에 맞춰 `menu_config::border`를 정한다.
+- **tree의 반지름.** popup 안의 tree가 창과 같은 반지름으로 그리려면 [`popup_corner_radius`](../include/luil/app/ui_popup.h)가 고른 모서리의 실제 반지름(논리 픽셀)을 답한다. 둥근 모서리를 못 쓰면 0이다. 자기 둘레에 사각 선을 긋는 tree(메뉴)는 둥근 창에서 그 선을 끈다 — `make_menu_popup`이 popup 모양에 맞춰 `menu_config::border`를 정한다.
 
 **물러서기.** 둥근 창은 `ui_platform::rounded_popup_corners`가 참일 때만이다. Win32 host는 주 창을 만들 때 `DWMWA_WINDOW_CORNER_PREFERENCE`에 기본값을 걸어 받는 판인지 묻고(Windows 10 이하는 실패를 돌려준다), 원격 세션(`SM_REMOTESESSION`)과 꺼진 composition이 아닌지를 popup을 대조할 때마다 다시 본다. 원격 데스크톱은 DWM 효과가 꺼져 둥근 창의 그림자와 테두리가 그려지지 않으므로, 그대로 두면 클래스 그림자도 사각 선도 없는 창이 되어 경계가 사라진다 — 그래서 원격 세션은 직각 창, 클래스 그림자, 1px 선으로 물러선다. 바뀌면 플랫폼 성질을 고쳐 적어 앱의 다음 frame이 반지름 0으로 그린다. 판정이 틀려 모서리 선택이 실패하면 그 창은 직각으로 물러서 표면의 선을 다시 켠다 (그림자 없는 클래스라도 선이 경계를 맡는다).
 
