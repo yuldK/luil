@@ -121,6 +121,12 @@ config.initial_placement = saved_placement;
 
 앱에는 두 길로 알린다. 배치 메시지의 `fullscreen`은 tree를 다시 짓는 데 쓰고(캡션 줄을 접는다), `frame_state`에서 `draw_context::fullscreen`으로 흐르는 값은 그리기가 본다. `maximized`와 `fullscreen`은 함께 참이 되지 않는다 — 표면이 모드 하나에서 둘을 함께 세운다.
 
+## 맨 위 창
+
+`ui_frame::topmost`는 주 창이 다른 앱의 창 위에 늘 뜨는가다. UI thread는 게시 wake에서 값이 바뀐 frame만 `HWND_TOPMOST`·`HWND_NOTOPMOST`로 옮긴다. 값이 비면 손대지 않고, 같은 값을 매 frame 실어도 창을 다시 옮기지 않아 밖에서 바꾼 층과 다투지 않는다. 시작 설정은 두지 않았다 — 첫 frame이 실으면 되고, 빈 값이 "시작 설정 그대로"라는 계약은 맨 위가 아닌 창으로 성립한다.
+
+소유된 창(소유된 보조 창, 주 창에 앵커한 popup)은 OS가 소유자와 함께 옮긴다. 독립 창은 따라가지 않는다. 도킹 표면은 이 값과 상관없이 맨 위다. 전체 화면과는 겹쳐 쓴다: 전체 화면인 동안 바꾼 값은 나온 뒤에도 그대로다.
+
 ## 반드시 유지할 불변식
 
 - 창의 모습은 `window_display_mode` 한 값이고, 스타일·hit test·크기 한계·DWM 프레임이 모두 그 값을 본다.
