@@ -121,6 +121,9 @@ namespace {
         folder.add("animated_gif", std::as_bytes(std::span { luil::testing::sample_animated_gif }));
         folder.add("svg", std::string_view { R"(<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8" viewBox="0 0 8 8"><g fill="red"><path d="M0 0h4v4z"/><circle cx="4" cy="4" r="2"/></g></svg>)" });
         folder.add("lottie", std::string_view { R"({"v":"5.7.0","fr":10,"ip":0,"op":10,"w":4,"h":4,"layers":[{"ty":1,"ip":0,"op":10,"st":0,"sw":4,"sh":4,"sc":"#ff0000","ks":{}}]})" });
+        // 문서의 구조를 재는 갈래다: 겹친 참조, 합치는 윤곽, 이어받는 filter와 도형 항목.
+        folder.add("svg_structure", std::string_view { R"svg(<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 8 8"><defs><path id="p" d="M0 0H4V4Z"/><clipPath id="c"><use xlink:href="#p" x="1"/><g transform="translate(2 0)"><rect width="4" height="4" rx="1"/><polygon points="0,0 4,0 2,4"/></g></clipPath><filter id="f"><feComponentTransfer result="a"/><feBlend style="in:a;in2:SourceGraphic"/></filter></defs><circle cx="4" cy="4" r="3" clip-path="url(#c)" filter="url(#f)"/></svg>)svg" });
+        folder.add("lottie_structure", std::string_view { R"({"v":"5.7.0","fr":10,"ip":0,"op":10,"w":4,"h":4,"layers":[{"ty":4,"ind":1,"ip":0,"op":10,"st":0,"ks":{},"shapes":[{"ty":"gr","it":[{"ty":"sh","ks":{"a":0,"k":{"c":true,"v":[[0,0],[4,0],[2,4]],"i":[[0,0],[0,0],[0,0]],"o":[[0,0],[0,0],[0,0]]}}},{"ty":"rc","p":{"a":0,"k":[2,2]},"s":{"a":0,"k":[2,2]},"r":{"a":0,"k":0}},{"ty":"mm","mm":2},{"ty":"fl","c":{"a":0,"k":[1,0,0,1]},"o":{"a":0,"k":100}}]},{"ty":"op","a":{"a":0,"k":1},"lj":1},{"ty":"rp","c":{"a":1,"k":[{"t":0,"s":[1]},{"t":9,"s":[3]}]},"o":{"a":0,"k":0},"m":1,"tr":{"ty":"tr"}}]}]})" });
     }
 
     void write_instances(const std::filesystem::path& root)
