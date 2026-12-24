@@ -353,6 +353,16 @@ target_compile_definitions(luil_core_tests PRIVATE
     "LUIL_TESTS_AVIF=$<BOOL:${LUIL_ENABLE_AVIF}>"
     "LUIL_TESTS_SVG=$<BOOL:${LUIL_ENABLE_SVG}>"
     "LUIL_TESTS_LOTTIE=$<BOOL:${LUIL_ENABLE_LOTTIE}>")
+# 저장소의 프리셋으로 짓는 구성인가. 프리셋 폴더를 비우거나 바꾼 구성에서는 저장소 프리셋을 전제하는 단언을 뺀다.
+set(luil_tests_repository_presets 0)
+if(NOT LUIL_STYLE_PRESETS STREQUAL "")
+    get_filename_component(luil_tests_preset_directory "${LUIL_STYLE_PRESETS}" REALPATH BASE_DIR "${PROJECT_SOURCE_DIR}")
+    get_filename_component(luil_tests_repository_preset_directory "${PROJECT_SOURCE_DIR}/assets/styles" REALPATH)
+    if(luil_tests_preset_directory STREQUAL luil_tests_repository_preset_directory)
+        set(luil_tests_repository_presets 1)
+    endif()
+endif()
+target_compile_definitions(luil_core_tests PRIVATE "LUIL_TESTS_REPOSITORY_PRESETS=${luil_tests_repository_presets}")
 # 문자열 표 test의 시험 표다. 앱이 쓰는 공개 함수를 저장소 안에서 먼저 쓴다.
 luil_add_string_table(luil_core_tests NAME test_strings DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/strings" BASE en)
 
