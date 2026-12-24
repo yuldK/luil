@@ -28,6 +28,9 @@ import javax.net.ssl.SSLSocketFactory;
 
 // Platform socket/TLS only. No Activity, third-party networking library, or UI state.
 public final class WebSocketTransport {
+    // 이만큼 받는 것이 없으면 ping을 보내고, 다시 이만큼 기다려도 아무것도 없으면 끊긴 연결로 본다.
+    private static final long KEEPALIVE = TimeUnit.SECONDS.toNanos(30);
+
     private final Object sendLock = new Object();
     private final SecureRandom random = new SecureRandom();
     private volatile Socket socket;
@@ -37,10 +40,20 @@ public final class WebSocketTransport {
     private InputStream input;
     private OutputStream output;
     private int limit;
+    // `octet`이 쓰는 자리다. 받는 thread만 쓴다.
+    private final byte[] single = new byte[1];
 
-    // `guard`와 함께 보는 상태다.
+    // `guard`가 보는 상태다. 시각은 `System.nanoTime` 값이고, 참·거짓을 시각보다 뒤에 적는다.
     private boolean opened;
     private volatile boolean expired;
+    private volatile boolean silent;
+    private volatile boolean reading;
+    private volatile long heardAt;
+    private volatile boolean writing;
+    private volatile long wroteAt;
+    private volatile boolean pingSent;
+    private volatile long pingedAt;
+    private volatile boolean closing;
 
     // extra is a block of "Name: value\r\n" lines already checked by the native client.
     // Returns the subprotocol the server selected, or an empty string.
@@ -203,7 +216,7 @@ public final class WebSocketTransport {
         return protocol == null ? "" : protocol;
     }
 
-    // 연결 시한을 재는 thread다. 막힐 수 있는 I/O는 하지 않는다. 그래야 막힌 읽기와 쓰기를 늘 풀 수 있다.
+    // 연결 시한과 keepalive를 재는 thread다. 막힐 수 있는 I/O는 하지 않는다. 그래야 막힌 읽기와 쓰기를 늘 풀 수 있다.
     private synchronized void guard(long deadline) {
         try {
             while (!opened && !stopped) {
@@ -215,7 +228,48 @@ public final class WebSocketTransport {
                 }
                 TimeUnit.NANOSECONDS.timedWait(this, left);
             }
+            keepAlive();
         } catch (InterruptedException ignored) { }
+    }
+
+    // 읽기를 기다리는 동안만 침묵으로 센다. 앱이 받은 것을 처리하느라 읽지 않는 동안에는 답이 와 있어도 보지 못한다.
+    private synchronized void keepAlive() throws InterruptedException {
+        boolean asked = false;
+        long askedAfter = 0;
+        long askedAt = 0;
+        while (!stopped) {
+            boolean waiting = reading;
+            long quiet = heardAt;
+            long now = System.nanoTime();
+            long left = KEEPALIVE;
+            if (!waiting || now - quiet < KEEPALIVE) {
+                asked = false;
+                if (waiting) left = KEEPALIVE - (now - quiet);
+            } else {
+                if (!asked || askedAfter != quiet) {
+                    asked = true;
+                    askedAfter = quiet;
+                    askedAt = now;
+                    pingSent = false;
+                    // ping의 쓰기는 막힐 수 있어 이 thread에서 하지 않는다.
+                    spawn("luil-websocket-ping", this::ping);
+                }
+                // ping을 보냈으면 답을, 아직 못 보냈으면 앞을 막은 쓰기가 나아가기를 기다린다.
+                long waited = pingSent ? now - pingedAt : writing ? Math.min(now - askedAt, now - wroteAt) : 0;
+                if (waited >= KEEPALIVE) {
+                    silent = true;
+                    cut();
+                    return;
+                }
+                left = KEEPALIVE - waited;
+            }
+            TimeUnit.NANOSECONDS.timedWait(this, left);
+        }
+    }
+
+    private void ping() {
+        // 실패는 읽기와 시한이 알린다.
+        try { frame(new byte[0], 9); } catch (IOException ignored) { }
     }
 
     // TCP socket을 접고 닫아 막힌 read와 write를 함께 푼다. 접기만으로는 막힌 read가 깨지 않는 OS가 있어 닫기까지 한다.
@@ -232,24 +286,42 @@ public final class WebSocketTransport {
         return false;
     }
 
+    // `guard`에 읽기를 기다리기 시작했다고 알린다.
+    private int some(byte[] bytes, int at, int size) throws IOException {
+        heardAt = System.nanoTime();
+        reading = true;
+        try {
+            int got = input.read(bytes, at, size);
+            if (got < 0) throw new EOFException();
+            return got;
+        } finally {
+            reading = false;
+        }
+    }
+
     private int octet() throws IOException {
-        int value = input.read();
-        if (value < 0) throw new EOFException();
-        return value;
+        some(single, 0, 1);
+        return single[0] & 255;
     }
 
     private byte[] read(int size) throws IOException {
         byte[] bytes = new byte[size];
-        for (int at = 0; at < size;) {
-            int got = input.read(bytes, at, size - at);
-            if (got < 0) throw new EOFException();
-            at += got;
-        }
+        for (int at = 0; at < size;) at += some(bytes, at, size - at);
         return bytes;
     }
 
     // Leading byte is the completed message opcode (1/2/8). Control frames never escape this class.
+    // keepalive에 답이 없어 끊었으면 예외 대신 null을 돌려준다.
     public byte[] receive() throws Exception {
+        try {
+            return message();
+        } catch (IOException failure) {
+            if (silent && !stopped) return null;
+            throw failure;
+        }
+    }
+
+    private byte[] message() throws Exception {
         ByteArrayOutputStream message = new ByteArrayOutputStream();
         int kind = 0;
         for (;;) {
@@ -307,6 +379,8 @@ public final class WebSocketTransport {
 
     private void frame(byte[] bytes, int opcode) throws IOException {
         synchronized (sendLock) {
+            // Close를 보낸 뒤에는 ping을 잇지 않는다. 그 뒤의 기다림은 client의 닫기 시한이 잰다.
+            if (opcode == 9 && closing) return;
             byte[] mask = new byte[4];
             random.nextBytes(mask);
             int length = bytes.length;
@@ -324,15 +398,27 @@ public final class WebSocketTransport {
                 for (int shift = 56; shift >= 0; shift -= 8) chunk[used++] = (byte) ((long) length >>> shift);
             }
             for (byte octet : mask) chunk[used++] = octet;
-            int at = 0;
-            do {
-                int count = Math.min(chunk.length - used, length - at);
-                for (int i = 0; i < count; ++i) chunk[used + i] = (byte) (bytes[at + i] ^ mask[(at + i) & 3]);
-                output.write(chunk, 0, used + count);
-                at += count;
-                used = 0;
-            } while (at < length);
-            output.flush();
+            wroteAt = System.nanoTime();
+            writing = true;
+            try {
+                int at = 0;
+                do {
+                    int count = Math.min(chunk.length - used, length - at);
+                    for (int i = 0; i < count; ++i) chunk[used + i] = (byte) (bytes[at + i] ^ mask[(at + i) & 3]);
+                    output.write(chunk, 0, used + count);
+                    wroteAt = System.nanoTime();
+                    at += count;
+                    used = 0;
+                } while (at < length);
+                output.flush();
+            } finally {
+                writing = false;
+            }
+            if (opcode == 8) closing = true;
+            if (opcode == 9) {
+                pingedAt = System.nanoTime();
+                pingSent = true;
+            }
         }
     }
 

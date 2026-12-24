@@ -1234,6 +1234,10 @@ TEST_CASE("Android WebSocket reports the null answer of its transport as timed o
     {
         current->null_call = "open";
     }
+    SECTION("receiving")
+    {
+        current->null_call = "receive";
+    }
     std::mutex mutex {};
     std::condition_variable changed {};
     std::vector<websocket_event> closed {};
