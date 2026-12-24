@@ -144,6 +144,8 @@ namespace luil {
         if (action_ == nullptr)
             return;
 
+        // 동작 단추는 토스트의 부품이라 토스트가 꺼지면 함께 꺼진다.
+        action_->set_parent_enabled(enabled());
         const float scale { context.scale > 0.0f ? context.scale : 1.0f };
         const float button_width { action_width_of(config_) * scale };
         const float button_height { 24.0f * scale };
@@ -253,6 +255,7 @@ namespace luil {
             const std::optional<size_f> size { toast->preferred_size(measure, config_.width) };
             const float height { (size.has_value() ? size->height : toast_height) * scale };
             const float y { at_top ? context.slot.y + offset : context.slot.y + context.slot.height - offset - height };
+            toast->set_parent_enabled(enabled());
             toast->arrange(context.for_child({ x, y, width, height }));
             offset += height + spacing;
         }

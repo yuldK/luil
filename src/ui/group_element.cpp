@@ -119,6 +119,8 @@ namespace luil {
         set_bounds({ context.slot.x, context.slot.y, context.slot.width, (header + content) * scale });
 
         const float header_height { header * scale };
+        // 머리는 그룹의 부품이라 그룹이 꺼지면 함께 꺼진다. 내용은 앱의 것이라 번지지 않는다.
+        header_->set_parent_enabled(enabled());
         header_->arrange(context.for_child({ context.slot.x, context.slot.y, context.slot.width, header_height }));
         if (content_ != nullptr)
             content_->arrange(context.for_child({ context.slot.x, context.slot.y + header_height, context.slot.width, config_.content_height * scale }));

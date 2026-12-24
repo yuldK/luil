@@ -461,6 +461,7 @@ namespace luil {
         for (const std::unique_ptr<ui_element>& child : children())
         {
             const float width { (child->id().kind == ui_element_kind::zoom_label ? 64.0f : 56.0f) * scale * fit };
+            child->set_parent_enabled(enabled());
             child->arrange(context.for_child({ x, context.slot.y, width, context.slot.height }));
             x += width + 4.0f * scale * fit;
         }

@@ -245,6 +245,9 @@ namespace luil {
         const float row_center { row_top + plan.line_height * scale / 2.0f };
         const float close_size { plan.close_size * scale };
         const float right_edge { slot.x + slot.width - part_gap * scale };
+        // 동작·닫기 단추는 막대의 부품이라 막대가 꺼지면 함께 꺼진다.
+        for (const std::unique_ptr<ui_element>& part : children())
+            part->set_parent_enabled(enabled());
         if (close_ != nullptr)
             close_->arrange(context.for_child({ right_edge - close_size, row_center - close_size / 2.0f, close_size, close_size }));
         if (action_ == nullptr)

@@ -1381,6 +1381,8 @@ namespace luil {
         void set_bounds(const rect_f& bounds) noexcept;
         void set_enabled(bool value) noexcept;
         // 복합 컨트롤의 배치 때 전달한다. 부모가 다시 켜져도 자식 고유의 잠금은 풀지 않는다.
+        //  - 비활성은 자식에게 저절로 번지지 않는다. 라이브러리의 복합 요소는 자기가 조립한 부품에 전하고, 앱이 넣은
+        //    내용에는 전하지 않는다 (docs/concepts/ui-element.md).
         void set_parent_enabled(bool value) noexcept;
         void set_visible(bool value) noexcept;
         // 후보 popup처럼 입력 칸의 논리 초점을 유지하는 표면에 쓴다.

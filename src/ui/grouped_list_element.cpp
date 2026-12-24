@@ -139,6 +139,8 @@ namespace luil {
                 header_y = viewport_top;
             if (header_y > end_y - header_height)
                 header_y = end_y - header_height;
+            // 머리행은 목록의 부품이라 목록이 꺼지면 함께 꺼진다. 그룹 내용은 앱의 것이라 번지지 않는다.
+            item.header->set_parent_enabled(enabled());
             item.header->arrange(context.for_child({ context.slot.x, header_y, context.slot.width, header_height }));
             begin += header + item.content_height;
         }

@@ -493,7 +493,11 @@ namespace luil {
                     }
                 }
         for (std::size_t index { 0 }; index < children().size(); ++index)
+        {
+            // 링크는 markdown의 부품이라 element가 꺼지면 함께 꺼진다.
+            children()[index]->set_parent_enabled(enabled());
             static_cast<markdown_link*>(children()[index].get())->place(std::move(fragments[index]));
+        }
     }
     void markdown_element::draw(draw_context& context, const interaction_snapshot& interaction) const
     {

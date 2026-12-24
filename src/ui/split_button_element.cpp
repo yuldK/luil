@@ -212,6 +212,9 @@ namespace luil {
     void split_button_element::arrange(const arrange_context& context)
     {
         set_bounds(context.slot);
+        // 두 절반은 `config.enabled`와 element의 비활성을 함께 따른다.
+        for (const std::unique_ptr<ui_element>& half : children())
+            half->set_parent_enabled(enabled());
         if (arrow_ == nullptr)
             return;
         if (body_ == nullptr)

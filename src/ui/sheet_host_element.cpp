@@ -314,6 +314,11 @@ namespace luil {
         screen_ = context.knows_surface() ? context.surface : rect_f {};
         if (scrim_ != nullptr)
             scrim_->arrange(context);
+        // 덮개·판·손잡이는 host의 부품이라 host가 꺼지면 함께 꺼진다. 판에 담긴 내용은 앱의 것이라 번지지 않는다.
+        if (scrim_ != nullptr)
+            scrim_->set_parent_enabled(enabled());
+        surface_->set_parent_enabled(enabled());
+        handle_->set_parent_enabled(enabled());
         static_cast<sheet_surface_element*>(surface_)->place(context.for_child(sheet_surface_bounds(config_, context.slot, scale)), context.slot, handle_, content_, kind_);
 
         // 끌기는 아래 시트만이다. 이번 배치의 자리 높이로 놓을 자리를 정한다.

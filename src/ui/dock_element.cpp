@@ -69,6 +69,7 @@ namespace luil {
                         slot.y = start;
                         slot.height = lengths[index];
                     }
+                    children()[index]->set_parent_enabled(enabled());
                     children()[index]->arrange(context.for_child(slot));
                     start += lengths[index];
                 }
@@ -113,6 +114,8 @@ namespace luil {
             {
                 set_bounds(context.slot);
                 const float height { std::clamp(tab_height_ * context.scale, 0.0f, std::max(0.0f, context.slot.height)) };
+                // 탭 막대는 dock의 부품이라 함께 꺼진다. 내용은 앱의 것이라 번지지 않는다.
+                children()[0]->set_parent_enabled(enabled());
                 children()[0]->arrange(context.for_child({ context.slot.x, context.slot.y, context.slot.width, height }));
                 if (children().size() > 1)
                     children()[1]->arrange(context.for_child({ context.slot.x, context.slot.y + height, context.slot.width, context.slot.height - height }));
@@ -233,6 +236,9 @@ namespace luil {
         set_bounds(context.slot);
         geometry_->bounds = context.slot;
         geometry_->scale = context.scale > 0.0f ? context.scale : 1.0f;
+        // 분할·탭 묶음은 모두 dock이 조립한 부품이라 dock이 꺼지면 함께 꺼진다.
+        for (const std::unique_ptr<ui_element>& part : children())
+            part->set_parent_enabled(enabled());
         if (root_ != nullptr)
             root_->arrange(context);
         for (std::size_t index { 0 }; index < floating_.size(); ++index)
