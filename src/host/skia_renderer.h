@@ -65,6 +65,8 @@ namespace luil {
         std::u8string gpu_name { u8"GPU" };
         // 이 플랫폼의 GPU 렌더러를 만든다. 비어 있으면 GPU가 없는 것이다.
         std::function<renderer_factory_result()> create_gpu {};
+        // CPU 렌더러는 그릴 크기를 스스로 맞춘다. 그리다 물러서면 `renderer_host`는 크기를 다시 주지 않고 새 렌더러의
+        // `render`를 곧바로 부른다.
         std::function<renderer_factory_result()> create_cpu {};
     };
 
@@ -105,8 +107,6 @@ namespace luil {
         renderer_factories factories_ {};
         std::unique_ptr<skia_renderer> renderer_ {};
         bool used_fallback_ { false };
-        int width_ { 1 };
-        int height_ { 1 };
         renderer_fault_injection fault_ {};
         int frames_drawn_ { 0 };
     };

@@ -210,8 +210,6 @@ namespace luil::win32 {
             [[nodiscard]] bool render(const frame_state& state, std::u8string& error) override
             {
                 // 크기는 frame이 정한다. 미룬 배치를 내는 frame은 창보다 먼저 새 크기다.
-                //  - `renderer_host`가 적어 둔 크기는 낡지만, 그 값은 GPU에서 CPU로 물러설 때만 쓰인다. 레이어드
-                //    표시는 처음부터 CPU라 물러설 일이 없다.
                 if (resize(state.width, state.height, error) == false)
                     return false;
 
