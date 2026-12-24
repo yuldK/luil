@@ -329,6 +329,185 @@ TEST_CASE("A full replacement filters only the piece that is new to the draft", 
     REQUIRE(state.text == u8"3,1");
 }
 
+TEST_CASE("Characters typed before the app answers follow the ones the number filter dropped", "[number][input][ime]")
+{
+    // 입력기는 앱의 답을 받기 전까지 거르기 전의 글을 바탕으로 이어 친다.
+    const auto filter { luil::number_input_filter(seconds_range()) };
+    luil::text::text_edit_state state {};
+    std::u8string held {};
+    std::uint64_t sequence { 0 };
+    const auto start = [&state, &held](const std::u8string_view text) {
+        luil::text::text_edit_set_text(state, text, true);
+        held = text;
+    };
+    const auto send = [&](const std::u8string_view text, const std::size_t caret, const std::optional<std::size_t> anchor = {}) {
+        luil::text_edit_request edit { .target = number_target, .command = luil::text::text_edit_command::replace_all, .offset = caret, .text = std::u8string { text } };
+        edit.anchor = anchor;
+        edit.sequence = ++sequence;
+        edit.base = std::make_shared<const std::u8string>(std::exchange(held, std::u8string { text }));
+        luil::apply_text_edit(state, edit, filter);
+        REQUIRE(state.applied_sequence == sequence);
+    };
+    const auto require_draft = [&state](const std::u8string_view text, const std::size_t caret) {
+        REQUIRE(state.text == text);
+        REQUIRE(state.caret == caret);
+        REQUIRE(state.anchor == caret);
+    };
+
+    SECTION("after one dropped character")
+    {
+        start(u8"1");
+        send(u8"1.", 2);
+        require_draft(u8"1", 1);
+        send(u8"1.5", 3);
+        require_draft(u8"15", 2);
+
+        start(u8"12");
+        send(u8"12a", 3);
+        require_draft(u8"12", 2);
+        send(u8"12a3", 4);
+        require_draft(u8"123", 3);
+    }
+
+    SECTION("after several dropped characters")
+    {
+        start(u8"1");
+        send(u8"1.", 2);
+        send(u8"1.a", 3);
+        require_draft(u8"1", 1);
+        send(u8"1.a5", 4);
+        require_draft(u8"15", 2);
+        send(u8"1.a5원", 7);
+        send(u8"1.a5원6", 8);
+        require_draft(u8"156", 3);
+    }
+
+    SECTION("in the middle of the text")
+    {
+        start(u8"19");
+        send(u8"1.9", 2);
+        require_draft(u8"19", 1);
+        send(u8"1.59", 3);
+        require_draft(u8"159", 2);
+        // 버린 글자의 앞과 뒤를 가린다.
+        send(u8"12.59", 2);
+        require_draft(u8"1259", 2);
+        // 고른 구간의 두 끝점도 초안의 자리로 옮긴다.
+        send(u8"12.59", 5, 2);
+        REQUIRE(state.text == u8"1259");
+        REQUIRE(state.anchor == 2u);
+        REQUIRE(state.caret == 4u);
+        send(u8"127", 3);
+        require_draft(u8"127", 3);
+    }
+
+    SECTION("full-width digits become ASCII one after another")
+    {
+        start(u8"1");
+        send(u8"1２", 4);
+        require_draft(u8"12", 2);
+        send(u8"1２３", 7);
+        require_draft(u8"123", 3);
+        // 지우기도 초안의 그 글자를 지운다.
+        send(u8"1２", 4);
+        require_draft(u8"12", 2);
+        send(u8"1", 1);
+        require_draft(u8"1", 1);
+    }
+
+    SECTION("deleting a dropped character leaves the draft")
+    {
+        start(u8"1");
+        send(u8"1.", 2);
+        send(u8"1.a", 3);
+        send(u8"1.", 2);
+        require_draft(u8"1", 1);
+        send(u8"1.2", 3);
+        require_draft(u8"12", 2);
+        send(u8"1.", 2);
+        require_draft(u8"1", 1);
+    }
+
+    SECTION("a committed piece keeps its characters")
+    {
+        start(u8"1");
+        send(u8"1.", 2);
+        send(u8"1.3,5", 5);
+        require_draft(u8"13,5", 4);
+        send(u8"1.3,5a", 6);
+        send(u8"1.3,5a7", 7);
+        require_draft(u8"13,57", 5);
+    }
+
+    SECTION("the app's answer becomes the next base")
+    {
+        start(u8"12");
+        send(u8"12a", 3);
+        held = state.text;
+        send(u8"123", 3);
+        require_draft(u8"123", 3);
+    }
+
+    SECTION("a draft the app changed keeps its text")
+    {
+        start(u8"12");
+        send(u8"12a", 3);
+        luil::text::text_edit_set_text(state, u8"7", true);
+        send(u8"12a3", 4);
+        require_draft(u8"7", 1);
+        // 거절한 뒤에는 그 글 위에 이어 친 것도 앱의 글에 넣지 않는다.
+        luil::text::text_edit_set_text(state, u8"12", true);
+        send(u8"12a34", 5);
+        require_draft(u8"12", 2);
+    }
+
+    SECTION("a base the app never saw is not taken for a trimmed one")
+    {
+        start(u8"12");
+        held = u8"12a";
+        send(u8"12a3", 4);
+        require_draft(u8"12", 2);
+        start(u8"");
+        held = u8"a";
+        send(u8"a3", 2);
+        require_draft(u8"", 0);
+    }
+}
+
+TEST_CASE("A filter that rewrites whole pieces refilters the piece an unanswered edit cuts into", "[number][input][ime]")
+{
+    const auto upper = [](const std::u8string_view text, const std::size_t caret, const std::size_t anchor) {
+        luil::filtered_text kept {};
+        for (std::size_t at { 0 }; at < text.size(); ++at)
+        {
+            if (text[at] != u8'-')
+                kept.text.push_back(text[at] >= u8'a' && text[at] <= u8'z' ? static_cast<char8_t>(text[at] - u8'a' + u8'A') : text[at]);
+            if (at < caret)
+                kept.caret = kept.text.size();
+            if (at < anchor)
+                kept.anchor = kept.text.size();
+        }
+        return kept;
+    };
+    const luil::text_selection_filter filter { .transform = upper, .inserted_only = true };
+    luil::text::text_edit_state state {};
+    std::u8string held {};
+    const auto send = [&](const std::u8string_view text, const std::size_t caret) {
+        luil::text_edit_request edit { .command = luil::text::text_edit_command::replace_all, .offset = caret, .text = std::u8string { text } };
+        edit.base = std::make_shared<const std::u8string>(std::exchange(held, std::u8string { text }));
+        luil::apply_text_edit(state, edit, filter);
+    };
+
+    send(u8"a-bc", 4);
+    REQUIRE(state.text == u8"ABC");
+    send(u8"a-xbc", 3);
+    REQUIRE(state.text == u8"AXBC");
+    REQUIRE(state.caret == 2u);
+    send(u8"a-xb", 4);
+    REQUIRE(state.text == u8"AXB");
+    REQUIRE(state.caret == 3u);
+}
+
 TEST_CASE("Full replacements map both UTF-8 selection ends through a selection filter", "[number][input]")
 {
     luil::text::text_edit_state state {};

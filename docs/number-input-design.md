@@ -48,6 +48,7 @@ config.number = luil::text_input_number {
 - 둘 이상이 온 조각은 손대지 않는다. 글자를 버려 숫자만 남기면 정수 칸에 붙인 "12.7"이 127이, 소수 칸에 붙인 "3,5"가 35가 되고 범위 안이면 오류 없이 확정된다. 원문을 남기면 검사가 `too_precise`·`not_a_number`를 내고, 앱이 오류 줄로 보이며, 사용자가 원문을 보고 고친다. 전각 숫자는 그대로 두어도 검사가 읽는다.
 - 그러므로 거르기를 쓰는 앱도 `check_number_input`의 결과를 `error`로 보이고 저장을 막아야 한다. 칸의 글에 숫자가 아닌 것이 남을 수 있다.
 - **전체 교체(`replace_all`)에서는 새로 들어온 구간만 본다.** IME, 소프트 키보드, 보조 기술은 친 글자 하나도 글 전체로 보낸다. 글 전체를 거르면 붙여 넣어 남긴 원문이 caret을 옮기는 것만으로 바뀌고, 글 전체의 길이로 판정하면 친 글자가 걸러지지 않는다. `apply_text_edit`이 지금 초안과 견주어 바뀐 구간을 찾아 그것만 필터에 주고, 앞뒤의 글은 그대로 둔다. 필터가 `text_selection_filter::inserted_only`로 이것을 청한다.
+- **빨리 이어 친 글자는 거르기 전의 글과 견준다.** 입력기는 앱의 답을 받기 전까지 거르기 전의 글을 바탕으로 안다. 정수 칸의 `1`에 `.`과 `5`를 잇달아 치면 바탕이 `1.`인 `1.5`가 온다. 초안(`1`)과 견주면 버린 `.`까지 `.5` 한 조각으로 보여 되살아나므로, 거른 때의 두 글과 거른 자리를 초안에 적어 두고(`text_edit_state::filtered_replacement`) 바탕과 견주어 찾은 `5`만 거른다. 초안이 거른 때의 글 그대로일 때만이다. 그 사이 앱이 글을 바꿨으면 그 교체는 적용하지 않는다.
 - `number_input_filter`는 `text_selection_filter`를 담고 있다. 전체 교체에서는 바꾸거나 버린 글자를 반영해 원문 caret과 anchor를 각각 변환한다. 앱이 필터를 별도 문자열 전용 람다로 감싸면 위치 변환과 새 구간만 보는 규칙이 함께 사라진다. 다른 필터와 합칠 때는 `number_selection_filter(range)`로 받은 `text_selection_filter`를 새 `text_selection_filter` 안에서 부르고 `inserted_only`를 옮겨 담아, `apply_text_edit`의 `text_selection_filter` 꼴에 넘긴다.
 
 ## 증감
