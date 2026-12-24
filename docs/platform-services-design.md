@@ -25,7 +25,12 @@
 `replace_file_atomically(path, bytes)`가 설정·목록 파일처럼 통째로 다시 쓰는 파일을 맡는다.
 
 - 읽는 쪽은 언제나 옛 파일 전체나 새 파일 전체를 본다. 쓰다 끊기면(전원·강제 종료) 옛 파일이 그대로다.
-- 임시 파일은 같은 폴더에 호출마다 새로 만든다. Windows는 `CREATE_NEW`로 열고 Android·Apple은 `mkstemp`를 쓴다. 쓰기나 교체에 실패하면 이 호출이 만든 파일만 닫은 뒤 지운다.
+- 임시 파일은 같은 폴더에 호출마다 새로 만든다. Windows는 `CREATE_NEW`, Apple은 `O_CREAT | O_EXCL`로 열고 Android는 `mkstemp`를 쓴다. 쓰기나 교체에 실패하면 이 호출이 만든 파일만 닫은 뒤 지운다.
+- macOS·iOS: 이름을 바꾸면 새 파일은 임시 파일의 권한을 갖는다. `mkstemp`의 0600 파일을 그대로 놓으면 다른 사용자·도구의 접근과 실행 비트가 저장할 때마다 사라지고, 링크 자리에 놓으면 링크가 보통 파일이 된다. 그래서 다음을 한다.
+  - 대상이 심볼릭 링크면 따라가 그 끝의 파일을 바꾼다. 임시 파일도 그 폴더에 만든다. 끊긴 링크는 가리키는 자리에 만들고, 고리는 `failed`다.
+  - 바꾸기 전에 대상의 확장 속성과 ACL, 권한(0777), 그룹, 숨김 표시(`UF_HIDDEN`)를 옮긴다. 옮기지 못해도 저장은 한다. 소유자는 바꿀 권한이 없으면 지금 사용자가 되고, 그룹을 옮기지 못하면 그룹 권한을 다른 사용자의 권한까지로 좁힌다.
+  - 옮기기 전의 임시 파일은 0600이라, 좁혀 둔 파일의 새 내용이 읽히는 틈이 없다. 새 문서는 0666으로 열어 umask를 따른다.
+  - 만든 시각, setuid·setgid·sticky 비트, 하드 링크의 다른 이름은 옮기지 않는다.
 - 한 프로세스에서 같은 문서의 쓰기는 순서대로 끝난다. 두 인자 호출은 도착 순서다. 여러 작업자가 저장하면 `file_save_options`에 문서마다 증가하는 `revision`을 넣는다. 더 최신인 판본이 대기 중이거나 이미 저장됐다면 이전 판본은 실패한다.
 - `automatic = true`인 연속 저장은 아직 쓰기 전인 마지막 요청과 합치고 결과를 함께 받는다. 수동 저장과 이미 쓰고 있는 내용은 바꾸지 않는다. 번호를 쓰는 앱은 문서를 닫을 때 남은 작업이 끝난 뒤 `reset_file_save_revision(path)`으로 기록을 지운다. 다른 프로세스의 쓰기 순서는 조정하지 않는다.
 - write-through는 디스크 캐시를 지나 쓰는 것까지다. 장치 자체의 쓰기 캐시는 OS의 정책을 따른다.
@@ -158,6 +163,7 @@ JNI로 `new Intent(Intent.ACTION_VIEW, Uri.parse(url))`을 짓고 `FLAG_ACTIVITY
   - 없는 경로의 보이기(탐색기를 열지 않는 갈래만);
   - `url_scheme_allowed` 표(허용·대소문자·`javascript:`·`file:`·경로·scheme 없음·빈칸·따옴표·제어 문자·사용자 지정 목록·빈 목록), 막힌 주소의 `open_url`이 열지 않고 `failed`인 것(허용된 주소를 실제로 여는 갈래는 브라우저가 떠서 보지 않는다);
   - 배경 우선순위 왕복, 파이프 읽기에 막힌 thread의 취소와 막힌 것이 없을 때의 `not_found`.
+- `tests/macos_atomic_file_tests.cpp`(macOS, `luil_macos_platform_tests`): 원자적 교체가 권한과 확장 속성을 지키는 것, 새 문서가 umask를 따르는 것, 심볼릭 링크(끊긴 것 포함)를 따라가 링크가 남는 것. ACL·그룹·숨김 표시는 보지 않는다.
 - `tests/android_jni_order_tests.cpp`(Android 기기 test): `open_url`의 JNI 호출이 어느 지점에서 실패해도 예외가 남지 않는 것, 여는 앱이 없으면 `not_found`인 것. 나머지 Android 구현을 보는 test는 없다.
 - 데모:
   - 창 배치 저장이 `replace_file_atomically`를 쓴다;
