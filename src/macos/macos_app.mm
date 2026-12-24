@@ -39,6 +39,7 @@
 #include "macos/menu_rules.h"
 #include "macos/metal_skia_renderer.h"
 #include "macos/notification_center.h"
+#include "macos/paste_text.h"
 #include "macos/runtime_failures.h"
 #include "macos/secret_keyboard.h"
 #include "macos/single_instance_receiver.h"
@@ -4528,8 +4529,18 @@ namespace luil::macos {
                 log_error(u8"The text edit policy threw an exception.");
                 return;
             }
-            // 한 줄 칸에도 글 전체를 넣으므로 전체 길이를 잰다. UTF-8로 옮기기 전에 판정한다.
-            NSString* const source { [[NSPasteboard generalPasteboard] stringForType:NSPasteboardTypeString] };
+            // 한 줄 칸은 첫 줄만 넣고 그 길이를 잰다. UTF-8로 옮기기 전에 판정한다.
+            NSString* const copied { [[NSPasteboard generalPasteboard] stringForType:NSPasteboardTypeString] };
+            NSString* source { copied };
+            if (paste->multiline == false)
+            {
+                const std::size_t units { single_line_paste_units<unichar>(copied.length, [copied](unichar* const buffer, const std::size_t begin, const std::size_t count) {
+                    [copied getCharacters:buffer range:NSMakeRange(begin, count)];
+                }) };
+
+                if (units < copied.length)
+                    source = [copied substringToIndex:units];
+            }
             if (source.length > max_units)
             {
                 reject_paste({ paste->target, paste->multiline, source.length, max_units });
@@ -4538,9 +4549,6 @@ namespace luil::macos {
             std::u8string text { from_ns_string(source) };
             if (text.empty())
                 return;
-            // 한 줄 칸에는 줄 바꿈을 넣지 않는다 (Win32 붙여넣기와 같다).
-            if (paste->multiline == false)
-                std::ranges::replace_if(text, [](const char8_t character) { return character == u8'\r' || character == u8'\n'; }, u8' ');
             text_edit_request edit {};
             edit.target = paste->target;
             edit.command = text::text_edit_command::insert;
