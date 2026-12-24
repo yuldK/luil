@@ -1017,6 +1017,55 @@ TEST_CASE("App close requests bypass the latch without enabling another user clo
     }
 }
 
+TEST_CASE("An app close request without a close hook destroys the window and ends the loop", "[win32][window][close]")
+{
+    struct close_request_delegate final : luil::win32::window_delegate
+    {
+        std::atomic<HWND> window { nullptr };
+
+        void on_native_window_created(luil::app_host&, void* const handle) override
+        {
+            window.store(static_cast<HWND>(handle));
+        }
+
+        void on_started(luil::app_host& host) override
+        {
+            host.post_ui_command(luil::ui_command::window_close);
+        }
+    };
+    const luil::win32::com_sta_scope com {};
+    // 닫힘 훅(`ui_frame::close`)을 싣지 않는 앱이다.
+    placement_driver driver {};
+    close_request_delegate delegate {};
+    luil::win32::window_config config {};
+    config.class_name = L"Luil.Test.HooklessClose";
+    config.caption.title = u8"hookless close test";
+    config.renderer = luil::renderer_mode::cpu;
+
+    // 창이 남으면 메시지 루프가 돌아오지 않는다. 한참 뒤에도 돌고 있으면 밖에서 닫아 시험이 멈추지 않게 한다.
+    std::atomic<bool> returned { false };
+    std::atomic<bool> rescued { false };
+    const auto rescue = [&] {
+        const auto deadline { std::chrono::steady_clock::now() + std::chrono::seconds { 10 } };
+        while (returned.load() == false && std::chrono::steady_clock::now() < deadline)
+            std::this_thread::sleep_for(std::chrono::milliseconds { 10 });
+        if (returned.load())
+            return;
+        rescued.store(true);
+        PostMessageW(delegate.window.load(), WM_CLOSE, 0, 0);
+    };
+    std::thread rescuer { rescue };
+    const int result { luil::win32::run_application_window(config, { &driver, nullptr, &delegate }) };
+    returned.store(true);
+    rescuer.join();
+    drain_quit_message();
+    REQUIRE(delegate.window.load() != nullptr);
+    REQUIRE_FALSE(rescued.load());
+    REQUIRE(result == 0);
+    REQUIRE(driver.closed.load());
+    REQUIRE(windows_of_class(config.class_name.c_str()) == 0);
+}
+
 TEST_CASE("Initial placement is physical and precedes first layout and display", "[win32][window]")
 {
     const MONITORINFO monitor { test_monitor() };
