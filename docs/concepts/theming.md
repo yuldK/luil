@@ -177,7 +177,7 @@ element가 `ui_color`를 앱에서 받는 자리는 라이브러리 어디에도
 | [`text_button_config::fill`·`label_color`](../../include/luil/ui/dialog_elements.h) | 글자 버튼의 채움과 라벨 색 |
 | [`modal_host_config::scrim_background`](../../include/luil/ui/modal_host_element.h) | modal scrim의 색 (주면 `scrim_opacity`는 쓰이지 않는다) |
 
-선택자를 준 자리는 상태에 따라 색을 흔들지 않는다. 색 하나를 받았으므로 hover·눌림에도 그 색이 그대로 남는다. 상태마다 다른 색을 고를 수 있는 것은 상태별 슬롯이 팔레트에 이미 있는 아이콘 버튼뿐이다.
+선택자를 준 자리는 상태에 따라 색을 흔들지 않는다. 색 하나를 받았으므로 hover·눌림에도 그 색이 그대로 남는다. `panel_config::hover_fill`을 켠 판은 고른 바탕을 둔 채 그 위에 hover·눌림 채움을 얹는다. 상태마다 다른 색을 고를 수 있는 것은 상태별 슬롯이 팔레트에 이미 있는 아이콘 버튼뿐이다.
 
 ## 선택자 대신 역할을 세워야 할 때
 
