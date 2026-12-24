@@ -49,6 +49,9 @@
 //    **몸 없는 요청은 연결이 선 때를 알 수 없어**(delegate에 그 callback이 없다) 첫 답까지를 `connect_timeout`과
 //    `receive_timeout`의 합으로 본다. `timeoutInterval`에는 셋의 합을 뒷받침으로 건다.
 //    `total_timeout`도 pump가 잰다.
+//  - 저장소를 꺼도 시스템은 Kerberos 티켓 같은 로그인 신원으로 Negotiate·NTLM 요구에 답할 수 있다.
+//    `use_integrated_authentication`이 거짓이면 delegate가 그 두 요구를 거절한다. 나머지 요구(서버 인증서 검증
+//    포함)는 시스템의 기본 처리에 맡긴다.
 //  - 몸 있는 GET·HEAD는 선을 건드리지 않고 실패한다 (`-1103`). 그 뜻이 드러나지 않아 Android처럼 `send`에서
 //    거절한다.
 namespace luil::net {
@@ -316,19 +319,55 @@ namespace luil::net {
 
 // NSURLSession의 data delegate다. 부를 것은 모두 다리 너머로 넘긴다.
 @interface LuilHttpSessionDelegate : NSObject <NSURLSessionDataDelegate>
-- (instancetype)initWithBridge:(std::shared_ptr<luil::net::session_bridge>)bridge;
+- (instancetype)initWithBridge:(std::shared_ptr<luil::net::session_bridge>)bridge integratedAuthentication:(BOOL)integrated;
 @end
 
 @implementation LuilHttpSessionDelegate {
     std::shared_ptr<luil::net::session_bridge> _bridge;
+    BOOL _integratedAuthentication;
 }
 
-- (instancetype)initWithBridge:(std::shared_ptr<luil::net::session_bridge>)bridge
+- (instancetype)initWithBridge:(std::shared_ptr<luil::net::session_bridge>)bridge integratedAuthentication:(BOOL)integrated
 {
     self = [super init];
     if (self != nil)
+    {
         _bridge = std::move(bridge);
+        _integratedAuthentication = integrated;
+    }
     return self;
+}
+
+// 로그인 신원으로 답할 수 있는 요구는 앱이 켜지 않았으면 거절한다. 거절한 요구의 401·407은 그대로 답이 된다.
+// 서버 인증서 검증을 비롯한 나머지 요구는 기본 처리다.
+- (void)answerChallenge:(NSURLAuthenticationChallenge*)challenge
+      completionHandler:(void (^)(NSURLSessionAuthChallengeDisposition, NSURLCredential*))completionHandler
+{
+    NSString* const method { challenge.protectionSpace.authenticationMethod };
+    const bool integrated { [method isEqualToString:NSURLAuthenticationMethodNTLM] == YES || [method isEqualToString:NSURLAuthenticationMethodNegotiate] == YES };
+    if (integrated && _integratedAuthentication == NO)
+        completionHandler(NSURLSessionAuthChallengeRejectProtectionSpace, nil);
+    else
+        completionHandler(NSURLSessionAuthChallengePerformDefaultHandling, nil);
+}
+
+// NTLM·Negotiate는 세션 단위의 요구라 이쪽으로 온다.
+- (void)URLSession:(NSURLSession*)session
+    didReceiveChallenge:(NSURLAuthenticationChallenge*)challenge
+      completionHandler:(void (^)(NSURLSessionAuthChallengeDisposition, NSURLCredential*))completionHandler
+{
+    static_cast<void>(session);
+    [self answerChallenge:challenge completionHandler:completionHandler];
+}
+
+- (void)URLSession:(NSURLSession*)session
+                   task:(NSURLSessionTask*)task
+    didReceiveChallenge:(NSURLAuthenticationChallenge*)challenge
+      completionHandler:(void (^)(NSURLSessionAuthChallengeDisposition, NSURLCredential*))completionHandler
+{
+    static_cast<void>(session);
+    static_cast<void>(task);
+    [self answerChallenge:challenge completionHandler:completionHandler];
 }
 
 - (void)URLSession:(NSURLSession*)session
@@ -488,7 +527,7 @@ namespace luil::net {
                 NSOperationQueue* const queue { [[NSOperationQueue alloc] init] };
                 queue.maxConcurrentOperationCount = 1;
                 queue.name = @"luil-http-delegate";
-                LuilHttpSessionDelegate* const delegate { [[LuilHttpSessionDelegate alloc] initWithBridge:bridge_] };
+                LuilHttpSessionDelegate* const delegate { [[LuilHttpSessionDelegate alloc] initWithBridge:bridge_ integratedAuthentication:configuration_.use_integrated_authentication ? YES : NO] };
                 session_ = [NSURLSession sessionWithConfiguration:settings delegate:delegate delegateQueue:queue];
             }
             if (session_ == nil)
