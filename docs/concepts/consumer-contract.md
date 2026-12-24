@@ -122,7 +122,7 @@ luil_ios_sign_bundle(my_app
 
 `luil::net::http_client`의 사용 여부는 앱이 정하지만 별도 선택 빌드 기능은 아니다. 응답은 앱 메시지로 옮겨 `app_host::post_app_message_holding(message, {})`에 전달한다. 어느 스레드에서든 호출할 수 있고, 앱 inbox가 가득 차면 순서를 지켜 다시 넣는다. `post_app_message()`는 가득 찬 inbox에서 메시지를 버리며 `app_inbox_statistics()`로만 드러나므로 완료 답에는 쓰지 않는다. 다시 넣으려고 들고 있는 메시지에는 상한이 없고, 종료 중에는 버린다. SMB·WebSocket·동영상 재생기의 `deliver`도 같다. 앱이 소유한 클라이언트는 host가 사라지기 전에 `stop()`으로 중지한다.
 
-웹뷰는 `ui_frame::webviews`에 `ui_webview`를 넣고 tree에 같은 id를 owner로 갖는 `webview_element`를 배치한다. 비어 있지 않은 `user_data_folder`가 필수이며 신뢰 경계가 다른 페이지에는 프로필을 분리한다. 주소는 `navigate_revision`, 페이지로 보낼 JSON은 `post_revision`을 변경해 요청한다. JSON을 보낼 때는 받을 출처 `post_origin`을 함께 적는다. 비어 있거나 주 문서의 출처와 다르면 보내지 않고 `post_message_dropped`로 알린다([받는 출처](../webview-composition-design.md#받는-출처)). `anchor`를 바꾸면 웹뷰가 재생성되어 페이지 상태가 사라진다.
+웹뷰는 `ui_frame::webviews`에 `ui_webview`를 넣고 tree에 같은 id를 owner로 갖는 `webview_element`를 배치한다. 비어 있지 않은 `user_data_folder`가 필수이며 신뢰 경계가 다른 페이지에는 프로필을 분리한다. 주소는 `navigate_revision`, 페이지로 보낼 JSON은 `post_revision`을 변경해 요청한다. JSON을 보낼 때는 받을 출처 `post_origin`을 함께 적는다. 비어 있거나 주 문서의 출처와 다르거나 글이 JSON이 아니면 보내지 않고 `post_message_dropped`로 알린다([받는 출처](../webview-composition-design.md#받는-출처)). `anchor`를 바꾸면 웹뷰가 재생성되어 페이지 상태가 사라진다.
 
 WebView2 SDK와 별개로 소비자는 Evergreen Runtime의 설치·배포를 준비한다. DirectComposition을 제공하지 않는 CPU backend, 필요한 런타임 인터페이스의 부재, 생성 실패에서는 placeholder가 남는다. 키보드와 IME는 WebView2가 처리하며 포인터와 휠은 luil이 중계한다.
 

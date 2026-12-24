@@ -135,4 +135,5 @@ TEST_CASE("a post is dropped with the reason that stopped it", "[webview][webvie
     CHECK(luil::webview_post_drop_reason(webview_post_verdict::invalid_target_origin) == u8"post message: invalid target origin");
     CHECK(luil::webview_post_drop_reason(webview_post_verdict::navigation_in_progress) == u8"post message: navigation in progress");
     CHECK(luil::webview_post_drop_reason(webview_post_verdict::origin_mismatch) == u8"post message: origin mismatch");
+    CHECK(luil::webview_post_drop_reason(webview_post_verdict::invalid_message) == u8"post message: invalid JSON");
 }

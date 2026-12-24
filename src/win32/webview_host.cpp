@@ -97,6 +97,19 @@ namespace luil::win32 {
             return converted.value.has_value() ? *converted.value : std::u8string {};
         }
 
+        // 글 하나를 보낸다. JSON이 아니면 `invalid_message`다. 문법은 WebView2가 보내기 전에 읽고 답한다.
+        [[nodiscard]] webview_post_verdict post_json(ICoreWebView2& view, const std::u8string_view json)
+        {
+            // JSON에는 NUL이 그대로 들지 않는다. C 문자열로 넘기면 그 앞만 가서 다른 글이 된다.
+            if (json.find(u8'\0') != std::u8string_view::npos)
+                return webview_post_verdict::invalid_message;
+            const auto message { utf8_to_utf16(json) };
+            if (message.value.has_value() == false)
+                return webview_post_verdict::invalid_message;
+            // 그 밖의 실패는 브라우저 프로세스가 사라진 것이다. 앱은 `browser_process_failed`로 안다.
+            return view.PostWebMessageAsJson(message.value->c_str()) == E_INVALIDARG ? webview_post_verdict::invalid_message : webview_post_verdict::send;
+        }
+
         // 권한의 이름이다 (`webview_event::error`에 실린다). 모르는 갈래는 그대로 말한다.
         [[nodiscard]] std::u8string permission_name(const COREWEBVIEW2_PERMISSION_KIND kind)
         {
@@ -1207,12 +1220,12 @@ namespace luil::win32 {
                 static_cast<void>(target.view->get_Source(&source.value));
                 std::u8string current { to_utf8(source) };
                 const bool navigating { navigated || target.pending_navigation.has_value() };
-                const webview_post_verdict verdict { judge_webview_post(target.wanted_post_origin, current, navigating) };
+                webview_post_verdict verdict { judge_webview_post(target.wanted_post_origin, current, navigating) };
+                // 앱이 보내는 것에는 상한이 없다 — 앱은 믿는다 (webview.h).
+                if (verdict == webview_post_verdict::send)
+                    verdict = post_json(*target.view.Get(), target.wanted_post_message);
                 if (verdict != webview_post_verdict::send)
                     report(target, webview_event_kind::post_message_dropped, std::move(current), std::u8string { webview_post_drop_reason(verdict) });
-                // 앱이 보내는 것에는 상한이 없다 — 앱은 믿는다 (webview.h).
-                else if (const auto message { utf8_to_utf16(target.wanted_post_message) }; message.value.has_value())
-                    static_cast<void>(target.view->PostWebMessageAsJson(message.value->c_str()));
             }
         }
     }
