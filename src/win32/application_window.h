@@ -230,7 +230,7 @@ namespace luil::win32 {
         bool dispatch_popup_dismissals(std::vector<input_action> dismissals);
         bool dismiss_popups(popup_dismiss_reason reason) override;
 
-        // --- 보조 top-level 창 ---
+        // --- 보조 top-level 창: application_window_secondary.cpp ---
         [[nodiscard]] bool ensure_secondary_class();
         [[nodiscard]] std::vector<surface_content> synchronize_windows();
         [[nodiscard]] secondary_surface* find_secondary(const std::u8string& id);
