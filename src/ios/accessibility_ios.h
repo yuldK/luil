@@ -25,7 +25,8 @@
 //  - 실행은 macOS와 같은 원료를 낸다: 누름은 `access_click_event`, 초점은 `access_focus_event`, 그 밖은 계획된 액션이다.
 //    모두 메인 thread의 다음 차례에 배분한다 (`accessibility_callbacks`).
 //  - 물리기는 하드웨어 Esc와 같은 차례다: popup에 Esc 닫힘을 먼저 묻고, 닫을 것이 없으면 Esc 키를 보낸다.
-//  - VoiceOver 커서가 옮겨 가도 논리 초점은 옮기지 않는다 (UIA·macOS의 보조 기술 커서와 같다). 논리 초점이 옮겨 가면 커서가 따라간다.
+//  - VoiceOver 커서가 옮겨 가도 논리 초점은 옮기지 않는다 (UIA·macOS의 보조 기술 커서와 같다). 알릴 초점이 옮겨 가면 커서가 따라간다.
+//    알릴 초점은 열린 메뉴의 키보드 강조, 키보드로 선 메뉴 막대의 항목, 논리 초점의 차례다.
 //  - UIKit을 모르는 계산(값·실행의 번역·좌표·알림 대조)은 macOS의 accessibility_mapping.h를 그대로 쓴다.
 namespace luil::ios {
     // view에 겹쳐 그린 popup 하나다 (`overlay_entry`의 접근 몫).
@@ -101,7 +102,7 @@ namespace luil::ios {
 
         // 지금 상태를 받는다. 발행본이 바뀐 tree마다 직전 것과 견줘 알림을 쏜다.
         //  - 대화 상자 popup이 들거나 나면 ScreenChanged, 구조가 바뀌거나 그 밖의 popup이 들고 나면 LayoutChanged다.
-        //  - 논리 초점이 옮겨 갔으면 그 요소를 든 LayoutChanged다 (VoiceOver 커서가 따라간다).
+        //  - 알릴 초점이 옮겨 갔으면 그 요소를 든 LayoutChanged다 (VoiceOver 커서가 따라간다).
         //  - VoiceOver 커서가 선 요소의 이름·값·상태가 바뀌면 그 요소를 다시 읽힌다. 오류 글·live region은 announcement다.
         void update(accessibility_update update);
         // view가 죽었다. 이후 모든 질문은 빈 답이고 실행은 거절이다.
@@ -109,7 +110,7 @@ namespace luil::ios {
 
         // view의 접근 요소다 — 주 tree의 최상위 접근 요소 뒤에 popup마다 그 최상위 접근 요소가 선다.
         [[nodiscard]] NSArray* elements();
-        // 논리 초점의 요소다 (popup의 초점이면 그 가지의 요소, 잎 안쪽이면 그 잎). 없으면 nil이다.
+        // 알릴 초점의 요소다 (메뉴의 강조나 popup의 초점이면 그 가지의 요소, 잎 안쪽이면 그 잎). 없으면 nil이다.
         [[nodiscard]] id focused_element();
 
         // 다리의 안쪽 상태다 (요소 객체가 되묻는다).

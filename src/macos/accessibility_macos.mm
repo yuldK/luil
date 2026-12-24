@@ -225,18 +225,22 @@ namespace luil::macos {
             return nil;
         }
 
-        // 보조 기술에 알릴 초점이다. 위의 popup이 먼저다 (popup의 초점은 OS focus로는 보이지 않는다).
+        [[nodiscard]] std::vector<ax_focus_layer> focus_layers() const
+        {
+            std::vector<ax_focus_layer> layers {};
+            layers.reserve(surfaces.size());
+            for (const surface_view& surface : surfaces)
+                layers.push_back(ax_focus_layer { surface.surface, surface.tree.get() });
+            return layers;
+        }
+
+        // 보조 기술에 알릴 초점이다. 열린 메뉴의 강조, 위의 popup의 차례다 (`ax_focus_among`).
         [[nodiscard]] std::optional<std::pair<const surface_view*, ui_element_id>> focus_target() const
         {
-            for (auto surface { surfaces.rbegin() }; surface != surfaces.rend(); ++surface)
-            {
-                if (surface->tree == nullptr)
-                    continue;
-                ui_element_id focused { ax_focus_of(*surface->tree, interaction_for_surface(interaction, surface->surface)) };
-                if (focused != ui_element_id {})
-                    return std::pair { &*surface, std::move(focused) };
-            }
-            return std::nullopt;
+            std::optional<ax_focus_target> target { ax_focus_among(focus_layers(), interaction) };
+            if (target.has_value() == false)
+                return std::nullopt;
+            return std::pair { &surfaces[target->layer], std::move(target->id) };
         }
 
         // 보조 기술의 호출 안에서 앱을 부르지 않는다. 메인 run loop의 다음 차례에 몰아 부른다 (창 크기를 끄는 동안에도 돈다).
@@ -1168,25 +1172,31 @@ namespace luil::macos {
         if (layout_root)
             post(root(), NSAccessibilityLayoutChangedNotification);
 
-        // 초점이 옮겨 갔으면 그 요소가 알린다. 같은 요소의 재게시는 알리지 않는다.
+        // 초점이 옮겨 갔으면 그 요소가 알린다. 같은 요소의 재게시는 알리지 않는다. 메뉴 강조가 다른 판에 있으면 그 판이 알린다.
         const std::optional<std::pair<const surface_view*, ui_element_id>> target { focus_target() };
         const std::u8string key { target.has_value() ? key_of(target->first->surface, target->second) : std::u8string {} };
         LuilAccessibilityElement* const focused { target.has_value() ? element_for(target->first->surface, target->second) : nil };
-        if (key != focus_key)
-        {
-            focus_key = key;
+        if (ax_take_focus(focus_key, key, ax_focus_lent(focus_layers(), interaction)))
             post(focused, NSAccessibilityFocusedUIElementChangedNotification);
-        }
 
         // 초점 칸의 caret·선택이 옮겨 갔으면 알린다 (글이 바뀐 것은 값 변화가 따로 알린다).
+        //  - 알릴 초점이 아니라 논리 초점의 칸이다. 메뉴의 강조를 알리는 동안에도 글은 그 칸(메뉴의 검색 칸)에 들어간다.
         std::optional<text_selection> now_selection {};
-        if (target.has_value())
-            if (const ui_element* const element { target->first->tree->find(target->second) }; element != nullptr)
-                if (const std::optional<text_document> document { text_document_of(*element) }; document.has_value())
-                    now_selection = text_selection { key, std::u8string { document->text }, document->caret, document->anchor };
+        LuilAccessibilityElement* field { nil };
+        const ui_element_id& typing { interaction.focused };
+        if (const surface_view* const holder { find_surface(interaction.focused_surface) }; holder != nullptr && holder->tree->access_contains(typing))
+        {
+            const ui_element* const element { holder->tree->find(typing) };
+            const std::optional<text_document> document { element != nullptr ? text_document_of(*element) : std::nullopt };
+            if (document.has_value())
+            {
+                now_selection = text_selection { key_of(holder->surface, typing), std::u8string { document->text }, document->caret, document->anchor };
+                field = element_for(holder->surface, typing);
+            }
+        }
         if (now_selection.has_value() && selection.has_value() && selection->key == now_selection->key
             && (selection->caret != now_selection->caret || selection->anchor != now_selection->anchor || selection->text != now_selection->text))
-            post(focused, NSAccessibilitySelectedTextChangedNotification);
+            post(field, NSAccessibilitySelectedTextChangedNotification);
         selection = std::move(now_selection);
     }
 

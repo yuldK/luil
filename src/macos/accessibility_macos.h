@@ -89,7 +89,9 @@ namespace luil::macos {
         ~accessibility_bridge();
 
         // 지금 상태를 받는다. 발행본이 바뀐 tree마다 직전 것과 견줘 알림을 쏜다 (값·이름·선택·펼침·구조·announcement).
-        //  - 초점이 옮겨 갔으면 그 요소의 FocusedUIElementChanged, 초점 칸의 선택 구간이 옮겨 갔으면 SelectedTextChanged다.
+        //  - 알릴 초점(열린 메뉴의 강조, 키보드로 선 메뉴 막대의 항목, 논리 초점)이 옮겨 갔으면 그 요소의
+        //    FocusedUIElementChanged다. 강조가 다른 판의 메뉴에 있는 동안은 내지 않고, 걷히면 같은 자리도 다시 알린다.
+        //  - 논리 초점 칸의 선택 구간이 옮겨 갔으면 SelectedTextChanged다.
         //  - 지금 tree에 없는 요소 객체는 UIElementDestroyed를 쏘고 놓는다.
         void update(accessibility_update update);
         // 창이 죽었다. 이후 모든 질문은 빈 답이고 실행은 거절이다.
@@ -101,7 +103,7 @@ namespace luil::macos {
         [[nodiscard]] id hit_test(NSPoint screen_point);
         // view 좌표(점, view의 좌표계)를 덮는 가장 위의 접근 요소다. 없으면 nil이다.
         [[nodiscard]] id element_at(NSPoint view_point);
-        // 논리 초점의 요소다 (popup의 초점이면 그 가지의 요소). 없으면 nil이다.
+        // 이 다리가 알릴 초점의 요소다 (`ax_focus_among`). 없으면 nil이다.
         [[nodiscard]] id focused_element();
 
         // 다리의 안쪽 상태다 (요소 객체가 되묻는다).
