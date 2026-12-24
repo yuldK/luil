@@ -1,4 +1,5 @@
 #include "luil/app/menu_popup.h"
+#include "luil/theme/ui_style.h"
 #include "luil/ui/accessibility.h"
 #include "luil/ui/theme_picker_element.h"
 #include "luil/ui/ui_tree.h"
@@ -326,4 +327,144 @@ TEST_CASE("The picker fields the app fills are used as given and the others stay
     accents.name = u8"Accent color";
     const luil::ui_tree accent_tree { luil::make_arranged_tree(std::make_unique<luil::accent_picker_element>(accents), { 0.0f, 0.0f, 400.0f, 200.0f }, 1.0f) };
     REQUIRE(accent_tree.root()->accessibility().name == u8"Accent color");
+}
+
+TEST_CASE("Accents added to a style get a swatch and removed ones give the selection to the default", "[ui][theme-picker][accent-list]")
+{
+    auto style { std::make_shared<luil::ui_style>(luil::default_ui_style()) };
+    REQUIRE(luil::add_accent(*style, luil::accent_key { u8"brand", u8"브랜드", luil::make_ui_color(200, 69, 44) }));
+
+    luil::accent_picker_config config {};
+    config.owner = u8"accent";
+    config.include_system = false;
+    config.selected = u8"brand";
+    config.select = [](const std::u8string&) { return luil::input_action {}; };
+    config.style = style;
+    const luil::ui_element_id brand { luil::ui_element_kind::choice, u8"accent/brand" };
+    const luil::ui_element_id fallback { luil::ui_element_kind::choice, u8"accent/" + std::u8string { luil::default_accent_id } };
+    // 견본 한 줄에 카탈로그만 꼭 드는 폭이라, 하나가 늘면 줄도 는다.
+    const float width { static_cast<float>(luil::accent_catalog().size()) * 40.0f - 8.0f };
+    config.swatch_size = 32.0f;
+    config.swatch_gap = 8.0f;
+    const auto arranged = [&config, width] {
+        const float height { luil::accent_picker_element::height_for(config, width) };
+        return luil::make_arranged_tree(std::make_unique<luil::accent_picker_element>(config), { 0.0f, 0.0f, width, height }, 1.0f);
+    };
+    {
+        const luil::ui_tree tree { arranged() };
+        REQUIRE(tree.root()->children().size() == luil::accent_catalog().size() + 1u);
+        REQUIRE(tree.root()->bounds().height == 72.0f);
+        REQUIRE(tree.find(brand)->accessibility().name == u8"브랜드");
+        REQUIRE(tree.find(brand)->accessibility().selected == true);
+        REQUIRE(tree.focus_order() == std::vector<luil::ui_element_id> { brand });
+    }
+
+    auto without { std::make_shared<luil::ui_style>(*style) };
+    REQUIRE(luil::remove_accent(*without, u8"brand"));
+    config.style = without;
+    const luil::ui_tree tree { arranged() };
+    REQUIRE(tree.root()->children().size() == luil::accent_catalog().size());
+    REQUIRE(tree.root()->bounds().height == 32.0f);
+    REQUIRE(tree.find(brand) == nullptr);
+    // 화면에 적용되는 색이 고른 것으로 선다.
+    REQUIRE(tree.find(fallback)->accessibility().selected == true);
+    REQUIRE(tree.focus_order() == std::vector<luil::ui_element_id> { fallback });
+}
+
+TEST_CASE("Swatch sizes come from the config, then its style, then the arranged style", "[ui][theme-picker][accent-list]")
+{
+    luil::accent_picker_config config {};
+    config.include_system = false;
+    luil::ui_metrics tree_metrics {};
+    tree_metrics.controls.accent_swatch_size = 20.0f;
+    tree_metrics.controls.accent_swatch_gap = 4.0f;
+    const auto first_row = [&config, &tree_metrics](const float width) {
+        const float height { luil::accent_picker_element::height_for(config, width, tree_metrics) };
+        const luil::ui_tree tree { luil::make_arranged_tree(std::make_unique<luil::accent_picker_element>(config), { 0.0f, 0.0f, width, height }, 1.0f, {}, &tree_metrics) };
+        REQUIRE(tree.root()->bounds().height == height);
+        const auto& children { tree.root()->children() };
+        return std::pair { children[0]->bounds().width, children[1]->bounds().x - children[0]->bounds().width };
+    };
+    REQUIRE(first_row(400.0f) == std::pair { 20.0f, 4.0f });
+
+    auto style { std::make_shared<luil::ui_style>(luil::default_ui_style()) };
+    style->metrics.controls.accent_swatch_size = 28.0f;
+    style->metrics.controls.accent_swatch_gap = 6.0f;
+    config.style = style;
+    REQUIRE(first_row(400.0f) == std::pair { 28.0f, 6.0f });
+
+    config.swatch_size = 48.0f;
+    REQUIRE(first_row(400.0f) == std::pair { 48.0f, 6.0f });
+    config.swatch_gap = 0.0f;
+    REQUIRE(first_row(400.0f) == std::pair { 48.0f, 0.0f });
+    // 0이나 음수는 줄 수를 셀 수 없다.
+    config.swatch_size = -3.0f;
+    config.swatch_gap = -5.0f;
+    REQUIRE(first_row(400.0f) == std::pair { 1.0f, 0.0f });
+}
+
+TEST_CASE("A swatch is painted with the accent the drawn theme applies", "[ui][theme-picker][accent-list][raster]")
+{
+    luil::accent_picker_config config {};
+    config.owner = u8"accent";
+    config.include_system = false;
+    config.selected = u8"blue";
+    config.swatch_size = 40.0f;
+    const float height { luil::accent_picker_element::height_for(config, 600.0f) };
+    const luil::ui_tree tree { luil::make_arranged_tree(std::make_unique<luil::accent_picker_element>(config), { 0.0f, 0.0f, 1200.0f, height * 2.0f }, 2.0f) };
+    const luil::ui_element* const swatch { tree.find({ luil::ui_element_kind::choice, u8"accent/rose" }) };
+    REQUIRE(swatch != nullptr);
+    const luil::rect_f box { swatch->bounds() };
+    const int center_x { static_cast<int>(box.x + box.width / 2.0f) };
+    const int center_y { static_cast<int>(box.y + box.height / 2.0f) };
+    const luil::accent_definition rose { luil::accent_for(u8"rose") };
+    REQUIRE(rose.dark.accent != rose.light.accent);
+
+    const auto painted = [&](const luil::ui_color_palette& palette, const luil::color_theme theme) {
+        luil::testing::raster_frame frame { 1200, static_cast<int>(height * 2.0f) + 1, palette };
+        frame.set_theme(theme);
+        frame.draw(tree, {});
+        return std::pair { frame.pixel_at(center_x, center_y), frame.contains_color(box, palette.control_border) };
+    };
+    CHECK(painted(luil::color_palette_for(luil::color_theme::dark), luil::color_theme::dark).first == rose.dark.accent);
+    CHECK(painted(luil::color_palette_for(luil::color_theme::light), luil::color_theme::light).first == rose.light.accent);
+
+    // 고대비에는 테마의 밝고 어두움이 없다. 창 바탕을 보고 쪽을 고르고, 테가 바탕과 가른다.
+    luil::high_contrast_colors colors {};
+    colors.window_background = luil::make_ui_color(0, 0, 0);
+    colors.window_foreground = luil::make_ui_color(255, 255, 255);
+    const luil::ui_color_palette dark_contrast { luil::high_contrast_palette_for(colors) };
+    CHECK(painted(dark_contrast, luil::color_theme::high_contrast) == std::pair { rose.dark.accent, true });
+    std::swap(colors.window_background, colors.window_foreground);
+    const luil::ui_color_palette light_contrast { luil::high_contrast_palette_for(colors) };
+    CHECK(painted(light_contrast, luil::color_theme::high_contrast) == std::pair { rose.light.accent, true });
+}
+
+TEST_CASE("Theme cards preview the style and accent the app applies", "[ui][theme-picker][accent-list][raster]")
+{
+    auto style { std::make_shared<luil::ui_style>(luil::default_ui_style()) };
+    style->dark.window_background = luil::make_ui_color(20, 0, 40);
+    style->light.window_background = luil::make_ui_color(255, 250, 220);
+    REQUIRE(luil::add_accent(*style, luil::accent_key { u8"brand", u8"브랜드", luil::make_ui_color(200, 69, 44) }));
+    const luil::accent_definition brand { luil::accent_for(*style, u8"brand") };
+
+    auto config { themes() };
+    config.accent_id = u8"brand";
+    const float height { luil::theme_picker_element::height_for(config, 700.0f) };
+    const auto check_cards = [&](const std::shared_ptr<const luil::ui_style>& arranged_style) {
+        const luil::ui_tree tree { luil::make_arranged_tree(std::make_unique<luil::theme_picker_element>(config), { 0.0f, 0.0f, 1400.0f, height * 2.0f }, 2.0f, {}, arranged_style) };
+        luil::testing::raster_frame frame { 1400, static_cast<int>(height * 2.0f) + 1, luil::color_palette_for(luil::color_theme::dark) };
+        frame.draw(tree, {});
+        const luil::rect_f light { tree.find({ luil::ui_element_kind::choice, u8"appearance/light" })->bounds() };
+        const luil::rect_f dark { tree.find({ luil::ui_element_kind::choice, u8"appearance/dark" })->bounds() };
+        CHECK(frame.contains_color(light, style->light.window_background));
+        CHECK(frame.contains_color(light, brand.light.accent));
+        CHECK(frame.contains_color(dark, style->dark.window_background));
+        CHECK(frame.contains_color(dark, brand.dark.accent));
+    };
+    // 문맥의 스타일을 따르고, config에 적은 스타일이 앞선다.
+    check_cards(style);
+    config.style = style;
+    check_cards(nullptr);
+    check_cards(std::make_shared<const luil::ui_style>(luil::default_ui_style()));
 }
