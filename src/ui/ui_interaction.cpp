@@ -2810,6 +2810,9 @@ namespace luil {
     std::vector<input_action> interaction_controller::advance(const std::chrono::steady_clock::time_point now)
     {
         std::vector<input_action> actions { advance_timers(now) };
+        // 길게 누르기가 손잡이를 넘겨받아 끌기가 끝났으면 가장자리 흐름도 멈춘다 (`process`와 같다). 다음 이벤트를 기다리면
+        // 손을 뗄 때까지 열린 메뉴 밑에서 내용이 흐른다.
+        settle_auto_scroll();
         // 길게 누른 메뉴의 액션이 토스트로 가는 명령일 수 있다.
         const ui_element_id focused_before { snapshot_.focused };
         const std::u8string focused_surface_before { snapshot_.focused_surface };
