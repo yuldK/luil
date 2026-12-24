@@ -931,6 +931,7 @@ namespace luil {
             std::optional<std::u8string> previous_ {};
             std::optional<std::u8string> next_ {};
             // 보조 기술의 옮기기를 낸 적이 있는가다. element는 발행본마다 새로 서므로 새 발행본에서는 다시 받는다.
+            //  - 게시한 element는 바뀌지 않는다는 규칙의 예외다. 여러 thread가 물어도 되게 atomic이다.
             mutable std::atomic<bool> access_moved_ { false };
             std::optional<tab_bar_style> style_override_ {};
             // 배치가 고른 스타일이다. 그리기는 이것을 본다 — 한 tree가 한 스타일로 자리를 잡고 그린다.
