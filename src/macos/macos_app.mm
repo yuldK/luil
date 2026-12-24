@@ -128,6 +128,7 @@ namespace luil::macos {
 @property(nonatomic, assign) luil::macos::application* owner;
 // 건 관찰(NSApp의 모양 KVO, 알림 셋)을 거두고 owner를 끊는다. 건 적이 없으면 관찰은 그대로 둔다.
 - (void)luilStopObserving;
+- (void)luilShowNotices:(id)sender;
 @end
 
 namespace luil::macos {
@@ -1950,6 +1951,14 @@ namespace luil::macos {
         void install_menu()
         {
             menu_ = std::make_unique<app_menu>(config_.title, config_.standard_menu_items, application_delegate_);
+            // 번들에 제3자 고지를 실은 앱에는 그것을 여는 항목을 앱 메뉴 맨 위에 둔다 (consumer-contract.md).
+            if ([[NSBundle mainBundle] URLForResource:@"third_party_notices" withExtension:@"txt"] != nil)
+            {
+                NSMenu* const application_menu { [menu_->bar() itemAtIndex:0].submenu };
+                NSMenuItem* const notices { [application_menu insertItemWithTitle:@"Third-Party Notices" action:@selector(luilShowNotices:) keyEquivalent:@"" atIndex:0] };
+                notices.target = application_delegate_;
+                [application_menu insertItem:[NSMenuItem separatorItem] atIndex:1];
+            }
             menu_->install();
         }
 
@@ -5602,6 +5611,14 @@ static luil::pointer_button luil_other_mouse_button(NSEvent* event) noexcept
     static_cast<void>(context);
     if (self.owner != nullptr)
         self.owner->on_appearance_changed();
+}
+
+- (void)luilShowNotices:(id)sender
+{
+    static_cast<void>(sender);
+    // 글 파일이라 기본 편집기가 연다.
+    if (NSURL* const notices { [[NSBundle mainBundle] URLForResource:@"third_party_notices" withExtension:@"txt"] }; notices != nil)
+        [[NSWorkspace sharedWorkspace] openURL:notices];
 }
 
 - (NSMenu*)applicationDockMenu:(NSApplication*)sender
