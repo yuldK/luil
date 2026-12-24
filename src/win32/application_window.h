@@ -265,7 +265,7 @@ namespace luil::win32 {
         [[nodiscard]] std::u8string webview_drop_page(const std::u8string& surface, int client_x, int client_y) override;
         [[nodiscard]] page_drop_receiver* webview_drop_receiver() noexcept override;
 
-        // --- 셸 연동 (작업 표시줄, 점프 목록, 알림 영역, 전역 단축키) ---
+        // --- 셸 연동 (작업 표시줄, 점프 목록, 알림 영역, 전역 단축키): application_window_shell.cpp ---
         void handle_shell_event(const std::u8string& surface, shell_event event) override;
         void synchronize_taskbar();
         void post_taskbar_report(const std::optional<taskbar_report>& report);
