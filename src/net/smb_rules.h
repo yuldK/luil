@@ -34,6 +34,7 @@ namespace luil::net {
     // 요청을 본다. 어기면 `invalid_request`이고 아무것도 보내지 않는다.
     //  - 서버·공유는 비지 않고, 제어 문자·공백·`/`·`\`가 없다. 공유 이름은 80자 이하다. 공유 목록은 공유를 보지 않는다.
     //  - 경로·도메인·사용자 이름에 제어 문자가 없고, 경로는 `\` 대신 `/`로 나눈다.
+    //  - 암호에 NUL이 없다. libsmb2는 암호를 NUL까지만 읽어, 그 앞이 비면 암호가 빈 로그온이 된다.
     //  - `read`의 길이는 1 이상 `max_read_bytes` 이하이고, 시작 자리와 더해 넘치지 않는다.
     //  - 시간 상한은 음수가 아니다.
     [[nodiscard]] bool check_smb_request(const smb_request& request, std::size_t max_read_bytes, smb_error& failure);
@@ -44,7 +45,7 @@ namespace luil::net {
 
     // 로그온에 열쇠가 없어 이 위치에 연결하지 않아야 하면 그 오류다. 연결해도 되면 빈 오류다. 연결을 빌리기 전에 본다.
     //  - 서명을 요구하는데 계정(`smb_signing_required`의 `automatic`이 보는 것)이 없으면 `signing_failed`다. libsmb2도 열쇠 없는
-    //    로그온을 거절하지만 서명할 때만 본다. 암호화하면 서명을 꺼서 그대로 이어진다.
+    //    로그온을 거절하지만 서명할 때만 본다. 서버가 세션의 암호화를 요구하면 서명을 꺼서 그대로 이어진다.
     //  - 암호화를 요구하는데 암호가 비었으면 `invalid_request`다. libsmb2는 모두 0인 세션 열쇠에서 지은 열쇠로 암호화해 보낸다.
     //  - 둘 다면 `signing_failed`다.
     [[nodiscard]] smb_error smb_keyless_refusal(const smb_location& location);
@@ -58,8 +59,20 @@ namespace luil::net {
     //    암호화하지 못하므로 그 막기에만 기대지 않고 한 번 더 본다.
     [[nodiscard]] smb_error smb_dialect_refusal(const smb_location& location, std::uint16_t dialect);
 
-    // 연결·로그온 단계의 실패 글이 서명 때문인가. libsmb2는 이 실패를 errno로 가릴 수 없게 알려(-ENOMEM, -EACCES) 글을
-    // 본다. 글은 submodule이 고정한 판의 것이고, 판을 올릴 때 함께 맞춘다.
+    // 챌린지를 거친 연결이 공유 연결까지 보내는 요청의 최소 수다: 협상, 로그온의 두 걸음, 공유 연결.
+    inline constexpr std::uint64_t smb_challenged_requests { 4 };
+
+    // 서버가 챌린지를 보내지 않고 로그온을 받아들였는데 이 위치가 서명이나 암호화를 요구하면 그 오류다 (서명을 요구하면
+    // `signing_failed`, 아니면 `cannot_connect`). 이어도 되면 빈 오류다. `requests`는 공유 연결까지 보낸 요청의 수다.
+    //  - 세션 열쇠는 챌린지에 답할 때 암호에서 짓는다. 답한 적이 없으면 열쇠가 모두 0이고 상대가 암호를 안다는 증거도 없다.
+    //    libsmb2는 이것을 서명할 때만 거절하는데, 로그온의 답에 세션의 암호화 표시가 있으면 그보다 먼저 서명을 끈다. 그러면 누구나
+    //    지을 수 있는 열쇠로 암호화해 이어진다.
+    //  - 수가 모자란 것으로 판정하므로, 세는 법이 다른 libsmb2로 바꿔 끼우면 붙지 못할 수는 있다.
+    [[nodiscard]] smb_error smb_unchallenged_refusal(const smb_location& location, std::uint64_t requests);
+
+    // 실패 글이 서명 때문인가: 서버가 서명을 못 한다, 로그온에 서명 열쇠가 없다, 답에 서명이 없거나 맞지 않는다. libsmb2는 이
+    // 실패를 번호로 가릴 수 없게 알려(-ENOMEM, -EACCES, -EINVAL, 끊긴 연결) 글을 본다. 글은 submodule이 고정한 판의 것이고, 판을
+    // 올릴 때 함께 맞춘다.
     [[nodiscard]] bool smb_signing_refused(std::u8string_view message) noexcept;
 
     // 공유 안의 경로를 libsmb2가 받는 꼴로 다듬는다. 앞뒤의 `/`를 떼고 겹친 `/`를 하나로 줄인다. 맨 위는 빈 글이다.
