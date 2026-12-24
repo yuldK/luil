@@ -247,6 +247,8 @@ namespace luil {
         // 물러나는 tree를 한 벌 쥔다. popup을 닫은 누름이 닫힌 frame보다 늦게 오면 그 tree에서 여는 element를 찾는다 (`prior_tree_`).
         prior_tree_ = std::exchange(tree_, std::move(tree));
         clear_gone_surface_gestures();
+        if (moved_item_.has_value() && moved_item_->surface.empty())
+            moved_item_->published = true;
 
         // 사라진 element를 가리키는 초점·강조는 새 tree를 받는 즉시 거둔다.
         // snapshot을 곧바로 읽는 렌더러가 없어진 텍스트 박스의 caret을 기다리지 않게 한다.
@@ -276,6 +278,8 @@ namespace luil {
         // 아래 hover 재판정이 `snapshot_.drag`를 보므로 이 순서여야 한다 —
         // 죽은 끌기가 남으면 그 뒤로 hover가 얼어붙는다.
         clear_gone_surface_gestures();
+        if (moved_item_.has_value() && moved_item_->surface.empty() == false)
+            moved_item_->published = true;
 
         // 메뉴 popup이 열리고 닫히는 edge도 여기서 드러난다.
         update_focus();
@@ -1888,6 +1892,17 @@ namespace luil {
             if (target == nullptr || target->drag == nullptr || target->axis != axis || owner->enabled() == false || tree.visibly_contains(id) == false || tree.within_focus_trap(id) == false)
                 return nullptr;
             return target;
+        }
+
+        // 부모의 자식 가운데 몇 번째인가다. 부모가 없으면 0이다.
+        [[nodiscard]] std::size_t sibling_position(const ui_tree& tree, const ui_element_id& id)
+        {
+            const std::vector<const ui_element*> path { tree.ancestry_of(id) };
+            if (path.size() < 2u)
+                return 0u;
+            const std::span<const std::unique_ptr<ui_element>> siblings { path[1]->children() };
+            const auto found { std::ranges::find_if(siblings, [&path](const std::unique_ptr<ui_element>& child) { return child.get() == path[0]; }) };
+            return static_cast<std::size_t>(found - siblings.begin());
         }
 
         // 그 요소나 조상이 누른 채 둔 실행 키의 반복을 삼키는가다 (`ui_element::set_ignores_key_repeat`).
@@ -4097,12 +4112,18 @@ namespace luil {
         if (std::optional<std::vector<input_action>> confirmed { process_default_key(event) }; confirmed.has_value())
             return std::move(*confirmed);
 
-        if (policy_ == nullptr)
-        {
-            key_handled_ = false;
-            return {};
-        }
-        std::vector<input_action> routed { policy_->on_key(tree_.get(), event, snapshot_) };
+        std::vector<input_action> routed {};
+        if (policy_ != nullptr)
+            routed = policy_->on_key(tree_.get(), event, snapshot_);
+
+        // 순서 바꾸기 키는 **맨 끝**이다 — 같은 조합을 앱이 단축키로 쓰면 앱의 것이 이긴다
+        // (keyboard-reorder-design.md).
+        if (routed.empty())
+            if (std::optional<std::vector<input_action>> moved { process_reorder_key(event) }; moved.has_value())
+            {
+                key_handled_ = true;
+                return std::move(*moved);
+            }
         key_handled_ = routed.empty() == false;
         return routed;
     }
@@ -4982,6 +5003,57 @@ namespace luil {
         return {};
     }
 
+    std::optional<std::vector<input_action>> interaction_controller::process_reorder_key(const key_pressed_event& event)
+    {
+        const bool vertical { event.key == key_code::arrow_up || event.key == key_code::arrow_down };
+        const bool next { event.key == key_code::arrow_down || event.key == key_code::arrow_right };
+        if (vertical == false && next == false && event.key != key_code::arrow_left)
+            return std::nullopt;
+        // Ctrl+Shift+화살표다. macOS는 Command+화살표가 Home/End로 와서 Control+Shift+화살표가 그것이다.
+        if (event.shift == false || event.alt || event.non_primary_meta_down() || (event.control == false && event.primary_shortcut_down() == false))
+            return std::nullopt;
+        // 글 칸의 키는 글 칸의 것이고, 끄는 중에는 잡은 손이 먼저다.
+        if (snapshot_.focused_input != ui_element_id {} || snapshot_.drag.has_value())
+            return std::nullopt;
+        const ui_tree* const tree { surface_tree(snapshot_.focused_surface) };
+        const ui_element* const element { tree != nullptr ? tree->find(snapshot_.focused) : nullptr };
+        if (element == nullptr || element->enabled() == false)
+            return std::nullopt;
+        const key_reorder_target* const target { element->key_reorder() };
+        if (target == nullptr || target->on_move == nullptr || target->axis != (vertical ? focus_axis::vertical : focus_axis::horizontal))
+            return std::nullopt;
+
+        // 옮긴 결과가 실린 tree가 오기 전의 키는 삼킨다. 옛 tree에서 같은 이웃을 다시 셈해 보내면 두 번째 메시지가
+        // 첫 번째를 되돌린다 (키 반복·빠른 두 번 누름).
+        if (moved_item_.has_value() && moved_item_->published == false && moved_item_->id == element->id())
+            return std::vector<input_action> {};
+        std::vector<input_action> actions { target->on_move(next) };
+        // 어느 항목이 움직이는지 보이게 초점 테를 켠다.
+        snapshot_.focus_visible = true;
+        if (actions.empty() == false)
+            moved_item_ = moved_item { element->id(), snapshot_.focused_surface, sibling_position(*tree, element->id()), false };
+        return actions;
+    }
+
+    std::vector<input_action> interaction_controller::follow_moved_item()
+    {
+        if (moved_item_.has_value() == false || moved_item_->published == false)
+            return {};
+        const ui_tree* const tree { surface_tree(moved_item_->surface) };
+        if (tree == nullptr || snapshot_.focused != moved_item_->id || snapshot_.focused_surface != moved_item_->surface)
+        {
+            moved_item_.reset();
+            return {};
+        }
+        // 앱이 아직 옮기지 않은 tree면 더 기다린다.
+        if (sibling_position(*tree, moved_item_->id) == moved_item_->position)
+            return {};
+        moved_item_.reset();
+        if (policy_ == nullptr)
+            return {};
+        return policy_->on_focus_moved(*tree, snapshot_.focused);
+    }
+
     std::optional<std::vector<input_action>> interaction_controller::process_step_key(const key_pressed_event& event)
     {
         if (snapshot_.focused == ui_element_id {})
@@ -5661,6 +5733,8 @@ namespace luil {
             }
             // 편집이 적용된 tree가 왔으면 여러 줄 칸의 caret 줄을 들인다. 바뀐 것이 없으면 아무것도 내지 않는다.
             dispatch(controller.follow_text_caret());
+            // 키로 순서를 바꾼 항목이 옮겨졌으면 보이게 들인다. 옮긴 것이 없으면 아무것도 내지 않는다.
+            dispatch(controller.follow_moved_item());
             // 포인터가 머문 채 덮개가 서거나 hover 영역이 바뀌었으면 끝·나감·들어옴을 낸다.
             dispatch(controller.refresh_hover_tracking());
             // 게시자가 이미 검증했다. 그래도 잘못된 값이면 controller가 거절하고 직전 값이 남는다.

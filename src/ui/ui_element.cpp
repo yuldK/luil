@@ -850,7 +850,7 @@ namespace luil {
         // (accessibility-action-design.md).
         if (request.command == access_command::set_value || request.command == access_command::expand || request.command == access_command::collapse
             || request.command == access_command::add_to_selection || request.command == access_command::remove_from_selection
-            || request.command == access_command::set_scroll_percent)
+            || request.command == access_command::set_scroll_percent || request.command == access_command::move_previous || request.command == access_command::move_next)
             return std::nullopt;
         // 컨텍스트 메뉴는 오른쪽 클릭의 액션이다 (키보드의 Shift+F10·메뉴 키와 같다). 없으면 할 수 없는 일이다.
         const ui_action* const pressed { action(request.command == access_command::show_context_menu ? ui_trigger::right_click : ui_trigger::left_click) };

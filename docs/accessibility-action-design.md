@@ -6,13 +6,14 @@ UI Automation 동작은 pointer와 keyboard 입력이 사용하는 element 동�
 
 ## 명령
 
-`access_command`는 다음 여섯 동작을 정의한다.
+`access_command`는 다음 동작을 정의한다.
 
 - `invoke`: 상태가 없는 명령을 실행한다.
 - `toggle`: checked 상태를 반전한다.
 - `select`: 단일 선택 항목을 선택한다.
 - `expand`, `collapse`: disclosure 상태를 절대값으로 요청한다.
 - `set_value`: 숫자 값을 절대값으로 요청한다.
+- `move_previous`, `move_next`: 순서를 바꾸는 항목을 한 자리 옮긴다. UIA에는 대응하는 pattern이 없어 Windows provider는 내지 않는다 ([순서 바꾸기의 키보드와 보조 기술](keyboard-reorder-design.md)).
 
 `access_request::value`는 `set_value`에서만 의미가 있다.
 

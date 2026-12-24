@@ -1,0 +1,46 @@
+# 순서 바꾸기의 키보드와 보조 기술
+
+끌어서 순서를 바꾸는 목록 행과 탭은 키와 보조 기술로도 옮긴다. 옮기는 길이 끌기 하나면 포인터를 쓰지 못하는 사람은 순서를 바꿀 수 없다. 새 메시지는 없다 — 놓기가 부르는 `reorder`(탭은 `move`가 있으면 `move`)를 이웃 항목의 키로 부른다. 순서는 여전히 앱 상태다.
+
+## 키
+
+| 대상 | 키 | macOS |
+| --- | --- | --- |
+| [목록 행](list-view-design.md) | Ctrl+Shift+↑·↓ | Control+Shift+↑·↓ |
+| 탭 | Ctrl+Shift+←·→ | Control+Shift+←·→ |
+
+macOS는 Command+화살표를 Home·End로 옮기므로(`src/macos/macos_input.h`) 그 조합은 여기 오지 않는다. Alt(Option)나 Windows 키가 함께면 이 조합이 아니다.
+
+- **앱 단축키가 이긴다.** controller는 이 키를 맨 끝에 본다. 텍스트 칸·element의 키 처리기·`interaction_policy::on_key`가 액션을 내면 옮기지 않는다. 라이브러리가 앱의 조합을 빼앗지 않으려는 것이다.
+- **초점이 그 행·탭 자신에 있을 때만이다.** 글 칸이나 행 안의 부품에 초점이 있으면 키는 그것의 것이다.
+- **끝에서는 키만 삼킨다.** 옮길 자리가 없어도 초점 항목의 키다.
+- 끌고 있는 동안과 메뉴·키 잡기가 받는 동안에는 옮기지 않는다.
+
+`list_config::reorder_keys`와 `tab_bar_config::reorder_keys`가 끄는 설정이다. 기본은 켜짐이다. element 설정이라 플랫폼의 앱 설정을 거치지 않고, 한 화면의 목록마다 따로 정한다.
+
+켜진 행·탭은 `key_hints()`로 그 조합(`u8"move-item"`)을 답한다. 다른 key hint와 달리 앱 단축키와 겹치면 앱이 먼저다.
+
+## 이웃
+
+- **목록**은 같은 부모(같은 `depth`) 아래의 앞뒤 행이다. 평평한 목록에서는 바로 위아래다. 비활성 행은 끌어 놓을 수 없는 자리라 건너뛴다. tree의 자식은 건너뛰고 부모는 넘지 않는다. "자기 자식 자리"나 "다른 부모 아래"는 뜻이 갈려 키 하나로 정하지 않는다 — 그 이동은 끌기와 앱의 메뉴가 맡는다.
+- **탭**은 `items`의 앞뒤 탭이다. 넘쳐서 띠 밖에 있는 탭도 이웃이다. `move`가 있으면 앞으로는 `drop_side::before`, 뒤로는 `drop_side::after`를 싣는다.
+
+`select`가 없는 목록·탭 막대도 옮길 수 있으면 항목이 초점을 받는다. 초점을 받지 못하면 키가 닿을 자리가 없다. 묶음(focus group)이라 Tab의 자리는 컨테이너에 하나다.
+
+## 옮긴 뒤
+
+초점은 요소 id를 따라가므로 순서가 바뀐 tree에서도 같은 항목에 있다. 그 항목이 창 밖으로 나갔으면 `interaction_controller::follow_moved_item`이 형제 자리가 바뀐 tree에서 `interaction_policy::on_focus_moved`를 부른다. 입력 pump가 tree를 받을 때마다 부른다. controller를 직접 다루는 코드는 tree를 준 뒤에 부른다.
+
+**발행본 하나에 한 번만 보낸다.** 옮긴 결과가 실린 tree가 오기 전에 같은 키가 다시 오면(키 반복) 삼킨다. 옛 tree에서는 같은 이웃이 셈해지는데, `reorder(moved, target)`를 두 번 적용하면 첫 번째가 되돌아간다.
+
+## 보조 기술
+
+옮길 수 있는 항목은 `access_info::move`로 지금 옮길 수 있는 쪽을 알리고, `access_command::move_previous`·`move_next`를 받는다. 키와 같은 이웃, 같은 메시지다. 옮길 쪽이 없으면 `plan_access_request`가 nullopt이고, 어느 경우에도 클릭으로 대신하지 않는다. `reorder_keys`를 꺼도 남는다.
+
+순서가 바뀐 발행본은 목록·탭 막대의 structure 변화로 알린다 ([접근성](accessibility-design.md)).
+
+macOS·iOS의 사용자 지정 동작이 낼 명령은 `ax_move_request`(`src/macos/accessibility_mapping.h`)가 셈한다. 플랫폼 bridge 가운데 이 명령을 보조 기술의 동작으로 내는 것은 없다. 화면 읽기 사용자의 길은 위의 키다.
+
+## 앱이 지은 element
+
+직접 지은 element도 `set_key_reorder_target`으로 같은 키를 받는다. 축과 "앞인가 뒤인가"를 받는 함수를 준다. 보조 기술의 옮기기는 element가 `accessibility()`의 `move`와 `access_actions`로 함께 답한다.

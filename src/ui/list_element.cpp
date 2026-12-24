@@ -118,6 +118,38 @@ namespace luil {
             return links;
         }
 
+        // 행을 키와 보조 기술로 한 자리 옮길 때의 대상 행 키다.
+        struct list_row_neighbors
+        {
+            std::optional<std::u8string> previous {};
+            std::optional<std::u8string> next {};
+        };
+
+        // 대상은 같은 부모 아래의 앞뒤 행이다. 평평한 목록에서는 바로 위아래 행이다.
+        //  - 흐린 행은 끌어 놓을 수 없는 자리라 건너뛴다.
+        //  - tree의 자식·손자는 건너뛰고 얕은 행은 넘지 않는다. "자기 자식 자리로"나 "다른 부모 아래로"는 뜻이
+        //    갈려 키 하나로 정하지 않는다.
+        [[nodiscard]] std::vector<list_row_neighbors> reorder_neighbors(const std::vector<list_item>& items)
+        {
+            std::vector<list_row_neighbors> neighbors(items.size());
+            // 깊이마다 마지막으로 지난 행의 키다. 얕은 행을 만나면 그보다 깊은 자리는 끝난 가지라 버린다.
+            std::vector<const std::u8string*> seen {};
+            const auto walk = [&items, &seen](const std::size_t index, std::optional<std::u8string>& neighbor) {
+                const std::size_t depth { static_cast<std::size_t>(std::max(items[index].depth, 0)) };
+                seen.resize(depth + 1u);
+                if (seen[depth] != nullptr)
+                    neighbor = *seen[depth];
+                if (items[index].enabled)
+                    seen[depth] = &items[index].key;
+            };
+            for (std::size_t index { 0 }; index < items.size(); ++index)
+                walk(index, neighbors[index].previous);
+            seen.clear();
+            for (std::size_t index { items.size() }; index > 0u; --index)
+                walk(index - 1u, neighbors[index - 1u].next);
+            return neighbors;
+        }
+
         // 목록의 줄 하나다.
         // 누르면 고르자는 메시지를 내고, 삼각형을 누르면 접었다 펴자는 메시지를 낸다.
         class list_row_element final
@@ -125,10 +157,11 @@ namespace luil {
             , public lateral_focus_source
         {
         public:
-            list_row_element(list_item item, list_row_links links, const bool selected, const bool reserve_expander, const list_config& config)
+            list_row_element(list_item item, list_row_links links, list_row_neighbors neighbors, const bool selected, const bool reserve_expander, const list_config& config)
                 : ui_element { ui_element_id { ui_element_kind::list_row, item.key } }
                 , item_ { std::move(item) }
                 , links_ { std::move(links) }
+                , neighbors_ { std::move(neighbors) }
                 , selected_ { selected }
                 , reserve_expander_ { reserve_expander }
                 , handle_ { config.reorder != nullptr }
@@ -190,6 +223,19 @@ namespace luil {
                     set_drop_target(std::move(drop));
                     // 평소 모양(grab)은 drag 역할에서 라이브러리가 고른다.
                     set_active_cursor(config.row_active_cursor);
+                }
+
+                // 끌 수 있는 행은 키와 보조 기술로도 옮긴다. 놓기와 같은 `reorder`를 부른다.
+                if (handle_ && item_.enabled)
+                {
+                    reorder_ = &config.reorder;
+                    if (config.reorder_keys)
+                    {
+                        set_key_reorder_target(key_reorder_target { .axis = focus_axis::vertical, .on_move = [this](const bool next) { return move_row(next); } });
+                        // 고르지 않는 목록의 행도 초점을 받아야 키가 닿는다. 묶음이라 Tab의 자리는 목록에 하나다.
+                        if (select == nullptr)
+                            set_tab_stop(true);
+                    }
                 }
 
                 // 고르는 액션이 없으면 자리도 아니다.
@@ -322,8 +368,25 @@ namespace luil {
                 draw_children(context, interaction);
             }
 
+            [[nodiscard]] std::vector<key_hint> key_hints() const override
+            {
+                if (key_reorder() == nullptr)
+                    return {};
+                return {
+                    { { .key = key_code::arrow_up, .control = true, .shift = true }, u8"move-item" },
+                    { { .key = key_code::arrow_down, .control = true, .shift = true }, u8"move-item" },
+                };
+            }
+
             [[nodiscard]] std::optional<std::vector<input_action>> access_actions(const access_request& request) const override
             {
+                if (request.command == access_command::move_previous || request.command == access_command::move_next)
+                {
+                    std::vector<input_action> moved { move_row(request.command == access_command::move_next) };
+                    if (moved.empty())
+                        return std::nullopt;
+                    return moved;
+                }
                 // 행의 클릭은 **고르기**다. 펼침은 삼각형이 쥔다.
                 if (request.command != access_command::expand && request.command != access_command::collapse)
                     return ui_element::access_actions(request);
@@ -336,10 +399,21 @@ namespace luil {
                 // 펼침 상태는 가지에만 있다 — 잎에 "접힘"을 말하면 거짓이 된다.
                 if (item_.expansion != list_expansion::none)
                     info.expanded = item_.expansion == list_expansion::expanded;
+                if (reorder_ != nullptr)
+                    info.move = access_move { .horizontal = false, .previous = neighbors_.previous.has_value(), .next = neighbors_.next.has_value() };
                 return info;
             }
 
         private:
+            // 키와 보조 기술이 함께 쓰는 한 자리 옮기기다. 옮길 자리가 없으면 빈 목록이다.
+            [[nodiscard]] std::vector<input_action> move_row(const bool next) const
+            {
+                const std::optional<std::u8string>& target { next ? neighbors_.next : neighbors_.previous };
+                if (reorder_ == nullptr || target.has_value() == false)
+                    return {};
+                return { (*reorder_)(item_.key, *target) };
+            }
+
             // 삼각형이 서는 자리의 왼쪽이다 (행 원점 기준, 물리 픽셀).
             // 깊이가 미는 것은 이 값 하나라, 삼각형과 글이 같은 만큼 함께 밀린다.
             [[nodiscard]] float expander_offset(const float scale) const noexcept
@@ -356,6 +430,9 @@ namespace luil {
 
             list_item item_ {};
             list_row_links links_ {};
+            list_row_neighbors neighbors_ {};
+            // 옮길 수 있는 행이면 목록 config의 `reorder`다. 그 밖에는 nullptr다.
+            const list_reorder_message_factory* reorder_ { nullptr };
             bool selected_ { false };
             bool reserve_expander_ { false };
             // 배치가 정한 삼각형 칸의 폭이다 (논리 픽셀).
@@ -389,11 +466,14 @@ namespace luil {
         std::vector<list_row_links> links(config_.items.size());
         if (config_.set_expanded != nullptr)
             links = tree_links(config_.items);
+        std::vector<list_row_neighbors> neighbors(config_.items.size());
+        if (config_.reorder != nullptr)
+            neighbors = reorder_neighbors(config_.items);
         for (std::size_t index { 0 }; index < config_.items.size(); ++index)
         {
             list_item& item { config_.items[index] };
             const bool selected { item.enabled && item.key == config_.selected };
-            lane->add(std::make_unique<list_row_element>(std::move(item), std::move(links[index]), selected, reserve_expander, config_), config_.row_height);
+            lane->add(std::make_unique<list_row_element>(std::move(item), std::move(links[index]), std::move(neighbors[index]), selected, reserve_expander, config_), config_.row_height);
         }
         content_height_ = static_cast<float>(config_.items.size()) * config_.row_height;
 

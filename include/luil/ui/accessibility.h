@@ -134,6 +134,18 @@ namespace luil {
     // 흘리지 않는 축의 자리이자 "이 축은 그대로 두라"는 목표다 (UIA `UIA_ScrollPatternNoScroll`과 같은 값).
     inline constexpr float access_no_scroll { -1.0f };
 
+    // 순서를 바꿀 수 있는 항목(목록 행·탭)이 지금 옮길 수 있는 쪽이다. platform이 동작 이름을 고를 때 본다.
+    struct access_move
+    {
+        // 가로로 늘어선 자리(탭)다. 거짓이면 위아래(목록 행)다.
+        bool horizontal { false };
+        // 앞(위·왼쪽)과 뒤(아래·오른쪽)로 옮길 자리가 있는가다.
+        bool previous { false };
+        bool next { false };
+
+        [[nodiscard]] bool operator==(const access_move&) const = default;
+    };
+
     // 요소 하나가 보조 기술에 내주는 정보다.
     // 요소가 `accessibility()`로 답하는 것은 역할에서 흘림 자리(`scroll`)까지다. 뒤의 공통 값(활성·도움말·live region)은 모든 요소에
     // 같은 규칙이라 `access_info_of`가 요소의 상태에서 채운다 — 요소마다 재정의하면 하나쯤 빠뜨린다.
@@ -171,6 +183,8 @@ namespace luil {
         std::u8string access_key {};
         // 흘리는 창의 자리다 (UIA Scroll). 있으면 `access_command::set_scroll_percent`를 받는다.
         std::optional<access_scroll_state> scroll {};
+        // 한 자리씩 옮길 수 있는 항목이면 지금 옮길 수 있는 쪽이다. 있으면 `access_command::move_previous`·`move_next`를 받는다.
+        std::optional<access_move> move {};
         // 실행을 받는가다 (UIA IsEnabled). `access_info_of`가 `ui_element::enabled()`로 채운다.
         //  - 비활성 단추도 이름과 까닭(`help`)을 지닌 채 tree에 남는다. 활성이 바뀌면 platform이 알린다.
         bool enabled { true };
@@ -227,6 +241,10 @@ namespace luil {
         // 기본은 요소의 `right_click` 액션을 요소 가운데 좌표로 실행하는 것이다 — 키보드의 Shift+F10·메뉴 키와 같은 액션이다.
         // 그 액션이 없으면 할 수 없는 일이다. 클릭(`left_click`)으로 대신하지 않는다.
         show_context_menu,
+        // 항목을 앞(위·왼쪽)이나 뒤(아래·오른쪽)로 한 자리 옮겨라 (`access_info::move`).
+        // 옮길 쪽이 없으면 할 수 없는 일이고, 클릭으로 대신하지 않는다.
+        move_previous,
+        move_next,
     };
 
     struct access_request

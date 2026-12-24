@@ -515,6 +515,17 @@ namespace luil {
         bool up_increases { false };
     };
 
+    // 초점을 가진 채 키로 자기 자리를 옮기는 element다 (순서를 바꿀 수 있는 목록 행·탭).
+    //  - controller는 **앱이 쓰지 않은** Ctrl+Shift+화살표(macOS는 Control+Shift+화살표)를 여기에 준다.
+    //    앱의 키 처리기와 `interaction_policy::on_key`가 먼저다 (keyboard-reorder-design.md).
+    struct key_reorder_target
+    {
+        // 옮기는 축이다. 세로 목록은 ↑·↓, 가로 막대는 ←·→다.
+        focus_axis axis { focus_axis::vertical };
+        // 앞(↑·←)이나 뒤(↓·→)로 한 자리 옮기자는 액션이다. 끝이라 옮길 자리가 없으면 빈 목록이다.
+        std::function<std::vector<input_action>(bool next)> on_move {};
+    };
+
     // 흘리는 컨테이너가 자기 스크롤을 청하는 메시지다.
     //
     // **자리표가 아니라 element가 든다.** 지금까지 휠과 초점 되살리기는 "어느
@@ -1234,6 +1245,11 @@ namespace luil {
         [[nodiscard]] const pointer_drag_target* pointer_drag() const noexcept;
         // 초점을 가진 채 키로 값을 바꾸는 역할이다. 없으면 nullptr다.
         [[nodiscard]] const key_step_target* key_step() const noexcept;
+        // 초점을 가진 채 키로 자기 자리를 옮기는 역할이다. 없으면 nullptr다.
+        [[nodiscard]] const key_reorder_target* key_reorder() const noexcept
+        {
+            return key_reorder_target_.has_value() ? &*key_reorder_target_ : nullptr;
+        }
         // 이 컨테이너를 흘리는 메시지다. 없으면 nullptr다.
         // 휠과 초점 되살리기가 표 없이 이 값으로 임자를 찾는다.
         [[nodiscard]] const scroll_source* scroll() const noexcept;
@@ -1422,6 +1438,7 @@ namespace luil {
         [[nodiscard]] virtual std::optional<context_menu_target> keyboard_context_menu_target() const;
         // 이 element가 지금 config로 스스로 쓰는 수정자 키 조합이다. 기본은 빈 목록이다.
         //  - 앱 단축키와 겹치는지 보거나(겹치면 초점이 그 안에 있는 동안 element가 먼저 받는다) 도움말에 보이려는 것이다.
+        //    순서 바꾸기(`u8"move-item"`, `key_reorder_target`)만 거꾸로다 — 앱이 쓰지 않은 키를 받는다.
         //  - 키는 초점에서 조상으로 올라가므로, 초점이 있는 자리에서 쓰이는 키는 `ui_tree::ancestry_of`의 각 element가
         //    답한 목록을 합친 것이다.
         //  - 화살표·Home·End·Enter·Space처럼 컨트롤이면 늘 쓰는 수정자 없는 키는 싣지 않는다.
@@ -1478,6 +1495,11 @@ namespace luil {
         void set_pointer_drag_target(std::optional<pointer_drag_target> target);
         // 끌기와 짝이 되는 키 역할이다 (`set_pointer_drag_target`과 같은 build 시 설정).
         void set_key_step_target(std::optional<key_step_target> target);
+        // 키로 자리를 옮기는 역할이다 (`key_reorder`). `set_key_step_target`처럼 포인터 hit 대상을 넓히지 않는다.
+        void set_key_reorder_target(std::optional<key_reorder_target> target)
+        {
+            key_reorder_target_ = std::move(target);
+        }
         // 이 컨테이너가 낼 스크롤 메시지다 (`set_key_step_target`과 같은 build 시 설정).
         // 세우면 휠과 초점 되살리기가 표 없이 이 컨테이너를 찾아 쓴다 —
         // `scroll_delta_to_reveal`을 재정의한 컨테이너와 짝이 되는 값이다.
@@ -1735,6 +1757,7 @@ namespace luil {
         std::optional<drop_target> drop_target_ {};
         std::optional<pointer_drag_target> pointer_drag_target_ {};
         std::optional<key_step_target> key_step_target_ {};
+        std::optional<key_reorder_target> key_reorder_target_ {};
         std::optional<scroll_source> scroll_source_ {};
         std::optional<zoom_source> zoom_source_ {};
         std::optional<ink_source> ink_source_ {};

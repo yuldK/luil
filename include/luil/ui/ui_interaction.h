@@ -390,6 +390,7 @@ namespace luil {
         // (keyboard-focus-design.md이 미뤄 둔 그 계기다).
         //  - 몸통은 통상 `route_reveal(tree, focused, 표)` 한 줄이다.
         //  - **눌러서 잡은 초점에는 부르지 않는다.** 누른 자리는 이미 보인다.
+        //  - 키로 순서를 바꾼 초점 항목이 새 tree에서 자리를 옮겼을 때도 부른다 (`follow_moved_item`).
         //  - 기본이 빈 목록인 것이 계약이다. Tab·화살표가 액션을 내지 않는 것을
         //    잠근 기존 test들이 그 위에 선다.
         [[nodiscard]] virtual std::vector<input_action> on_focus_moved(const ui_tree& tree, const ui_element_id& focused)
@@ -577,6 +578,10 @@ namespace luil {
         //  - 바뀌지 않았으면 아무것도 내지 않는다. 휠로 caret에서 멀리 흘린 frame이 되돌아가지 않는 것이 그래서다.
         //  - 돌려준 액션은 `process`의 것처럼 내보낸다. 입력 pump가 tree를 받을 때마다 부른다.
         [[nodiscard]] std::vector<input_action> follow_text_caret();
+        // 새 tree를 받은 뒤에 부른다. 키로 순서를 바꾼 초점 항목이 **자리를 옮겼으면** 보이게 들이는 메시지를 낸다
+        // (`interaction_policy::on_focus_moved`). 초점은 같은 id를 따라가므로 옮겨지지 않는다.
+        //  - 입력 pump가 tree를 받을 때마다 부른다.
+        [[nodiscard]] std::vector<input_action> follow_moved_item();
         // 새 tree를 받은 뒤 머무름과 hover 영역을 다시 본다. 포인터가 머문 채 덮개가 서거나 영역이 사라졌으면
         // 끝·나감을, 영역이 새로 섰으면 들어옴을 낸다 (hover-dwell-design.md). 입력 pump가 tree를 받을 때마다 부른다.
         //  - 잉크 캔버스가 쥔 접촉의 캔버스(나 그 표면)가 새 tree에서 사라졌으면 여기서 `cancel`을 낸다 (ink-design.md).
@@ -585,7 +590,8 @@ namespace luil {
         [[nodiscard]] const interaction_snapshot& snapshot() const noexcept;
         // 마지막으로 처리한 키를 누가 받았는가다 (`process`의 키 이벤트).
         //  - 라이브러리의 소비자(키 잡기 칸·메뉴·초점 이동·텍스트 칸·값·묶음·키 handler·가둠·기본 버튼)가 가져갔거나
-        //    앱 정책(`interaction_policy::on_key`)이 액션을 하나라도 돌려줬으면 참이다.
+        //    앱 정책(`interaction_policy::on_key`)이 액션을 하나라도 돌려줬으면 참이다. 앱이 쓰지 않은 순서 바꾸기 키를
+        //    초점 항목이 받았을 때도 참이다.
         //  - 아무도 가져가지 않았으면 거짓이다 — 열린 메뉴가 갖지 않은 키를 삼킨 것도 받은 것이 아니다.
         //  - 플랫폼이 그 키의 뒷처리(Win32 Alt 조합의 `WM_SYSCHAR`)를 기본 처리에 넘길지 가르는 값이다.
         [[nodiscard]] bool last_key_handled() const noexcept
@@ -987,6 +993,9 @@ namespace luil {
         // 초점이 받지 못한 Enter다.
         // 지금 범위의 기본 버튼이 있으면 그 클릭이고, 없으면 nullopt라 키가 앱 정책으로 흐른다.
         [[nodiscard]] std::optional<std::vector<input_action>> process_default_key(const key_pressed_event& event);
+        // 앱 정책이 쓰지 않은 순서 바꾸기 키다 (`key_reorder_target`, keyboard-reorder-design.md).
+        // 초점 요소가 옮길 수 없으면 nullopt다.
+        [[nodiscard]] std::optional<std::vector<input_action>> process_reorder_key(const key_pressed_event& event);
         // 키보드로 옮긴 초점을 세운다 (테를 켠다).
         // 시각이 비면 caret 깜빡임의 기준이 없다는 뜻이다 — 이벤트가 아니라 tree가
         // 계기인 자리(가둠 진입)가 그렇다. 두 소비자(caret 그리기·`next_update`)가
@@ -1209,6 +1218,18 @@ namespace luil {
         // 확대 보기의 직전 탭이다 (두 번 탭 확대). 탭이 아닌 접촉·다른 장치의 누름·취소가 지운다.
         std::optional<view_tap> last_view_tap_ {};
         std::optional<followed_caret> followed_caret_ {};
+
+        // 키로 순서 바꾸기를 낸 항목이다. 옮긴 결과가 실린 tree에서 초점을 따라 흘린다.
+        struct moved_item
+        {
+            ui_element_id id {};
+            std::u8string surface {};
+            // 낼 때의 형제 차례다.
+            std::size_t position { 0 };
+            // 낸 뒤에 그 표면의 tree가 새로 왔는가다. 오기 전의 키는 삼킨다.
+            bool published { false };
+        };
+        std::optional<moved_item> moved_item_ {};
 
         // 더블 클릭 판정: 직전 클릭의 대상·표면·시각·위치다.
         // `click_streak_`은 같은 자리를 연달아 누른 횟수로,

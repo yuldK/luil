@@ -46,6 +46,7 @@
 - [Tree 배치 진입점과 진단](tree-arrange-design.md)
 - [Stack, strip, wrap 배치](stack-expressiveness-design.md)
 - [목록과 tree view](list-view-design.md)
+- [순서 바꾸기의 키보드와 보조 기술](keyboard-reorder-design.md): 끌어서 옮기는 목록 행·탭을 키로도 옮긴다
 - [스크롤 영역과 막대 합성](scroll-area-design.md)
 - [확대·축소하는 보기](zoom-view-design.md)
 - [가상 목록](virtual-list-design.md)

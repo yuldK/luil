@@ -345,6 +345,21 @@ namespace luil {
                     set_drag_source(std::move(source));
                 }
 
+                // 순서를 바꿀 수 있는 탭은 키와 보조 기술로도 옮긴다. 놓기와 같은 `move`나 `reorder`를 부른다.
+                if (reorder != nullptr || bar.move != nullptr)
+                {
+                    bar_ = &bar;
+                    previous_ = index > 0u ? std::optional<std::u8string> { (*order)[index - 1u] } : std::nullopt;
+                    next_ = index + 1u < order->size() ? std::optional<std::u8string> { (*order)[index + 1u] } : std::nullopt;
+                    if (bar.reorder_keys)
+                    {
+                        set_key_reorder_target(key_reorder_target { .axis = focus_axis::horizontal, .on_move = [this](const bool next) { return move_tab(next); } });
+                        // 고르지 않는 막대의 탭도 초점을 받아야 키가 닿는다. 묶음이라 Tab의 자리는 막대에 하나다.
+                        if (select == nullptr)
+                            set_tab_stop(true);
+                    }
+                }
+
                 if (gaps_)
                 {
                     // 앞·뒤 반쪽으로 끼울 틈을 가른다. 같은 막대의 탭은 순서가 바뀌는 틈만, 다른 막대의 탭은 어느 틈이든
@@ -510,10 +525,44 @@ namespace luil {
                 // 견본의 탭은 구조로 접힌다 — 막대가 그림 하나로 선다.
                 if (pinned_.has_value())
                     return {};
-                return { .role = access_role::tab, .name = access_label(), .selected = place_.selected };
+                access_info info { .role = access_role::tab, .name = access_label(), .selected = place_.selected };
+                if (bar_ != nullptr)
+                    info.move = access_move { .horizontal = true, .previous = previous_.has_value(), .next = next_.has_value() };
+                return info;
+            }
+
+            [[nodiscard]] std::vector<key_hint> key_hints() const override
+            {
+                if (key_reorder() == nullptr)
+                    return {};
+                return {
+                    { { .key = key_code::arrow_left, .control = true, .shift = true }, u8"move-item" },
+                    { { .key = key_code::arrow_right, .control = true, .shift = true }, u8"move-item" },
+                };
+            }
+
+            [[nodiscard]] std::optional<std::vector<input_action>> access_actions(const access_request& request) const override
+            {
+                if (request.command != access_command::move_previous && request.command != access_command::move_next)
+                    return ui_element::access_actions(request);
+                std::vector<input_action> moved { move_tab(request.command == access_command::move_next) };
+                if (moved.empty())
+                    return std::nullopt;
+                return moved;
             }
 
         private:
+            // 키와 보조 기술이 함께 쓰는 한 자리 옮기기다. 옮길 자리가 없으면 빈 목록이다.
+            [[nodiscard]] std::vector<input_action> move_tab(const bool next) const
+            {
+                const std::optional<std::u8string>& target { next ? next_ : previous_ };
+                if (bar_ == nullptr || target.has_value() == false)
+                    return {};
+                if (bar_->move != nullptr)
+                    return { bar_->move(item_.key, *target, next ? drop_side::after : drop_side::before) };
+                return { bar_->reorder(item_.key, *target) };
+            }
+
             [[nodiscard]] bool motion_still(const bool reduce_motion) const noexcept
             {
                 return reduce_motion || (pinned_.has_value() && pinned_->animated == false);
@@ -847,6 +896,11 @@ namespace luil {
             tab_place place_ {};
             // 이 탭이 속한 막대다.
             ui_element_id container_ {};
+            // 순서를 바꿀 수 있는 탭이면 막대의 config다. 그 밖에는 nullptr다.
+            const tab_bar_config* bar_ { nullptr };
+            // 키와 보조 기술로 한 자리 옮길 때의 대상 탭 키다.
+            std::optional<std::u8string> previous_ {};
+            std::optional<std::u8string> next_ {};
             std::optional<tab_bar_style> style_override_ {};
             // 배치가 고른 스타일이다. 그리기는 이것을 본다 — 한 tree가 한 스타일로 자리를 잡고 그린다.
             tab_bar_style style_ {};

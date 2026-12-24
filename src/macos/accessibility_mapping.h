@@ -99,6 +99,9 @@ namespace luil::macos {
     [[nodiscard]] std::optional<access_request> ax_range_request(const access_info& info, double value) noexcept;
     // AXDisclosing·AXExpanded 쓰기다. 펼침 상태가 없으면 nullopt다.
     [[nodiscard]] std::optional<access_request> ax_disclosure_request(const access_info& info, bool expand) noexcept;
+    // 순서를 바꾸는 사용자 지정 동작이다 (NSAccessibilityCustomAction·UIAccessibilityCustomAction). `next`가 참이면
+    // 뒤(아래·오른쪽)다. 그쪽으로 옮길 자리가 없거나 비활성이면 nullopt라 동작을 내지 않는다 (`access_info::move`).
+    [[nodiscard]] std::optional<access_request> ax_move_request(const access_info& info, bool next) noexcept;
     // 계층 줄의 펼치기·접기를 누름과 따로 낼 것인가다 (iOS의 사용자 지정 동작). 참이면 펼치기, 거짓이면 접기다.
     //  - 행의 누름은 고르기라(`ax_action_request`) 펼침에는 다른 길이 있어야 한다.
     //  - 행이 아니거나 펼침 상태가 없거나 비활성이면 nullopt다.

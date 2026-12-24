@@ -309,6 +309,13 @@ namespace luil::macos {
         return access_request { expand ? access_command::expand : access_command::collapse };
     }
 
+    std::optional<access_request> ax_move_request(const access_info& info, const bool next) noexcept
+    {
+        if (info.enabled == false || info.move.has_value() == false || (next ? info.move->next : info.move->previous) == false)
+            return std::nullopt;
+        return access_request { next ? access_command::move_next : access_command::move_previous };
+    }
+
     std::optional<bool> ax_row_disclosure(const access_info& info) noexcept
     {
         if (ax_row_role(info.role) == false || info.expanded.has_value() == false || info.enabled == false)

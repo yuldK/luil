@@ -88,6 +88,8 @@ namespace luil {
         //    켜는 플래그를 두면 "손잡이는 있는데 끌리지 않는" 조합이 생긴다.
         //  - 평평한 목록에서만 뜻이 하나다. tree에서 "저 자리로"는 앞·뒤·자식으로
         //    갈리므로 그 뜻은 앱이 정한다 (list-view-design.md).
+        //  - `target`의 자리로 `moved`를 옮기자는 뜻이다. 키로 옮길 때(`reorder_keys`)는 같은 부모 아래의 앞뒤 행이
+        //    `target`이라, 앱이 대상의 자리를 차지하게 하면 한 자리씩 움직인다.
         list_reorder_message_factory reorder {};
         // 행을 우클릭하면 낸다. 터치의 길게 누르기·펜의 배럴 버튼도 우클릭이라 이 하나로 함께 선다.
         //  - 펼침 삼각형 위에서 눌러도 그 행의 메뉴다 — 삼각형은 행의 일부로 보인다.
@@ -115,6 +117,12 @@ namespace luil {
         // 스크롤 막대를 언제 세우는가 (`virtual_list_config::bar`와 같다). `scroll`이 있을 때만 뜻이 있다.
         //  - 기본(`automatic`)은 넘치지 않으면 막대를 숨기고 그 폭을 행에 돌려준다. 끌 수 없는 꽉 찬 막대가 서지 않는다.
         scrollbar_visibility bar { scrollbar_visibility::automatic };
+        // 참이면 `reorder`가 있는 목록의 초점 행을 Ctrl+Shift+↑·↓(macOS는 Control+Shift+↑·↓)로 한 자리 옮긴다
+        // (keyboard-reorder-design.md).
+        //  - 앱이 쓰지 않은 키만 받는다. 같은 조합을 앱 단축키로 두면 앱의 것이 실행된다.
+        //  - `select`가 없는 목록도 행이 초점을 받는다.
+        //  - 거짓이면 키로 옮기지 않는다. 보조 기술의 옮기기(`access_command::move_previous`·`move_next`)는 남는다.
+        bool reorder_keys { true };
     };
 
     // 목록 오른쪽에 서는 스크롤 막대의 폭이다 (논리 픽셀).
