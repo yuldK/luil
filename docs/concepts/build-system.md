@@ -258,6 +258,7 @@ xcrun simctl launch --console booted io.github.yuldk.luil.mobile-demo
 | 입력 | 손가락·Apple Pencil(압력·기울기, 한 frame 사이 표본까지)·트랙패드와 마우스(누름·hover·두 손가락 스크롤)·하드웨어 키보드. 키 이름과 단축키는 macOS 변환이다 (HID 자리 → Carbon 가상 키). 앱이 받은 키의 자동 반복은 host가 한다 |
 | 텍스트 입력 | view가 `UITextInput`이다. 문서와 IME의 연결은 Android의 그림자 문서(`ime_session`)를 그대로 쓴다 (UTF-16 index). 글을 입력하는 중의 글자 키·Backspace·Return은 글 입력 체계(한글 등 조합)에, 나머지는 앱의 키다. 텍스트 칸에 초점이 없으면 빈 입력 view로 소프트 키보드를 띄우지 않는다. 사용자가 내린 키보드(iPad의 내리기 단추)는 같은 칸을 다시 누를 때까지 뜨지 않는다. 시스템이 점에서 가장 가까운 글 자리를 물으면(Space 막대를 길게 눌러 caret 끌기) 초점이 선 칸의 배치에서 답한다 |
 | popup·편집 메뉴 | popup은 표면 위에 겹쳐 그린다. 텍스트 칸을 길게 누르면 시스템 편집 메뉴(`UIEditMenuInteraction`, iOS 15는 `UIMenuController` — 최소 판이 16 이상인 구성에는 들지 않는다)다. 시스템 메뉴의 붙여넣기만 다른 앱이 넣은 글을 묻지 않고 읽는다 — 앱이 그린 메뉴에서 읽으면 iOS가 거절한다(`PBErrorDomain` 13). 링크 안이면 링크 열기·주소 복사가 붙는다 |
+| 화면 남기기 | macOS와 같이 무손실 WebP로 남긴다. popup은 따로 선 표면이 아니라 주 화면 위에 겹쳐 그린 층이라 popup만 남기지 않는다 — `capture_request`에 popup id를 주면 그 popup이 서 있는지만 확인하고 주 화면과 떠 있는 popup을 모두 담는다. `record_request`는 표면 id를 보지 않고 같은 그림을 모으며 녹화는 한 번에 하나다. popup만 잘라 남기지 않는 것은 화면에 보이는 그대로(겹침과 가림)를 남기는 쪽이 같은 그리기 길 하나로 되기 때문이다 |
 | 웹뷰 | WKWebView. Skia view의 형제 UIView로 위층·아래층에 선다 |
 | 클립보드 | UIPasteboard의 글·HTML·그림. 파일 목록 클립보드는 없다. 바뀜 알림은 내용을 읽지 않는 질문으로 짓는다 (붙여넣음 알림이 뜨지 않게) |
 | 파일 대화 상자 | 문서 선택기. 열기는 임시 복사본이고 폴더와 저장은 결과의 `access`가 원본 폴더의 접근 권한을 보관한다. 저장은 기본 이름에 빠진 확장자를 보완하고 [앱에서 교체 동의를 받는다](../file-dialog-design.md#ios) |
