@@ -209,6 +209,13 @@ namespace luil {
         // 제목(`access_role::heading`)의 수준이다 (1이 가장 바깥, 9까지). 다른 역할에서는 뜻이 없다.
         //  - platform은 `access_heading_level`로 읽는다. 범위 밖의 값은 거기서 다듬는다.
         int heading_level { 0 };
+        // 글이 다른 요소의 글에 이미 들어 있다 (문단 안의 링크). 같은 글을 두 번 읽지 않도록, 바뀌거나 들고 나도 live region이
+        // 알리지 않는다.
+        bool mirrors_text { false };
+        // id가 형제 가운데의 차례다 (문서의 블록). 앞에 하나가 끼면 뒤의 id가 저마다 앞 형제의 글을 물려받는다.
+        //  - 스스로 live region인 요소에만 뜻이 있다. 이전 발행본의 같은 부모 아래에 있던 글이면 자리만 옮긴 것으로 보아
+        //    알리지 않는다. 부모가 남아 있으면 사라진 것도 새로 읽을 글이 없어 알리지 않는다.
+        bool positional_id { false };
 
         [[nodiscard]] bool operator==(const access_info&) const = default;
     };
@@ -475,6 +482,7 @@ namespace luil {
         // 이 live region(`access_info::live`)의 글이 바뀌었다 — 지금 다시 읽으라 (UIA LiveRegionChanged).
         //  - 자기 글(이름·값·도움말·오류)이 바뀌었거나, 글을 가진 채 새로 나타났거나, 안쪽 요소의 글이 바뀌거나 들고 났다.
         //  - live region 하나에 한 frame에 하나다. 안쪽이 여럿 바뀌어도 가장 안쪽 live region이 한 번 알린다.
+        //  - `access_info::mirrors_text`인 요소와, 자리만 옮긴 `positional_id` 요소는 알리지 않는다.
         live_region,
     };
 

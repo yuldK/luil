@@ -77,7 +77,10 @@ namespace luil {
     //    `heading`, 구분선은 `separator`, 나머지는 `static_text`다. 블록의 링크는 그 조각 바로 뒤에 선다.
     //  - 묶음의 이름은 `set_access_name`이다. 정하지 않으면 이름 없는 묶음이다.
     //  - `set_access_leaf(true)`면 문서 전체를 이름으로 읽는 `static_text` 하나다.
-    //  - `set_live_region`은 조각마다 걸린다. 글이 늘어나는 문서에서 바뀐 블록만 읽힌다.
+    //  - 조각의 id는 `<owner>/block/<차례>`다. 글이 끝에 붙는 동안 앞 조각의 id는 그대로다. 앞에 블록이 끼거나 빠지면 뒤의
+    //    차례가 밀려, 화면 읽기의 자리는 같은 차례의 다른 블록에 선다.
+    //  - `set_live_region`은 조각마다 걸린다. 새 글이 든 블록만 읽힌다. 차례가 밀렸을 뿐 글이 같은 조각과 빠진 블록은
+    //    알리지 않고, 링크의 글은 블록의 글로 읽히므로 따로 알리지 않는다. 블록 여럿이 한꺼번에 들어오면 저마다 알린다.
     //  - 글은 `markdown_limits`의 기본 한도로 읽는다.
     class markdown_element final : public ui_element
     {

@@ -65,7 +65,13 @@ Modal dialog(`modal_host_config::name`)와 선택 묶음(`choice_group_config::n
 
 `heading`은 글의 제목이다. 화면 읽기는 제목 단위로 건너뛰므로 역할과 함께 수준(`access_info::heading_level`)을 낸다. Platform은 `access_heading_level`로 수준을 읽는다. 적지 않았거나 범위 밖인 수준은 거기서 1~9로 다듬는다 — 제목이라고 말하고 수준이 없으면 제목 이동에서 빠진다. UIA의 Level 속성은 계층의 깊이라 제목에는 쓰지 않는다. `set_access_role`은 제목을 받지 않는다. 수준을 함께 줄 자리가 없기 때문이다.
 
-긴 글은 블록마다 조각으로 낸다. 문서 전체를 이름 하나로 내면 처음부터 끝까지 한 덩어리로 듣는 수밖에 없다. `markdown_element`는 `group`이고 자식은 문서 순서의 조각이다. 제목은 `heading`, 구분선은 `separator`, 문단·목록 항목·인용·코드 블록은 `static_text`다. 링크는 그 블록 조각의 자식이 아니라 바로 뒤의 형제다 — 글 역할은 보조 기술에 잎이라 iOS에서는 그 안의 요소가 읽히지 않는다. 문서에 건 live region은 조각마다 걸려, 글이 늘어나는 동안 바뀐 블록만 읽힌다. `set_access_leaf(true)`면 문서 전체를 이름으로 읽는 글 하나로 접힌다.
+긴 글은 블록마다 조각으로 낸다. 문서 전체를 이름 하나로 내면 처음부터 끝까지 한 덩어리로 듣는 수밖에 없다. `markdown_element`는 `group`이고 자식은 문서 순서의 조각이다. 제목은 `heading`, 구분선은 `separator`, 문단·목록 항목·인용·코드 블록은 `static_text`다. 링크는 그 블록 조각의 자식이 아니라 바로 뒤의 형제다 — 글 역할은 보조 기술에 잎이라 iOS에서는 그 안의 요소가 읽히지 않는다. `set_access_leaf(true)`면 문서 전체를 이름으로 읽는 글 하나로 접힌다.
+
+문서에 건 live region은 조각마다 걸려, 새 글이 든 블록만 읽힌다. 블록 여럿이 한꺼번에 들어오면 알림도 여럿이다.
+
+- 조각의 id는 `<owner>/block/<차례>`다. 내용에서 얻은 id는 늘어나는 블록을 frame마다 다른 element로 만들어 provider와 화면 읽기의 자리가 끊긴다. 대신 앞에 블록이 끼거나 빠지면 뒤의 차례가 밀려, 화면 읽기의 자리가 같은 차례의 다른 블록에 선다.
+- 차례가 밀린 조각을 모두 읽지 않도록 조각은 `access_info::positional_id`를 단다. 발행본 대조는 이전 발행본의 같은 부모 아래에서 밀려난 글과 같은 글이면 옮겨 온 것으로 보아 알리지 않는다. 빠진 블록도 새로 읽을 글이 없어 알리지 않는다. 블록의 순서만 바뀌어도 알림이 없다.
+- 링크는 `access_info::mirrors_text`를 단다. 글이 블록의 글에 이미 들어 있어, 링크가 알리면 같은 글이 두 번 읽힌다.
 
 `tree`와 `table`은 `list`처럼 항목의 선택 container다(`access_selection_container`). 표의 본문은 행을 고르는 DataGrid로 선다. Windows의 `table_element` 본문에는 Grid·Table 패턴도 붙는다.
 
@@ -168,7 +174,7 @@ Surface는 직전 published tree의 접근성 snapshot을 보관한다. `make_ac
 - 다중 선택 container의 항목은 container마다 모아 added-to-selection·removed-from-selection event. 바뀐 끝에 하나만 골라졌으면 그 항목의 selected event 하나, 한꺼번에 `access_selection_burst`(20)보다 많이 바뀌었으면 container의 selection-invalidated event 하나. 가상 목록은 창 밖의 고른 행도 상한(`virtual_list_offscreen_selection_limit`)까지 지어 두므로 흘려도 이 대조가 그 행들을 본다. 선택 읽기는 상한 없이 model이 답한다 ([virtual-list-design.md](virtual-list-design.md))
 - 구조가 바뀌면 가장 가까운 affected accessible parent의 structure change
 
-- live region(`access_info::live`)의 글이 바뀌면 그 live region의 live-region event 하나. 글은 이름·값·도움말·오류이고, 안쪽 요소의 글이 바뀌거나 글을 가진 요소가 들고 나도 가장 안쪽 live region이 한 번 알린다. 글을 가진 채 새로 선 live region도 알린다. 이 변경은 목록의 맨 끝에 선다 — 클라이언트가 바뀐 구조를 다시 읽은 뒤에 그 글을 읽는다.
+- live region(`access_info::live`)의 글이 바뀌면 그 live region의 live-region event 하나. 글은 이름·값·도움말·오류이고, 안쪽 요소의 글이 바뀌거나 글을 가진 요소가 들고 나도 가장 안쪽 live region이 한 번 알린다. 글을 가진 채 새로 선 live region도 알린다. 이 변경은 목록의 맨 끝에 선다 — 클라이언트가 바뀐 구조를 다시 읽은 뒤에 그 글을 읽는다. 글이 다른 요소에 이미 든 요소(`mirrors_text`)와 차례만 밀린 요소(`positional_id`)는 [알리지 않는다](#role과-uia-control-type).
 
 발행본은 요소의 `accessibility()`에 공통 값을 채운 `access_info_of`로 짓는다. 활성(`enabled`, `ui_element::enabled()`), 도움말(`help`, 비어 있으면 tooltip 글), live region(`live`, `ui_element::set_live_region` — 정하지 않은 `alert`는 assertive)이 그것이다. 비활성 단추가 이름과 까닭을 지닌 채 tree에 남으면 활성과 까닭이 바뀔 때 property change가 된다. 질의(`GetPropertyValue`)도 같은 함수로 읽어 알린 글과 읽히는 글이 어긋나지 않는다.
 

@@ -9,9 +9,11 @@
 #include <array>
 #include <cstddef>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -526,6 +528,33 @@ namespace luil {
         const auto text_changed = [](const access_info& before, const access_info& after) {
             return before.name != after.name || before.value != after.value || before.help != after.help || before.error != after.error;
         };
+        // id가 차례인 요소는 앞에 하나가 끼면 뒤가 모두 다른 글이 된다. 제자리에서 밀려난 이전 글을 부모마다 세어 두고,
+        // 같은 글을 만나면 옮겨 온 것으로 보아 하나씩 지운다.
+        using spoken_text = std::array<std::u8string_view, 4>;
+        const auto text_of = [](const access_info& info) {
+            return spoken_text { info.name, info.value, info.help, info.error };
+        };
+        std::unordered_map<ui_element_id, std::map<spoken_text, std::size_t>, ui_element_id_hash> displaced {};
+        for (const access_snapshot_entry& entry : previous.entries)
+            if (entry.info.positional_id)
+            {
+                const auto found { current_by_id.find(entry.id) };
+                if (found == current_by_id.end() || text_changed(entry.info, found->second->info))
+                    ++displaced[entry.parent][text_of(entry.info)];
+            }
+        const auto moved_here = [&displaced, &text_of](const access_snapshot_entry& entry) {
+            if (entry.info.positional_id == false || entry.info.live == access_live::off)
+                return false;
+            const auto siblings { displaced.find(entry.parent) };
+            if (siblings == displaced.end())
+                return false;
+            const auto found { siblings->second.find(text_of(entry.info)) };
+            if (found == siblings->second.end() || found->second == 0)
+                return false;
+            --found->second;
+            return true;
+        };
+
         std::vector<ui_element_id> live {};
         const auto announce_live = [&live](const access_snapshot_entry* owner) {
             if (owner != nullptr && std::find(live.begin(), live.end(), owner->id) == live.end())
@@ -533,14 +562,19 @@ namespace luil {
         };
         for (const access_snapshot_entry& entry : current.entries)
         {
+            if (entry.info.mirrors_text)
+                continue;
             const auto found { previous_by_id.find(entry.id) };
             const bool spoke { found == previous_by_id.end() ? has_text(entry.info) : text_changed(found->second->info, entry.info) };
-            if (spoke)
+            if (spoke && moved_here(entry) == false)
                 announce_live(live_owner(entry.id));
         }
         for (const access_snapshot_entry& entry : previous.entries)
             if (current_by_id.contains(entry.id) == false && has_text(entry.info))
             {
+                // 다른 글에 든 글과, 차례로만 불리는 live region이 빠진 것은 바깥에 새로 읽을 글을 남기지 않는다.
+                if (entry.info.mirrors_text || (entry.info.positional_id && entry.info.live != access_live::off && current_by_id.contains(entry.parent)))
+                    continue;
                 // 부모도 함께 사라졌으면 이전 경로를 따라 살아 있는 조상까지 간다.
                 ui_element_id parent { entry.parent };
                 while (parent != ui_element_id {} && current_by_id.contains(parent) == false)
