@@ -344,7 +344,7 @@ namespace luil {
         }
 
         // 그 대상의 칸에 한 번에 붙여넣는 글의 상한이다 (UTF-16 코드 단위 수). 붙여넣기 요청이 `max_units`를 비웠을 때
-        // UI thread가 묻는다. 지금은 Win32만 묻는다.
+        // UI thread가 묻는다.
         //  - 큰 글을 받는 칸은 올리거나 `unlimited_paste_units`를, 짧은 값의 칸은 낮춘다. 대상을 가리지 않고 같은 값을
         //    답하면 앱 전체의 상한이다.
         //  - 넘는 글은 넣지 않고 `app_delegate::make_paste_rejected_message`로 알린다.
