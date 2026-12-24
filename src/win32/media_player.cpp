@@ -1,5 +1,6 @@
 #include "luil/win32/media_player.h"
 
+#include "win32/media_player_events.h"
 #include "win32/utf8.h"
 #include <windows.h>
 #include <mfplay.h>
@@ -14,9 +15,46 @@
 #include <cmath>
 #include <limits>
 #include <mutex>
+#include <optional>
 #include <utility>
 
 namespace luil::win32 {
+    namespace {
+        [[nodiscard]] std::optional<ULONG_PTR> generation_of(IMFPMediaItem* const item) noexcept
+        {
+            ULONG_PTR generation {};
+            if (item == nullptr || FAILED(item->GetUserData(&generation)))
+                return std::nullopt;
+            return generation;
+        }
+    }
+
+    bool media_event_outdated(const MFP_EVENT_HEADER& header, const ULONG_PTR generation, const bool opening) noexcept
+    {
+        const auto differs = [generation](IMFPMediaItem* const item, const bool without_item) {
+            const std::optional<ULONG_PTR> source { generation_of(item) };
+            return source.has_value() ? *source != generation : without_item;
+        };
+        switch (header.eEventType)
+        {
+        case MFP_EVENT_TYPE_MEDIAITEM_CREATED:
+            return reinterpret_cast<const MFP_MEDIAITEM_CREATED_EVENT&>(header).dwUserData != generation;
+        case MFP_EVENT_TYPE_MEDIAITEM_SET:
+            // 실패는 항목 없이도 알린다. 버리면 여는 중에 멈춘 채 남는다.
+            return differs(reinterpret_cast<const MFP_MEDIAITEM_SET_EVENT&>(header).pMediaItem, SUCCEEDED(header.hrEvent));
+        case MFP_EVENT_TYPE_PLAY:
+            return differs(reinterpret_cast<const MFP_PLAY_EVENT&>(header).pMediaItem, opening);
+        case MFP_EVENT_TYPE_PAUSE:
+            return differs(reinterpret_cast<const MFP_PAUSE_EVENT&>(header).pMediaItem, opening);
+        case MFP_EVENT_TYPE_STOP:
+            return differs(reinterpret_cast<const MFP_STOP_EVENT&>(header).pMediaItem, opening);
+        case MFP_EVENT_TYPE_PLAYBACK_ENDED:
+            return differs(reinterpret_cast<const MFP_PLAYBACK_ENDED_EVENT&>(header).pMediaItem, opening);
+        default:
+            return false;
+        }
+    }
+
     namespace {
         using Microsoft::WRL::ComPtr;
 
@@ -32,7 +70,8 @@ namespace luil::win32 {
         {
             std::recursive_mutex gate {};
             std::function<void(media_event)> deliver {};
-            std::atomic<ULONG_PTR> generation { 0 };
+            // 마지막 `open`의 번호다. `gate`가 상태와 함께 지킨다.
+            ULONG_PTR generation { 0 };
             media_state state { media_state::empty };
             bool stopped { false };
         };
@@ -89,22 +128,15 @@ namespace luil::win32 {
                 const std::scoped_lock lock { state_->gate };
                 if (state_->stopped || header == nullptr)
                     return;
+                if (media_event_outdated(*header, state_->generation, state_->state == media_state::opening))
+                    return;
                 HRESULT status { header->hrEvent };
                 if (header->eEventType == MFP_EVENT_TYPE_MEDIAITEM_CREATED)
                 {
                     const auto* created { reinterpret_cast<MFP_MEDIAITEM_CREATED_EVENT*>(header) };
-                    if (created->dwUserData != state_->generation.load())
-                        return;
                     if (SUCCEEDED(status))
                         status = header->pMediaPlayer->SetMediaItem(created->pMediaItem);
                     if (SUCCEEDED(status))
-                        return;
-                }
-                if (header->eEventType == MFP_EVENT_TYPE_MEDIAITEM_SET && SUCCEEDED(status))
-                {
-                    const auto* item { reinterpret_cast<MFP_MEDIAITEM_SET_EVENT*>(header) };
-                    ULONG_PTR generation {};
-                    if (item->pMediaItem == nullptr || FAILED(item->pMediaItem->GetUserData(&generation)) || generation != state_->generation.load())
                         return;
                 }
                 if (FAILED(status))
@@ -231,9 +263,10 @@ namespace luil::win32 {
             error = u8"Media source is not valid UTF-8.";
             return false;
         }
-        const auto generation { ++engine_->callbacks->generation };
+        ULONG_PTR generation {};
         {
             const std::scoped_lock lock { engine_->callbacks->gate };
+            generation = ++engine_->callbacks->generation;
             engine_->callbacks->state = media_state::opening;
         }
         return result(engine_->player->CreateMediaItemFromURL(wide.value->c_str(), FALSE, generation, nullptr), error);
