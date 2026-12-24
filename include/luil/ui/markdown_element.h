@@ -103,5 +103,8 @@ namespace luil {
     };
 
     // 마크다운을 논리 좌표로 측정·배치해 툴팁에 붙일 내용으로 만든다.
-    [[nodiscard]] tooltip_config make_markdown_tooltip(markdown_config config, float width = 320.0f, tooltip_config appearance = {});
+    //  - `style`은 이 tooltip을 다는 요소가 설 tree의 스타일이다. 내용은 주인이 tree에 들기 전에 지어지므로 저절로 닿지
+    //    않는다. 주면 여러 줄 글의 줄바꿈 정책(`text.wrap_policy`)과 치수를 그 값으로 잰다. 비면 내장 스타일이다.
+    [[nodiscard]] tooltip_config make_markdown_tooltip(
+        markdown_config config, float width = 320.0f, tooltip_config appearance = {}, std::shared_ptr<const ui_style> style = {});
 }

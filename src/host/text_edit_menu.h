@@ -14,8 +14,11 @@ namespace luil {
     //    터치에는 Ctrl이 없어 편집 칸의 링크를 여는 길이 이것이다.
     //  - 단추 글은 `strings`(라이브러리 표의 조회)에서 찾는다.
     [[nodiscard]] bool text_edit_menu_has_link(const text_input_snapshot& value) noexcept;
-    [[nodiscard]] float text_edit_menu_height(bool link = false) noexcept;
-    [[nodiscard]] std::shared_ptr<const ui_tree> make_text_edit_menu(const text_input_snapshot& value, const string_lookup& strings, float width, float height, float scale);
+    //  - `style`은 편집 칸이 선 tree의 스타일이다. 줄 높이가 그 글자 크기를 따르고, 메뉴 tree가 같은 스타일을 실어 그려진다.
+    //    비면 내장 스타일이다. 높이와 tree에 같은 값을 넘긴다.
+    [[nodiscard]] float text_edit_menu_height(bool link = false, const ui_style* style = nullptr) noexcept;
+    [[nodiscard]] std::shared_ptr<const ui_tree> make_text_edit_menu(
+        const text_input_snapshot& value, const string_lookup& strings, float width, float height, float scale, std::shared_ptr<const ui_style> style = {});
 
     // 편집 메뉴가 따를 선호 목록이다 (docs/i18n-adoption-design.md 결정 1).
     //  - 앱이 `set_text_languages`로 정했으면 그 목록이다(빈 목록도 정한 것이다). 편집 메뉴와 나머지 글이 한 언어가 된다.

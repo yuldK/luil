@@ -2,8 +2,10 @@
 
 #include "host/font_registry.h"
 #include "luil/text/grapheme.h"
+#include "luil/theme/ui_style.h"
 #include "luil/ui/dialog_elements.h"
 #include "luil/ui/draw_primitives.h"
+#include "luil/ui/markdown_element.h"
 #include "luil/ui/text_area_element.h"
 #include "luil/ui/ui_tree.h"
 #include "raster_probe.h"
@@ -741,4 +743,21 @@ TEST_CASE("Wrapped right to left and mixed paragraphs stay within the requested 
                 }
             }
         }
+}
+
+TEST_CASE("A markdown tooltip wraps with the wrap policy of the given style", "[ui][text-layout][native][markdown]")
+{
+    // 여섯 음절 낱말 여섯이다. 폭이 낱말 하나 반이면 어절에서 바꿀 때는 줄마다 한 낱말이고, 음절 사이에서 바꾸면 줄이 더 적다.
+    const std::u8string word { u8"가나다라마바" };
+    luil::markdown_config config { .text = word };
+    for (int count { 1 }; count < 6; ++count)
+        config.text += u8" " + word;
+    const float width { luil::make_text_layout({ .text = word, .font_size = config.font_size }).size().width * 1.5f };
+    auto style { std::make_shared<luil::ui_style>(luil::default_ui_style()) };
+    style->text.wrap_policy = luil::text::line_break_policy::unicode;
+
+    const luil::tooltip_config words { luil::make_markdown_tooltip(config, width) };
+    const luil::tooltip_config syllables { luil::make_markdown_tooltip(config, width, {}, style) };
+    CAPTURE(width);
+    REQUIRE(syllables.content->root()->bounds().height < words.content->root()->bounds().height);
 }

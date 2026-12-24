@@ -1,6 +1,7 @@
 #include "luil/ui/markdown_element.h"
 
 #include "luil/text/utf8_text.h"
+#include "luil/theme/ui_style.h"
 #include "luil/ui/draw_primitives.h"
 #include "text/url_characters.h"
 
@@ -555,12 +556,12 @@ namespace luil {
         return { .role = access_role::static_text, .name = std::move(text) };
     }
 
-    tooltip_config make_markdown_tooltip(markdown_config config, const float width, tooltip_config appearance)
+    tooltip_config make_markdown_tooltip(markdown_config config, const float width, tooltip_config appearance, std::shared_ptr<const ui_style> style)
     {
         const float measured_width { positive(width, 320.0f) };
         auto content { std::make_unique<markdown_element>(ui_element_id { ui_element_kind::root, u8"markdown-tooltip" }, std::move(config)) };
-        const auto size { *content->preferred_size({}, measured_width) };
-        appearance.content = std::make_shared<const ui_tree>(make_arranged_tree(std::move(content), { 0.0f, 0.0f, size.width, size.height }, 1.0f));
+        const auto size { *content->preferred_size({ .metrics = style != nullptr ? &style->metrics : nullptr, .style = style.get() }, measured_width) };
+        appearance.content = std::make_shared<const ui_tree>(make_arranged_tree(std::move(content), { 0.0f, 0.0f, size.width, size.height }, 1.0f, {}, std::move(style)));
         return appearance;
     }
 }
