@@ -1428,7 +1428,7 @@ TEST_CASE("http client does not replay a cookie along a redirect chain", "[net][
     CHECK(header_count(requests[1], "cookie") == 0);
 }
 
-// 자동 로그온은 Windows의 것이다. 다른 플랫폼 구현은 켜는 칸을 읽지 않는다.
+// 자동 로그온 등급은 Windows의 것이다. macOS·iOS의 거절은 이 시험이 보지 않는다.
 //  - 가장 높은 자동 로그온 등급은 `localhost`와 IP 주소에 듣지 않으므로, 이 두 주소가 끈 손잡이를 확인하는 자리다.
 //  - 켠 쪽의 기대는 OS 정책이 NTLM 송신을 막지 않는다는 전제에 선다. challenge를 주지 않으므로 선에 실리는 것은
 //    협상 메시지뿐이고 암호에서 지은 값은 나가지 않는다.
