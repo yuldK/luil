@@ -47,13 +47,14 @@ namespace mobile_demo {
     {
         page_content content { assemble() };
         const float height { content.height };
-        return luil::make_arranged_tree(std::move(content.element), { 0.0f, 0.0f, width_ * scale_, height * scale_ }, scale_);
+        return luil::make_arranged_tree(std::move(content.element), { 0.0f, 0.0f, width_ * scale_, height * scale_ }, scale_, {}, style_);
     }
 
-    page_content inspector_page::build(const float width, const float scale)
+    page_content inspector_page::build(const float width, const float scale, std::shared_ptr<const luil::ui_style> style)
     {
         width_ = width;
         scale_ = scale > 0.0f ? scale : 1.0f;
+        style_ = std::move(style);
         // 요소 수는 이 페이지의 tree를 지어 센 값이다. 상태 글이 달라져도 요소 수는 같으므로 한 번 센 뒤 다시 짓는다.
         state_.note_elements(luil::inspect_nodes(page_tree()).size());
         return assemble();
