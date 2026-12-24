@@ -39,7 +39,7 @@ accent 카탈로그는 `assets/accents.json`에서 빌드 시 생성된다. `sys
 
 고를 수 있는 강조색은 색 테마마다 다를 수 있고 실행 중에 더하고 뺄 수 있다 ([강조색 더하기와 빼기](#강조색-더하기와-빼기)).
 
-입력 칸과 컨트롤의 경계(`input_border`·`control_border`)는 반투명 색이다. 두 내장 테마에서 그 색을 `surface_background`·`window_background` 위에 합성한 값은 바탕과 3:1 이상이다 (WCAG 1.4.11 비글자 대비, `tests/ui_theme_tests.cpp`의 `[border-contrast]`). 라이트의 `inputBorder`는 `#1f1f1f80`이다.
+입력 칸과 컨트롤의 경계(`input_border`·`control_border`)는 반투명 색이다. 내장 색 테마 모두에서 그 색을 창·표면·올라온 바탕(`window_background`·`surface_background`·`raised_background`) 위에 합성한 값은 바탕과 3:1 이상이다 (WCAG 1.4.11 비글자 대비, `tests/ui_theme_tests.cpp`의 `[border-contrast]`). 라이트의 `inputBorder`는 `#1f1f1f80`이다.
 
 ## 스타일 — 앱이 정하는 중립 색과 치수
 

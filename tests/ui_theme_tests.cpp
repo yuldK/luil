@@ -957,7 +957,7 @@ TEST_CASE("Input and control borders keep 3:1 against the surfaces they sit on",
         for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
         {
             const luil::ui_color_palette palette { neutral_palette_of(scheme, theme) };
-            for (const luil::ui_color background : { palette.surface_background, palette.window_background })
+            for (const luil::ui_color background : text_surfaces(palette))
             {
                 INFO("theme " << static_cast<int>(theme) << " background " << background);
                 CHECK(contrast_ratio(composite_over(palette.input_border, background), background) >= 3.0f);
