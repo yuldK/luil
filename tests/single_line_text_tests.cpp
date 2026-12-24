@@ -4,10 +4,13 @@
 #include "luil/ui/draw_primitives.h"
 
 #include "include/core/SkFont.h"
+#include "include/core/SkFontMetrics.h"
+#include "include/core/SkPath.h"
+#include "include/core/SkTypeface.h"
+#include "include/utils/SkCustomTypeface.h"
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <algorithm>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -27,6 +30,30 @@ namespace {
     {
         std::u8string storage {};
         return std::u8string { luil::single_line_text(text, mode, storage) };
+    }
+
+    // 줄바꿈 글자·공백·`↵`의 폭이 서로 다른 메모리 글꼴이다. 원문을 그대로 잰 것과 바꾼 글을 잰 것이 갈린다.
+    //  - core test에는 OS 글꼴이 없어 폭을 재려면 글꼴을 직접 짓는다. 글자 값이 곧 글리프 번호다.
+    [[nodiscard]] SkFont distinct_advance_font()
+    {
+        SkCustomTypefaceBuilder builder {};
+        SkFontMetrics metrics {};
+        metrics.fAscent = -0.8f;
+        metrics.fDescent = 0.2f;
+        builder.setMetrics(metrics);
+        constexpr SkGlyphID return_mark { 0x21B5 };
+        for (SkGlyphID glyph { 0 }; glyph <= return_mark; ++glyph)
+        {
+            float advance { 0.5f };
+            if (glyph == '\r' || glyph == '\n')
+                advance = 4.0f;
+            else if (glyph == ' ')
+                advance = 1.0f;
+            else if (glyph == return_mark)
+                advance = 2.0f;
+            builder.setGlyph(glyph, advance, SkPath {});
+        }
+        return SkFont { builder.detach(), 10.0f };
     }
 }
 
@@ -84,29 +111,34 @@ TEST_CASE("Single-line paragraphs split at each break and count CRLF once", "[ui
 
 TEST_CASE("measure_text follows the installed line break the same way drawing does", "[ui][text]")
 {
-    // 글꼴이 없는 test 환경에서는 폭이 0일 수 있다. 같은 규칙을 지난 두 글이 같은 폭이라는 것은 그래도 성립한다.
-    const SkFont font {};
+    // 아래 글꼴의 크기 10에서 글자는 5, 공백은 10, `↵`는 20, CR·LF는 40이다.
+    const SkFont font { distinct_advance_font() };
+    // 폭이 0이면 아래의 등식이 모두 저절로 성립한다.
+    REQUIRE(luil::measure_text(u8"a b", font) == 20.0f);
 
     SECTION("space")
     {
         const line_break_scope scope { luil::single_line_break::space };
-        REQUIRE(luil::measure_text(u8"a\nb", font) == luil::measure_text(u8"a b", font));
-        REQUIRE(luil::measure_text(u8"a\r\nb", font) == luil::measure_text(u8"a b", font));
+        REQUIRE(luil::measure_text(u8"a\nb", font) == 20.0f);
+        REQUIRE(luil::measure_text(u8"a\r\nb", font) == 20.0f);
     }
 
     SECTION("symbol")
     {
         const line_break_scope scope { luil::single_line_break::symbol };
         REQUIRE(luil::single_line_break_mode() == luil::single_line_break::symbol);
-        REQUIRE(luil::measure_text(u8"a\r\nb", font) == luil::measure_text(u8"a↵b", font));
+        REQUIRE(luil::measure_text(u8"a\nb", font) == 30.0f);
+        REQUIRE(luil::measure_text(u8"a\r\nb", font) == 30.0f);
+        REQUIRE(luil::measure_text(u8"a↵b", font) == 30.0f);
     }
 
     SECTION("paragraphs")
     {
         const line_break_scope scope { luil::single_line_break::paragraphs };
-        const float widest { std::max(luil::measure_text(u8"ab", font), luil::measure_text(u8"cdef", font)) };
-        REQUIRE(luil::measure_text(u8"ab\r\ncdef", font) == widest);
-        REQUIRE(luil::measure_text(u8"cdef\nab", font) == widest);
+        // 여러 줄의 폭은 가장 넓은 줄이다.
+        REQUIRE(luil::measure_text(u8"ab\r\ncdef", font) == 20.0f);
+        REQUIRE(luil::measure_text(u8"cdef\nab", font) == 20.0f);
+        REQUIRE(luil::measure_text(u8"a\nb", font) == 5.0f);
     }
 
     REQUIRE(luil::single_line_break_mode() == luil::single_line_break::space);
