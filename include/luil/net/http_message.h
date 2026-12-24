@@ -88,6 +88,8 @@ namespace luil::net {
     struct http_request
     {
         // 절대 URL이다 (http·https만). 다른 scheme은 선을 건드리지 않고 거절된다.
+        //  - authority에 `\`가 있으면 Android·macOS·iOS는 `invalid_url`로 거절하고, 플랫폼의 해석기가 authority에
+        //    `\`를 남긴 `Location`은 따라가지 않는다 (그 3xx가 답이다). Windows는 WinHTTP의 해석을 따른다.
         std::u8string url {};
         http_method method { http_method::get };
         // 확장 메서드의 이름이다. `method`가 `extension`일 때만 쓰고, 대소문자를 그대로 선에 싣는다
