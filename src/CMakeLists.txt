@@ -27,9 +27,7 @@ add_custom_command(
     COMMENT "Generating the accent catalog"
     VERBATIM)
 
-# 같은 생성기가 기본값 헤더와 실행 중 파서의 키 표 헤더를 낸다.
-#  - 명령을 둘로 나눈다. 키 표는 LUIL_STYLE과 무관해서, 한 명령의 두 OUTPUT으로 두면 스타일 파일만 바뀌어도
-#    키 표가 낡은 출력으로 보여 빌드마다 생성과 파서 컴파일이 다시 돈다.
+# 스타일은 한 생성기가 기본값 헤더와 프리셋 표를 낸다. 기본값 헤더는 설치하고 표는 라이브러리 안에만 둔다.
 add_custom_command(
     OUTPUT "${LUIL_GENERATED_STYLE}"
     COMMAND "${CMAKE_COMMAND}"
@@ -40,6 +38,33 @@ add_custom_command(
         "${LUIL_STYLE}"
         "${LUIL_CMAKE_DIRECTORY}/generate_style.cmake"
     COMMENT "Generating the style"
+    VERBATIM)
+
+# 프리셋 파일은 구성할 때 폴더에서 모은다. 더하거나 빼면 CONFIGURE_DEPENDS가 다시 구성한다.
+#  - 목록을 파일로 적어 그것에도 기댄다. 파일을 빼기만 하면 남은 입력이 모두 출력보다 오래되어 표가 낡은 채 남는다.
+#  - 상대 경로는 뿌리 폴더에서 푼다. 생성은 빌드 폴더에서 돌아 그대로 넘기면 다른 자리를 본다.
+set(luil_style_preset_directory "")
+set(luil_style_preset_files)
+if(NOT LUIL_STYLE_PRESETS STREQUAL "")
+    get_filename_component(luil_style_preset_directory "${LUIL_STYLE_PRESETS}" ABSOLUTE BASE_DIR "${PROJECT_SOURCE_DIR}")
+    file(GLOB luil_style_preset_files CONFIGURE_DEPENDS LIST_DIRECTORIES false "${luil_style_preset_directory}/*.json")
+endif()
+set(luil_style_preset_list "${LUIL_GENERATED_DIRECTORY}/style_presets.txt")
+list(JOIN luil_style_preset_files "\n" luil_style_preset_list_text)
+file(CONFIGURE OUTPUT "${luil_style_preset_list}" CONTENT "${luil_style_preset_list_text}\n" @ONLY)
+add_custom_command(
+    OUTPUT "${LUIL_GENERATED_STYLE_PRESETS}"
+    COMMAND "${CMAKE_COMMAND}"
+        "-DPRESET_DIRECTORY=${luil_style_preset_directory}"
+        "-DDEFAULT_STYLE_FILE=${LUIL_STYLE}"
+        "-DOUTPUT_FILE=${LUIL_GENERATED_STYLE_PRESETS}"
+        -P "${LUIL_CMAKE_DIRECTORY}/generate_style.cmake"
+    DEPENDS
+        ${luil_style_preset_files}
+        "${luil_style_preset_list}"
+        "${LUIL_STYLE}"
+        "${LUIL_CMAKE_DIRECTORY}/generate_style.cmake"
+    COMMENT "Generating the style presets"
     VERBATIM)
 
 # 라이브러리 기본 문구의 문자열 표도 같은 방식이다 (docs/i18n-design.md). 앱의 표와 같은 생성 명령을 쓴다.
@@ -73,6 +98,7 @@ luil_add_source_filter(luil_core_files "generated"
     "${LUIL_GENERATED_CODICONS}"
     "${LUIL_GENERATED_ACCENTS}"
     "${LUIL_GENERATED_STYLE}"
+    "${LUIL_GENERATED_STYLE_PRESETS}"
     "${LUIL_GENERATED_STRINGS}")
 
 # core: 판번이다.
@@ -126,6 +152,9 @@ luil_add_source_filter(luil_core_files "theme"
     theme/color_math.h
     theme/color_rules.cpp
     theme/color_rules.h
+    theme/style_preset_data.h
+    theme/style_presets.cpp
+    theme/style_presets.h
     theme/ui_style.cpp
     "${public_headers}/theme/ui_style.h"
     theme/ui_theme.cpp

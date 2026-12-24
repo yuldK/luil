@@ -169,6 +169,7 @@ add_executable(luil_core_tests
     ui_element_tests.cpp
     ui_inspect_tests.cpp
     ui_interaction_tests.cpp
+    style_presets_tests.cpp
     ui_style_tests.cpp
     ui_theme_tests.cpp
     undo_stack_tests.cpp

@@ -4,6 +4,7 @@
 #include "luil/theme/ui_style.h"
 #include "text/library_text.h"
 #include "theme/color_math.h"
+#include "theme/style_presets.h"
 
 #include <algorithm>
 #include <array>
@@ -332,7 +333,8 @@ namespace luil {
     std::u8string_view accent_label(const accent_definition& accent) noexcept
     {
         // 시스템 항목과 카탈로그 밖의 항목은 찾지 못해 `label`이다. 시스템 항목의 `label`은 이미 고른 언어다.
-        // 앱이 카탈로그의 id를 자기 색과 이름으로 바꾼 항목은 이름이 달라 앱의 글이 그대로 선다.
+        // 앱이 카탈로그의 id를 자기 색과 이름으로 바꾼 항목은 이름이 달라 앱의 글이 그대로 선다. 프리셋이 더한 항목은
+        // 프리셋의 표에서 찾는다.
         for (const generated::accent_entry& entry : generated::accents)
         {
             if (accent.id != entry.id || accent.label != entry.label)
@@ -347,9 +349,10 @@ namespace luil {
                         return name.label;
                 }
             }
-            break;
+            return accent.label;
         }
-        return accent.label;
+        const std::u8string_view preset_label { preset_accent_label(accent) };
+        return preset_label.empty() ? accent.label : preset_label;
     }
 
     accent_definition make_system_accent(const ui_color key, const accent_ramp& ramp) noexcept

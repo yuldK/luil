@@ -12,6 +12,7 @@
 | 앱 스타일(중립 색·tone·치수) | `ui_style`, `default_ui_style` | [theme/ui_style.h](../include/luil/theme/ui_style.h) | [설명](concepts/theming.md) |
 | 테마마다의 강조색 목록, 실행 중에 더하고 빼기, 색 규칙 검사 | `accent_list`, `add_accent`, `with_accents`, `color_scheme_issues` | [theme/ui_style.h](../include/luil/theme/ui_style.h) | [설명](theme-preset-design.md#강조색) |
 | 색 테마와 모양 세트로 나누기·합치기 | `ui_color_scheme`, `ui_shape_style`, `compose_style` | [theme/ui_style.h](../include/luil/theme/ui_style.h) | [설명](concepts/theming.md#색과-모양을-따로-고르기) |
+| 이름 붙은 프리셋의 목록, 조회, 등록 | `color_schemes`, `shape_styles`, `style_preset`, `register_color_scheme` | [theme/ui_style.h](../include/luil/theme/ui_style.h) | [설명](theme-preset-design.md#프리셋) |
 | 불변 화면 트리 | `ui_tree` | [ui/ui_tree.h](../include/luil/ui/ui_tree.h) | [설명](concepts/immutable-tree.md) |
 | 포인터·키보드 입력 정책 | `interaction_policy` | [ui/ui_interaction.h](../include/luil/ui/ui_interaction.h) | [설명](concepts/interaction.md) |
 | 문자열·커스텀·마크다운 툴팁 | `set_tooltip`, `set_tooltip_content`, `make_markdown_tooltip` | [ui/ui_element.h](../include/luil/ui/ui_element.h) | [설명](tooltip-design.md) |

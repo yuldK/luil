@@ -1,0 +1,13 @@
+{
+    "label": { "ko": "터치", "en": "Touch" },
+    "description": { "ko": "기본 모양에 손가락으로 누르기 좋은 크기", "en": "The default look at finger-friendly sizes" },
+    "metrics": {
+        "bodyFontSize": 12,
+        "smallFontSize": 11,
+        "controlCornerRadius": 3,
+        "rowCornerRadius": 4,
+        "controls": {
+            "base": "touch"
+        }
+    }
+}

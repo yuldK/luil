@@ -63,7 +63,21 @@ add_subdirectory(luil)
 
 컴포넌트 스타일 객체(`tabBar`, `popup`, `text`)는 예외로 **빠져도 된다**. 이 객체가 생기기 전의 JSON이 그대로 빌드되어야 하므로, 객체가 없거나 그 안의 키가 빠지면 struct의 기본값이다. 값은 enum 이름(camelCase, 예: `"connected"`, `"selectedOrHovered"`)과 팔레트 역할 이름(`"windowBackground"` 같은 것)이고, 낯선 키와 모르는 값은 여전히 생성을 멈춘다 ([탭 막대 스타일](../tab-bar-style-design.md)).
 
-빌드 때 [스타일 생성기](../../cmake/generate_style.cmake)가 색·치수·컴포넌트별 키를 검사해 기본값 헤더를 만든다. 앱이 실행 중 스타일을 바꾸려면 직접 `ui_style` 값을 만든다.
+빌드 때 [스타일 생성기](../../cmake/generate_style.cmake)가 색·치수·컴포넌트별 키를 검사해 기본값 헤더를 만든다. 앱이 실행 중 스타일을 바꾸려면 직접 `ui_style` 값을 만들거나 이름 붙은 프리셋을 고른다.
+
+`metrics.controls`에 적은 칸은 플랫폼의 내장 크기 위에 덮인다. `"base": "touch"`를 함께 적으면 바탕이 손가락으로 쓰는 크기다.
+
+### 프리셋
+
+`assets/styles/<id>.json` 파일 하나가 프리셋 하나다. 형식은 스타일 JSON과 같고 `label`, `description`, `accents`를 더 적을 수 있다. 같은 생성기가 폴더 전체를 라이브러리 안의 표 하나로 만들고, 앱은 `color_schemes()`·`shape_styles()`로 목록을, `style_preset(id)`로 값을 얻는다. 파일을 더하거나 빼면 C++이나 CMake 목록을 고치지 않아도 다음 빌드에서 목록이 바뀐다.
+
+```cmake
+# 자기 폴더로 바꾼다. 빈 값이면 프리셋 없이 짓고 목록에 `default`만 선다.
+set(LUIL_STYLE_PRESETS "${CMAKE_CURRENT_SOURCE_DIR}/styles" CACHE PATH "Style presets")
+add_subdirectory(luil)
+```
+
+표는 설치하지 않는다. 키와 규칙은 [테마 프리셋 설계](../theme-preset-design.md)에 있다.
 
 실행 시점에 값을 세우는 길은 [테마와 글꼴](theming.md)의 스타일 절에 있다.
 
