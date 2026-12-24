@@ -2186,17 +2186,14 @@ namespace luil::android {
                     log_error(u8"The text edit policy threw an exception.");
                     return;
                 }
-                // 길이는 글을 옮기기 전에 Java 쪽에 묻는다. 거기서 답하는 것은 글 전체의 길이라 한 줄 칸도 전체로 잰다.
+                // 한 줄 칸에는 첫 줄만 넣고, 상한도 그 줄의 길이로 본다.
                 std::size_t rejected_units { 0 };
-                std::optional<std::u8string> text { read_text_from_clipboard(*jni_, context, max_units, &rejected_units) };
+                std::optional<std::u8string> text { read_text_from_clipboard(*jni_, context, paste->multiline, max_units, &rejected_units) };
                 if (rejected_units != 0)
                 {
                     reject_paste({ paste->target, paste->multiline, rejected_units, max_units });
                     return;
                 }
-                // 한 줄 칸에는 첫 줄만 넣는다.
-                if (text.has_value() && paste->multiline == false)
-                    text->resize(single_line_paste_text(*text).size());
                 if (text.has_value() == false || text->empty())
                     return;
                 text_edit_request edit {};

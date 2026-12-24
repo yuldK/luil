@@ -22,9 +22,11 @@ namespace luil::android {
     // 글이 없거나 읽지 못하면 nullopt다.
     //  - 첫 항목에 글(`getText`)이 없고 URI의 형식이 `text/`가 아니면(그림 URI 같은) 글이 없다고 본다. `coerceToText`가
     //    그 URI를 `content://…` 글로 바꿔 칸에 붙이는 것을 막는다 (image-clipboard-design.md 결정 8).
-    //  - 길이(UTF-16 코드 단위 수)가 `max_units`를 넘으면 글을 옮기지 않고 nullopt이며 `rejected_units`에 그 길이를 적는다.
-    //    그 밖에는 0을 적는다. 길이는 Java 쪽 글에 물으므로 넘는 글은 네이티브로 복사되지 않는다.
-    [[nodiscard]] std::optional<std::u8string> read_text_from_clipboard(JNIEnv& env, jobject context, std::size_t max_units, std::size_t* rejected_units = nullptr);
+    //  - `multiline`이 거짓이면 첫 줄만 읽는다 (`single_line_paste_text`와 같은 자리에서 끊는다). 첫 글자부터 끊는 글자면 빈 글이다.
+    //  - 넣을 글의 길이(UTF-16 코드 단위 수. 한 줄 칸은 첫 줄의 길이)가 `max_units`를 넘으면 글을 옮기지 않고 nullopt이며
+    //    `rejected_units`에 그 길이를 적는다. 그 밖에는 0을 적는다. 길이는 Java 쪽 글에서 재므로 넘는 글은 네이티브로 복사되지 않는다.
+    [[nodiscard]] std::optional<std::u8string> read_text_from_clipboard(
+        JNIEnv& env, jobject context, bool multiline, std::size_t max_units, std::size_t* rejected_units = nullptr);
 
     // 클립보드의 글과 그림을 함께 읽는다 (`clipboard_data_paste_request`, image-clipboard-design.md).
     //  - 항목을 차례로 보아 첫 `getText()`가 글(그 항목의 `getHtmlText()`가 HTML)이고, `getUri()`의 형식(`ContentResolver.getType`)이 `image/`로 시작하는 첫
