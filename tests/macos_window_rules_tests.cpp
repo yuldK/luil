@@ -78,6 +78,41 @@ TEST_CASE("a saved main window placement is accepted only on a screen", "[macos]
     CHECK_FALSE(luil::macos::accepted_initial_placement(saved, 480, 320, {}).has_value());
 }
 
+TEST_CASE("a zoomed window reports the place it returns to", "[macos][window]")
+{
+    const luil::window_placement normal { 200, 300, 960, 640 };
+    const luil::window_placement midway { 100, 150, 1700, 1100 };
+    const luil::window_placement zoomed { 0, 50, 2560, 1550, true };
+    const luil::window_placement returning { 200, 300, 960, 640, true };
+    luil::macos::zoom_memory memory {};
+
+    SECTION("zooming in and out")
+    {
+        CHECK(luil::macos::placement_to_return(memory, normal) == normal);
+        // 확대해 들어가는 동안의 중간 크기는 돌아갈 자리를 바꾸지 않는다.
+        memory.zooming_in = true;
+        CHECK(luil::macos::placement_to_return(memory, midway) == normal);
+        CHECK(luil::macos::placement_to_return(memory, zoomed) == returning);
+        CHECK_FALSE(memory.zooming_in);
+        // 확대가 풀리면 다시 지금 자리다.
+        CHECK(luil::macos::placement_to_return(memory, midway) == midway);
+        CHECK(memory.normal == midway);
+    }
+
+    SECTION("a window opened zoomed returns to its saved place")
+    {
+        memory.normal = normal;
+        CHECK(luil::macos::placement_to_return(memory, zoomed) == returning);
+        CHECK(memory.normal == normal);
+    }
+
+    SECTION("nothing held yet")
+    {
+        CHECK(luil::macos::placement_to_return(memory, zoomed) == zoomed);
+        CHECK_FALSE(memory.normal.has_value());
+    }
+}
+
 TEST_CASE("a borderless window drags from the caption band of its tree", "[macos][window][caption]")
 {
     const caption_platform platform {};
