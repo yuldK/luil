@@ -674,6 +674,58 @@ TEST_CASE("Secondary placement coalesces moves and waits for the drag loop to en
     probe.run(saved_test_placement(monitor), frame);
 }
 
+TEST_CASE("Secondary and minimum sizes are client sizes without frame padding", "[win32][window][client-size]")
+{
+    const MONITORINFO monitor { test_monitor() };
+    auto frame { std::make_shared<luil::ui_frame>() };
+    luil::ui_window sized { .id = u8"sized", .width = 400, .height = 280, .minimum_width = 240, .minimum_height = 160 };
+    sized.caption.title = u8"sized window";
+    sized.tree = std::make_shared<const luil::ui_tree>(std::make_unique<luil::root_element>());
+    luil::ui_window anchored { .id = u8"anchored", .width = 320, .height = 200 };
+    anchored.caption.title = u8"anchored window";
+    anchored.screen_anchor = luil::window_screen_anchor { .screen = { monitor.rcWork.left + 300, monitor.rcWork.top + 200 }, .client_x = 80.0f, .client_y = 18.0f };
+    anchored.tree = sized.tree;
+    frame->windows.push_back(sized);
+    frame->windows.push_back(anchored);
+
+    live_placement_delegate probe {};
+    probe.exercise = [&](luil::app_host&) {
+        const HWND sized_window { FindWindowW(L"Luil.Test.LivePlacement.Secondary", L"sized window") };
+        const HWND anchored_window { FindWindowW(L"Luil.Test.LivePlacement.Secondary", L"anchored window") };
+        REQUIRE(sized_window != nullptr);
+        REQUIRE(anchored_window != nullptr);
+        const auto require_client_size = [](const HWND window, const int width, const int height) {
+            RECT client {};
+            REQUIRE(GetClientRect(window, &client));
+            const RECT bounds { actual_bounds(window) };
+            CHECK(client.right == width);
+            CHECK(client.bottom == height);
+            CHECK(bounds.right - bounds.left == width);
+            CHECK(bounds.bottom - bounds.top == height);
+        };
+        const auto scaled = [](const HWND window, const int logical) {
+            return MulDiv(logical, static_cast<int>(GetDpiForWindow(window)), 96);
+        };
+        require_client_size(sized_window, scaled(probe.window, 400), scaled(probe.window, 280));
+        require_client_size(anchored_window, scaled(anchored_window, 320), scaled(anchored_window, 200));
+
+        // 화면 닻이 잡은 client 점이 놓은 화면 점에 온다.
+        POINT grabbed { scaled(anchored_window, 80), scaled(anchored_window, 18) };
+        REQUIRE(ClientToScreen(anchored_window, &grabbed));
+        CHECK(grabbed.x == monitor.rcWork.left + 300);
+        CHECK(grabbed.y == monitor.rcWork.top + 200);
+
+        // 최소 크기도 client 크기다. 주 창과 보조 창이 같은 계산을 쓴다.
+        MINMAXINFO limits {};
+        SendMessageW(probe.window, WM_GETMINMAXINFO, 0, reinterpret_cast<LPARAM>(&limits));
+        CHECK(limits.ptMinTrackSize.x == scaled(probe.window, 100));
+        CHECK(limits.ptMinTrackSize.y == scaled(probe.window, 80));
+        REQUIRE(SetWindowPos(sized_window, nullptr, 0, 0, 1, 1, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE));
+        require_client_size(sized_window, scaled(sized_window, 240), scaled(sized_window, 160));
+    };
+    probe.run(saved_test_placement(monitor), frame);
+}
+
 TEST_CASE("Moved windows cover their current monitor through all fullscreen entry points", "[win32][window][live-placement]")
 {
     luil::win32::enable_per_monitor_dpi_awareness();

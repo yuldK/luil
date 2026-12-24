@@ -39,11 +39,10 @@ namespace luil::win32 {
     [[nodiscard]] bool caption_client_at(const ui_tree* tree, int x, int y) noexcept;
 
     // 최소 크기와 최대화 크기를 함께 정한다.
-    // 최소 크기는 client 기준 값을 창 크기로 바꿔 넣는다 (프레임 두께 포함).
+    // 최소 크기는 client 기준 물리 픽셀이고 그대로 창 크기로 넣는다 (비클라이언트가 0이라 더할 프레임이 없다).
     //  - 최대화 크기를 작업 영역으로 자르는 것은 **전체 화면이 아닐 때만**이다.
     //    덮으라고 준 자리를 작업 표시줄 두께만큼 스스로 비우게 된다.
-    void apply_size_limits(MINMAXINFO* information, HWND window, std::uint32_t dpi, DWORD style, DWORD extended_style, int minimum_client_width, int minimum_client_height,
-        window_display_mode mode) noexcept;
+    void apply_size_limits(MINMAXINFO* information, HWND window, int minimum_client_width, int minimum_client_height, window_display_mode mode) noexcept;
 
     // custom caption을 가진 표면이다 (주 창·보조 창).
     // 시스템 캡션을 떼고 비클라이언트를 client로 만든 뒤, 캡션 자리·버튼·
@@ -95,8 +94,6 @@ namespace luil::win32 {
         {
             return minimum_client_height_;
         }
-        // `AdjustWindowRectExForDpi`가 프레임 두께를 셈할 때 쓰는 확장 스타일이다.
-        void set_extended_style(DWORD style) noexcept;
 
         // 이 표면이 지금 서 있는 모습이다.
         // 창 스타일·비클라이언트 판정·크기 한계·DWM 프레임이 **모두 이 값 하나를**
@@ -239,7 +236,6 @@ namespace luil::win32 {
         std::optional<saved_window_frame> before_fullscreen_ {};
         float minimum_client_width_ { 0.0f };
         float minimum_client_height_ { 0.0f };
-        DWORD extended_style_ { 0 };
         // 배경 효과가 선 창이라 DWM 프레임을 창 전체로 넓혔다 (`backdrop_frame_changed`).
         bool backdrop_glass_ { false };
         caption_button_hover hovered_caption_button_ { caption_button_hover::none };

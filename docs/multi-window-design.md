@@ -57,11 +57,11 @@ Id가 계속 publish되는 동안 creation failure를 기억해 frame마다 다�
 
 `x`, `y`는 main window client origin 기준 logical offset이며, `width`, `height`는 요청한 logical client size다. 이 값들은 생성할 때만 사용한다. 이후 배치는 사용자 이동과 resize가 소유하며 같은 id를 다시 publish해도 원래 위치로 돌아가지 않는다.
 
-초기 rectangle은 main window의 현재 scale로 변환하고 client bounds에서 window bounds로 조정한 뒤 가장 가까운 monitor work area에 제한한다. 생성 뒤에는 해당 window가 위치한 monitor의 DPI를 따른다. `minimum_width`, `minimum_height`는 live policy이며 이후 Win32 minimum-size query에 최신 값이 쓰인다.
+초기 rectangle은 main window의 현재 scale로 변환한 뒤 가장 가까운 monitor work area에 제한한다. Win32 창은 비클라이언트가 0이라 client 사각형이 곧 창 사각형이고 프레임 두께를 더하지 않는다. 생성 뒤에는 해당 window가 위치한 monitor의 DPI를 따른다. `minimum_width`, `minimum_height`는 live policy이며 이후 Win32 minimum-size query에 최신 값이 쓰인다.
 
 자리를 정하는 길이 둘 더 있다. 우선순위는 `initial_placement` → `screen_anchor` → `x`·`y`다.
 
-- **화면 닻(`screen_anchor`).** 새 창 client의 논리 점 (`client_x`, `client_y`)이 화면의 물리 점 `screen`에 오게 놓는다. 끌어 낸 탭을 놓은 자리에 그 탭이 그대로 오는 새 창이 이것이다. 논리 점과 크기를 물리로 바꾸는 배율은 **그 화면 점이 있는 모니터의 것**이라, 앱은 모니터 배치도 배율도 모른 채 "탭이 이 점에 오게"만 말한다. 그 뒤 window bounds로 조정해 그 모니터의 work area에 제한하는 것은 다른 초기 배치와 같다 — 밀린 만큼 점은 어긋난다. 화면 좌표는 끌기가 끝날 때 함께 온다(`drag_release::screen`).
+- **화면 닻(`screen_anchor`).** 새 창 client의 논리 점 (`client_x`, `client_y`)이 화면의 물리 점 `screen`에 오게 놓는다. 끌어 낸 탭을 놓은 자리에 그 탭이 그대로 오는 새 창이 이것이다. 논리 점과 크기를 물리로 바꾸는 배율은 **그 화면 점이 있는 모니터의 것**이라, 앱은 모니터 배치도 배율도 모른 채 "탭이 이 점에 오게"만 말한다. 그 뒤 그 모니터의 work area에 제한하는 것은 다른 초기 배치와 같다 — 밀린 만큼 점은 어긋난다. 화면 좌표는 끌기가 끝날 때 함께 온다(`drag_release::screen`).
 - **저장 배치(`initial_placement`).** 앱이 `placement`로 받아 저장해 둔 값을 그대로 넣는다. 규약은 주 창의 `window_config::initial_placement`와 같다(x·y는 GetWindowPlacement의 work area 좌표, 크기는 물리 픽셀의 창 사각형). 잘못된 값, 32-bit 범위를 넘는 값, 어느 모니터에도 걸치지 않는 배치, 그 모니터 배율의 최소 크기보다 작은 배치는 통째로 무시하고 다음 길로 물러선다. `maximized`면 그 사각형 위에서 최대화해 돌아갈 자리가 그대로 남는다. `fullscreen`은 보지 않는다.
 
 표면 좌표와 화면 좌표의 변환 함수를 따로 주지 않는다. 앱에 필요한 화면 좌표는 놓은 자리 하나이고 그것은 끌기가 실어 준다. 변환을 주면 앱이 모니터 배율을 알아야 하는데, 그 배율은 창을 세울 모니터가 정해진 뒤에야 UI thread가 안다.

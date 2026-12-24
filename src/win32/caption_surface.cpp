@@ -91,23 +91,14 @@ namespace luil::win32 {
         return tree != nullptr && tree->caption_client_at(static_cast<float>(x), static_cast<float>(y));
     }
 
-    void apply_size_limits(MINMAXINFO* const information, const HWND window, const std::uint32_t dpi, const DWORD style, const DWORD extended_style, const int minimum_client_width,
-        const int minimum_client_height, const window_display_mode mode) noexcept
+    void apply_size_limits(MINMAXINFO* const information, const HWND window, const int minimum_client_width, const int minimum_client_height, const window_display_mode mode) noexcept
     {
         // 전체 화면은 앱의 최소 크기를 걸지 않는다 (`minimum_size_applies`). 최대화 크기와 함께 OS 기본에 맡긴다.
         if (minimum_size_applies(mode) == false)
             return;
-        RECT minimum { 0, 0, minimum_client_width, minimum_client_height };
-        if (AdjustWindowRectExForDpi(&minimum, style, FALSE, extended_style, dpi) != FALSE)
-        {
-            information->ptMinTrackSize.x = minimum.right - minimum.left;
-            information->ptMinTrackSize.y = minimum.bottom - minimum.top;
-        }
-        else
-        {
-            information->ptMinTrackSize.x = minimum_client_width;
-            information->ptMinTrackSize.y = minimum_client_height;
-        }
+        // 비클라이언트가 0이라(`WM_NCCALCSIZE`) client 크기가 곧 창 크기다. 프레임 두께를 더하면 그만큼 최소 크기가 커진다.
+        information->ptMinTrackSize.x = minimum_client_width;
+        information->ptMinTrackSize.y = minimum_client_height;
 
         // 전체 화면은 최대화 크기를 손대지 않는다.
         // 목표가 rcMonitor인데 그 한계가 rcWork로 잘려 있으면, OS가 창을 작업 표시줄
@@ -395,7 +386,7 @@ namespace luil::win32 {
 
         // 버튼을 빼면 그 시스템 기능도 함께 뺀다는 규칙이 창 스타일에 있다.
         // 시스템 캡션은 이미 떼었으므로 그것을 뺀 스타일로 다시 세운다 —
-        // `remove_system_caption`이 남긴 것과 같은 값이어야 프레임 두께가 맞는다.
+        // `remove_system_caption`이 남긴 것과 같은 값이어야 한다.
         // 현재 모드로 프레임 비트만 다시 계산하고 표시·최소화 상태는 보존한다.
         if (buttons_changed)
         {
@@ -414,11 +405,6 @@ namespace luil::win32 {
     {
         minimum_client_width_ = width;
         minimum_client_height_ = height;
-    }
-
-    void caption_surface::set_extended_style(const DWORD style) noexcept
-    {
-        extended_style_ = style;
     }
 
     std::optional<LRESULT> caption_surface::handle_caption_message(const UINT message, const WPARAM word_parameter, const LPARAM long_parameter)
@@ -516,8 +502,8 @@ namespace luil::win32 {
             return std::nullopt;
         case WM_GETMINMAXINFO: {
             const window_display_mode mode { display_mode() };
-            apply_size_limits(reinterpret_cast<MINMAXINFO*>(long_parameter), window_, dpi_, custom_window_style_for(caption_.buttons, mode), extended_style_,
-                MulDiv(static_cast<int>(minimum_client_width_), static_cast<int>(dpi_), 96), MulDiv(static_cast<int>(minimum_client_height_), static_cast<int>(dpi_), 96), mode);
+            apply_size_limits(reinterpret_cast<MINMAXINFO*>(long_parameter), window_, MulDiv(static_cast<int>(minimum_client_width_), static_cast<int>(dpi_), 96),
+                MulDiv(static_cast<int>(minimum_client_height_), static_cast<int>(dpi_), 96), mode);
             return LRESULT { 0 };
         }
         case WM_DWMCOMPOSITIONCHANGED:
