@@ -527,6 +527,8 @@ if(LUIL_PLATFORM STREQUAL "windows")
     )
     luil_validate_msvc(MINIMUM_VERSION "${LUIL_MINIMUM_MSVC_VERSION}")
     luil_configure_msvc_link_directories()
+    # ASan을 건 소비자 target이 부르는 함수다 (설치본의 config도 들인다). luil의 ASan 구성도 같은 것을 쓴다.
+    include("${LUIL_CMAKE_DIRECTORY}/compiler/skia_asan_layout.cmake")
     if(LUIL_ENABLE_ASAN)
         include("${LUIL_CMAKE_DIRECTORY}/compiler/msvc_sanitizers.cmake")
         luil_validate_msvc_sanitizers()

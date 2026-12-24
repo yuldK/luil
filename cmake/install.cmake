@@ -71,6 +71,8 @@ function(luil_install_rules)
         "${LUIL_CMAKE_DIRECTORY}/generate_notices.cmake"
         "${LUIL_CMAKE_DIRECTORY}/string_table.cmake"
         "${LUIL_CMAKE_DIRECTORY}/generate_strings.cmake"
+        "${LUIL_CMAKE_DIRECTORY}/compiler/skia_asan_layout.cmake"
+        "${LUIL_CMAKE_DIRECTORY}/compiler/skia_asan_layout.h"
         DESTINATION lib/cmake/luil)
 
     # config가 소비자의 Skia·WebView2 설치본을 이 luil을 빌드한 핀과 대조한다 (dependencies/skia.cmake·webview2.cmake).

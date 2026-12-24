@@ -35,12 +35,6 @@ macro(luil_enable_msvc_asan)
     add_link_options(/INCREMENTAL:NO /DEBUG)
 endmacro()
 
-# Skia 헤더의 배치를 ASan 없이 지은 패키지와 맞춘다 (skia_asan_layout.h에 이유가 있다).
-function(luil_match_skia_asan_layout skia_target)
-    target_compile_options("${skia_target}" INTERFACE
-        "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/FI${LUIL_CMAKE_DIRECTORY}/compiler/skia_asan_layout.h>")
-endfunction()
-
 # libFuzzer의 coverage 계측을 건다. 퍼징 실행 파일과 그것이 부르는 라이브러리에만 쓴다.
 # 계측한 개체가 `main`까지 담은 libFuzzer 라이브러리를 링커에 알리므로, 실행 파일에는 `LLVMFuzzerTestOneInput`만 둔다.
 function(luil_instrument_for_fuzzing)

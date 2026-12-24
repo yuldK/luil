@@ -47,6 +47,9 @@ luil_configure_resource_script("${CMAKE_CURRENT_BINARY_DIR}/resources.rc"
     "${CMAKE_CURRENT_BINARY_DIR}/notices.txt")
 add_executable(package_consumer main.cpp "${CMAKE_CURRENT_BINARY_DIR}/resources.rc")
 target_link_libraries(package_consumer PRIVATE luil::luil)
+# ASan을 건 소비자가 부르는 함수다. 설치본에 함수와 header가 있고 옮긴 경로(공백 포함)에서도 붙는지 본다.
+# 강제 include가 빠지면 main.cpp가 컴파일되지 않는다.
+luil_match_skia_asan_layout(package_consumer)
 target_compile_definitions(package_consumer PRIVATE UNICODE _UNICODE
     "LUIL_CONSUMER_SVG=$<BOOL:${LUIL_ENABLE_SVG}>"
     "LUIL_CONSUMER_LOTTIE=$<BOOL:${LUIL_ENABLE_LOTTIE}>")
