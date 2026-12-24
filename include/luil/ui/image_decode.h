@@ -402,7 +402,10 @@ namespace luil {
     //    상한이다. `incomplete`는 뜻이 없다 — 잘린 XML은 문서가 아니라 `unsupported_format`이다.
     //  - 요소가 256단 넘게 겹치거나(참조를 따라간 것까지), 참조를 펼친 요소가
     //    `max_document_elements`(기본 100만)를 넘거나, 참조가 자기를 다시 거치는 문서는
-    //    `unsupported_format`이다.
+    //    `unsupported_format`이다. 깊이는 stack을 많이 쓰는 자리를 여러 단으로 센다: pattern은
+    //    12단, 이어받는 filter primitive는 하나에 8단, `clip-path`·`mask`·글 요소는 2단이다.
+    //  - **부르는 thread와 그리는 thread의 stack은 512 KB 이상이어야 한다.** 깊이 상한이 그 크기에
+    //    맞춘 값이고, 모자란 stack이 넘치는 것은 오류 값이 아니라 프로세스의 종료다.
     //  - **밖의 자원을 열지 않는다.** `<image href>`의 파일·네트워크 경로는 그리지 않고,
     //    `data:` URI만 디코딩 때 미리 풀어 담는다. SVG 하나를 여는 일이 디스크와
     //    네트워크를 건드리는 길이 되지 않게 하는 규칙이다.
@@ -433,7 +436,9 @@ namespace luil {
     //  - 길이나 장 빠르기가 없는 파일은 `no_pixels`다.
     //  - JSON이 256단 넘게 겹치거나(`refId`를 따라간 것까지), `refId`를 펼친 객체가
     //    `max_document_elements`(기본 100만)를 넘거나, precomp가 자기를 다시 부르는 파일은
-    //    `unsupported_format`이다.
+    //    `unsupported_format`이다. 나란히 적었어도 재귀로 이어지는 것은 깊이로 센다: 레이어의 효과는
+    //    하나에 8단, 레이어 스타일과 도형을 바꾸는 항목(trim path 따위), `parent`로 이은 부모는 1단이다.
+    //  - stack은 `load_svg_file`과 같이 512 KB 이상이어야 한다 (부르는 thread와 그리는 thread).
     //  - 밖의 자원 규칙, 품은 그림의 픽셀 상한(`max_source_pixels`), 글자 레이어의 모양 잡기는
     //    `load_svg_file`과 같다. 품은 움직이는 그림은 장을 모두 들 수 있어 장 수를 곱해 세고,
     //    장이 1024개를 넘으면 `animation_too_large`다.
