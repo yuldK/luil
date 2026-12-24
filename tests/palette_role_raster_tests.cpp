@@ -428,6 +428,28 @@ namespace {
     }
 }
 
+TEST_CASE("A folded breadcrumb without a button still draws the ellipsis", "[ui][raster][breadcrumb]")
+{
+    luil::breadcrumb_config config {};
+    config.owner = u8"path";
+    for (const char8_t* const key : { u8"first", u8"second", u8"third", u8"here" })
+        config.segments.push_back({ .key = key, .label = key });
+    config.navigate = [](const std::u8string&) -> luil::input_action { return luil::make_app_action(0); };
+    const luil::rect_f slot { 0.0f, 0.0f, 90.0f, 28.0f };
+    const luil::ui_tree tree { arranged(std::make_unique<luil::breadcrumb_element>(std::move(config)), slot) };
+    REQUIRE(static_cast<const luil::breadcrumb_element&>(*tree.root()).collapsed() > 0u);
+    REQUIRE(tree.find(luil::breadcrumb_collapsed_id(u8"path")) == nullptr);
+
+    const luil::high_contrast_colors colors { system_colors() };
+    luil::testing::raster_frame frame { frame_width, frame_height, luil::high_contrast_palette_for(colors), 1.0f };
+    frame.set_theme(luil::color_theme::high_contrast);
+    frame.set_codicon_typeface(block_glyph_typeface());
+    frame.draw(tree, {});
+    // 접은 자리(맨 앞 폭 24)에 바탕과 다른 점이 있다.
+    const int plain { frame.count_color({ 0.0f, 0.0f, 24.0f, 28.0f }, colors.window_background) };
+    REQUIRE(plain < 24 * 28);
+}
+
 TEST_CASE("High contrast draws rows, headers and tabs on a hover fill in the highlight pair", "[ui][raster][high-contrast]")
 {
     const luil::rect_f slot { 0.0f, 0.0f, 400.0f, 160.0f };
