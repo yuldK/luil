@@ -284,6 +284,7 @@ namespace mobile_demo {
         luil::panel_config surface_panel {};
         surface_panel.background = [](const luil::ui_color_palette& palette) { return palette.surface_background; };
         surface_panel.corner_radius = 8.0f;
+        surface_panel.hover_fill = true;
         auto card { std::make_unique<luil::panel_element>(luil::ui_element_id { kind_card }, std::move(surface_panel)) };
         card->set_cursor(luil::ui_cursor::hand);
         card->set_action(luil::ui_trigger::right_click,

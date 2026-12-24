@@ -1282,6 +1282,14 @@ TEST_CASE("The inspector page scrolls so that the shell status lines are reachab
     const auto low { arranged(page.build(1000.0f, 200.0f, 1.0f), 1000.0f, 200.0f) };
     REQUIRE(low.find(last)->bounds().y >= 200.0f);
     REQUIRE(low.find({ luil::ui_element_kind::scroll_area, u8"inspector-page" }) != nullptr);
+    // 휠은 흘리는 창의 콜백을 거쳐 페이지의 메시지가 된다.
+    const std::vector<luil::input_action> wheel { luil::route_wheel(low, 500.0f, 100.0f, 48.0f) };
+    REQUIRE(wheel.size() == 1u);
+    const luil::app_message& turned { std::get<luil::app_message>(wheel.front()) };
+    REQUIRE(turned.get<demo::inspector_scroll_intent>() != nullptr);
+    REQUIRE(page.handle(turned));
+    const auto nudged { arranged(page.build(1000.0f, 200.0f, 1.0f), 1000.0f, 200.0f) };
+    REQUIRE(nudged.find(last)->bounds().y < low.find(last)->bounds().y);
     // 끝보다 더 흘려도 끝에 선다. 그래서 되감는 첫 걸음이 곧바로 움직인다.
     send(page, demo::inspector_scroll_intent { 10000.0f });
     const auto scrolled { arranged(page.build(1000.0f, 200.0f, 1.0f), 1000.0f, 200.0f) };
