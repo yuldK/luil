@@ -159,6 +159,17 @@ TEST_CASE("A stall watch measures the idle time since the last progress", "[net]
     CHECK_FALSE(watch.expired(start + 1h));
 }
 
+TEST_CASE("Two stages that cannot be told apart share the sum of their limits", "[net][client]")
+{
+    using namespace std::chrono_literals;
+    using luil::net::combined_timeout;
+
+    CHECK(combined_timeout(2s, 60s) == 62s);
+    CHECK(combined_timeout(0ms, 60s) == 0ms);
+    CHECK(combined_timeout(2s, -1ms) == 0ms);
+    CHECK(combined_timeout(std::chrono::milliseconds::max(), 1ms) == std::chrono::milliseconds::max());
+}
+
 TEST_CASE("A URL the backends cannot send is refused before the wire", "[net][message]")
 {
     http_error failure {};

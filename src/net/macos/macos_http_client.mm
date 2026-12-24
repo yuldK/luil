@@ -44,9 +44,11 @@
 //    있든 없든 풀린다.
 //  - 상태 줄의 이유 글(`http_response::reason`)을 내주지 않아 늘 비어 있다.
 //  - 답의 헤더는 사전으로 온다. 온 차례가 남지 않고, 같은 이름의 줄들은 쉼표로 이어 붙은 한 줄이다.
-//  - 구간 시한이 하나(`timeoutInterval`, 조각 사이의 쉼)뿐이라 연결·보내기·받기 상한 가운데 가장 긴 것을 건다.
-//    셋 가운데 하나라도 0 이하(걸지 않음)면 구간 시한을 걸지 않으므로 연결 구간의 상한도 함께 사라진다.
-//    `total_timeout`은 다른 백엔드처럼 pump가 잰다.
+//  - 시스템의 구간 시한은 하나(`timeoutInterval`)뿐이라 구간 시한은 pump가 잰다. 몸의 첫 조각이 나가기까지는
+//    `connect_timeout`, 보내는 동안은 `send_timeout`, 몸을 다 보냈거나 답이 오기 시작한 뒤로는 `receive_timeout`이다.
+//    **몸 없는 요청은 연결이 선 때를 알 수 없어**(delegate에 그 callback이 없다) 첫 답까지를 `connect_timeout`과
+//    `receive_timeout`의 합으로 본다. `timeoutInterval`에는 셋의 합을 뒷받침으로 건다.
+//    `total_timeout`도 pump가 잰다.
 //  - 몸 있는 GET·HEAD는 선을 건드리지 않고 실패한다 (`-1103`). 그 뜻이 드러나지 않아 Android처럼 `send`에서
 //    거절한다.
 namespace luil::net {
@@ -100,17 +102,14 @@ namespace luil::net {
             return same_ascii_ci(encoding, u8"gzip") || same_ascii_ci(encoding, u8"x-gzip") || same_ascii_ci(encoding, u8"deflate") || same_ascii_ci(encoding, u8"br");
         }
 
-        // 구간 시한이다. 셋 가운데 가장 긴 것을 건다 — 짧은 것을 걸면 긴 상한을 허락한 구간이 그보다 먼저 끊긴다.
-        // 0 이하는 걸지 않는다는 뜻(Windows·Android와 같다)이라 가장 긴 값이므로, 하나라도 0 이하면 걸지 않는다.
-        [[nodiscard]] NSTimeInterval idle_timeout(const http_request& request) noexcept
+        // `timeoutInterval`(조각 사이의 쉼 하나)에 거는 뒷받침이다. 구간 시한은 pump가 재므로 어느 구간보다 먼저 걸리면
+        // 안 된다. 셋 가운데 하나라도 0 이하(걸지 않음)면 걸지 않는다.
+        [[nodiscard]] NSTimeInterval backstop_timeout(const http_request& request) noexcept
         {
-            if (request.connect_timeout <= 0ms
-                || request.send_timeout <= 0ms
-                || request.receive_timeout <= 0ms)
+            const std::chrono::milliseconds sum { combined_timeout(combined_timeout(request.connect_timeout, request.send_timeout), request.receive_timeout) };
+            if (sum <= 0ms)
                 return unlimited_seconds;
-
-            const std::chrono::milliseconds longest { std::max({ request.connect_timeout, request.send_timeout, request.receive_timeout }) };
-            return std::min(unlimited_seconds, static_cast<NSTimeInterval>(longest.count()) / 1000.0);
+            return std::min(unlimited_seconds, static_cast<NSTimeInterval>(sum.count()) / 1000.0);
         }
 
         // 원본 코드를 십진으로 붙인다. NSURLError는 음수라 16진보다 문서의 표와 견주기 쉽다.
@@ -217,9 +216,13 @@ namespace luil::net {
             bool current_secure { false };
             bool headers_cleared { false };
             int redirects { 0 };
+            // 지금 걸음의 답이 오기 시작했는가. 그 뒤에 오는 보내기 진척은 시계를 되돌리지 않는다.
+            bool responded { false };
             completion result {};
 
             std::mutex guard {};
+            // 지금 구간이 멈춘 시간을 잰다. delegate 큐가 구간을 옮기고 pump가 넘긴 것을 본다.
+            stall_watch watch {};
             bool outcome_latched { false };
             http_error outcome {};
             bool finished { false };
@@ -240,6 +243,23 @@ namespace luil::net {
         {
             std::lock_guard lock { state.guard };
             return state.outcome_latched;
+        }
+
+        // 구간을 옮긴다. 상한이 0 이하면 그 구간은 재지 않는다.
+        void watch_stage(request_state& state, const std::chrono::milliseconds limit, const std::u8string_view message) noexcept
+        {
+            std::lock_guard lock { state.guard };
+            state.watch.start(limit, message, std::chrono::steady_clock::now());
+        }
+
+        // 걸음 하나를 띄우기 전의 구간이다. 몸 있는 요청은 첫 조각이 나가기까지가 연결 구간이다.
+        void watch_before_response(request_state& state, const bool has_body) noexcept
+        {
+            state.responded = false;
+            if (has_body)
+                watch_stage(state, state.request.connect_timeout, u8"The request exceeded connect_timeout.");
+            else
+                watch_stage(state, combined_timeout(state.request.connect_timeout, state.request.receive_timeout), u8"No response arrived within connect_timeout plus receive_timeout.");
         }
 
         // 걸쇠가 적혀 있고 아직 끝나지 않았으면 task를 접는다. 접힌 task는 `cancelled`로 끝나고, 답은 걸쇠의 사유다.
@@ -270,6 +290,7 @@ namespace luil::net {
         class session_events
         {
         public:
+            virtual void on_body_sent(NSURLSessionTask* task, std::int64_t total_sent) noexcept = 0;
             [[nodiscard]] virtual NSURLSessionResponseDisposition on_response(NSURLSessionTask* task, NSURLResponse* response) noexcept = 0;
             virtual void on_data(NSURLSessionTask* task, NSData* data) noexcept = 0;
             [[nodiscard]] virtual NSURLRequest* on_redirect(NSURLSessionTask* task, NSHTTPURLResponse* response, NSURLRequest* proposed) noexcept = 0;
@@ -308,6 +329,20 @@ namespace luil::net {
     if (self != nil)
         _bridge = std::move(bridge);
     return self;
+}
+
+- (void)URLSession:(NSURLSession*)session
+                        task:(NSURLSessionTask*)task
+             didSendBodyData:(int64_t)bytesSent
+              totalBytesSent:(int64_t)totalBytesSent
+    totalBytesExpectedToSend:(int64_t)totalBytesExpectedToSend
+{
+    static_cast<void>(session);
+    static_cast<void>(bytesSent);
+    static_cast<void>(totalBytesExpectedToSend);
+    const std::lock_guard lock { _bridge->mutex };
+    if (_bridge->owner != nullptr)
+        _bridge->owner->on_body_sent(task, totalBytesSent);
 }
 
 - (void)URLSession:(NSURLSession*)session
@@ -650,11 +685,25 @@ namespace luil::net {
 
         // ---- delegate 큐의 자리다 (다리의 잠금 안에서 불린다) ----
 
+        void on_body_sent(NSURLSessionTask* const task, const std::int64_t total_sent) noexcept override
+        {
+            const std::shared_ptr<request_state> state { find_task(task) };
+            // 답이 먼저 오기 시작했으면 남은 몸의 진척은 구간을 되돌리지 않는다.
+            if (state == nullptr || state->responded || is_latched(*state))
+                return;
+            if (total_sent >= 0 && static_cast<std::uint64_t>(total_sent) < state->request.body.size())
+                watch_stage(*state, state->request.send_timeout, u8"The request exceeded send_timeout.");
+            else
+                watch_stage(*state, state->request.receive_timeout, u8"The request exceeded receive_timeout.");
+        }
+
         NSURLSessionResponseDisposition on_response(NSURLSessionTask* const task, NSURLResponse* const response) noexcept override
         {
             const std::shared_ptr<request_state> state { find_task(task) };
             if (state == nullptr || is_latched(*state))
                 return NSURLSessionResponseCancel;
+            state->responded = true;
+            watch_stage(*state, state->request.receive_timeout, u8"The request exceeded receive_timeout.");
             if ([response isKindOfClass:[NSHTTPURLResponse class]] == NO)
             {
                 static_cast<void>(latch(*state, make_http_error(http_error_kind::system_error, u8"The response is not an HTTP response.")));
@@ -711,6 +760,10 @@ namespace luil::net {
             const std::shared_ptr<request_state> state { find_task(task) };
             if (state == nullptr || is_latched(*state))
                 return;
+            {
+                std::lock_guard lock { state->guard };
+                state->watch.progress(std::chrono::steady_clock::now());
+            }
             std::vector<std::uint8_t>& body { state->result.body };
             const std::size_t limit { state->request.max_body_bytes };
             // 시스템이 푼 뒤의 크기라 이쪽이 진짜 관문이다.
@@ -785,6 +838,7 @@ namespace luil::net {
                 state->result.status_code = 0;
                 state->result.headers.clear();
                 state->result.body.clear();
+                watch_before_response(*state, false);
                 return next;
             }
             catch (...)
@@ -935,7 +989,7 @@ namespace luil::net {
         // 선에 실을 요청 하나를 짓는다. 실패하면 nil이고 `failure`가 찬다.
         [[nodiscard]] NSURLRequest* make_request(NSURL* const url, const request_state& state, const http_method method, http_error& failure) const
         {
-            NSMutableURLRequest* const request { [NSMutableURLRequest requestWithURL:url cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:idle_timeout(state.request)] };
+            NSMutableURLRequest* const request { [NSMutableURLRequest requestWithURL:url cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:backstop_timeout(state.request)] };
             const std::u8string_view verb { method == http_method::extension ? std::u8string_view { state.request.method_name } : http_method_name(method) };
             NSString* const verb_text { macos::make_ns_string(verb) };
             if (verb_text == nil)
@@ -1046,6 +1100,7 @@ namespace luil::net {
                 }
 
                 remember_deadline(*state);
+                watch_before_response(*state, state->request.body.empty() == false);
                 [state->task resume];
                 // 등록과 띄우기 사이에 걸린 취소·정지는 여기서 접는다 (접기는 멱등이다).
                 cancel_if_latched(*state);
@@ -1083,6 +1138,7 @@ namespace luil::net {
                     }
                     swept = std::chrono::steady_clock::now();
                     expire_deadlines();
+                    expire_stalls();
                     fire_schedules();
                     retry_aborts();
                 }
@@ -1110,6 +1166,8 @@ namespace luil::net {
                 std::lock_guard lock { state->guard };
                 if (state->outcome_latched && state->finished == false)
                     limit = std::min(limit, now + pump_sweep_interval);
+                else if (state->watch.armed && state->finished == false)
+                    limit = std::min(limit, now + std::min(state->watch.remaining(now), pump_idle_wait));
             }
             if (limit <= now)
                 return 0ms;
@@ -1199,6 +1257,26 @@ namespace luil::net {
             for (const std::uint64_t id : expired)
                 if (const std::shared_ptr<request_state> live { borrow_request(id) }; live != nullptr)
                     abort(*live, make_http_error(http_error_kind::timed_out, u8"The request exceeded total_timeout."));
+        }
+
+        // 지금 구간이 상한만큼 멈춘 요청을 접는다.
+        void expire_stalls()
+        {
+            const auto now { std::chrono::steady_clock::now() };
+            for (const std::shared_ptr<request_state>& state : live_requests())
+            {
+                std::u8string_view message {};
+                {
+                    std::lock_guard lock { state->guard };
+                    if (state->finished == false && state->watch.expired(now))
+                    {
+                        message = state->watch.message;
+                        state->watch.stop();
+                    }
+                }
+                if (message.empty() == false)
+                    abort(*state, make_http_error(http_error_kind::timed_out, message));
+            }
         }
 
         void fire_schedules()
