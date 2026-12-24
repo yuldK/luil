@@ -214,7 +214,7 @@ namespace mobile_demo {
             return {};
         const float scale { motion_scale_ };
         auto prior { make_body_page(shown, wide, motion_slot_.width / scale, motion_slot_.height / scale, scale) };
-        auto tree { std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(prior), motion_slot_, scale, {}, nullptr, nullptr)) };
+        auto tree { std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(prior), motion_slot_, scale, {}, theme_.style())) };
         // 좁은 화면은 목록 → 페이지를 가로로 민다. 넓은 화면의 오른쪽 판은 자리가 그대로라 옅어짐이다.
         luil::page_transition_style style {};
         style.effect = wide ? luil::page_transition_effect::fade : luil::page_transition_effect::slide;
@@ -247,9 +247,10 @@ namespace mobile_demo {
         const std::u8string shown { page_.empty() && wide ? std::u8string { page_basics } : page_ };
 
         auto root { std::make_unique<luil::root_element>() };
-        root->arrange({ { 0.0f, 0.0f, width, height }, scale });
-        // 테마 페이지가 읽은 스타일이다 (비면 내장 스타일). 앱 바와 본문을 이 스타일로 배치하고 frame에도 같은 포인터를 싣는다.
-        const luil::ui_style* const style { nullptr };
+        // 테마 페이지가 고른 스타일이다. 화면과 덮개를 이 스타일로 배치하고 tree와 popup에 싣는다.
+        const std::shared_ptr<const luil::ui_style> app_style { theme_.style() };
+        const luil::ui_style* const style { app_style.get() };
+        root->arrange({ .slot = { 0.0f, 0.0f, width, height }, .scale = scale, .style = style });
 
         // 데스크톱 창으로 띄우면 창 caption이 맨 위에 선다. 앱 바는 그 아래에서 같은 일을 한다.
         float top { 0.0f };
@@ -262,7 +263,7 @@ namespace mobile_demo {
             caption.close_tooltip = u8"Close";
             const float caption_height { luil::caption_element::height_for(caption) * scale };
             auto element { std::make_unique<luil::caption_element>(std::move(caption)) };
-            element->arrange({ { 0.0f, 0.0f, width, caption_height }, scale });
+            element->arrange({ .slot = { 0.0f, 0.0f, width, caption_height }, .scale = scale, .style = style });
             root->add(std::move(element));
             top = caption_height;
         }
@@ -325,14 +326,14 @@ namespace mobile_demo {
         // 오버레이들: dialog는 화면을 덮고 토스트는 아래쪽에 쌓인다.
         //  - scrim과 시트 바탕은 안전 영역 밖(상태 표시줄·제스처 막대 자리)까지 칠한다.
         if (shown == page_basics)
-            basics_.add_overlay(*root, width, height, scale, metrics_.surface);
+            basics_.add_overlay(*root, width, height, scale, metrics_.surface, app_style);
         // 시트는 창 전체에 겹친다. 열림은 페이지의 상태라 회전·화면 분할 뒤에도 다시 선다.
         if (shown == page_sheets)
-            sheets_.add_overlay(*root, width, height, scale, metrics_.surface, frame_time_);
+            sheets_.add_overlay(*root, width, height, scale, metrics_.surface, frame_time_, app_style);
         // 안내 풍선은 이번 frame에 배치한 root에서 대상의 보이는 자리를 찾는다.
         if (auto toasts { toasts_.make_overlay(root.get()) }; toasts != nullptr)
         {
-            // 풍선은 배치 때 글을 잰다. frame에 싣는 스타일과 같은 포인터라야 잰 줄과 그린 글이 맞는다.
+            // 풍선은 배치 때 글을 잰다. tree에 싣는 스타일이라야 잰 줄과 그린 글이 맞는다.
             toasts->arrange({ .slot = { 0.0f, 0.0f, width, height }, .scale = scale, .style = style });
             root->add(std::move(toasts));
         }
@@ -355,14 +356,14 @@ namespace mobile_demo {
                     return luil::make_app_action(confirm_save { id, key == u8"replace" });
                 };
                 auto dialog { luil::make_message_box(std::move(box)) };
-                dialog->arrange({ .slot = { 0.0f, 0.0f, width, height }, .scale = scale, .surface = metrics_.surface });
+                dialog->arrange({ .slot = { 0.0f, 0.0f, width, height }, .scale = scale, .surface = metrics_.surface, .style = style });
                 root->add(std::move(dialog));
             }
         }
 #endif
-        frame->tree = std::make_shared<const luil::ui_tree>(std::move(root));
+        // 팔레트와 그리기 치수는 tree가 지닌 스타일에서 읽는다.
+        frame->tree = std::make_shared<const luil::ui_tree>(std::move(root), app_style);
         frame->appearance = theme_.appearance();
-        // 위의 앱 바·본문 배치에 준 것과 같은 포인터다. 팔레트·그리기 치수는 이쪽에서 읽는다.
         // 기기 요청은 앱 상태라 어느 페이지를 보든 실린다.
         frame->device = device_.request();
         // 검사기도 앱 상태 하나로 켠다. 켠 채 다른 페이지를 들여다볼 수 있다.
@@ -376,9 +377,9 @@ namespace mobile_demo {
 #endif
         // popup은 이번 frame에서 배치된 element의 자리를 쓴다. 보이는 페이지의 것만 단다.
         if (shown == page_tabs)
-            frame->popups = tabs_.make_popups(scale);
+            frame->popups = tabs_.make_popups(scale, app_style);
         if (shown == page_popups)
-            frame->popups = popups_.make_popups(scale, { 0.0f, 0.0f, width, height });
+            frame->popups = popups_.make_popups(scale, { 0.0f, 0.0f, width, height }, app_style);
         // 날짜 칸 popup의 초점 요청이다. 이 페이지만 요청을 내므로 번호를 그대로 싣는다.
         if (shown == page_popups)
             frame->focus = popups_.make_focus_request();

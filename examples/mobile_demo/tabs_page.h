@@ -67,7 +67,7 @@ namespace mobile_demo {
 
         // 넘침 메뉴가 열려 있으면 탭 막대 오른쪽 아래에 popup을 단다.
         // 같은 frame에서 build가 만든 element의 자리(bounds)를 쓰므로 build 뒤에 불러야 한다.
-        [[nodiscard]] std::vector<luil::ui_popup> make_popups(float scale) const;
+        [[nodiscard]] std::vector<luil::ui_popup> make_popups(float scale, const std::shared_ptr<const luil::ui_style>& style = {}) const;
 
         // 떠 있는 popup을 닫는다 (페이지 이동·Esc·바깥 클릭).
         void close_popups() noexcept

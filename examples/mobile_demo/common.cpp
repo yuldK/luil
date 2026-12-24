@@ -143,10 +143,15 @@ namespace mobile_demo {
         return std::make_unique<luil::label_element>(std::move(id), std::move(config));
     }
 
-    float search_menu_height(const luil::menu_config& menu) noexcept
+    const luil::ui_metrics& metrics_of(const std::shared_ptr<const luil::ui_style>& style) noexcept
+    {
+        return style != nullptr ? style->metrics : luil::default_ui_style().metrics;
+    }
+
+    float search_menu_height(const luil::menu_config& menu, const luil::ui_metrics& metrics) noexcept
     {
         // 둘레 여백 두 번 + 검색 칸 + 칸과 메뉴 사이 한 번.
-        return 3.0f * search_menu_padding + search_menu_field_height + luil::menu_element::height_for(menu);
+        return 3.0f * search_menu_padding + search_menu_field_height + luil::menu_element::height_for(menu, metrics);
     }
 
     std::vector<luil::menu_item_config> narrow_menu_items(std::vector<luil::menu_item_config> items, const luil::text_input_view& search)
@@ -180,10 +185,11 @@ namespace mobile_demo {
     }
 
     std::shared_ptr<const luil::ui_tree> make_search_menu_tree(
-        luil::menu_config menu, const luil::ui_element_kind search_kind, luil::text_input_view search, std::u8string placeholder, const float width, const float scale)
+        luil::menu_config menu, const luil::ui_element_kind search_kind, luil::text_input_view search, std::u8string placeholder, const float width, const float scale,
+        const std::shared_ptr<const luil::ui_style>& style)
     {
-        const float height { search_menu_height(menu) };
-        const float menu_height { luil::menu_element::height_for(menu) };
+        const float height { search_menu_height(menu, metrics_of(style)) };
+        const float menu_height { luil::menu_element::height_for(menu, metrics_of(style)) };
         std::u8string owner { menu.owner };
 
         luil::stack_config config {};
@@ -202,6 +208,6 @@ namespace mobile_demo {
         panel->set_hit_opaque(true);
         panel->set_content(std::move(column));
         // root가 자식까지 배치하는 tree라 표준 입구를 쓴다.
-        return std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(panel), { 0.0f, 0.0f, width * scale, height * scale }, scale));
+        return std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(panel), { 0.0f, 0.0f, width * scale, height * scale }, scale, {}, style));
     }
 }

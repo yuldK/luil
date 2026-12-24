@@ -22,6 +22,7 @@
 #include "luil/ui/toast_element.h"
 #include "luil/ui/ui_element.h"
 #include "luil/ui/ui_interaction.h"
+#include "luil/theme/ui_style.h"
 #include "luil/ui/ui_tree.h"
 
 #include <chrono>
@@ -244,8 +245,11 @@ namespace mobile_demo {
     inline constexpr float search_menu_field_height { 36.0f };
     inline constexpr float search_menu_padding { 6.0f };
 
+    // 싣는 스타일의 치수다. 비면 내장 스타일이다.
+    [[nodiscard]] const luil::ui_metrics& metrics_of(const std::shared_ptr<const luil::ui_style>& style) noexcept;
+
     // 이 설정으로 popup이 차지할 높이다 (논리 픽셀).
-    [[nodiscard]] float search_menu_height(const luil::menu_config& menu) noexcept;
+    [[nodiscard]] float search_menu_height(const luil::menu_config& menu, const luil::ui_metrics& metrics) noexcept;
 
     // 검색 칸의 글로 메뉴 항목을 좁힌다 (부분 일치). 남는 것이 없으면 눌리지 않는 한 줄로 "없다"를 말한다.
     [[nodiscard]] std::vector<luil::menu_item_config> narrow_menu_items(std::vector<luil::menu_item_config> items, const luil::text_input_view& search);
@@ -254,7 +258,8 @@ namespace mobile_demo {
     // 그만두자"가 아니다. 바깥 누름·뒤로 가기·회전에는 닫는다.
     [[nodiscard]] bool search_popup_stays(luil::popup_dismiss_reason reason) noexcept;
 
-    // 검색 칸 + 메뉴로 된 popup tree다. 배경 panel이 popup 전체를 칠하고 누름을 흡수한다.
+    // 검색 칸 + 메뉴로 된 popup tree다. 배경 panel이 popup 전체를 칠하고 누름을 흡수한다. `style`로 배치하고 tree에 싣는다.
     [[nodiscard]] std::shared_ptr<const luil::ui_tree> make_search_menu_tree(
-        luil::menu_config menu, luil::ui_element_kind search_kind, luil::text_input_view search, std::u8string placeholder, float width, float scale);
+        luil::menu_config menu, luil::ui_element_kind search_kind, luil::text_input_view search, std::u8string placeholder, float width, float scale,
+        const std::shared_ptr<const luil::ui_style>& style = {});
 }

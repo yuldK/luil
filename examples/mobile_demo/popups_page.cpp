@@ -52,7 +52,8 @@ namespace mobile_demo {
         }
 
         // 필드 아래에 놓는 메뉴 popup이다. 자리는 `below`가 메뉴 크기를 잰 뒤에 정하고, 아래가 내용 영역 밖으로 넘치면 위로 뒤집힌다.
-        [[nodiscard]] luil::ui_popup make_field_menu(std::u8string owner, std::vector<luil::menu_item_config> items, const luil::rect_f& field, const luil::rect_f& surface, const float scale)
+        [[nodiscard]] luil::ui_popup make_field_menu(std::u8string owner, std::vector<luil::menu_item_config> items, const luil::rect_f& field, const luil::rect_f& surface, const float scale,
+            const std::shared_ptr<const luil::ui_style>& style)
         {
             luil::menu_config menu {};
             menu.owner = owner;
@@ -64,6 +65,7 @@ namespace mobile_demo {
             luil::menu_popup_config popup {};
             popup.id = owner + u8"-menu";
             popup.scale = scale;
+            popup.style = style;
             popup.below = luil::field_popup_anchor { .field = field, .limit = surface };
             popup.dismiss = [owner](const luil::popup_dismiss_reason) { return luil::make_app_action(field_menu_intent { owner, false }); };
             return luil::make_menu_popup(std::move(menu), std::move(popup));
@@ -354,7 +356,7 @@ namespace mobile_demo {
         return column.finish();
     }
 
-    std::vector<luil::ui_popup> popups_page::make_popups(const float scale, const luil::rect_f& surface) const
+    std::vector<luil::ui_popup> popups_page::make_popups(const float scale, const luil::rect_f& surface, const std::shared_ptr<const luil::ui_style>& style) const
     {
         std::vector<luil::ui_popup> popups {};
 
@@ -383,10 +385,10 @@ namespace mobile_demo {
             luil::ui_popup popup {};
             popup.id = u8"dropdown";
             popup.width = dropdown_width;
-            popup.height = search_menu_height(menu);
+            popup.height = search_menu_height(menu, metrics_of(style));
             popup.x = field.x / scale;
             popup.y = (field.y + field.height) / scale + 2.0f;
-            popup.tree = make_search_menu_tree(std::move(menu), kind_dropdown_search_input, search, u8"검색", popup.width, scale);
+            popup.tree = make_search_menu_tree(std::move(menu), kind_dropdown_search_input, search, u8"검색", popup.width, scale, style);
             popup.dismiss = [](const luil::popup_dismiss_reason reason) {
                 // 검색 중이던 목록이다 — 계기를 가려서 남는다.
                 if (search_popup_stays(reason))
@@ -401,14 +403,14 @@ namespace mobile_demo {
             std::vector<luil::menu_item_config> items {};
             items.push_back({ u8"save", u8"저장", luil::codicons::icon_save });
             items.push_back({ u8"save-as", u8"다른 이름으로 저장…", luil::codicons::icon_save_as });
-            popups.push_back(make_field_menu(u8"save", std::move(items), split_->bounds(), surface, scale));
+            popups.push_back(make_field_menu(u8"save", std::move(items), split_->bounds(), surface, scale, style));
         }
         if (open_popup_ == u8"send" && send_ != nullptr)
         {
             std::vector<luil::menu_item_config> items {};
             items.push_back({ u8"mail", u8"메일로 보내기", luil::codicons::icon_mail });
             items.push_back({ u8"link", u8"링크 복사", luil::codicons::icon_link });
-            popups.push_back(make_field_menu(u8"send", std::move(items), send_->bounds(), surface, scale));
+            popups.push_back(make_field_menu(u8"send", std::move(items), send_->bounds(), surface, scale, style));
         }
 
         if (open_popup_ == date_owner && date_field_ != nullptr)
@@ -426,6 +428,7 @@ namespace mobile_demo {
             luil::date_picker_popup_config popup {};
             popup.id = std::u8string { date_popup_id };
             popup.scale = scale;
+            popup.style = style;
             popup.below = luil::field_popup_anchor { .field = date_field_->bounds(), .limit = surface };
             popup.dismiss = [](const luil::popup_dismiss_reason reason) { return luil::make_app_action(date_field_dismiss_intent { reason }); };
             popups.push_back(luil::make_date_picker_popup(std::move(calendar), std::move(popup)));
@@ -451,11 +454,11 @@ namespace mobile_demo {
             luil::ui_popup popup {};
             popup.id = u8"card-menu";
             popup.width = context_menu_width;
-            popup.height = luil::menu_element::height_for(menu);
+            popup.height = luil::menu_element::height_for(menu, metrics_of(style));
             popup.x = menu_x_ / scale;
             popup.y = menu_y_ / scale;
             auto root { std::make_unique<luil::menu_element>(std::move(menu)) };
-            popup.tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(root), { 0.0f, 0.0f, popup.width * scale, popup.height * scale }, scale));
+            popup.tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(root), { 0.0f, 0.0f, popup.width * scale, popup.height * scale }, scale, {}, style));
             popup.dismiss = [](luil::popup_dismiss_reason) { return luil::make_app_action(card_menu_close_intent {}); };
             popups.push_back(std::move(popup));
         }

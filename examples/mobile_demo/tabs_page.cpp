@@ -180,7 +180,7 @@ namespace mobile_demo {
         }
     }
 
-    std::vector<luil::ui_popup> tabs_page::make_popups(const float scale) const
+    std::vector<luil::ui_popup> tabs_page::make_popups(const float scale, const std::shared_ptr<const luil::ui_style>& style) const
     {
         if (menu_key_.empty() == false)
         {
@@ -198,11 +198,11 @@ namespace mobile_demo {
             luil::ui_popup popup {};
             popup.id = u8"tab-menu";
             popup.width = tab_menu_width;
-            popup.height = luil::menu_element::height_for(menu);
+            popup.height = luil::menu_element::height_for(menu, metrics_of(style));
             popup.x = menu_x_ / scale;
             popup.y = menu_y_ / scale;
             auto root { std::make_unique<luil::menu_element>(std::move(menu)) };
-            popup.tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(root), { 0.0f, 0.0f, popup.width * scale, popup.height * scale }, scale));
+            popup.tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(root), { 0.0f, 0.0f, popup.width * scale, popup.height * scale }, scale, {}, style));
             popup.dismiss = [](luil::popup_dismiss_reason) { return luil::make_app_action(tab_menu_close_intent {}); };
             return { std::move(popup) };
         }
@@ -230,11 +230,11 @@ namespace mobile_demo {
         luil::ui_popup popup {};
         popup.id = u8"tab-overflow";
         popup.width = overflow_menu_width;
-        popup.height = luil::menu_element::height_for(menu);
+        popup.height = luil::menu_element::height_for(menu, metrics_of(style));
         popup.x = (bar_bounds.x + bar_bounds.width) / scale - overflow_menu_width;
         popup.y = (bar_bounds.y + bar_bounds.height) / scale + 2.0f;
         auto root { std::make_unique<luil::menu_element>(std::move(menu)) };
-        popup.tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(root), { 0.0f, 0.0f, popup.width * scale, popup.height * scale }, scale));
+        popup.tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(root), { 0.0f, 0.0f, popup.width * scale, popup.height * scale }, scale, {}, style));
         popup.dismiss = [](luil::popup_dismiss_reason) { return luil::make_app_action(tab_overflow_intent { false }); };
         return { std::move(popup) };
     }

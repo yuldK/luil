@@ -20,6 +20,7 @@
 #include "text_languages_guard.h"
 
 #include "luil/text/string_table.h"
+#include "luil/theme/ui_style.h"
 #include "luil/ui/calendar_element.h"
 #include "luil/ui/color_picker_element.h"
 #include "luil/ui/message_box.h"
@@ -3132,4 +3133,80 @@ TEST_CASE("Leaving the mobile toasts page closes the teaching tip before the dep
     const luil::ui_tree elsewhere { luil::make_arranged_tree(std::move(other), { 0.0f, 0.0f, 400.0f, 700.0f }, 1.0f) };
     REQUIRE(page.make_overlay(elsewhere.root()) == nullptr);
     REQUIRE(page.next_expiry().has_value() == false);
+}
+
+TEST_CASE("The mobile theme page offers every color scheme and composes the chosen one", "[mobile-demo][theme-switcher]")
+{
+    mobile_demo::theme_page page {};
+    REQUIRE(page.style() != nullptr);
+    const auto tree_of = [&page] {
+        auto content { page.build(360.0f, 1.0f) };
+        const float height { content.height };
+        return luil::make_arranged_tree(std::move(content.element), { 0.0f, 0.0f, 360.0f, height }, 1.0f, {}, page.style());
+    };
+
+    for (const luil::style_preset_info& scheme : luil::color_schemes())
+    {
+        INFO("color scheme " << std::string(reinterpret_cast<const char*>(scheme.id.c_str())));
+        deliver(page, mobile_demo::color_scheme_intent { scheme.id });
+        REQUIRE(page.style()->dark == luil::find_color_scheme(scheme.id)->dark);
+        REQUIRE(page.style()->light == luil::find_color_scheme(scheme.id)->light);
+        const luil::ui_tree tree { tree_of() };
+        const auto* const chosen { tree.find({ luil::ui_element_kind::choice, u8"color-" + scheme.id }) };
+        REQUIRE(chosen != nullptr);
+        REQUIRE(chosen->accessibility().selected == true);
+    }
+
+    const std::shared_ptr<const luil::ui_style> kept { page.style() };
+    deliver(page, mobile_demo::color_scheme_intent { u8"no-such-scheme" });
+    REQUIRE(page.style() == kept);
+}
+
+TEST_CASE("The mobile demo popups carry the chosen style and take their sizes from it", "[mobile-demo][theme-switcher]")
+{
+    luil::ui_style larger { luil::default_ui_style() };
+    larger.metrics.controls.menu_item_height = 56.0f;
+    const auto style { std::make_shared<const luil::ui_style>(std::move(larger)) };
+
+    mobile_demo::popups_page popups {};
+    const luil::rect_f surface { 0.0f, 0.0f, 400.0f, 2000.0f };
+    // 열고, 스타일을 주지 않은 것과 견준다. 메뉴 줄이 있는 popup은 높이도 함께 커진다.
+    const auto require_styled {
+        [&](const std::u8string_view id, const bool menu_rows) {
+            static_cast<void>(build_popups_screen(popups));
+            const auto open { popups.make_popups(1.0f, surface, style) };
+            REQUIRE(open.size() == 1u);
+            REQUIRE(open.front().id == id);
+            REQUIRE(open.front().tree->style() == style);
+            if (menu_rows)
+                REQUIRE(open.front().height > popups.make_popups(1.0f, surface).front().height);
+        }
+    };
+    deliver(popups, mobile_demo::field_menu_intent { u8"save", true });
+    require_styled(u8"save-menu", true);
+    deliver(popups, mobile_demo::field_menu_intent { u8"send", true });
+    require_styled(u8"send-menu", true);
+    deliver(popups, mobile_demo::dropdown_toggle_intent { true });
+    require_styled(u8"dropdown", true);
+    deliver(popups, mobile_demo::date_field_intent { true });
+    require_styled(u8"date-popup", false);
+    deliver(popups, mobile_demo::card_menu_intent { 50.0f, 60.0f });
+    require_styled(u8"card-menu", true);
+
+    mobile_demo::tabs_page tabs {};
+    const auto require_tab_menu {
+        [&](const std::u8string_view id) {
+            const luil::ui_tree screen { luil::make_arranged_tree(tabs.build(400.0f, 800.0f, 1.0f), { 0.0f, 0.0f, 400.0f, 800.0f }, 1.0f, {}, style) };
+            const auto open { tabs.make_popups(1.0f, style) };
+            REQUIRE(open.size() == 1u);
+            REQUIRE(open.front().id == id);
+            REQUIRE(open.front().tree->style() == style);
+            REQUIRE(open.front().height > tabs.make_popups(1.0f).front().height);
+        }
+    };
+    deliver(tabs, mobile_demo::tab_menu_intent { u8"tab-1", 10.0f, 10.0f });
+    require_tab_menu(u8"tab-menu");
+    deliver(tabs, mobile_demo::tab_menu_close_intent {});
+    deliver(tabs, mobile_demo::tab_overflow_intent { true });
+    require_tab_menu(u8"tab-overflow");
 }
