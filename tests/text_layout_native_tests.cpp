@@ -761,25 +761,40 @@ TEST_CASE("A text area range over a line break marks the break at the right edge
     if (luil::ui_text_shaping_enabled() == false)
         SKIP("Text shaping is disabled");
 
-    const auto palette { range_palette() };
-    for (const std::u8string& text : { std::u8string { u8"ab אבג cd" }, std::u8string { u8"אבג ab דהו" }, std::u8string { u8"ab cd" } })
+    auto palette { range_palette() };
+    palette.selection_background = 0xFF604020u;
+    for (const auto& text : direction_rows)
         for (const auto begin : luil::text::grapheme_boundaries(text))
         {
-            luil::text_area_config config {};
-            config.highlights = { { begin, text.size() + 1 } };
-            const drawn_text_area area { { .text = text + u8"\ncd" }, std::move(config), palette };
-            for (const auto& cluster : area.layout.clusters())
-            {
-                CAPTURE(begin, cluster.begin, cluster.left, cluster.right);
-                CHECK((area.fill(cluster) == palette.document_search_background) == (cluster.begin >= begin));
-            }
+            const std::u8string document { text + u8"\ncd" };
+            const std::size_t end { text.size() + 1 };
+            const auto check = [&](luil::text_input_view view, luil::text_area_config config, const luil::ui_color background) {
+                const drawn_text_area area { std::move(view), std::move(config), palette };
+                for (const auto& cluster : area.layout.clusters())
+                {
+                    CAPTURE(begin, cluster.begin, cluster.left, cluster.right, background);
+                    CHECK((area.fill(cluster) == background) == (cluster.begin >= begin));
+                }
 
-            // 줄 바꿈 칸은 4 논리 픽셀이고 줄의 오른쪽 끝에 붙는다. 선택의 줄 바꿈 칸과 같은 자리다.
-            CAPTURE(begin);
-            const float edge { area.row.x + area.layout.size().width };
-            const int top { static_cast<int>(area.row.y) + 1 };
-            CHECK(area.frame.pixel_at(static_cast<int>(edge + 4.0f), top) == palette.document_search_background);
-            CHECK(area.frame.pixel_at(static_cast<int>(edge + 10.0f), top) != palette.document_search_background);
+                // 줄 바꿈 칸은 4 논리 픽셀이고 줄의 오른쪽 끝에 붙는다. 검색, 구간, 선택의 바탕이 모두 같은 자리다.
+                CAPTURE(begin, background);
+                const float edge { area.row.x + area.layout.size().width };
+                const int top { static_cast<int>(area.row.y) + 1 };
+                CHECK(area.frame.pixel_at(static_cast<int>(edge + 4.0f), top) == background);
+                CHECK(area.frame.pixel_at(static_cast<int>(edge + 10.0f), top) != background);
+            };
+
+            luil::text_area_config searched {};
+            searched.highlights = { { begin, end } };
+            check({ .text = document }, std::move(searched), palette.document_search_background);
+
+            luil::text_span added { begin, end };
+            added.background = luil::text_background_role::added;
+            luil::text_area_config changed {};
+            changed.spans = shared_list<luil::text_span>({ added });
+            check({ .text = document }, std::move(changed), palette.document_added_background);
+
+            check({ .text = document, .caret = end, .anchor = begin }, {}, palette.selection_background);
         }
 }
 
