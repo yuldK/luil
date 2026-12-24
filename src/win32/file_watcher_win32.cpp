@@ -17,7 +17,9 @@
 #include <condition_variable>
 #include <deque>
 #include <filesystem>
+#include <functional>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <thread>
@@ -26,15 +28,31 @@
 
 // 파일 감시의 Windows 쪽이다 (file-watch-design.md). 감시마다 폴더 핸들 하나에 겹친 I/O의 `ReadDirectoryChangesW`를 걸고,
 // 모든 핸들을 I/O 완료 포트 하나에 묶어 감시 thread가 `GetQueuedCompletionStatusEx`로 기다린다. 핸들 수에 64개 상한이 없다.
+// 폴더는 `add`마다 짧게 사는 여는 thread가 연다. 응답 없는 서버의 경로는 OS 시한까지 막히므로 감시 thread에 두지 않는다.
 namespace luil {
     namespace win32 {
         namespace {
             std::atomic<std::size_t> buffer_bytes_override { 0 };
+            std::mutex open_hook_mutex {};
+            std::shared_ptr<const std::function<void()>> open_hook {};
+
+            [[nodiscard]] std::shared_ptr<const std::function<void()>> current_open_hook()
+            {
+                const std::lock_guard lock { open_hook_mutex };
+                return open_hook;
+            }
         }
 
         void set_file_watch_buffer_bytes_for_tests(const std::size_t bytes) noexcept
         {
             buffer_bytes_override.store(bytes);
+        }
+
+        void set_file_watch_open_hook_for_tests(std::function<void()> hook)
+        {
+            auto next { hook != nullptr ? std::make_shared<const std::function<void()>>(std::move(hook)) : nullptr };
+            const std::lock_guard lock { open_hook_mutex };
+            open_hook = std::move(next);
         }
     }
 
@@ -52,6 +70,9 @@ namespace luil {
         };
         // Windows의 이름 바꿈 반쪽은 늘 이어 오므로 짝을 cookie 하나로 맞춘다.
         constexpr std::uint32_t rename_cookie { 1 };
+        // 막힌 동기 I/O를 다시 끊는 간격이다. 끊기는 호출 하나에만 닿아, 두 호출 사이에 부르면 헛된다.
+        constexpr std::chrono::milliseconds cancel_interval { 10 };
+        constexpr std::u8string_view stopped_message { u8"The file watcher stopped." };
 
         [[nodiscard]] std::u8string error_of(const std::u8string_view message, const DWORD code)
         {
@@ -122,10 +143,166 @@ namespace luil {
             bool cancelled { false };
         };
 
-        struct add_request
+        // 연 폴더다. 감시 thread가 받아 완료 포트에 묶고 읽기를 건다. `directory`가 비었으면 `error`가 이유다.
+        struct opened_folder
+        {
+            file_watch_scope scope { file_watch_scope::folder };
+            owned_handle directory {};
+            std::wstring root {};
+            std::wstring long_root {};
+            std::wstring final_path {};
+            // `file` 감시가 거를 이름이다.
+            std::wstring name {};
+            std::u8string error {};
+        };
+
+        // 경로를 풀고 폴더를 연다. 응답 없는 네트워크 경로면 OS 시한까지 막힌다.
+        //  - `cancelled`는 막히는 호출 사이마다 본다. 끊긴 호출 뒤의 다음 호출이 다시 막히지 않게 한다.
+        [[nodiscard]] opened_folder open_folder(const std::u8string_view path, const file_watch_scope scope, const std::atomic<bool>& cancelled)
+        {
+            opened_folder opened {};
+            opened.scope = scope;
+            const std::optional<std::wstring> wide { win32::utf8_to_utf16(path).value };
+            if (wide.has_value() == false || wide->empty())
+            {
+                opened.error = u8"The path is empty or not valid UTF-8.";
+                return opened;
+            }
+            const DWORD full_length { GetFullPathNameW(wide->c_str(), 0, nullptr, nullptr) };
+            if (full_length == 0)
+            {
+                opened.error = win32::make_last_error(u8"Failed to resolve the path");
+                return opened;
+            }
+            std::wstring full(full_length, L'\0');
+            const DWORD full_written { GetFullPathNameW(wide->c_str(), full_length, full.data(), nullptr) };
+            if (full_written == 0 || full_written >= full_length)
+            {
+                opened.error = win32::make_last_error(u8"Failed to resolve the path");
+                return opened;
+            }
+            full.resize(full_written);
+            while (full.size() > 3 && (full.back() == L'\\' || full.back() == L'/'))
+                full.pop_back();
+
+            opened.root = full;
+            if (scope == file_watch_scope::file)
+            {
+                const std::filesystem::path split { full };
+                opened.name = split.filename().wstring();
+                opened.root = split.parent_path().wstring();
+                if (opened.name.empty() || opened.root.empty())
+                {
+                    opened.error = u8"The file path has no name.";
+                    return opened;
+                }
+            }
+            if (const auto hook { win32::current_open_hook() }; hook != nullptr)
+                (*hook)();
+            if (cancelled.load())
+                return opened;
+            const DWORD attributes { GetFileAttributesW(opened.root.c_str()) };
+            if (attributes == INVALID_FILE_ATTRIBUTES)
+            {
+                opened.error = scope == file_watch_scope::file ? win32::make_last_error(u8"The folder of the file does not exist") : win32::make_last_error(u8"The folder does not exist");
+                return opened;
+            }
+            if ((attributes & FILE_ATTRIBUTE_DIRECTORY) == 0)
+            {
+                opened.error = u8"The path is not a folder.";
+                return opened;
+            }
+            if (cancelled.load())
+                return opened;
+
+            // 공유 삭제가 없으면 감시가 그 폴더의 삭제·이름 바꿈을 막는다.
+            owned_handle directory {
+                CreateFileW(opened.root.c_str(), FILE_LIST_DIRECTORY, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OVERLAPPED, nullptr),
+            };
+
+            if (directory.valid() == false)
+            {
+                opened.error = win32::make_last_error(u8"Failed to open the folder");
+                return opened;
+            }
+            if (cancelled.load())
+                return opened;
+            opened.final_path = final_path_of(directory.get());
+            if (cancelled.load())
+                return opened;
+            opened.long_root = long_path_of(opened.root);
+            if (opened.long_root.empty())
+                opened.long_root = opened.root;
+            opened.directory = std::move(directory);
+            return opened;
+        }
+
+        // 여는 중인 폴더 하나다. `add`와 여는 thread가 나눠 쥔다.
+        struct open_task
         {
             std::u8string path {};
             file_watch_scope scope { file_watch_scope::folder };
+            // 기다리는 이가 없다. 여는 thread는 다음 호출로 넘어가지 않고, 이미 열었으면 스스로 닫는다.
+            std::atomic<bool> cancelled { false };
+
+            // 아래는 `open_board::mutex`가 지킨다.
+            // 여는 동안만 든다. 이 핸들이 있을 때만 끊으므로 여는 일 밖의 I/O에는 닿지 않는다.
+            owned_handle thread {};
+            bool done { false };
+            opened_folder opened {};
+        };
+
+        // 여는 thread들이 만지는 전부다. 감시자가 `shared_ptr`로 나눠 쥔다.
+        //  - 끊어도 돌아오지 않는 열기가 있으면 `stop`은 예산만 기다리고 간다. 늦게 돌아온 thread는 부서진 감시자가 아니라 이것만 만진다.
+        struct open_board
+        {
+            std::mutex mutex {};
+            std::condition_variable changed {};
+            std::vector<std::shared_ptr<open_task>> running {};
+            bool stopping { false };
+        };
+
+        // `open_board::mutex`를 쥐고 부른다.
+        void cancel_open(open_task& task) noexcept
+        {
+            task.cancelled.store(true);
+            if (task.thread.valid())
+                static_cast<void>(CancelSynchronousIo(task.thread.get()));
+        }
+
+        void run_open(const std::shared_ptr<open_board>& board, const std::shared_ptr<open_task>& task) noexcept
+        {
+            HANDLE self { nullptr };
+            if (DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &self, THREAD_TERMINATE, FALSE, 0) != FALSE)
+            {
+                const std::lock_guard lock { board->mutex };
+                task->thread = owned_handle { self };
+            }
+            opened_folder opened {};
+            try
+            {
+                opened = open_folder(task->path, task->scope, task->cancelled);
+            }
+            catch (...)
+            {
+                // 글을 지을 메모리가 없었다. 빈 핸들이 실패를 말한다.
+                opened = {};
+            }
+            {
+                const std::lock_guard lock { board->mutex };
+                // 받을 이가 없으면 옮기지 않는다. 네트워크 핸들은 닫다가도 막히므로 자물쇠를 놓은 뒤 이 thread에서 닫는다.
+                if (task->cancelled.load() == false)
+                    task->opened = std::move(opened);
+                task->thread = {};
+                task->done = true;
+                std::erase(board->running, task);
+            }
+            board->changed.notify_all();
+        }
+
+        struct add_request
+        {
+            opened_folder opened {};
             bool done { false };
             file_watch_ticket ticket {};
             std::u8string error {};
@@ -147,8 +324,12 @@ namespace luil {
         void parse(watch& target, DWORD transferred, clock::time_point now);
         void lose(watch& target, std::u8string error, clock::time_point now);
         [[nodiscard]] bool read(watch& target) noexcept;
-        [[nodiscard]] file_watch_ticket open(std::u8string_view path, file_watch_scope scope, std::u8string& error);
-        [[nodiscard]] std::optional<std::u8string> relative_name(const watch& target, std::wstring_view name) const;
+        [[nodiscard]] std::optional<opened_folder> open(std::u8string_view path, file_watch_scope scope, clock::time_point deadline, std::u8string& error) const;
+        [[nodiscard]] file_watch_ticket adopt(opened_folder&& opened, std::u8string& error);
+        template <typename query_type>
+        [[nodiscard]] std::wstring query_path(const query_type& query);
+        [[nodiscard]] bool stop_requested();
+        [[nodiscard]] std::optional<std::u8string> relative_name(const watch& target, std::wstring_view name);
         void fail_pending_adds();
         [[nodiscard]] DWORD wait_milliseconds(clock::time_point now) const;
 
@@ -157,13 +338,16 @@ namespace luil {
         owned_handle port {};
         std::thread thread {};
         std::atomic<std::thread::id> thread_id {};
+        std::shared_ptr<open_board> board {};
 
-        // 아래 셋은 `mutex`가 지킨다.
+        // 아래는 `mutex`가 지킨다.
         std::mutex mutex {};
         std::condition_variable answered {};
         std::deque<add_request*> adds {};
         std::vector<file_watch_ticket> removals {};
         bool stopping { false };
+        // 감시 thread가 경로를 묻는 호출 안에 있다 (`query_path`).
+        bool querying_path { false };
         std::uint64_t next_ticket { 0 };
 
         // 둘이 함께 `stop`을 불러도 뒤엣것은 앞엣것이 끝날 때까지 기다린다.
@@ -187,84 +371,64 @@ namespace luil {
         return target.reading;
     }
 
-    file_watch_ticket file_watcher::engine::open(const std::u8string_view path, const file_watch_scope scope, std::u8string& error)
+    // 여는 thread를 세우고 시한까지 기다린다. 못 받으면 빈 값이고 `error`가 이유다.
+    std::optional<opened_folder> file_watcher::engine::open(const std::u8string_view path, const file_watch_scope scope, const clock::time_point deadline, std::u8string& error) const
     {
-        const std::optional<std::wstring> wide { win32::utf8_to_utf16(path).value };
-        if (wide.has_value() == false || wide->empty())
+        const auto task { std::make_shared<open_task>() };
+        task->path = std::u8string { path };
+        task->scope = scope;
+        std::unique_lock lock { board->mutex };
+        if (board->stopping)
         {
-            error = u8"The path is empty or not valid UTF-8.";
-            return {};
+            error = stopped_message;
+            return std::nullopt;
         }
-        const DWORD full_length { GetFullPathNameW(wide->c_str(), 0, nullptr, nullptr) };
-        if (full_length == 0)
+        board->running.push_back(task);
+        try
         {
-            error = win32::make_last_error(u8"Failed to resolve the path");
-            return {};
+            std::thread { [shared = board, task] { run_open(shared, task); } }.detach();
         }
-        std::wstring full(full_length, L'\0');
-        const DWORD full_written { GetFullPathNameW(wide->c_str(), full_length, full.data(), nullptr) };
-        if (full_written == 0 || full_written >= full_length)
+        catch (...)
         {
-            error = win32::make_last_error(u8"Failed to resolve the path");
-            return {};
+            std::erase(board->running, task);
+            error = u8"Failed to start a thread to open the folder.";
+            return std::nullopt;
         }
-        full.resize(full_written);
-        while (full.size() > 3 && (full.back() == L'\\' || full.back() == L'/'))
-            full.pop_back();
+        const bool in_time { board->changed.wait_until(lock, deadline, [&] { return task->done || board->stopping; }) };
+        if (task->done == false || board->stopping)
+        {
+            cancel_open(*task);
+            error = in_time ? stopped_message : u8"Opening the folder took too long. The drive or server may not be responding.";
+            return std::nullopt;
+        }
+        if (task->opened.directory.valid() == false)
+        {
+            error = task->opened.error.empty() ? std::u8string { u8"Failed to open the folder." } : std::move(task->opened.error);
+            return std::nullopt;
+        }
+        return std::move(task->opened);
+    }
 
-        std::wstring folder { full };
-        std::wstring name {};
-        if (scope == file_watch_scope::file)
-        {
-            const std::filesystem::path split { full };
-            name = split.filename().wstring();
-            folder = split.parent_path().wstring();
-            if (name.empty() || folder.empty())
-            {
-                error = u8"The file path has no name.";
-                return {};
-            }
-        }
-        const DWORD attributes { GetFileAttributesW(folder.c_str()) };
-        if (attributes == INVALID_FILE_ATTRIBUTES)
-        {
-            error = scope == file_watch_scope::file ? win32::make_last_error(u8"The folder of the file does not exist") : win32::make_last_error(u8"The folder does not exist");
-            return {};
-        }
-        if ((attributes & FILE_ATTRIBUTE_DIRECTORY) == 0)
-        {
-            error = u8"The path is not a folder.";
-            return {};
-        }
-
+    // 연 폴더를 완료 포트에 묶고 읽기를 건다. 감시 thread에서만 부른다.
+    file_watch_ticket file_watcher::engine::adopt(opened_folder&& opened, std::u8string& error)
+    {
         auto target { std::make_unique<watch>(timing) };
-        target->root = folder;
-        target->subtree = scope == file_watch_scope::subtree ? TRUE : FALSE;
-        // 공유 삭제가 없으면 감시가 그 폴더의 삭제·이름 바꿈을 막는다.
-        target->directory = owned_handle {
-            CreateFileW(folder.c_str(), FILE_LIST_DIRECTORY, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OVERLAPPED, nullptr),
-        };
-
-        if (target->directory.valid() == false)
-        {
-            error = win32::make_last_error(u8"Failed to open the folder");
-            return {};
-        }
+        target->root = std::move(opened.root);
+        target->long_root = std::move(opened.long_root);
+        target->final_path = std::move(opened.final_path);
+        target->subtree = opened.scope == file_watch_scope::subtree ? TRUE : FALSE;
+        target->directory = std::move(opened.directory);
         if (CreateIoCompletionPort(target->directory.get(), port.get(), reinterpret_cast<ULONG_PTR>(target.get()), 0) == nullptr)
         {
             error = win32::make_last_error(u8"Failed to bind the folder to the completion port");
             return {};
         }
-        target->final_path = final_path_of(target->directory.get());
-        target->long_root = long_path_of(folder);
-        if (target->long_root.empty())
-            target->long_root = folder;
         const std::size_t override_bytes { win32::buffer_bytes_override.load() };
         const std::size_t bytes { override_bytes != 0 ? override_bytes : default_buffer_bytes };
         target->buffer.resize((bytes + sizeof(DWORD) - 1) / sizeof(DWORD));
-        if (scope == file_watch_scope::file)
+        if (opened.scope == file_watch_scope::file)
         {
-            const auto matches = [name](const std::u8string_view candidate) {
+            const auto matches = [name = std::move(opened.name)](const std::u8string_view candidate) {
                 const std::optional<std::wstring> wide_candidate { win32::utf8_to_utf16(candidate).value };
                 return wide_candidate.has_value() && same_name(*wide_candidate, name);
             };
@@ -285,13 +449,45 @@ namespace luil {
         return ticket;
     }
 
-    std::optional<std::u8string> file_watcher::engine::relative_name(const watch& target, const std::wstring_view name) const
+    // 감시 thread가 이미 건 폴더의 경로를 묻는다. 서버가 끊겼으면 막힐 수 있어 `stop`이 끊을 수 있게 표지를 세운다.
+    //  - 표지 밖에서는 끊지 않는다. `deliver` 안에서 앱이 하는 I/O를 끊으면 안 된다.
+    template <typename query_type>
+    std::wstring file_watcher::engine::query_path(const query_type& query)
+    {
+        struct mark
+        {
+            engine& self;
+            explicit mark(engine& owner)
+                : self { owner }
+            {
+                const std::lock_guard lock { self.mutex };
+                self.querying_path = true;
+            }
+            mark(const mark&) = delete;
+            mark& operator=(const mark&) = delete;
+            ~mark()
+            {
+                const std::lock_guard lock { self.mutex };
+                self.querying_path = false;
+            }
+        };
+        const mark scope { *this };
+        return query();
+    }
+
+    bool file_watcher::engine::stop_requested()
+    {
+        const std::lock_guard lock { mutex };
+        return stopping;
+    }
+
+    std::optional<std::u8string> file_watcher::engine::relative_name(const watch& target, const std::wstring_view name)
     {
         std::wstring relative { name };
         // 짧은 이름(8.3)으로 왔으면 늘린다. 지워진 파일은 늘릴 수 없어 그대로 둔다.
         if (relative.find(L'~') != std::wstring::npos)
         {
-            const std::wstring expanded { long_path_of(target.root + L"\\" + relative) };
+            const std::wstring expanded { query_path([&] { return long_path_of(target.root + L"\\" + relative); }) };
             if (expanded.size() > target.long_root.size() + 1
                 && same_name(std::wstring_view { expanded }.substr(0, target.long_root.size()), target.long_root)
                 && expanded[target.long_root.size()] == L'\\')
@@ -407,7 +603,7 @@ namespace luil {
         stopping = true;
         for (add_request* const request : adds)
         {
-            request->error = u8"The file watcher stopped.";
+            request->error = stopped_message;
             request->done = true;
         }
         adds.clear();
@@ -443,7 +639,7 @@ namespace luil {
             for (add_request* const request : new_adds)
             {
                 std::u8string error {};
-                const file_watch_ticket ticket { open(request->path, request->scope, error) };
+                const file_watch_ticket ticket { adopt(std::move(request->opened), error) };
                 const std::lock_guard lock { mutex };
                 request->ticket = ticket;
                 request->error = std::move(error);
@@ -470,7 +666,13 @@ namespace luil {
                 if (due.has_value() == false || *due > offered)
                     continue;
                 // 핸들은 옮겨 간 폴더를 따라간다. 안의 변경이 없으면 늦게 안다.
-                if (target->batch.ending() == false && target->final_path.empty() == false && final_path_of(target->directory.get()) != target->final_path)
+                const auto ask = [&] { return final_path_of(target->directory.get()); };
+                const bool moved { target->batch.ending() == false && target->final_path.empty() == false && query_path(ask) != target->final_path };
+
+                // 끊긴 물음은 옮겨진 것과 가릴 수 없다. 멈추는 중이면 낼 것도 없다.
+                if (stop_requested())
+                    return;
+                if (moved)
                     lose(*target, u8"The watched folder was moved.", offered);
                 offer_file_change_batch(target->batch, target->ticket, config.deliver, offered);
             }
@@ -510,6 +712,7 @@ namespace luil {
     std::unique_ptr<file_watcher> file_watcher::create(file_watcher_config configuration, std::u8string& error)
     {
         auto owned { std::make_unique<engine>(std::move(configuration)) };
+        owned->board = std::make_shared<open_board>();
         owned->port = owned_handle { CreateIoCompletionPort(INVALID_HANDLE_VALUE, nullptr, 0, 1) };
         if (owned->port.valid() == false)
         {
@@ -532,32 +735,36 @@ namespace luil {
     file_watch_ticket file_watcher::add(const std::u8string_view path, const file_watch_scope scope, std::u8string& error)
     {
         engine& state { *engine_ };
+        // "상한 없이"를 뜻하는 아주 큰 값이 시각 계산을 넘치지 않게 하루로 막는다.
+        const clock::time_point deadline { clock::now() + std::min<std::chrono::milliseconds>(state.config.add_timeout, std::chrono::hours { 24 }) };
+        std::optional<opened_folder> opened { state.open(path, scope, deadline, error) };
+        if (opened.has_value() == false)
+            return {};
+        // `deliver` 안이다. thread가 스스로 건다.
         if (std::this_thread::get_id() == state.thread_id.load())
-        {
-            // `deliver` 안이다. thread가 스스로 건다.
-            {
-                const std::lock_guard lock { state.mutex };
-                if (state.stopping)
-                {
-                    error = u8"The file watcher stopped.";
-                    return {};
-                }
-            }
-            return state.open(path, scope, error);
-        }
+            return state.adopt(std::move(*opened), error);
 
         add_request request {};
-        request.path = std::u8string { path };
-        request.scope = scope;
+        request.opened = std::move(*opened);
         std::unique_lock lock { state.mutex };
         if (state.stopping)
         {
-            error = u8"The file watcher stopped.";
+            error = stopped_message;
             return {};
         }
         state.adds.push_back(&request);
         state.wake();
-        state.answered.wait(lock, [&request] { return request.done; });
+        if (state.answered.wait_until(lock, deadline, [&request] { return request.done; }) == false)
+        {
+            if (const auto waiting { std::ranges::find(state.adds, &request) }; waiting != state.adds.end())
+            {
+                state.adds.erase(waiting);
+                error = u8"The file watcher thread is busy and did not take the folder in time.";
+                return {};
+            }
+            // 감시 thread가 이미 집어 갔다. 남은 일은 막히지 않고, 요청은 이 stack에 있어 답을 받아야 놓는다.
+            state.answered.wait(lock, [&request] { return request.done; });
+        }
         if (request.ticket == file_watch_ticket {})
             error = std::move(request.error);
         return request.ticket;
@@ -595,9 +802,29 @@ namespace luil {
             const std::lock_guard lock { state.mutex };
             state.stopping = true;
         }
+        const auto cancel_opens = [&state]() noexcept {
+            const std::lock_guard lock { state.board->mutex };
+            state.board->stopping = true;
+            for (const std::shared_ptr<open_task>& task : state.board->running)
+                cancel_open(*task);
+        };
+        cancel_opens();
+        // `deliver` 안에서 `add`가 열기를 기다리고 있으면 감시 thread도 이 신호로 풀린다.
+        state.board->changed.notify_all();
         state.wake();
         if (state.thread.joinable())
+        {
+            const HANDLE thread { static_cast<HANDLE>(state.thread.native_handle()) };
+            const auto cancel_query = [&state, thread] {
+                const std::lock_guard lock { state.mutex };
+                if (state.querying_path)
+                    static_cast<void>(CancelSynchronousIo(thread));
+            };
+            cancel_query();
+            while (WaitForSingleObject(thread, static_cast<DWORD>(cancel_interval.count())) == WAIT_TIMEOUT)
+                cancel_query();
             state.thread.join();
+        }
 
         // thread가 끝났으니 감시는 이제 이쪽 것이다. OS가 버퍼를 놓기를 예산 안에서 기다린다.
         for (auto& [ticket, target] : state.watches)
@@ -637,6 +864,15 @@ namespace luil {
                 static_cast<void>(target.release());
         }
         state.watches.clear();
+        // 끊은 열기가 돌아오기를 같은 예산 안에서 기다린다. 끝내 돌아오지 않는 것은 두고 간다 (`open_board`).
+        for (;;)
+        {
+            cancel_opens();
+            std::unique_lock lock { state.board->mutex };
+            const clock::time_point retry { std::min(deadline, clock::now() + cancel_interval) };
+            if (state.board->changed.wait_until(lock, retry, [&state] { return state.board->running.empty(); }) || clock::now() >= deadline)
+                break;
+        }
         state.stopped = true;
     }
 }

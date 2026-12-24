@@ -74,6 +74,8 @@ namespace luil {
         // 감시 하나의 묶음에 담을 상한이다. 넘으면 비우고 rescan이다.
         std::size_t max_changes { 4096 };
         std::chrono::milliseconds stop_budget { 1000 };
+        // add가 기다릴 상한이다. Windows만 지킨다 (결정 8).
+        std::chrono::milliseconds add_timeout { 2000 };
     };
 
     class file_watcher
@@ -95,7 +97,7 @@ namespace luil {
 
 헤더는 이 위에 복사·이동 금지와 비공개 생성자(`http_client`와 같다), test가 쓰는 `file_change::operator==`를 더한다.
 
-비공개 파일은 셋에 test 손잡이 header 하나다. 합치기·짝짓기·디바운스·넘침·거절된 묶음의 재전달은 OS를 모르는 순수 로직이라 core의 `src/host/file_watch_batch.h`·`.cpp`에 둔다(`file_watch_batch`와 `offer_file_change_batch`). OS 호출은 `src/win32/file_watcher_win32.cpp`와 `src/android/file_watcher_android.cpp`에 둔다. Windows의 작은 버퍼 test 손잡이 `win32::set_file_watch_buffer_bytes_for_tests`만 `src/win32/file_watcher_win32.h`에 따로 둔다.
+비공개 파일은 셋에 test 손잡이 header 하나다. 합치기·짝짓기·디바운스·넘침·거절된 묶음의 재전달은 OS를 모르는 순수 로직이라 core의 `src/host/file_watch_batch.h`·`.cpp`에 둔다(`file_watch_batch`와 `offer_file_change_batch`). OS 호출은 `src/win32/file_watcher_win32.cpp`와 `src/android/file_watcher_android.cpp`에 둔다. Windows의 작은 버퍼 test 손잡이 `win32::set_file_watch_buffer_bytes_for_tests`와 `win32::set_file_watch_open_hook_for_tests`만 `src/win32/file_watcher_win32.h`에 따로 둔다.
 
 ## 규칙
 
@@ -104,7 +106,7 @@ namespace luil {
 - 그 thread가 OS를 기다리고, 묶음을 짓고, `deliver`를 차례로 부른다. 앱은 `deliver`에서 `post_app_message_ticketed`로 넘기고 그 표가 0이 아닌지를 답한다.
 - `deliver` 안에서 `add`·`remove`는 되고 `stop`은 안 된다. 자기 자신을 join한다. debug 빌드가 assert로 잡는다. 던지면 삼키고 거절로 본다.
 - 묶음은 감시 표 하나에 하나다. 한 번에 여러 감시의 묶음이 나가면 표마다 따로 부른다.
-- `add`를 다른 thread에서 부르면 감시 thread가 OS 감시를 걸 때까지 기다린다. 돌아온 뒤의 변경은 놓치지 않는다. `remove`는 기다리지 않고 감시 thread에 넘긴다.
+- `add`는 OS 감시가 걸릴 때까지 기다린다(Windows는 `add_timeout`까지). 돌아온 뒤의 변경은 놓치지 않는다. `remove`는 기다리지 않고 감시 thread에 넘긴다.
 
 **끝맺음.** 받은 표마다 `end != none`인 묶음이 정확히 하나 온다. `stop`이 먼저 오면 오지 않는다.
 
@@ -149,7 +151,7 @@ namespace luil {
 
 **정지.** `stop()`은 멱등이고 어느 thread에서든 부른다. 차례가 계약이다.
 
-1. 새 `add`를 거절한다.
+1. 새 `add`를 거절한다. Windows는 막힌 폴더 열기를 끊어, 기다리던 `add`가 실패로 곧 돌아온다.
 2. thread를 깨워 멈추고 join한다. 이 뒤로 `deliver`는 없다. 아직 내지 않은 변경은 버린다.
 3. 걸어 둔 OS 감시를 모두 풀고 `stop_budget` 안에서 OS가 버퍼를 놓기를 기다린다. 넘기면 버퍼를 일부러 남긴다(`http_client`와 같다).
 
@@ -169,7 +171,9 @@ namespace luil {
 
 **6. 네트워크 공유·이동식 드라이브.** 변경 알림이 약한 경로는 보장하지 않고 폴링 대체를 두지 않는다. 폴링은 주기 정책이 따로 필요하다. 그 경로를 보는 앱은 스스로 폴링한다.
 
-**7. 정지 예산.** `stop()`은 OS가 버퍼를 놓기를 `stop_budget`(기본 1초)까지만 기다린다. 다 놓을 때까지 기다리면 OS가 놓지 않을 때 종료가 멈춘다. 예산을 넘기면 버퍼를 일부러 남긴다.
+**7. 정지 예산.** `stop()`은 OS가 버퍼를 놓기를 `stop_budget`(기본 1초)까지만 기다린다. 다 놓을 때까지 기다리면 OS가 놓지 않을 때 종료가 멈춘다. 예산을 넘기면 버퍼를 일부러 남긴다. Windows는 끊은 폴더 열기가 돌아오는 것도 같은 예산 안에서만 기다린다. thread의 join에는 상한이 없다. 그 뒤로 `deliver`가 없다는 약속이 join에 달려 있다.
+
+**8. `add`의 상한.** Windows의 `add`는 `add_timeout`(기본 2초)까지만 기다린다. 응답 없는 서버의 UNC 경로는 OS의 네트워크 시한까지 열리지 않고, `add`는 흔히 logic thread에서 불린다. 거기서 더 막히면 종료 신호를 3초 안에 처리하지 못해 정상 종료 대신 강제 종료에 이른다. 대신 잠든 디스크처럼 늦게 답하는 경로도 실패할 수 있다. 앱은 다시 부르거나 worker에서 상한을 늘려 부른다. 다른 플랫폼은 감시 thread가 직접 열고 상한 없이 기다린다.
 
 오류 글은 `platform_result`처럼 개발자용 영문 진단이고 화면 글이 없다.
 
@@ -179,7 +183,11 @@ namespace luil {
 
 - 감시마다 폴더 핸들 하나다. `CreateFileW(FILE_LIST_DIRECTORY, FILE_SHARE_READ | WRITE | DELETE, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OVERLAPPED)`. `FILE_SHARE_DELETE`가 없으면 감시가 그 폴더의 삭제·이름 바꿈을 막는다.
 - 겹친 I/O의 `ReadDirectoryChangesW`를 I/O 완료 포트 하나에 묶는다. thread는 `GetQueuedCompletionStatusEx`로 기다리고, 기다림의 시한은 가장 가까운 묶음 시각이다. 핸들 수에 64개 상한이 없다.
-- `stop`과 `add`·`remove`는 `PostQueuedCompletionStatus`로 thread를 깨운다. 감시를 풀 때는 `CancelIoEx` 뒤 그 완료를 받고 나서 버퍼를 놓는다. `blocking_io_canceller`는 쓰지 않는다. 동기 I/O가 아니라서다.
+- `stop`과 `add`·`remove`는 `PostQueuedCompletionStatus`로 thread를 깨운다. 감시를 풀 때는 `CancelIoEx` 뒤 그 완료를 받고 나서 버퍼를 놓는다.
+- **폴더는 감시 thread가 열지 않는다.** 경로를 보고(`GetFileAttributesW`) 폴더를 여는(`CreateFileW`) 호출은 동기이고 서버가 답하지 않으면 막힌다. 감시 thread에 두면 경로 하나가 다른 감시의 읽기와 `deliver`, `stop`까지 붙든다. 그래서 `add`마다 짧게 사는 여는 thread를 세운다. 감시 thread는 연 핸들을 받아 완료 포트에 묶고 첫 읽기를 거는 일만 한다.
+  - 시한을 넘긴 `add`와 `stop`은 여는 thread의 동기 I/O를 `CancelSynchronousIo`로 끊는다. 끊기는 호출 하나에만 닿으므로 여는 쪽은 호출 사이마다 취소를 보고, `stop`은 돌아올 때까지 되풀이해 끊는다. 여는 동안에만 그 thread의 핸들을 내걸어 다른 I/O를 끊지 않는다.
+  - 드라이버가 취소를 받지 않으면 `stop`은 `stop_budget`만 기다리고 간다. 남은 thread는 감시자가 아니라 나눠 쥔 상태(`open_board`)만 만지므로 감시자가 사라진 뒤에 돌아와도 된다.
+  - 이미 건 폴더의 실제 경로(옮겨졌는지)와 짧은 이름을 늘리는 물음은 감시 thread에 남는다. 거는 데 성공한 서버가 나중에 끊기면 이 물음이 다른 감시를 늦출 수 있다. `stop`은 이 물음도 끊는다. `deliver` 안의 앱 I/O는 끊지 않는다.
 - 버퍼는 감시마다 64 KB다. 네트워크 경로는 64 KB를 넘는 버퍼를 거절한다. 모든 경로를 같은 크기로 두어 갈래를 만들지 않는다.
 - 감시 폴더가 지워지면 읽기가 오류로 끝난다. 그 오류를 `lost`로 바꾼다(`ERROR_ACCESS_DENIED`다. 지움이 대기 중인 폴더라 다시 걸기도 같은 오류로 실패한다). 핸들은 옮겨 간 폴더를 따라가므로, 묶음을 낼 때 `GetFinalPathNameByHandleW`를 처음 경로와 견주어 달라졌으면 `lost`다. 안의 변경이 없으면 늦게 안다.
 - 핸들 소유는 `src/win32/owned_handle.h`, OS 오류 글은 `win32::make_last_error`를 쓴다(아래 비공개 helper). 경로 변환은 `src/win32/utf8.h`의 `utf8_to_utf16`·`utf16_to_utf8`이 맡는다.
@@ -216,7 +224,7 @@ namespace luil {
 
 ### 비공개 helper
 
-- `src/win32/owned_handle.h`의 `owned_handle`은 `CloseHandle`로 닫는 핸들을 쥔다. 감시자는 폴더 핸들과 완료 포트에, `platform_services_win32.cpp`는 파일·잠금·프로세스에 쓴다.
+- `src/win32/owned_handle.h`의 `owned_handle`은 `CloseHandle`로 닫는 핸들을 쥔다. 감시자는 폴더 핸들, 완료 포트, 여는 thread의 핸들에, `platform_services_win32.cpp`는 파일·잠금·프로세스에 쓴다.
 - `src/android/errno_text.h`의 `android::make_errno_error(message)`는 `make_last_error`처럼 글만 만든다(`errno`는 부른 바로 뒤에 읽는다). 감시자는 이 글을 `std::u8string& error`에 쓰고, `platform_result` 래퍼(`errno_failure`)는 `platform_services_android.cpp`에 있다.
 
 ## 다른 기능과의 관계
@@ -233,7 +241,7 @@ namespace luil {
 
 - [file_watch_batch_tests.cpp](../tests/file_watch_batch_tests.cpp)(core): OS를 모르는 몫을 시계 없이 잠근다. 시각은 test가 준다. 합치기 표, 이름 바꿈 짝짓기, `settle`·`max_delay`, `max_changes`를 넘은 rescan, 거절된 묶음의 재전달과 `retried`, 끝 묶음이 하나뿐인 것이다.
 - [file_watcher_tests.cpp](../tests/file_watcher_tests.cpp): 실제 폴더와 OS 알림으로 세 범위의 변경, 임시 파일 저장이 한 항목인 것, `lost`, `remove`의 끝 묶음, `stop`이 예산 안에 끝나고 그 뒤 `deliver`가 없는 것을 잠근다.
-  - Windows(`luil_tests`)는 버퍼를 줄이는 test 손잡이로 넘침을 일으킨다.
+  - Windows(`luil_tests`)는 버퍼를 줄이는 test 손잡이로 넘침을 일으킨다. 응답 없는 경로는 여는 thread를 막는 손잡이(`set_file_watch_open_hook_for_tests`)로 흉내 낸다. 막힌 열기가 있어도 다른 감시와 `add`가 이어지고, 시한과 `stop`이 그것을 끊고, 끊기지 않는 열기가 남아도 `stop`이 예산 안에 돌아오는지 본다.
   - macOS(`luil_macos_platform_tests`)는 넘침 손잡이가 없어 그 test가 빠지고, 쌓인 표지 아래에서도 고침이 modified로 오는지 본다.
   - Android는 `file_watcher_android.cpp`가 JVM이 필요 없어 `luil_core_tests`에 묶여 기기 셸에서 돈다. 감시 thread를 `deliver`에 묶어 둔 채 `max_queued_events`보다 많은 이벤트를 쌓아 넘침을 일으킨다. `replace_file_atomically`는 `luil` 쪽이라 여기서는 보지 않는다.
 - 데모의 files 페이지([데스크톱](../examples/demo/files_page.cpp), [모바일](../examples/mobile_demo/files_page.cpp))는 `files-watch-state`와 `files-watch-batch` label로 감시 상태와 마지막 묶음을 그린다. [mobile_demo_page_tests.cpp](../tests/mobile_demo_page_tests.cpp)가 묶음 글을 읽는다.

@@ -103,13 +103,19 @@ namespace luil {
         // 감시 하나의 묶음에 담을 상한이다. 넘으면 비우고 `rescan`이다.
         std::size_t max_changes { 4096 };
         // `stop()`이 OS가 감시 버퍼를 놓기를 기다릴 상한이다. `net::http_client_config::stop_budget`과 같은 종료 예산 산술 안이다.
+        //  - Windows는 끊은 폴더 열기가 돌아오기를 기다리는 시간도 이 안이다.
         std::chrono::milliseconds stop_budget { 1000 };
+        // `add`가 기다릴 상한이다. 응답 없는 서버의 경로는 OS 시한까지 열리지 않는다. 넘기면 `add`가 실패하고 다시 불러도 된다.
+        //  - logic thread에서 불러도 앱의 종료 예산(종료 신호 처리 3초) 안에 돌아오게 고른 값이다. 잠든 디스크나 느린 서버를
+        //    기다려야 하면 앱의 worker에서 부르며 늘린다.
+        //  - **지금은 Windows만 지킨다.** 다른 플랫폼은 OS가 답할 때까지 기다린다.
+        std::chrono::milliseconds add_timeout { 2000 };
     };
 
     // 폴더 하나, 그 아래 전부, 또는 파일 하나의 변경을 OS 알림으로 받아 묶음으로 건넨다 (file-watch-design.md).
     // Windows는 `ReadDirectoryChangesW`, Android는 inotify, macOS는 FSEvents(감시마다 파일 단위 stream 하나)다.
     //
-    // **thread를 하나 소유한다.** 일반 worker는 앱 정책이고 그 판단은 그대로다. 이것은 `net::http_client`처럼 OS API를
+    // **thread를 하나 소유한다.** Windows는 `add`마다 폴더를 여는 동안만 사는 thread가 하나 더 선다. 일반 worker는 앱 정책이고 그 판단은 그대로다. 이것은 `net::http_client`처럼 OS API를
     // 옳게 쓰는 데 필요한 부품이다. OS 알림은 막히는 기다림으로 오고 logic thread는 막힐 수 없다.
     //
     // **끝맺음.** 받은 표마다 `end != none`인 묶음이 정확히 하나 온다 (`stop`이 먼저 오면 오지 않는다). 앱 상태 기계는
@@ -134,13 +140,15 @@ namespace luil {
 
         // 감시를 건다. 경로가 없거나(`file`이면 부모 폴더가 없거나) OS가 거절하면 빈 표이고 `error`에 적는다.
         //  - 경로는 UTF-8이다. 표를 받았으면 끝 묶음이 온다.
-        //  - 다른 thread에서 부르면 감시 thread가 감시를 걸 때까지 기다린다. 돌아온 뒤의 변경은 놓치지 않는다.
+        //  - 감시가 걸릴 때까지 기다린다 (Windows는 `add_timeout`까지). 돌아온 뒤의 변경은 놓치지 않는다.
+        //  - 기다리는 동안 다른 감시는 멈추지 않는다 (Windows). `deliver` 안에서 부르면 감시 thread가 기다리므로 멈춘다.
+        //  - 기다리는 중에 `stop`이 오면 실패로 돌아온다.
         [[nodiscard]] file_watch_ticket add(std::u8string_view path, file_watch_scope scope, std::u8string& error);
         // 감시를 내린다. 남은 변경을 담은 마지막 묶음(`removed`)이 온다. 모르는 표·끝난 표는 아무 일도 하지 않는다.
         void remove(file_watch_ticket ticket) noexcept;
 
         // 멈춘다. 멱등이고 어느 thread에서든 부른다 (`deliver` 안은 안 된다). 차례가 계약이다.
-        //  1. 새 `add`를 거절한다.
+        //  1. 새 `add`를 거절한다. Windows는 막힌 폴더 열기를 끊어 기다리던 `add`를 돌려보낸다.
         //  2. thread를 깨워 멈추고 join한다. 이 뒤로 `deliver`는 없다. 아직 내지 않은 변경은 버린다.
         //  3. 걸어 둔 OS 감시를 모두 풀고 `stop_budget` 안에서 OS가 버퍼를 놓기를 기다린다. 넘기면 버퍼를 일부러 남긴다.
         void stop() noexcept;
