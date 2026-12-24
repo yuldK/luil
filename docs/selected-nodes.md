@@ -59,6 +59,8 @@ config.floating_header = [](const luil::dock_floating_context& context) -> std::
 - 닫기는 도킹 명령이 아니다. 앱이 `dock_layout::floating`에서 그 항목을 지운다. 저장하지 않은 내용을 물을지는 앱이 안다.
 - 손잡이는 `pointer_drag_target::follows_pointer`를 켜고, id는 `context.group.key`로 짓는다. 손잡이가 끄는 대로 옮겨 가고
   앞으로 올라오며 차례가 바뀌어도 끌기가 이어지는 근거다.
+- 끌기만 두면 키보드로는 옮길 수도 키울 수도 없다. 손잡이에 Tab 자리(`set_tab_stop`)와 접근 이름을 주고, 초점이 있을 때의
+  화살표 키(`set_focused_key_handler`)에서 정해 둔 걸음으로 `context.move`·`context.resize`를 부른다. 예제의 제목줄이 그 본보기다.
 - 머리 위의 누름과 놓기는 아래 묶음으로 새지 않는다. 그 위에 놓은 탭은 붙지도 새로 뜨지도 않는다.
 - `floating_header`를 준 dock에서 탭을 떼어 내면 `detach` 명령의 `bounds.y`는 머리 높이(`floating_header_height`, 0
   이하면 스타일의 `controls.header_height`)만큼 위에서 시작한다. 머리 아래의 탭이 놓은 자리에 서게 하려는 것이다. 새
