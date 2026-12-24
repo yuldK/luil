@@ -83,7 +83,7 @@ Custom caption의 비클라이언트 hit test는 다음 우선순위를 사용�
 
 ## 비활성 창의 caption
 
-창이 비활성이면 caption의 글과 글리프만 `caption.inactive_foreground`로 흐려진다. 스타일이 그 색을 적지 않으면 합성이 캡션의 글자색과 바탕을 섞어, 흐리지만 읽히는 색을 고른다. 바탕, 단추의 hover·눌림 색, 비클라이언트 판정은 그대로다. 무엇이 흐려지는지, 얼마나 흐려지는지와 그 까닭은 [비활성 창의 캡션](theme-preset-design.md#비활성-창의-캡션)에 있다.
+창이 비활성이면 caption의 글과 글리프만 `caption.inactive_foreground`로 흐려진다. 스타일이 그 색을 적지 않으면 합성이 캡션의 글자색과 바탕을 섞어, 흐리지만 읽히는 색을 고른다. 바탕, 단추의 hover·눌림 색, 비클라이언트 판정은 그대로다. 무엇이 흐려지는지, 얼마나 흐려지는지와 그 까닭은 [비활성 창의 캡션](theme-preset-design.md#비활성-창의-캡션)에 있다. `dialog_caption_element`는 창의 제목 표시줄이 아니라 대화상자의 제목이라 흐려지지 않는다.
 
 Win32는 `WM_NCACTIVATE`의 `wParam`을 그 창의 활성 상태로 삼는다. 기본 비클라이언트 그리기를 막은 창에서 OS가 제목 표시줄의 모양을 알리는 길이 이것이다. 값이 바뀌면 그 창만 다시 그리고, 주 창과 보조 창은 저마다 자기 값을 든다. 새 창은 활성이 아닌 데서 시작한다. 활성화 없이 보인 창에는 `WM_NCACTIVATE`가 오지 않는다. 그래서 뒤에서 띄워 한 번도 활성화하지 않은 창의 caption은 흐린 모양이다. 화면 남기기와 녹화도 그리는 때의 활성 상태를 담으므로, 활성 모양의 그림이 필요하면 창이 활성인 동안 남긴다. popup은 활성화되지 않으므로 메뉴를 열어도 창의 caption은 활성 그대로다.
 
@@ -106,6 +106,8 @@ Win32는 `WM_NCACTIVATE`의 `wParam`을 그 창의 활성 상태로 삼는다. �
 - 창 caption이 없는 플랫폼(Android)에서는 아무 뜻이 없다. 표시는 남지만 묻는 판정이 없다.
 
 element를 끌기 띠에 세우는 것은 앱의 배치다. caption 다음에 담아 그 위에 겹치면 된다(뒤에 담은 것이 위에 그려지고 먼저 눌린다). 데모는 caption 가운데에 "명령 찾기" 단추를 세운다.
+
+앱이 `set_caption_client`를 달아 그 자리에 세운 요소는 창이 비활성이어도 라이브러리가 흐리지 않는다(`caption_config::app_buttons`의 단추는 caption이 함께 흐리게 그린다). 앱의 요소도 흐리려면 그 `draw`에서 [`draw_context::window_active`](../include/luil/ui/ui_element.h)를 읽고 `palette.caption.inactive_foreground`를 쓴다. 팔레트를 손으로 채워 이 값이 0이면 저절로 물러서지 않고 투명하게 그려진다. 그때는 앱이 `disabled_foreground`를, 그것도 0이면 `caption.foreground`를 골라 쓴다.
 
 ## 전체 화면 중의 caption
 
