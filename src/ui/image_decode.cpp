@@ -25,6 +25,7 @@
 #include "include/core/SkSize.h"
 #include "include/core/SkStream.h"
 
+#include <algorithm>
 #include <array>
 #include <charconv>
 #include <chrono>
@@ -54,9 +55,9 @@ namespace luil {
         // 40000×40000으로 펴지면 6 GB를 잡으려 든다(압축 폭탄). 축소를 청해도
         // 상한은 **원본**에 건다: png는 코덱이 줄여 주지 못해(`SkPngCodecBase`가
         // `onGetScaledDimensions`를 재정의하지 않는다) 실제로 원본을 펴기 때문이다.
-        //  - **상한 가운데 이것만 앱이 갈아 끼운다** (`max_source_pixels`). 앱은 자기가
-        //    무엇을 열려는지 알고, 그 판단은 그림 하나에서 끝난다 — 왜 나머지는
-        //    열지 않았는지는 image_decode.h가 든다.
+        //  - 앱이 갈아 끼운다 (`max_source_pixels`). 앱은 자기가 무엇을 열려는지 알고, 그
+        //    판단은 그림 하나에서 끝난다 — 어느 상한을 열지 않았고 왜인지는
+        //    image_decode.h가 든다.
         constexpr std::uint64_t maximum_image_pixels { 64u * 1024u * 1024u };
 
         // **들고 있을** 픽셀의 합 상한이다 (같은 64 M 픽셀).
@@ -69,13 +70,19 @@ namespace luil {
         //    지키는 값이다 (`max_dropped_paths`와 같은 성격의 정책값이다).
         constexpr std::uint64_t maximum_animation_pixels { 64u * 1024u * 1024u };
 
-        // **합성하며 거쳐 가는** 픽셀의 상한이다 (원본 크기 × 장 수, 4 G 픽셀).
+        // **합성하며 거쳐 가는** 픽셀의 **기본** 상한이다 (원본 크기 × 장 수, 4 G 픽셀).
         //
         // 움직이는 그림은 원본 크기로 합성하므로 위의 두 상한을 지켜도 걸리는 시간은 원본 크기에
         // 장 수를 곱한 만큼 는다. 작은 파일 하나가 수만 장을 담아 디코딩 thread를 몇 분씩 붙드는
         // 자리를 막는다. Full HD 2천 장까지가 든다.
-        //  - 원본에 걸리는 값이라 `max_width`·`max_height`로는 낮아지지 않는다.
+        //  - 원본에 걸리는 값이라 `max_width`·`max_height`로는 낮아지지 않는다. 앱은
+        //    `max_decode_work_pixels`로 갈아 끼운다.
         constexpr std::uint64_t maximum_decode_work_pixels { 4ull * 1024u * 1024u * 1024u };
+
+        // SVG의 요소와 Lottie의 객체를 참조까지 펼쳐 센 수의 기본 상한과, 앱이 올릴 수 있는 끝이다.
+        // 훑기는 상한만 한 수 둘을 곱하므로, 끝은 그 곱이 64비트 안에 드는 값이다.
+        constexpr std::uint64_t default_document_elements { 1'000'000 };
+        constexpr std::uint64_t maximum_document_elements { 4'000'000'000 };
 
         // 코덱이 말한 이유를 오류 글에 그대로 붙인다. Skia가 내주는 것도, 장
         // 번호도 ASCII라 한 바이트씩 옮기면 그만이다 (`make_hresult_error`가 이미
@@ -257,12 +264,20 @@ namespace luil {
         }
 
         // 원본 크기의 장을 `frames`장 합성해도 작업량 상한 안인가. `native`는 위의 검사를 지난 크기다.
-        [[nodiscard]] bool check_decode_work(const SkISize native, const std::size_t frames, image_decode_error& error)
+        [[nodiscard]] bool check_decode_work(const SkISize native, const std::size_t frames, const image_decode_options& options, image_decode_error& error)
         {
             const std::uint64_t pixels { static_cast<std::uint64_t>(native.width()) * static_cast<std::uint64_t>(native.height()) };
-            if (static_cast<std::uint64_t>(frames) <= maximum_decode_work_pixels / pixels)
+            const std::uint64_t limit { options.max_decode_work_pixels > 0 ? options.max_decode_work_pixels : maximum_decode_work_pixels };
+            if (static_cast<std::uint64_t>(frames) <= limit / pixels)
                 return true;
-            error = make_error(image_decode_error_kind::animation_too_large, u8"The animation needs more than the 4 gigapixel decode work limit (source size times frames).");
+            std::u8string message { u8"The animation needs more than the 4 gigapixel decode work limit (source size times frames)." };
+            if (limit != maximum_decode_work_pixels)
+            {
+                message = u8"The animation needs more than the max_decode_work_pixels decode limit (";
+                append_number(message, limit);
+                message += u8" pixels, source size times frames).";
+            }
+            error = make_error(image_decode_error_kind::animation_too_large, std::move(message));
             return false;
         }
 
@@ -547,7 +562,7 @@ namespace luil {
                 return {};
             }
             // 목록을 걷거나 장을 펴기 전에 거절한다.
-            if (check_decode_work(native, static_cast<std::size_t>(count), error) == false)
+            if (check_decode_work(native, static_cast<std::size_t>(count), options, error) == false)
                 return {};
             std::vector<SkCodec::FrameInfo> infos(static_cast<std::size_t>(count));
             bool has_info { true };
@@ -835,7 +850,7 @@ namespace luil {
                 }
                 steps.push_back(info.fRequiredFrame);
             }
-            if (check_decode_work(native, steps.size(), error) == false)
+            if (check_decode_work(native, steps.size(), options, error) == false)
             {
                 error = at_frame(std::move(error), frame);
                 return {};
@@ -911,6 +926,11 @@ namespace luil {
         std::uint64_t source_pixel_limit(const image_decode_options& options) noexcept
         {
             return options.max_source_pixels > 0 ? options.max_source_pixels : maximum_image_pixels;
+        }
+
+        std::uint64_t document_element_limit(const image_decode_options& options) noexcept
+        {
+            return options.max_document_elements > 0 ? std::min(options.max_document_elements, maximum_document_elements) : default_document_elements;
         }
 
         bool check_source_pixels(const std::uint64_t width, const std::uint64_t height, const image_decode_options& options, image_decode_error& error)

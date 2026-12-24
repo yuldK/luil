@@ -38,6 +38,7 @@ namespace luil {
         using image_input::borrow_image_bytes;
         using image_input::cancelled_error;
         using image_input::decode_cancelled;
+        using image_input::document_element_limit;
         using image_input::make_error;
         using image_input::read_image_file;
 
@@ -79,9 +80,9 @@ namespace luil {
         // Skottie는 그룹과 precomp를 재귀로 짓고 그린다. 깊게 겹친 문서는 작은 파일로도 stack을 넘치게
         // 하고 — 잡을 수 있는 실패가 아니다 —, 서로를 두 번씩 부르는 precomp는 짓는 시간이 단마다 두
         // 배가 된다. 깊이는 JSON의 `{`·`[`가 겹친 수이고 `refId`를 따라간 것까지 잇는다. 객체 수도
-        // `refId`를 펼쳐 센다.
+        // `refId`를 펼쳐 세고, 그 상한은 앱이 바꾼다(`max_document_elements`). 깊이는 stack을 지키는 값이라
+        // 고정이다.
         constexpr std::size_t maximum_lottie_depth { 256 };
-        constexpr std::uint64_t maximum_lottie_objects { 1'000'000 };
         // 훑는 동안 접었는지를 묻는 간격이다.
         constexpr std::size_t lottie_scan_cancel_bytes { 1u << 20 };
 
@@ -96,6 +97,8 @@ namespace luil {
 
         struct lottie_structure
         {
+            // 객체 수의 상한이다. `refId`를 적은 수도 이 값으로 막는다.
+            std::uint64_t object_limit { 0 };
             std::vector<lottie_unit> units { lottie_unit {} };
             // 이름마다의 번호와, 그 이름을 `id`로 쓴 asset들이다. 같은 이름을 여럿이 쓰면 Skottie가
             // 어느 것을 부를지 따지지 않고 모두를 잰다.
@@ -202,7 +205,7 @@ namespace luil {
                         continue;
                     if (stack.back().expects_key)
                         stack.back().key = std::move(value);
-                    else if (stack.back().key == "refId" && ++references > maximum_lottie_objects)
+                    else if (stack.back().key == "refId" && ++references > structure.object_limit)
                         return false;
                     else if (stack.back().key == "refId")
                         structure.units[current].references.emplace_back(stack.size() - base, name_index(structure, std::move(value)));
@@ -223,7 +226,7 @@ namespace luil {
                         ++structure.units[current].objects;
                         ++objects;
                     }
-                    if (stack.size() > maximum_lottie_depth || objects > maximum_lottie_objects)
+                    if (stack.size() > maximum_lottie_depth || objects > structure.object_limit)
                         return false;
                     lottie_unit& unit { structure.units[current] };
                     unit.depth = std::max(unit.depth, stack.size() - (current == 0 ? 0 : 2));
@@ -308,11 +311,11 @@ namespace luil {
                 }
                 own.objects = structure.units[index].objects;
                 own.depth = structure.units[index].depth;
-                for_each_target(index, [&measured, &own](const std::size_t target, const std::size_t site) {
-                    own.objects = std::min(own.objects + measured[target].objects, maximum_lottie_objects + 1);
+                for_each_target(index, [&measured, &own, limit = structure.object_limit](const std::size_t target, const std::size_t site) {
+                    own.objects = std::min(own.objects + measured[target].objects, limit + 1);
                     own.depth = std::max(own.depth, site + measured[target].depth);
                 });
-                if (own.objects > maximum_lottie_objects || own.depth > maximum_lottie_depth)
+                if (own.objects > structure.object_limit || own.depth > maximum_lottie_depth)
                     return false;
             }
             return true;
@@ -327,7 +330,7 @@ namespace luil {
         {
             register_optional_image_decoders();
             const std::string_view text { static_cast<const char*>(data->data()), data->size() };
-            lottie_structure structure {};
+            lottie_structure structure { .object_limit = document_element_limit(options) };
             const bool within { scan_lottie(text, options, structure) && expansion_within_limits(structure) };
             // 장면을 짓기 **전에** 묻는다. 짓는 것이 이 함수에서 가장 긴 걸음이다.
             if (decode_cancelled(options))
