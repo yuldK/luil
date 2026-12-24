@@ -142,8 +142,11 @@ namespace luil::net {
 
         // 각 구간의 상한이다.
         std::chrono::milliseconds connect_timeout { 10000 };
+        // 몸을 보내는 동안 진척이 없는 시간의 상한이다. 느려도 나아가는 upload는 끊지 않는다.
+        //  - 진척은 소켓이 몸의 조각을 받는 것이다. 송신 버퍼에 다 들어가는 작은 몸은 상대가 읽지 않아도 이 구간이
+        //    곧 끝나고, 그 뒤의 침묵은 `receive_timeout`이 잰다.
         std::chrono::milliseconds send_timeout { 30000 };
-        // 조각 **사이**의 상한이다.
+        // 몸을 다 넘긴 뒤 답이 오기까지와, 받는 조각 **사이**의 상한이다.
         std::chrono::milliseconds receive_timeout { 30000 };
         // 요청 하나가 처음부터 끝까지 쓸 수 있는 시간이다. 0이면 걸지 않는다.
         //

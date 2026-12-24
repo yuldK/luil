@@ -1,6 +1,7 @@
 #pragma once
 
 #include "luil/net/http_message.h"
+#include "net/http_engine_rules.h"
 
 #include <windows.h>
 
@@ -21,6 +22,16 @@ namespace luil::net {
     // 않는다 — `WinHttpQueryDataAvailable`로 크기를 물어 그때그때 잡는 길을 버린
     // 자리이고, 버린 이유는 상태가 하나 늘고 버퍼 수명 함정이 생기기 때문이다.
     inline constexpr std::size_t http_read_chunk_bytes { 64u * 1024u };
+
+    // 이 크기까지의 몸은 `WinHttpSendRequest`에 통째로 맡긴다. 소켓의 송신 버퍼에 다 들어가 보내기 구간이 곧 끝나므로
+    // 따로 잴 것이 없고, 그 뒤의 침묵은 `receive_timeout`이 잰다.
+    inline constexpr std::size_t http_whole_upload_bytes { 64u * 1024u };
+
+    // 그보다 큰 몸을 나눠 쓰는 조각이다. 조각 하나를 소켓이 받아야 진척이라, 크면 느린 회선이 `send_timeout`에 걸린다.
+    inline constexpr std::size_t http_send_chunk_bytes { 16u * 1024u };
+
+    // 인증 협상이 몸을 다시 청할 수 있는 횟수다. 협상은 몇 걸음이면 끝나므로 끝없이 되묻는 상대만 막는다.
+    inline constexpr int http_max_upload_resends { 8 };
 
     // 원시 헤더 글의 상한이다. 밖에서 오는 값이라 상한이 필요하고, 1 MiB는 어떤
     // 성한 응답보다도 크다.
@@ -104,6 +115,8 @@ namespace luil::net {
         request_phase phase { request_phase::preparing };
         bool outcome_latched { false };
         http_error outcome {};
+        // 나눠 쓰는 몸이 멈춘 시간을 잰다. 콜백이 진척을 적고 pump가 넘긴 것을 본다.
+        stall_watch send_watch {};
 
         // WinHTTP가 보는 동안 살아 있어야 하는 것들이다.
         std::vector<std::uint8_t> upload {};
@@ -111,6 +124,9 @@ namespace luil::net {
         std::vector<std::uint8_t> body {};
 
         // 아래는 콜백만 만진다 (한 손잡이의 알림은 겹치지 않는다).
+        // `upload`에서 이미 쓰기에 넘긴 바이트 수다.
+        std::size_t upload_sent { 0 };
+        int upload_resends { 0 };
         int status_code { 0 };
         std::u8string reason {};
         std::u8string final_url {};
