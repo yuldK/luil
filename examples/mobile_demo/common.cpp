@@ -108,7 +108,8 @@ namespace mobile_demo {
             luil::text_line_height(note_text_size, note_line_height - note_text_size));
     }
 
-    void page_column::wrapped_note(std::u8string owner, std::u8string text, const float page_width, const float scale, const luil::text_measurer* const measurer)
+    void page_column::wrapped_note(
+        std::u8string owner, std::u8string text, const float page_width, const float scale, const luil::text_measurer* const measurer, const std::size_t minimum_lines)
     {
         luil::label_config config {};
         config.text = std::move(text);
@@ -120,7 +121,9 @@ namespace mobile_demo {
         // 한 줄이면 한 줄 `note`와 같은 높이를 지켜 위아래 간격이 그대로다.
         const float one_line { luil::text_line_height(note_text_size, note_line_height - note_text_size) };
         const float measured { luil::label_element::measure_wrap(config, luil::measure_context { .scale = scale, .measurer = measurer }, page_width - 2.0f * padding_).height };
-        add(std::make_unique<luil::label_element>(luil::ui_element_id { kind_text, std::move(owner) }, std::move(config)), std::max(one_line, measured));
+        add(std::make_unique<luil::label_element>(luil::ui_element_id { kind_text, std::move(owner) }, std::move(config))
+            , std::max(static_cast<float>(minimum_lines) * one_line, measured)
+        );
     }
 
     void page_column::body(std::u8string owner, std::u8string text)

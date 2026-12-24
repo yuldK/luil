@@ -232,7 +232,9 @@ namespace mobile_demo {
         // 폭에서 줄을 바꾸는 회색 설명이다. 한 줄 `note`는 좁은 화면(384dp에 글꼴 배율 1.1)에서 긴 설명의 끝이 말줄임으로
         // 잘리므로, 긴 설명은 이쪽을 쓴다. 높이는 `page_width`(페이지 전체 폭)에서 바꾼 줄 수만큼 잡는다.
         //  - `measurer`는 글 폭을 재는 쪽이다. 비면 설치 글꼴로 잰다. 글꼴이 없는 test가 고정 폭 측정기를 넣는다.
-        void wrapped_note(std::u8string owner, std::u8string text, float page_width, float scale, const luil::text_measurer* measurer = nullptr);
+        //  - `minimum_lines`는 잡아 두는 줄 수다. 값이 바뀌는 상태 줄에 주면 아래가 덜 들썩인다.
+        void wrapped_note(
+            std::u8string owner, std::u8string text, float page_width, float scale, const luil::text_measurer* measurer = nullptr, std::size_t minimum_lines = 1);
         void body(std::u8string owner, std::u8string text);
         void heading(std::u8string owner, std::u8string text);
 
