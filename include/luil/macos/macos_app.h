@@ -75,6 +75,7 @@ namespace luil::macos {
         //  - 그 단축키는 메뉴가 먼저 받아 앱의 키로 오지 않는다. macOS에서 Ctrl+H·Ctrl+Alt+H·Ctrl+M은 Command 조합이므로
         //    그 조합의 명령은 불리지 않는다. 수정자가 더 있는 조합(Shift+Command+H 등)은 그대로 앱에 온다.
         //  - 거짓이면 종료와 편집 메뉴만 세우고 그 단축키는 앱의 키로 온다. `ui_platform::standard_menu_shortcuts`가 이 값이다.
+        //  - `notices_menu_title`을 주었으면 고지 항목은 어느 쪽이든 선다.
         bool standard_menu_items { true };
         // 앱이 앞에 있지 않아도 보이는 창이 포인터 이동·hover·`hover_dwell`을 받는다 (Windows처럼). 거짓이면 앱이 활성일 때만 받는다.
         //  - 누름은 이 값과 상관없이 늘 받는다 (첫 누름도 그 자리의 element에 간다).
@@ -98,6 +99,11 @@ namespace luil::macos {
         std::function<void*(ui_cursor)> resolve_cursor {};
         // 터치 몸짓의 시작 설정이다. 트랙패드는 마우스로 오므로 길게 누르기와 끌어 스크롤하기는 붙지 않는다.
         touch_gesture_config touch {};
+        // 앱 메뉴에서 제3자 고지를 여는 항목의 이름이다. 비어 있으면(기본) 항목을 세우지 않는다.
+        //  - 이름을 주면 번들 자원에 `third_party_notices.txt`가 있을 때만 앱 메뉴 맨 위에 서고, 누르면 그 파일을 기본 편집기로
+        //    연다 (docs/concepts/consumer-contract.md의 "제3자 고지"). `standard_menu_items`와 상관없다.
+        //  - 글은 앱의 언어로 준다. 라이브러리는 옮기지 않는다.
+        std::u8string notices_menu_title {};
     };
 
     // 앱이 꽂는 조각이다. driver·policy·delegate와 선택인 instance가 있고, 비어 있지 않은 것은 모두 `run_application`이

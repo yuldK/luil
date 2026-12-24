@@ -67,7 +67,7 @@ Windows 밖에서는 파일을 싣는 것에 더해 사용자가 읽을 수 있�
 
 - **Android.** CMake가 만든 글을 assets에 싣고 [`NoticesActivity`](../../examples/android/app/src/main/java/io/github/yuldk/luil/examples/NoticesActivity.java)가 보여 준다.
 - **iOS.** 번들 뿌리에 `third_party_notices.txt`를 싣고, 설정 앱의 **Third-party notices** 하위 화면이 같은 글을 보인다. 그 화면의 `ThirdPartyNotices.plist`는 `luil_ios_write_settings_notices`([`cmake/ios/settings_notices.cmake`](../../cmake/ios/settings_notices.cmake))가 문단 경계에서 묶음을 나눠 짓는다. `FooterText` 하나에 전문을 넣으면 설정 앱이 긴 글 전체를 view 하나로 그려야 해서다.
-- **macOS.** `Contents/Resources/third_party_notices.txt`에 싣는다. 번들에 그 이름의 파일이 있으면 host가 앱 메뉴에 **Third-Party Notices** 항목을 세워 기본 편집기로 연다. 다른 자리에서 보이려는 앱은 파일 이름을 달리해 싣고 정보 창 같은 화면을 따로 만든다.
+- **macOS.** `Contents/Resources/third_party_notices.txt`에 싣는다. 앱이 `macos::application_config::notices_menu_title`에 이름을 주면 host가 앱 메뉴에 그 이름의 항목을 세워 파일을 기본 편집기로 연다. 이름을 주지 않으면 항목이 서지 않으므로, 앱이 정보 창 같은 화면을 따로 만든다.
 
 생성 파일에 **없는** 것은 앱이 더한다.
 

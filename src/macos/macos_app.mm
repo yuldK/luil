@@ -1978,11 +1978,12 @@ namespace luil::macos {
         void install_menu()
         {
             menu_ = std::make_unique<app_menu>(config_.title, config_.standard_menu_items, application_delegate_);
-            // 번들에 제3자 고지를 실은 앱에는 그것을 여는 항목을 앱 메뉴 맨 위에 둔다 (consumer-contract.md).
-            if ([[NSBundle mainBundle] URLForResource:@"third_party_notices" withExtension:@"txt"] != nil)
+            // 앱이 이름을 주고 번들에 제3자 고지를 실었으면 그것을 여는 항목을 앱 메뉴 맨 위에 둔다 (consumer-contract.md).
+            NSString* const notices_title { config_.notices_menu_title.empty() ? nil : make_ns_string(config_.notices_menu_title) };
+            if (notices_title != nil && [[NSBundle mainBundle] URLForResource:@"third_party_notices" withExtension:@"txt"] != nil)
             {
                 NSMenu* const application_menu { [menu_->bar() itemAtIndex:0].submenu };
-                NSMenuItem* const notices { [application_menu insertItemWithTitle:@"Third-Party Notices" action:@selector(luilShowNotices:) keyEquivalent:@"" atIndex:0] };
+                NSMenuItem* const notices { [application_menu insertItemWithTitle:notices_title action:@selector(luilShowNotices:) keyEquivalent:@"" atIndex:0] };
                 notices.target = application_delegate_;
                 [application_menu insertItem:[NSMenuItem separatorItem] atIndex:1];
             }

@@ -704,6 +704,7 @@ int main(const int argc, const char* const* const argv)
     config.borderless = true;
     config.presentation = luil::window_presentation::layered;
     config.corner_radius = 10.0f;
+    config.notices_menu_title = u8"Third-Party Notices";
     std::optional<int> clamp_top {};
     tool::tool_options options {};
     for (const std::u8string& argument : luil::macos::command_line_arguments(argc, argv))

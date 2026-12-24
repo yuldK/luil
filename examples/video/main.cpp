@@ -446,6 +446,7 @@ int main(const int argc, const char* const* const argv)
     config.accept_file_drop = true;
     config.initial_width = 880;
     config.initial_height = 610;
+    config.notices_menu_title = u8"Third-Party Notices";
     luil::macos::application_environment environment {};
     environment.driver = &driver;
     environment.delegate = &delegate;
