@@ -3,6 +3,7 @@
 #include "demo/common.h"
 #include "demo/inspector_state.h"
 
+#include "luil/theme/ui_style.h"
 #include "luil/ui/commands.h"
 #include "luil/ui/ui_inspect.h"
 
@@ -39,6 +40,11 @@ namespace demo {
         {
             shell_status_ = std::move(status);
         }
+        // 셸이 주 tree에 싣는 스타일이다. 선택 이동이 화면과 같은 배치 위에서 움직이게 같은 값으로 배치한다.
+        void set_style(std::shared_ptr<const luil::ui_style> style) noexcept
+        {
+            style_ = std::move(style);
+        }
         [[nodiscard]] std::unique_ptr<luil::ui_element> build(float width, float height, float scale);
         // frame에 실을 설정이다 (`ui_frame::inspector`).
         [[nodiscard]] luil::inspector_config config() const;
@@ -51,6 +57,7 @@ namespace demo {
 
         inspector_state state_ { luil::inspector_pick::hovered };
         inspector_shell_status shell_status_ {};
+        std::shared_ptr<const luil::ui_style> style_ {};
         // 마지막으로 지은 크기다. 선택 이동이 같은 크기의 tree 위에서 움직인다.
         float width_ { 1000.0f };
         float height_ { 700.0f };

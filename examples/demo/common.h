@@ -7,6 +7,7 @@
 
 #include "luil/app/file_dialog.h"
 #include "luil/text/text_edit.h"
+#include "luil/theme/ui_style.h"
 #include "luil/ui/app_message.h"
 #include "luil/ui/label_element.h"
 #include "luil/ui/menu_element.h"
@@ -303,8 +304,11 @@ namespace demo {
     inline constexpr float search_menu_field_height { 26.0f };
     inline constexpr float search_menu_padding { 4.0f };
 
-    // 이 설정으로 popup이 차지할 높이다 (논리 픽셀).
-    [[nodiscard]] float search_menu_height(const luil::menu_config& menu) noexcept;
+    // 셸이 고른 스타일의 치수다. 비었으면 내장 스타일의 것이다. 높이를 배치 전에 세는 곳이 배치와 같은 값을 읽는다.
+    [[nodiscard]] const luil::ui_metrics& metrics_of(const std::shared_ptr<const luil::ui_style>& style) noexcept;
+
+    // 이 설정으로 popup이 차지할 높이다 (논리 픽셀). `metrics`는 popup을 배치할 스타일의 치수다.
+    [[nodiscard]] float search_menu_height(const luil::menu_config& menu, const luil::ui_metrics& metrics) noexcept;
 
     // 검색 칸의 글로 메뉴 항목을 좁힌다.
     // 어떤 글이 맞는지는 앱 정책이고(여기서는 부분 일치), 조합 중인 글자를
@@ -324,8 +328,10 @@ namespace demo {
     // 배경 panel이 popup 창 전체를 칠하고 클릭을 흡수한다 — popup 여백을 눌러도
     // 아래로 새지 않는다.
     // 같은 화면에 여럿이면 `menu.owner`가 element들을 구분한다.
+    //  - `style`로 배치하고 tree에 싣는다. 비었으면 내장 스타일이다.
     [[nodiscard]] std::shared_ptr<const luil::ui_tree> make_search_menu_tree(
-        luil::menu_config menu, luil::ui_element_kind search_kind, luil::text_input_view search, std::u8string placeholder, float width, float scale);
+        luil::menu_config menu, luil::ui_element_kind search_kind, luil::text_input_view search, std::u8string placeholder, float width, float scale,
+        const std::shared_ptr<const luil::ui_style>& style = {});
 
     // 최상위 컨테이너(root_element)와 배경 panel(panel_element)은
     // 라이브러리의 것을 그대로 쓴다.

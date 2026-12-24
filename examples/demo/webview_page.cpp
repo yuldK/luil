@@ -259,7 +259,7 @@ namespace demo {
         return view;
     }
 
-    std::vector<luil::win32::ui_window> webview_page::make_windows() const
+    std::vector<luil::win32::ui_window> webview_page::make_windows(const std::shared_ptr<const luil::ui_style>& style) const
     {
         std::vector<luil::win32::ui_window> windows {};
         if (window_open_ == false)
@@ -274,10 +274,10 @@ namespace demo {
         const float width { window_metrics_.width > 0.0f ? window_metrics_.width : webview_window_width * scale };
         const float height { window_metrics_.height > 0.0f ? window_metrics_.height : webview_window_height * scale };
         auto root { std::make_unique<luil::root_element>(std::u8string { webview_window_id }) };
-        root->arrange({ { 0.0f, 0.0f, width, height }, scale });
+        root->arrange({ .slot = { 0.0f, 0.0f, width, height }, .scale = scale, .style = style.get() });
         const float caption_height { luil::caption_element::height_for(caption) * scale };
         auto caption_bar { std::make_unique<luil::caption_element>(caption) };
-        caption_bar->arrange({ { 0.0f, 0.0f, width, caption_height }, scale });
+        caption_bar->arrange({ .slot = { 0.0f, 0.0f, width, caption_height }, .scale = scale, .style = style.get() });
         root->add(std::move(caption_bar));
 
         // 창 전체가 웹뷰의 자리표다. 본문의 자리표와 같은 id라 웹뷰는 이 창의 자리를 따라간다.
@@ -286,7 +286,7 @@ namespace demo {
         placeholder.name = u8"문서 미리 보기";
         placeholder.placeholder = base_url_.empty() ? u8"되돌이 서버를 기다린다" : u8"웹뷰가 서지 않았다";
         auto slot { std::make_unique<luil::webview_element>(luil::ui_element_id { luil::ui_element_kind::webview, webview_id() }, std::move(placeholder)) };
-        slot->arrange({ { 0.0f, caption_height, width, height - caption_height }, scale });
+        slot->arrange({ .slot = { 0.0f, caption_height, width, height - caption_height }, .scale = scale, .style = style.get() });
         root->add(std::move(slot));
 
         luil::win32::ui_window window {};
@@ -298,7 +298,7 @@ namespace demo {
         window.height = webview_window_height;
         window.minimum_width = 320.0f;
         window.minimum_height = 240.0f;
-        window.tree = std::make_shared<const luil::ui_tree>(std::move(root));
+        window.tree = std::make_shared<const luil::ui_tree>(std::move(root), style);
         window.metrics = [](const float w, const float h, const float s) { return luil::app_message { webview_window_metrics_intent { w, h, s } }; };
         window.close = [] { return luil::make_app_action(webview_window_toggle_intent { false }); };
         windows.push_back(std::move(window));

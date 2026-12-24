@@ -1275,7 +1275,7 @@ namespace demo {
         column.add(make_taskbar_button(u8"docked-activate", u8"도킹 표면 활성화", false, luil::make_message_action(docked_activate_intent {})), { .length = 26.0f, .cross_length = 140.0f });
     }
 
-    std::vector<luil::ui_docked_surface> windows_page::make_docked_surfaces()
+    std::vector<luil::ui_docked_surface> windows_page::make_docked_surfaces(const std::shared_ptr<const luil::ui_style>& style)
     {
         std::vector<luil::ui_docked_surface> surfaces {};
         if (docked_open_ == false)
@@ -1292,22 +1292,22 @@ namespace demo {
         placement.thickness = docked_thin_ ? docked_strip_thickness : docked_thickness;
         docked.placement = placement;
         docked.metrics = [](const float width, const float height, const float scale) { return luil::app_message { docked_metrics_intent { width, height, scale } }; };
-        docked.tree = make_docked_tree();
+        docked.tree = make_docked_tree(style);
         surfaces.push_back(std::move(docked));
         return surfaces;
     }
 
-    std::shared_ptr<const luil::ui_tree> windows_page::make_docked_tree() const
+    std::shared_ptr<const luil::ui_tree> windows_page::make_docked_tree(const std::shared_ptr<const luil::ui_style>& style) const
     {
         // metrics가 오기 전(표면이 만들어지는 그 frame)에는 빈 tree다. 크기를 모르는 채 그리지 않는다.
         if (docked_metrics_.width <= 0.0f || docked_metrics_.height <= 0.0f)
             return nullptr;
         const float scale { docked_metrics_.scale > 0.0f ? docked_metrics_.scale : 1.0f };
         auto root { std::make_unique<luil::root_element>(std::u8string { docked_id }) };
-        root->arrange({ { 0.0f, 0.0f, docked_metrics_.width, docked_metrics_.height }, scale });
+        root->arrange({ .slot = { 0.0f, 0.0f, docked_metrics_.width, docked_metrics_.height }, .scale = scale, .style = style.get() });
         // 띠는 글을 담기엔 얇다. 그려진 바탕만 남는다.
         if (docked_metrics_.height < 24.0f * scale || docked_metrics_.width < 120.0f * scale)
-            return std::make_shared<const luil::ui_tree>(std::move(root));
+            return std::make_shared<const luil::ui_tree>(std::move(root), style);
 
         luil::stack_config config {};
         config.padding = luil::edge_insets::all(10.0f);
@@ -1330,12 +1330,12 @@ namespace demo {
             return { luil::make_app_action(std::move(drop)) };
         };
         column->set_drop_target(std::move(target));
-        column->arrange({ { 0.0f, 0.0f, docked_metrics_.width, docked_metrics_.height }, scale });
+        column->arrange({ .slot = { 0.0f, 0.0f, docked_metrics_.width, docked_metrics_.height }, .scale = scale, .style = style.get() });
         root->add(std::move(column));
-        return std::make_shared<const luil::ui_tree>(std::move(root));
+        return std::make_shared<const luil::ui_tree>(std::move(root), style);
     }
 
-    std::vector<luil::win32::ui_window> windows_page::make_windows()
+    std::vector<luil::win32::ui_window> windows_page::make_windows(const std::shared_ptr<const luil::ui_style>& style)
     {
         tool_menu_button_ = nullptr;
         std::vector<luil::win32::ui_window> windows {};
@@ -1350,7 +1350,7 @@ namespace demo {
             tool.height = tool_initial_height;
             tool.minimum_width = 260.0f;
             tool.minimum_height = 160.0f;
-            tool.tree = make_tool_tree();
+            tool.tree = make_tool_tree(style);
             tool.metrics = [](const float width, const float height, const float scale) { return luil::app_message { tool_window_metrics_intent { width, height, scale } }; };
             tool.close = [] { return luil::make_app_action(tool_window_toggle_intent { false }); };
             windows.push_back(std::move(tool));
@@ -1368,7 +1368,7 @@ namespace demo {
             taskbar.minimum_width = 240.0f;
             taskbar.minimum_height = 120.0f;
             taskbar.independent = true;
-            taskbar.tree = make_taskbar_window_tree();
+            taskbar.tree = make_taskbar_window_tree(style);
             taskbar.metrics = [](const float width, const float height, const float scale) { return luil::app_message { taskbar_window_metrics_intent { width, height, scale } }; };
             taskbar.close = [] { return luil::make_app_action(taskbar_window_toggle_intent { false }); };
             taskbar.taskbar = make_taskbar_window_request();
@@ -1377,7 +1377,7 @@ namespace demo {
         return windows;
     }
 
-    std::vector<luil::ui_popup> windows_page::make_popups() const
+    std::vector<luil::ui_popup> windows_page::make_popups(const std::shared_ptr<const luil::ui_style>& style) const
     {
         std::vector<luil::ui_popup> popups {};
         if (tool_menu_open_ == false || tool_menu_button_ == nullptr)
@@ -1400,11 +1400,11 @@ namespace demo {
         popup.id = u8"tool-menu";
         popup.anchor = u8"tool";
         popup.width = tool_menu_width;
-        popup.height = search_menu_height(menu);
+        popup.height = search_menu_height(menu, metrics_of(style));
         popup.x = button.x / scale;
         popup.y = (button.y + button.height) / scale + 2.0f;
         // 검색 칸의 조합은 **도구 창**의 IME session이 본다 — 앵커가 그 창이다.
-        popup.tree = make_search_menu_tree(std::move(menu), kind_tool_menu_search_input, search, u8"검색", popup.width, scale);
+        popup.tree = make_search_menu_tree(std::move(menu), kind_tool_menu_search_input, search, u8"검색", popup.width, scale, style);
         popup.dismiss = [](const luil::popup_dismiss_reason reason) {
             // 도구 창을 끌고 다녀도, 주 창을 잠깐 봐도 검색은 남는다.
             if (search_popup_stays(reason))
@@ -1415,7 +1415,7 @@ namespace demo {
         return popups;
     }
 
-    std::shared_ptr<const luil::ui_tree> windows_page::make_tool_tree()
+    std::shared_ptr<const luil::ui_tree> windows_page::make_tool_tree(const std::shared_ptr<const luil::ui_style>& style)
     {
         // metrics가 오기 전(창이 만들어지는 그 frame)에는 요청 크기로 배치한다.
         const float scale { tool_metrics_.scale > 0.0f ? tool_metrics_.scale : 1.0f };
@@ -1423,7 +1423,7 @@ namespace demo {
         const float height { tool_metrics_.height > 0.0f ? tool_metrics_.height : tool_initial_height * scale };
 
         auto root { std::make_unique<luil::root_element>(u8"tool") };
-        root->arrange({ { 0.0f, 0.0f, width, height }, scale });
+        root->arrange({ .slot = { 0.0f, 0.0f, width, height }, .scale = scale, .style = style.get() });
 
         // 주 창과 같은 custom caption이다.
         // 버튼 실행은 비클라이언트 경로가 이 창에 직접 하므로 여기서는 그리기와 tooltip만 맡는다.
@@ -1431,7 +1431,7 @@ namespace demo {
         const luil::caption_config tool_caption { make_tool_caption() };
         const float caption_height { luil::caption_element::height_for(tool_caption) * scale };
         auto caption { std::make_unique<luil::caption_element>(tool_caption) };
-        caption->arrange({ { 0.0f, 0.0f, width, caption_height }, scale });
+        caption->arrange({ .slot = { 0.0f, 0.0f, width, caption_height }, .scale = scale, .style = style.get() });
         root->add(std::move(caption));
 
         luil::stack_config config {};
@@ -1476,12 +1476,12 @@ namespace demo {
         auto menu_button { std::make_unique<luil::split_button_element>(std::move(menu_config)) };
         tool_menu_button_ = menu_button.get();
         column->add(std::move(menu_button), { .length = 26.0f, .cross_length = 140.0f });
-        column->arrange({ { 0.0f, caption_height, width, height - caption_height }, scale });
+        column->arrange({ .slot = { 0.0f, caption_height, width, height - caption_height }, .scale = scale, .style = style.get() });
         root->add(std::move(column));
-        return std::make_shared<const luil::ui_tree>(std::move(root));
+        return std::make_shared<const luil::ui_tree>(std::move(root), style);
     }
 
-    std::shared_ptr<const luil::ui_tree> windows_page::make_taskbar_window_tree()
+    std::shared_ptr<const luil::ui_tree> windows_page::make_taskbar_window_tree(const std::shared_ptr<const luil::ui_style>& style)
     {
         // metrics가 오기 전(창이 만들어지는 그 frame)에는 요청 크기로 배치한다.
         const float scale { taskbar_window_metrics_.scale > 0.0f ? taskbar_window_metrics_.scale : 1.0f };
@@ -1489,12 +1489,12 @@ namespace demo {
         const float height { taskbar_window_metrics_.height > 0.0f ? taskbar_window_metrics_.height : taskbar_window_initial_height * scale };
 
         auto root { std::make_unique<luil::root_element>(std::u8string { taskbar_window_id }) };
-        root->arrange({ { 0.0f, 0.0f, width, height }, scale });
+        root->arrange({ .slot = { 0.0f, 0.0f, width, height }, .scale = scale, .style = style.get() });
 
         const luil::caption_config caption_config { make_taskbar_window_caption() };
         const float caption_height { luil::caption_element::height_for(caption_config) * scale };
         auto caption { std::make_unique<luil::caption_element>(caption_config) };
-        caption->arrange({ { 0.0f, 0.0f, width, caption_height }, scale });
+        caption->arrange({ .slot = { 0.0f, 0.0f, width, caption_height }, .scale = scale, .style = style.get() });
         root->add(std::move(caption));
 
         luil::stack_config config {};
@@ -1505,8 +1505,8 @@ namespace demo {
         column->add(make_label(luil::ui_element_id { kind_text, u8"taskbar-window-state" }, u8"이 창의 진행: " + taskbar_state_text(taskbar_window_state(taskbar_window_step_), taskbar_window_percent), 12.0f,
                         luil::label_color_role::primary),
             18.0f);
-        column->arrange({ { 0.0f, caption_height, width, height - caption_height }, scale });
+        column->arrange({ .slot = { 0.0f, caption_height, width, height - caption_height }, .scale = scale, .style = style.get() });
         root->add(std::move(column));
-        return std::make_shared<const luil::ui_tree>(std::move(root));
+        return std::make_shared<const luil::ui_tree>(std::move(root), style);
     }
 }

@@ -201,8 +201,8 @@ namespace demo {
         return u8"마지막 메뉴 명령: " + (last_command_.empty() ? std::u8string { u8"없음" } : std::u8string { label_of(last_command_) });
     }
 
-    std::vector<luil::ui_popup> shell_menu::make_popups(
-        const luil::menu_bar_element& bar, const float scale, const luil::rect_f& limit, const bool sidebar_visible, const luil::theme_preference theme, const std::u8string_view page_transition) const
+    std::vector<luil::ui_popup> shell_menu::make_popups(const luil::menu_bar_element& bar, const float scale, const luil::rect_f& limit, const bool sidebar_visible, const luil::theme_preference theme,
+        const std::u8string_view page_transition, const std::shared_ptr<const luil::ui_style>& style) const
     {
         std::vector<luil::ui_popup> popups {};
         if (state_.open == false || state_.current.empty())
@@ -223,6 +223,8 @@ namespace demo {
         luil::menu_popup_config config {};
         config.id = std::u8string { bar_popup_id };
         config.scale = scale;
+        // 하위 메뉴는 부모 popup의 스타일을 잇는다.
+        config.style = style;
         luil::ui_popup top { luil::make_menu_bar_popup(bar, std::move(menu), std::move(config), limit) };
 
         if (submenu_.empty() == false)

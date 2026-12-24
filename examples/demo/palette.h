@@ -6,6 +6,7 @@
 #include "demo/common.h"
 #include "luil/app/app_host.h"
 #include "luil/text/text_edit.h"
+#include "luil/theme/ui_style.h"
 #include "luil/ui/commands.h"
 #include "luil/ui/ui_interaction.h"
 #include "luil/ui/undo_commands.h"
@@ -54,7 +55,9 @@ namespace demo {
 
         // 열려 있으면 창 위쪽 가운데의 popup 하나다. 자리는 주 창 client 기준 논리 픽셀이다.
         //  - 보이는 표만 stack 상태로 짓는다. 실행 취소·다시 실행의 글과 켜짐은 `undo`가 정한다.
-        [[nodiscard]] std::vector<luil::ui_popup> make_popups(float window_width, float top, float scale, const luil::undo_command_state& undo) const;
+        //  - `style`로 팔레트를 재고 배치한다. 비었으면 내장 스타일이다.
+        [[nodiscard]] std::vector<luil::ui_popup> make_popups(
+            float window_width, float top, float scale, const luil::undo_command_state& undo, const std::shared_ptr<const luil::ui_style>& style = {}) const;
         // 열 때마다 검색 칸에 초점을 옮기는 요청이다. 번호는 열 때만 바뀐다.
         [[nodiscard]] std::optional<luil::focus_request> make_focus_request() const;
 

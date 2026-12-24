@@ -1,5 +1,6 @@
 #include "demo/basics_page.h"
 
+#include "luil/theme/ui_style.h"
 #include "luil/ui/message_box.h"
 #include "luil/ui/root_element.h"
 #include "luil/ui/ui_interaction.h"
@@ -249,4 +250,27 @@ TEST_CASE("The read-only field reads the access name the page gave it", "[demo][
     REQUIRE(area != nullptr);
     REQUIRE(area->accessibility().role == luil::access_role::edit);
     REQUIRE(area->accessibility().name == u8"읽기 전용 안내 칸");
+}
+
+TEST_CASE("The dialog of the basics page is arranged with the chosen style", "[demo][basics][theme-switcher]")
+{
+    luil::ui_style larger { luil::default_ui_style() };
+    larger.metrics.controls.control_height = 44.0f;
+    const auto style { std::make_shared<const luil::ui_style>(std::move(larger)) };
+    demo::basics_page page {};
+    deliver(page, demo::dialog_intent { demo::dialog_kind::reset });
+
+    const auto button_height {
+        [&page](const std::shared_ptr<const luil::ui_style>& chosen) {
+            // 셸처럼 뿌리를 먼저 배치하고 덮개가 자기 배치를 한다. 다시 배치하지 않고 tree로 싣는다.
+            auto root { std::make_unique<luil::root_element>() };
+            root->arrange({ .slot = { 0.0f, 0.0f, 900.0f, 700.0f }, .scale = 1.0f, .style = chosen.get() });
+            page.add_overlay(*root, 900.0f, 700.0f, 1.0f, chosen);
+            const luil::ui_tree tree { std::move(root), chosen };
+            const luil::ui_element* const reset { tree.find(luil::message_box_button_id(u8"reset", u8"reset")) };
+            REQUIRE(reset != nullptr);
+            return reset->bounds().height;
+        }
+    };
+    REQUIRE(button_height(style) > button_height({}));
 }

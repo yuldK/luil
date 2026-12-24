@@ -48,7 +48,7 @@ namespace demo {
 
     luil::ui_tree inspector_page::page_tree() const
     {
-        return luil::make_arranged_tree(assemble(), { 0.0f, 0.0f, width_ * scale_, height_ * scale_ }, scale_);
+        return luil::make_arranged_tree(assemble(), { 0.0f, 0.0f, width_ * scale_, height_ * scale_ }, scale_, {}, style_);
     }
 
     std::unique_ptr<luil::ui_element> inspector_page::build(const float width, const float height, const float scale)

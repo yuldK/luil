@@ -323,12 +323,13 @@ namespace demo {
 
         // 열려 있는 도구 창을 frame의 windows 목록으로 만든다.
         // 도구 창은 페이지를 옮겨도 열려 있다 — 독립된 창이라 페이지의 일부가 아니다.
-        [[nodiscard]] std::vector<luil::win32::ui_window> make_windows();
+        //  - `style`은 셸이 주 tree에 실은 스타일이다. 창 tree와 메뉴 popup, 도킹 표면에 싣는다. 비었으면 내장 스타일이다.
+        [[nodiscard]] std::vector<luil::win32::ui_window> make_windows(const std::shared_ptr<const luil::ui_style>& style = {});
 
         // 도구 창 안에 떠 있는 메뉴를 popup으로 만든다.
         // 앵커가 도구 창이라 자리·소유자·배율이 전부 그 창을 따른다.
         // 같은 frame에서 make_windows가 만든 메뉴 버튼의 자리를 쓰므로 그 뒤에 불러야 한다.
-        [[nodiscard]] std::vector<luil::ui_popup> make_popups() const;
+        [[nodiscard]] std::vector<luil::ui_popup> make_popups(const std::shared_ptr<const luil::ui_style>& style = {}) const;
 
         // 주 창 단추에 바라는 진행률과 오버레이, 점프 목록이다. 셸이 매 frame `ui_frame::taskbar`에 그대로 싣는다.
         [[nodiscard]] luil::taskbar_request make_taskbar_request() const;
@@ -348,7 +349,7 @@ namespace demo {
         }
 
         // 도킹 표면이다. 끈 동안은 비어 있다. 셸이 매 frame `ui_frame::docked_surfaces`에 그대로 싣는다.
-        [[nodiscard]] std::vector<luil::ui_docked_surface> make_docked_surfaces();
+        [[nodiscard]] std::vector<luil::ui_docked_surface> make_docked_surfaces(const std::shared_ptr<const luil::ui_style>& style = {});
 
         // 마지막으로 청한 초점 요청이다: 도구 창 메모 칸, 또는 트레이 메뉴의 `창 보이기`가 청한 주 창 활성화다.
         // 한 번도 청하지 않았으면 없다.
@@ -391,8 +392,8 @@ namespace demo {
         [[nodiscard]] std::unique_ptr<luil::stack_element> build_content();
         // 쌓은 본문을 흘리는 영역에 담고 위쪽에 흘림 상태 줄을 붙인다.
         [[nodiscard]] std::unique_ptr<luil::ui_element> make_scroll_page(std::unique_ptr<luil::stack_element> content, float width, float height, float scale);
-        [[nodiscard]] std::shared_ptr<const luil::ui_tree> make_tool_tree();
-        [[nodiscard]] std::shared_ptr<const luil::ui_tree> make_taskbar_window_tree();
+        [[nodiscard]] std::shared_ptr<const luil::ui_tree> make_tool_tree(const std::shared_ptr<const luil::ui_style>& style);
+        [[nodiscard]] std::shared_ptr<const luil::ui_tree> make_taskbar_window_tree(const std::shared_ptr<const luil::ui_style>& style);
         // 독립 창 단추에 바라는 진행률이다. 값은 60%로 고정하고 상태만 돌린다.
         [[nodiscard]] luil::taskbar_request make_taskbar_window_request() const;
         // 작업 표시줄 구역을 `column`에 더한다.
@@ -407,7 +408,7 @@ namespace demo {
         void add_hotkey_section(luil::stack_element& column);
         // 도킹 표면 구역을 `column`에 더한다 (전역 단축키 구역 뒤, 본문 끝).
         void add_docked_section(luil::stack_element& column);
-        [[nodiscard]] std::shared_ptr<const luil::ui_tree> make_docked_tree() const;
+        [[nodiscard]] std::shared_ptr<const luil::ui_tree> make_docked_tree(const std::shared_ptr<const luil::ui_style>& style) const;
         // 메뉴를 닫고 검색 상태도 함께 비운다.
         void close_tool_menu() noexcept;
 

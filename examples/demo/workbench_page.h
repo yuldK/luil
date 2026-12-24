@@ -324,7 +324,7 @@ namespace demo {
 
         bool handle(const luil::app_message& message);
         [[nodiscard]] std::unique_ptr<luil::ui_element> build(float width, float height, float scale);
-        [[nodiscard]] std::vector<luil::ui_popup> make_popups(float scale) const;
+        [[nodiscard]] std::vector<luil::ui_popup> make_popups(float scale, const std::shared_ptr<const luil::ui_style>& style = {}) const;
         void close_popups() noexcept;
 
         // 팔레트와 메뉴에 보일 실행 취소·다시 실행의 글과 켜짐이다. 걸음 이름을 잇는 문장은 앱의 말이다.
