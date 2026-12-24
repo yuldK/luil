@@ -399,12 +399,17 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPWSTR, _In_ int)
     config.class_name = L"Luil.VideoDemo";
     config.caption.title = video_strings::text(strings, video_strings::key::window_title);
     config.renderer = options->renderer;
+    config.smoke_test = options->smoke_test;
     config.accept_file_drop = true;
     config.initial_width = 880;
     config.initial_height = 610;
     luil::win32::window_environment environment {};
-    environment.driver = &driver;
-    environment.delegate = &delegate;
+    // smoke test는 창을 세워 한 frame만 그리고 끝난다. driver를 꽂지 않으므로 영상을 열지 않는다.
+    if (config.smoke_test == false)
+    {
+        environment.driver = &driver;
+        environment.delegate = &delegate;
+    }
     return luil::win32::run_application_window(config, environment);
 }
 #elif defined(__APPLE__)

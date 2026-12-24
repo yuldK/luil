@@ -37,6 +37,8 @@ $player = '.\build\vs2026-examples-release\examples\Release\luil_video.exe'
 - **소리.** 파일을 열기 전에 Windows 내장 리샘플러를 필수 오디오 효과로 연결한다. 이것이 없으면 AC-3 5.1 음성이 재생 중에도 무음으로 나온다. 선택 효과로 연결해도 무음이다.
 - **지원 형식.** 열 수 있는 파일은 Windows에 설치된 디코더가 정한다. MPEG-2 영상 디코더는 선택 구성이고, Windows 11 24H2부터 AC-3는 기본 포함 대상이 아니다. [Windows 코덱·컨테이너 지원표](https://learn.microsoft.com/en-us/windows/apps/develop/media-authoring-processing/supported-codecs)
 
+데모의 `--smoke-test`는 창을 세워 한 frame을 그리고 끝난다. 영상은 열지 않는다. ctest의 `luil_smoke_video`가 이것을 보며, 데모 실행 파일이 Media Foundation DLL을 직접 부르므로 그것이 없는 Windows에서는 시험을 끈다.
+
 ## macOS
 
 같은 공개 헤더(`luil::win32` 이름 공간의 `media_player`·`video_frame_player`)를 macOS에서 AVFoundation으로 세운다. 앱 코드와 예제의 화면·driver는 고치지 않는다. 몸은 [`media_player_macos.mm`](../src/macos/media_player_macos.mm)·[`video_frame_player_macos.mm`](../src/macos/video_frame_player_macos.mm)이고, 상태 짝·시각 변환·장 크기·URL 판별은 AppKit을 모르는 [`media_rules`](../src/macos/media_rules.h)다.
