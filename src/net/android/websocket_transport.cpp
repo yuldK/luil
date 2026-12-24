@@ -107,8 +107,11 @@ namespace luil::net {
                 if (android::jni_failed(*env) || headers == nullptr)
                     return fail(error);
                 const auto selected { static_cast<jstring>(env->CallObjectMethod(object_, open_, url, static_cast<jint>(request.connect_timeout.count()), static_cast<jint>(limit), headers)) };
-                if (android::jni_failed(*env) || selected == nullptr)
+                if (android::jni_failed(*env))
                     return fail(error);
+                // 전송부는 연결 시한을 넘기면 예외 대신 null을 돌려준다.
+                if (selected == nullptr)
+                    return timed_out(u8"The WebSocket connection timed out.", error);
                 return read_subprotocol(*env, selected, error);
             }
 
@@ -228,6 +231,11 @@ namespace luil::net {
                 else
                     env->CallVoidMethod(object_, close_, static_cast<jint>(kind), data);
                 return android::jni_failed(*env) == false || fail(error);
+            }
+            static bool timed_out(const std::u8string_view message, http_error& error)
+            {
+                error = { .kind = http_error_kind::timed_out, .message = std::u8string { message } };
+                return false;
             }
             static bool fail(http_error& error)
             {
