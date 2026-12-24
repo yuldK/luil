@@ -96,4 +96,22 @@ namespace luil {
         }
         return pieces;
     }
+
+    // 화면 줄의 구간 [from, to)이 닿는 왼쪽 끝과 오른쪽 끝이다. IME 후보 창과 보조 기술에 구간의 자리를 답할 때 쓴다.
+    //  - 사각형 하나로 답해야 하는 자리라, 여러 조각으로 갈라진 구간은 조각을 모두 품는다. 그 사이의 남의 글자도 든다.
+    //  - 빈 구간은 caret 자리다.
+    template<typename position_function>
+    [[nodiscard]] text_row_piece text_row_extent(const text_layout& layout, const std::size_t from, const std::size_t to, const position_function& position)
+    {
+        const auto pieces { text_row_pieces(layout, from, to, position) };
+        if (pieces.empty())
+            return { position(from), position(to) };
+        text_row_piece extent { pieces.front() };
+        for (const auto& piece : pieces)
+        {
+            extent.left = std::min(extent.left, piece.left);
+            extent.right = std::max(extent.right, piece.right);
+        }
+        return extent;
+    }
 }

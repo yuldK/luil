@@ -816,8 +816,9 @@ namespace luil {
         if (const auto layout { layout_for(text) }; layout.valid())
         {
             const float left { text_left() - scroll_for(layout, shown_offset(query.text, query.caret)) };
-            const float from { left + layout.caret_rect(begin).x };
-            const float to { left + layout.caret_rect(end).x };
+            const auto extent { text_row_extent(layout, begin, end, [&layout](const std::size_t at) { return layout.caret_rect(at).x; }) };
+            const float from { left + extent.left };
+            const float to { left + extent.right };
             return rect_f { std::min(from, to), box().y, std::abs(to - from), box().height };
         }
         const float left { text_left() - scroll_for(measure, text, shown_offset(query.text, query.caret)) };

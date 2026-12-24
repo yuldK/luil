@@ -1677,6 +1677,7 @@ namespace luil {
         // 질의한 문서의 byte 구간이 창 좌표에서 차지하는 자리다.
         // IME 후보 창을 조합 글자 밑에 앉히는 근거라, 글꼴 크기·안쪽 여백·
         // 가로 스크롤을 그리기와 같은 값으로 element가 직접 계산한다.
+        //  - 빈 구간은 caret 자리다. 두 방향이 섞인 글에서 구간이 화면의 여러 조각으로 갈라지면 모두 품는 사각형이다.
         [[nodiscard]] virtual std::optional<rect_f> text_span_bounds(const text_span_query& query, const text_measurer& measurer) const;
         // 키보드 초점 테를 두를 사각형이다. 없으면(기본) element 전체다.
         //  - 칸 아래 오류 줄처럼 몸이 아닌 자리를 품은 element가 몸만 답한다 (number-input-design.md).

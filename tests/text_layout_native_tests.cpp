@@ -812,6 +812,54 @@ TEST_CASE("Text input links and composition underlines follow their glyphs in a 
         });
 }
 
+TEST_CASE("Text span bounds hold every glyph of the range in a bidirectional row", "[ui][text-layout][native][bidi][text-area][text-field]")
+{
+    if (luil::ui_text_shaping_enabled() == false)
+        SKIP("Text shaping is disabled");
+
+    const auto palette { range_palette() };
+    for (const auto& text : direction_rows)
+    {
+        const drawn_text_area area { { .text = text + u8"\ncd" }, {}, palette };
+        const drawn_text_input input { { .text = text }, {}, palette };
+        const auto check = [&](const drawn_row& drawn, const std::u8string& document, const std::size_t begin, const std::size_t end) {
+            float left { std::numeric_limits<float>::max() };
+            float right { std::numeric_limits<float>::lowest() };
+            for (const auto& cluster : drawn.layout.clusters())
+                if (cluster.begin >= begin && cluster.begin < end)
+                {
+                    left = std::min(left, cluster.left);
+                    right = std::max(right, cluster.right);
+                }
+            const auto bounds { drawn.tree->root()->text_span_bounds({ document, 0, begin, end }, luil::default_text_measurer()) };
+            CAPTURE(begin, end);
+            REQUIRE(bounds.has_value());
+            CHECK(bounds->x == Catch::Approx(drawn.row.x + left));
+            CHECK(bounds->x + bounds->width == Catch::Approx(drawn.row.x + right));
+            CHECK(bounds->y == drawn.row.y);
+            CHECK(bounds->height == drawn.row.height);
+        };
+        for_each_range(text, [&](const std::size_t begin, const std::size_t end) {
+            check(area, text + u8"\ncd", begin, end);
+            check(input, text, begin, end);
+        });
+        // 다음 줄로 넘어가는 구간은 시작한 줄의 끝까지다.
+        check(area, text + u8"\ncd", 0, text.size() + 2);
+
+        // 빈 구간은 caret 자리다.
+        for (const auto at : luil::text::grapheme_boundaries(text))
+        {
+            const auto in_area { area.tree->root()->text_span_bounds({ text + u8"\ncd", 0, at, at }, luil::default_text_measurer()) };
+            const auto in_input { input.tree->root()->text_span_bounds({ text, 0, at, at }, luil::default_text_measurer()) };
+            CAPTURE(at);
+            CHECK(in_area->x == Catch::Approx(area.row.x + area.layout.caret_rect(at).x));
+            CHECK(in_area->width == 0.0f);
+            CHECK(in_input->x == Catch::Approx(input.row.x + input.layout.caret_rect(at).x));
+            CHECK(in_input->width == 0.0f);
+        }
+    }
+}
+
 TEST_CASE("A text area range over a line break marks the break at the right edge of a bidirectional row", "[ui][text-layout][native][bidi][text-area][raster]")
 {
     if (luil::ui_text_shaping_enabled() == false)
