@@ -48,8 +48,9 @@ namespace luil {
         // `capture_failed`면 요청한 파일 경로다. 어느 요청의 실패인지 이것으로 짝짓는다.
         //  - 녹화를 멈추다 난 실패에는 시작할 때의 경로가 실린다. 시작한 적 없는 녹화를 멈췄으면 빈 글이다.
         std::u8string path {};
-        // 앱을 계속 돌릴 수 없다. 훅이 돌아오면 라이브러리가 창을 닫는다.
+        // 앱을 계속 돌릴 수 없다. 훅이 돌아오면 라이브러리가 창(Android는 Activity)을 닫는다.
         //  - `worker_stopped`와 주 창의 `render_failed`가 그렇다.
+        //  - iOS 앱은 스스로 끝나지 않는다. 창을 닫지 않고 마지막 화면을 남긴 채 더 그리지 않는다.
         bool fatal { false };
 
         [[nodiscard]] bool operator==(const runtime_failure&) const noexcept = default;
@@ -105,16 +106,17 @@ namespace luil {
             static_cast<void>(host);
         }
 
-        // 실행 중에 실패가 났다. **UI thread에서, 창의 메시지를 처리하는 차례에** 실패 하나마다 한 번 부른다. 그리기나 입력
+        // 실행 중에 실패가 났다. **UI thread에서, 이벤트 하나를 처리하는 차례에** 실패 하나마다 한 번 부른다. 그리기나 입력
         // 처리 도중에는 부르지 않으므로 여기서 대화상자를 띄워도 된다.
-        //  - 참이면 앱이 받았다는 뜻이고 라이브러리는 사용자에게 아무것도 보이지 않는다. 거짓(기본)이면 라이브러리가 진단을
-        //    남기고, `failure.fatal`이면 메시지 상자로 알린다.
-        //  - `failure.fatal`이면 답과 관계없이 훅이 돌아온 뒤 창을 닫는다. 저장하지 않은 일을 지킬 마지막 자리다.
+        //  - 참이면 앱이 받았다는 뜻이고 라이브러리는 사용자에게 아무것도 보이지 않는다. 거짓(기본)이면 `failure.fatal`인
+        //    실패를 라이브러리가 사용자에게 알린다. Windows는 메시지 상자, macOS는 NSAlert, iOS는 UIAlertController,
+        //    Android는 시스템 Toast다. 진단은 답과 관계없이 남긴다.
+        //  - `failure.fatal`이면 답과 관계없이 훅이 돌아온 뒤 끝낸다 (iOS는 `runtime_failure::fatal`의 설명). 저장하지 않은
+        //    일을 지킬 마지막 자리다. 그 뒤에 난 실패는 앱에 알리지 않고 진단만 남긴다.
         //  - `worker_stopped`면 logic이나 input thread가 이미 멈췄다. logic이 멈췄으면 `host`에 게시한 메시지는 처리되지
         //    않으므로 저장은 여기서 직접 한다. 멈춘 thread가 던지기 전까지 만지던 상태는 반쯤 바뀌었을 수 있다.
         //  - 이 훅이 돌아올 때까지 다른 실패는 기다리고 사용자의 닫기도 미뤄진다. 훅이 던지면 받지 않은 것으로 본다.
         //  - 종료 중에(`logic_driver::make_close_message`를 처리하다) 난 예외는 알리지 않고 진단만 남긴다.
-        //  - Win32 host가 부른다. macOS, iOS, Android host는 아직 부르지 않는다.
         [[nodiscard]] virtual bool on_runtime_failure(app_host& host, const runtime_failure& failure)
         {
             static_cast<void>(host);
