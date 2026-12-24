@@ -14,7 +14,6 @@
 #include <array>
 #include <atomic>
 #include <cassert>
-#include <charconv>
 #include <chrono>
 #include <condition_variable>
 #include <cstddef>
@@ -387,14 +386,6 @@ namespace luil::net {
             return static_cast<jint>(limit.count());
         }
 
-        [[nodiscard]] std::size_t parse_content_length(const std::u8string_view text) noexcept
-        {
-            std::size_t value { 0 };
-            const auto* const first { reinterpret_cast<const char*>(text.data()) };
-            const auto [end, error] { std::from_chars(first, first + text.size(), value) };
-            return error == std::errc {} && end == first + text.size() ? value : 0u;
-        }
-
         // 요청 하나의 상태다. 소유자는 engine의 지도와 그 요청의 worker다.
         struct request_state
         {
@@ -588,9 +579,8 @@ namespace luil::net {
 
                     // 재지정을 따라갈지 본다. 따라가지 않으면 이 답이 곧 답이다.
                     const int status { result_.status_code };
-                    const bool redirect_status { status == 301 || status == 302 || status == 303 || status == 307 || status == 308 };
                     const std::u8string_view location { find_header(result_.headers, u8"location") };
-                    if (redirect_status == false || location.empty() || state_.request.redirects != http_redirect_policy::follow || state_.request.body.empty() == false)
+                    if (is_redirect_status(status) == false || location.empty() || state_.request.redirects != http_redirect_policy::follow || state_.request.body.empty() == false)
                         break;
 
                     const jstring location_text { to_java(env_, location) };
@@ -918,16 +908,14 @@ namespace luil::net {
 
             [[nodiscard]] bool read_body(http_error& failure)
             {
-                // 몸이 오지 않는 답이다. HEAD와 1xx·204·304의 `Content-Length`는 오지 않을 몸의 크기다.
                 const int status { result_.status_code };
-                const bool informational { status >= 100 && status < 200 };
-                if (state_.request.method == http_method::head || status == 204 || status == 304 || informational)
+                if (response_has_body(state_.request.method, status) == false)
                     return true;
 
                 // 압축되지 않은 답의 길이가 상한을 넘으면 한 바이트도 읽지 않는다. 압축된 답의 길이는
                 // 푼 크기가 아니라 여기서 견주지 않고, 읽는 동안 푼 바이트로 잰다.
                 const bool content_encoded { state_.request.decompress && find_header(result_.headers, u8"content-encoding").empty() == false };
-                const std::size_t content_length { parse_content_length(find_header(result_.headers, u8"content-length")) };
+                const std::size_t content_length { content_length_or_zero(find_header(result_.headers, u8"content-length")) };
                 if (content_encoded == false && content_length > state_.request.max_body_bytes)
                 {
                     failure = make_http_error(http_error_kind::body_too_large, u8"The response Content-Length exceeds max_body_bytes.");
@@ -1613,8 +1601,7 @@ namespace luil::net {
                 {
                     schedule_record& record { entry->second };
                     record.in_flight_id = 0;
-                    const bool exhausted { record.schedule.max_rounds != 0 && record.rounds >= record.schedule.max_rounds };
-                    last = exhausted || failure_is_permanent(finished.error.kind);
+                    last = heartbeat_round_is_last(record.schedule, record.rounds, finished.error.kind);
                     if (last)
                         schedules_.erase(entry);
                 }
