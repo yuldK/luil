@@ -251,6 +251,7 @@ macOS host는 같은 공개 계약(`ui_webview`, `webview_element`, `webview_pol
 | 정책 | macOS |
 | --- | --- |
 | 스킴·`javascript:` | 주 문서 항해를 `decidePolicyForNavigationAction`에서 Windows와 같은 규칙으로 거른다. 앱이 여는 주소도 같다 |
+| 로컬 파일 | `allowed_schemes`에 `file`이 있으면 `file:` 주소도 `loadRequest:`로 연다. 페이지가 함께 읽을 수 있는 다른 파일의 범위는 host가 정하지 않고 WebKit에 맡긴다. `loadFileURL:allowingReadAccessToURL:`에 줄 범위를 application이 적는 칸이 공개 계약에 없기 때문이다. 그 범위는 플랫폼마다 달라 파일이 든 폴더까지만일 수 있으므로, 로컬 페이지의 자원은 그 폴더 안에 둔다. iOS도 같다 |
 | 새 창 | `targetFrame`이 없는 항해다. 두 번째 창은 만들지 않는다. 정책이 열면 주 문서가 사용자 손짓으로 낸 요청만 이 웹뷰에서 연다. 손짓은 링크 누름(`WKNavigationTypeLinkActivated`)으로 읽는다. 판정과 막은 까닭의 글은 Windows와 같다 |
 | 내려받기 | `shouldPerformDownload`(11.3), `Content-Disposition: attachment`, 보일 수 없는 MIME을 취소하고 알린다 |
 | 권한 | 카메라·마이크(`requestMediaCapturePermission`, 12.0)는 거절하고 알린다. 위치는 macOS 27부터 delegate(`requestGeolocationPermission`)가 와서 거절하고 알린다. 그 아래에서는 공개 API가 없어 WebKit이 스스로 거절하며(페이지는 거부를 받는다) `permission_denied`로 알리지 못한다 |
