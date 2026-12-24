@@ -1138,7 +1138,7 @@ add_executable(luil_tests
 # 데스크톱 데모의 네트워크 페이지 원본을 이 test 실행 파일에서도 컴파일한다.
 target_sources(luil_tests PRIVATE
     "${PROJECT_SOURCE_DIR}/examples/demo/network_page.cpp"
-    )
+    demo_network_page_tests.cpp)
 # widgets 예제의 화면 원본이다. 진입점(main.cpp)은 뺀다.
 target_sources(luil_tests PRIVATE
     "${PROJECT_SOURCE_DIR}/examples/widgets/app.cpp"
