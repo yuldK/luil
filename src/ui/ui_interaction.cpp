@@ -1256,6 +1256,18 @@ namespace luil {
         return actions;
     }
 
+    namespace {
+        // 전체 교체가 바탕으로 삼은 글이 아직 초안의 글인가다.
+        //  - 앞 편집을 필터가 다듬었으면 초안은 다듬은 글이고, 답을 받기 전의 IME는 다듬기 전의 글을 바탕으로 안다.
+        //    바탕도 같은 필터로 다듬어 견준다.
+        [[nodiscard]] bool stands_on_base(const text::text_edit_state& state, const text_edit_request& request, const text_insert_filter& filter)
+        {
+            if (request.command != text::text_edit_command::replace_all || request.base == nullptr || state.text == *request.base)
+                return true;
+            return filter != nullptr && state.text == filter(*request.base);
+        }
+    }
+
     void apply_text_edit(text::text_edit_state& state, const text_edit_request& request, const text_insert_filter& filter)
     {
         if (const auto& cut { request.cut }; cut != nullptr)
@@ -1270,6 +1282,9 @@ namespace luil {
         }
         if (request.sequence != 0)
             state.applied_sequence = request.sequence;
+        // 낡은 바탕의 전체 교체다. 번호는 위에서 옮겼으므로 IME는 거절된 것도 처리된 것으로 보고 앱의 글을 싣는다.
+        if (stands_on_base(state, request, filter) == false)
+            return;
         // affinity는 caret 놓기만 세운다. 글을 바꾸거나 caret을 글자·낱말로 옮기면 그 자리는 윗줄 끝이 아니다.
         state.caret_upstream = false;
         const auto filtered { [&filter](const std::u8string& value) { return filter != nullptr ? filter(value) : value; } };

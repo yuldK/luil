@@ -37,6 +37,11 @@ namespace luil {
         // IME가 발번한다. apply_text_edit와 make_text_input_view가 처리 완료 번호를 되돌린다.
         std::uint64_t sequence { 0 };
         std::shared_ptr<const text_cut_snapshot> cut {};
+        // replace_all이 바탕으로 삼은 글이다 (IME가 싣는다). 있으면 `apply_text_edit`이 초안의 글이 아직 그 바탕일 때만
+        // 바꾼다. 글 전체를 바꾸는 편집이라, 그 사이 앱이 바꾼 글을 모른 채 적용하면 앱의 변경이 조용히 사라진다.
+        //  - 판본 번호가 아니라 글로 견준다. 번호는 IME가 앞서 보낸 편집과 caret 이동에도 올라 이어 친 글이 거절된다.
+        //  - 비어 있으면 견주지 않는다. 앱이나 보조 기술이 지은 전체 교체는 글이 무엇이었든 바꾸려는 것이다.
+        std::shared_ptr<const std::u8string> base {};
     };
 
     [[nodiscard]] clipboard_copy_request copy_text_selection(text_input_target target, const text_input_snapshot& value, bool erase);
@@ -86,6 +91,8 @@ namespace luil {
     // 명령 enum(text_edit_command)과 상태 기계 함수(text_edit_*)가 둘 다
     // 라이브러리의 것이라 이 다리도 라이브러리가 놓는다 — 앱 logic은
     // policy가 만든 요청을 자기 초안에 이 함수로 적용하기만 하면 된다.
+    //  - 바탕(`text_edit_request::base`)이 초안과 어긋난 전체 교체는 글을 두고 처리 번호만 옮긴다. 그 번호로 IME가
+    //    처리가 끝난 것을 알고 앱의 글을 다시 싣는다.
     void apply_text_edit(text::text_edit_state& state, const text_edit_request& request, const text_insert_filter& filter = {});
     // 선택 끝점을 함께 옮기는 필터로 적용한다. 앱이 합쳐 만든 필터도 타입으로 받으므로 끝점 사상이 빠지지 않는다.
     //  - template으로 둔다. 셋째 인자를 `{}`로 적은 기존 호출이 위의 꼴 하나로만 풀려야 한다.

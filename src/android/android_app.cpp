@@ -797,6 +797,7 @@ namespace luil::android {
                         .submit = [this] { submit_text(); },
                         .configure = [this](const text_input_options&) { configure_keyboard(committed_document().secret); },
                         .over_limit = [this](const text_input_target target) { report_text_input_limit(target); },
+                        .restart = [this] { GameActivity_restartInput(app_->activity); },
                     });
                 glue_text_input_ = app_->activity->callbacks->onTextInputEvent;
                 glue_text_input_handler.store(glue_text_input_);

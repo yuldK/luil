@@ -59,7 +59,7 @@ namespace luil::android {
     // TSF의 그림자 문서와 같은 원리다. 초점을 가진 칸의 확정 글을 IME에 넘기고, IME가 고친
     // 상태가 오면 조합 중이면 `post_composition`(화면에만), 조합이 없으면 `post_edit`의
     // `replace_all` 하나로 확정한다. 앱이 글을 바꾸면(하드웨어 키, 붙여넣기) 다음
-    // `synchronize`가 IME에 다시 넘긴다.
+    // `synchronize`가 IME에 다시 넘긴다. 조합 중에 앱이 글을 바꾸면 조합 글을 버리고 앱의 글을 넘긴다.
     //  - 글이 platform의 상한(`platform::text_limit`)을 넘는 칸은 IME에 넘기지 않고 그 칸의 IME 편집을 받지 않는다.
     //    키보드를 내리고 IME의 상태를 비운다. 글이 상한 안으로 돌아오면 다시 넘긴다.
     //  - GameActivity를 모른다. 상태를 넘기고 키보드를 띄우는 일은 `platform`이 한다.
@@ -81,6 +81,9 @@ namespace luil::android {
             // 이 칸은 상한(`text_limit`) 때문에 IME 입력을 받지 못한다. 상한을 넘는 칸에 초점이 섰거나 칸의 글이
             // 상한을 넘게 됐을 때, 그리고 상한을 넘기는 IME 입력을 버렸을 때 부른다. 읽기 전용 칸은 알리지 않는다.
             std::function<void(text_input_target)> over_limit {};
+            // 앱이 글을 바꿔 조합을 버렸다. `set_state`로 앱의 글을 넘긴 뒤에 부른다. 상태만 바꾸면 자기 조합 버퍼를
+            // 이어 가는 IME가 있어, 연결을 다시 시작해 버퍼까지 비우게 한다. 비어 있으면 상태만 넘긴다.
+            std::function<void()> restart {};
             // 이 platform이 주고받을 수 있는 글의 상한이다 (modified UTF-8 byte). 기본값은 GameTextInput의 버퍼에서 온다.
             // 글을 버퍼에 담지 않는 platform(iOS)은 막지 않는 값을 준다.
             std::size_t text_limit { ime_text_limit };
@@ -93,7 +96,8 @@ namespace luil::android {
         ime_session(text_input_host& host, platform platform);
 
         // 초점과 확정 글이 바뀌었을 수 있다. 바뀌었으면 IME에 넘긴다.
-        //  - 조합 중이면 글을 넘기지 않는다. 조합 도중 글이 밑에서 바뀌면 IME가 혼란에 빠진다.
+        //  - 조합 중에 앱의 글이 조합의 바탕과 달라졌으면 조합 글을 확정하지 않고 버린 뒤 앱의 글을 넘긴다. IME가 앞서
+        //    보낸 편집을 앱이 아직 처리하지 않았으면 기다린다. 그 중간의 글은 앱이 바꾼 것이 아니다.
         //  - 초점이 텍스트 칸에 서면 키보드를 띄우고, 떠나면 내린다.
         void synchronize(std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now());
         // 앱이 지정한 다음 칸에 실제로 초점을 보내기 직전에 묻는다.
@@ -135,12 +139,13 @@ namespace luil::android {
         void finish_composition();
         void send(const text_input_document& document);
         void report_over_limit();
+        // 확정 글을 보내고 IME가 가진 글(`document_`)로 삼는다. 바탕은 그 전의 `document_`다.
         void post_document(const text_input_document& document);
 
         text_input_host* host_;
         platform platform_ {};
         std::optional<text_input_target> target_ {};
-        // IME가 지금 가진 확정 글이다 (마지막으로 넘겼거나 IME에서 받은 것).
+        // IME가 지금 가진 확정 글이다 (마지막으로 넘겼거나 IME에서 받은 것). 조합 중에는 그 조합의 바탕이다.
         text_input_document document_ {};
         // 앱에서 마지막으로 본 확정 글이다. 이것이 바뀌어야 IME에 넘긴다.
         text_input_document observed_ {};

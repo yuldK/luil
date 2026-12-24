@@ -92,8 +92,12 @@ namespace {
                     },
                 .configure = [this](const luil::text_input_options& options) { configured.push_back(options); },
                 .over_limit = [this](const luil::text_input_target target) { over_limit.push_back(target); },
+                .restart = [this] { restarted_after.push_back(sent.size()); },
             };
         }
+
+        // 연결을 다시 시작할 때마다 그때까지 넘긴 상태의 수다. 앱의 글을 넘긴 뒤에 불렸는지 본다.
+        std::vector<std::size_t> restarted_after {};
 
         std::vector<luil::text_input_target> over_limit {};
 
@@ -211,9 +215,9 @@ TEST_CASE("Composition shows on screen and commits as one replacement", "[androi
     REQUIRE(host.compositions[1].caret == 3u);
     REQUIRE(host.compositions[1].composing_end == 3u);
 
-    // 조합 중에 앱 글이 바뀌어도 IME에 넘기지 않는다.
-    host.committed = { u8"x", 1, 1 };
+    // 앱의 글이 그대로인 동안에는 조합을 건드리지 않는다.
     session.synchronize();
+    REQUIRE(session.composing());
     REQUIRE(platform.sent.size() == 1u);
 
     // 조합이 끝나면 replace_all 하나로 확정하고 조합 표시를 거둔다.
@@ -224,6 +228,91 @@ TEST_CASE("Composition shows on screen and commits as one replacement", "[androi
     REQUIRE(host.edits[0].text == u8"한");
     REQUIRE(host.edits[0].offset == 3u);
     REQUIRE(host.compositions.back().composing == false);
+}
+
+TEST_CASE("App text that changes mid composition wins and restarts the IME", "[android][ime]")
+{
+    fake_host host {};
+    fake_platform platform {};
+    luil::android::ime_session session { host, platform.hooks() };
+    host.target = note;
+    host.committed = { u8"ab", 2, 2 };
+    session.synchronize();
+    session.accept({ u8"ab하", { 3, 3 }, { 2, 3 } });
+    REQUIRE(session.composing());
+
+    // caret만 움직인 것은 글을 바꾼 것이 아니다.
+    host.committed = { u8"ab", 0, 0 };
+    session.synchronize();
+    REQUIRE(session.composing());
+    REQUIRE(platform.sent.size() == 1u);
+
+    // 앱이 글을 바꿨다. 조합 글은 확정하지 않고 버리고 앱의 글을 넘긴 뒤 연결을 다시 시작한다.
+    host.committed = { u8"앱", 3, 3 };
+    session.synchronize();
+    REQUIRE(session.composing() == false);
+    REQUIRE(host.edits.empty());
+    REQUIRE(host.compositions.back().target == note);
+    REQUIRE(host.compositions.back().composing == false);
+    REQUIRE(platform.sent.size() == 2u);
+    REQUIRE(platform.sent.back() == luil::android::ime_state { u8"앱", { 1, 1 }, {} });
+    REQUIRE(platform.restarted_after == std::vector<std::size_t> { 2u });
+
+    // 버린 조합을 뒤늦게 확정하지 않고, 같은 글을 다시 넘기지도 않는다.
+    session.commit_composition();
+    session.synchronize();
+    REQUIRE(host.edits.empty());
+    REQUIRE(platform.sent.size() == 2u);
+
+    // 이어서 친 글은 앱의 글 위에 선다.
+    session.accept({ u8"앱글", { 2, 2 }, {} });
+    REQUIRE(host.edits.size() == 1u);
+    REQUIRE(host.edits.back().base != nullptr);
+    REQUIRE(*host.edits.back().base == u8"앱");
+}
+
+TEST_CASE("The echo of the last syllable does not discard the next composition", "[android][ime]")
+{
+    fake_host host {};
+    fake_platform platform {};
+    luil::android::ime_session session { host, platform.hooks() };
+    host.target = note;
+    session.synchronize();
+    luil::text::text_edit_state draft {};
+    const auto publish = [&] {
+        const auto view { luil::make_text_input_view(draft, std::nullopt, note) };
+        host.committed = { view.text, view.caret, view.anchor, view.applied_sequence };
+        session.synchronize();
+    };
+
+    // 앞 음절을 확정하고 다음 음절을 조합한다. 앱은 아직 옛 글이다.
+    session.accept({ u8"가", { 1, 1 }, {} });
+    session.accept({ u8"가나", { 2, 2 }, { 1, 2 } });
+    publish();
+    REQUIRE(session.composing());
+    luil::apply_text_edit(draft, host.edits[0]);
+    publish();
+    REQUIRE(session.composing());
+
+    SECTION("The next commit stands on the last one")
+    {
+        session.accept({ u8"가나", { 2, 2 }, {} });
+        REQUIRE(*host.edits[1].base == u8"가");
+        luil::apply_text_edit(draft, host.edits[1]);
+        REQUIRE(draft.text == u8"가나");
+    }
+
+    SECTION("A change the IME has not seen yet survives the commit")
+    {
+        luil::text::text_edit_set_text(draft, u8"", true);
+        session.accept({ u8"가나", { 2, 2 }, {} });
+        luil::apply_text_edit(draft, host.edits[1]);
+        REQUIRE(draft.text.empty());
+        // 거절된 편집의 번호도 돌아오므로 IME가 앱의 글을 다시 받는다.
+        publish();
+        REQUIRE(platform.sent.back().text.empty());
+    }
+    REQUIRE(platform.restarted_after.empty());
 }
 
 TEST_CASE("A press mid composition commits it and the tapped caret reaches the IME", "[android][ime]")
@@ -331,7 +420,8 @@ TEST_CASE("IME selections preserve their anchor across logic and snapshots", "[a
     REQUIRE(host.edits.back().anchor == 4u);
     REQUIRE(host.edits.back().offset == 1u);
 
-    luil::text::text_edit_state state {};
+    // 앱의 초안은 IME가 받은 그 글이다.
+    luil::text::text_edit_state state { u8"a한b", 5u, 5u };
     luil::apply_text_edit(state, host.edits.back());
     const auto view { luil::make_text_input_view(state, std::nullopt, note) };
     REQUIRE(view.anchor == 4u);

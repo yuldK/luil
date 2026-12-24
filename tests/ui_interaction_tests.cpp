@@ -487,6 +487,76 @@ TEST_CASE("A focused text input consumes characters and editing keys through the
     REQUIRE(std::get<luil::clipboard_paste_request>(actions[0]) == luil::clipboard_paste_request { query_target });
 }
 
+TEST_CASE("A whole replacement lands only on the text it was based on", "[ui][interaction][text]")
+{
+    const auto replace = [](const std::u8string_view base, const std::u8string_view text, const std::uint64_t sequence) {
+        luil::text_edit_request edit {};
+        edit.target = query_target;
+        edit.command = luil::text::text_edit_command::replace_all;
+        edit.text = text;
+        edit.offset = text.size();
+        edit.sequence = sequence;
+        edit.base = std::make_shared<const std::u8string>(base);
+        return edit;
+    };
+    luil::text::text_edit_state draft { u8"ab", 2u, 2u };
+
+    SECTION("A changed draft keeps its text and still acknowledges the edit")
+    {
+        luil::text::text_edit_set_text(draft, u8"app", true);
+        const auto revision { draft.edit_revision };
+        luil::apply_text_edit(draft, replace(u8"ab", u8"abc", 5));
+        REQUIRE(draft.text == u8"app");
+        REQUIRE(draft.caret == 3u);
+        REQUIRE(draft.edit_revision == revision);
+        REQUIRE(draft.applied_sequence == 5u);
+    }
+
+    SECTION("A moved caret is not a changed text")
+    {
+        luil::text::text_edit_place_caret(draft, 0, false);
+        luil::apply_text_edit(draft, replace(u8"ab", u8"abc", 5));
+        REQUIRE(draft.text == u8"abc");
+    }
+
+    SECTION("Edits sent back to back stand on each other")
+    {
+        luil::apply_text_edit(draft, replace(u8"ab", u8"abc", 5));
+        luil::apply_text_edit(draft, replace(u8"abc", u8"abcd", 6));
+        REQUIRE(draft.text == u8"abcd");
+    }
+
+    SECTION("An edit that followed a rejected one is rejected too")
+    {
+        luil::text::text_edit_set_text(draft, u8"app", true);
+        luil::apply_text_edit(draft, replace(u8"ab", u8"abc", 5));
+        luil::apply_text_edit(draft, replace(u8"abc", u8"abcd", 6));
+        REQUIRE(draft.text == u8"app");
+        REQUIRE(draft.applied_sequence == 6u);
+    }
+
+    SECTION("A base the filter trimmed still matches the draft")
+    {
+        const auto digits = [](const std::u8string_view text) {
+            std::u8string kept { text };
+            std::erase_if(kept, [](const char8_t value) { return value < u8'0' || value > u8'9'; });
+            return kept;
+        };
+        draft = { u8"", 0u, 0u };
+        luil::apply_text_edit(draft, replace(u8"", u8"1a", 5), digits);
+        luil::apply_text_edit(draft, replace(u8"1a", u8"1a2", 6), digits);
+        REQUIRE(draft.text == u8"12");
+    }
+
+    SECTION("A replacement without a base always lands")
+    {
+        auto edit { replace(u8"", u8"new", 0) };
+        edit.base.reset();
+        luil::apply_text_edit(draft, edit);
+        REQUIRE(draft.text == u8"new");
+    }
+}
+
 TEST_CASE("Multiline caret placement uses both pointer coordinates", "[ui][interaction][text][multiline]")
 {
     recording_policy policy {};

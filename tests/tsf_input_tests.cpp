@@ -1,12 +1,15 @@
 #include "win32/win32_tsf_input.h"
 
 #include <imm.h>
+#include <msctf.h>
 #include <objbase.h>
 #include <olectl.h>
 #include <textstor.h>
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <chrono>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -267,6 +270,183 @@ namespace {
         }
     };
     using store_pointer = std::unique_ptr<ITextStoreACP2, store_release>;
+
+    struct com_release
+    {
+        void operator()(IUnknown* const object) const noexcept
+        {
+            if (object != nullptr)
+                object->Release();
+        }
+    };
+    template<typename interface_type>
+    using com_pointer = std::unique_ptr<interface_type, com_release>;
+
+    template<typename interface_type>
+    [[nodiscard]] com_pointer<interface_type> query(IUnknown& object, const IID& id)
+    {
+        void* found { nullptr };
+        return SUCCEEDED(object.QueryInterface(id, &found)) ? com_pointer<interface_type> { static_cast<interface_type*>(found) } : nullptr;
+    }
+
+    // 입력기 노릇을 한다. session의 문맥에 실제 TSF 조합을 세우므로, 조합을 끝내는 일도 TSF manager를 거친다.
+    // test scope 밖으로 참조가 남지 않으므로 스스로 지우지 않는다.
+    class fake_tip final
+        : public ITfEditSession
+        , public ITfCompositionSink
+    {
+    public:
+        fake_tip()
+        {
+            void* found { nullptr };
+            if (FAILED(CoCreateInstance(CLSID_TF_ThreadMgr, nullptr, CLSCTX_INPROC_SERVER, IID_ITfThreadMgr, &found)))
+                return;
+            manager_.reset(static_cast<ITfThreadMgr*>(found));
+            active_ = SUCCEEDED(manager_->Activate(&client_));
+        }
+
+        fake_tip(const fake_tip&) = delete;
+        fake_tip(fake_tip&&) = delete;
+        fake_tip& operator=(const fake_tip&) = delete;
+        fake_tip& operator=(fake_tip&&) = delete;
+
+        ~fake_tip()
+        {
+            composition_.reset();
+            if (active_)
+                static_cast<void>(manager_->Deactivate());
+        }
+
+        // 조합 글을 바꾼다. 조합이 없으면 선택 자리에서 시작한다.
+        [[nodiscard]] bool compose(const std::wstring_view text)
+        {
+            return edit([this, text](ITfContext& context, const TfEditCookie cookie) {
+                if (composition_ == nullptr && start(context, cookie) == false)
+                    return false;
+                return write(context, cookie, text);
+            });
+        }
+
+        // 앞 조합을 확정하고 다음 조합을 한 편집 session에 잇는다. 한글 입력기가 음절을 넘길 때의 차례다.
+        [[nodiscard]] bool commit_then_compose(const std::wstring_view text)
+        {
+            return edit([this, text](ITfContext& context, const TfEditCookie cookie) {
+                if (composition_ == nullptr || FAILED(composition_->EndComposition(cookie)))
+                    return false;
+                composition_.reset();
+                return start(context, cookie) && write(context, cookie, text);
+            });
+        }
+
+        [[nodiscard]] bool commit()
+        {
+            return edit([this](ITfContext&, const TfEditCookie cookie) {
+                const bool ended { composition_ != nullptr && SUCCEEDED(composition_->EndComposition(cookie)) };
+                composition_.reset();
+                return ended;
+            });
+        }
+
+        HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override
+        {
+            if (ppv == nullptr)
+                return E_INVALIDARG;
+            *ppv = nullptr;
+            if (IsEqualIID(riid, IID_IUnknown) || IsEqualIID(riid, IID_ITfEditSession))
+                *ppv = static_cast<ITfEditSession*>(this);
+            else if (IsEqualIID(riid, IID_ITfCompositionSink))
+                *ppv = static_cast<ITfCompositionSink*>(this);
+            else
+                return E_NOINTERFACE;
+            AddRef();
+            return S_OK;
+        }
+
+        ULONG STDMETHODCALLTYPE AddRef() override
+        {
+            return ++references_;
+        }
+
+        ULONG STDMETHODCALLTYPE Release() override
+        {
+            return --references_;
+        }
+
+        HRESULT STDMETHODCALLTYPE DoEditSession(const TfEditCookie cookie) override
+        {
+            return work_ && context_ != nullptr && work_(*context_, cookie) ? S_OK : E_FAIL;
+        }
+
+        // 앱 쪽이 조합을 끝냈다.
+        HRESULT STDMETHODCALLTYPE OnCompositionTerminated(TfEditCookie, ITfComposition*) override
+        {
+            ++terminated;
+            composition_.reset();
+            return S_OK;
+        }
+
+        int terminated { 0 };
+
+    private:
+        [[nodiscard]] bool edit(std::function<bool(ITfContext&, TfEditCookie)> work)
+        {
+            if (active_ == false)
+                return false;
+            ITfDocumentMgr* document { nullptr };
+            if (FAILED(manager_->GetFocus(&document)) || document == nullptr)
+                return false;
+            const com_pointer<ITfDocumentMgr> focused { document };
+            ITfContext* top { nullptr };
+            if (FAILED(focused->GetTop(&top)) || top == nullptr)
+                return false;
+            const com_pointer<ITfContext> context { top };
+
+            context_ = context.get();
+            work_ = std::move(work);
+            HRESULT result { E_FAIL };
+            const HRESULT requested { context->RequestEditSession(client_, this, TF_ES_SYNC | TF_ES_READWRITE, &result) };
+            work_ = {};
+            context_ = nullptr;
+            return SUCCEEDED(requested) && result == S_OK;
+        }
+
+        [[nodiscard]] bool start(ITfContext& context, const TfEditCookie cookie)
+        {
+            const auto insertion { query<ITfInsertAtSelection>(context, IID_ITfInsertAtSelection) };
+            const auto compositions { query<ITfContextComposition>(context, IID_ITfContextComposition) };
+            if (insertion == nullptr || compositions == nullptr)
+                return false;
+            ITfRange* place { nullptr };
+            if (FAILED(insertion->InsertTextAtSelection(cookie, TF_IAS_QUERYONLY, nullptr, 0, &place)) || place == nullptr)
+                return false;
+            const com_pointer<ITfRange> range { place };
+            ITfComposition* started { nullptr };
+            if (FAILED(compositions->StartComposition(cookie, range.get(), this, &started)) || started == nullptr)
+                return false;
+            composition_.reset(started);
+            return true;
+        }
+
+        [[nodiscard]] bool write(ITfContext& context, const TfEditCookie cookie, const std::wstring_view text)
+        {
+            ITfRange* whole { nullptr };
+            if (FAILED(composition_->GetRange(&whole)) || whole == nullptr)
+                return false;
+            const com_pointer<ITfRange> range { whole };
+            if (FAILED(range->SetText(cookie, 0, text.data(), static_cast<LONG>(text.size()))) || FAILED(range->Collapse(cookie, TF_ANCHOR_END)))
+                return false;
+            TF_SELECTION caret { range.get(), { TF_AE_END, FALSE } };
+            return SUCCEEDED(context.SetSelection(cookie, 1, &caret));
+        }
+
+        com_pointer<ITfThreadMgr> manager_ {};
+        com_pointer<ITfComposition> composition_ {};
+        std::function<bool(ITfContext&, TfEditCookie)> work_ {};
+        ITfContext* context_ { nullptr };
+        TfClientId client_ { 0 };
+        ULONG references_ { 1 };
+        bool active_ { false };
+    };
 }
 
 // TSF 연결이 실제로 서는지다.
@@ -377,6 +557,166 @@ TEST_CASE("Committing a TSF composition posts the committed text once before ret
     session->commit_composition();
     REQUIRE(host.edits.size() == 1u);
     REQUIRE(host.compositions.size() == compositions);
+}
+
+TEST_CASE("App text that changes during a TSF composition wins and nothing is committed", "[win32][tsf]")
+{
+    const com_scope com {};
+    if (com.ready() == false)
+        SKIP("COM apartment initialization failed.");
+
+    stub_host host {};
+    const std::unique_ptr<luil::win32::tsf_input_session> session {
+        luil::win32::tsf_input_session::create(nullptr, host),
+    };
+    if (session == nullptr)
+        SKIP("Text Services Framework is not available on this machine.");
+    host.focused = luil::text_input_target { 1 };
+    host.document = { u8"ab", 2u, 2u };
+    session->synchronize();
+
+    fake_tip tip {};
+    REQUIRE(tip.compose(L"하"));
+    REQUIRE(session->composing());
+    REQUIRE(host.compositions.back().text == u8"ab하");
+    REQUIRE(host.edits.empty());
+
+    // 글이 그대로면 caret이 움직여도 조합을 이어 간다.
+    host.document = { u8"ab", 0u, 0u };
+    session->synchronize();
+    REQUIRE(session->composing());
+    REQUIRE(tip.terminated == 0);
+
+    // 앱이 글을 바꿨다. 조합 글을 확정하지 않고 끝낸다.
+    host.document = { u8"앱", 3u, 3u };
+    session->synchronize();
+    REQUIRE(session->composing() == false);
+    REQUIRE(tip.terminated == 1);
+    REQUIRE(host.edits.empty());
+    REQUIRE(host.compositions.back().target == luil::text_input_target { 1 });
+    REQUIRE(host.compositions.back().composing == false);
+
+    // 버린 조합을 뒤늦게 확정하지 않고, 조합 표시도 다시 거두지 않는다.
+    const std::size_t compositions { host.compositions.size() };
+    session->commit_composition();
+    session->synchronize();
+    REQUIRE(host.edits.empty());
+    REQUIRE(host.compositions.size() == compositions);
+
+    // 이어서 친 글은 앱의 글 위에 선다.
+    REQUIRE(tip.compose(L"글"));
+    REQUIRE(host.compositions.back().text == u8"앱글");
+    REQUIRE(tip.commit());
+    REQUIRE(host.edits.size() == 1u);
+    REQUIRE(host.edits[0].text == u8"앱글");
+    REQUIRE(host.edits[0].base != nullptr);
+    REQUIRE(*host.edits[0].base == u8"앱");
+}
+
+// 확정 글은 logic을 거쳐 늦게 돌아온다. 그 메아리를 앱이 바꾼 글로 읽으면 이어 치는 음절이 사라진다.
+TEST_CASE("A TSF composition survives the echo of the syllable committed before it", "[win32][tsf]")
+{
+    const com_scope com {};
+    if (com.ready() == false)
+        SKIP("COM apartment initialization failed.");
+
+    constexpr luil::text_input_target note { 1 };
+    stub_host host {};
+    const std::unique_ptr<luil::win32::tsf_input_session> session {
+        luil::win32::tsf_input_session::create(nullptr, host),
+    };
+    if (session == nullptr)
+        SKIP("Text Services Framework is not available on this machine.");
+    host.focused = note;
+    session->synchronize();
+    luil::text::text_edit_state draft {};
+    bool numbered { true };
+    const auto publish = [&](const std::chrono::steady_clock::duration later = {}) {
+        const auto view { luil::make_text_input_view(draft, std::nullopt, note) };
+        host.document = { view.text, view.caret, view.anchor, numbered ? view.applied_sequence : std::uint64_t { 0 } };
+        session->synchronize(std::chrono::steady_clock::now() + later);
+    };
+
+    fake_tip tip {};
+    REQUIRE(tip.compose(L"가"));
+    REQUIRE(tip.commit_then_compose(L"나"));
+    REQUIRE(host.edits.size() == 1u);
+    REQUIRE(host.edits[0].text == u8"가");
+    REQUIRE(host.edits[0].sequence != 0u);
+    REQUIRE(host.compositions.back().text == u8"가나");
+
+    // 앱은 아직 옛 글이다.
+    publish();
+    REQUIRE(session->composing());
+
+    SECTION("Both syllables land when the app catches up between them")
+    {
+        luil::apply_text_edit(draft, host.edits[0]);
+        publish();
+        REQUIRE(session->composing());
+        REQUIRE(tip.commit());
+        REQUIRE(host.edits.size() == 2u);
+        luil::apply_text_edit(draft, host.edits[1]);
+        REQUIRE(draft.text == u8"가나");
+    }
+
+    SECTION("Both syllables land when the app handles them together")
+    {
+        REQUIRE(tip.commit());
+        REQUIRE(host.edits.size() == 2u);
+        REQUIRE(*host.edits[1].base == u8"가");
+        for (const luil::text_edit_request& edit : host.edits)
+            luil::apply_text_edit(draft, edit);
+        REQUIRE(draft.text == u8"가나");
+    }
+
+    SECTION("A view without edit numbers is matched by its text")
+    {
+        numbered = false;
+        luil::apply_text_edit(draft, host.edits[0]);
+        publish();
+        REQUIRE(session->composing());
+        // 그 뒤의 변경은 기다리지 않고 곧바로 본다.
+        luil::text::text_edit_set_text(draft, u8"앱", true);
+        publish();
+        REQUIRE(session->composing() == false);
+        REQUIRE(host.edits.size() == 1u);
+    }
+
+    SECTION("An app that drops the edit is believed after the wait")
+    {
+        publish(luil::win32::tsf_input_session::acknowledge_wait + std::chrono::seconds { 1 });
+        REQUIRE(session->composing() == false);
+        REQUIRE(host.edits.size() == 1u);
+        REQUIRE(tip.compose(L"다"));
+        REQUIRE(host.compositions.back().text == u8"다");
+    }
+
+    SECTION("App text set before the syllable arrives is kept and ends the composition")
+    {
+        luil::text::text_edit_set_text(draft, u8"앱", true);
+        publish();
+        REQUIRE(session->composing());
+        luil::apply_text_edit(draft, host.edits[0]);
+        REQUIRE(draft.text == u8"앱");
+        publish();
+        REQUIRE(session->composing() == false);
+        REQUIRE(tip.terminated == 1);
+        REQUIRE(host.edits.size() == 1u);
+    }
+
+    SECTION("A change the session has not seen yet survives the commit")
+    {
+        luil::apply_text_edit(draft, host.edits[0]);
+        publish();
+        luil::text::text_edit_set_text(draft, u8"", true);
+        REQUIRE(tip.commit());
+        luil::apply_text_edit(draft, host.edits[1]);
+        REQUIRE(draft.text.empty());
+        publish();
+        REQUIRE(tip.compose(L"다"));
+        REQUIRE(host.compositions.back().text == u8"다");
+    }
 }
 
 // 암호 칸에 초점이 있는 동안 창의 IME 문맥을 떼어 한글 모드의 IME 조합 창이 뜨지 않게 한다.

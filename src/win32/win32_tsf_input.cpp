@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cstdint>
 #include <utility>
 
 namespace luil::win32 {
@@ -64,6 +65,9 @@ namespace luil::win32 {
     }
 
     namespace {
+        // 초점이나 창을 다시 세워도 옛 편집의 완료와 겹치지 않는다.
+        std::atomic<std::uint64_t> edit_sequence { 0 };
+
         // 그림자 문서를 UTF-16으로 옮긴 사본이다.
         // TSF는 ACP(UTF-16)로만 말하므로 읽기·쓰기마다 변환하지 않도록 함께 들고 다닌다.
         [[nodiscard]] std::wstring to_utf16(const std::u8string_view text)
@@ -140,6 +144,48 @@ namespace luil::win32 {
                 return target_;
             }
 
+            // 그림자가 아직 앱의 글을 딛고 있는가다. 거짓이면 앱이 글을 바꿨다.
+            //  - 글만 견준다. caret만 움직인 것은 글을 바꾼 것이 아니다.
+            [[nodiscard]] bool stands_on(const shadow_document& committed) const noexcept
+            {
+                return base_ != nullptr && committed.text == *base_;
+            }
+
+            // 보낸 편집을 앱이 아직 처리하지 않았는가다. 그동안의 `committed`는 앞선 편집까지만 실린 옛 글이다.
+            [[nodiscard]] bool awaiting_edit(const shadow_document& committed, const std::chrono::steady_clock::time_point now) noexcept
+            {
+                if (committed.applied_sequence != 0)
+                    acknowledges_ = true;
+                if (pending_sequence_ == 0)
+                    return false;
+                // 뷰를 손으로 짓는 앱은 번호를 돌려주지 않는다. 보낸 글이 그대로 돌아온 것을 처리로 본다.
+                const bool applied { committed.applied_sequence >= pending_sequence_ || (acknowledges_ == false && stands_on(committed)) };
+                // 그런 앱에서는 조합 중에만 기다린다. 조합이 없을 때도 기다리면 앱이 고친 글이 늦게 실린다.
+                const bool waits { acknowledges_ || composing_ };
+                if (applied == false && waits && now < pending_deadline_)
+                    return true;
+                pending_sequence_ = 0;
+                return false;
+            }
+
+            // 조합을 버리는 동안에는 아무것도 확정해 보내지 않는다. TSF가 조합을 끝내며 부르는 callback도 게시를 낸다.
+            void begin_discard() noexcept
+            {
+                discarding_ = true;
+            }
+
+            // TSF가 조합을 끝내지 못했으면 여기서 조합 표시만 거둔다. 이어서 `reset_document`가 조합 글을 앱의 글로 바꾼다.
+            void end_discard()
+            {
+                if (std::exchange(composing_, false))
+                {
+                    composing_begin_ = 0;
+                    composing_end_ = 0;
+                    clear_composition_view();
+                }
+                discarding_ = false;
+            }
+
             // 초점이 옮겨 갔거나 logic이 새 글을 게시했다.
             // 조합 중에는 부르지 않는다.
             void reset_document(const std::optional<text_input_target> target, shadow_document document)
@@ -148,6 +194,8 @@ namespace luil::win32 {
                 const bool status_changed { document_.read_only != document.read_only };
                 target_ = target;
                 document_ = std::move(document);
+                base_ = std::make_shared<const std::u8string>(document_.text);
+                pending_sequence_ = 0;
                 // 새 문서가 앞 문서의 게시 대기를 대신한다. 남기면 다음 lock이 이 칸에 replace_all을 보낸다.
                 dirty_ = false;
 
@@ -173,7 +221,7 @@ namespace luil::win32 {
             // 편집 session이 끝날 때마다 결과를 logic에 보낸다.
             void publish()
             {
-                if (host_ == nullptr || target_.has_value() == false)
+                if (host_ == nullptr || target_.has_value() == false || discarding_)
                     return;
                 if (document_.read_only)
                 {
@@ -206,11 +254,15 @@ namespace luil::win32 {
                 edit.text = document_.text;
                 edit.offset = document_.caret;
                 edit.anchor = document_.anchor;
+                edit.sequence = edit_sequence.fetch_add(1, std::memory_order_relaxed) + 1;
+                edit.base = std::exchange(base_, std::make_shared<const std::u8string>(document_.text));
+                pending_sequence_ = edit.sequence;
+                pending_deadline_ = std::chrono::steady_clock::now() + tsf_input_session::acknowledge_wait;
                 host_->post_edit(std::move(edit));
             }
 
             // 조합을 끝내며 확정된 글을 보낸다.
-            // session이 초점 상실·외부 갱신에서 부른다.
+            // session이 초점 상실과 누름 앞에서 부른다.
             void finish_composition()
             {
                 if (composing_ == false)
@@ -742,6 +794,15 @@ namespace luil::win32 {
 
             std::optional<text_input_target> target_ {};
             shadow_document document_ {};
+            // 그림자가 딛고 선 확정 글이다 (마지막으로 실은 앱의 글이거나 마지막으로 보낸 글). 다음 편집의 바탕이 된다.
+            std::shared_ptr<const std::u8string> base_ {};
+            // 앱의 처리를 기다리는 마지막 편집의 번호다. 기다리지 않으면 0이다.
+            std::uint64_t pending_sequence_ { 0 };
+            std::chrono::steady_clock::time_point pending_deadline_ {};
+            // 앱이 편집의 번호를 돌려준 적이 있다.
+            bool acknowledges_ { false };
+            // 조합을 확정하지 않고 끝내는 중이다.
+            bool discarding_ { false };
             // 그림자가 마지막 게시 이후 바뀌었다.
             bool dirty_ { false };
             bool composing_ { false };
@@ -826,7 +887,7 @@ namespace luil::win32 {
             return true;
         }
 
-        void synchronize()
+        void synchronize(const std::chrono::steady_clock::time_point now)
         {
             if (store_ == nullptr || thread_manager_ == nullptr)
                 return;
@@ -868,10 +929,20 @@ namespace luil::win32 {
                 finish_composition();
                 return;
             }
-            // 조합 도중 글이 밑에서 바뀌면 TIP이 혼란에 빠진다.
-            // 조합이 끝날 때까지 미룬다.
-            if (store_->composing())
+            if (store_->awaiting_edit(committed, now))
                 return;
+            if (store_->composing())
+            {
+                if (store_->stands_on(committed))
+                    return;
+                // 앱의 글이 이긴다. 조합 글을 확정하면 앱이 바꾼 글을 덮으므로 버린다.
+                //  - 조합을 끝낸 **뒤에** 글을 바꾼다. 조합 도중 글이 밑에서 바뀌면 TIP이 혼란에 빠진다.
+                store_->begin_discard();
+                terminate_composition();
+                store_->end_discard();
+                store_->reset_document(target, committed);
+                return;
+            }
 
             if (committed == store_->document())
                 return;
@@ -881,7 +952,7 @@ namespace luil::win32 {
         void set_window_focused(const bool focused)
         {
             window_focused_ = focused;
-            synchronize();
+            synchronize(std::chrono::steady_clock::now());
         }
 
         [[nodiscard]] bool handle_key(const UINT message, const WPARAM word_parameter, const LPARAM long_parameter)
@@ -936,11 +1007,8 @@ namespace luil::win32 {
         // local flag만 내리면 TIP의 composition object가 context에 남는다.
         // 다음 focus에서 OnStart 없이 OnUpdate만 오는 TIP이 있어 custom 조합
         // 표시가 복구되지 않으므로 context owner API로 실제 조합을 끝낸다.
-        void finish_composition()
+        void terminate_composition()
         {
-            if (store_ == nullptr || store_->composing() == false)
-                return;
-
             ITfContextOwnerCompositionServices* services { nullptr };
             if (context_ != nullptr
                 && SUCCEEDED(context_->QueryInterface(IID_ITfContextOwnerCompositionServices, reinterpret_cast<void**>(&services)))
@@ -949,6 +1017,14 @@ namespace luil::win32 {
                 static_cast<void>(services->TerminateComposition(nullptr));
                 services->Release();
             }
+        }
+
+        // 조합 글을 확정하고 끝낸다.
+        void finish_composition()
+        {
+            if (store_ == nullptr || store_->composing() == false)
+                return;
+            terminate_composition();
 
             // context가 이미 stack에서 빠졌거나 TIP이 lock을 쥔 경우의
             // 마지막 안전망이다. 늦은 OnEnd는 text_store가 중복 게시를 막는다.
@@ -1016,9 +1092,9 @@ namespace luil::win32 {
 
     tsf_input_session::~tsf_input_session() = default;
 
-    void tsf_input_session::synchronize()
+    void tsf_input_session::synchronize(const std::chrono::steady_clock::time_point now)
     {
-        impl_->synchronize();
+        impl_->synchronize(now);
     }
 
     void tsf_input_session::set_window_focused(const bool focused)
