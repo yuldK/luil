@@ -8,12 +8,14 @@
 
 #include "include/core/SkCanvas.h"
 #include "include/core/SkFont.h"
+#include "include/core/SkFontMetrics.h"
 #include "include/core/SkPaint.h"
 #include "include/core/SkRRect.h"
 #include "include/core/SkRect.h"
 #include "include/core/SkTypeface.h"
 
 #include <algorithm>
+#include <cmath>
 #include <string>
 #include <string_view>
 #include <unordered_set>
@@ -1145,9 +1147,13 @@ namespace luil {
         const SkFont font { make_text_font(context, { .size = context.metrics.small_font_size, .weight = context.metrics.font_weights.small_text }) };
         const std::u8string& text { region != nullptr ? region->tooltip : hovered->tooltip() };
         const float text_width { measure_text(text, font) };
-        const float padding { 5.0f * scale };
+        // 상자의 높이는 22, 양옆 여백은 5다. 글이 그 안에 들지 않을 만큼 커지면(`small_font_size`, 시스템 글자 배율) 글
+        // 높이의 1.25배까지 상자를 키우고 여백도 같은 비율로 늘린다.
+        SkFontMetrics font_metrics {};
+        font.getMetrics(&font_metrics);
+        const float box_height { std::max(22.0f * scale, std::ceil((font_metrics.fDescent - font_metrics.fAscent) * 1.25f)) };
+        const float padding { 5.0f * box_height / 22.0f };
         const float box_width { text_width + padding * 2.0f };
-        const float box_height { 22.0f * scale };
         const rect_f placed { tooltip_bounds(window, anchor, interaction.hover_point, box_width, box_height, 3.0f * scale, scale) };
         const float box_x { placed.x };
         const float box_y { placed.y };

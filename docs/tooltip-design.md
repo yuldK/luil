@@ -14,6 +14,10 @@ button->set_tooltip_content(luil::make_markdown_tooltip({
 }, 320.0f));
 ```
 
+글 tooltip의 상자는 높이 22, 양옆 여백 5다(논리 픽셀). 글꼴 높이의 1.25배가 22를 넘으면(큰 `small_font_size`나 시스템
+글자 배율) 상자를 그 높이로 키우고 여백도 같은 비율로 늘려, 글이 상자 밖으로 나가지 않는다. 글이 작아져도 상자는 22보다
+낮아지지 않는다.
+
 `open_help_intent`는 앱이 정의한 메시지다. 콜백은 input thread에서 액션만 만들며 URL을 직접 열거나 UI 상태를
 고치지 않는다. 앱은 목적지를 보고 문서를 열거나 HTTP 링크를 시스템 브라우저에 보내는 등 자기 정책으로 처리한다.
 콜백이 없으면 링크는 표시만 한다. [widgets 예제](../examples/widgets/controls_section.cpp)의 링크는 카운터를 더한다.
