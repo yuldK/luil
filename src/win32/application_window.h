@@ -249,7 +249,7 @@ namespace luil::win32 {
         void report_displays(const ui_frame* frame);
         void displays_changed() override;
 
-        // --- 웹뷰 ---
+        // --- 웹뷰: application_window_webviews.cpp ---
         void synchronize_webviews();
         [[nodiscard]] std::span<const pixel_rect> apply_webviews(const std::u8string& surface, const ui_tree* tree, composition_renderer* composition, int client_width, int client_height) override;
         void report_webview_focus(const std::u8string& id, const std::u8string& anchor, webview_focus_signal signal);
