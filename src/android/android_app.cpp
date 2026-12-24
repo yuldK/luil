@@ -521,8 +521,16 @@ namespace luil::android {
 
             void post_composition(text_composition_event event) override
             {
-                if (environment_.policy != nullptr)
+                if (environment_.policy == nullptr)
+                    return;
+                try
+                {
                     dispatch(environment_.policy->make_text_composition_action(event));
+                }
+                catch (...)
+                {
+                    log_error(u8"The text composition policy threw an exception.");
+                }
             }
 
             void retain_ime_target() override
@@ -566,15 +574,24 @@ namespace luil::android {
             {
                 if (host_ == nullptr || environment_.policy == nullptr)
                     return 0;
-                auto action { environment_.policy->make_text_edit_action(request) };
-                if (auto* message { std::get_if<app_message>(&action) })
+                try
                 {
-                    const auto ticket { host_->post_app_message_ticketed(std::move(*message)) };
-                    if (ticket == 0)
-                        return std::nullopt;
-                    return ticket;
+                    auto action { environment_.policy->make_text_edit_action(request) };
+                    if (auto* message { std::get_if<app_message>(&action) })
+                    {
+                        const auto ticket { host_->post_app_message_ticketed(std::move(*message)) };
+                        if (ticket == 0)
+                            return std::nullopt;
+                        return ticket;
+                    }
+                    dispatch(std::move(action));
                 }
-                dispatch(std::move(action));
+                catch (...)
+                {
+                    // 던진 확정은 다시 보내지 않고 기다릴 것이 없다고 답한다. 거절(`nullopt`)로 답하면 다음 맞춤마다
+                    // 다시 불러, 계속 던지는 policy 앞에서 초점 이동이 끝나지 않는다.
+                    log_error(u8"The text edit policy threw an exception.");
+                }
                 return 0;
             }
 
@@ -586,7 +603,7 @@ namespace luil::android {
             void post_edit(text_edit_request request) override
             {
                 if (environment_.policy != nullptr)
-                    dispatch(environment_.policy->make_text_edit_action(request));
+                    dispatch_text_edit(request);
             }
 
             [[nodiscard]] int run()
@@ -1543,7 +1560,7 @@ namespace luil::android {
                 {
                     ime_->commit_composition();
                     if (environment_.policy != nullptr)
-                        dispatch(environment_.policy->make_text_edit_action(text_edit_request { .target = *focused_text_target(), .command = text::text_edit_command::select_all }));
+                        dispatch_text_edit(text_edit_request { .target = *focused_text_target(), .command = text::text_edit_command::select_all });
                 }
                 edit_menu_ = edit_menu_state { .target = interaction.focused_input, .surface = interaction.focused_surface };
                 update_edit_menu();
@@ -1595,13 +1612,13 @@ namespace luil::android {
                     if (copy.text.empty() || copy_text_to_clipboard(*jni_, app_->activity->javaGameActivity, copy.text) == false)
                         return;
                     if (const auto edit { complete_text_copy(copy, true) })
-                        dispatch(environment_.policy->make_text_edit_action(*edit));
+                        dispatch_text_edit(*edit, u8"The cut policy threw an exception.");
                 }
                 else if (key == u8"paste")
                     execute_clipboard(clipboard_paste_request { *target, value->multiline });
                 else if (key == u8"all")
                 {
-                    dispatch(environment_.policy->make_text_edit_action(text_edit_request { .target = *target, .command = text::text_edit_command::select_all }));
+                    dispatch_text_edit(text_edit_request { .target = *target, .command = text::text_edit_command::select_all });
                     dirty_ = true;
                     return;
                 }
@@ -2142,6 +2159,20 @@ namespace luil::android {
                     refuse_capture(*record);
             }
 
+            // 앱의 편집 policy를 불러 배분한다. policy는 noexcept가 아니고, 여기서 새는 예외는 `android_main`을 지나
+            // 프로세스를 죽인다. Win32 host도 같은 훅의 예외를 거두고 진단만 남긴다.
+            void dispatch_text_edit(const text_edit_request& request, const std::u8string& failure = u8"The text edit policy threw an exception.")
+            {
+                try
+                {
+                    dispatch(environment_.policy->make_text_edit_action(request));
+                }
+                catch (...)
+                {
+                    log_error(failure);
+                }
+            }
+
             // 클립보드 요청이다. 붙여넣기는 그 칸의 insert 편집으로 앱에 보낸다 (Win32와 같다).
             void execute_clipboard(const clipboard_request& request)
             {
@@ -2156,8 +2187,15 @@ namespace luil::android {
                     file_clipboard_content content {};
                     content.supported = false;
                     content.tag = read->tag;
-                    if (app_message message { environment_.delegate->make_file_clipboard_message(content) }; message.empty() == false)
-                        host_->post_app_message(std::move(message));
+                    try
+                    {
+                        if (app_message message { environment_.delegate->make_file_clipboard_message(content) }; message.empty() == false)
+                            host_->post_app_message(std::move(message));
+                    }
+                    catch (...)
+                    {
+                        log_error(u8"The file clipboard delegate threw an exception.");
+                    }
                     return;
                 }
                 // 글과 그림을 함께 읽는다 (image-clipboard-design.md). 그림이 없어도, JNI가 없어도 답은 간다.
