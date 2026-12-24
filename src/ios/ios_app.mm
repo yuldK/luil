@@ -2197,6 +2197,8 @@ namespace luil::ios {
         }
 
         // 키보드를 띄우거나 내린다. view는 늘 첫 응답자로 남는다 — 하드웨어 키를 받기 위해서다.
+        //  - 웹뷰가 첫 응답자면 내릴 때는 가져오지 않는다. 글 칸에서 페이지의 입력 칸으로 옮기면 이 내림이 뒤늦게 오는데, 그때
+        //    가져오면 페이지의 키보드가 닫히고 입력 초점이 풀린다. 글 칸에 초점이 서서 띄울 때는 가져온다.
         void show_keyboard(const bool show, const bool secret)
         {
             if (view_ == nil)
@@ -2205,7 +2207,8 @@ namespace luil::ios {
             view_.luilKeyboardEnabled = show;
             view_.luilKeyboardDismissed = NO;
             configure_keyboard();
-            if (view_.isFirstResponder == NO)
+            const bool webview_types { webviews_ != nullptr && webviews_->has_keyboard_focus() };
+            if (view_.isFirstResponder == NO && (show || webview_types == false))
                 [view_ becomeFirstResponder];
             [view_ reloadInputViews];
             represent_edit_menu();
