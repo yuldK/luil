@@ -348,10 +348,6 @@ namespace luil {
         key_7,
         key_8,
         key_9,
-        // 이름 붙지 않은 나머지 키의 대역이다.
-        // platform 가상 키(Win32 VK_*)를 이 값 위에 얹어 나른다 —
-        // 이름 키에 없는 플랫폼 고유 단축키를 앱이 받는 경로다.
-        // 문자를 만드는 키는 글자 키와 같은 규칙(단축키 수정자가 있을 때)으로 온다.
         zoom_in,
         zoom_out,
         // 휴대폰의 볼륨 키다. 앱이 받겠다고 했을 때만 온다 (`device_request::volume_keys`).
@@ -402,6 +398,10 @@ namespace luil {
         // 바깥으로 올라가 처음 만나는 `right_click` 액션을 요소 가운데 좌표로 실행한다.
         //  - 예전에는 Win32에서 플랫폼 대역(`platform_key_code(0x5D)`)으로 왔다.
         context_menu,
+        // 이름 붙지 않은 나머지 키의 대역이다.
+        // platform 가상 키(Win32 VK_*)를 이 값 위에 얹어 나른다 —
+        // 이름 키에 없는 플랫폼 고유 단축키를 앱이 받는 경로다.
+        // 문자를 만드는 키는 글자 키와 같은 규칙(단축키 수정자가 있을 때)으로 온다.
         first_platform_key = 0x1000,
     };
 
@@ -618,8 +618,8 @@ namespace luil {
     };
 
     // UI thread에서 실행해야 하는 **앱 정의** 명령이다 (파일 dialog, 클립보드 밖의 shell 실행 등).
-    // 라이브러리는 command 값을 해석하지 않고 앱이 등록한
-    // handler (`app_ui_command_handler`)에 그대로 넘긴다.
+    // 라이브러리는 command 값을 해석하지 않고 앱의
+    // `app_delegate::execute_app_ui_command`에 그대로 넘긴다.
     // 인자가 필요한 명령(외부 열기 경로 등)은 `argument`에 싣는다.
     struct app_ui_command
     {

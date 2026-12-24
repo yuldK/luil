@@ -54,9 +54,7 @@ namespace luil {
     //  - `custom_visual`인 끌기(출발 쪽이 자기 그림을 그린다)에는 플랫폼이 이 창을 띄우지 않는다.
     void draw_detached_drag_ghost(draw_context& context, const drag_payload& payload);
 
-    // 배치가 끝난 element tree다.
-    // 게시 후 불변이며 UI thread(그리기), input thread(hit test),
-    // UI thread의 동기 조회(caption NC 클릭)가 공유한다.
+    // tooltip 상자가 놓인 자리다 (`ui_tree::place_tooltip`).
     struct tooltip_placement
     {
         rect_f anchor {};
@@ -66,6 +64,9 @@ namespace luil {
         rect_f bridge {};
     };
 
+    // 배치가 끝난 element tree다.
+    // 게시 후 불변이며 UI thread(그리기), input thread(hit test),
+    // UI thread의 동기 조회(caption NC 클릭)가 공유한다.
     class ui_tree
     {
     public:
