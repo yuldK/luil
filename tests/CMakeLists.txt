@@ -1161,6 +1161,10 @@ target_sources(luil_tests PRIVATE
 target_sources(luil_tests PRIVATE
     "${PROJECT_SOURCE_DIR}/examples/demo/files_page.cpp"
     demo_files_page_tests.cpp)
+# 데스크톱 데모의 웹뷰 페이지 원본이다. 페이지로 보내는 글에 싣는 받을 출처를 본다.
+target_sources(luil_tests PRIVATE
+    "${PROJECT_SOURCE_DIR}/examples/demo/webview_page.cpp"
+    demo_webview_page_tests.cpp)
 # widgets 예제의 화면 원본이다. 진입점(main.cpp)은 뺀다.
 target_sources(luil_tests PRIVATE
     "${PROJECT_SOURCE_DIR}/examples/widgets/app.cpp"

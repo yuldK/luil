@@ -107,6 +107,8 @@ namespace demo {
     constexpr luil::ui_element_kind kind_popups_color_hex_input { luil::application_element_kind(68) };
     // 서식 있는 글 페이지의 서식 칸이다 (`rich_text_sample.h`).
     constexpr luil::ui_element_kind kind_rich_editor_input { luil::application_element_kind(69) };
+    // 웹뷰 페이지의 "페이지로 글 보내기" 단추들이다.
+    constexpr luil::ui_element_kind kind_webview_post { luil::application_element_kind(70) };
 
     // 이미지 선택은 logic에서 frame의 파일 대화상자 요청으로 바꾼다.
     struct image_pick_intent

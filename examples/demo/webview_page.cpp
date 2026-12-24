@@ -59,6 +59,9 @@ namespace demo {
             u8"그 왕복이 화면에 구멍을 남기지 않는 것이 이 페이지가 지키는 계약이다.",
         };
 
+        // 내장 서버가 아닌 출처다. 이 값을 적어 보낸 글은 host가 버린다.
+        constexpr std::u8string_view mismatched_origin { u8"http://other.invalid" };
+
         // 사건의 이름이다 (상태 줄에 찍힌다).
         [[nodiscard]] std::u8string_view kind_name(const luil::webview_event_kind kind)
         {
@@ -148,6 +151,7 @@ namespace demo {
             {
                 ++generation_;
                 ++navigate_revision_;
+                post_revision_ = 0;
             }
             return true;
         }
@@ -169,8 +173,21 @@ namespace demo {
         if (const auto* const window { message.get<webview_window_toggle_intent>() }; window != nullptr)
         {
             window_open_ = window->open;
+            // 창을 오가면 웹뷰가 다시 선다.
+            post_revision_ = 0;
             if (window_open_ == false)
                 window_metrics_ = {};
+            return true;
+        }
+        if (const auto* const post { message.get<webview_post_intent>() }; post != nullptr)
+        {
+            // 받을 출처는 앱이 여는 곳이다. 페이지가 다른 곳으로 옮겨 갔으면 host가 보내지 않는다.
+            post_origin_ = post->matching_origin ? base_url_ : std::u8string { mismatched_origin };
+            post_revision_ = ++posts_;
+            post_message_ = u8"{\"from\":\"app\",\"number\":";
+            for (const char digit : std::to_string(posts_))
+                post_message_.push_back(static_cast<char8_t>(digit));
+            post_message_ += u8'}';
             return true;
         }
         if (const auto* const metrics { message.get<webview_window_metrics_intent>() }; metrics != nullptr)
@@ -252,6 +269,10 @@ namespace demo {
         view.policy.open_new_windows_here = open_new_windows_here_;
         view.navigate_revision = navigate_revision_;
         view.navigate_url = requested_url_;
+        // 항해를 명령한 frame에 함께 올린 글은 버려진다. 단추는 문서가 선 뒤에 사람이 누른다.
+        view.post_revision = post_revision_;
+        view.post_message = post_message_;
+        view.post_origin = post_origin_;
         view.on_event = [](luil::webview_event event) { return luil::app_message { webview_report_intent { std::move(event) } }; };
         // 따로 띄운 창에 둘 때는 그 창이 앵커다. 앵커가 바뀌면 웹뷰는 새 창에 다시 서고 문서를 다시 연다.
         if (window_open_)
@@ -354,11 +375,27 @@ namespace demo {
         column->add(std::make_unique<luil::check_element>(std::move(layer)), luil::check_row_height);
         column->add_gap(6.0f);
 
+        luil::stack_config button_row {};
+        button_row.direction = luil::stack_direction::row;
+        button_row.spacing = 8.0f;
+        auto buttons { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"webview-buttons" }, button_row) };
         auto dialog { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_dialog_details_open }
             , luil::text_button_config { .text = u8"웹뷰 위에 대화 열기" })
         };
         dialog->set_action(luil::ui_trigger::left_click, luil::make_message_action(dialog_intent { dialog_kind::details }));
-        column->add(std::move(dialog), { .length = 26.0f, .cross_length = 150.0f });
+        buttons->add(std::move(dialog), 150.0f);
+        // 앱이 페이지로 글을 보낸다. 맞는 출처의 글은 페이지가 적어 보이고, 틀린 출처의 글은 아래 사건 줄에 "보내지 않음"이 선다.
+        auto post { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_webview_post, u8"match" }
+            , luil::text_button_config { .text = u8"페이지로 글 보내기" })
+        };
+        post->set_action(luil::ui_trigger::left_click, luil::make_message_action(webview_post_intent { true }));
+        buttons->add(std::move(post), 150.0f);
+        auto mismatch { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_webview_post, u8"mismatch" }
+            , luil::text_button_config { .text = u8"틀린 출처로 보내기" })
+        };
+        mismatch->set_action(luil::ui_trigger::left_click, luil::make_message_action(webview_post_intent { false }));
+        buttons->add(std::move(mismatch), 150.0f);
+        column->add(std::move(buttons), 26.0f);
         column->add_gap(6.0f);
 
         // 웹뷰를 본문 위에 떠 있는 판에 붙인다. 모서리는 목표 상태로 말하는 확인란 둘이 고른다.
