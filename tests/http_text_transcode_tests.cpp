@@ -57,9 +57,6 @@ TEST_CASE("The shared charset aliases agree with the Windows code page table", "
 {
     for (const luil::net::charset_alias& alias : luil::net::charset_aliases)
     {
-        // Windows의 표에 없는 이름이다.
-        if (alias.name == u8"latin-1")
-            continue;
         unsigned int expected { 1252u };
         if (alias.family == luil::net::charset_family::korean)
             expected = 949u;
