@@ -171,13 +171,15 @@ namespace {
         return { 16, 0, 1, 0, 0, static_cast<std::uint8_t>(encrypt_share ? 0x80 : 0), 0, 0, 0, 0, 0, 0, 0xff, 0x01, 0x1f, 0x00 };
     }
 
-    // `negotiate_server`가 챌린지 없이 받아들이는 로그온이다.
+    // `negotiate_server`가 올바른 챌린지 없이 받아들이는 로그온이다.
     struct unchallenged_logon
     {
         // 로그온의 답에 싣는 세션 표시다.
         std::uint8_t session_flags { 0 };
         // 공유 연결에 암호화하지 않고, 공유가 암호화를 요구한다고 답한다.
         bool plain_encrypted_share { false };
+        // 값이 있으면 첫 요청에는 이 글을 챌린지 자리에 실어 "더 하자"고 답하고, 둘째 요청이 오면 그것을 받아들인다.
+        std::optional<std::vector<std::uint8_t>> false_challenge {};
     };
 
     // 협상에만 답하는 서버다. 고른 dialect와 security mode를 그대로 알리고, 그 뒤에 온 것은 세기만 한다. libsmb2의 서버로는 낼 수
@@ -235,6 +237,12 @@ namespace {
             return after_reply_;
         }
 
+        // 받은 로그온 요청의 수다.
+        [[nodiscard]] std::size_t logon_requests() const noexcept
+        {
+            return logon_requests_;
+        }
+
         // 공유 연결에 답했는가. 그 뒤에 받은 바이트는 `received_after_reply`가 센다.
         [[nodiscard]] bool tree_connected() const noexcept
         {
@@ -279,6 +287,14 @@ namespace {
             return read_exactly(socket, request.data(), request.size());
         }
 
+        [[nodiscard]] bool read_logon(const int socket)
+        {
+            if (read_message(socket) == false)
+                return false;
+            ++logon_requests_;
+            return true;
+        }
+
         [[nodiscard]] static bool send_message(const int socket, const std::vector<std::uint8_t>& message)
         {
             std::vector<std::uint8_t> framed { 0, 0, static_cast<std::uint8_t>(message.size() >> 8u), static_cast<std::uint8_t>(message.size() & 0xffu) };
@@ -290,13 +306,29 @@ namespace {
         [[nodiscard]] bool accept_logon(const int socket, const unchallenged_logon& logon)
         {
             constexpr std::uint64_t session_id { 0x1122334455667788u };
-            if (read_message(socket) == false || send_message(socket, smb_reply(1, 1, 0, session_id, { 9, 0, logon.session_flags, 0, 0, 0, 0, 0 })) == false)
+            // 다음에 답할 요청의 번호다. 협상이 0이다.
+            std::uint64_t message_id { 1 };
+            if (logon.false_challenge.has_value())
+            {
+                if (read_logon(socket) == false)
+                    return false;
+                constexpr std::uint8_t buffer_offset { 72 };
+                std::vector<std::uint8_t> body { 9, 0, 0, 0, buffer_offset, 0, static_cast<std::uint8_t>(logon.false_challenge->size()), 0 };
+                body.insert(body.end(), logon.false_challenge->begin(), logon.false_challenge->end());
+                std::vector<std::uint8_t> more { smb_reply(1, message_id++, 0, session_id, body) };
+                // STATUS_MORE_PROCESSING_REQUIRED(0xC0000016)다.
+                more[8] = 0x16;
+                more[11] = 0xc0;
+                if (send_message(socket, more) == false)
+                    return false;
+            }
+            if (read_logon(socket) == false || send_message(socket, smb_reply(1, message_id++, 0, session_id, { 9, 0, logon.session_flags, 0, 0, 0, 0, 0 })) == false)
                 return false;
             if (read_message(socket) == false)
                 return false;
             if (logon.plain_encrypted_share)
             {
-                tree_connected_ = send_message(socket, smb_reply(3, 2, 1, session_id, tree_connect_body(true)));
+                tree_connected_ = send_message(socket, smb_reply(3, message_id, 1, session_id, tree_connect_body(true)));
                 return tree_connected_;
             }
 
@@ -306,7 +338,7 @@ namespace {
             constexpr char context[] { "ServerOut" };
             smb2_derive_key(session_key.data(), session_key.size(), label, sizeof(label), context, sizeof(context), server_key.data());
 
-            std::vector<std::uint8_t> text { smb_reply(3, 2, 1, session_id, tree_connect_body()) };
+            std::vector<std::uint8_t> text { smb_reply(3, message_id, 1, session_id, tree_connect_body()) };
             // 암호화한 메시지의 머리다: 표지, 서명 16, nonce 16, 원래 길이 4, 빈 칸 2, 표시 2, 세션 8.
             std::vector<std::uint8_t> sealed(52, 0);
             sealed[0] = 0xfd;
@@ -380,6 +412,7 @@ namespace {
         std::uint16_t port_ { 0 };
         std::atomic<bool> stopping_ { false };
         std::atomic<bool> closed_ { false };
+        std::atomic<std::size_t> logon_requests_ { 0 };
         std::atomic<bool> tree_connected_ { false };
         std::atomic<std::size_t> after_reply_ { 0 };
         std::thread thread_ {};
@@ -1288,7 +1321,7 @@ TEST_CASE("A server that accepts the logon without a challenge gets no request t
     for (const logon& expected : logons)
     {
         INFO(expected.name);
-        const negotiate_server server { 0x0300, 1, unchallenged_logon { expected.session_flags, false } };
+        const negotiate_server server { 0x0300, 1, unchallenged_logon { expected.session_flags, false, std::nullopt } };
         collector sink {};
         const auto client { make_client(sink) };
         smb_request request { list_on(server.server(), 2s) };
@@ -1305,10 +1338,55 @@ TEST_CASE("A server that accepts the logon without a challenge gets no request t
     }
 }
 
+TEST_CASE("A logon whose second step carries no real challenge sends nothing more", "[net][smb][android][server]")
+{
+    // client는 보낸 요청의 수로 챌린지를 거쳤는지 본다. 그 판정은 둘째 로그온 요청이 챌린지를 풀어 열쇠를 지은 뒤에만 나간다는 데
+    // 기댄다. 챌린지가 아닌 것으로 한 걸음을 더하게 해도 둘째 요청이 나가지 않아야 한다.
+    struct step
+    {
+        const char* name { "" };
+        std::vector<std::uint8_t> buffer {};
+    };
+
+    const auto ntlm_message = [](const std::uint8_t type) {
+        std::vector<std::uint8_t> message { 'N', 'T', 'L', 'M', 'S', 'S', 'P', 0, type, 0, 0, 0 };
+        message.resize(64, 0);
+        return message;
+    };
+    const std::vector<step> steps {
+        { "an empty buffer", {} },
+        { "bytes that are not NTLM", std::vector<std::uint8_t>(64, 0x41) },
+        { "a negotiate message", ntlm_message(1) },
+        { "a challenge cut short", { 'N', 'T', 'L', 'M', 'S', 'S', 'P', 0, 2, 0, 0, 0 } },
+        { "an authenticate message", ntlm_message(3) },
+    };
+    constexpr std::uint8_t encrypt_data { 4 };
+    for (const step& sent : steps)
+        for (const luil::net::smb_signing signing : { luil::net::smb_signing::automatic, luil::net::smb_signing::follow_server })
+        {
+            INFO(sent.name << ", signing " << (signing == luil::net::smb_signing::automatic));
+            const negotiate_server server { 0x0300, 1, unchallenged_logon { encrypt_data, false, sent.buffer } };
+            collector sink {};
+            const auto client { make_client(sink) };
+            smb_request request { list_on(server.server(), 2s) };
+            request.location.signing = signing;
+            request.location.encrypt = true;
+            const smb_response refused { exchange(*client, sink, request, 0) };
+            INFO(describe(refused));
+            CHECK(refused.ok() == false);
+            CHECK(refused.error.kind != smb_error_kind::timed_out);
+            CHECK(refused.entries.empty());
+            REQUIRE(server.wait_closed(5s));
+            CHECK(server.logon_requests() == 1u);
+            CHECK(server.tree_connected() == false);
+            CHECK(server.received_after_reply() == 0u);
+        }
+}
+
 TEST_CASE("A share that requires encryption is refused when the session has no keys", "[net][smb][android][server]")
 {
     // 3.0의 세션이 서명도 암호화도 쓰지 않아 열쇠를 짓지 않았는데 공유가 암호화를 요구한다. 빈 열쇠로 암호화해 잇지 않는다.
-    const negotiate_server server { 0x0300, 1, unchallenged_logon { 0, true } };
+    const negotiate_server server { 0x0300, 1, unchallenged_logon { 0, true, std::nullopt } };
     collector sink {};
     const auto client { make_client(sink) };
     smb_request request { list_on(server.server(), 5s) };
