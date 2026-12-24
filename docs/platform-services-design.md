@@ -1,6 +1,6 @@
 # 플랫폼 도구
 
-앱마다 Win32를 직접 불러 해 오던 작은 일 일곱이다. 하나하나는 짧지만 바르게 하기는 어렵다. 쓰다 끊긴 설정 파일, 따옴표가 깨진 명령 줄, 해제하지 않은 뮤텍스, 붙들지 않은 thread 핸들 같은 실수가 앱마다 되풀이됐다. 공개 형식은 [platform_services.h](../include/luil/app/platform_services.h)다.
+앱마다 Win32를 직접 불러 해 오던 작은 일 여덟이다. 하나하나는 짧지만 바르게 하기는 어렵다. 쓰다 끊긴 설정 파일, 따옴표가 깨진 명령 줄, 해제하지 않은 뮤텍스, 붙들지 않은 thread 핸들 같은 실수가 앱마다 되풀이됐다. 공개 형식은 [platform_services.h](../include/luil/app/platform_services.h)다.
 
 모든 함수가 `platform_result`를 돌려준다. 상태는 넷이다.
 
