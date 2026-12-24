@@ -61,6 +61,7 @@ namespace luil::win32 {
     // 창 클래스 등록·조립·표면 목록 대조·프로세스 수명을 맡고,
     // 표면들이 함께 보는 것은 `surface_context`로 연다
     // (win32-surface-design.md).
+    //  - 구현은 구역마다 한 파일이고 구역 머리글이 그 이름을 적는다. 이름이 없는 구역은 win32_window.cpp에 있다.
     //  - 함수의 까닭은 구현 곁에 적는다.
     //  - **데이터 멤버의 선언 차례는 파괴 차례의 계약이다.** 구역에 맞추려고 옮기지 않는다.
     class application_window final : public surface_context, private layered_placement_host
