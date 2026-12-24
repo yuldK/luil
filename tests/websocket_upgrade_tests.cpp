@@ -1,22 +1,16 @@
 #include "luil/net/websocket_client.h"
 
-#include "loopback_socket.h"
-#include "websocket_handshake.h"
+#include "websocket_test_server.h"
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <array>
-#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstddef>
-#include <cstdint>
-#include <functional>
 #include <memory>
 #include <mutex>
 #include <string>
 #include <string_view>
-#include <thread>
 #include <utility>
 #include <vector>
 
@@ -29,7 +23,7 @@ namespace {
     using luil::net::websocket_event;
     using luil::net::websocket_event_kind;
     using luil::net::websocket_request;
-    namespace loopback = luil::testing::loopback_socket;
+    using luil::testing::websocket_test_server;
 
     [[nodiscard]] std::string lowercase(std::string_view text)
     {
@@ -67,128 +61,8 @@ namespace {
     [[nodiscard]] std::string switching_protocols(const std::string& request, const std::string_view extra = {})
     {
         const std::vector<std::string> key { header_values(request, "sec-websocket-key") };
-        return "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: "
-            + luil::testing::websocket_accept(key.empty() ? std::string {} : key.front()) + "\r\n" + std::string { extra } + "\r\n";
+        return luil::testing::websocket_switching_protocols(key.empty() ? std::string {} : key.front(), extra);
     }
-
-    // 요청 하나를 받아 적어 둔 답을 쓰고, client가 끊을 때까지 연결을 붙드는 서버다. 한 번에 한 연결이다.
-    class upgrade_server
-    {
-    public:
-        explicit upgrade_server(std::function<std::string(const std::string&)> respond)
-            : respond_ { std::move(respond) }
-        {
-            sockets_ready_ = loopback::startup();
-            if (sockets_ready_ == false)
-                return;
-            listener_ = loopback::bind_loopback(true, port_);
-            if (listener_ != luil::testing::loopback_no_socket)
-                acceptor_ = std::thread { [this] { serve(); } };
-        }
-
-        upgrade_server(const upgrade_server&) = delete;
-        upgrade_server& operator=(const upgrade_server&) = delete;
-
-        ~upgrade_server()
-        {
-            stopping_.store(true);
-            if (acceptor_.joinable())
-                acceptor_.join();
-            if (listener_ != luil::testing::loopback_no_socket)
-                loopback::close(listener_);
-            if (sockets_ready_)
-                loopback::cleanup();
-        }
-
-        [[nodiscard]] std::uint16_t port() const noexcept
-        {
-            return port_;
-        }
-
-        [[nodiscard]] std::u8string url(const std::string_view scheme = "ws") const
-        {
-            const std::string text { std::string { scheme } + "://127.0.0.1:" + std::to_string(port_) + "/socket" };
-            return { text.begin(), text.end() };
-        }
-
-        [[nodiscard]] std::vector<std::string> requests() const
-        {
-            const std::scoped_lock lock { mutex_ };
-            return requests_;
-        }
-
-    private:
-        void serve()
-        {
-            while (stopping_.load() == false)
-            {
-                bool failed { false };
-                if (loopback::wait_readable(listener_, 20ms, failed) == false)
-                {
-                    if (failed)
-                        return;
-                    continue;
-                }
-                bool transient { false };
-                const std::uintptr_t client { loopback::accept(listener_, transient) };
-                if (client == luil::testing::loopback_no_socket)
-                {
-                    if (transient)
-                        continue;
-                    return;
-                }
-                answer(client);
-                loopback::close(client);
-            }
-        }
-
-        void answer(const std::uintptr_t client)
-        {
-            loopback::set_receive_timeout(client, 20ms);
-            std::array<char, 1024> buffer {};
-            std::string request {};
-            bool answered { false };
-            while (stopping_.load() == false)
-            {
-                const loopback::receive_result result { loopback::receive(client, buffer.data(), buffer.size()) };
-                if (result.status == loopback::receive_status::timed_out)
-                    continue;
-                if (result.status != loopback::receive_status::data)
-                    return;
-                if (answered)
-                    continue;
-                request.append(buffer.data(), result.size);
-                if (request.find("\r\n\r\n") == std::string::npos)
-                    continue;
-                {
-                    const std::scoped_lock lock { mutex_ };
-                    requests_.push_back(request);
-                }
-                const std::string response { respond_(request) };
-                std::size_t sent { 0 };
-                while (sent < response.size())
-                {
-                    const int written { loopback::send(client, response.data() + sent, response.size() - sent) };
-                    if (written <= 0)
-                        return;
-                    sent += static_cast<std::size_t>(written);
-                }
-                answered = true;
-                // 101이 아니면 답이 끝났음을 알린다. 101이면 client가 끊을 때까지 연다.
-                if (response.starts_with("HTTP/1.1 101 ") == false)
-                    loopback::shutdown_send(client);
-            }
-        }
-
-        std::function<std::string(const std::string&)> respond_ {};
-        std::uintptr_t listener_ { luil::testing::loopback_no_socket };
-        std::uint16_t port_ { 0 };
-        bool sockets_ready_ { false };
-        std::atomic<bool> stopping_ { false };
-        std::thread acceptor_ {};
-        mutable std::mutex mutex_ {};
-        std::vector<std::string> requests_ {};
-    };
 
     // 연결을 시작하고 `opened`나 `closed`가 올 때까지의 이벤트를 모은다.
     struct connection
@@ -242,11 +116,11 @@ TEST_CASE("WebSocket upgrade sends the app's headers and reports the selected su
     {
     }
     const std::string line { selected.empty() ? std::string {} : "Sec-WebSocket-Protocol: " + std::string { selected.begin(), selected.end() } + "\r\n" };
-    upgrade_server server { [&](const std::string& request) { return switching_protocols(request, line); } };
+    websocket_test_server server { [&](const std::string& request) { return switching_protocols(request, line); } };
     REQUIRE(server.port() != 0);
 
     const websocket_request request {
-        .url = server.url(),
+        .url = server.url("/socket"),
         .headers = { { u8"Authorization", u8"Bearer t0k.en" }, { u8"User-Agent", u8"probe/1.0" }, { u8"Cookie", u8"a=1; b=2" } },
         .subprotocols = { u8"chat.v2", u8"chat.v1" },
     };
@@ -267,12 +141,12 @@ TEST_CASE("WebSocket upgrade sends the app's headers and reports the selected su
 
 TEST_CASE("WebSocket upgrade sends a header whose value is empty", "[net][websocket]")
 {
-    upgrade_server server { [](const std::string& request) { return switching_protocols(request); } };
+    websocket_test_server server { [](const std::string& request) { return switching_protocols(request); } };
     REQUIRE(server.port() != 0);
 
     // 빈 줄이 앞뒤 헤더를 밀어내지 않는다. 빈칸만 있는 값도 선 위에서는 빈 값이다.
     const websocket_request request {
-        .url = server.url(),
+        .url = server.url("/socket"),
         .headers = { { u8"X-Before", u8"1" }, { u8"X-Trace", u8"" }, { u8"X-Blank", u8" " }, { u8"X-After", u8"2" } },
     };
     connection socket { request };
@@ -303,9 +177,9 @@ TEST_CASE("WebSocket upgrade replaces the default User-Agent with an empty one",
     {
         agent = u8" \t";
     }
-    upgrade_server server { [](const std::string& request) { return switching_protocols(request); } };
+    websocket_test_server server { [](const std::string& request) { return switching_protocols(request); } };
     REQUIRE(server.port() != 0);
-    connection socket { { .url = server.url(), .headers = { { u8"User-Agent", agent } } } };
+    connection socket { { .url = server.url("/socket"), .headers = { { u8"User-Agent", agent } } } };
     CHECK(socket.first().kind == websocket_event_kind::opened);
     const std::vector<std::string> requests { server.requests() };
     REQUIRE(requests.size() == 1u);
@@ -318,9 +192,9 @@ TEST_CASE("WebSocket upgrade replaces the default User-Agent with an empty one",
 
 TEST_CASE("WebSocket upgrade without app headers offers no subprotocol", "[net][websocket]")
 {
-    upgrade_server server { [](const std::string& request) { return switching_protocols(request); } };
+    websocket_test_server server { [](const std::string& request) { return switching_protocols(request); } };
     REQUIRE(server.port() != 0);
-    connection socket { { .url = server.url() } };
+    connection socket { { .url = server.url("/socket") } };
     CHECK(socket.first().kind == websocket_event_kind::opened);
     const std::vector<std::string> requests { server.requests() };
     REQUIRE(requests.size() == 1u);
@@ -344,9 +218,9 @@ TEST_CASE("WebSocket upgrade fails when the server selects a subprotocol that wa
         request.subprotocols = { u8"chat" };
         line = "Sec-WebSocket-Protocol: chat\r\nSec-WebSocket-Protocol: other\r\n";
     }
-    upgrade_server server { [&](const std::string& received) { return switching_protocols(received, line); } };
+    websocket_test_server server { [&](const std::string& received) { return switching_protocols(received, line); } };
     REQUIRE(server.port() != 0);
-    request.url = server.url();
+    request.url = server.url("/socket");
 
     connection socket { std::move(request) };
     const websocket_event event { socket.first() };
@@ -357,7 +231,7 @@ TEST_CASE("WebSocket upgrade fails when the server selects a subprotocol that wa
 
 TEST_CASE("WebSocket upgrade does not follow a redirect", "[net][websocket]")
 {
-    upgrade_server other { [](const std::string& request) { return switching_protocols(request); } };
+    websocket_test_server other { [](const std::string& request) { return switching_protocols(request); } };
     REQUIRE(other.port() != 0);
     std::string status {};
     SECTION("301 to a ws address")
@@ -378,16 +252,16 @@ TEST_CASE("WebSocket upgrade does not follow a redirect", "[net][websocket]")
         status = "302 Found";
         scheme = "http";
     }
-    const std::u8string target { other.url(scheme) };
+    const std::u8string target { other.url("/socket", scheme) };
     const std::string redirect {
         "HTTP/1.1 " + status + "\r\nLocation: " + std::string { target.begin(), target.end() }
         + "\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
     };
-    upgrade_server server { [&](const std::string&) { return redirect; } };
+    websocket_test_server server { [&](const std::string&) { return redirect; } };
     REQUIRE(server.port() != 0);
 
     {
-        connection socket { { .url = server.url(), .headers = { { u8"Authorization", u8"Bearer t" } } } };
+        connection socket { { .url = server.url("/socket"), .headers = { { u8"Authorization", u8"Bearer t" } } } };
         const websocket_event event { socket.first() };
         CHECK(event.kind == websocket_event_kind::closed);
         CHECK(event.error.kind == http_error_kind::cannot_connect);
