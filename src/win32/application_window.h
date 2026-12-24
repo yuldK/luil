@@ -289,7 +289,7 @@ namespace luil::win32 {
         [[nodiscard]] file_dialog_result show_file_dialog(HWND owner, const file_dialog_request& request);
         void complete_file_dialog(const file_dialog_result& result);
 
-        // --- 초점 요청, 둘째 인스턴스, OS 알림 ---
+        // --- 초점 요청, 둘째 인스턴스, OS 알림: application_window_activation.cpp ---
         void advance_focus_request();
         void publish_instance_mark();
         void clear_instance_mark() noexcept;

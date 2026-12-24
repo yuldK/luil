@@ -11,7 +11,7 @@
 
 // 둘째 인스턴스가 첫째의 주 창에 보내는 `WM_COPYDATA`의 운반 형식과 창 속성 이름이다
 // (docs/single-instance-args-design.md). OS 호출이 없는 순수 변환이라 보내는 쪽(platform_services_win32.cpp)과
-// 받는 쪽(win32_window.cpp)이 같은 규칙을 쓰고, 한 번에 시험한다.
+// 받는 쪽(application_window_activation.cpp)이 같은 규칙을 쓰고, 한 번에 시험한다.
 namespace luil::win32 {
     // 형식 판이다. 모양을 바꾸면 올린다. 받는 쪽은 자기 판이 아닌 값을 이 메시지로 보지 않는다.
     inline constexpr std::uint32_t instance_message_version { 1 };

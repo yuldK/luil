@@ -101,7 +101,7 @@ if (instance.primary() == false)
 - **받는 자리.** `application_window::handle_window_message`의 `case WM_COPYDATA`다. 주 창만 받는다. 표식이 없거나 `dwData`가 표식 상수가 아니면 기본 처리로 넘긴다.
 - **검증.** 모양이 맞지 않으면 FALSE다. `lpData`는 이 호출 안에서만 유효해 그 안에서 `instance_arguments`로 옮긴다.
 - **콜백.** UI thread에서 `on_file_dropped`처럼 불린다. 던진 예외는 삼키고(디버그 출력에 남긴다) false로 본다. 보낸 쪽이 끝나기를 기다리므로 곧 돌아와야 한다. 앱은 `host.post_app_message_ticketed`로 게시하고 표가 0이 아닌지를 답한다([file-watch-design.md](file-watch-design.md)의 `deliver`와 같다). 대화 상자나 막는 호출을 하지 않는다. 받은 메시지는 크기 조절 루프나 UIA 호출 안에도 도착하는데([window_messages.h](../src/win32/window_messages.h) 22~25줄) 게시만 하는 콜백은 안전하다.
-- **앞으로 세우기.** 콜백 뒤 표지가 켜져 있고 주 창이 보이면(`IsWindowVisible`) 최소화는 `SW_RESTORE`로 되살리고 `SetForegroundWindow`를 부른다. 이 세 줄은 `advance_focus_request`의 활성화와 같아 helper 하나(`bring_window_forward(HWND)`, `win32_window.cpp`의 익명 namespace)로 합친다. 숨은 주 창(`ui_frame::main_hidden`)은 보이게 하지 않는다. 콜백이 true를 답하든 false를 답하든 같다. 보이게 하는 것은 앱이 메시지로 `main_hidden`을 풀고 `focus_request::activate`를 같이 싣는다.
+- **앞으로 세우기.** 콜백 뒤 표지가 켜져 있고 주 창이 보이면(`IsWindowVisible`) 최소화는 `SW_RESTORE`로 되살리고 `SetForegroundWindow`를 부른다. 이 세 줄은 `advance_focus_request`의 활성화와 같아 helper 하나(`bring_window_forward(HWND)`, `application_window_activation.cpp`의 익명 namespace)로 합친다. 숨은 주 창(`ui_frame::main_hidden`)은 보이게 하지 않는다. 콜백이 true를 답하든 false를 답하든 같다. 보이게 하는 것은 앱이 메시지로 `main_hidden`을 풀고 `focus_request::activate`를 같이 싣는다.
 
 **운반 형식.** `COPYDATASTRUCT`의 `dwData`는 표식 상수 `instance_message_tag`이고 형식 판을 값에 담는다. `lpData`는 UTF-16이다. 첫 코드 단위가 표지(bit 0은 앞으로 세우기, 나머지 비트는 0이어야 하고 아니면 거절한다)이고, 이어 작업 폴더와 인자가 각각 NUL로 끝난다. 인자 개수는 싣지 않고 끝까지 NUL로 끊어 읽는다. 인자가 없으면 작업 폴더의 NUL에서 끝나고, 빈 인자 하나는 NUL 하나라 이 둘이 갈린다. 글자 단위가 OS의 글과 같고 짝 없는 surrogate를 [utf8.h](../src/win32/utf8.h)가 걸러 준다. 크기는 256 KiB 이하, 항목은 4096개 이하다. 한 명령 줄이 32,767자를 넘을 수 없어 실제 크기는 상한 안에 든다. 항목 수는 한 글자 인자 만여 개로 넘길 수 있으나 파일 연결이나 점프 목록의 쓰임은 미치지 못한다. 보내는 쪽이 막고 받는 쪽도 거절한다. `WM_APP` 번호표는 프로세스 안 신호용이라 쓰지 않는다.
 
@@ -134,7 +134,7 @@ if (instance.primary() == false)
 ### Win32
 
 - 보내는 쪽은 [platform_services_win32.cpp](../src/win32/platform_services_win32.cpp)에 든다. `state`가 이름을 쥔다. 작업 폴더는 `GetCurrentDirectoryW`로 읽는다. 호출은 `EnumWindows`·`GetPropW`·`GetWindowThreadProcessId`·`AllowSetForegroundWindow`·`SendMessageTimeoutW`이고 모두 user32라 새로 링크하는 것이 없다.
-- 받는 쪽은 [win32_window.cpp](../src/win32/win32_window.cpp)의 `application_window`다. 받는 것이 주 창뿐이라 보조 창·popup과 공유하는 표면 계층(`window_surface.cpp`)에는 자리가 없다.
+- 받는 쪽은 [application_window_activation.cpp](../src/win32/application_window_activation.cpp)의 `application_window::receive_instance_message`다. 받는 것이 주 창뿐이라 보조 창·popup과 공유하는 표면 계층(`window_surface.cpp`)에는 자리가 없다.
 - 창 속성 이름은 뮤텍스 이름에서 `Local\`을 뺀 `luil-instance:<이름>`이다. 속성 이름은 대소문자를 가리지 않는 원자라 이름이 대소문자만 다른 두 앱은 뮤텍스가 달라도 표식이 같다고 알려져 있다. 이름은 뮤텍스와 달리 241 코드 단위로 묶인다. 생성자는 그대로다.
 - 레이어드 표시와 Direct3D 합성 창은 같다. 창이 아니라 메시지만 쓴다.
 
