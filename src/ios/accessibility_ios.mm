@@ -25,6 +25,8 @@
 namespace luil::ios {
     namespace {
         using macos::ax_action;
+        using macos::ax_focus_layer;
+        using macos::ax_focus_target;
         using macos::ax_notification;
         using macos::ax_notification_kind;
         using macos::ax_placement;
@@ -485,19 +487,20 @@ namespace luil::ios {
             return UIAccessibilityConvertFrameToScreenCoordinates(rect, host);
         }
 
-        // 보조 기술에 알릴 초점이다. 위의 popup이 먼저다 (popup의 초점은 OS focus로는 보이지 않는다).
+        // 보조 기술에 알릴 초점이다. 열린 메뉴의 강조, 위의 popup의 차례다 (`macos::ax_focus_among`).
+        //  - popup이 모두 이 다리에 있어 강조가 걷히면 초점이 옮겨 간 것이 되고, 커서가 본래 초점으로 돌아간다.
         //  - 삼킨 잎의 안쪽이면 그 잎이다 — VoiceOver가 닿는 자리는 그것뿐이다.
         [[nodiscard]] std::optional<std::pair<const surface_view*, ui_element_id>> focus_target() const
         {
-            for (auto surface { surfaces.rbegin() }; surface != surfaces.rend(); ++surface)
-            {
-                if (surface->tree == nullptr)
-                    continue;
-                const ui_element_id focused { macos::ax_focus_of(*surface->tree, interaction_for_surface(interaction, surface->surface)) };
-                if (focused != ui_element_id {})
-                    return std::pair { &*surface, exposed_id(*surface->tree, focused) };
-            }
-            return std::nullopt;
+            std::vector<ax_focus_layer> layers {};
+            layers.reserve(surfaces.size());
+            for (const surface_view& surface : surfaces)
+                layers.push_back(ax_focus_layer { surface.surface, surface.tree.get() });
+            const std::optional<ax_focus_target> target { macos::ax_focus_among(layers, interaction) };
+            if (target.has_value() == false)
+                return std::nullopt;
+            const surface_view& surface { surfaces[target->layer] };
+            return std::pair { &surface, exposed_id(*surface.tree, target->id) };
         }
 
         // 이 tree에서 VoiceOver가 처음 읽을 잎이다 (발행 순서). 없으면 nullptr다.
@@ -1162,7 +1165,7 @@ namespace luil::ios {
             surface.announced_valid = true;
         }
 
-        // 논리 초점이 옮겨 갔는가. 같은 요소의 재게시는 옮김이 아니다.
+        // 알릴 초점(메뉴의 강조, 막대 항목, 논리 초점)이 옮겨 갔는가. 같은 요소의 재게시는 옮김이 아니다.
         const std::optional<std::pair<const surface_view*, ui_element_id>> target { focus_target() };
         const std::u8string key { target.has_value() ? key_of(target->first->surface, target->second) : std::u8string {} };
         LuilAccessibilityElement* const focused { target.has_value() ? element_for(target->first->surface, target->second) : nil };
