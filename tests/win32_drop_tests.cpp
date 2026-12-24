@@ -6,6 +6,7 @@
 #include "luil/win32/drop_data.h"
 #include "luil/win32/win32_window.h"
 #include "win32/win32_clipboard.h"
+#include "win32/window_messages.h"
 #include "win32/window_surface.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -16,7 +17,9 @@
 #include <array>
 #include <cstddef>
 #include <cstring>
+#include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -273,6 +276,8 @@ namespace {
     {
     public:
         std::vector<luil::input_action> dispatched {};
+        // 배분 안에서 도는 일이다 (모달이 도는 동안 표면이 사라지는 것 같은).
+        std::function<void()> on_dispatch {};
         std::vector<std::vector<std::u8string>> fallbacks {};
         // 웹뷰가 있는 것으로 답할 id와 창구다. 물어 온 자리를 함께 남긴다.
         std::u8string drop_page {};
@@ -349,6 +354,8 @@ namespace {
         void dispatch_action(luil::input_action action) override
         {
             dispatched.push_back(std::move(action));
+            if (on_dispatch)
+                on_dispatch();
         }
 
         void deliver_file_drop(const std::vector<std::u8string>& paths) override
@@ -668,6 +675,63 @@ TEST_CASE("A dropped file runs the accepting element or falls back", "[win32][dr
     REQUIRE(context.dispatched.size() == 1u);
     REQUIRE(context.fallbacks.size() == 1u);
     REQUIRE(context.fallbacks[0] == files);
+}
+
+TEST_CASE("A drop finishes after its first action removes the surface", "[win32][drop]")
+{
+    // 액션이 여는 모달 상자의 메시지 루프에서 앱이 그 보조 창이나 popup을 목록에서 뺀 것과 같다.
+    fake_surface_context context {};
+    auto surface { std::make_unique<luil::win32::window_surface>(context) };
+    auto root { std::make_unique<drop_panel>(luil::ui_element_id { luil::ui_element_kind::root }) };
+    root->arrange({ { 0.0f, 0.0f, 200.0f, 200.0f }, 1.0f });
+    luil::drop_target accepting {};
+    accepting.accepts = [](const luil::drag_payload& payload) { return payload.files.empty() == false; };
+    accepting.on_drop = [](const luil::drag_payload&, const luil::ui_action_context&) -> std::vector<luil::input_action> {
+        return { luil::make_app_action(drop_intent { u8"first" }), luil::make_app_action(drop_intent { u8"second" }) };
+    };
+    root->set_drop_target(std::move(accepting));
+    static_cast<void>(surface->set_tree(std::make_shared<const luil::ui_tree>(std::move(root))));
+
+    luil::win32::drop_target_host& drops { *surface };
+    const luil::win32::os_drag_data drag { { u8"C:\\a.txt" }, { u8"CF_HDROP" } };
+    REQUIRE(drops.file_drag_entered(20.0f, 20.0f, drag));
+    context.on_dispatch = [&surface] { surface.reset(); };
+    REQUIRE(drops.file_drag_dropped(20.0f, 20.0f, drag, nullptr, 0));
+    REQUIRE(surface == nullptr);
+    // 남은 액션도 차례대로 나간다.
+    REQUIRE(context.dispatched.size() == 2u);
+    const auto* const last { std::get_if<luil::app_message>(&context.dispatched.back()) };
+    REQUIRE(last != nullptr);
+    REQUIRE(last->get<drop_intent>() != nullptr);
+    REQUIRE(last->get<drop_intent>()->path == u8"second");
+}
+
+TEST_CASE("Accessibility actions finish after the first one removes the surface", "[win32][uia]")
+{
+    fake_surface_context context {};
+    auto surface { std::make_unique<luil::win32::window_surface>(context) };
+    const HWND window { CreateWindowExW(0, L"STATIC", L"", WS_POPUP, 0, 0, 100, 100, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr) };
+    REQUIRE(window != nullptr);
+    surface->attach_window(window);
+    luil::win32::uia_surface_host& access { *surface };
+    std::vector<luil::input_action> actions {};
+    actions.push_back(luil::make_app_action(drop_intent { u8"first" }));
+    actions.push_back(luil::make_app_action(drop_intent { u8"second" }));
+    access.accessibility_dispatch(std::move(actions));
+    // 실행은 창의 다음 차례로 미뤄진다.
+    REQUIRE(context.dispatched.empty());
+
+    context.on_dispatch = [&surface] {
+        if (surface == nullptr)
+            return;
+        surface->detach_window();
+        surface.reset();
+    };
+    const std::optional<LRESULT> handled { surface->handle_surface_message(luil::win32::access_dispatch_message, 0, 0) };
+    DestroyWindow(window);
+    REQUIRE(handled == LRESULT { 0 });
+    REQUIRE(surface == nullptr);
+    REQUIRE(context.dispatched.size() == 2u);
 }
 
 TEST_CASE("A file dropped from another program carries the key state OLE reports", "[win32][drop]")
