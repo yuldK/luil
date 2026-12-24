@@ -2071,6 +2071,32 @@ namespace {
         return controller.process(luil::key_pressed_event { key, control, shift, alt, false, at(10) });
     }
 
+    // Ctrl+Shift+→다. `repeat`이면 누르고 있는 동안의 자동 반복이다.
+    [[nodiscard]] luil::key_pressed_event reorder_chord(const bool repeat = false)
+    {
+        luil::key_pressed_event event { luil::key_code::arrow_right, true, true, false, false, at(10) };
+        event.repeat = repeat;
+        return event;
+    }
+
+    // 작성자 열을 앞으로 옮긴 순서의 표다. 머리글 커서는 옮겨진 이름 열을 따라간다.
+    [[nodiscard]] luil::table_config moved_header_config()
+    {
+        luil::table_config config { header_config(u8"name") };
+        std::swap(config.columns[0], config.columns[1]);
+        return config;
+    }
+
+    // 모든 키를 자기 명령으로 쓰는 앱이다.
+    class command_policy final : public luil::interaction_policy
+    {
+    public:
+        [[nodiscard]] std::vector<luil::input_action> on_key(const luil::ui_tree*, const luil::key_pressed_event&, const luil::interaction_snapshot&) override
+        {
+            return { luil::make_app_action(select_all_intent {}) };
+        }
+    };
+
     // 낸 것이 머리글 커서를 `column`으로 옮기자는 메시지인가.
     [[nodiscard]] bool moves_header(const std::vector<luil::input_action>& actions, const std::u8string& column)
     {
@@ -2306,6 +2332,87 @@ TEST_CASE("Control, Shift and an arrow reorder the header column inside its zone
     REQUIRE(frozen(u8"name", luil::key_code::arrow_right).empty());
     REQUIRE(frozen(u8"alpha", luil::key_code::arrow_left).empty());
     REQUIRE(message_at<reorder_intent>(frozen(u8"alpha", luil::key_code::arrow_right), 0) != nullptr);
+}
+
+TEST_CASE("A column moves by key once per published order", "[ui][table][keys][table-header-keys][reorder]")
+{
+    luil::interaction_controller controller {};
+    controller.set_tree(published(header_config(u8"name")));
+    focus_body(controller);
+    REQUIRE(message_at<reorder_intent>(controller.process(reorder_chord()), 0) != nullptr);
+
+    // 새 tree가 오기 전에는 새로 누른 키도 삼킨다. 옛 순서에서 다시 보내면 첫 옮김이 되돌아간다.
+    REQUIRE(controller.process(reorder_chord()).empty());
+    REQUIRE(controller.last_key_handled());
+
+    // 옮기기 전에 지은 tree가 끼어도 누르고 있는 키는 더 기다린다.
+    controller.set_tree(published(header_config(u8"name")));
+    REQUIRE(controller.follow_moved_item().empty());
+    REQUIRE(controller.process(reorder_chord(true)).empty());
+    REQUIRE(controller.last_key_handled());
+
+    SECTION("the moved order lets the held key go on")
+    {
+        controller.set_tree(published(moved_header_config()));
+        REQUIRE(controller.follow_moved_item().empty());
+        const std::vector<luil::input_action> next { controller.process(reorder_chord(true)) };
+        REQUIRE(message_at<reorder_intent>(next, 0) != nullptr);
+        REQUIRE(message_at<reorder_intent>(next, 0)->moved == u8"name");
+        REQUIRE(message_at<reorder_intent>(next, 0)->target == u8"revision");
+    }
+
+    SECTION("a new press asks again for a move the app refused")
+    {
+        REQUIRE(message_at<reorder_intent>(controller.process(reorder_chord()), 0) != nullptr);
+    }
+}
+
+TEST_CASE("App shortcuts come before the column reorder keys", "[ui][table][keys][table-header-keys][reorder]")
+{
+    command_policy policy {};
+    luil::interaction_controller controller { &policy };
+    controller.set_tree(published(header_config(u8"name")));
+    focus_body(controller);
+    const std::vector<luil::input_action> taken { controller.process(reorder_chord()) };
+    REQUIRE(taken.size() == 1u);
+    REQUIRE(message_at<select_all_intent>(taken, 0) != nullptr);
+
+    // 순서를 바꿀 수 없는 표의 그 조합은 아무도 쓰지 않은 키다.
+    luil::table_config fixed { header_config(u8"name") };
+    fixed.reorder_column = nullptr;
+    editor_policy passive {};
+    luil::interaction_controller plain { &passive };
+    plain.set_tree(published(std::move(fixed)));
+    focus_body(plain);
+    REQUIRE(plain.process(reorder_chord()).empty());
+    REQUIRE(passive.keys == 1);
+    REQUIRE_FALSE(plain.last_key_handled());
+}
+
+TEST_CASE("A moved column does not ask the app to reveal the whole table body", "[ui][table][keys][table-header-keys][reorder]")
+{
+    // 옮긴 열은 표가 스스로 들인다. 초점이 선 본문을 들이면 표를 담은 화면이 열을 옮길 때마다 뛴다.
+    class reveal_policy final : public luil::interaction_policy
+    {
+    public:
+        [[nodiscard]] std::vector<luil::input_action> on_focus_moved(const luil::ui_tree&, const luil::ui_element_id&) override
+        {
+            ++reveals;
+            return {};
+        }
+
+        int reveals { 0 };
+    };
+
+    reveal_policy policy {};
+    luil::interaction_controller controller { &policy };
+    controller.set_tree(published(header_config(u8"name")));
+    focus_body(controller);
+    REQUIRE(message_at<reorder_intent>(controller.process(reorder_chord()), 0) != nullptr);
+    const int before { policy.reveals };
+    controller.set_tree(published(moved_header_config()));
+    REQUIRE(controller.follow_moved_item().empty());
+    REQUIRE(policy.reveals == before);
 }
 
 TEST_CASE("The header cursor answers its key hints", "[ui][table][keys][table-header-keys]")

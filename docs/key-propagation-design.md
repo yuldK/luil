@@ -67,7 +67,7 @@ list->set_key_handler([](const luil::key_pressed_event& event) -> std::optional<
 
 - 기본은 빈 목록이다. 지금 config로 처리기가 실제로 받는 조합만 답한다.
 - 가상 목록은 다중 선택이면 Ctrl+A(`select-all`, `select_all`이 있을 때)와 Ctrl+Space(`toggle-selection`, `toggle_at_cursor`가 있을 때)를 답한다.
-- 순서를 바꾸는 목록 행과 탭은 Ctrl+Shift+화살표(`move-item`)를 답한다. 이 조합만은 앱이 쓰지 않은 키를 받는다 ([순서 바꾸기의 키보드와 보조 기술](keyboard-reorder-design.md)).
+- 순서를 바꾸는 목록 행과 탭은 Ctrl+Shift+화살표(`move-item`)를, 머리글 커서가 선 표는 Ctrl+Shift+←·→(`move-column`)를 답한다. 이 조합만은 앱이 쓰지 않은 키를 받는다 ([순서 바꾸기의 키보드와 보조 기술](keyboard-reorder-design.md)).
 - 화살표·Home·End·Enter·Space처럼 컨트롤이면 늘 쓰는 수정자 없는 키는 싣지 않는다.
 - 초점이 있는 자리에서 쓰이는 키는 `ancestry_of`의 element들이 답한 목록을 합친 것이다. 앱은 그 목록으로 단축키 충돌을 알리거나 도움말에 보인다.
 - `key_chord::control`은 주 단축키다(macOS는 Command). 가상 목록의 Ctrl+Space와 순서 바꾸기의 Ctrl+Shift+화살표는 macOS에서도 물리 Control을 보므로, 그 플랫폼에서 이 힌트를 단축키 글로 그대로 쓰면 ⌘Space·⌘⇧화살표로 잘못 읽힌다.
