@@ -752,6 +752,31 @@ TEST_CASE("A pinch or a moving contact is not the first tap", "[zoom][double_tap
     REQUIRE(tap(controller, 150.0f, 200.0f, 3200).empty());
 }
 
+TEST_CASE("A contact that was taken away breaks the pair of taps", "[zoom][double_tap]")
+{
+    luil::interaction_controller controller {};
+    controller.set_tree(tap_tree(tap_config(), true));
+    REQUIRE(requests_in(tap(controller, 210.0f, 210.0f, 0)).size() == 1u);
+    static_cast<void>(controller.process(luil::pointer_pressed_event { .x = 210.0f, .y = 210.0f, .time = at(60), .device = luil::pointer_device::touch, .pointer_id = 2 }));
+
+    SECTION("시스템 취소")
+    {
+        static_cast<void>(controller.process(luil::pointer_cancelled_event { .device = luil::pointer_device::touch, .pointer_id = 2 }));
+    }
+
+    SECTION("길게 누르기를 끈 설정")
+    {
+        luil::touch_gesture_config touch {};
+        touch.long_press_enabled = false;
+        REQUIRE(controller.set_touch_config(touch));
+    }
+
+    // 끊긴 접촉 앞의 탭과 뒤의 탭은 짝이 아니다. 뒤의 탭은 내용의 클릭이다.
+    const auto after { requests_in(tap(controller, 210.0f, 210.0f, 120, 3)) };
+    REQUIRE(after.size() == 1u);
+    REQUIRE(after[0].value == 7.0f);
+}
+
 TEST_CASE("The first tap still clicks content and its double click comes first", "[zoom][double_tap]")
 {
     luil::interaction_controller controller {};

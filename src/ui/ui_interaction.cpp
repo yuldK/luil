@@ -2500,7 +2500,9 @@ namespace luil {
                 }
                 else
                     last_view_tap_.reset();
-                cancel_touch();
+                // 탭으로 끝났으면 방금 적은 짝을 남긴다. 거둠(`cancel_touch`)이 아니다.
+                touch_.reset();
+                clear_press();
             }
             return actions;
         }
@@ -3662,6 +3664,8 @@ namespace luil {
         if (touch_.has_value() && touch_->phase == touch_phase::dragging)
             abandon_drag();
         touch_.reset();
+        // 거둔 접촉은 탭이 아니다. 그 앞의 탭과 뒤의 탭을 짝지으면 안 된다.
+        last_view_tap_.reset();
         clear_press();
     }
 
