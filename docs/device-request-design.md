@@ -36,7 +36,10 @@ frame은 그 셋을 이미 다 한다.
 | `volume_keys` | 볼륨 올림·내림을 앱에 준다 | 거짓 | 참 | 거짓 |
 | `haptics` | 햅틱을 낸다 | 거짓 | 참 | 진동 장치가 있으면 참 (iPhone 참, iPad·시뮬레이터 거짓) |
 | `global_hotkeys` | 앱이 뒤에 있어도 받는 전역 단축키를 건다 ([전역 단축키](global-hotkey-design.md)) | 참 | 거짓 | 거짓 |
-| `webview_profile_isolation` | 웹뷰의 `user_data_folder`마다 저장소를 가른다 ([웹뷰 합성](webview-composition-design.md)) | 웹뷰를 세우면 참 | 거짓 | 거짓 |
+| `webview_profile_isolation` | 웹뷰의 `user_data_folder`마다 저장소를 가른다 ([웹뷰 합성](webview-composition-design.md)) | 웹뷰를 세우면 참 | 거짓 | iOS 17 이상이면 참 |
+
+macOS의 `webview_profile_isolation`은 macOS 14 이상에서 참이다. 그 아래 판의 WKWebView는 저장소를 자리마다
+가를 수 없다.
 
 창과 표면의 네 칸은 **기본값이 참이고 하지 못하는 host가 끈다.** 이 기능들은 데스크톱에서는 늘 되던 것이라,
 값을 적지 않은 host를 "안 된다"로 읽으면 앱이 되는 단추를 감춘다. 격리처럼 틀리게 약속하면 다른 계정의 상태가
@@ -46,12 +49,11 @@ frame은 그 셋을 이미 다 한다.
 | --- | --- | --- | --- | --- | --- |
 | `webviews` | 웹뷰를 세운다 (`ui_frame::webviews`) | 웹뷰·Direct3D를 넣은 구성이면 참 | 거짓 | 참 | 참 |
 | `screen_capture` | 화면을 남기고 녹화한다 | 참 | 거짓 | 참 | 참 |
-| `topmost` | 주 창을 늘 위에 띄운다 (`ui_frame::topmost`) | 참 | 거짓 | 참 | 참 (읽지 않는다) |
-| `fullscreen` | 주 창을 전체 화면으로 바꾼다 (`ui_frame::fullscreen`) | 참 | 거짓 | 참 | 참 (읽지 않는다) |
+| `topmost` | 주 창을 늘 위에 띄운다 (`ui_frame::topmost`) | 참 | 거짓 | 참 | 거짓 |
+| `fullscreen` | 주 창을 전체 화면으로 바꾼다 (`ui_frame::fullscreen`) | 참 | 거짓 | 참 | 거짓 |
 
-iOS host는 `topmost`와 `fullscreen`의 값을 적지 않는다. 휴대폰·태블릿의 창 설정은 화면 형태
-(`ui_platform::form_factor`)로 가른다. 웹뷰가 실제로 섰는지는 `creation_failed` 사건이, 남기기가 실제로
-됐는지는 `app_delegate::on_runtime_failure`가 말한다.
+웹뷰가 실제로 섰는지는 `creation_failed` 사건이, 남기기가 실제로 됐는지는
+`app_delegate::on_runtime_failure`가 말한다.
 
 하지 못하는 플랫폼도 요청을 **받는다.** 그 일을 하지 않을 뿐이다. 그래서 앱은 플랫폼마다 frame을 다르게
 지을 필요가 없고, 단추나 설정 항목을 둘지만 플래그로 고른다 (mobile demo의 기기 페이지, widgets의 남기기 단추).

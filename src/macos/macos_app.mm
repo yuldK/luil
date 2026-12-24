@@ -1797,6 +1797,10 @@ namespace luil::macos {
             }
             refresh_user_ui_language();
             // 데스크톱이다. 창의 제목 막대는 시스템의 것이라 앱이 caption을 그리지 않는다. 테두리 없는 창이면 앱이 그린다.
+            //  - 웹뷰의 저장소를 자리마다 가르는 것은 macOS 14부터다. 웹뷰 host가 `dataStoreForIdentifier:`를 쓰는 조건과 같아야 한다.
+            bool isolated_profiles { false };
+            if (@available(macOS 14.0, *))
+                isolated_profiles = true;
             set_ui_platform({
                 .form_factor = ui_form_factor::desktop,
                 .window_caption = config_.borderless,
@@ -1812,6 +1816,11 @@ namespace luil::macos {
                     .global_hotkeys = true,
                     .tray_text = true,
                     .system_item_popups = true,
+                    .webviews = true,
+                    .screen_capture = true,
+                    .topmost = true,
+                    .fullscreen = true,
+                    .webview_profile_isolation = isolated_profiles,
                 },
             });
             set_font_fallback(&font_resolver_);
