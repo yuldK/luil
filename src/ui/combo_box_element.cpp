@@ -1,6 +1,8 @@
 #include "luil/ui/combo_box_element.h"
 
 #include "luil/generated/codicons.h"
+#include "luil/theme/ui_style.h"
+#include "luil/ui/font_scale.h"
 #include "luil/ui/label_element.h"
 #include "luil/ui/spinner_element.h"
 #include "luil/ui/stack_element.h"
@@ -102,7 +104,7 @@ namespace luil {
             const auto current { std::find_if(items->begin(), items->end(), [this](const auto& item) { return item.key == config_.highlighted; }) };
             int index { current == items->end() ? -1 : static_cast<int>(current - items->begin()) };
             const bool forward { event.key == key_code::arrow_down || event.key == key_code::page_down };
-            const int page { std::max(1, static_cast<int>(config_.popup_height / 24.0f)) };
+            const int page { std::max(1, static_cast<int>(config_.popup_height / row_height_)) };
             const int count { event.key == key_code::page_down || event.key == key_code::page_up ? page : 1 };
             if (index == -1 && forward == false)
                 index = static_cast<int>(items->size());
@@ -123,8 +125,8 @@ namespace luil {
             if (index >= 0 && index < static_cast<int>(items->size()) && (*items)[static_cast<std::size_t>(index)].enabled)
             {
                 std::vector<input_action> actions { config_.move((*items)[static_cast<std::size_t>(index)].key) };
-                const float height { config_.popup_height - (config_.suggestions.loading ? 24.0f : 0.0f) };
-                const float delta { luil::scroll_delta_to_reveal(static_cast<float>(index) * 24.0f, 24.0f, config_.scroll_offset, height) };
+                const float height { config_.popup_height - (config_.suggestions.loading ? row_height_ : 0.0f) };
+                const float delta { luil::scroll_delta_to_reveal(static_cast<float>(index) * row_height_, row_height_, config_.scroll_offset, height) };
                 if (config_.scroll && delta != 0.0f)
                     actions.push_back(config_.scroll(delta));
                 return actions;
@@ -170,9 +172,10 @@ namespace luil {
             return popup;
         auto root { std::make_unique<stack_element>(ui_element_id { ui_element_kind::none, popup.id }, stack_config {}) };
         if (config_.suggestions.loading)
-            root->add(std::make_unique<spinner_element>(ui_element_id { ui_element_kind::none, popup.id + u8":loading" }, spinner_config { std::u8string { default_text::text_or_default(config_.loading_name, default_text::combo_box_loading()) } }), 24.0f);
+            root->add(std::make_unique<spinner_element>(ui_element_id { ui_element_kind::none, popup.id + u8":loading" }, spinner_config { std::u8string { default_text::text_or_default(config_.loading_name, default_text::combo_box_loading()) } }), row_height_);
         virtual_list_config list {};
         list.owner = popup.id;
+        list.row_height = row_height_;
         list.selected = config_.highlighted;
         list.select = config_.select;
         list.scroll_offset = config_.scroll_offset;
@@ -186,13 +189,14 @@ namespace luil {
         if (list.items.empty() && config_.show_empty_row && answered_empty)
             list.items.push_back({ .key = popup.id + u8":empty", .label = std::u8string { default_text::text_or_default(config_.empty_label, default_text::combo_box_empty()) }, .enabled = false });
         // popup은 담은 만큼만 선다 (`popup_height`는 상한이다). 담을 것이 없으면 높이가 0이라 창이 서지 않는다.
-        const float loading_height { config_.suggestions.loading ? 24.0f : 0.0f };
+        const float loading_height { config_.suggestions.loading ? row_height_ : 0.0f };
         popup.height = std::max(0.0f, std::min(config_.popup_height, loading_height + static_cast<float>(list.items.size()) * list.row_height));
         if (popup.height <= 0.0f)
             return popup;
         root->add_flexible(std::make_unique<virtual_list_element>(std::move(list)));
         keep_input_focus(*root);
-        popup.tree = std::make_shared<const ui_tree>(make_arranged_tree(std::move(root), { 0.0f, 0.0f, popup.width * scale_, popup.height * scale_ }, scale_));
+        // popup은 콤보가 선 tree의 스타일을 잇는다 (하위 메뉴가 부모 tree의 것을 잇는 것과 같다).
+        popup.tree = std::make_shared<const ui_tree>(make_arranged_tree(std::move(root), { 0.0f, 0.0f, popup.width * scale_, popup.height * scale_ }, scale_, {}, style_));
         return popup;
     }
 
@@ -200,6 +204,16 @@ namespace luil {
     {
         set_bounds(context.slot);
         scale_ = context.scale > 0.0f ? context.scale : 1.0f;
+        // 후보 popup은 배치 뒤에 지어지므로 그때 쓸 값을 적어 둔다. 스타일은 열려 있을 때만 복사한다.
+        row_height_ = scaled_control_height(context.measure().style_metrics().controls.row_height);
+        style_.reset();
+        if (config_.open && context.style != nullptr)
+        {
+            // 배치가 따로 받은 치수가 있으면 그것이 이 콤보를 잰 값이다 (`make_arranged_tree`와 같은 규칙).
+            auto carried { std::make_shared<ui_style>(*context.style) };
+            carried->metrics = context.measure().style_metrics();
+            style_ = std::move(carried);
+        }
         const float validation { validation_ != nullptr ? 20.0f * scale_ : 0.0f };
         input_->set_parent_enabled(enabled());
         input_->arrange(context.for_child({ context.slot.x, context.slot.y, context.slot.width, std::max(0.0f, context.slot.height - validation) }));

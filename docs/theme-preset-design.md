@@ -358,6 +358,7 @@ frame.tree = std::make_shared<const luil::ui_tree>(std::move(tree));
 - **읽는 차례**는 그리는 tree의 스타일, `ui_frame::style`, 내장 스타일이다. `ui_frame::style`은 tree에 스타일을 싣지 않은 앱의 길이다.
 - **맞추는 곳은 하나다.** `app_host`가 frame을 게시할 때 주 tree의 스타일이 `ui_frame::style`과 값이 다르면 frame의 사본에 tree의 것을 싣는다. 두 포인터가 같으면 비교도 사본도 없다. tree에만 실은 앱은 게시마다 frame 사본 하나를 치르며, 같은 포인터를 `ui_frame::style`에도 실으면 그것도 없다. 창 테두리, 웹뷰 바닥색, popup 모서리, 한 줄 글의 줄바꿈 처리처럼 플랫폼이 frame에서 읽는 자리가 플랫폼마다의 처리 없이 tree를 따른다. 창 없이 그리는 `render_frame`도 같은 함수를 거친다.
 - **popup은 주인의 스타일을 잇는다.** 메뉴·색·날짜 popup의 config에 `style` 칸이 있고, 폭 측정, 글자 크기와 굵기, 모서리, tree의 배치가 모두 그것을 쓴다. 하위 메뉴는 부모 popup의 tree에서 받는다. 비우면 내장 스타일로 재고 모서리를 정하며 tree에는 싣지 않는다. 싣지 않은 popup tree는 `ui_frame::style`(주 tree의 것)로 그려지므로 스타일을 바꾼 앱은 config에 준다. 내장 스타일을 tree에 박지 않는 것은 `ui_frame::style`만 세운 앱의 popup 색이 내장값이 되지 않게 하기 위해서다. config의 개별 칸(`font_size`, `corner`)은 그것을 덮는다.
+- **라이브러리가 스스로 짓는 popup과 내용 tree**도 같다. 콤보의 후보 popup은 콤보를 배치한 문맥의 스타일을 받아 tree에 싣고, 줄 높이는 그 스타일의 `controls.row_height`다. 스타일 없이 배치한 콤보의 popup에는 싣지 않는다. 편집 메뉴(`make_text_edit_menu`)는 편집 칸이 선 tree의 스타일을 인자로 받고 줄 높이가 본문 크기를 따른다. markdown tooltip(`make_markdown_tooltip`)은 주인이 tree에 들기 전에 지어지므로 앱이 스타일을 인자로 넘긴다. 글 tooltip(`set_tooltip`)은 주인 tree를 그리는 문맥으로 그려 넘길 것이 없다.
 - 주 tree 위에 겹쳐 그리는 popup은 자기 tree의 스타일이 주 tree와 다르면 그 스타일의 팔레트와 치수로 그린다.
 - 배치한 tree를 보관해 다시 쓰는 앱은 스타일을 바꾸면 다시 배치한다. 보관한 tree는 옛 스타일로 배치되고 옛 스타일로 그려진다. 옛 모양이 남을 뿐 어긋나지는 않는다.
 
@@ -376,6 +377,7 @@ frame.tree = std::make_shared<const luil::ui_tree>(std::move(tree));
 | tree의 스타일과 읽는 차례 | `include/luil/ui/ui_tree.h`, `src/ui/ui_tree.cpp`, `src/host/frame_state.cpp` |
 | 게시할 때 맞추기 | `src/host/frame_state.cpp`, `src/host/app_host.cpp`, `src/host/frame_render.cpp` |
 | popup의 스타일 | `include/luil/app/`의 세 popup 헤더, `src/host/menu_popup.cpp`, `src/host/color_picker_popup.cpp`, `src/host/date_picker_popup.cpp` |
+| 라이브러리가 짓는 popup·내용 tree의 스타일 | `src/ui/combo_box_element.cpp`, `src/host/text_edit_menu.cpp`, `src/ui/markdown_element.cpp` |
 | 팔레트 역할, tone, 물러서는 값 | `include/luil/theme/ui_theme.h`, `src/theme/ui_theme.cpp`, `assets/style.json`, `cmake/generate_style.cmake` |
 | 컨트롤 크기와 높이 함수 | `include/luil/theme/ui_style.h`, 표의 요소 헤더와 `src/ui/`의 구현 |
 | 최소 누름 자리 | `src/ui/ui_tree.cpp`, `include/luil/ui/ui_element.h`, `include/luil/ui/root_element.h` |

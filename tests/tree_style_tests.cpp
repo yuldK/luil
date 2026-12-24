@@ -8,6 +8,11 @@
 #include "luil/ui/ui_tree.h"
 
 #include "host/frame_state.h"
+#include "host/text_edit_menu.h"
+#include "luil/text/string_table.h"
+#include "luil/ui/combo_box_element.h"
+#include "luil/ui/markdown_element.h"
+#include "luil/ui/virtual_list_element.h"
 #include "ui/image_backing.h"
 
 #include "include/core/SkImage.h"
@@ -467,4 +472,69 @@ TEST_CASE("Color and date picker popups round and arrange with the given style",
         config.corner = luil::popup_corner::square;
         REQUIRE(luil::make_date_picker_popup({}, config).corner == luil::popup_corner::square);
     }
+}
+
+TEST_CASE("The suggestion popup of a combo box takes the style the combo box was arranged with", "[ui][style][tree-style][combo]")
+{
+    luil::combo_box_config config {};
+    config.open = true;
+    config.popup_height = 400.0f;
+    config.suggestions.items = std::make_shared<const std::vector<luil::combo_suggestion>>(
+        std::vector<luil::combo_suggestion> { { u8"a", u8"a" }, { u8"b", u8"b" }, { u8"c", u8"c" } }
+    );
+    const auto popup_of = [&config](const luil::ui_style* const style, const luil::ui_metrics* const metrics) {
+        luil::combo_box_element combo { { kind_probe, u8"repo" }, {}, config };
+        combo.arrange({ .slot = { 0.0f, 0.0f, 200.0f, 24.0f }, .scale = 1.0f, .metrics = metrics, .style = style });
+        return combo.suggestion_popup();
+    };
+
+    // 스타일 없이 배치하면 내장 치수이고 tree에 내장 스타일을 박지 않는다.
+    const luil::ui_popup plain { popup_of(nullptr, nullptr) };
+    REQUIRE(plain.tree->style() == nullptr);
+    REQUIRE(plain.height == 72.0f);
+
+    const std::shared_ptr<luil::ui_style> style { make_style(20.0f, tree_window) };
+    style->metrics.controls.row_height = 40.0f;
+    const luil::ui_popup styled { popup_of(style.get(), nullptr) };
+    REQUIRE(styled.height == 120.0f);
+    REQUIRE(styled.tree->style() != nullptr);
+    REQUIRE(*styled.tree->style() == *style);
+    const luil::ui_element* const row { styled.tree->find(luil::virtual_list_row_id(u8"repo:suggestions", u8"b")) };
+    REQUIRE(row != nullptr);
+    REQUIRE(row->bounds().height == 40.0f);
+
+    // 배치가 치수를 따로 받았으면 popup도 그 치수다.
+    luil::ui_metrics metrics { style->metrics };
+    metrics.controls.row_height = 30.0f;
+    const luil::ui_popup measured { popup_of(style.get(), &metrics) };
+    REQUIRE(measured.height == 90.0f);
+    REQUIRE(measured.tree->style()->metrics == metrics);
+}
+
+TEST_CASE("The text edit menu takes the given style", "[ui][style][tree-style][text-edit-menu]")
+{
+    const luil::string_lookup strings { luil::text_edit_menu_strings(u8"ko") };
+    const luil::text_input_snapshot value { .text = u8"abc", .caret = 3, .anchor = 0 };
+    const std::shared_ptr<const luil::ui_style> style { make_style(40.0f, tree_window) };
+
+    const float plain_height { luil::text_edit_menu_height() };
+    const float styled_height { luil::text_edit_menu_height(false, style.get()) };
+    REQUIRE(styled_height > plain_height);
+    REQUIRE(luil::make_text_edit_menu(value, strings, 288.0f, plain_height, 1.0f)->style() == nullptr);
+
+    const auto tree { luil::make_text_edit_menu(value, strings, 288.0f, styled_height, 1.0f, style) };
+    REQUIRE(tree->style() == style);
+    const luil::ui_element* const button { tree->find({ luil::ui_element_kind::menu_item, u8"copy" }) };
+    REQUIRE(button != nullptr);
+    REQUIRE(button->bounds().height >= 64.0f);
+}
+
+TEST_CASE("A markdown tooltip carries the given style", "[ui][style][tree-style][markdown]")
+{
+    // 줄바꿈이 스타일을 따르는지는 글꼴이 있어야 읽힌다 (`text_layout_native_tests.cpp`).
+    const luil::markdown_config config { .text = u8"help" };
+    const std::shared_ptr<const luil::ui_style> style { make_style(12.0f, tree_window) };
+
+    REQUIRE(luil::make_markdown_tooltip(config, 100.0f).content->style() == nullptr);
+    REQUIRE(luil::make_markdown_tooltip(config, 100.0f, {}, style).content->style() == style);
 }

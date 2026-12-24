@@ -73,6 +73,8 @@ namespace luil {
         [[nodiscard]] std::optional<std::vector<input_action>> on_key(const key_pressed_event& event) const;
         // 앱이 편집·IME 표시를 반영한 뒤 그 token의 후보 요청을 만든다.
         [[nodiscard]] std::optional<input_action> suggestion_request(std::uint64_t token) const;
+        // 콤보를 배치한 자리에서 후보 popup을 짓는다. popup tree는 콤보를 배치한 스타일을 잇고, 줄 높이는 그 스타일의
+        // `controls.row_height`다. 스타일 없이 배치했으면 내장 스타일이다.
         [[nodiscard]] ui_popup suggestion_popup(std::u8string anchor = {}) const;
         void arrange(const arrange_context& context) override;
         void draw(draw_context& context, const interaction_snapshot& interaction) const override;
@@ -86,6 +88,9 @@ namespace luil {
         text_input_element* input_ { nullptr };
         ui_element* validation_ { nullptr };
         float scale_ { 1.0f };
+        // 배치가 적은, 후보 popup이 따를 줄 높이(논리 픽셀)와 스타일이다.
+        float row_height_ { 24.0f };
+        std::shared_ptr<const ui_style> style_ {};
         bool keys_connected_ { false };
         std::vector<combo_suggestion> visible_items_ {};
     };

@@ -1,5 +1,6 @@
 #include "host/text_edit_menu.h"
 
+#include "luil/theme/ui_style.h"
 #include "luil/ui/dialog_elements.h"
 #include "luil/ui/panel_element.h"
 #include "luil/ui/stack_element.h"
@@ -14,9 +15,10 @@ namespace luil {
         return value.link.empty() == false && value.secret == false && value.composing == false;
     }
 
-    float text_edit_menu_height(const bool link) noexcept
+    float text_edit_menu_height(const bool link, const ui_style* const style) noexcept
     {
-        return (link ? 3.0f : 2.0f) * std::max(48.0f, text_line_height(12.0f, 24.0f)) + 8.0f;
+        const ui_metrics& metrics { (style != nullptr ? *style : default_ui_style()).metrics };
+        return (link ? 3.0f : 2.0f) * std::max(48.0f, text_line_height(metrics.body_font_size, 24.0f)) + 8.0f;
     }
 
     std::vector<std::u8string> text_edit_menu_languages(const std::optional<std::vector<std::u8string>>& chosen, const std::u8string_view os_tag)
@@ -36,7 +38,8 @@ namespace luil {
         return select_strings(library_text::table, text_edit_menu_languages(text_languages(), os_tag));
     }
 
-    std::shared_ptr<const ui_tree> make_text_edit_menu(const text_input_snapshot& value, const string_lookup& strings, const float width, const float height, const float scale)
+    std::shared_ptr<const ui_tree> make_text_edit_menu(
+        const text_input_snapshot& value, const string_lookup& strings, const float width, const float height, const float scale, std::shared_ptr<const ui_style> style)
     {
         using library_text::key;
         const bool selected { value.caret != value.anchor && value.composing == false };
@@ -78,7 +81,6 @@ namespace luil {
         auto panel { std::make_unique<panel_element>(ui_element_id { ui_element_kind::root }, panel_config {}) };
         panel->set_hit_opaque(true);
         panel->set_content(std::move(column));
-        panel->arrange({ { 0.0f, 0.0f, width, height }, scale });
-        return std::make_shared<const ui_tree>(std::move(panel));
+        return std::make_shared<const ui_tree>(make_arranged_tree(std::move(panel), { 0.0f, 0.0f, width, height }, scale, {}, std::move(style)));
     }
 }
