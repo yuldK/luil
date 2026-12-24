@@ -47,15 +47,19 @@ namespace widgets {
         *dropdown = field.get();
         column->add(std::move(field), { .length = luil::dropdown_height, .cross_length = dropdown_width });
 
-        // 우클릭(터치는 길게 누르기)으로 컨텍스트 메뉴를 여는 카드다.
+        // 누르거나 우클릭(터치는 길게 누르기)하면 컨텍스트 메뉴를 여는 카드다. 이름과 왼쪽 누름이 있어야 Tab으로 닿고
+        // 보조 기술에 단추로 읽히며, 초점이 선 카드의 Shift+F10·메뉴 키는 우클릭의 액션을 낸다.
         luil::panel_config surface {};
         surface.background = [](const luil::ui_color_palette& palette) { return palette.surface_background; };
         surface.corner_radius = 6.0f;
         auto card { std::make_unique<luil::panel_element>(luil::ui_element_id { kind_card }, std::move(surface)) };
-        card->set_action(luil::ui_trigger::right_click,
-            [](const luil::ui_action_context& context) -> std::vector<luil::input_action> { return { luil::make_app_action(card_menu_intent { context.x, context.y }) }; });
+        card->set_cursor(luil::ui_cursor::hand);
+        card->set_access_name(u8"보고서.md");
+        const luil::ui_action open_menu { [](const luil::ui_action_context& context) -> std::vector<luil::input_action> { return { luil::make_app_action(card_menu_intent { context.x, context.y }) }; } };
+        card->set_action(luil::ui_trigger::left_click, open_menu);
+        card->set_action(luil::ui_trigger::right_click, open_menu);
         luil::label_config body {};
-        body.text = u8"보고서.md — 우클릭하거나 길게 누르면 메뉴가 뜬다";
+        body.text = u8"보고서.md — 누르거나 우클릭하면 메뉴가 뜬다 (Shift+F10)";
         body.font_size = 12.0f;
         body.color = luil::label_color_role::dim;
         luil::stack_config card_config {};

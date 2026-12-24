@@ -1148,7 +1148,8 @@ target_sources(luil_tests PRIVATE
     "${PROJECT_SOURCE_DIR}/examples/widgets/popups_section.cpp"
     "${PROJECT_SOURCE_DIR}/examples/widgets/status_section.cpp"
     "${PROJECT_SOURCE_DIR}/examples/widgets/toasts_section.cpp"
-    widgets_capture_tests.cpp)
+    widgets_capture_tests.cpp
+    widgets_popups_tests.cpp)
 target_include_directories(luil_tests
     PRIVATE
         "${LUIL_SOURCE_DIRECTORY}"
