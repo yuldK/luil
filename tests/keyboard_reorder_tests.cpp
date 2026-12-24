@@ -1,3 +1,5 @@
+#include "luil/messaging/channel.h"
+#include "luil/messaging/latest_slot.h"
 #include "luil/ui/accessibility.h"
 #include "luil/ui/app_message.h"
 #include "luil/ui/list_element.h"
@@ -17,6 +19,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -229,6 +232,19 @@ namespace {
         return luil::key_pressed_event { key, true, true };
     }
 
+    // 입력을 닫아 pump를 끝내고 thread를 거둔다.
+    struct pump_scope
+    {
+        messaging::channel<luil::raw_input_event>& inbox;
+        std::thread& pump;
+
+        ~pump_scope()
+        {
+            inbox.close();
+            pump.join();
+        }
+    };
+
     // 액션 하나짜리 목록에서 앱 메시지 T를 꺼낸다.
     template<typename T>
     [[nodiscard]] const T* single_message(std::vector<luil::input_action>& actions)
@@ -424,6 +440,90 @@ TEST_CASE("A moved row that left the window is brought back into view", "[ui][li
     CHECK(message->delta == 20.0f);
     // 한 번만 들인다. 그 뒤에 사람이 흘린 frame을 되돌리지 않는다.
     CHECK(controller.follow_moved_item().empty());
+}
+
+TEST_CASE("Ctrl+Shift+arrows move a row of a list on a popup surface", "[ui][list][keyboard][reorder][popup]")
+{
+    const auto popup = [](const std::vector<std::u8string>& keys) {
+        luil::list_config config { make_list(keys) };
+        config.scroll = [](const float delta) { return luil::input_action { luil::app_message { scroll_intent { delta } } }; };
+        // 두 줄만 보이는 창이다.
+        return luil::surface_tree_list { { u8"popup", list_tree(std::move(config), 40.0f) } };
+    };
+    reorder_policy policy {};
+    luil::interaction_controller controller { &policy };
+    controller.set_tree(list_tree(make_list({ u8"x", u8"y" })));
+    controller.set_surface_trees(popup({ u8"a", u8"b", u8"c", u8"d" }));
+    static_cast<void>(controller.process(luil::access_focus_event { row_id(u8"b"), u8"popup" }));
+    REQUIRE(controller.snapshot().focused == row_id(u8"b"));
+    REQUIRE(controller.snapshot().focused_surface == u8"popup");
+
+    // popup은 keyboard focus를 받지 않아 주 창이 키를 나른다. 키의 표면은 비어 있다.
+    require_reorder(controller.process(chord(luil::key_code::arrow_down)), u8"b", u8"c");
+    CHECK(controller.follow_moved_item().empty());
+
+    // 주 창의 tree는 popup의 옮김을 싣지 않는다.
+    controller.set_tree(list_tree(make_list({ u8"x", u8"y" })));
+    CHECK(controller.process(chord(luil::key_code::arrow_down)).empty());
+    CHECK(controller.last_key_handled());
+    CHECK(controller.follow_moved_item().empty());
+
+    controller.set_surface_trees(popup({ u8"a", u8"c", u8"b", u8"d" }));
+    auto revealed { controller.follow_moved_item() };
+    const auto* const message { single_message<scroll_intent>(revealed) };
+    REQUIRE(message != nullptr);
+    CHECK(message->delta == 20.0f);
+    CHECK(controller.snapshot().focused == row_id(u8"b"));
+    CHECK(controller.snapshot().focused_surface == u8"popup");
+    require_reorder(controller.process(chord(luil::key_code::arrow_down)), u8"b", u8"d");
+}
+
+TEST_CASE("The input pump brings a moved row that left the window back into view", "[ui][list][keyboard][reorder][pump]")
+{
+    const bool on_popup { GENERATE(false, true) };
+    CAPTURE(on_popup);
+    const std::u8string surface { on_popup ? u8"popup" : u8"" };
+
+    messaging::channel<luil::raw_input_event> input_inbox { messaging::channel_options { 8, messaging::overflow_policy::drop_oldest, {} } };
+    messaging::channel<luil::app_message> app_inbox { messaging::channel_options { 8, messaging::overflow_policy::reject_newest, {} } };
+    messaging::latest_slot<std::shared_ptr<const luil::ui_tree>> tree_slot {};
+    messaging::latest_slot<luil::surface_tree_list> surface_tree_slot {};
+    messaging::latest_slot<luil::interaction_snapshot> interaction_slot {};
+    // 두 줄만 보이는 창의 목록을 그 표면의 slot에 게시한다.
+    const auto publish = [&](const std::vector<std::u8string>& keys) {
+        luil::list_config config { make_list(keys) };
+        config.scroll = [](const float delta) { return luil::input_action { luil::app_message { scroll_intent { delta } } }; };
+        std::shared_ptr<const luil::ui_tree> tree { list_tree(std::move(config), 40.0f) };
+        if (on_popup)
+            static_cast<void>(surface_tree_slot.publish({ { surface, std::move(tree) } }));
+        else
+            static_cast<void>(tree_slot.publish(std::move(tree)));
+    };
+
+    publish({ u8"a", u8"b", u8"c", u8"d" });
+    REQUIRE(input_inbox.post(luil::access_focus_event { row_id(u8"b"), surface }) == messaging::post_result::posted);
+    REQUIRE(input_inbox.post(chord(luil::key_code::arrow_down)) == messaging::post_result::posted);
+
+    reorder_policy policy {};
+    std::thread pump {
+        [&] { luil::run_ui_input_pump(input_inbox, tree_slot, surface_tree_slot, app_inbox, interaction_slot, {}, &policy, {}); }
+    };
+    // 단언이 실패해도 pump를 끝내고 거둔다.
+    const pump_scope scope { input_inbox, pump };
+
+    messaging::envelope<luil::app_message> received {};
+    REQUIRE(app_inbox.receive_wait(received, std::chrono::seconds { 10 }) == messaging::receive_status::received);
+    const auto* const moved { received.payload.get<reorder_intent>() };
+    REQUIRE(moved != nullptr);
+    CHECK(moved->moved == u8"b");
+    CHECK(moved->target == u8"c");
+
+    // 앱이 옮긴 tree를 게시한다. 더 들어오는 입력이 없어도 pump가 옮긴 행을 따라간다.
+    publish({ u8"a", u8"c", u8"b", u8"d" });
+    REQUIRE(app_inbox.receive_wait(received, std::chrono::seconds { 10 }) == messaging::receive_status::received);
+    const auto* const scrolled { received.payload.get<scroll_intent>() };
+    REQUIRE(scrolled != nullptr);
+    CHECK(scrolled->delta == 20.0f);
 }
 
 TEST_CASE("The reorder chord does not act from inside a focused element of the item", "[ui][keyboard][reorder]")
