@@ -1,6 +1,7 @@
 #include "luil/ui/rich_text.h"
 
 #include "luil/text/utf8_text.h"
+#include "text/url_characters.h"
 
 #include <algorithm>
 #include <array>
@@ -177,9 +178,12 @@ namespace luil {
         }
 
         // 허용한 scheme의 주소다. 앞뒤 공백을 버리고 scheme은 대소문자를 가리지 않는다. 아니면 빈 값이다.
+        //  - 가운데에 `open_url`이 열지 않는 글자(빈칸·따옴표·`<`·`>`·백틱·제어 문자)가 있어도 빈 값이다.
         [[nodiscard]] std::u8string allowed_link(const std::u8string_view href)
         {
             const std::u8string_view destination { trimmed(href) };
+            if (url_has_unopenable_character(destination))
+                return {};
             if (starts_with_ignoring_case(destination, u8"http:") || starts_with_ignoring_case(destination, u8"https:") || starts_with_ignoring_case(destination, u8"mailto:"))
                 return std::u8string { destination };
             return {};

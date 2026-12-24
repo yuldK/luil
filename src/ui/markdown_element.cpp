@@ -2,6 +2,7 @@
 
 #include "luil/text/utf8_text.h"
 #include "luil/ui/draw_primitives.h"
+#include "text/url_characters.h"
 
 #include "include/core/SkCanvas.h"
 #include "include/core/SkPaint.h"
@@ -274,6 +275,9 @@ namespace luil {
                 if (type == MD_SPAN_A)
                 {
                     std::optional<std::u8string> destination { attribute_text(static_cast<MD_SPAN_A_DETAIL*>(detail)->href, builder.limits.max_link_bytes) };
+                    // `open_url`이 열지 않는 글자가 든 주소는 링크로 세우지 않고 글만 남긴다.
+                    if (destination.has_value() && url_has_unopenable_character(*destination))
+                        destination.reset();
                     builder.style.link_id = builder.next_link++;
                     builder.links.push_back({
                         .id = builder.style.link_id,

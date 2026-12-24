@@ -111,6 +111,7 @@ luil_add_source_filter(luil_core_files "text"
     text/utf8_text.cpp
     "${public_headers}/text/utf8_text.h"
     text/library_text.h
+    text/url_characters.h
     text/srt.cpp
     "${public_headers}/text/srt.h"
     text/string_table.cpp

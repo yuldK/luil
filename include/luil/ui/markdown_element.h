@@ -45,7 +45,8 @@ namespace luil {
     // CommonMark의 문단·제목·강조·코드·목록·인용·링크와 취소선을 파싱한다.
     // HTML은 글로 표시하며 이미지의 대체 글만 읽는다. 외부 자원을 가져오지 않는다.
     //  - 맞닿은 같은 서식의 구간은 하나로 합친다.
-    //  - 링크 주소는 거르지 않는다. 원문에 적힌 `javascript:`·`file:` 같은 주소가 그대로 온다.
+    //  - 링크 주소의 scheme은 거르지 않는다. 원문에 적힌 `javascript:`·`file:` 같은 주소가 그대로 온다.
+    //  - `open_url`이 열지 않는 글자(빈칸·따옴표·`<`·`>`·백틱·제어 문자)가 든 주소는 링크가 아니라 글만 남는다.
     [[nodiscard]] std::vector<markdown_block> parse_markdown(std::u8string_view text, const markdown_limits& limits = {});
 
     struct markdown_config
@@ -55,7 +56,7 @@ namespace luil {
         float line_height { 18.0f };
         float block_spacing { 8.0f };
         // 링크를 눌렀을 때 앱 액션을 만든다. 없으면 링크는 표시만 한다.
-        //  - 주소는 원문 그대로이고 거르지 않는다. `javascript:`·`file:`도 온다. 여는 앱은 `open_url`(http·https·mailto만
+        //  - 주소는 원문 그대로이고 scheme은 거르지 않는다. `javascript:`·`file:`도 온다. 여는 앱은 `open_url`(http·https·mailto만
         //    연다)을 거치거나 scheme을 스스로 확인한다.
         std::function<input_action(std::u8string_view destination)> activate_link {};
         // 블록을 폭에서 접는 자리를 고르는 규칙이다 (line_break.h). 비면 앱 스타일의 `text.wrap_policy`다
