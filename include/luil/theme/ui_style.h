@@ -334,6 +334,38 @@ namespace luil {
         [[nodiscard]] bool operator==(const ui_style&) const noexcept = default;
     };
 
+    // 색 테마다. `ui_style`에서 색을 정하는 칸만 모은 값이라, 모양은 그대로 두고 색만 갈아 끼울 수 있다.
+    //  - 고대비는 이 값을 쓰지 않는다 (`color_palette_for`).
+    struct ui_color_scheme
+    {
+        neutral_color_palette dark {};
+        neutral_color_palette light {};
+        accent_tones tones {};
+
+        [[nodiscard]] bool operator==(const ui_color_scheme&) const noexcept = default;
+    };
+
+    // 모양 세트다. `ui_style`에서 글자·모서리·컨트롤 크기와 컴포넌트 모양을 정하는 칸만 모은 값이다.
+    //  - 색을 담지 않으므로 어느 색 테마와도 합쳐지고, 고대비에서도 그대로 쓰인다.
+    struct ui_shape_style
+    {
+        ui_metrics metrics {};
+        tab_bar_style tab_bar {};
+        popup_style popup {};
+        text_style text {};
+
+        [[nodiscard]] bool operator==(const ui_shape_style&) const noexcept = default;
+    };
+
+    // 따로 고른 색 테마와 모양 세트를 한 스타일로 합친다 (docs/theme-preset-design.md의 "형").
+    //  - `compose_style(color_scheme_of(s), shape_style_of(s)) == s`가 언제나 참이다. `ui_style`에 칸을 더하면
+    //    위 두 형 가운데 한쪽과 아래 세 함수에도 더한다.
+    [[nodiscard]] ui_style compose_style(const ui_color_scheme& colors, const ui_shape_style& shape);
+    // 스타일에서 색 테마만 떼어 낸 값이다.
+    [[nodiscard]] ui_color_scheme color_scheme_of(const ui_style& style);
+    // 스타일에서 모양 세트만 떼어 낸 값이다.
+    [[nodiscard]] ui_shape_style shape_style_of(const ui_style& style);
+
     // 빌드 시점에 내장된 스타일이다 (assets/style.json 또는 LUIL_STYLE이 가리킨 파일).
     [[nodiscard]] const ui_style& default_ui_style() noexcept;
 

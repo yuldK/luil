@@ -8,6 +8,38 @@ namespace luil {
         return theme == color_theme::light ? light : dark;
     }
 
+    ui_style compose_style(const ui_color_scheme& colors, const ui_shape_style& shape)
+    {
+        return {
+            .dark = colors.dark,
+            .light = colors.light,
+            .tones = colors.tones,
+            .metrics = shape.metrics,
+            .tab_bar = shape.tab_bar,
+            .popup = shape.popup,
+            .text = shape.text,
+        };
+    }
+
+    ui_color_scheme color_scheme_of(const ui_style& style)
+    {
+        return {
+            .dark = style.dark,
+            .light = style.light,
+            .tones = style.tones,
+        };
+    }
+
+    ui_shape_style shape_style_of(const ui_style& style)
+    {
+        return {
+            .metrics = style.metrics,
+            .tab_bar = style.tab_bar,
+            .popup = style.popup,
+            .text = style.text,
+        };
+    }
+
     ui_color palette_color(const ui_color_palette& palette, const palette_role role) noexcept
     {
         switch (role)
