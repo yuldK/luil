@@ -4713,6 +4713,10 @@ namespace luil::macos {
             state.fullscreen = surface.window != nil && (surface.window.styleMask & NSWindowStyleMaskFullScreen) != 0;
             if (state.fullscreen)
                 state.maximized = false;
+            // 직접 그린 caption은 키 창이 아니면 흐리다. 바뀌는 때는 `on_key_window`가 다시 그린다.
+            //  - popup 판과 도킹 표면은 활성화되지 않는 창이라 기본값(활성 모양)을 둔다.
+            if (surface.popup.has_value() == false && surface.docked == false && surface.window != nil)
+                state.window_active = surface.window.isKeyWindow == YES;
             // popup 판이다 (Win32 `popup_surface::prepare_frame`). 직각 판은 표면이 1px 선을 긋고, 흘린 만큼 tree를 올려 그린다.
             if (surface.popup.has_value())
             {
