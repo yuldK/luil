@@ -765,8 +765,19 @@ namespace luil::ios {
                 dirty_ = true;
             }
             else
+            {
                 commit_and_cancel_input();
+                // 콜백 안에서 돌려준다. 콜백이 돌아간 뒤의 GPU 일은 뒤에 있는 앱에 허락되지 않는다.
+                release_gpu_resources();
+            }
             pump();
+        }
+
+        // 시스템이 메모리가 모자라다고 알렸다. 뒤에 있으면 뒤로 갈 때 이미 돌려줬고, 그때는 GPU에 일을 내지 않는다.
+        void on_memory_warning()
+        {
+            if (visible_)
+                release_gpu_resources();
         }
 
         void on_active(const bool active)
@@ -1288,6 +1299,13 @@ namespace luil::ios {
                                                    if (state->target != nullptr)
                                                        state->target->check_clipboard();
                                                  }]);
+            observers_.push_back([center addObserverForName:UIApplicationDidReceiveMemoryWarningNotification
+                                                     object:nil
+                                                      queue:[NSOperationQueue mainQueue]
+                                                 usingBlock:^(NSNotification*) {
+                                                   if (state->target != nullptr)
+                                                       state->target->on_memory_warning();
+                                                 }]);
         }
 
         void install_gestures()
@@ -1422,6 +1440,13 @@ namespace luil::ios {
             if (renderer_->resize(width_, height_, error) == false)
                 surface_render_failed(error);
             report_renderer();
+        }
+
+        // GPU 캐시를 돌려준다. 뒤에 있는 앱이 쥔 메모리가 많으면 시스템이 그 앱을 먼저 끝낸다. 다음 frame이 다시 짓는다.
+        void release_gpu_resources()
+        {
+            if (renderer_ != nullptr)
+                renderer_->current().release_gpu_resources();
         }
 
         // 지금 그리는 렌더러를 한 줄 남긴다. 처음과 물러선 뒤에만이다 (Android의 logcat 줄과 같은 자리).
