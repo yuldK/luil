@@ -373,11 +373,12 @@ namespace luil {
             }
             [[nodiscard]] access_info accessibility() const override
             {
+                // id가 블록의 차례다. 앞에 블록이 끼어도 글이 그대로인 조각은 다시 읽히지 않게 한다.
                 if (block_->rule)
-                    return { .role = access_role::separator };
+                    return { .role = access_role::separator, .positional_id = true };
                 if (block_->heading > 0)
-                    return { .role = access_role::heading, .name = block_->text, .heading_level = static_cast<int>(block_->heading) };
-                return { .role = access_role::static_text, .name = block_->text };
+                    return { .role = access_role::heading, .name = block_->text, .heading_level = static_cast<int>(block_->heading), .positional_id = true };
+                return { .role = access_role::static_text, .name = block_->text, .positional_id = true };
             }
 
         private:
@@ -444,7 +445,7 @@ namespace luil {
             }
             [[nodiscard]] access_info accessibility() const override
             {
-                return { .role = access_role::link, .name = name_, .value = value_ };
+                return { .role = access_role::link, .name = name_, .value = value_, .mirrors_text = true };
             }
 
         private:
@@ -589,10 +590,10 @@ namespace luil {
             static_cast<markdown_link*>(children()[child].get())->place(std::move(fragments[child]));
 
         // live region은 가장 안쪽에서 한 번 알린다. 문서가 알리면 글자 하나가 늘 때마다 문서 전체를 읽으므로, 바뀐 조각이
-        // 스스로 알리게 한다.
+        // 스스로 알리게 한다. 링크의 글은 조각의 글에 들어 있어 따로 걸지 않는다.
         if (const std::optional<access_live> live { live_region() }; live.has_value())
-            for (const std::unique_ptr<ui_element>& child : children())
-                child->set_live_region(*live);
+            for (const std::size_t part : parts_)
+                children()[part]->set_live_region(*live);
     }
     void markdown_element::draw(draw_context& context, const interaction_snapshot& interaction) const
     {

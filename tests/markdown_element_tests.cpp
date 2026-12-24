@@ -483,12 +483,46 @@ TEST_CASE("Markdown stands in the access tree as one part per block with heading
             markdown->set_live_region(luil::access_live::polite);
             return luil::make_access_snapshot(publish(std::move(markdown)));
         };
-        const auto changes { luil::diff_access_snapshots(live(u8"# Title\n\nfirst"), live(u8"# Title\n\nfirst words")) };
-        std::vector<std::u8string> announced {};
-        for (const luil::access_change& change : changes)
-            if (change.kind == luil::access_change_kind::live_region)
-                announced.push_back(change.id.owner);
-        REQUIRE(announced == std::vector<std::u8string> { u8"doc/block/1" });
+        const auto announced = [&](const std::u8string_view before, const std::u8string_view after) {
+            std::vector<std::u8string> result {};
+            for (const luil::access_change& change : luil::diff_access_snapshots(live(before), live(after)))
+                if (change.kind == luil::access_change_kind::live_region)
+                    result.push_back(change.id.owner);
+            return result;
+        };
+        using owners = std::vector<std::u8string>;
+        REQUIRE(announced(u8"# Title\n\nfirst", u8"# Title\n\nfirst words") == owners { u8"doc/block/1" });
+        // 새 링크의 글은 블록의 글에 있다. 링크도 문서 묶음도 따로 알리지 않는다.
+        REQUIRE(announced(u8"see", u8"see [docs](app:x)") == owners { u8"doc/block/0" });
+        REQUIRE(announced(u8"[a](app:a)", u8"[a](app:a)\n\n[b](app:b)") == owners { u8"doc/block/1" });
+        // 앞에 블록이 끼면 뒤 조각의 번호가 밀린다. 글이 그대로인 조각은 알리지 않는다.
+        REQUIRE(announced(u8"one\n\n[two](app:2)\n\nthree", u8"zero\n\none\n\n[two](app:2)\n\nthree") == owners { u8"doc/block/0" });
+        REQUIRE(announced(u8"one\n\ntwo", u8"zero\n\none\n\ntwo more") == owners { u8"doc/block/0", u8"doc/block/2" });
+        // 블록이 빠지면 새로 읽을 글이 없다.
+        REQUIRE(announced(u8"one\n\ntwo\n\nthree", u8"two\n\nthree").empty());
+        REQUIRE(announced(u8"one\n\ntwo", u8"one").empty());
+        REQUIRE(announced(u8"one\n\ntwo", u8"two\n\none").empty());
+        // 같은 글의 블록이 하나 더 서면 그것은 옮겨 온 것이 아니다.
+        REQUIRE(announced(u8"same", u8"same\n\nsame") == owners { u8"doc/block/1" });
+    }
+    SECTION("a live region around the document still speaks for every change in it")
+    {
+        const auto inside = [&](const std::u8string_view source) {
+            auto pane { std::make_unique<test_group>(luil::ui_element_id { luil::ui_element_kind::root, u8"pane" }) };
+            pane->set_access_role(access_role::pane);
+            pane->set_live_region(luil::access_live::polite);
+            pane->arrange({ .slot = { 0.0f, 0.0f, 400.0f, 400.0f } });
+            auto markdown { make(source) };
+            markdown->arrange({ .slot = { 0.0f, 0.0f, 400.0f, 400.0f }, .measurer = &cells });
+            pane->add(std::move(markdown));
+            return luil::make_access_snapshot(luil::ui_tree { std::move(pane) });
+        };
+        for (const std::u8string_view after : { u8"one\n\ntwo more", u8"two", u8"one" })
+        {
+            const auto changes { luil::diff_access_snapshots(inside(u8"one\n\ntwo"), inside(after)) };
+            REQUIRE(changes.back().kind == luil::access_change_kind::live_region);
+            REQUIRE(changes.back().id.owner == u8"pane");
+        }
     }
 }
 
