@@ -9,8 +9,12 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
+#include <optional>
+#include <string>
 #include <utility>
 #include <variant>
+#include <vector>
 
 namespace luil {
     namespace {
@@ -18,6 +22,9 @@ namespace luil {
         constexpr float handle_strip_height { 24.0f };
         constexpr float handle_bar_width { 32.0f };
         constexpr float handle_bar_height { 4.0f };
+        // 멈춤점을 누름으로도 옮기는 손잡이의 끌기 시작 거리다 (물리 픽셀, `interaction_config::drag_start_distance`와
+        // 같은 단위). 이 안에서 떼면 누름이다.
+        constexpr float handle_drag_start_distance { 6.0f };
         // 옆 시트·서랍이 자리에서 남기는 폭이다 — 뒤의 화면이 보여야 시트임을 안다.
         constexpr float side_reserved_width { 56.0f };
         constexpr float corner_radius { 16.0f };
@@ -33,14 +40,68 @@ namespace luil {
         }
 
         // 아래 시트의 끌기 손잡이다. 가운데에 짧은 막대를 그리고 끌기는 host가 세운다.
+        // 멈춤점을 옮길 길(`set_detent_action`)이 있으면 끌기 말고도 누름, ↑↓, 보조 기술의 펼치기·접기로 옮긴다.
+        // 펼쳐진 상태가 전체 높이다.
         class sheet_handle_element final : public ui_element
         {
         public:
-            explicit sheet_handle_element(const std::u8string& owner)
+            sheet_handle_element(const std::u8string& owner, std::u8string name)
                 : ui_element { { ui_element_kind::sheet_handle, owner } }
+                , name_ { std::move(name) }
             {
                 set_tab_stop(false);
                 set_cursor(ui_cursor::grab);
+                // 누름이 두 멈춤점을 오가므로 누른 채 둔 Enter·Space가 시트를 오르내리게 두지 않는다.
+                set_ignores_key_repeat(true);
+            }
+
+            // `current`는 지금 멈춤점이고 `move`는 그 멈춤점으로 가라는 메시지다. `move`가 비면 끌기만 하는 손잡이라
+            // 초점도 접근 요소도 없다.
+            void set_detent_action(const sheet_detent current, std::function<input_action(sheet_detent)> move)
+            {
+                detent_ = current;
+                move_ = std::move(move);
+                set_tab_stop(move_ != nullptr);
+                if (move_ == nullptr)
+                {
+                    clear_action(ui_trigger::left_click);
+                    set_key_step_target(std::nullopt);
+                    return;
+                }
+                set_action(ui_trigger::left_click, [this](const ui_action_context&) {
+                    return move_to(detent_ == sheet_detent::full ? sheet_detent::half : sheet_detent::full);
+                });
+                key_step_target steps {};
+                steps.axis = focus_axis::vertical;
+                // ↑가 시트를 올린다.
+                steps.up_increases = true;
+                steps.on_step = [this](const value_step step) -> std::optional<std::vector<input_action>> {
+                    // 키로는 닫지 않는다. 반에서 ↓는 삼키고 만다.
+                    if (step == value_step::increase)
+                        return move_to(sheet_detent::full);
+                    if (step == value_step::decrease)
+                        return move_to(sheet_detent::half);
+                    return std::nullopt;
+                };
+                set_key_step_target(std::move(steps));
+            }
+
+            [[nodiscard]] access_info accessibility() const override
+            {
+                if (move_ == nullptr)
+                    return {};
+                return { .role = access_role::button, .name = name_, .expanded = detent_ == sheet_detent::full };
+            }
+
+            [[nodiscard]] std::optional<std::vector<input_action>> access_actions(const access_request& request) const override
+            {
+                if (request.command == access_command::expand || request.command == access_command::collapse)
+                {
+                    if (move_ == nullptr)
+                        return std::nullopt;
+                    return move_to(request.command == access_command::expand ? sheet_detent::full : sheet_detent::half);
+                }
+                return ui_element::access_actions(request);
             }
 
             void arrange(const arrange_context& context) override
@@ -62,7 +123,21 @@ namespace luil {
             }
 
         private:
+            // 그 멈춤점으로 가라는 메시지다. 이미 그 자리면 낼 것이 없다.
+            [[nodiscard]] std::vector<input_action> move_to(const sheet_detent target) const
+            {
+                if (target == detent_)
+                    return {};
+                input_action action { move_(target) };
+                if (std::holds_alternative<std::monostate>(action))
+                    return {};
+                return { std::move(action) };
+            }
+
             float scale_ { 1.0f };
+            std::u8string name_ {};
+            sheet_detent detent_ { sheet_detent::half };
+            std::function<input_action(sheet_detent)> move_ {};
         };
 
         // 시트의 바탕이다. 손잡이와 내용을 품고, 누름을 흡수하며, 시트 밖으로 나간 내용을 자른다.
@@ -153,11 +228,10 @@ namespace luil {
             rect_f paint_ {};
         };
 
-        // 놓은 자리에서 낼 메시지다. 닫는 쪽이 가까우면 닫힘, 아니면 가장 가까운 멈춤점이다.
-        // `velocity`는 놓은 순간의 속도다 (초당 논리 픽셀, 아래가 양수).
-        [[nodiscard]] input_action release_action(const sheet_host_config& config, const float height, const float velocity)
+        // 정해진 결과를 앱에 알리는 메시지다. 끌어 놓기와 손잡이의 누름·키·보조 기술이 같은 길로 낸다.
+        // `velocity`는 놓은 순간의 속도다 (초당 논리 픽셀, 아래가 양수. 끌기가 아니면 0).
+        [[nodiscard]] input_action settled_action(const sheet_host_config& config, const float height, const sheet_settle settle, const float velocity)
         {
-            const sheet_settle settle { settle_sheet(config, height, velocity) };
             if (config.release)
             {
                 // 앱이 움직임을 이어 짜도록 놓은 순간의 높이와 속도를 건넨다. 속도는 높이의 방향으로 바꾼다 (아래가 양수 → 높아지는 쪽이 양수).
@@ -170,6 +244,12 @@ namespace luil {
             if (config.settle)
                 return config.settle(settle.dismiss ? sheet_detent::half : settle.detent);
             return {};
+        }
+
+        // 놓은 자리에서 낼 메시지다. 닫는 쪽이 가까우면 닫힘, 아니면 가장 가까운 멈춤점이다.
+        [[nodiscard]] input_action release_action(const sheet_host_config& config, const float height, const float velocity)
+        {
+            return settled_action(config, height, settle_sheet(config, height, velocity), velocity);
         }
 
         [[nodiscard]] std::vector<input_action> as_list(input_action action)
@@ -291,7 +371,7 @@ namespace luil {
         }
 
         auto surface { std::make_unique<sheet_surface_element>(config_.owner) };
-        auto handle { std::make_unique<sheet_handle_element>(config_.owner) };
+        auto handle { std::make_unique<sheet_handle_element>(config_.owner, config_.handle_access_name.empty() ? config_.name : config_.handle_access_name) };
         handle_ = handle.get();
         surface->add(std::move(handle));
         surface_ = surface.get();
@@ -321,14 +401,21 @@ namespace luil {
         handle_->set_parent_enabled(enabled());
         static_cast<sheet_surface_element*>(surface_)->place(context.for_child(sheet_surface_bounds(config_, context.slot, scale)), context.slot, handle_, content_, kind_);
 
-        // 끌기는 아래 시트만이다. 이번 배치의 자리 높이로 놓을 자리를 정한다.
+        // 멈춤점은 아래 시트만 옮긴다. 이번 배치의 자리 높이로 놓을 자리를 정한다.
+        const float height { context.slot.height / scale };
+        std::function<input_action(sheet_detent)> move {};
+        if (kind_ == sheet_kind::bottom && (config_.settle || config_.release))
+            move = [config = config_, height](const sheet_detent detent) { return settled_action(config, height, { detent, false }, 0.0f); };
+        const bool pressable { move != nullptr };
+        static_cast<sheet_handle_element*>(handle_)->set_detent_action(config_.detent, std::move(move));
+
+        // 끌기도 아래 시트만이다.
         if (kind_ != sheet_kind::bottom || config_.drag == nullptr)
         {
             handle_->set_pointer_drag_target(std::nullopt);
             surface_->set_pan_handoff(std::nullopt);
             return;
         }
-        const float height { context.slot.height / scale };
         auto release = [config = config_, height](const float final_delta, const float velocity) {
             sheet_host_config current { config };
             current.drag_offset += final_delta;
@@ -344,6 +431,8 @@ namespace luil {
         handle.on_release = [release, scale](const ui_action_context&, const drag_velocity velocity) { return as_list(release(0.0f, velocity.y / scale)); };
         // 손잡이는 손가락을 따라 내려간다. 누른 자리가 곧 scrim에 덮여도 끌기가 이어진다.
         handle.follows_pointer = true;
+        // 누름이 뜻을 가지면 거리를 넘기 전까지는 누름이다. 누를 것이 없으면 누르는 즉시 끌기다.
+        handle.start_distance = pressable ? handle_drag_start_distance : 0.0f;
         handle_->set_pointer_drag_target(std::move(handle));
         surface_->set_pan_handoff(pan_handoff_target { scroll_axis::vertical, scale, config_.drag, release });
     }
