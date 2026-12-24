@@ -100,7 +100,7 @@ inline constexpr std::size_t max_clipboard_image_bytes { 256u * 1024u * 1024u };
 
 **읽기(Win32).** 한 번 열어 글과 그림과 번호를 함께 읽는다. 번호는 연 채 읽어 내용과 짝이 맞는다. 글은 `CF_UNICODETEXT`만 보고, 요청의 `max_units`를 넘으면 잘라 넣지 않고 `text_too_large`로 답하며 `html`도 싣지 않는다. 텍스트 칸 붙여넣기와 달리 파일 경로로 대신하지 않는다. 그림은 "PNG", `CF_DIBV5`, `CF_DIB` 순으로 처음 있는 것 하나다. "PNG"는 `encoded`, 나머지는 `dib`다. 블록은 `GlobalSize` 안에서만 읽고 256 MiB를 넘으면 복사하지 않고 `image_too_large`다. 디코더의 바이트 상한과 같은 값이다(image_decode.h 185줄).
 
-**풀기.** `decode_clipboard_image`는 `encoded`를 `decode_image_bytes`에 넘긴다. `dib`는 머리(`BITMAPINFOHEADER`·V4·V5, 12바이트 `BITMAPCOREHEADER`는 `unsupported_format`)를 읽어 24·32비트 `BI_RGB`와 `BI_BITFIELDS`를 직접 RGBA로 옮겨 `make_rgba_image`를 부른다. 코덱이 없다. 팔레트·RLE·16비트 같은 나머지는 14바이트 BMP 파일 머리를 앞에 붙여 `decode_image_bytes`(Skia BMP)에 넘긴다. 머리가 말하는 크기가 블록보다 크면 거절한다. 픽셀 상한(`max_source_pixels`)은 메모리를 잡기 전에 본다. `max_width`·`max_height`는 다 편 뒤 `downscale_image`로 맞춘다.
+**풀기.** `decode_clipboard_image`는 `encoded`를 `decode_image_bytes`에 넘긴다. `dib`는 머리(`BITMAPINFOHEADER`·V4·V5, 12바이트 `BITMAPCOREHEADER`는 `unsupported_format`)를 읽어 24·32비트 `BI_RGB`와 `BI_BITFIELDS`를 직접 RGBA로 옮겨 `make_rgba_image`를 부른다. 코덱이 없다. 머리 안의 색 마스크는 머리가 담은 만큼만 읽는다. 52~55바이트 머리에는 알파 자리가 없어 `BI_ALPHABITFIELDS`여도 알파 없이 읽는다. 넷째를 읽으면 블록 밖이나 픽셀이 알파 마스크가 된다. 팔레트·RLE·16비트 같은 나머지는 14바이트 BMP 파일 머리를 앞에 붙여 `decode_image_bytes`(Skia BMP)에 넘긴다. 머리가 말하는 크기가 블록보다 크면 거절한다. 픽셀 상한(`max_source_pixels`)은 메모리를 잡기 전에 본다. `max_width`·`max_height`는 다 편 뒤 `downscale_image`로 맞춘다.
 
 **알파(읽기).** 알파 마스크가 있으면 곱하지 않은 값으로 읽는다. 32비트 `BI_RGB`는 넷째 바이트를 알파로 보되, 모든 픽셀이 0이면 불투명으로 본다. 그 바이트를 비워 두는 앱이 흔해 그대로 읽으면 그림이 사라진다. 알파 마스크가 있는 `BI_BITFIELDS`도 모든 알파가 0이면 같은 규칙을 따른다(결정 11). 곱한 값을 넣는 앱을 가려내는 규칙은 두지 않는다.
 
