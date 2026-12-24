@@ -23,6 +23,7 @@
 #include "luil/theme/ui_style.h"
 #include "luil/ui/calendar_element.h"
 #include "luil/ui/color_picker_element.h"
+#include "luil/ui/font_scale.h"
 #include "luil/ui/message_box.h"
 #include "luil/ui/rating_element.h"
 #include "luil/ui/root_element.h"
@@ -2214,6 +2215,55 @@ TEST_CASE("The dropdown and the SMB fields and rows of the mobile demo are as ta
         const luil::ui_element* const element { tree.find(id) };
         REQUIRE(element != nullptr);
         REQUIRE(element->bounds().height >= mobile_demo::touch_height);
+    }
+}
+
+TEST_CASE("The rich text toolbar and the text fields of the mobile basics page follow the finger and text sizes", "[mobile-demo][basics][touch]")
+{
+    // 글자 배율 표를 세웠다가 되돌린다.
+    struct scale_guard
+    {
+        explicit scale_guard(const float ratio)
+        {
+            std::vector<float> sizes {};
+            for (int size = 0; size <= 64; ++size)
+                sizes.push_back(static_cast<float>(size) * ratio);
+            REQUIRE(luil::set_system_font_sizes(std::move(sizes)));
+        }
+
+        ~scale_guard()
+        {
+            static_cast<void>(luil::set_system_font_sizes({}));
+        }
+    };
+
+    const float control_height { luil::default_ui_style().metrics.controls.control_height };
+    for (const float ratio : { 1.0f, 2.0f })
+    {
+        CAPTURE(ratio);
+        const scale_guard guard { ratio };
+        const float expected { mobile_demo::pressable_height(control_height) };
+        mobile_demo::basics_page page {};
+        auto content { page.build(400.0f, 1.0f) };
+        const luil::ui_tree tree { luil::make_arranged_tree(std::move(content.element), { 0.0f, 0.0f, 400.0f, content.height }, 1.0f) };
+        const std::vector<luil::ui_element_id> rows {
+            { mobile_demo::kind_layout, u8"rich-toolbar" }, { mobile_demo::kind_number_input }, { mobile_demo::kind_note_input }, { mobile_demo::kind_secret_input }
+        };
+        for (const luil::ui_element_id& id : rows)
+        {
+            const luil::ui_element* const element { tree.find(id) };
+            REQUIRE(element != nullptr);
+            CHECK(element->bounds().height == expected);
+        }
+        // 토글은 제 스타일 높이로 그려진다. 줄이 낮으면 거기서 잘린다. 모바일의 내장 기본은 스타일 높이가 터치 크기라
+        // 그 줄을 채운다.
+        const float toggle_height { luil::check_element::height_for(luil::check_config { .style = luil::check_style::toggle_button }) };
+        for (const std::u8string_view owner : { u8"rich-bold", u8"rich-link" })
+        {
+            const luil::ui_element* const toggle { tree.find({ luil::ui_element_kind::check, std::u8string { owner } }) };
+            REQUIRE(toggle != nullptr);
+            CHECK(toggle->bounds().height == toggle_height);
+        }
     }
 }
 
