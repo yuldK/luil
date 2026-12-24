@@ -6,12 +6,12 @@
 
 ## 문제
 
-앱이 고정 열을 만들 길이 없다.
+고정 열은 표 밖에서 흉내 내기 어렵다.
 
-- 칸의 가로 자리는 비공개다. `column_rect`와 `table_row_element`는 익명 이름공간에 있고([table_element.cpp](../src/ui/table_element.cpp) 20~32행, 118행) 가로 상태는 `scroll_x` 하나뿐이다([table_element.h](../include/luil/ui/table_element.h) 105행). 머리글과 모든 열이 함께 흐른다.
+- 머리글과 모든 열은 가로 상태 `scroll_x` 하나로 함께 흐르고([table_element.h](../include/luil/ui/table_element.h)) 칸의 가로 자리 계산은 비공개다.
 - 표 둘로 흉내 내면 행 모델·선택·커서·세로 스크롤을 두 표가 맞춰야 하고, 휠·키·정렬·초점이 어느 표의 것인지 앱이 가른다. 행의 자리표가 표 owner를 담으므로([table-design.md](table-design.md)) 보조 기술은 DataGrid 둘과 행 두 벌을 읽는다.
-- 가려진 칸을 가릴 도구가 앱에 없다. 자르기는 `clip_children`과 `bounds()` 하나뿐이고 그리기(`draw_children`, [ui_element.cpp](../src/ui/ui_element.cpp) 816행), hit(566행), 놓을 자리(617행), 보이는 자리(`visible_bounds_of`, [ui_tree.cpp](../src/ui/ui_tree.cpp) 578행), 접근 좌표 질의([accessibility.cpp](../src/ui/accessibility.cpp) 44행), 휠·팬 임자([ui_interaction.cpp](../src/ui/ui_interaction.cpp) 853·882행)가 모두 그 규칙만 따른다.
-- 키보드 들이기도 창 전체를 가정한다. `reveal_delta`(table_element.cpp 704행)는 보이는 창을 `[scroll_x, scroll_x + viewport]`로 본다. 고정 구역 뒤에 숨은 칸을 이미 보인다고 판단해 들이지 않는다.
+- 가려진 칸을 가리는 도구는 `clip_children`과 `bounds()`다. 그리기, hit, 놓을 자리, 보이는 자리(`visible_bounds_of`), 접근 좌표 질의, 휠·팬 임자가 모두 그 규칙을 따르므로 고정 구역 뒤의 칸도 이 규칙 위에서 잘라야 한다.
+- 키보드 들이기가 보이는 창을 `[scroll_x, scroll_x + viewport]`로만 보면 고정 구역 뒤에 숨은 칸을 이미 보인다고 판단해 들이지 않는다.
 
 [virtual-list-grid-design.md](virtual-list-grid-design.md)의 "고정 열 수"는 격자의 열 수라 다른 것이다.
 

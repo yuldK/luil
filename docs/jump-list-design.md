@@ -6,10 +6,11 @@
 
 ## 문제
 
-- 점프 목록을 짓는 코드가 없다. `src/`·`include/`·`examples/`·`tests/` 어디에도 `ICustomDestinationList`, `IShellLinkW`, `AddUserTasks`가 없다.
-- 앱이 직접 짤 수는 있으나 맞추기 어렵다. 목록은 창이 아니라 앱 식별(AUMID)에 묶인다. 식별을 단 앱은 같은 id를 `SetAppID`로 줘야 하고, 어긋나면 목록이 다른 단추에 붙거나 보이지 않는다. 식별은 라이브러리가 `run_application_window` 안에서 건다([os-notification-design.md](os-notification-design.md)의 "앱 식별(Windows)"). 앱이 `wWinMain`에서 따로 지으면 이 순서와 id를 앱마다 다시 맞춘다.
-- 목록은 프로세스 밖에 남는다. 셸이 사용자 프로필에 적어 두고 앱이 꺼진 뒤에도, 탐색기가 다시 뜬 뒤에도 보인다. 진행률·오버레이처럼 창이 사라지면 함께 사라지는 상태가 아니라, "지금 바라는 것"과 "지워 달라"를 갈라 말할 길이 든다.
-- 작업은 새 프로세스다. 인자 넘기기가 서기 전에는 떠 있는 앱에 닿지 않고 창이 하나 더 떴다. 이제 `send_to_primary`가 있어 앱이 그 길을 쓰면 닿는다.
+앱이 점프 목록을 직접 지으면 다음을 맞추기 어렵다.
+
+- 목록은 창이 아니라 앱 식별(AUMID)에 묶인다. 식별을 단 앱은 같은 id를 `SetAppID`로 줘야 하고, 어긋나면 목록이 다른 단추에 붙거나 보이지 않는다. 식별은 라이브러리가 `run_application_window` 안에서 건다([os-notification-design.md](os-notification-design.md)의 "앱 식별(Windows)"). 앱이 따로 지으면 이 순서와 id를 앱마다 다시 맞춘다.
+- 목록은 프로세스 밖에 남는다. 셸이 사용자 프로필에 적어 두고 앱이 꺼진 뒤에도, 탐색기가 다시 뜬 뒤에도 보인다. 진행률·오버레이처럼 창과 함께 사라지지 않으므로 "지금 바라는 것"과 "지워 달라"를 갈라 말할 길이 든다.
+- 작업은 새 프로세스다. 떠 있는 앱에 닿으려면 [인자 넘기기](single-instance-args-design.md)의 `send_to_primary`를 써야 하고, 쓰지 않으면 창이 하나 더 뜬다.
 
 ## 공개 형식
 

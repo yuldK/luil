@@ -6,11 +6,11 @@ overlay는 그리기만 한다. 요소가 아니라서 hit test, 입력, 초점,
 
 ## 문제
 
-- 게시된 tree를 한눈에 볼 길이 없다. [ui_tree.h](../include/luil/ui/ui_tree.h)의 `find`·`ancestry_of`·`visible_bounds`·`unarranged`·`duplicate_ids`는 id를 알아야 부르거나 test가 한 번 확인하는 질의다. 화면이 어긋난 앱은 어느 요소가 어디에 배치됐는지 직접 센다.
-- UIA는 이 일을 대신하지 못한다. `access_role::none`인 stack·panel은 접근 tree에서 접히고(ui_tree.cpp `index_element`), 배치 전용 컨테이너의 상자와 hit 흡수는 알리지 않는다.
-- kind를 사람이 읽을 이름으로 바꾸는 표가 라이브러리에 없다. `ui_element_kind`는 숫자이고 AutomationId도 그 수다([ui_element_id.h](../include/luil/ui/ui_element_id.h)). 게시 뒤에 되읽히는 값은 getter뿐이다. 요소의 config는 private이라(예: info_bar_element.h 91행) padding·spacing·weight는 읽을 수 없다.
-- 포인터 자리는 발행되지 않는다. hover는 id 하나로만 오고, 자리(`hover_point`)는 tooltip이 있는 요소 위에서만 기록한다(`record_hover_point`, ui_interaction.cpp 3793행). 이동마다 발행본을 바꾸면 모든 창이 다시 그려져서다(ui_element.h 877·1243행). 그래서 포인터 아래의 label이나 배치 전용 컨테이너를 짚는 길이 지금은 없다.
-- 얹을 자리는 이미 한 곳이다. Win32의 CPU·Direct3D 렌더러와 캡처, Android의 CPU·Vulkan 렌더러가 모두 `draw_frame`(src/host/frame_state.cpp 77행)을 부른다.
+- 화면이 어긋난 앱은 어느 요소가 어디에 배치됐는지 한눈에 볼 길이 필요하다. [ui_tree.h](../include/luil/ui/ui_tree.h)의 `find`·`ancestry_of`·`visible_bounds`·`unarranged`·`duplicate_ids`는 id를 알아야 부르거나 test가 한 번 확인하는 질의다.
+- UIA는 이 일을 대신하지 못한다. `access_role::none`인 stack·panel은 접근 tree에서 접히고, 배치 전용 컨테이너의 상자와 hit 흡수는 알리지 않는다.
+- kind를 사람이 읽을 이름으로 바꾸는 표가 있어야 한다. `ui_element_kind`는 숫자이고 AutomationId도 그 수다([ui_element_id.h](../include/luil/ui/ui_element_id.h)). 게시 뒤에 되읽히는 값은 getter뿐이라 padding·spacing·weight 같은 config 값은 읽을 수 없다.
+- 포인터 자리는 발행되지 않는다. hover는 id 하나로만 오고 자리(`hover_point`)는 tooltip이 있는 요소 위에서만 기록한다. 이동마다 발행본을 바꾸면 모든 창이 다시 그려지기 때문이다.
+- 얹을 자리는 한 곳이다. 모든 렌더러와 캡처가 `draw_frame`([frame_state.cpp](../src/host/frame_state.cpp))을 부른다.
 
 ## 공개 형식
 

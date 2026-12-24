@@ -4,12 +4,13 @@
 
 ## 문제
 
-- 기본 문구 46개가 한국어 리터럴이다([default_text.cpp](../src/ui/default_text.cpp)). 문장을 짓는 함수 일곱은 어순과 숫자 잇기를 몸통에 들고, 낱말 셋(`severity_name`, `theme_picker_label`, `calendar_weekday_short`)은 enum 값마다 글을 고른다.
-- 편집 메뉴만 OS 언어를 따른다. `make_text_edit_menu`가 `bool korean`으로 두 벌을 고르고([text_edit_menu.cpp](../src/host/text_edit_menu.cpp) 21~31행), Android 호출부가 `user_ui_language().starts_with("ko")`로 정한다([android_app.cpp](../src/android/android_app.cpp) 1286행). 기본 문구가 한국어라는 정책([default-text-design.md](default-text-design.md))과 어긋난다.
-- 시스템 강조색 라벨 "시스템"이 [ui_theme.cpp](../src/theme/ui_theme.cpp) 376행에 박혀 있다. `src/theme`은 `src/ui`의 비공개 헤더를 include할 수 없는 아래 층이라 옮기지 못했다.
-- 강조색 이름 25개는 [accents.json](../assets/accents.json)의 한국어 `label`이다. 테마 고르기가 툴팁이자 접근 이름으로 쓴다([theme_picker_element.cpp](../src/ui/theme_picker_element.cpp) 72행). 소비자는 `LUIL_ACCENT_CATALOG`로 카탈로그를 통째 바꿀 뿐 언어별 이름을 줄 길이 없다.
-- 달력과 날짜 칸은 주 시작 요일과 날짜 형식을 OS에서 읽지 않는다([calendar-date-design.md](calendar-date-design.md), [date-picker-design.md](date-picker-design.md)).
-- 한글 검사(`luil_default_text`)는 `src/ui`·`include/luil/ui`만 보고 `default_text.cpp`를 통째로 건너뛴다([verify_default_text.cmake](../cmake/verify_default_text.cmake) 13·53행). 편집 메뉴와 시스템 라벨의 한글은 검사 밖에 있다.
+라이브러리 문구가 문자열 표 밖에 있으면 다음이 생긴다.
+
+- 문장을 짓는 함수가 어순과 숫자 잇기를 몸통에 들고, enum 값마다 글을 고르는 낱말(심각도, 테마, 요일)이 함수에 박힌다. 다른 언어를 낼 수 없다.
+- 자리마다 언어를 다른 규칙으로 고르면 한 화면에서 편집 메뉴만 OS 언어가 되어 기본 문구 정책([default-text-design.md](default-text-design.md))과 어긋난다.
+- `src/theme`은 `src/ui`의 비공개 헤더를 include할 수 없는 아래 층이다. 두 층이 함께 쓰는 표는 아래 층(`src/text`)에 서야 한다.
+- 강조색 이름은 카탈로그([accents.json](../assets/accents.json))의 자료이고 소비자가 `LUIL_ACCENT_CATALOG`로 통째 바꾼다. 언어별 이름은 표가 아니라 카탈로그에 실어야 한다.
+- 달력과 날짜 칸의 주 시작 요일은 지역 값이라 OS에서 읽는 질의가 필요하다([calendar-date-design.md](calendar-date-design.md), [date-picker-design.md](date-picker-design.md)).
 
 ## 공개 형식
 

@@ -1,22 +1,21 @@
 # 묶음 안 Tab과 열린 popup 다시 누르기
 
-controller 한계 둘을 고친다. X-3은 묶음의 대표가 아닌 구성원에 초점이 있을 때 Tab이 순서의 처음으로 가는 것, X-4는 popup이 열린 동안 그것을 연 요소를 다시 누르면 닫힌 frame이 게시된 뒤 뗌에서 다시 열리는 것이다. 메뉴 막대([menu-bar-design.md](menu-bar-design.md))도 같은 함수(초점 이동, 누름과 뗌의 클릭)를 쓴다. 공개 형식은 [ui_tree.h](../include/luil/ui/ui_tree.h)의 `ui_tree::focus_stop_of`와 [ui_events.h](../include/luil/ui/ui_events.h)의 `pointer_pressed_event::closed_popup`이고 나머지는 controller 동작이다.
+controller 규칙 둘을 정한다. X-3은 묶음의 대표가 아닌 구성원에 초점이 있을 때의 Tab이고, X-4는 popup이 열린 동안 그것을 연 요소를 다시 누를 때다. 메뉴 막대([menu-bar-design.md](menu-bar-design.md))도 같은 함수(초점 이동, 누름과 뗌의 클릭)를 쓴다. 공개 형식은 [ui_tree.h](../include/luil/ui/ui_tree.h)의 `ui_tree::focus_stop_of`와 [ui_events.h](../include/luil/ui/ui_events.h)의 `pointer_pressed_event::closed_popup`이고 나머지는 controller 동작이다.
 
 ## 문제
 
-**X-3. 묶음 안에서 Tab이 처음으로 간다.**
+**X-3. 대표가 아닌 구성원의 Tab.**
 
-- `ui_tree::focus_order`는 `collect_focus_stops`로 훑으며 묶음(`focus_group() != none`)을 `group_entry` 하나로 접는다([ui_tree.cpp](../src/ui/ui_tree.cpp)). 대표는 `focus_entry`가 가리키는 항목이고, 없거나 받을 수 없으면 첫 항목이다.
-- `interaction_controller::move_focus`([ui_interaction.cpp](../src/ui/ui_interaction.cpp))는 그 순서에서 `snapshot_.focused`를 `std::find`로 찾는다. 대표가 아닌 구성원은 순서에 없어 찾지 못하고, `next`가 처음(Tab) 또는 끝(Shift+Tab)에 남는다.
-- 분할 버튼의 화살표, `choice_group_element`의 고르지 않은 칸, 탭 막대에서 화살표로 옮긴 탭이 모두 그렇다.
+- `ui_tree::focus_order`는 묶음(`focus_group() != none`)을 `group_entry` 하나로 접는다([ui_tree.cpp](../src/ui/ui_tree.cpp)). 대표는 `focus_entry`가 가리키는 항목이고, 없거나 받을 수 없으면 첫 항목이다.
+- `interaction_controller::move_focus`([ui_interaction.cpp](../src/ui/ui_interaction.cpp))가 그 순서에서 `snapshot_.focused`를 그대로 찾기만 하면 대표가 아닌 구성원은 찾지 못해 순서의 처음(Tab) 또는 끝(Shift+Tab)으로 간다.
+- 분할 버튼의 화살표, `choice_group_element`의 고르지 않은 칸, 탭 막대에서 화살표로 옮긴 탭이 모두 대표가 아닌 구성원이 될 수 있다.
 
-**X-4. 열린 popup의 여는 요소를 다시 누르면 다시 열린다.**
+**X-4. 열린 popup의 여는 요소를 다시 누르기.**
 
-- Win32 표면은 누름마다 `dismiss_popups(popup_dismiss_reason::pointer_press_outside)`를 내고 클릭은 그대로 진행한다([window_surface.cpp](../src/win32/window_surface.cpp)의 `WM_LBUTTONDOWN`). Android도 overlay 밖 누름에서 같은 계기를 낸다([android_app.cpp](../src/android/android_app.cpp)).
-- 클릭은 뗄 때의 tree에서 액션을 꺼낸다. 마우스는 `process_release`가 `hit_test`로 찾은 요소의 `run_trigger`이고, 터치는 `finish_touch_tap`이 `live_touch_target`으로 찾은 요소다.
-- 누름과 뗌 사이에 `open == false` frame이 게시되면 클릭이 build 때의 `open`(거짓)의 반대인 `set_open(true)`를 낸다. 닫으려던 누름이 도로 연다.
+- 표면은 popup 밖 누름마다 닫자는 메시지(`popup_dismiss_reason::pointer_press_outside`)를 내고 클릭은 그대로 진행한다([window_surface.cpp](../src/win32/window_surface.cpp), [android_app.cpp](../src/android/android_app.cpp)).
+- 클릭은 뗄 때의 tree에서 액션을 꺼낸다. 누름과 뗌 사이에 `open == false` frame이 게시되면 클릭이 build 때의 `open`(거짓)의 반대인 `set_open(true)`를 내 닫으려던 누름이 도로 연다.
+- 닫힌 frame이 누름보다 **먼저** 오는 순서도 있다. 표면은 닫자는 메시지를 앱 inbox에 먼저 넣고 누름을 입력 inbox에 넣는다. 입력 thread는 받은 사건을 처리하기 전에 최신 tree를 집으므로, 앱이 그 사이 닫힌 frame을 게시했으면 누를 때 요소는 이미 접혀 있고 누를 때의 액션도 `set_open(true)`다.
 - 드롭다운·분할 버튼·메뉴 막대 항목처럼 절대 메시지로 여닫는 요소에 공통이다.
-- 닫힌 frame이 누름보다 **먼저** 오는 순서도 있다. 표면은 닫자는 메시지를 앱 inbox에 먼저 넣고 누름을 입력 inbox에 넣는다. 입력 thread는 받은 사건을 처리하기 전에 최신 tree를 집으므로([ui_interaction.cpp](../src/ui/ui_interaction.cpp)의 입력 루프), 앱이 그 사이 닫힌 frame을 게시했으면 누를 때 요소는 이미 접혀 있다. 그러면 누를 때의 액션도 `set_open(true)`라 도로 연다. 열린 드롭다운과 분할 버튼 화살표를 터치로 다시 탭할 때 이 순서가 될 수 있고, Win32 `WM_LBUTTONDOWN`도 같은 순서다.
 
 ## 공개 형식
 

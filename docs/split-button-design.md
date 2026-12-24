@@ -6,13 +6,13 @@
 
 ## 문제
 
-앱이 분할 버튼을 만들려면 글자 버튼과 화살표 버튼을 나란히 놓고 직접 이어야 한다.
+앱이 글자 버튼과 화살표 버튼을 나란히 놓아 분할 버튼을 만들면 다음에 막힌다.
 
-- `text_button_element`는 자기 상자 전체를 둥글게 칠한다([dialog_elements.cpp](../src/ui/dialog_elements.cpp)). 두 버튼이 둥근 상자 하나로 보이게 하는 모서리와 구분선은 앱이 그린다.
-- 누를 수 있으면 Tab 자리다(`ui_element::tab_stop`). 한 버튼이 Tab을 두 번 먹는다.
-- 접근성이 막힌다. `invokable()`([uia_provider.cpp](../src/win32/uia_provider.cpp))은 `expanded`를 가진 요소의 Invoke를 내지 않는다. 한 노드에 Invoke와 ExpandCollapse를 함께 달 수 없다.
-- 여닫는 규약이 필드마다 다르다. `dropdown_element`는 `set_open` 절대 메시지를 갖지만 키 처리기가 없다. `set_key_handler`를 쓰는 곳은 콤보·표·가상 목록뿐이고 Alt+↓와 F4를 받는 곳은 없다.
-- 메뉴 자리는 앱이 계산한다. 데모는 build 때 필드 포인터를 남기고 `bounds()`를 배율로 나눠 쓴다([popups_page.cpp](../examples/demo/popups_page.cpp)). 두 host는 아래 공간이 모자라면 popup을 밀기만 한다(Win32 `popup_screen_position`, Android `update_overlays`). 위로 뒤집지 않아 메뉴가 필드를 덮는다.
+- `text_button_element`는 자기 상자 전체를 둥글게 칠한다([dialog_elements.cpp](../src/ui/dialog_elements.cpp)). 두 버튼이 둥근 상자 하나로 보이게 하는 모서리와 구분선은 앱이 그려야 한다.
+- 누를 수 있는 요소는 Tab 자리라(`ui_element::tab_stop`) 한 버튼이 Tab을 두 번 먹는다.
+- `invokable()`([uia_provider.cpp](../src/win32/uia_provider.cpp))은 `expanded`를 가진 요소의 Invoke를 내지 않아, 한 노드에 Invoke와 ExpandCollapse를 함께 달 수 없다.
+- 여닫는 규약(`set_open` 절대 메시지, 여는 키 Alt+↓·F4)이 필드마다 다르면 사용자가 필드마다 다르게 배운다.
+- 메뉴 자리는 앱이 계산해야 한다. host는 작업 영역 밖의 popup을 밀기만 하므로 아래 공간이 모자라면 메뉴가 필드를 덮는다.
 
 ## 공개 형식
 

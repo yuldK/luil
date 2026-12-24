@@ -6,11 +6,13 @@ Alt를 눌렀다 다른 키 없이 떼면 막대 첫 항목에 서고, Alt+글�
 
 ## 문제
 
-- 막대 요소가 없다. 앱이 글자 단추 줄과 `make_menu_popup`을 손으로 잇고, 열린 메뉴 사이 이동은 만들 수 없다. `process_menu_key`([ui_interaction.cpp](../src/ui/ui_interaction.cpp))는 →를 하위 메뉴 열기로, ←를 깊이가 0보다 클 때의 하위 메뉴 닫기로만 쓴다. 깊이 0의 ←/→로 이웃 최상위 메뉴에 갈 길이 없다. 메뉴가 열려 있으면 `process_key`가 메뉴가 갖지 않은 키를 삼켜 Alt+글자로 다른 메뉴에 갈 길도 없다.
-- Alt 단독은 키가 아니다. `modified_key_from_virtual`([surface_input.cpp](../src/win32/surface_input.cpp))이 `VK_MENU`를 `key_code::none`으로 버리고, 규약도 "수정자 키 자체는 키가 아니다"다([keyboard-shortcut-design.md](keyboard-shortcut-design.md)).
-- Alt 뗌은 OS의 메뉴 모드로 간다. [window_surface.cpp](../src/win32/window_surface.cpp)의 `WM_SYSKEYUP`·`WM_SYSCHAR`는 `key_capturing()`일 때만 삼키고 나머지는 `DefWindowProc`의 `SC_KEYMENU`로 간다. 그 뒤의 ↓가 시스템 메뉴를 열 것이다(추정). F10은 `WM_SYSKEYDOWN`이 `key_code::f10`으로 나르지만 그 뗌도 같은 길이다. Alt+글자도 키 이벤트로 오지만 짝인 `WM_SYSCHAR`가 메뉴 없는 창의 경고음이 될 수 있다(추정).
-- 접근 키 칸이 없다(`menu_item_config`([menu_element.h](../include/luil/ui/menu_element.h))는 key·label·icon·enabled·separator_above·kind·checked·shortcut_text·children).
-- 접근성 역할이 없다. `access_role`에 메뉴 막대가 없어 `control_type_for`([uia_provider.cpp](../src/win32/uia_provider.cpp))가 Pane으로 답한다.
+앱이 글자 단추 줄과 `make_menu_popup`을 손으로 이어 막대를 만들면 다음에 막힌다.
+
+- 열린 메뉴 사이 이동을 만들 수 없다. 메뉴 안의 →는 하위 메뉴 열기, ←는 하위 메뉴 닫기라 깊이 0에서 이웃 최상위 메뉴로 가는 길은 막대가 정해야 한다. 메뉴가 열려 있으면 `process_key`가 메뉴가 갖지 않은 키를 삼키므로 Alt+글자로 다른 메뉴에 가는 길도 막대의 몫이다([ui_interaction.cpp](../src/ui/ui_interaction.cpp)).
+- Alt 단독은 키가 아니다. `VK_MENU`는 `key_code::none`이고 수정자 키 자체는 키가 아니다([keyboard-shortcut-design.md](keyboard-shortcut-design.md)). 막대는 Alt 뗌을 따로 알아야 한다.
+- Alt 뗌과 Alt+글자의 시스템 메시지를 OS에 넘기면 메뉴 모드(`SC_KEYMENU`)로 들어가거나 경고음이 난다. 막대가 있는 창은 넘기지 않아야 한다.
+- 접근 키는 항목 글과 따로 받아야 한다.
+- 접근 tree에서 막대는 자기 역할이 있어야 UIA가 MenuBar로 읽는다. 없으면 Pane이다.
 
 ## 공개 형식
 

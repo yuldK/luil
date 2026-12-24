@@ -4,9 +4,8 @@
 
 ## 문제
 
-- 날짜 계산이 없다. `include`·`src`에 `year_month_day`를 쓰는 곳이 없다. 표준 형만으로는 `2026y/January/31d + months { 1 }`이 2월 31일(`ok()` 거짓)이 되어 앱마다 말일 접기를 짓는다.
-- 주 시작 요일과 월·요일 이름의 출처가 없다. 지금 지역 질의는 두 플랫폼 모두 글꼴용 언어 태그 하나다. Win32는 `GetUserPreferredUILanguages`의 첫 태그([win32_fonts.cpp](../src/win32/win32_fonts.cpp)), Android는 `AConfiguration`의 `read_language`([android_app.cpp](../src/android/android_app.cpp) 152~156행)다. 기본 문구는 "OS 언어는 읽지 않는다"([default_text.h](../src/ui/default_text.h) 13행).
-- 날짜 문구는 자리 값 문장이다. 첫 요일은 앱이 `user_first_weekday`로 넣는다. 날짜 꼴의 OS 기본은 넣지 않는다([흡수 문서](i18n-adoption-design.md)).
+- 표준 날짜 형만으로는 달을 넘는 계산이 없는 날을 낸다. `2026y/January/31d + months { 1 }`은 2월 31일(`ok()` 거짓)이라 말일 접기를 앱마다 짓게 된다.
+- 주 시작 요일은 지역마다 다르고 날짜 문구는 언어마다 어순이 다르다. 날짜 문구는 자리 값 문장이고, 첫 요일은 앱이 `user_first_weekday`로 읽어 넣는다. 날짜 꼴의 OS 기본은 넣지 않는다([흡수 문서](i18n-adoption-design.md)).
 
 ## 공개 형식
 

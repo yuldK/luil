@@ -4,11 +4,10 @@
 
 ## 문제
 
-- `transition_to`는 도는 중에 값은 잇지만 속도는 잇지 못한다. 새 전환은 `ease_in_out`으로 출발하고 그 곡선의 시작 기울기는 0이라(`2t²`), 움직이던 값이 멈칫했다가 다시 출발한다. 데모의 사이드바 접힘(`examples/demo_main.cpp`의 `sidebar_motion_`)을 연타하면 그렇게 된다.
-- 손을 뗀 속도는 멈출 자리를 고르는 데만 쓰인다. `settle_sheet(config, height, velocity)`가 속도로 멈춤점을 고르고, 앱은 `settle` 메시지를 받으면 `drag_offset_`을 0으로 바로 붙인다(`examples/mobile_demo/sheets_page.cpp`의 `handle`). 시트가 놓은 자리에서 멈춤점으로 순간이동한다.
-- 그 속도는 앱에 닿지도 않는다. `sheet_host_config::settle`은 멈춤점만, `dismiss`는 계기만 싣는다(`src/ui/sheet_host_element.cpp`의 `release_action`).
-- 속도의 단위가 곳마다 다르다. `drag_velocity`는 초당 물리 픽셀이고, `pan_handoff_target::release`는 초당 논리 픽셀이다. 시트 손잡이의 `on_release`는 물리 값을 받아 `/ scale`로 바꿔 쓴다.
-- 가까운 것으로 스크롤 관성(`interaction_controller::advance_inertia`)이 있다. 지수 감쇠이고 경계에서 멈추는 스크롤 전용이라 목표를 향하는 스프링과 다르다. 이 기능은 건드리지 않는다.
+- `transition_to`는 도는 중에 값은 잇지만 속도는 잇지 못한다. 새 전환은 `ease_in_out`으로 출발하고 그 곡선의 시작 기울기는 0이라(`2t²`), 사이드바 접힘을 연타하듯 도는 중에 목표를 바꾸면 값이 멈칫했다가 다시 출발한다.
+- 손을 뗀 속도를 멈출 자리를 고르는 데만 쓰면(`settle_sheet`) 시트가 놓은 자리에서 멈춤점으로 순간이동한다. 이어 움직이려면 속도가 앱에 닿아야 한다.
+- 속도의 단위가 곳마다 다르다. `drag_velocity`는 초당 물리 픽셀이고 `pan_handoff_target::release`는 초당 논리 픽셀이다.
+- 스크롤 관성(`interaction_controller::advance_inertia`)은 지수 감쇠이고 경계에서 멈추는 스크롤 전용이라 목표를 향하는 스프링과 다르다.
 
 ## 공개 형식
 

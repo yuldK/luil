@@ -4,12 +4,12 @@
 
 ## 문제
 
-앱이 칸 밖의 동작을 되돌리려면 기록을 직접 짓는다.
+앱이 칸 밖의 동작을 되돌리려면 기록을 직접 지어야 한다.
 
-- 지금 있는 되돌리기는 칸 하나의 글 스냅샷뿐이다. `text_edit_state::undo`·`redo`가 시점마다 글 전체를 복사한다([text_edit.h](../include/luil/text/text_edit.h)). 칸 밖에서 바뀌는 상태는 되돌릴 길이 없다. 데모 변경 작업대의 체크·스테이지·버리기가 그렇다([workbench_page.cpp](../examples/demo/workbench_page.cpp)의 `workbench_change_check_intent`·`workbench_stage_all_intent`·메뉴의 `discard`).
-- 앱마다 같은 규칙을 다시 짠다. 되돌릴 정보를 어떻게 들지, 끌기 같은 연속 동작을 한 걸음으로 합칠지, 용량을 어떻게 막을지, 저장한 시점을 어떻게 기억할지, 메뉴의 "실행 취소: …" 글과 켜짐을 어떻게 맞출지다. 칸은 합치기(`text_edit_group`)와 용량(`text_edit_history_limit`, `text_edit_history_byte_limit`)을 이미 정했지만 앱은 그 규칙을 가져다 쓸 수 없다.
-- 키가 어디로 가는지 앱이 알아야 한다. 초점이 칸이면 Ctrl+Z·Ctrl+Shift+Z·Ctrl+Y는 칸이 먼저 먹는다([ui_interaction.cpp](../src/ui/ui_interaction.cpp)의 `process_text_input_key`, `key_code::key_z`·`key_y` 갈래). [key-propagation-design.md](key-propagation-design.md)의 순서에서 텍스트 칸은 4단계, 앱 정책의 `on_key`는 11단계라 앱 stack은 초점이 칸 밖일 때만 닿는다. 이 경계를 약속해 두지 않으면 앱이 이중으로 반응하거나 닿지 않는 자리를 모른다.
-- 명령표(`app_command`)는 있지만 실행 취소·다시 실행 두 항목의 id와 단축키 묶음(Ctrl+Z, Ctrl+Y와 Ctrl+Shift+Z)을 앱마다 다시 적는다. [keyboard_shortcut_tests.cpp](../tests/keyboard_shortcut_tests.cpp)의 다시 실행 예(238~250행)가 그 모양이다.
+- `text_edit_state::undo`·`redo`는 칸 하나의 글 스냅샷이다([text_edit.h](../include/luil/text/text_edit.h)). 체크·스테이지·버리기처럼 칸 밖에서 바뀌는 상태는 되돌리지 못한다.
+- 앱마다 같은 규칙을 다시 짠다. 되돌릴 정보를 어떻게 들지, 끌기 같은 연속 동작을 한 걸음으로 합칠지, 용량을 어떻게 막을지, 저장한 시점을 어떻게 기억할지, 메뉴의 "실행 취소: …" 글과 켜짐을 어떻게 맞출지다. 칸은 합치기(`text_edit_group`)와 용량(`text_edit_history_limit`, `text_edit_history_byte_limit`)을 정해 두지만 앱은 그 규칙을 가져다 쓸 수 없다.
+- 키가 어디로 가는지 앱이 알아야 한다. 초점이 칸이면 Ctrl+Z·Ctrl+Shift+Z·Ctrl+Y는 칸이 먼저 먹는다([ui_interaction.cpp](../src/ui/ui_interaction.cpp)의 `process_text_input_key`). [key-propagation-design.md](key-propagation-design.md)의 순서에서 텍스트 칸은 4단계, 앱 정책의 `on_key`는 11단계라 앱 stack은 초점이 칸 밖일 때만 닿는다. 이 경계를 약속해 두지 않으면 앱이 이중으로 반응하거나 닿지 않는 자리를 모른다.
+- 명령표(`app_command`)에 실행 취소·다시 실행 두 항목의 id와 단축키 묶음(Ctrl+Z, Ctrl+Y와 Ctrl+Shift+Z)을 앱마다 다시 적게 된다.
 
 ## 공개 형식
 

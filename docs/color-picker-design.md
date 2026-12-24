@@ -6,14 +6,14 @@
 
 ## 문제
 
-앱이 색 고르기를 만들려면 색 계산부터 그리기까지 모두 짓는다.
+앱이 색 고르기를 직접 지으면 색 계산부터 그리기까지 모두 맞춰야 한다.
 
-- 색 계산이 없다. HSV 변환과 공개 16진 함수가 없다(16진은 비공개로 스타일 읽기·검사기·데모가 각자 짓는다). [색 공간과 16진 색](color-space-design.md)이 푼다.
-- 그라디언트를 그리는 요소가 없다. `src`에 `SkShader`를 쓰는 곳이 없고 slider 트랙은 단색이다. `SkShaders::LinearGradient`는 두 패키지의 `include/effects/SkGradient.h`에 있다.
-- 2차원 끌기와 키가 없다. `slider_element`는 가로 한 축이고 끌기와 키는 델타다([slider_element.h](../include/luil/ui/slider_element.h) 11~16행). 판은 x·y 두 값을 절대로 낸다. 두 축 키 조합의 선례는 가상 목록 격자다([virtual_list_element.cpp](../src/ui/virtual_list_element.cpp) 540행 ←→ 처리기, 576행 세로 `key_step_target`).
-- 보조 기술의 범위 값은 노드마다 하나다(`access_info::range`, [uia_provider.cpp](../src/win32/uia_provider.cpp) 942행). 판은 값이 둘이다.
-- `accent_picker_element`는 카탈로그 강조색 id를 고르는 묶음이라 임의 색을 고르지 못한다([theme_picker_element.h](../include/luil/ui/theme_picker_element.h)).
-- 요소는 앱에서 `ui_color`를 받지 않는다는 규칙이 있고 예외는 내용의 색(잉크 획)뿐이다([theming.md](concepts/theming.md)). 고를 색은 내용이므로 예외를 넓혀야 한다.
+- 색 계산: HSV 변환과 16진 글의 검사·쓰기가 든다. [색 공간과 16진 색](color-space-design.md)의 함수가 맡는다.
+- 그리기: 채도·명도 판과 색상·알파 막대는 그라디언트다. `slider_element`의 트랙은 단색이라 그대로 쓸 수 없다.
+- 입력: 판은 x·y 두 값을 한 번의 끌기로 절대값으로 내야 하고 두 축의 키가 든다. `slider_element`는 가로 한 축이다([slider_element.h](../include/luil/ui/slider_element.h)).
+- 보조 기술: 접근 tree의 범위 값(`access_info::range`)은 노드마다 하나인데 판은 값이 둘이다.
+- `accent_picker_element`는 카탈로그의 강조색 id를 고르는 묶음이라 임의 색을 고르지 못한다([theme_picker_element.h](../include/luil/ui/theme_picker_element.h)).
+- 요소는 앱에서 `ui_color`를 받지 않는 것이 규칙이다. 고를 색과 견본은 문서 내용이라 잉크 획처럼 예외다([theming.md](concepts/theming.md)).
 
 ## 공개 형식
 

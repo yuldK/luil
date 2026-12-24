@@ -6,13 +6,13 @@
 
 ## 문제
 
-앱이 확인 대화 상자를 만들려면 modal host, 표면, 본문 stack, 단추 행을 손으로 이어야 한다. 데모의 대화([basics_page.cpp](../examples/demo/basics_page.cpp) 696~807행의 `add_overlay`·`make_dialog_body`·`make_dialog_buttons`)가 그 조립이고, 모바일 데모([basics_page.cpp](../examples/mobile_demo/basics_page.cpp) 460~573행)가 거의 같은 복사본이다.
+앱이 확인 대화 상자를 modal host, 표면, 본문 stack, 단추 행으로 직접 이으면 다음이 갈린다.
 
-- 높이를 어림한다. 대화 높이는 `caption_height + 148`이고 본문은 한 줄 label이다. host는 앱이 준 `content_height`를 그대로 쓰고 내용에 묻지 않는다([modal_host_element.cpp](../src/ui/modal_host_element.cpp)의 `arrange` 87~88행). 본문이 길어지거나 글자 크기가 커지면 앱이 숫자를 다시 적어야 한다.
-- 좁은 화면의 폭을 앱이 줄인다. 모바일 데모가 `min(360, width / scale - 2 * page_padding)`를 적는다. 단추 행이 넘칠 때 쌓는 규칙은 어느 데모에도 없다.
-- 채움과 초점이 어긋난다. 데모는 취소에 `focus_entry`를, 초기화에 `default_button`과 강조 채움을 둔다. Enter는 초점 element를 먼저 실행하고 기본 버튼은 그 뒤다([ui_interaction.cpp](../src/ui/ui_interaction.cpp)의 `process_activation_key`가 `process_default_key`보다 앞, 3266·3325행). 코드 순서대로 읽으면 대화가 뜨자마자 친 Enter는 취소를 누르고, 채움은 Enter의 자리를 잘못 말한다. 데모의 안내 글도 같은 말을 한다. 본문 아래 줄이 "Esc로 닫고 Enter로 확인한다"인데([basics_page.cpp](../examples/demo/basics_page.cpp) 768행) 초점은 취소에 있다.
-- 닫는 길이 여럿이고 각자 메시지를 단다. 취소, 초기화, 캡션 ×, Esc, 바깥 누름이 `dialog_intent { false }`를 따로 내고 초기화는 메시지 둘을 낸다. 모바일은 뒤로 가기도 따로 건다([app.cpp](../examples/mobile_demo/app.cpp) 253행). 하나를 빼먹으면 대화가 열린 채 남는다.
-- 심각도 글리프와 접근 이름의 심각도 낱말이 없다.
+- host는 앱이 준 `content_height`를 그대로 쓰고 내용에 묻지 않는다([modal_host_element.cpp](../src/ui/modal_host_element.cpp)의 `arrange`). 본문이 길어지거나 글자 크기가 커지면 앱이 높이 숫자를 다시 적어야 한다.
+- 좁은 화면에서는 폭을 줄이고 단추 행이 넘치면 쌓아야 한다.
+- Enter는 초점 element를 먼저 실행하고 기본 버튼은 그 뒤다([ui_interaction.cpp](../src/ui/ui_interaction.cpp)의 `process_activation_key`가 `process_default_key`보다 앞이다). 초점과 강조 채움을 다른 단추에 두면 채움이 Enter의 자리를 잘못 말한다.
+- 닫는 길이 여럿이다. 단추, 캡션 ×, Esc, 바깥 누름, Android 뒤로 가기가 각자 메시지를 달면 하나를 빼먹어 대화가 열린 채 남는다.
+- 심각도는 글리프와 함께 접근 이름의 낱말로도 알려야 한다.
 
 ## 공개 형식
 
