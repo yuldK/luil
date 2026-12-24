@@ -24,7 +24,7 @@ payload는 `shared_ptr<const void>`로 보관한다. 복사 가능한 envelope�
 
 ## UI 스레드 명령
 
-`ui_command`는 프레임워크가 직접 실행하는 명령이다. `focus_toasts`를 빼면 창 명령이다.
+`ui_command`는 프레임워크가 직접 실행하는 명령이다. `text_edit_menu`와 `focus_toasts`를 빼면 창 명령이다.
 
 | 명령 | 뜻 |
 | --- | --- |
@@ -32,6 +32,7 @@ payload는 `shared_ptr<const void>`로 보관한다. 복사 가능한 envelope�
 | `window_toggle_maximize` | 최대화와 복원을 오간다. |
 | `window_toggle_fullscreen` | 테두리 없는 전체 화면을 오간다 (주 창 전용 — [Win32 창과 표면](window.md)). |
 | `window_close` | 주 창 닫기를 요청한다. 앱이 주 창의 닫힘을 받아 가면(`ui_frame::close`) 그 훅으로 간다. |
+| `text_edit_menu` | 초점 텍스트 칸의 터치 편집 메뉴를 연다. 지원하는 host만 실행한다 (Android·iOS). |
 | `application_exit` | 앱을 끝낸다. 닫힘 훅을 거치지 않는다 ([여러 top-level window](../multi-window-design.md)). |
 | `focus_toasts` | 토스트의 단추로 초점을 옮긴다. 입력 처리기가 받아 UI thread로 넘기지 않으며 `post_ui_command`로는 듣지 않는다 ([토스트](../info-bar-design.md#토스트)). |
 
@@ -39,12 +40,21 @@ payload는 `shared_ptr<const void>`로 보관한다. 복사 가능한 envelope�
 
 `app_ui_command`는 앱이 정의한 불투명 정수와 문자열 인자를 담으며, UI 스레드에서 호출되는 앱 handler가 해석한다. 파일 대화 상자나 외부 프로그램 실행처럼 UI 스레드가 필요한 앱 동작에 사용한다.
 
-클립보드 복사·붙여넣기는 모든 텍스트 컨트롤이 공유하는 Win32 동작이므로 `clipboard_copy_request`와 `clipboard_paste_request`로 제공한다.
+클립보드 복사·붙여넣기는 모든 텍스트 컨트롤이 공유하는 UI 스레드 동작이므로 `clipboard_copy_request`와 `clipboard_paste_request`로 제공한다.
+
+그 밖의 요청도 액션이 돌려주며 앱 logic을 거치지 않고 처리하는 자리가 정해져 있다.
+
+| 액션 | 처리 |
+| --- | --- |
+| `capture_request`·`record_request` | UI 스레드가 표면을 raster로 다시 그려 파일(WebP, 녹화는 애니메이션 WebP)로 남긴다. 실패는 `app_delegate::on_runtime_failure`로 알린다. 지원 여부는 `ui_platform_capabilities::screen_capture`다. |
+| `haptic_request` | logic을 거치지 않고 host의 출력(`app_host::config::haptic`)으로 곧장 간다. 출력이 없는 플랫폼(Windows)에서는 아무 일도 없다. 다른 스레드에서는 `app_host::perform_haptic`을 부른다. |
+| `clipboard_files_copy_request` | UI 스레드가 파일 목록을 클립보드에 쓴다. 빈 목록은 클립보드를 비운다. logic 스레드에서는 `app_host::post_clipboard_request`로 같은 길에 넣는다. |
+| `clipboard_files_paste_request` | UI 스레드가 읽어 `app_delegate::make_file_clipboard_message`로 지은 메시지를 게시한다. `tag`가 요청을 가른다. |
 
 ```cpp
-using input_action = std::variant<
-    std::monostate, app_message, ui_command, app_ui_command,
-    clipboard_copy_request, clipboard_paste_request>;
+using input_action = std::variant<std::monostate, app_message, ui_command, app_ui_command,
+    clipboard_copy_request, clipboard_paste_request, capture_request, record_request, haptic_request,
+    clipboard_files_copy_request, clipboard_files_paste_request>;
 ```
 
 이 variant의 앱별 의미는 `app_message`와 앱 handler에만 있다. 프레임워크는 메시지를 전달하고 실행할 스레드를 선택한다.
