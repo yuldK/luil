@@ -94,6 +94,8 @@ namespace luil::win32 {
             // 알림 ControlType도 없다. 글로 두고 알림 성질은 뒤(LiveRegion)의 몫이다.
             case access_role::alert:
             case access_role::static_text:
+            // 제목 ControlType도 없다. HeadingLevel 속성을 단 글이 그 관례다 (`heading_level_of`).
+            case access_role::heading:
                 return UIA_TextControlTypeId;
             case access_role::tree:
                 return UIA_TreeControlTypeId;
@@ -143,6 +145,12 @@ namespace luil::win32 {
             if (info.role == access_role::header_item)
                 return info.sort.has_value();
             return info.role == access_role::button || info.role == access_role::link || info.role == access_role::menu_item;
+        }
+
+        // UIA HeadingLevel 값이다. 제목이 아니면 HeadingLevel_None이다. 아홉 수준의 값은 잇달아 있다.
+        [[nodiscard]] long heading_level_of(const access_info& info) noexcept
+        {
+            return HeadingLevel_None + access_heading_level(info);
         }
 
         // 머리글 칸의 정렬 상태 글이다 (UIA ItemStatus). 정렬하지 않았거나 정렬할 수 없으면 비어 있다.
@@ -782,6 +790,8 @@ namespace luil::win32 {
                 raise_property(*events_, *provider, UIA_IsEnabledPropertyId, variant_from_bool(before.enabled), variant_from_bool(after.enabled));
             if (before.live != after.live)
                 raise_property(*events_, *provider, UIA_LiveSettingPropertyId, variant_from_int(live_setting_of(before.live)), variant_from_int(live_setting_of(after.live)));
+            if (heading_level_of(before) != heading_level_of(after))
+                raise_property(*events_, *provider, UIA_HeadingLevelPropertyId, variant_from_int(heading_level_of(before)), variant_from_int(heading_level_of(after)));
             // 흘림 자리는 자리(백분율)가 바뀐 축만 알린다 (범위 값과 같은 까닭으로 보이는 몫은 알리지 않는다).
             if (before.scroll.has_value() && after.scroll.has_value())
             {
@@ -1692,6 +1702,10 @@ namespace luil::win32 {
             case UIA_LandmarkTypePropertyId:
                 if (element->accessibility().role == access_role::navigation)
                     set_int(*result, UIA_NavigationLandmarkTypeId);
+                break;
+            case UIA_HeadingLevelPropertyId:
+                if (const access_info info { element->accessibility() }; info.role == access_role::heading)
+                    set_int(*result, static_cast<int>(heading_level_of(info)));
                 break;
             case UIA_ItemStatusPropertyId: {
                 const access_info info { element->accessibility() };

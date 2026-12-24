@@ -427,6 +427,7 @@ TEST_CASE("Access roles have their names and an unknown role has none", "[ui][in
     REQUIRE(luil::access_role_name(luil::access_role::none) == u8"none");
     REQUIRE(luil::access_role_name(luil::access_role::button) == u8"button");
     REQUIRE(luil::access_role_name(luil::access_role::navigation) == u8"navigation");
+    REQUIRE(luil::access_role_name(luil::access_role::heading) == u8"heading");
     REQUIRE(luil::access_role_name(static_cast<luil::access_role>(900)).empty());
     // 글에서는 모르는 값이 `role#<수>`로 읽힌다.
     auto root { make_root({ 0.0f, 0.0f, 100.0f, 100.0f }) };

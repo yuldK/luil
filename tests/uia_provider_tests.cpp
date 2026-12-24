@@ -84,9 +84,10 @@ namespace {
     class role_probe final : public luil::ui_element
     {
     public:
-        role_probe(luil::ui_element_id id, const luil::access_role role)
+        role_probe(luil::ui_element_id id, const luil::access_role role, const int heading_level = 0)
             : ui_element { std::move(id) }
             , role_ { role }
+            , heading_level_ { heading_level }
         {
         }
 
@@ -101,11 +102,12 @@ namespace {
 
         [[nodiscard]] luil::access_info accessibility() const override
         {
-            return { .role = role_, .name = u8"probe" };
+            return { .role = role_, .name = u8"probe", .heading_level = heading_level_ };
         }
 
     private:
         luil::access_role role_ { luil::access_role::none };
+        int heading_level_ { 0 };
     };
 
     class fake_uia_host final : public luil::win32::uia_surface_host
@@ -572,6 +574,64 @@ TEST_CASE("A custom tooltip exposes its summary as UIA help independently of its
     provider->Release();
     root->Release();
 }
+TEST_CASE("A heading is a text that answers its UIA heading level", "[win32][uia]")
+{
+    const auto make_tree = [](const luil::access_role role, const int level) {
+        return std::make_shared<const luil::ui_tree>(
+            luil::make_arranged_tree(std::make_unique<role_probe>(luil::ui_element_id { kind_item, u8"probe" }, role, level), { 0.0f, 0.0f, 200.0f, 100.0f }, 1.0f)
+        );
+    };
+    struct expected_level
+    {
+        luil::access_role role { luil::access_role::heading };
+        int level { 0 };
+        // 비면 답하지 않는다.
+        std::optional<long> heading {};
+    };
+    const std::vector<expected_level> expected {
+        { luil::access_role::heading, 1, HeadingLevel1 },
+        { luil::access_role::heading, 6, HeadingLevel6 },
+        // 적지 않았거나 범위 밖인 수준도 제목 이동에서 빠지지 않는다.
+        { luil::access_role::heading, 0, HeadingLevel1 },
+        { luil::access_role::heading, 12, HeadingLevel9 },
+        { luil::access_role::static_text, 2, std::nullopt },
+    };
+    for (const expected_level& entry : expected)
+    {
+        CAPTURE(entry.level);
+        fake_uia_host host {};
+        host.tree = make_tree(entry.role, entry.level);
+        auto* const root { new luil::win32::uia_root_provider { host } };
+        auto* const probe { root->make_element_provider({ kind_item, u8"probe" }) };
+        VARIANT type {};
+        REQUIRE(probe->GetPropertyValue(UIA_ControlTypePropertyId, &type) == S_OK);
+        REQUIRE(type.lVal == UIA_TextControlTypeId);
+        VARIANT heading {};
+        REQUIRE(probe->GetPropertyValue(UIA_HeadingLevelPropertyId, &heading) == S_OK);
+        REQUIRE(heading.vt == (entry.heading.has_value() ? VT_I4 : VT_EMPTY));
+        if (entry.heading.has_value())
+            REQUIRE(heading.lVal == *entry.heading);
+        probe->Release();
+        root->Release();
+    }
+
+    // 같은 제목의 수준만 바뀌면 그 속성 하나를 알린다.
+    fake_uia_host host {};
+    host.tree = make_tree(luil::access_role::heading, 2);
+    const luil::access_snapshot before { luil::make_access_snapshot(*host.tree) };
+    auto* const root { new luil::win32::uia_root_provider { host } };
+    recording_event_sink sink {};
+    sink.root = static_cast<IRawElementProviderSimple*>(root);
+    root->set_event_sink_for_test(sink);
+    host.tree = make_tree(luil::access_role::heading, 3);
+    root->announce_changes(luil::diff_access_snapshots(before, luil::make_access_snapshot(*host.tree)));
+    REQUIRE(sink.records.size() == 1u);
+    REQUIRE(sink.records[0].property == UIA_HeadingLevelPropertyId);
+    REQUIRE(sink.records[0].old_number == static_cast<double>(HeadingLevel2));
+    REQUIRE(sink.records[0].new_number == static_cast<double>(HeadingLevel3));
+    root->Release();
+}
+
 TEST_CASE("Tree, table, toolbar, separator and status bar roles map to their UIA control types", "[win32][uia]")
 {
     struct expected_type

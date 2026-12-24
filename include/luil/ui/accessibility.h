@@ -76,6 +76,9 @@ namespace luil {
         navigation,
         // 창 위의 최상위 메뉴 줄이다 (`menu_bar_element`). 항목은 `menu_item`이다. UIA에서는 MenuBar다.
         menu_bar,
+        // 글의 제목이다. 수준은 `access_info::heading_level`이다. 화면 읽기가 제목 단위로 건너뛰는 자리다.
+        //  - UIA에서는 HeadingLevel 속성을 단 Text다. macOS에서는 수준을 값으로 답하는 AXHeading이다.
+        heading,
     };
 
     // 범위 값이다 (막대·스크롤 막대·진행률).
@@ -203,6 +206,9 @@ namespace luil {
         //  - 값이 있는 머리글 칸(`header_item`)은 실행(UIA Invoke)을 받는다 — 정렬을 청하는 누름이다.
         //  - platform은 방향을 상태 글(UIA ItemStatus)과 ARIA 정렬(`AriaProperties`의 `sort=`)로 알린다.
         std::optional<access_sort> sort {};
+        // 제목(`access_role::heading`)의 수준이다 (1이 가장 바깥, 9까지). 다른 역할에서는 뜻이 없다.
+        //  - platform은 `access_heading_level`로 읽는다. 범위 밖의 값은 거기서 다듬는다.
+        int heading_level { 0 };
 
         [[nodiscard]] bool operator==(const access_info&) const = default;
     };
@@ -211,6 +217,11 @@ namespace luil {
     // 접근 발행본(`make_access_snapshot`)과 platform의 읽기가 모두 이것으로 읽는다 — 한 값을 두 길로 읽으면 알림과
     // 질의의 답이 어긋난다.
     [[nodiscard]] access_info access_info_of(const ui_element& element);
+
+    // 제목의 수준이다 (1~9). 제목이 아니면 0이다.
+    // 수준을 적지 않았거나 범위 밖인 제목은 가까운 끝으로 다듬는다 — 제목이라고 말하고 수준이 없으면 화면 읽기의 제목
+    // 이동에서 빠진다.
+    [[nodiscard]] int access_heading_level(const access_info& info) noexcept;
 
     // 보조 기술이 시키는 실행이다.
     // 읽기(`access_info`)의 짝이고, 어휘가 platform을 모르는 것도 같다 —

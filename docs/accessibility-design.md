@@ -14,6 +14,7 @@ Luil은 각 Win32 surface를 UI Automation fragment로 공개한다. Element는 
 - `mixed`: 일부만 켜진 체크다. 참이면 `checked`의 값과 무관하게 UIA ToggleState_Indeterminate로 읽힌다 (삼상 체크박스, `check_config::mixed`)
 - `range`: 숫자 최솟값, 최댓값, 현재 값
 - `value`: 현재 text value
+- `heading_level`: 제목(`heading`)의 수준이다 (1~9). 다른 역할에서는 뜻이 없다
 
 선택적 상태가 없으면 해당 개념과 UIA pattern이 적용되지 않는다. `false`는 상태가 존재하고 현재 값이 false라는 뜻이다. Enabled와 focusable 상태는 `access_info`에 중복 저장하지 않는다. Provider가 `ui_element::enabled()`와 `focusable()`을 직접 읽어 일반 입력과 접근성 응답을 일치시킨다.
 
@@ -51,15 +52,18 @@ Modal dialog(`modal_host_config::name`)와 선택 묶음(`choice_group_config::n
 | `menu`, `menu_item` | Menu, MenuItem |
 | `title_bar`, `dialog` | TitleBar, Window |
 | `alert`, `static_text` | Text |
+| `heading` | HeadingLevel 속성을 단 Text |
 | `tree`, `tree_item` | Tree, TreeItem |
 | `table`, `data_item`, `header_item` | DataGrid, DataItem, HeaderItem |
 | `tool_bar`, `separator`, `status_bar` | ToolBar, Separator, StatusBar |
 
 선택 묶음(`choice_group_element`)은 그리는 style과 무관하게 `radio_group`이다. Radio 행이든 toggle 칸이든 하는 일은 여럿 가운데 하나를 고르는 것이라, 항목은 `radio_button`으로 서고 묶음이 그 선택 container가 된다. Toggle 칸은 트랙 위에 고른 칸만 판이 뜨는 자기 element라, radio 행처럼 `selected`로 자기 선택을 싣는다. 상태를 든 것은 그 상태의 패턴으로 실행하므로([접근성 동작](accessibility-action-design.md)의 `invokable`) toggle 칸의 자리도 Invoke가 아니라 Select다.
 
+`heading`은 글의 제목이다. 화면 읽기는 제목 단위로 건너뛰므로 역할과 함께 수준(`access_info::heading_level`)을 낸다. Platform은 `access_heading_level`로 수준을 읽는다. 적지 않았거나 범위 밖인 수준은 거기서 1~9로 다듬는다 — 제목이라고 말하고 수준이 없으면 제목 이동에서 빠진다. UIA의 Level 속성은 계층의 깊이라 제목에는 쓰지 않는다. `set_access_role`은 제목을 받지 않는다. 수준을 함께 줄 자리가 없기 때문이다.
+
 `tree`와 `table`은 `list`처럼 항목의 선택 container다(`access_selection_container`). 표의 본문은 행을 고르는 DataGrid로 선다. Windows의 `table_element` 본문에는 Grid·Table 패턴도 붙는다.
 
-UIA에는 toggle switch, radio group, alert 전용 control type이 없다. 이 구분은 상태와 pattern 동작으로 표현한다. `AutomationId`는 element id에서 `kind:owner` 형식으로 만든다. Automation client, focus, frame 간 identity가 이 id에 의존하므로 application은 안정적이고 고유한 element id를 사용해야 한다.
+UIA에는 toggle switch, radio group, alert, 제목 전용 control type이 없다. 이 구분은 상태와 속성, pattern 동작으로 표현한다. `AutomationId`는 element id에서 `kind:owner` 형식으로 만든다. Automation client, focus, frame 간 identity가 이 id에 의존하므로 application은 안정적이고 고유한 element id를 사용해야 한다.
 
 ## 접근성 tree
 
@@ -138,7 +142,7 @@ Clip되거나 hidden인 element의 rectangle은 비어 있다. Scroll viewport �
 
 ## Property, text, change event
 
-Provider는 Name, ControlType, AutomationId, IsEnabled, IsKeyboardFocusable, HasKeyboardFocus, IsControlElement, IsContentElement를 제공한다. Model container의 항목은 PositionInSet, SizeOfSet을, 계층 항목은 Level도 제공한다. 상태별 값은 해당 UIA pattern을 통해 제공한다.
+Provider는 Name, ControlType, AutomationId, IsEnabled, IsKeyboardFocusable, HasKeyboardFocus, IsControlElement, IsContentElement를 제공한다. Model container의 항목은 PositionInSet, SizeOfSet을, 계층 항목은 Level도 제공한다. 제목은 HeadingLevel을 제공한다. 상태별 값은 해당 UIA pattern을 통해 제공한다.
 
 Model container는 ItemContainer pattern을 제공한다. `FindItemByProperty`는 property 없음(다음 항목), Name, SelectionItemIsSelected, AutomationId로 model 전체를 찾고, 그 밖의 property는 `E_INVALIDARG`로 거절한다. 그 항목은 VirtualizedItem pattern을 제공하며 `Realize`는 그 행을 창 안으로 흘리는 scroll 동작을 dispatch한다. Container의 `GetSelection`은 model의 선택 전체를 반환한다. 칸 좌표와 열 머리글은 [표의 접근성](table-design.md#접근성)을 따른다.
 
@@ -164,7 +168,7 @@ Surface는 직전 published tree의 접근성 snapshot을 보관한다. `make_ac
 
 Role 변경은 structure event를 통한 교체로 취급한다. Element 추가와 제거도 parent structure event가 된다. 단일 선택의 새 selected item이 이미 상태 전환을 표현하면 별도 deselection event를 중복 발생시키지 않는다. 선택 container에 새로 고른 항목이 없으면 상태 전환을 말해 줄 것이 없어, 풀린 항목이 알린다. container 밖의 항목(홀로 선 radio)은 어느 것끼리 하나를 나눠 갖는지 알 수 없어 따로 알리지 않는다. 두 발행본에 모두 있는 항목만 선택 event로 알린다 — 새로 지어진 가상 목록 행은 structure가 말한다.
 
-Win32 root는 이 변경을 UIA property, element-selected, `ElementAddedToSelection`·`ElementRemovedFromSelection`·`Selection_Invalidated`, structure, `LiveRegionChanged` event로 변환한다. property 짝에서 `IsEnabled`, `HelpText`(오류 글이 있으면 그것이 먼저인 읽히는 글), `LiveSetting`, `ScrollVerticalScrollPercent`·`ScrollHorizontalScrollPercent`도 편다.
+Win32 root는 이 변경을 UIA property, element-selected, `ElementAddedToSelection`·`ElementRemovedFromSelection`·`Selection_Invalidated`, structure, `LiveRegionChanged` event로 변환한다. property 짝에서 `IsEnabled`, `HelpText`(오류 글이 있으면 그것이 먼저인 읽히는 글), `LiveSetting`, `HeadingLevel`, `ScrollVerticalScrollPercent`·`ScrollHorizontalScrollPercent`도 편다.
 
 흘리는 창은 `access_info::scroll`(백분율 자리, 100이 끝)을 내주면 Scroll pattern을 내건다. `SetScrollPercent`와 `Scroll`(칸·쪽을 지금 자리에서 백분율로 옮긴다)은 `access_command::set_scroll_percent` 하나로 요소에 간다. 백분율인 까닭은 내용이 계속 늘어나는 목록에서 "끝까지"를 offset으로는 정확히 말할 수 없어서다. `scroll_area_config::scroll_to_percent`를 채운 영역이 pane으로 서서 이 pattern을 내건다. 채우지 않은 영역은 지금처럼 접히고 막대(RangeValue)만 선다. Invoke는 snapshot으로 보이는 상태가 아닌 event이므로 해당 동작을 dispatch할 때 발생한다.
 
@@ -188,7 +192,7 @@ macOS의 짝은 [`src/macos/accessibility_macos.h`](../src/macos/accessibility_m
 - **popup**: popup마다 따로 선 판(`NSPanel`)이라 판의 view에 다리 하나가 선다 ([macOS 창 정책](macos-window-design.md#1-popup-판)). popup tree는 판 하나를 덮는 겹(`accessibility_overlay`)으로 건넨다. 자리는 판에서 흘린 양을 뺀 원점이고 판으로 자른다. 겹 여럿을 한 view에 얹는 길(`update.overlays`)은 그대로 남아 있다.
 - **좌표**: tree는 물리 픽셀이고 view는 점이다. 점 = 픽셀 ÷ `backingScaleFactor`이고 view는 뒤집혀 있다(왼쪽 위 원점). 화면 좌표는 view → 창 → 화면으로 AppKit이 옮긴다. `accessibilityHitTest:`의 인자는 화면 좌표다.
 - **역할**: 표의 한 곳(`ax_role_of`)이 옮긴다. 스위치는 `AXCheckBox`+`AXSwitch`, 켜고 끄는 단추(토글 글자 단추·칩)는 `AXCheckBox`+`AXToggle`, 탭은 `AXRadioButton`+`AXTabButton`, 글 칸은 `AXTextField`(여러 줄은 `AXTextArea`, 암호는 `AXSecureTextField`), 글을 받지 않는 combo는 `AXPopUpButton`, 목록은 한 열짜리 표 `AXTable`이고 그 항목은 `AXRow`(`AXTableRow`, NSTableView 사이드바와 같다), 계층·표는 `AXOutline`·`AXTable`과 `AXRow`다. 행은 이름이 label이고 그릇의 행 목록에서의 차례(AXIndex)와 골라짐을 답하며, 목록·계층·표의 고름은 고른 행(AXSelectedRows)으로 알린다, view 안의 dialog·경고·상태 줄·길잡이는 하위 역할을 단 `AXGroup`(WebKit의 ARIA 관례)이다. 흘리는 판(`access_info::scroll`)은 `AXScrollArea`다.
-- **값**: 체크(토글 단추·체크 메뉴 항목 포함)는 0·1·2(일부), 라디오(메뉴 항목 포함)·탭은 골라짐 0·1, 범위는 지금 값, 글 칸은 글이다. 글(`static_text`)은 이름이 곧 AXValue라 label을 비운다 — VoiceOver가 두 번 읽지 않는다. AXHelp는 UIA HelpText와 같은 글(오류 글이 먼저)이다.
+- **값**: 체크(토글 단추·체크 메뉴 항목 포함)는 0·1·2(일부), 라디오(메뉴 항목 포함)·탭은 골라짐 0·1, 범위는 지금 값, 글 칸은 글이다. 글(`static_text`)은 이름이 곧 AXValue라 label을 비운다 — VoiceOver가 두 번 읽지 않는다. 제목(`heading`, `AXHeading`)은 WebKit의 제목처럼 수준이 AXValue이고 글이 label이다. AXHelp는 UIA HelpText와 같은 글(오류 글이 먼저)이다.
 - **실행**: `AXPress`는 상태를 든 것이면 그 상태의 명령(뒤집기·고르기·펼침의 반대쪽), 아니면 누르는 역할의 누름이다(UIA의 `invokable`과 같은 갈래). `AXIncrement`·`AXDecrement`는 범위의 걸음(알리지 않으면 범위의 20분의 1)만큼 절대 값을 정한다. `AXShowMenu`는 펼침, `AXCancel`은 펼친 것을 접기, 한 줄 칸의 `AXConfirm`은 Enter 키다. 값 쓰기는 글 칸이면 `replace_all`, 범위면 `set_value`, 선택 구간 쓰기는 `place_caret` 두 번이다. 내걸기는 `isAccessibilitySelectorAllowed:`가 정하고 누름은 계획까지 묻는다. 거절(비활성·가둠 뒤·숨은 것·이미 그 상태의 누름)은 UIA와 같다.
 - **배분**: 누름·켬끔·고르기는 `access_click_event`, 초점은 `access_focus_event`, 확정 키는 `key_pressed_event`로 host의 `post_raw_input`에 곧바로 간다. 그 밖의 계획된 액션과 편집은 보조 기술의 호출 안에서 앱을 부르지 않도록 메인 run loop의 다음 차례(공통 모드)로 미뤄 host의 dispatch·편집 창구로 낸다 — Win32의 `access_dispatch_message` 자리다.
 - **알림**: `update`가 발행본이 바뀐 tree마다 `diff_access_snapshots`를 견줘 옮긴다. 이름은 `TitleChanged`, 값은 `ValueChanged`, 선택은 감싼 container의 `SelectedChildrenChanged`(표·계층은 `SelectedRowsChanged`), 행의 펼침은 `RowExpanded`·`RowCollapsed`, 구조는 그 부모(빈 id면 view의 접근 조상)의 `LayoutChanged`다. 새 오류 글은 높은 우선, live region은 그 안의 글을 모아 assertive면 높은·polite면 중간 우선의 `AnnouncementRequested`다. 초점이 옮겨 가면 그 요소의 `FocusedUIElementChanged`, 초점 칸의 caret·선택이 옮겨 가면 `SelectedTextChanged`다. 보조 기술이 받아 가지 않은 요소에는 쏘지 않는다.
