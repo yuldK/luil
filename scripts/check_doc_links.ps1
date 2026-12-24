@@ -1,3 +1,4 @@
+#requires -Version 7
 # README와 설계 문서의 저장소 상대 링크를 확인한다. 인터넷과 설치한 SDK에 의존하지 않는다.
 param([string]$root = (Split-Path -Parent $PSScriptRoot))
 

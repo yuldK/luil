@@ -1,3 +1,4 @@
+#requires -Version 7
 [CmdletBinding()]
 param(
     [string]$output = (Join-Path $PSScriptRoot '../build/json-brace-trap/include'),

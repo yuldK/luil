@@ -16,7 +16,8 @@ third_party 의존성과 Codicons 자산에는 각 원본의 라이선스와 고
 - Windows 11 x64
 - Visual Studio 2022 또는 2026, MSVC 19.40 이상
 - Windows SDK 10.0.22621.0 이상
-- CMake 4.2 이상과 PowerShell
+- CMake 4.2 이상
+- PowerShell 7(`pwsh`). `scripts/`의 스크립트는 Windows에 기본으로 든 Windows PowerShell 5.1에서는 돌지 않는다
 
 [CMakePresets.json](CMakePresets.json)에 라이브러리·예제·테스트 구성이 있다.
 아래 명령은 저장소 루트에서 실행한다. Visual Studio 2022를 사용하면
@@ -24,8 +25,8 @@ third_party 의존성과 Codicons 자산에는 각 원본의 라이선스와 고
 
 ```powershell
 git submodule update --init third_party/nlohmann_json
-scripts\fetch_skia.ps1 -Configuration Debug,Release
-scripts\fetch_webview2.ps1
+pwsh -Command "& ./scripts/fetch_skia.ps1 -Configuration Debug,Release"
+pwsh -File scripts/fetch_webview2.ps1
 cmake --preset vs2026-release
 cmake --build --preset vs2026-release
 ```
@@ -104,7 +105,7 @@ Windows에서는 구성·빌드·테스트에 같은 이름을 쓴다. Debug와 
 옵션은 새 폴더에서 다시 지정한다. Release에는 messaging의 AddressSanitizer 검증이 포함된다.
 `smoke` 레이블은 실제 창에서 CPU·Direct3D·fallback 경로를 확인하며,
 `package` 레이블은 설치 위치를 옮긴 뒤 외부 소비자 프로젝트를 빌드한다.
-소스 형식은 `scripts\check_source_style.ps1`로 검사한다. 줄 배치는 formatter가 아니라
+소스 형식은 `pwsh -File scripts/check_source_style.ps1`로 검사한다. 줄 배치는 formatter가 아니라
 손으로 맞춘다 ([코드 컨벤션](docs/code-style.md)). 문서의 저장소 상대 링크는
 `pwsh -File scripts/check_doc_links.ps1`로 검사한다.
 
@@ -120,8 +121,8 @@ APK로 싼다. Android Studio(SDK·JBR), NDK r27d, Ninja가 필요하다
 ([빌드 체계](docs/concepts/build-system.md#android)).
 
 ```powershell
-scripts\fetch_skia.ps1 -Target android-arm64 -Configuration Debug,Release
-scripts\fetch_game_activity.ps1
+pwsh -Command "& ./scripts/fetch_skia.ps1 -Target android-arm64 -Configuration Debug,Release"
+pwsh -File scripts/fetch_game_activity.ps1
 $env:ANDROID_NDK_HOME = "$env:LOCALAPPDATA\Android\Sdk\ndk\27.3.13750724"
 cmake --preset android-arm64 -DCMAKE_MAKE_PROGRAM="<ninja.exe 경로>"
 cmake --build --preset android-arm64-release
