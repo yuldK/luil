@@ -300,7 +300,7 @@ namespace luil::net {
                 return entry.code_page;
 
         // `iso-8859-1`·`latin1`은 표 밖에서 1252로 받는다 (위 주석의 이유다).
-        if (same_ascii_ci(name, u8"iso-8859-1") || same_ascii_ci(name, u8"iso8859-1") || same_ascii_ci(name, u8"iso_8859-1") || same_ascii_ci(name, u8"latin1") || same_ascii_ci(name, u8"l1")
+        if (same_ascii_ci(name, u8"iso-8859-1") || same_ascii_ci(name, u8"iso8859-1") || same_ascii_ci(name, u8"iso_8859-1") || same_ascii_ci(name, u8"latin1") || same_ascii_ci(name, u8"latin-1") || same_ascii_ci(name, u8"l1")
             || same_ascii_ci(name, u8"cp819") || same_ascii_ci(name, u8"csisolatin1"))
             return 1252u;
 

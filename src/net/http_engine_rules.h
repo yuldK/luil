@@ -63,7 +63,7 @@ namespace luil::net {
     };
 
     // Android와 macOS·iOS의 변환기가 함께 보는 별칭표다. Windows의 표(net/winhttp/http_text_transcode.cpp)와 같은 문자
-    // 집합으로 읽어야 한다 (http_text_transcode_tests.cpp가 견준다). `latin-1`은 Windows 표에 없는 이름이다.
+    // 집합으로 읽어야 한다 (http_text_transcode_tests.cpp가 견준다).
     inline constexpr std::array<charset_alias, 24> charset_aliases {
         charset_alias { u8"euc-kr", charset_family::korean },
         charset_alias { u8"ks_c_5601-1987", charset_family::korean },
