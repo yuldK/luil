@@ -4,7 +4,11 @@
 #include "luil/text/line_break.h"
 #include "luil/theme/ui_theme.h"
 
+#include <memory>
 #include <optional>
+#include <span>
+#include <string_view>
+#include <vector>
 
 namespace luil {
     // 여러 줄 글의 줄 나눔 정책이다 (`text::line_break_policy`). 같은 형을 두 이름공간에서 쓸 수 있다.
@@ -303,8 +307,8 @@ namespace luil {
         [[nodiscard]] bool operator==(const text_style&) const noexcept = default;
     };
 
-    // 앱이 정하는 스타일이다 — 두 테마의 중립 색, accent tone, 치수.
-    // 키 컬러(accent)와 테마 선호는 여기 없다. 그 둘은 사용자 설정(`appearance_settings`)이고,
+    // 앱이 정하는 스타일이다 — 두 테마의 중립 색, accent tone, 고를 수 있는 강조색, 치수.
+    // **고른** 키 컬러(accent)와 테마 선호는 여기 없다. 그 둘은 사용자 설정(`appearance_settings`)이고,
     // 이것은 **앱의 것**이라 계층이 다르다: 설정이 바뀌어도 스타일은 그대로다.
     //
     // 내장값은 assets/style.json에서 빌드 시점에 만들어진다 (`default_ui_style`).
@@ -325,6 +329,9 @@ namespace luil {
         // 글의 스타일이다. 한 줄 도우미의 줄바꿈 처리(`line_break`)는 host가 그리는 표면의 스타일에서 읽고,
         // 여러 줄 글의 정책(`wrap_policy`)은 배치 문맥(`arrange_context::style`)과 그리기 문맥(`draw_context::wrap_policy`)으로 닿는다.
         text_style text {};
+        // 이 색 테마가 고르게 하는 강조색이다. 비우면 카탈로그(`accent_catalog`)를 따른다.
+        //  - 고른 id는 `accent_for(style, id)`가 이 목록에서 찾는다. 더하고 빼는 것은 `add_accent`·`remove_accent`다.
+        accent_list accents {};
 
         // 테마의 중립 색이다.
         // 고대비는 중립 색을 쓰지 않으므로 dark를 돌려준다 — 부르는 쪽이 고대비를
@@ -341,6 +348,8 @@ namespace luil {
         neutral_color_palette dark {};
         neutral_color_palette light {};
         accent_tones tones {};
+        // 이 색 테마의 강조색 목록과 사다리다 (`ui_style::accents`).
+        accent_list accents {};
 
         [[nodiscard]] bool operator==(const ui_color_scheme&) const noexcept = default;
     };
@@ -365,6 +374,87 @@ namespace luil {
     [[nodiscard]] ui_color_scheme color_scheme_of(const ui_style& style);
     // 스타일에서 모양 세트만 떼어 낸 값이다.
     [[nodiscard]] ui_shape_style shape_style_of(const ui_style& style);
+
+    // --- 색 테마의 강조색 (docs/theme-preset-design.md의 "강조색") ---
+    // 이 테마에서 고를 수 있는 강조색이다. 시스템 강조색은 넣지 않는다 (`system_accent`).
+    //  - 자리는 그 값의 `accents`를 고치지 않는 동안 유효하다.
+    [[nodiscard]] std::span<const accent_definition> accents_of(const ui_style& style) noexcept;
+    [[nodiscard]] std::span<const accent_definition> accents_of(const ui_color_scheme& scheme) noexcept;
+
+    // 고른 id가 이 테마에서 뜻하는 강조색이다. 팔레트, 강조색 견본, 테마 카드가 모두 이것으로 찾는다.
+    //  - `system`은 시스템 강조색을 이 테마의 사다리로 지은 것이다. 나머지는 이 테마의 목록에서 찾는다.
+    //  - 없거나 비었으면 테마의 기본 강조색, 그것도 없으면 라이브러리 기본 강조색이다. 앱에 저장된 id는 그대로 두므로
+    //    그 색이 있는 테마로 돌아오면 고른 색이 다시 선다.
+    [[nodiscard]] accent_definition accent_for(const ui_style& style, std::u8string_view id) noexcept;
+
+    // 이 테마의 목록에 강조색을 더한다. 같은 id가 있으면 제자리에서 바꾼다. 카탈로그를 따르던 목록에는 카탈로그가 펼쳐진다.
+    //  - 빈 id와 예약 id(`system_accent_id`)는 거절하고 `false`다.
+    //  - 글이 읽히지 않는 색은 옮긴다. `soft`와 `emphasis_foreground`의 밝기만, 색 규칙을 넘는 가장 가까운 자리로 옮기고
+    //    `accent`와 `hover`는 그대로 둔다. 잰 바탕은 부를 때의 중립 색과 tone이므로 그것을 먼저 채운다.
+    //  - 게시한 스타일은 다른 thread가 읽는다. 제자리에서 고치지 말고 사본을 고쳐 새 포인터를 싣는다.
+    bool add_accent(ui_style& style, const accent_key& accent);
+    bool add_accent(ui_style& style, const accent_spec& accent);
+    bool add_accent(ui_color_scheme& scheme, const accent_key& accent);
+    bool add_accent(ui_color_scheme& scheme, const accent_spec& accent);
+    // 목록에서 뺀다. 카탈로그 항목도 뺄 수 있다. 목록에 없는 id면 `false`다.
+    bool remove_accent(ui_style& style, std::u8string_view id);
+    bool remove_accent(ui_color_scheme& scheme, std::u8string_view id);
+
+    // `style`에 앱의 강조색을 모두 더한 새 스타일이다. 목록은 테마마다 따로이므로, 어느 테마에서나 보일 색을 가진 앱은
+    // 테마를 바꿀 때 이것으로 다시 싣는다. 색마다 그 테마의 사다리로 새로 짓는다.
+    //  - `add_accent`가 거절하는 항목은 건너뛴다.
+    [[nodiscard]] std::shared_ptr<const ui_style> with_accents(const ui_style& style, std::span<const accent_key> accents);
+
+    // --- 색 규칙 (docs/theme-preset-design.md의 "색 규칙") ---
+    // 글과 선이 읽히는지를 재는 규칙이다.
+    enum class color_rule
+    {
+        // 링크와 강조 글자(`link_foreground`)다.
+        link_text,
+        // 옅은 강조 단추의 쉼과 hover, 켜진 토글 위의 글자(`accent_emphasis_foreground`)다.
+        soft_button_text,
+        soft_button_hover_text,
+        active_toggle_text,
+        // 입력 칸에서 고른 구간의 글자(`selection_foreground`)다.
+        selection_text,
+        // 키보드 초점 테(`focus_ring`)다.
+        focus_ring,
+        // 입력 칸의 자리 표시 글(`placeholder_foreground`)이다.
+        placeholder_text,
+        error_text,
+        success_text,
+    };
+
+    // 규칙을 잰 자리다. 단추나 입력 칸의 채움은 이 바탕 위에 얹는다.
+    enum class color_rule_surface
+    {
+        window,
+        surface,
+        raised,
+    };
+
+    // 규칙을 어긴 자리 하나다.
+    struct color_scheme_issue
+    {
+        color_rule rule { color_rule::link_text };
+        color_rule_surface surface { color_rule_surface::window };
+        // `dark`나 `light`다.
+        color_theme theme { color_theme::dark };
+        // 어긴 강조색이다. 강조색과 무관한 규칙이면 비어 있다. 정적 수명이다.
+        std::u8string_view accent_id {};
+        // 잰 두 색이다. 알파를 바탕에 합성한 불투명 색이다.
+        ui_color foreground { 0 };
+        ui_color background { 0 };
+        float contrast { 0.0f };
+        float minimum { 0.0f };
+
+        [[nodiscard]] bool operator==(const color_scheme_issue&) const noexcept = default;
+    };
+
+    // 이 색 테마가 어긴 색 규칙이다. 두 테마와 `accents_of`의 모든 강조색에 대고 잰다. 비었으면 모두 지킨 것이다.
+    //  - 색을 고치지 않는다. 바탕과 글자는 앱의 정체성이라 라이브러리가 옮기지 않으므로, 색 테마를 짓는 앱은 자기
+    //    시험에서 이 목록이 비었는지 본다.
+    [[nodiscard]] std::vector<color_scheme_issue> color_scheme_issues(const ui_color_scheme& scheme);
 
     // 빌드 시점에 내장된 스타일이다 (assets/style.json 또는 LUIL_STYLE이 가리킨 파일).
     [[nodiscard]] const ui_style& default_ui_style() noexcept;

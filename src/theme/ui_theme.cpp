@@ -3,16 +3,19 @@
 #include "luil/generated/accents.h"
 #include "luil/theme/ui_style.h"
 #include "text/library_text.h"
+#include "theme/color_math.h"
 
 #include <algorithm>
 #include <array>
 #include <atomic>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 
 namespace luil {
+    using color_math::composite;
+    using color_math::contrast_between;
+
     namespace {
         using accent_table = std::array<accent_definition, std::size(generated::accents)>;
 
@@ -44,131 +47,15 @@ namespace luil {
         // 중립 색은 여기 없다 — assets/style.json이 원본이고 `default_ui_style()`이 그것이다.
         // 팔레트 합성(`compose_palette`)이 그 위에 accent 4역할과 tone을 얹는다.
 
-        // --- 시스템 accent의 색 계산 ---
-        // 내장 표(assets/accents.json)는 OKLCH에서 밝기를 역할마다 고정하고
-        // 색상(hue)을 보존해 만들어졌다. 실행 시점 합성도 같은 자리에 세워야
-        // 정적 항목들 곁에서 다른 규칙으로 만든 색처럼 보이지 않는다.
-        // 변환 행렬은 Björn Ottosson의 OKLab 공개 계수다.
-
-        struct oklab_color
-        {
-            double lightness { 0.0 };
-            double a { 0.0 };
-            double b { 0.0 };
-        };
-
-        struct linear_rgb
-        {
-            double red { 0.0 };
-            double green { 0.0 };
-            double blue { 0.0 };
-        };
-
-        [[nodiscard]] double linear_channel(const double value) noexcept
-        {
-            return value <= 0.04045 ? value / 12.92 : std::pow((value + 0.055) / 1.055, 2.4);
-        }
-
-        [[nodiscard]] double encoded_channel(const double value) noexcept
-        {
-            return value <= 0.0031308 ? value * 12.92 : 1.055 * std::pow(value, 1.0 / 2.4) - 0.055;
-        }
-
-        [[nodiscard]] oklab_color oklab_from(const ui_color color) noexcept
-        {
-            const double red { linear_channel(static_cast<double>((color >> 16U) & 0xFFU) / 255.0) };
-            const double green { linear_channel(static_cast<double>((color >> 8U) & 0xFFU) / 255.0) };
-            const double blue { linear_channel(static_cast<double>(color & 0xFFU) / 255.0) };
-            const double l { std::cbrt(0.4122214708 * red + 0.5363325363 * green + 0.0514459929 * blue) };
-            const double m { std::cbrt(0.2119034982 * red + 0.6806995451 * green + 0.1073969566 * blue) };
-            const double s { std::cbrt(0.0883024619 * red + 0.2817188376 * green + 0.6299787005 * blue) };
-            return oklab_color {
-                .lightness = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
-                .a = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
-                .b = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s,
-            };
-        }
-
-        // 감마트 판정에 쓰도록 인코딩 전의 선형 값을 그대로 돌려준다.
-        [[nodiscard]] linear_rgb linear_rgb_from(const oklab_color lab) noexcept
-        {
-            const double l_root { lab.lightness + 0.3963377774 * lab.a + 0.2158037573 * lab.b };
-            const double m_root { lab.lightness - 0.1055613458 * lab.a - 0.0638541728 * lab.b };
-            const double s_root { lab.lightness - 0.0894841775 * lab.a - 1.2914855480 * lab.b };
-            const double l { l_root * l_root * l_root };
-            const double m { m_root * m_root * m_root };
-            const double s { s_root * s_root * s_root };
-            return linear_rgb {
-                .red = 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
-                .green = -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
-                .blue = -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s,
-            };
-        }
-
-        [[nodiscard]] bool inside_srgb(const linear_rgb value) noexcept
-        {
-            constexpr double slack { 0.0005 };
-            return value.red >= -slack && value.red <= 1.0 + slack && value.green >= -slack && value.green <= 1.0 + slack && value.blue >= -slack && value.blue <= 1.0 + slack;
-        }
-
-        [[nodiscard]] std::uint8_t encoded_byte(const double value) noexcept
-        {
-            return static_cast<std::uint8_t>(encoded_channel(std::clamp(value, 0.0, 1.0)) * 255.0 + 0.5);
-        }
-
-        // 밝기를 고정하고 색상을 보존한 채 채도만 고른 색이다.
-        // 목표 채도가 그 밝기의 sRGB 밖이면 들어올 때까지 줄인다 — 내장 표의
-        // 값들도 이렇게 잘려 있다 (표를 OKLCH로 읽으면 같은 자리에 모인다).
-        [[nodiscard]] ui_color tone_color(const double hue_a, const double hue_b, const double chroma, const double lightness) noexcept
-        {
-            double low { 0.0 };
-            double high { chroma };
-            linear_rgb best { linear_rgb_from(oklab_color { lightness, 0.0, 0.0 }) };
-            for (int step = 0; step < 24; ++step)
-            {
-                const double middle { (low + high) * 0.5 };
-                const linear_rgb candidate { linear_rgb_from(oklab_color { lightness, middle * hue_a, middle * hue_b }) };
-                if (inside_srgb(candidate))
-                {
-                    low = middle;
-                    best = candidate;
-                }
-                else
-                    high = middle;
-            }
-            return make_ui_color(encoded_byte(best.red), encoded_byte(best.green), encoded_byte(best.blue));
-        }
-
         // 실행 시점 accent의 키다.
         // platform 스레드가 쓰고 logic·UI 스레드가 읽으므로 원자 하나에 담는다.
         // 하위 32비트가 색, 그 위 1비트가 "서 있음"이다.
         constexpr std::uint64_t system_accent_present_bit { std::uint64_t { 1 } << 32U };
         std::atomic<std::uint64_t> system_accent_key { 0 };
 
-        // --- 대비 ---
-
-        // `top`을 불투명한 `bottom`에 알파만큼 얹은 불투명 색이다.
-        [[nodiscard]] ui_color composite(const ui_color top, const ui_color bottom) noexcept
-        {
-            const std::uint32_t alpha { top >> 24U };
-            const auto mix = [top, bottom, alpha](const std::uint32_t shift) {
-                return static_cast<std::uint8_t>((((top >> shift) & 0xFFU) * alpha + ((bottom >> shift) & 0xFFU) * (255U - alpha) + 127U) / 255U);
-            };
-            return make_ui_color(mix(16U), mix(8U), mix(0U));
-        }
-
-        [[nodiscard]] float contrast_between(const ui_color first, const ui_color second) noexcept
-        {
-            const float a { relative_luminance(first) };
-            const float b { relative_luminance(second) };
-            return (std::max(a, b) + 0.05f) / (std::min(a, b) + 0.05f);
-        }
-
-        // 글과 선이 서는 바탕 셋이다. 알파가 있는 바탕은 창 바탕에 얹는다.
         [[nodiscard]] std::array<ui_color, 3> text_backgrounds(const neutral_color_palette& neutral) noexcept
         {
-            const ui_color window { neutral.window_background };
-            return { window, composite(neutral.surface_background, window), composite(neutral.raised_background, window) };
+            return color_math::text_backgrounds(neutral.window_background, neutral.surface_background, neutral.raised_background);
         }
 
         // 옅은 위험 단추의 글자색이다. 오류색에서 본문색 쪽으로 8분의 1씩 옮겨, 채움 `fill`을 세 바탕에 얹은 색 모두와
@@ -204,9 +91,9 @@ namespace luil {
 
     float relative_luminance(const ui_color color) noexcept
     {
-        const double red { linear_channel(static_cast<double>((color >> 16U) & 0xFFU) / 255.0) };
-        const double green { linear_channel(static_cast<double>((color >> 8U) & 0xFFU) / 255.0) };
-        const double blue { linear_channel(static_cast<double>(color & 0xFFU) / 255.0) };
+        const double red { color_math::linear_channel(static_cast<double>((color >> 16U) & 0xFFU) / 255.0) };
+        const double green { color_math::linear_channel(static_cast<double>((color >> 8U) & 0xFFU) / 255.0) };
+        const double blue { color_math::linear_channel(static_cast<double>(color & 0xFFU) / 255.0) };
         return static_cast<float>(0.2126 * red + 0.7152 * green + 0.0722 * blue);
     }
 
@@ -445,9 +332,10 @@ namespace luil {
     std::u8string_view accent_label(const accent_definition& accent) noexcept
     {
         // 시스템 항목과 카탈로그 밖의 항목은 찾지 못해 `label`이다. 시스템 항목의 `label`은 이미 고른 언어다.
+        // 앱이 카탈로그의 id를 자기 색과 이름으로 바꾼 항목은 이름이 달라 앱의 글이 그대로 선다.
         for (const generated::accent_entry& entry : generated::accents)
         {
-            if (accent.id != entry.id)
+            if (accent.id != entry.id || accent.label != entry.label)
                 continue;
 
             const std::span<const generated::accent_name> names { generated::accent_names + entry.first_name, entry.name_count };
@@ -464,38 +352,14 @@ namespace luil {
         return accent.label;
     }
 
-    accent_definition make_system_accent(const ui_color key) noexcept
+    accent_definition make_system_accent(const ui_color key, const accent_ramp& ramp) noexcept
     {
-        // 밝기 사다리는 내장 표를 OKLCH로 읽어 얻은 자리다:
-        // dark 0.58(accent) · 0.65(hover) · 0.84(soft) · 0.90(강조 글자),
-        // light 0.49(accent) · 0.43(hover) · 0.40(soft = 강조 글자).
-        // 채도 상한도 같은 곳에서 왔다 — 표의 선명한 항목들이 그 값에 모여 있고,
-        // 그보다 흐린 키는 흐린 대로 남는다 (내장 슬레이트·세이지가 흐리듯).
-        const oklab_color lab { oklab_from(key) };
-        const double chroma { std::sqrt(lab.a * lab.a + lab.b * lab.b) };
-        const bool neutral { chroma < 1e-6 };
-        const double hue_a { neutral ? 0.0 : lab.a / chroma };
-        const double hue_b { neutral ? 0.0 : lab.b / chroma };
-        const auto tone = [&](const double cap, const double lightness) { return tone_color(hue_a, hue_b, std::min(chroma, cap), lightness); };
-
         accent_definition value {};
         value.id = system_accent_id;
         // 표는 이 층보다 아래(`src/text`)에 선다. 부를 때마다 합성하므로 언어를 바꾸면 다음 조회부터 새 이름이다.
         value.label = library_text::text(library_strings(), library_text::key::system_accent_label);
-        value.dark = accent_color_set {
-            .accent = tone(0.12, 0.58),
-            .hover = tone(0.12, 0.65),
-            .soft = tone(0.09, 0.84),
-            .emphasis_foreground = tone(0.06, 0.90),
-        };
-        const ui_color light_soft { tone(0.14, 0.40) };
-        value.light = accent_color_set {
-            .accent = tone(0.14, 0.49),
-            .hover = tone(0.14, 0.43),
-            .soft = light_soft,
-            .emphasis_foreground = light_soft,
-        };
-        // 대표색(색 동그라미)도 표와 같은 규칙이다 — 어두운 테마의 soft가 그 자리다.
+        value.dark = color_math::ramp_colors(key, ramp.dark);
+        value.light = color_math::ramp_colors(key, ramp.light);
         value.swatch = value.dark.soft;
         return value;
     }
@@ -505,12 +369,12 @@ namespace luil {
         system_accent_key.store(key.has_value() ? (system_accent_present_bit | *key) : 0, std::memory_order_relaxed);
     }
 
-    std::optional<accent_definition> system_accent() noexcept
+    std::optional<accent_definition> system_accent(const accent_ramp& ramp) noexcept
     {
         const std::uint64_t stored { system_accent_key.load(std::memory_order_relaxed) };
         if ((stored & system_accent_present_bit) == 0)
             return std::nullopt;
-        return make_system_accent(static_cast<ui_color>(stored & 0xFFFFFFFFU));
+        return make_system_accent(static_cast<ui_color>(stored & 0xFFFFFFFFU), ramp);
     }
 
     ui_color_palette color_palette_for(const color_theme theme, const accent_definition& accent) noexcept

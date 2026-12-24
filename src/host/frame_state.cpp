@@ -27,7 +27,7 @@ namespace luil {
             // 키 컬러 경로는 스타일의 중립 색 위에 accent를 얹는 나머지 두 테마의 것이다.
             if (state.theme == color_theme::high_contrast)
                 return high_contrast_palette_for(state.high_contrast);
-            ui_color_palette palette { color_palette_for(style, state.theme, accent_for(state.accent_id)) };
+            ui_color_palette palette { color_palette_for(style, state.theme, accent_for(style, state.accent_id)) };
             // 캡션도 효과를 비춘다. 창 바탕 역할(`window_background`) 자체는 그대로 둔다 — 체크 표시처럼 그 색을 대비로
             // 쓰는 자리가 있어 옅게 하면 표시가 흐려진다. 옅어지는 것은 창 전체를 칠하는 바탕(`draw_frame`)과 캡션뿐이다.
             if (state.backdrop)

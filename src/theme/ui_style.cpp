@@ -18,6 +18,7 @@ namespace luil {
             .tab_bar = shape.tab_bar,
             .popup = shape.popup,
             .text = shape.text,
+            .accents = colors.accents,
         };
     }
 
@@ -27,6 +28,7 @@ namespace luil {
             .dark = style.dark,
             .light = style.light,
             .tones = style.tones,
+            .accents = style.accents,
         };
     }
 

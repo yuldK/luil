@@ -119,8 +119,13 @@ luil_add_source_filter(luil_core_files "text"
 
 # theme: 색·글꼴 선호 값과 팔레트 합성이다.
 luil_add_source_filter(luil_core_files "theme"
+    theme/accent_list.cpp
     theme/appearance.cpp
     "${public_headers}/theme/appearance.h"
+    theme/color_math.cpp
+    theme/color_math.h
+    theme/color_rules.cpp
+    theme/color_rules.h
     theme/ui_style.cpp
     "${public_headers}/theme/ui_style.h"
     theme/ui_theme.cpp

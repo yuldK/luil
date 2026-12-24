@@ -3,9 +3,13 @@
 #include "luil/theme/appearance.h"
 
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
+#include <variant>
+#include <vector>
 
 namespace luil {
     using ui_color = std::uint32_t;
@@ -73,19 +77,135 @@ namespace luil {
     };
 
     // 고를 수 있는 키 컬러 하나다.
-    // 문자열은 생성 표를 가리키는 정적 수명이다.
+    // 문자열은 정적 수명이다. 카탈로그 항목은 생성 표를 가리키고, 실행 중에 더한 항목(`add_accent`)의 글은 프로세스가
+    // 끝날 때까지 한 벌씩 보관된다.
     struct accent_definition
     {
         std::u8string_view id {};
         std::u8string_view label {};
-        // 설정의 색 동그라미다.
-        // 테마와 무관한 대표색이다.
+        // 앱이 테마 밖에서 쓰는 대표색이다 (목록 파일, 미리 보기 그림 같은 것).
+        //  - 라이브러리 화면은 읽지 않는다. 강조색 견본은 그리는 테마에 실제로 적용될 색(`for_theme(theme).accent`)이다.
         ui_color swatch { 0 };
         accent_color_set dark {};
         accent_color_set light {};
 
         [[nodiscard]] const accent_color_set& for_theme(color_theme theme) const noexcept;
+        [[nodiscard]] bool operator==(const accent_definition&) const noexcept = default;
     };
+
+    // 강조색 한 역할이 서는 자리다 (OKLCH). 색상(hue)은 키의 것이고 밝기를 고정한다.
+    struct accent_ramp_step
+    {
+        // 0(검정)~1(흰색)이다.
+        double lightness { 0.0 };
+        // 채도의 상한이다. 키가 이보다 흐리면 흐린 대로 남는다.
+        double max_chroma { 0.0 };
+
+        [[nodiscard]] bool operator==(const accent_ramp_step&) const noexcept = default;
+    };
+
+    // 한 테마에서 네 역할이 서는 자리다.
+    struct accent_ramp_tones
+    {
+        accent_ramp_step accent {};
+        accent_ramp_step hover {};
+        accent_ramp_step soft {};
+        accent_ramp_step emphasis_foreground {};
+
+        [[nodiscard]] bool operator==(const accent_ramp_tones&) const noexcept = default;
+    };
+
+    // 색 하나에서 두 테마의 네 역할을 짓는 밝기 사다리다. 색 테마마다 자기 바탕에 맞는 사다리를 둔다.
+    //  - 기본값은 내장 카탈로그(assets/accents.json)를 OKLCH로 읽어 얻은 자리다. 이 사다리로 지은 색은 카탈로그
+    //    항목들 곁에서 다른 규칙으로 만든 색처럼 보이지 않는다.
+    struct accent_ramp
+    {
+        accent_ramp_tones dark {
+            .accent = { 0.58, 0.12 },
+            .hover = { 0.65, 0.12 },
+            .soft = { 0.84, 0.09 },
+            .emphasis_foreground = { 0.90, 0.06 },
+        };
+        accent_ramp_tones light {
+            .accent = { 0.49, 0.14 },
+            .hover = { 0.43, 0.14 },
+            .soft = { 0.40, 0.14 },
+            .emphasis_foreground = { 0.40, 0.14 },
+        };
+
+        [[nodiscard]] bool operator==(const accent_ramp&) const noexcept = default;
+    };
+
+    // 색 하나로 더하는 강조색이다. 네 역할은 그 테마의 사다리가 짓는다. `key`의 알파는 보지 않는다.
+    struct accent_key
+    {
+        std::u8string id {};
+        std::u8string label {};
+        ui_color key { 0 };
+
+        [[nodiscard]] bool operator==(const accent_key&) const noexcept = default;
+    };
+
+    // 네 역할을 손으로 맞춘 강조색이다. 사다리를 거치지 않는다. 색의 알파는 보지 않는다.
+    struct accent_spec
+    {
+        std::u8string id {};
+        std::u8string label {};
+        accent_color_set dark {};
+        accent_color_set light {};
+        // 대표색이다 (`accent_definition::swatch`). 0이면 `dark.soft`다.
+        ui_color swatch { 0 };
+
+        [[nodiscard]] bool operator==(const accent_spec&) const noexcept = default;
+    };
+
+    // 강조색 목록을 짓는 값이다 (`make_accent_list`).
+    struct accent_list_config
+    {
+        // `accent_id`가 비었거나 목록에 없을 때의 강조색이다. 비면 라이브러리 기본 강조색이다.
+        std::u8string default_id {};
+        // 카탈로그 항목을 이어받는가다.
+        bool inherit { true };
+        // 이 테마의 사다리다. 있으면 이어받은 항목도 색상과 흐린 정도만 남기고 이 사다리로 다시 짓는다.
+        std::optional<accent_ramp> ramp {};
+        // 이어받은 것에서 뺄 id다.
+        std::vector<std::u8string> remove {};
+        // 더하거나 같은 id를 바꿀 항목이다. 적은 차례로 끝에 서고, 이미 있는 id는 제자리에서 바뀐다.
+        // 빈 id와 예약 id(`system_accent_id`)는 건너뛴다.
+        std::vector<std::variant<accent_key, accent_spec>> items {};
+    };
+
+    // 한 색 테마가 고르게 하는 강조색 목록이다 (`ui_color_scheme::accents`). 기본 강조색의 id와 사다리를 함께 든다.
+    //  - 불변 값이다. 복사는 공유 포인터 하나이고 비교는 내용으로 한다.
+    //  - 기본 생성한 값은 카탈로그를 따른다. 색도 차례도 `accent_catalog()` 그대로다. 항목을 모두 뺀 목록은 이것과
+    //    다르며 고를 색이 없다는 뜻이다.
+    //  - 짓는 것은 `make_accent_list`, 실행 중에 고치는 것은 `add_accent`·`remove_accent`다 (ui_style.h).
+    class accent_list
+    {
+    public:
+        constexpr accent_list() noexcept = default;
+
+        // 목록이다. 자리는 이 값이나 그 사본이 사는 동안 유효하다. 항목의 글은 정적 수명이다.
+        [[nodiscard]] std::span<const accent_definition> items() const noexcept;
+        // 이 테마의 기본 강조색이다. 비었으면 라이브러리 기본 강조색이다.
+        [[nodiscard]] std::u8string_view default_id() const noexcept;
+        // 이 테마의 사다리다. 없으면 빈 값이다.
+        [[nodiscard]] std::optional<accent_ramp> ramp() const noexcept;
+
+        [[nodiscard]] bool operator==(const accent_list& other) const noexcept;
+
+    private:
+        friend struct accent_list_access;
+
+        struct contents;
+
+        std::shared_ptr<const contents> contents_ {};
+    };
+
+    // 카탈로그, 사다리, 앱의 항목으로 목록을 짓는다.
+    //  - 색을 대비에 맞춰 옮기지 않는다. 바탕을 모르기 때문이다. 어긴 색은 `color_scheme_issues`가 알리고, 보정까지
+    //    받으려면 `add_accent`로 더한다 (ui_style.h).
+    [[nodiscard]] accent_list make_accent_list(const accent_list_config& config);
 
     // 앱 설정이 모르는 id를 담고 있을 때 물러설 기본 키 컬러다.
     // default_accent_id는 LUIL_DEFAULT_ACCENT_ID로 구성하며 appearance.h가 제공한다.
@@ -98,11 +218,13 @@ namespace luil {
     //  - 저장된 값은 지우지 않는다.
     // 참조가 아니라 값이다 — 참조는 답의 수명을 정적 표에 묶는 계약이라,
     // 표 밖에서 합성되는 항목이 설 수 없다.
+    //  - 카탈로그만 본다. 색 테마의 목록까지 보는 자리는 스타일을 받는 쪽을 쓴다 (ui_style.h).
     [[nodiscard]] accent_definition accent_for(std::u8string_view id) noexcept;
     // 목록에 그 id가 있는지다.
     // 설정을 읽을 때 경고를 남길지 판정한다.
     [[nodiscard]] bool accent_exists(std::u8string_view id) noexcept;
     // 키 컬러의 이름을 라이브러리 언어(`set_text_languages`)로 고른다. 카탈로그에 그 언어가 없으면 `label`이다.
+    //  - 앱이 더한 항목은 앱이 준 `label` 그대로다. 카탈로그의 id를 자기 이름으로 바꾼 항목도 같다.
     //  - 프레임마다 견본 수만큼 부르므로 라이브러리 표에서 고른 언어를 잠금 없이 읽는다. 표에 없는 언어는 고르지 않는다.
     [[nodiscard]] std::u8string_view accent_label(const accent_definition& accent) noexcept;
 
@@ -112,9 +234,9 @@ namespace luil {
 
     // OS가 알려 준 키 컬러 하나로 시스템 accent 항목을 합성한다.
     // 입력의 알파는 무시하고 역할은 전부 불투명이다.
-    // 내장 표와 같은 OKLCH 자리(고정 밝기 사다리·색상 보존·채도 상한)에 세우므로
-    // 정적 항목들 곁에 두어도 다른 규칙으로 만든 색처럼 보이지 않는다.
-    [[nodiscard]] accent_definition make_system_accent(ui_color key) noexcept;
+    // `ramp`가 색 테마의 사다리다. 기본 사다리는 내장 표와 같은 자리라 정적 항목들 곁에 두어도 다른 규칙으로 만든
+    // 색처럼 보이지 않는다.
+    [[nodiscard]] accent_definition make_system_accent(ui_color key, const accent_ramp& ramp = {}) noexcept;
 
     // 실행 시점 항목을 세우거나 거둔다.
     // platform이 OS accent를 읽어 부른다. 빈 값은 "OS가 답하지 않았다"이고 항목이 내려간다.
@@ -124,7 +246,7 @@ namespace luil {
     // 실행 시점 항목이다. 서 있지 않으면 빈 값이다.
     // 정적 목록(accent_catalog)에는 넣지 않는다 — span은 정적 수명·연속 배열의
     // 계약이라 실행 시점 항목이 낄 수 없다. 목록을 보여 주는 쪽이 곁에 세운다.
-    [[nodiscard]] std::optional<accent_definition> system_accent() noexcept;
+    [[nodiscard]] std::optional<accent_definition> system_accent(const accent_ramp& ramp = {}) noexcept;
 
     // 키 컬러와 무관한 한 테마의 중립 색이다.
     // 값은 assets/style.json에서 빌드 시점에 들어오고(`default_ui_style`), 앱은

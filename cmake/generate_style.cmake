@@ -435,7 +435,9 @@ string(APPEND output_text "// 원본: ${INPUT_FILE}\n\n")
 string(APPEND output_text "#include \"luil/theme/ui_style.h\"\n\n")
 string(APPEND output_text "namespace luil::generated {\n")
 string(APPEND output_text "${controls_text}")
-string(APPEND output_text "    inline constexpr ui_style default_style {\n")
+# `ui_style`은 강조색 목록의 공유 저장을 들어 constexpr이 될 수 없다. constinit이 상수 초기화를 지켜, 다른 정적 객체가
+# 초기화 중에 읽어도 값이 서 있다.
+string(APPEND output_text "    inline constinit const ui_style default_style {\n")
 string(APPEND output_text "${dark_text}${light_text}${tones_text}${metrics_text}${components_text}")
 string(APPEND output_text "    };\n}\n")
 

@@ -126,6 +126,7 @@ bool unregister_shape_style(std::u8string_view id);
 - `accent_list`는 불변 값이다. 복사는 싸고 비교는 내용으로 한다.
 - 빈 목록(기본 생성)은 **카탈로그를 따른다**는 뜻이다. 색도 순서도 카탈로그 그대로다. 항목을 모두 뺀 목록은 빈 목록과 다르며 고를 색이 없다는 뜻이다.
 - 목록은 기본 강조색의 id와 밝기 사다리(`accent_ramp`)를 함께 든다.
+- 코드에서는 `make_accent_list(accent_list_config)`가 목록을 짓는다. 칸은 아래 JSON 키와 하나씩 짝을 이루고, 색은 보정하지 않는다. 목록은 바탕을 모르기 때문이다.
 
 프리셋 JSON의 `accents`는 다음 선택 키를 가진다.
 
@@ -137,7 +138,7 @@ bool unregister_shape_style(std::u8string_view id);
 | `remove` | 이어받은 것에서 뺄 id | 없음 |
 | `items` | 더하거나 같은 id를 바꿀 항목. `assets/accents.json`의 항목과 같은 꼴이거나, `dark`·`light` 대신 `key` 색 하나 | 없음 |
 
-`ramp`가 있으면 이어받은 항목의 색상(hue)만 남기고 그 테마의 밝기와 채도로 다시 짓는다. 테마마다 모든 강조색을 손으로 적지 않아도 바탕에 맞는 한 벌이 선다. `items`는 적은 순서로 끝에 서고, 이미 있는 id는 제자리에서 바뀐다. 손으로 맞춘 색(`dark`·`light`)은 사다리를 거치지 않는다.
+`ramp`가 있으면 이어받은 항목의 색상(hue)만 남기고 그 테마의 밝기와 채도로 다시 짓는다. 어두운 쪽은 `dark.accent`를, 밝은 쪽은 `light.accent`를 키로 삼고, 사다리의 채도 상한보다 흐린 색은 흐린 대로 남는다. 테마마다 모든 강조색을 손으로 적지 않아도 바탕에 맞는 한 벌이 선다. `items`는 적은 순서로 끝에 서고, 이미 있는 id는 제자리에서 바뀐다. 손으로 맞춘 색(`dark`·`light`)은 사다리를 거치지 않는다.
 
 생성기는 자료만 옮긴다. 색 공간 계산은 C++에서 `make_system_accent`와 같은 함수가 하고, 프리셋을 처음 찾을 때 한 번 지어 보관한다. 시험과 앱이 같은 길로 색을 얻는다.
 
@@ -157,6 +158,7 @@ struct accent_spec
     std::u8string label {};
     accent_color_set dark {};
     accent_color_set light {};
+    ui_color swatch { 0 };          // 비우면 dark.soft
 };
 
 bool add_accent(ui_style& style, const accent_key& accent);
@@ -177,8 +179,18 @@ appearance.accent_id = u8"brand";
 - 카탈로그를 따르던 목록에 처음 더하거나 빼면 그때의 카탈로그가 목록에 펼쳐진다.
 - `accent_key`는 색 하나로 네 역할을 짓는다. 테마의 사다리가 있으면 그것을, 없으면 시스템 강조색의 사다리를 쓴다.
 - 같은 id는 제자리에서 바꾼다. 빈 id와 예약 id `system`은 거절한다. 카탈로그 항목도 뺄 수 있다.
-- 테마마다 목록이 따로다. 모든 테마에서 보일 색은 앱이 테마를 바꿀 때 새 스타일에 다시 더한다. 라이브러리에 전역 목록을 두지 않는다. 전역 목록은 게시된 frame의 색을 뒤에서 바꾸고 thread 사이에 잠금을 부른다.
+- 테마마다 목록이 따로다. 모든 테마에서 보일 색은 앱이 테마를 바꿀 때 새 스타일에 다시 더한다. `with_accents(style, keys)`가 그 한 줄이다(아래). 라이브러리에 전역 목록을 두지 않는다. 전역 목록은 게시된 frame의 색을 뒤에서 바꾸고 thread 사이에 잠금을 부른다.
 - `accent_definition`의 `id`와 `label`은 정적 수명 view라는 계약을 지킨다. 실행 중에 더한 id와 이름은 프로세스가 끝날 때까지 한 벌씩 보관한다. 같은 글은 다시 쓰므로 색만 계속 바꾸는 앱에서는 늘지 않는다. 형을 소유 문자열로 바꾸면 `accent_for(id).label`을 view로 받는 기존 코드가 조용히 매달린다.
+- 카탈로그의 id를 앱이 자기 색과 이름으로 바꾸면 `accent_label`도 앱의 이름을 돌려준다.
+
+앱의 강조색은 앱이 들고, 테마를 바꿀 때 다시 싣는다. 같은 id라도 색은 그 테마의 사다리와 바탕으로 새로 지어지므로 테마마다 다르고, 어느 쪽이든 아래 색 규칙을 넘는다.
+
+```cpp
+const std::vector<luil::accent_key> own { { u8"brand", u8"브랜드", luil::make_ui_color(200, 69, 44) } };
+current_style = luil::with_accents(luil::compose_style(chosen_colors, chosen_shape), own);
+```
+
+사용자가 색을 지우면 `own`에서 빼고 다시 싣는다. 저장된 `accent_id`는 고치지 않아도 테마의 기본색으로 물러선다.
 
 ### 고른 id의 해석
 
@@ -186,7 +198,7 @@ appearance.accent_id = u8"brand";
 
 1. `system`이면 시스템 강조색이다. 테마에 사다리가 있으면 그 사다리로 짓는다.
 2. 테마의 목록에서 id를 찾는다.
-3. 없거나 비었으면 테마의 기본 강조색이다. 그것도 없으면 라이브러리 기본 강조색이다.
+3. 없거나 비었으면 테마의 기본 강조색이다. 그것도 없으면 라이브러리 기본 강조색이다. 목록이 그것까지 뺐으면 카탈로그의 것을 테마의 사다리로 짓는다.
 
 해석은 저장된 id를 지우지 않는다. 어떤 테마에 없는 색을 골라 둔 채 테마를 바꾸면 그 테마의 기본색으로 보이고, 돌아오면 고른 색이 다시 선다. `appearance_settings::accent_id`의 기본값은 라이브러리 기본 강조색의 id이므로, 테마의 대표색을 따르려는 앱은 빈 id를 준다.
 
@@ -196,17 +208,19 @@ appearance.accent_id = u8"brand";
 
 견본은 **그리는 테마에 실제로 적용될 색**, 곧 `accent.for_theme(theme).accent`를 칠한다. 테마를 바꾸면 견본도 바뀐다. 고대비에서는 강조색이 적용되지 않으므로, 창 바탕의 명암에 맞는 쪽 색을 칠하고 `control_border` 테를 두른다.
 
+고른 것으로 표시하고 Tab이 들어가는 견본은 `accent_for(style, selected)`의 id다. 저장된 id가 이 테마에 없으면 화면에 적용되는 기본색의 견본이 고른 것으로 선다. 화면의 색과 고르개가 서로 다른 말을 하지 않는다.
+
 `accent_definition::swatch`는 앱이 테마 밖에서 쓰는 대표색이다. 라이브러리 화면은 읽지 않는다. JSON의 `swatch`는 선택이며 빠지면 어두운 쪽의 `accentSoft`다.
 
 `accent_picker_config`의 세 칸이 목록과 크기를 정한다.
 
 | 칸 | 뜻 | 비면 |
 | --- | --- | --- |
-| `style` (`shared_ptr<const ui_style>`) | 목록과 기본 크기를 읽을 스타일 | 내장 스타일 |
-| `swatch_size` | 견본 한 칸 | 스타일의 `accent_swatch_size` |
-| `swatch_gap` | 견본 사이 | 스타일의 `accent_swatch_gap` |
+| `style` (`shared_ptr<const ui_style>`) | 목록과 기본 크기를 읽을 스타일 | 목록은 내장 스타일, 크기는 배치 문맥의 치수 |
+| `swatch_size` | 견본 한 칸 | `style`, 배치 문맥 차례로 그 `accent_swatch_size` |
+| `swatch_gap` | 견본 사이 | `style`, 배치 문맥 차례로 그 `accent_swatch_gap` |
 
-`height_for(config, width)`가 tree 밖에서 견본 수와 크기를 알아야 하므로 목록은 config로 온다. `theme_picker_config`도 `style`을 받아 카드의 미리 보기를 그 스타일의 팔레트로 그린다. 배치 때 문맥의 스타일로 견본을 만드는 길은 버렸다. 배치 전의 초점 진입과 높이 계산이 견본을 볼 수 없다.
+`height_for(config, width)`가 tree 밖에서 견본 수와 크기를 알아야 하므로 목록은 config로 온다. `theme_picker_config`도 `style`을 받아 카드의 미리 보기를 그 스타일의 팔레트로 그린다. 카드는 자리가 스타일과 무관하므로, 비우면 배치 문맥의 스타일을 따른다. 배치 때 문맥의 스타일로 견본을 만드는 길은 버렸다. 배치 전의 초점 진입과 높이 계산이 견본을 볼 수 없다.
 
 ## 색 규칙
 
@@ -226,8 +240,8 @@ appearance.accent_id = u8"brand";
 
 ### 어긴 색은 보정한다
 
-- **앱이 더한 강조색은 보정한다.** `add_accent`와 색 테마 등록이 위 표의 값만 옮긴다. 색상과 채도는 되도록 지키고 밝기를 규칙을 넘는 가장 가까운 자리로 옮긴다. `soft`를 먼저, `emphasis_foreground`를 나중에 맞춘다. `soft`는 바탕 쪽으로만 옮기므로 뒤의 규칙을 어렵게 하지 않는다. 흰색이나 검정까지 가도 넘지 못하면 가장 나은 값에서 멈춘다. `accent`와 `hover`는 옮기지 않는다.
-- **중립 색은 고치지 않는다.** 색 테마의 바탕과 글자는 앱의 정체성이고, 하나를 옮기면 다른 규칙이 흔들린다. `color_scheme_issues(scheme)`가 어긴 역할, 바탕, 잰 값, 기준을 목록으로 돌려준다. 앱은 자기 시험에서 빈 목록인지 본다. 어긴 테마도 등록된다.
+- **앱이 더한 강조색은 보정한다.** `add_accent`와 색 테마 등록이 위 표의 값만 옮긴다. 이미 지킨 색은 바이트까지 그대로다. 색상과 채도는 되도록 지키고 밝기를 규칙을 넘는 가장 가까운 자리로 옮긴다. `soft`를 먼저, `emphasis_foreground`를 나중에 맞춘다. `soft`는 바탕 쪽으로만 옮기므로 뒤의 규칙을 어렵게 하지 않는다. 흰색이나 검정까지 가도 넘지 못하면 가장 나은 값에서 멈춘다. `accent`와 `hover`는 옮기지 않는다.
+- **중립 색은 고치지 않는다.** 색 테마의 바탕과 글자는 앱의 정체성이고, 하나를 옮기면 다른 규칙이 흔들린다. `color_scheme_issues(scheme)`가 어긴 규칙(`color_rule`), 바탕(`color_rule_surface`), 두 색, 잰 값, 기준을 목록으로 돌려준다. 두 테마와 `accents_of`의 모든 항목, 그리고 목록 밖으로 물러설 때의 기본색에 대고 잰다. 강조색과 무관한 규칙은 id를 비우고 한 번만 적는다. 채운 강조 위의 글자는 늘 지키므로 목록에 없다. 앱은 자기 시험에서 빈 목록인지 본다. 어긴 테마도 등록된다.
 - **내장 프리셋은 보정 없이 통과해야 한다.** 시험은 보정 전의 값을 잰다. 파일에 적힌 값과 화면의 값이 같다.
 - 카탈로그를 따르는 목록, 손으로 채운 `ui_style`, `compose_palette`는 보정하지 않는다. 앱이 적은 색이 그대로 화면의 색이다.
 
@@ -387,7 +401,7 @@ frame.tree = std::make_shared<const luil::ui_tree>(std::move(tree));
 | 최소 누름 자리 | `src/ui/ui_tree.cpp`, `include/luil/ui/ui_element.h`, `include/luil/ui/root_element.h` |
 | 입력 칸의 글자 | `include/luil/ui/dialog_elements.h`, `src/ui/dialog_elements.cpp` |
 | 색 테마·모양 세트의 형과 합성 | `include/luil/theme/ui_style.h`, `src/theme/ui_style.cpp` |
-| 강조색 목록, 사다리, 보정, 검사 | `include/luil/theme/ui_theme.h`, `src/theme/` |
+| 강조색 목록, 사다리, 보정, 검사 | `include/luil/theme/ui_theme.h`, `include/luil/theme/ui_style.h`, `src/theme/accent_list.cpp`, `src/theme/color_rules.cpp`, `src/theme/color_math.cpp` |
 | 고르개와 견본 | `include/luil/ui/theme_picker_element.h`, `src/ui/theme_picker_element.cpp` |
 | 프리셋 자료와 등록부 | `assets/styles/`, `cmake/generate_style.cmake`, `include/luil/theme/`, `src/theme/`, `src/CMakeLists.txt` |
 | 비활성 캡션 | `src/ui/caption_element.cpp`, `src/host/frame_state.h`, 데스크톱 플랫폼의 창 활성 처리 |
