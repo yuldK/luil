@@ -612,7 +612,7 @@ if(LUIL_PLATFORM STREQUAL "macos")
     # HTTP client·charset 변환·WebSocket 전송은 NSURLSession·CoreFoundation 위에 서고 실제 되돌이 서버와 주고받는다.
     # Android의 luil_net_tests와 같은 묶음이다. 라이브러리(luil)는 AppKit host를 끌어오므로 링크하지 않고 net 소스를
     # 직접 넣는다.
-    #  - WebSocket은 test 안의 작은 서버(macos_websocket_tests.cpp)와 주고받는다. 전송 대역으로 닫기 경쟁을 보는 축은
+    #  - WebSocket은 test 안의 작은 서버(websocket_test_server.h)와 주고받는다. 전송 대역으로 닫기 경쟁을 보는 축은
     #    core test에 따로 있다 (websocket_client_tests.cpp).
     #  - 본문의 그림 해독이 core의 그림 요소를 거쳐 글꼴 registry까지 끌어온다. 플랫폼 hook은 core test와 같은 대역으로
     #    채운다 (core_platform_stub.cpp).

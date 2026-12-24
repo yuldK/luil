@@ -1,13 +1,11 @@
 #include "luil/net/websocket_client.h"
 
 #include "loopback_http_server.h"
-#include "loopback_socket.h"
-#include "websocket_handshake.h"
+#include "websocket_test_server.h"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
-#include <array>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -16,15 +14,13 @@
 #include <functional>
 #include <memory>
 #include <mutex>
-#include <optional>
 #include <string>
 #include <string_view>
 #include <thread>
 #include <vector>
 
 // macOS의 WebSocket 전송(NSURLSessionWebSocketTask)을 실제 되돌이 서버와 주고받으며 본다.
-// Windows의 같은 축은 외부 시험 서버가 있어야 도는 `[.live]` 시험이다 (selected_nodes_tests.cpp). 여기서는 같은 경로를
-// test 안의 작은 서버가 맡아 CTest가 늘 돌린다.
+// 서버는 Windows의 같은 축(selected_nodes_tests.cpp)과 함께 쓰는 websocket_test_server.h다.
 namespace {
     using namespace std::chrono_literals;
     using luil::net::http_error_kind;
@@ -32,296 +28,7 @@ namespace {
     using luil::net::websocket_client_config;
     using luil::net::websocket_event;
     using luil::net::websocket_event_kind;
-    namespace loopback = luil::testing::loopback_socket;
-
-    [[nodiscard]] std::string lowercase(std::string text)
-    {
-        for (char& character : text)
-            if (character >= 'A' && character <= 'Z')
-                character = static_cast<char>(character - 'A' + 'a');
-        return text;
-    }
-
-    // ---- 서버 ----
-
-    struct frame
-    {
-        bool final { true };
-        std::uint8_t opcode { 0 };
-        std::vector<std::uint8_t> payload {};
-    };
-
-    [[nodiscard]] std::vector<std::uint8_t> bytes_of(const std::string_view text)
-    {
-        return { text.begin(), text.end() };
-    }
-
-    // 길이별 경로를 맡는 작은 WebSocket 서버다. 연결마다 thread 하나가 돈다.
-    //  - `/echo`: 받은 메시지를 되돌린다. `close:N`이면 N과 "asked"로 닫고, Close에는 같은 Close로 답한다.
-    //  - `/remoteclose`: 열자마자 4001 "bye"로 닫는다.
-    //  - `/reject`: upgrade를 403으로 거절한다.
-    //  - `/big?n=N`: N바이트 바이너리 하나를 보낸 뒤 `/echo`처럼 돈다.
-    //  - `/fragment`: 조각 사이에 ping을 끼운 메시지 넷을 보낸다.
-    //  - `/silent`: Close에 답하지 않는다.
-    class websocket_test_server
-    {
-    public:
-        websocket_test_server()
-        {
-            if (loopback::startup() == false)
-                return;
-            listener_ = loopback::bind_loopback(true, port_);
-            if (listener_ != luil::testing::loopback_no_socket)
-                acceptor_ = std::thread { [this] { accept_loop(); } };
-        }
-
-        websocket_test_server(const websocket_test_server&) = delete;
-        websocket_test_server& operator=(const websocket_test_server&) = delete;
-
-        ~websocket_test_server()
-        {
-            stopping_.store(true);
-            if (acceptor_.joinable())
-                acceptor_.join();
-            {
-                const std::scoped_lock lock { mutex_ };
-                for (const std::uintptr_t socket : sockets_)
-                    loopback::shutdown_both(socket);
-            }
-            for (std::thread& worker : workers_)
-                worker.join();
-            for (const std::uintptr_t socket : sockets_)
-                loopback::close(socket);
-            if (listener_ != luil::testing::loopback_no_socket)
-                loopback::close(listener_);
-            loopback::cleanup();
-        }
-
-        [[nodiscard]] std::uint16_t port() const noexcept
-        {
-            return port_;
-        }
-
-        [[nodiscard]] std::u8string url(const std::string_view path) const
-        {
-            const std::string text { "ws://127.0.0.1:" + std::to_string(port_) + std::string { path } };
-            return { text.begin(), text.end() };
-        }
-
-    private:
-        void accept_loop()
-        {
-            while (stopping_.load() == false)
-            {
-                bool failed { false };
-                if (loopback::wait_readable(listener_, 50ms, failed) == false)
-                {
-                    if (failed)
-                        return;
-                    continue;
-                }
-                bool transient { false };
-                const std::uintptr_t client { loopback::accept(listener_, transient) };
-                if (client == luil::testing::loopback_no_socket)
-                {
-                    if (transient)
-                        continue;
-                    return;
-                }
-                const std::scoped_lock lock { mutex_ };
-                sockets_.push_back(client);
-                workers_.emplace_back([this, client] { serve(client); });
-            }
-        }
-
-        [[nodiscard]] static bool read_exact(const std::uintptr_t socket, std::uint8_t* data, std::size_t size)
-        {
-            while (size != 0)
-            {
-                const loopback::receive_result result { loopback::receive(socket, data, size) };
-                if (result.status != loopback::receive_status::data)
-                    return false;
-                data += result.size;
-                size -= result.size;
-            }
-            return true;
-        }
-
-        [[nodiscard]] static bool write_all(const std::uintptr_t socket, const std::span<const std::uint8_t> bytes)
-        {
-            std::size_t sent { 0 };
-            while (sent < bytes.size())
-            {
-                const int written { loopback::send(socket, bytes.data() + sent, bytes.size() - sent) };
-                if (written <= 0)
-                    return false;
-                sent += static_cast<std::size_t>(written);
-            }
-            return true;
-        }
-
-        [[nodiscard]] static bool send_frame(const std::uintptr_t socket, const std::uint8_t opcode, const std::span<const std::uint8_t> payload, const bool final = true)
-        {
-            std::vector<std::uint8_t> bytes { static_cast<std::uint8_t>((final ? 0x80u : 0u) | opcode) };
-            if (payload.size() < 126u)
-                bytes.push_back(static_cast<std::uint8_t>(payload.size()));
-            else if (payload.size() < 65536u)
-            {
-                bytes.push_back(126u);
-                bytes.push_back(static_cast<std::uint8_t>(payload.size() >> 8u));
-                bytes.push_back(static_cast<std::uint8_t>(payload.size()));
-            }
-            else
-            {
-                bytes.push_back(127u);
-                for (int shift { 56 }; shift >= 0; shift -= 8)
-                    bytes.push_back(static_cast<std::uint8_t>(static_cast<std::uint64_t>(payload.size()) >> shift));
-            }
-            bytes.insert(bytes.end(), payload.begin(), payload.end());
-            return write_all(socket, bytes);
-        }
-
-        [[nodiscard]] static bool send_close(const std::uintptr_t socket, const std::uint16_t code, const std::string_view reason)
-        {
-            std::vector<std::uint8_t> payload { static_cast<std::uint8_t>(code >> 8u), static_cast<std::uint8_t>(code) };
-            payload.insert(payload.end(), reason.begin(), reason.end());
-            return send_frame(socket, 8u, payload);
-        }
-
-        [[nodiscard]] static std::optional<frame> read_frame(const std::uintptr_t socket)
-        {
-            std::array<std::uint8_t, 2> head {};
-            if (read_exact(socket, head.data(), head.size()) == false)
-                return std::nullopt;
-            frame result {};
-            result.final = (head[0] & 0x80u) != 0;
-            result.opcode = static_cast<std::uint8_t>(head[0] & 0x0Fu);
-            std::uint64_t length { static_cast<std::uint64_t>(head[1] & 0x7Fu) };
-            if (length == 126u || length == 127u)
-            {
-                std::array<std::uint8_t, 8> extended {};
-                const std::size_t size { length == 126u ? 2u : 8u };
-                if (read_exact(socket, extended.data(), size) == false)
-                    return std::nullopt;
-                length = 0;
-                for (std::size_t index { 0 }; index < size; ++index)
-                    length = (length << 8u) | extended[index];
-            }
-            std::array<std::uint8_t, 4> mask {};
-            const bool masked { (head[1] & 0x80u) != 0 };
-            if (masked && read_exact(socket, mask.data(), mask.size()) == false)
-                return std::nullopt;
-            result.payload.resize(static_cast<std::size_t>(length));
-            if (read_exact(socket, result.payload.data(), result.payload.size()) == false)
-                return std::nullopt;
-            if (masked)
-                for (std::size_t index { 0 }; index < result.payload.size(); ++index)
-                    result.payload[index] ^= mask[index % 4u];
-            return result;
-        }
-
-        // 핸드셰이크를 읽고 경로를 돌려준다. upgrade 요청이 아니면 빈 글이다.
-        [[nodiscard]] static std::string read_handshake(const std::uintptr_t socket, std::string& key)
-        {
-            std::string request {};
-            std::array<char, 1024> buffer {};
-            while (request.find("\r\n\r\n") == std::string::npos)
-            {
-                const loopback::receive_result result { loopback::receive(socket, buffer.data(), buffer.size()) };
-                if (result.status != loopback::receive_status::data)
-                    return {};
-                request.append(buffer.data(), result.size);
-            }
-            const std::size_t target_start { request.find(' ') + 1u };
-            const std::string target { request.substr(target_start, request.find(' ', target_start) - target_start) };
-            const std::string lower { lowercase(request) };
-            const std::size_t at { lower.find("\r\nsec-websocket-key:") };
-            if (at == std::string::npos)
-                return {};
-            std::size_t value { at + std::string_view { "\r\nsec-websocket-key:" }.size() };
-            while (request[value] == ' ')
-                ++value;
-            key = request.substr(value, request.find("\r\n", value) - value);
-            return target;
-        }
-
-        void serve(const std::uintptr_t socket)
-        {
-            loopback::set_receive_timeout(socket, 20s);
-            std::string key {};
-            const std::string target { read_handshake(socket, key) };
-            if (target.empty())
-                return;
-            if (target == "/reject")
-            {
-                constexpr std::string_view refusal { "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n" };
-                static_cast<void>(write_all(socket, bytes_of(refusal)));
-                loopback::shutdown_send(socket);
-                return;
-            }
-            const std::string accept { "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + luil::testing::websocket_accept(key) + "\r\n\r\n" };
-            if (write_all(socket, bytes_of(accept)) == false)
-                return;
-
-            if (target == "/remoteclose" && send_close(socket, 4001, "bye") == false)
-                return;
-            if (target.starts_with("/big?n="))
-            {
-                const std::vector<std::uint8_t> big(static_cast<std::size_t>(std::stoul(target.substr(7))), std::uint8_t { 0x5A });
-                if (send_frame(socket, 2u, big) == false)
-                    return;
-            }
-            if (target == "/fragment")
-            {
-                const std::string korean { reinterpret_cast<const char*>(u8"한") };
-                const std::string rest { korean.substr(2) + reinterpret_cast<const char*>(u8" ✓") };
-                // 첫 메시지는 조각 둘 사이에 ping을 끼운다. 넷째는 한 글자를 바이트 중간에서 가른다.
-                const bool first { send_frame(socket, 1u, bytes_of("hello "), false) && send_frame(socket, 9u, bytes_of("p")) && send_frame(socket, 0u, bytes_of("world")) };
-                const bool empty { first && send_frame(socket, 1u, {}) && send_frame(socket, 2u, {}) };
-                if (empty == false || send_frame(socket, 1u, bytes_of(korean.substr(0, 2)), false) == false || send_frame(socket, 0u, bytes_of(rest)) == false)
-                    return;
-            }
-
-            while (stopping_.load() == false)
-            {
-                const std::optional<frame> received { read_frame(socket) };
-                if (received.has_value() == false)
-                    return;
-                if (received->opcode == 8u)
-                {
-                    if (target != "/silent")
-                    {
-                        static_cast<void>(send_frame(socket, 8u, received->payload));
-                        loopback::shutdown_send(socket);
-                    }
-                    continue;
-                }
-                if (received->opcode == 9u)
-                {
-                    static_cast<void>(send_frame(socket, 10u, received->payload));
-                    continue;
-                }
-                if (received->opcode == 10u)
-                    continue;
-                const std::string text { received->payload.begin(), received->payload.end() };
-                if (text.starts_with("close:"))
-                {
-                    static_cast<void>(send_close(socket, static_cast<std::uint16_t>(std::stoul(text.substr(6))), "asked"));
-                    continue;
-                }
-                if (send_frame(socket, received->opcode, received->payload) == false)
-                    return;
-            }
-        }
-
-        std::uintptr_t listener_ { luil::testing::loopback_no_socket };
-        std::uint16_t port_ { 0 };
-        std::atomic<bool> stopping_ { false };
-        std::thread acceptor_ {};
-        std::mutex mutex_ {};
-        std::vector<std::uintptr_t> sockets_ {};
-        std::vector<std::thread> workers_ {};
-    };
+    using luil::testing::websocket_test_server;
 
     // ---- client 쪽 ----
 
@@ -487,7 +194,7 @@ TEST_CASE("macOS WebSocket reassembles fragments with an interleaved ping", "[ma
     CHECK(data[1].data->empty());
     CHECK(data[2].kind == websocket_event_kind::binary);
     CHECK(data[2].data->empty());
-    CHECK(text_of(data[3]) == std::string { reinterpret_cast<const char*>(u8"한 ✓") });
+    CHECK(text_of(data[3]) == std::string { reinterpret_cast<const char*>(u8"한글 ✓") });
 }
 
 TEST_CASE("macOS WebSocket answers a refused upgrade and a closed port without opening", "[macos][net][websocket]")
