@@ -59,7 +59,7 @@ controller에는 공개 형식이 늘지 않는다. 비공개 상태에 네 칸�
 - 표면은 popup 밖 누름이 실제로 닫았으면(`dismiss_popups`가 참) 그 누름에 `closed_popup`을 싣는다. Win32 마우스 누름(`WM_*BUTTONDOWN`)과 펜·터치 누름(`WM_POINTERDOWN`), Android의 overlay 밖 누름이다. 비클라이언트 누름은 luil 누름을 내지 않아 싣지 않는다.
 - controller는 `set_tree`·`set_surface_trees`가 갈아 끼우기 전의 tree를 한 벌 쥔다. 누를 때 hit 요소가 `left_click`을 갖지만 펼쳐 있지 않고 누름에 `closed_popup`이 있으면, 그 표면의 직전 tree에서 같은 id의 요소를 찾는다. 거기서 `left_click`이 있고 펼쳐 있었으면 직전 tree를 누름 상태에 쥔다. 뗌은 위와 같이 그 tree의 액션(`set_open(false)`)을 낸다.
 - `closed_popup`이 없는 누름은 직전 tree를 보지 않는다. 항목을 골라 닫힌 칸을 다시 누르면 그대로 연다. 직전 tree에서도 접혀 있던 요소(popup이 열린 동안 누른 다른 칸)도 지금처럼 뗌 tree의 액션이라 연다. popup이 열린 동안 누른 다른 요소의 클릭을 막지 않는다는 계약(결정 2)이 그대로 지켜진다.
-- 하위 메뉴가 열린 메뉴 항목도 `expanded`를 알린다(`menu_element.cpp`). 그 항목의 클릭은 `open_submenu(key)`라 누를 때의 것이어도 같은 메시지다. 펼친 묶음 상자 머리(`group_element`)도 `expanded`를 알리고 클릭은 누를 때의 `set_collapsed(true)`다. 나무 행의 펼침 칸도 절대 메시지면 같다. 토글 메시지를 쓰는 앱 요소는 누를 때의 상태로 뒤집으므로 이것이 맞다.
+- 하위 메뉴가 열린 메뉴 항목도 `expanded`를 알린다(`menu_element.cpp`). 그 항목의 클릭은 `open_submenu(key)`라 누를 때의 것이어도 같은 메시지다. 초점이 서는 묶음 상자 머리(`group_element`의 제목 줄)는 `set_collapsed`가 있을 때만 `expanded`를 알린다. 펼친 머리의 클릭은 누를 때의 액션이고, `toggle`이 없으면 `set_collapsed(true)`, 있으면 `toggle`이다. `toggle`만 있는 묶음의 제목 줄은 펼침 상태가 없는 단추라 뗌 tree의 액션을 쓰며 펼침은 묶음에서만 읽힌다. 접을 길이 없는 묶음은 펼침을 알리지 않는다. 나무 행의 펼침 칸도 절대 메시지면 같다. 토글 메시지를 쓰는 앱 요소는 누를 때의 상태로 뒤집으므로 이것이 맞다.
 
 ## 결정
 
