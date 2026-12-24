@@ -127,3 +127,11 @@ TEST_CASE("File dialog results preserve UTF-8 paths and distinct outcomes", "[fi
     REQUIRE(luil::file_dialog_status::cancelled != luil::file_dialog_status::failed);
     REQUIRE(luil::file_dialog_status::unsupported != luil::file_dialog_status::failed);
 }
+
+// 원본을 주고 교체를 OS가 확인하는 플랫폼은 두 표지를 건드리지 않는다. 앞 칸만 채운 결과는 둘 다 거짓이어야 한다.
+TEST_CASE("File dialog results report originals with confirmed replacement by default", "[file_dialog]")
+{
+    const luil::file_dialog_result chosen { 9, luil::file_dialog_status::chosen, { u8"C:/자료/그림.png" } };
+    REQUIRE_FALSE(chosen.copied);
+    REQUIRE_FALSE(chosen.replace_unconfirmed);
+}
