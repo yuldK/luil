@@ -102,7 +102,7 @@ std::u8string_view info_bar_close() noexcept
 
 **1. 편집 메뉴의 언어.** 앱이 언어를 정했으면 그 목록을, 정하지 않았으면 OS 언어(끝에 `en`)를 따른다. 언어를 정한 앱은 편집 메뉴와 나머지 글이 한 언어이고, 정하지 않은 앱의 영어 폰 사용자는 Copy·Paste를 그대로 본다. 그래서 언어를 정하지 않은 앱에서는 편집 메뉴만 OS를 따르는 예외가 남는다.
 
-**2. OS 표시 언어의 공개 질의.** `user_ui_languages()`를 낸다. OS 언어를 따르려는 앱은 `set_text_languages(luil::user_ui_languages())` 한 줄로 서고 Android 앱이 JNI를 짜지 않는다. 글꼴용 값(`user_ui_language`)은 Windows에서 표시 언어가 아니라 지역 서식 이름이라, 영어 표시·한국 지역인 PC에서 ko가 나와 쓰지 않는다. 앱이 부르지 않으면 기본은 그대로 한국어다.
+**2. OS 표시 언어의 공개 질의.** `user_ui_languages()`를 낸다. OS 언어를 따르려는 앱은 `set_text_languages(luil::user_ui_languages())` 한 줄로 서고 Android 앱이 JNI를 짜지 않는다. 글꼴용 값(`user_ui_language`)은 표시 언어의 첫 태그 하나라 뒤 순위 언어를 담지 못해 쓰지 않는다. Windows의 지역 서식 이름은 영어 표시·한국 지역인 PC에서 ko가 나오므로 어느 쪽의 출처도 아니다. 앱이 부르지 않으면 기본은 그대로 한국어다.
 
 **3. 첫 요일 질의의 자리와 꼴.** `platform_services.h`의 함수이고 답은 `std::optional<std::chrono::weekday>`다. 앱이 부를 때만 OS를 읽어 test가 PC마다 갈리지 않는다. 호스트가 시작 때 읽어 `ui_platform`에 실으면 Android Activity가 다시 설 때 거둬야 한다. 값 하나를 묻는 질의라 그 헤더의 다른 함수와 달리 `platform_result`가 아니고 `url_scheme_allowed`처럼 값으로 답한다.
 
