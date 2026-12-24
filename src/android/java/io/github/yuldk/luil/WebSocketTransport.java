@@ -6,8 +6,10 @@ import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.nio.ByteBuffer;
 import java.nio.charset.CodingErrorAction;
@@ -17,6 +19,9 @@ import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.Locale;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 import javax.net.ssl.SSLParameters;
 import javax.net.ssl.SSLSocket;
 import javax.net.ssl.SSLSocketFactory;
@@ -26,14 +31,22 @@ public final class WebSocketTransport {
     private final Object sendLock = new Object();
     private final SecureRandom random = new SecureRandom();
     private volatile Socket socket;
+    // TLS를 얹기 전의 TCP socket이다. `cut`이 이것을 접는다.
+    private volatile Socket tcp;
     private volatile boolean stopped;
     private InputStream input;
     private OutputStream output;
     private int limit;
 
+    // `guard`와 함께 보는 상태다.
+    private boolean opened;
+    private volatile boolean expired;
+
     // extra is a block of "Name: value\r\n" lines already checked by the native client.
     // Returns the subprotocol the server selected, or an empty string.
+    // timeout(ms)은 이름 해석부터 upgrade 답까지를 덮는다. 그 시한을 넘기면 예외 대신 null을 돌려준다.
     public String open(String address, int timeout, int maximum, String extra) throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeout);
         URI uri = new URI(address);
         boolean secure = "wss".equals(uri.getScheme());
         String host = uri.getHost();
@@ -53,36 +66,105 @@ public final class WebSocketTransport {
             int mark = authority.indexOf("%25");
             authority = authority.substring(0, mark) + authority.substring(authority.indexOf(']', mark));
         }
-        Socket raw = new Socket();
-        synchronized (this) {
-            if (stopped) { raw.close(); throw new IOException("WebSocket stopped"); }
-            socket = raw;
-        }
-        raw.connect(new InetSocketAddress(target, port), timeout);
-        // frame은 한 write로 나가 Nagle이 모을 것이 없다. 켜 두면 앞 frame의 ACK를 기다리게만 한다.
-        raw.setTcpNoDelay(true);
-        raw.setSoTimeout(timeout);
-        if (secure) {
-            SSLSocket tls = (SSLSocket) ((SSLSocketFactory) SSLSocketFactory.getDefault())
-                    .createSocket(raw, host, port, true);
-            SSLParameters parameters = tls.getSSLParameters();
-            parameters.setEndpointIdentificationAlgorithm("HTTPS");
-            tls.setSSLParameters(parameters);
-            synchronized (this) {
-                if (stopped) { tls.close(); throw new IOException("WebSocket stopped"); }
-                socket = tls;
-            }
-            tls.startHandshake();
-        }
-        input = socket.getInputStream();
-        output = socket.getOutputStream();
-        limit = maximum;
-        byte[] nonce = new byte[16];
-        random.nextBytes(nonce);
-        String key = Base64.getEncoder().encodeToString(nonce);
         String path = uri.getRawPath();
         if (path == null || path.isEmpty()) path = "/";
         if (uri.getRawQuery() != null) path += "?" + uri.getRawQuery();
+        try {
+            Socket raw = connect(target, port, deadline);
+            // 뒤의 handshake와 upgrade는 읽고 쓸 때마다 새로 재는 시한으로는 덮이지 않아 `guard`가 함께 잰다.
+            spawn("luil-websocket-guard", () -> guard(deadline));
+            // frame은 한 write로 나가 Nagle이 모을 것이 없다. 켜 두면 앞 frame의 ACK를 기다리게만 한다.
+            raw.setTcpNoDelay(true);
+            raw.setSoTimeout(timeout);
+            if (secure) {
+                SSLSocket tls = (SSLSocket) ((SSLSocketFactory) SSLSocketFactory.getDefault())
+                        .createSocket(raw, host, port, true);
+                SSLParameters parameters = tls.getSSLParameters();
+                parameters.setEndpointIdentificationAlgorithm("HTTPS");
+                tls.setSSLParameters(parameters);
+                synchronized (this) {
+                    if (stopped) { tls.close(); throw new IOException("WebSocket stopped"); }
+                    socket = tls;
+                }
+                tls.startHandshake();
+            }
+            input = socket.getInputStream();
+            output = socket.getOutputStream();
+            limit = maximum;
+            String protocol = upgrade(authority, path, extra);
+            socket.setSoTimeout(0);
+            synchronized (this) {
+                if (expired) return null;
+                opened = true;
+                notifyAll();
+            }
+            return protocol;
+        } catch (IOException failure) {
+            if (!stopped && (expired || System.nanoTime() - deadline >= 0)) return null;
+            throw failure;
+        }
+    }
+
+    private static void spawn(String name, Runnable body) {
+        Thread thread = new Thread(body, name);
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    private static long millisLeft(long deadline) throws SocketTimeoutException {
+        long left = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime());
+        if (left <= 0) throw new SocketTimeoutException("WebSocket connection timed out");
+        return left;
+    }
+
+    // 이름 해석은 시한이 없고 끊을 길도 없다. 따로 선 thread에 맡기고 답, 시한, `shutdown` 가운데 먼저 오는 것을 기다린다.
+    private InetAddress[] resolve(String host, long deadline) throws IOException, InterruptedException {
+        FutureTask<InetAddress[]> lookup = new FutureTask<>(() -> InetAddress.getAllByName(host));
+        spawn("luil-websocket-resolve", () -> {
+            lookup.run();
+            synchronized (this) { notifyAll(); }
+        });
+        synchronized (this) {
+            while (!lookup.isDone()) {
+                if (stopped) throw new IOException("WebSocket stopped");
+                TimeUnit.MILLISECONDS.timedWait(this, millisLeft(deadline));
+            }
+        }
+        try {
+            return lookup.get();
+        } catch (ExecutionException failure) {
+            throw new IOException("WebSocket host lookup failed", failure.getCause());
+        }
+    }
+
+    // 해석한 주소를 차례로 시도한다. 남은 시간을 남은 주소 수로 나눠, 답 없는 앞 주소가 뒤 주소의 몫까지 쓰지 않게 한다.
+    private Socket connect(String host, int port, long deadline) throws IOException, InterruptedException {
+        InetAddress[] addresses = resolve(host, deadline);
+        IOException failure = null;
+        for (int i = 0; i < addresses.length; ++i) {
+            // 0은 시한 없음이라 1 ms는 남긴다.
+            int share = (int) Math.max(1, millisLeft(deadline) / (addresses.length - i));
+            Socket raw = new Socket();
+            synchronized (this) {
+                if (stopped) { raw.close(); throw new IOException("WebSocket stopped"); }
+                socket = raw;
+                tcp = raw;
+            }
+            try {
+                raw.connect(new InetSocketAddress(addresses[i], port), share);
+                return raw;
+            } catch (IOException error) {
+                raw.close();
+                failure = error;
+            }
+        }
+        throw failure != null ? failure : new IOException("WebSocket host has no address");
+    }
+
+    private String upgrade(String authority, String path, String extra) throws Exception {
+        byte[] nonce = new byte[16];
+        random.nextBytes(nonce);
+        String key = Base64.getEncoder().encodeToString(nonce);
         String request = "GET " + path + " HTTP/1.1\r\nHost: " + authority
                 + "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13"
                 + "\r\nSec-WebSocket-Key: " + key + "\r\n" + extra + "\r\n";
@@ -116,10 +198,32 @@ public final class WebSocketTransport {
                 || !token(headers.get("upgrade"), "websocket") || !token(headers.get("connection"), "upgrade")
                 || headers.containsKey("sec-websocket-extensions"))
             throw new IOException("Invalid WebSocket upgrade response");
-        socket.setSoTimeout(0);
         // Repeated lines were joined with a comma, so they never match a requested token.
         String protocol = headers.get("sec-websocket-protocol");
         return protocol == null ? "" : protocol;
+    }
+
+    // 연결 시한을 재는 thread다. 막힐 수 있는 I/O는 하지 않는다. 그래야 막힌 읽기와 쓰기를 늘 풀 수 있다.
+    private synchronized void guard(long deadline) {
+        try {
+            while (!opened && !stopped) {
+                long left = deadline - System.nanoTime();
+                if (left <= 0) {
+                    expired = true;
+                    cut();
+                    return;
+                }
+                TimeUnit.NANOSECONDS.timedWait(this, left);
+            }
+        } catch (InterruptedException ignored) { }
+    }
+
+    // TCP socket을 접고 닫아 막힌 read와 write를 함께 푼다. 접기만으로는 막힌 read가 깨지 않는 OS가 있어 닫기까지 한다.
+    // TLS socket을 닫는 일은 막힌 write를 기다릴 수 있어 여기서 하지 않는다.
+    private void cut() {
+        try { tcp.shutdownInput(); } catch (IOException ignored) { }
+        try { tcp.shutdownOutput(); } catch (IOException ignored) { }
+        try { tcp.close(); } catch (IOException ignored) { }
     }
 
     private static boolean token(String value, String wanted) {
@@ -241,6 +345,7 @@ public final class WebSocketTransport {
     }
     public synchronized void shutdown() {
         stopped = true;
+        notifyAll();
         if (socket != null) try { socket.close(); } catch (IOException ignored) { }
     }
 }

@@ -84,6 +84,8 @@ namespace {
         bool bad_open_signature { false };
         bool fail_allocation { false };
         std::optional<std::vector<jbyte>> websocket_frame {};
+        // 이 이름의 객체 호출은 예외 없이 null을 돌려준다. WebSocket 전송부가 시한을 넘겼다고 알리는 답이다.
+        std::string_view null_call {};
         // 마지막 `NewByteArray`와 `KeyStore.getKey`의 지점 번호다. 그 자리만 골라 칠 때 쓴다.
         int byte_array_call { 0 };
         int get_key_call { 0 };
@@ -389,6 +391,8 @@ namespace {
             return nullptr;
         }
         const std::string_view name { method_name(method) };
+        if (name == current->null_call)
+            return nullptr;
         if (name == "setPackage")
             current->intent_changes.push_back(va_arg(arguments, jobject) == nullptr ? "setPackage null" : "setPackage value");
         else if (name == "addFlags")
@@ -1218,6 +1222,43 @@ TEST_CASE("Android WebSocket keeps Close separate from the data limit and clears
     CHECK(scope.state().popped == scope.state().pushed);
     if (scope.state().fail_allocation)
         CHECK(scope.state().byte_array_call > 0);
+}
+
+TEST_CASE("Android WebSocket reports the null answer of its transport as timed out", "[android][websocket][jni_order]")
+{
+    using namespace luil::net;
+    const fake_vm_scope vm {};
+    capture_app_context();
+    fake_env scope {};
+    SECTION("opening")
+    {
+        current->null_call = "open";
+    }
+    std::mutex mutex {};
+    std::condition_variable changed {};
+    std::vector<websocket_event> closed {};
+    websocket_client_config config {};
+    config.deliver = [&](websocket_event event) {
+        if (event.kind != websocket_event_kind::closed)
+            return;
+        const std::scoped_lock lock { mutex };
+        closed.push_back(std::move(event));
+        changed.notify_all();
+    };
+    std::u8string error {};
+    const auto client { websocket_client::create({ .url = u8"ws://test.invalid/" }, std::move(config), error) };
+    REQUIRE(client != nullptr);
+    {
+        std::unique_lock lock { mutex };
+        REQUIRE(changed.wait_for(lock, std::chrono::seconds { 3 }, [&] { return closed.empty() == false; }));
+    }
+    client->stop();
+    REQUIRE(closed.size() == 1u);
+    CHECK(closed.front().error.kind == http_error_kind::timed_out);
+    CHECK(closed.front().close_code == 1006);
+    CHECK_FALSE(scope.state().pending);
+    CHECK(scope.state().calls_while_pending == 0);
+    CHECK(scope.state().popped == scope.state().pushed);
 }
 
 TEST_CASE("Opening a URL leaves no pending exception when any JNI call fails", "[android][jni_order]")

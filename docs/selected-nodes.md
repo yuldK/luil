@@ -188,6 +188,12 @@ request.subprotocols = { u8"chat.v2", u8"chat.v1" };
 callback 안에서 stop/소멸하면 자기 reader를 join하므로 금지다.
 앱은 worker 종료 단계에서 client를 끝내고 host보다 먼저 배출구를 놓는다.
 
+Android 전송부의 `connect_timeout`은 이름 해석, TCP 연결, TLS, upgrade 답까지를 합친 시한이다. 넘기면 `timed_out`이다.
+
+- 이름 해석은 시한도 끊는 길도 없는 호출이라 따로 선 thread에 맡긴다. 그래서 해석이 길어져도 시한과 `stop`이 제때 듣는다.
+- 해석한 주소는 차례로 시도하고, 남은 시간을 남은 주소 수로 나눠 준다. 답 없는 앞 주소가 뒤 주소의 몫까지 쓰지 않는다.
+- upgrade 답을 조금씩 보내는 서버는 읽을 때마다 재는 시한을 늘 새로 받으므로, 합친 시한을 따로 재고 넘으면 socket을 닫는다.
+
 Android 소비자는 다음 둘을 APK에 포함해야 한다. 예제 Gradle은 Java source 폴더를 이미 포함한다.
 
 ```kotlin
