@@ -1172,6 +1172,47 @@ TEST_CASE("http client clears app headers before a cross origin redirect", "[net
     CHECK(destination_requests[0].header("if-none-match").value_or("") == "\"v1\"");
 }
 
+#if !defined(_WIN32)
+// 전송을 직접 모는 백엔드의 규칙이다 (net/http_engine_rules.h). `\`가 든 authority는 해석기마다 호스트가 달라,
+// 같은 출처로 판정한 비밀 헤더가 다른 곳으로 갈 수 있다. 플랫폼 해석기가 Location을 어떻게 다시 적든 지킬 것은
+// 하나다: `\` 앞의 호스트에 비밀 헤더가 닿지 않는다.
+TEST_CASE("Android and macOS keep app headers away from a backslash redirect target", "[net][client]")
+{
+    loopback_http_server origin {};
+    loopback_http_server destination {};
+    REQUIRE(origin.port() != 0);
+    REQUIRE(destination.port() != 0);
+    const std::u8string target { destination.url("\\@127.0.0.1:" + std::to_string(origin.port()) + "/final") };
+    origin.set_handler([&](const loopback_request& request) {
+        if (request.target != "/start")
+            return canned("text/plain", "arrived");
+        loopback_response response {};
+        response.status = 302;
+        response.headers.emplace_back("Location", url_text(target));
+        return response;
+    });
+    destination.set_handler([](const loopback_request&) { return canned("text/plain", "arrived"); });
+
+    collector sink {};
+    const std::unique_ptr<http_client> client { make_client(sink) };
+
+    http_request request {};
+    request.url = origin.url("/start");
+    request.headers.push_back({ u8"Authorization", u8"Bearer secret" });
+    std::u8string error {};
+    REQUIRE(static_cast<bool>(client->send(std::move(request), error)));
+    REQUIRE(sink.wait_for(1, 10s));
+
+    for (const loopback_request& seen : destination.requests())
+        CHECK(seen.header("authorization").has_value() == false);
+
+    http_request direct {};
+    direct.url = target;
+    CHECK_FALSE(static_cast<bool>(client->send(std::move(direct), error)));
+    CHECK(error.empty() == false);
+}
+#endif
+
 TEST_CASE("http client does not carry cookies from one request to the next", "[net][client]")
 {
     loopback_http_server server {};
