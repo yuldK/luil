@@ -106,7 +106,7 @@ inline constexpr std::size_t max_clipboard_image_bytes { 256u * 1024u * 1024u };
 
 **thread와 비용.** 넣기와 읽기는 UI thread에서 돈다. 넣기는 픽셀 복사와 BGRA 옮기기라 큰 그림(수천만 화소)은 수십 ms다. 읽기는 블록 복사뿐이고 풀기는 앱이 logic thread에서 한다. PNG 인코딩도 앱이 logic thread에서 한다(결정 2).
 
-**변화 알림.** Win32 `post_clipboard_change`(win32_window.cpp 1866~1870줄)가 `has_image`를 채운다. 등록 형식 "PNG"나 `CF_DIB`가 있으면 참이다. `CF_BITMAP`만 넣은 앱도 OS가 `CF_DIB`를 지어 주므로 잡힌다. Android는 지금처럼 알림이 없다. `OnPrimaryClipChangedListener`는 인터페이스라 Java 구현이 든다.
+**변화 알림.** Win32 `post_clipboard_change`(application_window_requests.cpp)가 `has_image`를 채운다. 등록 형식 "PNG"나 `CF_DIB`가 있으면 참이다. `CF_BITMAP`만 넣은 앱도 OS가 `CF_DIB`를 지어 주므로 잡힌다. Android는 지금처럼 알림이 없다. `OnPrimaryClipChangedListener`는 인터페이스라 Java 구현이 든다.
 
 **Android 읽기.** `getPrimaryClip`의 항목을 차례로 본다. 첫 `getText()`가 글이다. 글을 네이티브로 옮기기 전에 `CharSequence.length()`를 물어, 요청의 `max_units`를 넘으면 옮기지 않고 `text_too_large`로 답하며 `html`도 읽지 않는다. 그림은 그대로 읽는다. `getUri()`가 있고 `ContentResolver.getType`이 `image/`로 시작하는 첫 항목을 `openInputStream`으로 연다. 64 KiB `byte[]` 하나로 `read`를 되풀이해 `GetByteArrayRegion`으로 옮기고 256 MiB에서 멈춘다. 형식은 `encoded`다. 다른 앱이 넣은 URI의 읽기 권한은 `getPrimaryClip`이 내준다고 알려져 있다. 읽기는 `android_main` thread에서 하고, 다른 프로세스의 provider가 느리면 그만큼 멈춘다.
 
@@ -146,7 +146,7 @@ inline constexpr std::size_t max_clipboard_image_bytes { 256u * 1024u * 1024u };
 
 ### Win32
 
-- [win32_window.cpp](../src/win32/win32_window.cpp)의 `execute_clipboard_request`가 두 요청을 실행하고, `post_clipboard_change`가 `has_image`를, `publish_platform`이 `clipboard_image_copy = true`를 채운다. 읽은 답은 파일 클립보드처럼 훅을 `try`로 감싸 부르고 `post_app_message`로 넣는다.
+- [application_window_requests.cpp](../src/win32/application_window_requests.cpp)의 `execute_clipboard_request`가 두 요청을 실행하고, `post_clipboard_change`가 `has_image`를, `publish_platform`이 `clipboard_image_copy = true`를 채운다. 읽은 답은 파일 클립보드처럼 훅을 `try`로 감싸 부르고 `post_app_message`로 넣는다.
 - 레이어드 표시와 Direct3D 합성 창은 같다. 창을 그리지 않는다.
 - `CF_ENHMETAFILE`(벡터 메타파일)과 "image/png" 같은 다른 등록 이름은 읽지 않는다.
 

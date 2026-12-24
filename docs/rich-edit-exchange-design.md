@@ -5,7 +5,7 @@
 ## 문제
 
 - 칸의 복사는 고른 글만 싣는다. Ctrl+C는 4단계 텍스트 칸이 먼저 받아 `copy_focused_selection`이 `clipboard_copy_request { 고른 글 }`을 낸다([ui_interaction.cpp](../src/ui/ui_interaction.cpp) 3258행). controller는 서식을 모르고 칸의 기록은 logic thread에 있다.
-- 붙여넣기도 글만이다. Ctrl+V가 낸 `clipboard_paste_request`를 UI thread가 `CF_UNICODETEXT`로 읽어 insert 편집으로 바꾼다([win32_window.cpp](../src/win32/win32_window.cpp) 1912~1926행, [android_app.cpp](../src/android/android_app.cpp) 1748~1758행). 서식을 실을 자리가 없다.
+- 붙여넣기도 글만이다. Ctrl+V가 낸 `clipboard_paste_request`를 UI thread가 `CF_UNICODETEXT`로 읽어 insert 편집으로 바꾼다([application_window_requests.cpp](../src/win32/application_window_requests.cpp)의 `execute_clipboard_request`, [android_app.cpp](../src/android/android_app.cpp) 1748~1758행). 서식을 실을 자리가 없다.
 - 여러 형식 클립은 있지만 HTML 칸이 없다. `clipboard_data_copy_request`는 글·그림·PNG(ui_events.h 703행), `clipboard_data`는 글·그림(729행)이다. Win32는 `clipboard_data_blocks`·`read_clipboard_data`([win32_image_clipboard.cpp](../src/win32/win32_image_clipboard.cpp) 91·139행)가 이 둘을 다루고, Android는 글 칸만 넣는다(android_app.cpp 1742행).
 - 거르기가 없다. 외부 HTML에는 스크립트, 바깥 자원, 문서 머리, 조건부 주석이 섞여 온다. 저장소에는 HTML 읽기가 없다(마크다운은 core의 md4c, JSON은 nlohmann이다).
 - 저장 형식이 없다. 앱이 `text_format`을 파일로 남기려면 형식을 직접 정한다.
