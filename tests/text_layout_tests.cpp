@@ -203,6 +203,33 @@ TEST_CASE("Korean Latin and Arabic text use visual arrows and logical selection 
     REQUIRE(rects[1].width == 10.0f);
 }
 
+TEST_CASE("Touching right to left clusters select as one rectangle whatever their widths", "[ui][text-layout][bidi]")
+{
+    // 이웃한 cluster는 같은 변을 나눠 쓴다. 폭에서 되돌려 셈한 변은 반올림만큼 어긋나므로, 조각이 갈라지면 바탕에 옅은 선이 선다.
+    for (const float width : { 7.3f, 10.1f, 11.7f, 13.33f })
+    {
+        constexpr std::size_t count { 40 };
+        const auto shape = [width](std::u8string_view, std::size_t) {
+            luil::text_layout_segment segment {};
+            segment.height = 18.0f;
+            std::vector<float> edges { 0.0f };
+            for (std::size_t index { 0 }; index < count; ++index)
+                edges.push_back(edges.back() + width);
+            for (std::size_t index { 0 }; index < count; ++index)
+                segment.clusters.push_back({ index, index + 1, 0, edges[count - 1 - index], edges[count - index], true });
+            segment.width = edges.back();
+            return segment;
+        };
+        const auto layout { luil::build_text_layout({ .text = std::u8string(count, u8'a') }, luil::text_layout_backend::harfbuzz, shape) };
+        for (std::size_t begin { 0 }; begin < count; ++begin)
+            for (std::size_t end { begin + 1 }; end <= count; ++end)
+            {
+                CAPTURE(width, begin, end);
+                CHECK(layout.selection_rects(begin, end).size() == 1u);
+            }
+    }
+}
+
 TEST_CASE("Right to left paragraphs fold by logical advance and hang their trailing spaces", "[ui][text-layout][bidi][line-break]")
 {
     // 글자소마다 10px이고 히브리 글자의 이어진 구간은 화면 순서가 뒤집힌다. 문단 방향은 왼쪽에서 오른쪽이라 줄 끝 공백은

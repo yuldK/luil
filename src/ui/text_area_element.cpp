@@ -249,6 +249,41 @@ namespace luil {
             return target - measure(line.substr(0, before)) < after_width - target ? before : *after;
         }
 
+        // 한 화면 줄에서 구간이 차지하는 가로 조각이다 (그 줄의 왼쪽 끝 기준 픽셀).
+        //  - 오른쪽에서 왼쪽으로만 쓰는 줄은 원문 순서의 두 caret이라 `left`가 `right`보다 오른쪽이다. Skia는 뒤집힌 사각형을 바로 세워 그린다.
+        struct row_piece
+        {
+            float left { 0.0f };
+            float right { 0.0f };
+        };
+
+        // 두 방향이 섞인 줄이다. 원문 순서의 caret이 화면에서 한쪽으로 나아가지 않아, 구간의 두 caret 사이가 구간의 자리가 아니다.
+        [[nodiscard]] bool mixes_directions(const text_layout& layout) noexcept
+        {
+            if (layout.valid() == false || layout.lines().front().increasing)
+                return false;
+            const auto stops { layout.caret_stops() };
+            return std::is_sorted(stops.begin(), stops.end(), [](const auto& a, const auto& b) { return a.x > b.x; }) == false;
+        }
+
+        // 화면 줄의 구간 [from, to)이 선 조각이다 (줄 안의 offset). 바탕, 글자색의 자름, 밑줄, 링크의 누름 자리가 함께 쓴다.
+        //  - `mixed`는 그 줄의 `mixes_directions`다. 줄 전체를 훑는 판정이라 구간마다 묻지 않고 줄마다 한 번 구해 넘긴다.
+        //  - 방향이 섞인 줄에서 원문의 한 구간은 화면에서 여러 조각으로 갈라진다. 선택 바탕과 같은 `selection_rects`가 나눈다.
+        //  - 그 밖의 줄은 두 caret 사이의 조각 하나다. 빈 구간도 폭이 0인 조각을 내어 줄 바꿈 칸이 붙을 자리를 준다.
+        template<typename position_function>
+        [[nodiscard]] std::vector<row_piece> row_pieces(const text_layout& layout, const bool mixed, const std::size_t from, const std::size_t to, const position_function& position)
+        {
+            if (mixed == false)
+                return { { position(from), position(to) } };
+            std::vector<row_piece> pieces {};
+            if (from < to)
+            {
+                for (const auto& part : layout.selection_rects(from, to))
+                    pieces.push_back({ part.x, part.x + part.width });
+            }
+            return pieces;
+        }
+
         // 줄을 그리는 몸통이다. 그리는 것은 칸이 하고, 이것은 흘린 만큼 밀린 자리만 갖는다 —
         // 흘리는 창(`scroll_area_element`)이 내용을 그 자리에 배치하고 자른다.
         class text_area_body final : public ui_element
@@ -749,6 +784,7 @@ namespace luil {
             const std::u8string_view content { text.substr(row.begin, row.end - row.begin) };
             const auto layout { row_layout(text, row) };
             const auto position = [&](const std::size_t at) { return layout.valid() ? layout.caret_rect(at).x : measure(content.substr(0, at)); };
+            const bool mixed { mixes_directions(layout) };
             const float row_top { top + static_cast<float>(index) * line_height };
             for (const text_link& link : text_links_in_range(*config_.links, shift.to_committed(row.begin), shift.to_committed(row.end) + 1))
             {
@@ -756,8 +792,12 @@ namespace luil {
                 const std::size_t to { std::min(codepoint_floor(text, shift.to_displayed(link.end, true)), row.end) };
                 if (from >= to)
                     continue;
-                const float x { left + position(from - row.begin) };
-                fragments[static_cast<std::size_t>(&link - config_.links->data())].push_back({ x, row_top, left + position(to - row.begin) - x, line_height });
+                for (const auto& piece : row_pieces(layout, mixed, from - row.begin, to - row.begin, position))
+                {
+                    // 폭이 음수인 조각은 눌리지 않는다. 그리기와 달리 여기서 바로 세운다.
+                    const auto [near_x, far_x] { std::minmax({ left + piece.left, left + piece.right }) };
+                    fragments[static_cast<std::size_t>(&link - config_.links->data())].push_back({ near_x, row_top, far_x - near_x, line_height });
+                }
             }
         }
         for (const auto& [index, element] : link_elements_)
@@ -979,6 +1019,7 @@ namespace luil {
             const std::u8string_view content { text.substr(row.begin, row.end - row.begin) };
             const auto layout { row_layout(text, row) };
             const auto position { [&](const std::size_t at) { return layout.valid() ? layout.caret_rect(at).x : measure(content.substr(0, at)); } };
+            const bool mixed { mixes_directions(layout) };
             const float row_top { top + static_cast<float>(index) * line_height };
             const auto logical { logical_lines_[index] };
             if (config_.lines != nullptr)
@@ -996,35 +1037,50 @@ namespace luil {
             std::vector<text_span> styled {};
             if (config_.spans != nullptr)
                 styled = displayed_ranges<text_span>(text, shift, row.begin, reach, [this](const std::size_t from, const std::size_t to) { return text_spans_in_range(*config_.spans, from, to); });
-            const auto range_rect = [&](const std::size_t begin, const std::size_t end) {
-                const auto from { std::max(begin, row.begin) };
-                const auto to { std::min(end, row.end) };
-                const float x { left + position(from - row.begin) };
-                // 줄 바꿈을 덮는 구간은 고른 줄 바꿈처럼 그 칸을 더 칠한다.
-                const float newline { end > row.end && row.wrapped == false ? newline_width : 0.0f };
-                return SkRect::MakeXYWH(x, row_top, position(to - row.begin) - position(from - row.begin) + newline, line_height);
+            const auto range_boxes = [&](const std::size_t begin, const std::size_t end) {
+                const auto from { std::max(begin, row.begin) - row.begin };
+                const auto to { std::min(end, row.end) - row.begin };
+                std::vector<SkRect> boxes {};
+                // 줄 바꿈을 덮는 구간은 고른 줄 바꿈처럼 그 칸을 더 칠한다. 방향이 섞인 줄에서는 줄의 오른쪽 끝이고, 거기 닿은
+                // 조각이 있으면 이어서 칠한다. 맞닿은 두 사각형으로 나누면 그 사이에 옅은 선이 선다.
+                float newline { end > row.end && row.wrapped == false ? newline_width : 0.0f };
+                for (const auto& piece : row_pieces(layout, mixed, from, to, position))
+                {
+                    const bool at_line_end { mixed == false || piece.right > layout.size().width - 0.01f };
+                    const float tail { at_line_end ? std::exchange(newline, 0.0f) : 0.0f };
+                    boxes.push_back(SkRect::MakeXYWH(left + piece.left, row_top, piece.right - piece.left + tail, line_height));
+                }
+                if (newline > 0.0f)
+                    boxes.push_back(SkRect::MakeXYWH(left + layout.size().width, row_top, newline, line_height));
+                return boxes;
+            };
+            const auto fill_range = [&](const std::size_t begin, const std::size_t end, const ui_color color) {
+                for (const SkRect& box : range_boxes(begin, end))
+                    context.canvas.drawRect(box, solid_paint(color));
             };
             for (const auto& span : styled)
             {
                 if (span.background != text_background_role::none)
-                    context.canvas.drawRect(range_rect(span.begin, span.end), solid_paint(span_background(span.background, context.palette)));
+                    fill_range(span.begin, span.end, span_background(span.background, context.palette));
                 // 코드 바탕은 문서 바탕 역할(`text_background_role`)이 아니라 팔레트의 떠 있는 바탕이다. 고대비에서는 창 바탕과
                 // 같아 사라지고 code face가 남는 단서다. 바탕 역할이 함께 있으면 그쪽이 뜻이 커서 앞선다.
                 else if (span.code)
-                    context.canvas.drawRect(range_rect(span.begin, span.end), solid_paint(context.palette.raised_background));
+                    fill_range(span.begin, span.end, context.palette.raised_background);
             }
             const std::vector<text_highlight> highlights { displayed_ranges<text_highlight>(text, shift, row.begin, reach,
                 [this](const std::size_t from, const std::size_t to) { return text_highlights_in_range(config_.highlights, from, to); })
             };
             for (const auto& match : highlights)
             {
-                const auto match_box { range_rect(match.begin, match.end) };
-                context.canvas.drawRect(match_box, solid_paint(context.palette.document_search_background));
-                if (match.current)
+                for (const SkRect& match_box : range_boxes(match.begin, match.end))
                 {
-                    SkPaint match_border { solid_paint(context.palette.accent) };
-                    match_border.setStyle(SkPaint::kStroke_Style);
-                    context.canvas.drawRect(match_box, match_border);
+                    context.canvas.drawRect(match_box, solid_paint(context.palette.document_search_background));
+                    if (match.current)
+                    {
+                        SkPaint match_border { solid_paint(context.palette.accent) };
+                        match_border.setStyle(SkPaint::kStroke_Style);
+                        context.canvas.drawRect(match_box, match_border);
+                    }
                 }
             }
             // 이 줄에 걸친 링크의 표시 문서 구간과 그 자식이다.
@@ -1112,31 +1168,39 @@ namespace luil {
                     const auto to { std::min(span.end, row.end) };
                     if (from >= to)
                         continue;
-                    const float x { left + position(from - row.begin) };
-                    context.canvas.drawRect(SkRect::MakeXYWH(x, baseline_of(index) + 1.0f * scale, left + position(to - row.begin) - x, 1.0f * scale),
-                        solid_paint(enabled() ? span_foreground(span.color, context.palette) : context.palette.disabled_foreground));
+                    for (const auto& piece : row_pieces(layout, mixed, from - row.begin, to - row.begin, position))
+                    {
+                        const float x { left + piece.left };
+                        context.canvas.drawRect(SkRect::MakeXYWH(x, baseline_of(index) + 1.0f * scale, left + piece.right - x, 1.0f * scale),
+                            solid_paint(enabled() ? span_foreground(span.color, context.palette) : context.palette.disabled_foreground));
+                    }
                 }
                 // 링크는 강조색 글자와 밑줄이다. 검색 결과와 선택이 그 위에 덮는다.
                 for (const auto& [link, element] : row_links)
                 {
-                    const SkRect link_box { range_rect(link.first, link.second) };
-                    if (enabled())
-                    {
-                        context.canvas.save();
-                        context.canvas.clipRect(link_box);
-                        draw_outside_selection(context.palette.link_foreground);
-                        context.canvas.restore();
-                    }
                     const bool emphasized { element != nullptr && element->emphasized(interaction) };
-                    context.canvas.drawRect(SkRect::MakeXYWH(link_box.x(), baseline_of(index) + 1.0f * scale, link_box.width(), (emphasized ? 2.0f : 1.0f) * scale),
-                        solid_paint(enabled() ? context.palette.link_foreground : context.palette.disabled_foreground));
+                    for (const SkRect& link_box : range_boxes(link.first, link.second))
+                    {
+                        if (enabled())
+                        {
+                            context.canvas.save();
+                            context.canvas.clipRect(link_box);
+                            draw_outside_selection(context.palette.link_foreground);
+                            context.canvas.restore();
+                        }
+                        context.canvas.drawRect(SkRect::MakeXYWH(link_box.x(), baseline_of(index) + 1.0f * scale, link_box.width(), (emphasized ? 2.0f : 1.0f) * scale),
+                            solid_paint(enabled() ? context.palette.link_foreground : context.palette.disabled_foreground));
+                    }
                 }
                 for (const auto& match : highlights)
                 {
-                    context.canvas.save();
-                    context.canvas.clipRect(range_rect(match.begin, match.end));
-                    draw_outside_selection(context.palette.document_search_foreground);
-                    context.canvas.restore();
+                    for (const SkRect& match_box : range_boxes(match.begin, match.end))
+                    {
+                        context.canvas.save();
+                        context.canvas.clipRect(match_box);
+                        draw_outside_selection(context.palette.document_search_foreground);
+                        context.canvas.restore();
+                    }
                 }
                 // 고른 구간의 글자는 그 바탕의 짝이다 (한 줄 칸과 같은 규칙으로 고대비에서만 본문색과 다르다). 밑줄과 링크 밑줄은
                 // 고른 구간 안에서도 남고, 링크색·검색색 글자는 이 글자색이 대신한다.
@@ -1165,9 +1229,12 @@ namespace luil {
                 const std::u8string_view content { text.substr(row.begin, row.end - row.begin) };
                 const auto layout { row_layout(text, row) };
                 const auto position { [&](const std::size_t at) { return layout.valid() ? layout.caret_rect(at).x : measure(content.substr(0, at)); } };
-                const float from { left + position(std::max(underline_begin, row.begin) - row.begin) };
-                const float to { left + position(std::min(underline_end, row.end) - row.begin) };
-                context.canvas.drawRect(SkRect::MakeXYWH(from, baseline_of(index) + 2.0f * scale, to - from, 1.0f * scale), solid_paint(context.palette.accent));
+                for (const auto& piece : row_pieces(layout, mixes_directions(layout), std::max(underline_begin, row.begin) - row.begin, std::min(underline_end, row.end) - row.begin, position))
+                {
+                    const float from { left + piece.left };
+                    const float to { left + piece.right };
+                    context.canvas.drawRect(SkRect::MakeXYWH(from, baseline_of(index) + 2.0f * scale, to - from, 1.0f * scale), solid_paint(context.palette.accent));
+                }
             }
         }
 
