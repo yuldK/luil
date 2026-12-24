@@ -891,6 +891,8 @@ namespace luil {
         // 남길 파일 경로다 (UTF-8). 이미 있으면 덮어쓴다.
         std::u8string path {};
         // 찍을 표면이다. 비면 주 창이다 (보조 창·popup은 자기 id를 준다).
+        //  - iOS는 popup을 주 화면 위에 겹쳐 그려 popup만 남기지 않는다. popup id를 주면 그 popup이 서 있는지만 확인하고,
+        //    파일에는 주 화면과 떠 있는 popup이 모두 담긴다.
         std::u8string surface {};
 
         [[nodiscard]] bool operator==(const capture_request&) const noexcept = default;
@@ -918,6 +920,7 @@ namespace luil {
         // `start`일 때 남길 파일 경로다 (UTF-8). 이미 있으면 덮어쓴다.
         std::u8string path {};
         // 찍을 표면이다. 비면 주 창이다.
+        //  - iOS는 이 값을 보지 않는다. 늘 주 화면과 겹친 popup을 함께 녹화하고, 녹화는 한 번에 하나다.
         std::u8string surface {};
 
         [[nodiscard]] bool operator==(const record_request&) const noexcept = default;
