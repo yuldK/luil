@@ -2258,6 +2258,42 @@ TEST_CASE("The mobile theme cards draw the library language and pick the theme",
     REQUIRE(chosen.find({ luil::ui_element_kind::choice, u8"theme/dark" })->accessibility().selected == true);
 }
 
+TEST_CASE("The mobile accent swatches are finger sized radio buttons that pick the accent", "[mobile-demo]")
+{
+    mobile_demo::theme_page page {};
+    constexpr float width { 360.0f };
+    const auto build_tree = [&page] {
+        auto content { page.build(width, 1.0f) };
+        const float height { content.height };
+        return luil::make_arranged_tree(std::move(content.element), { 0.0f, 0.0f, width, height }, 1.0f);
+    };
+    const luil::ui_element_id group { luil::ui_element_kind::choice_group, u8"accent" };
+    const luil::ui_element_id blue { luil::ui_element_kind::choice, u8"accent/blue" };
+    {
+        const luil::ui_tree tree { build_tree() };
+        const auto* const picker { tree.find(group) };
+        REQUIRE(picker != nullptr);
+        REQUIRE(picker->children().size() >= luil::accent_catalog().size());
+        for (const auto& swatch : picker->children())
+        {
+            CHECK(swatch->accessibility().role == luil::access_role::radio_button);
+            CHECK(swatch->bounds().width == 40.0f);
+            CHECK(swatch->bounds().height == 40.0f);
+            CHECK(swatch->bounds().x + swatch->bounds().width <= Catch::Approx(width - mobile_demo::page_padding));
+            CHECK(swatch->bounds().y + swatch->bounds().height <= Catch::Approx(tree.root()->bounds().height));
+        }
+        const auto* const swatch { tree.find(blue) };
+        REQUIRE(swatch != nullptr);
+        REQUIRE(swatch->accessibility().selected == false);
+        const auto actions { (*swatch->action(luil::ui_trigger::left_click))({ swatch->id() }) };
+        REQUIRE(actions.size() == 1u);
+        deliver(page, std::get<luil::app_message>(actions.front()));
+    }
+    REQUIRE(page.appearance().accent_id == u8"blue");
+    const luil::ui_tree chosen { build_tree() };
+    REQUIRE(chosen.find(blue)->accessibility().selected == true);
+}
+
 
 
 namespace {
