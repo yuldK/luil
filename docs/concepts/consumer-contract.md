@@ -12,6 +12,18 @@
 
 host API(`app_host`, `logic_driver`, `ui_frame`, `ui_popup`, `ui_window`, `window_placement`, 웹뷰 값)는 플랫폼을 가리지 않으므로 [`luil/app/`](../../include/luil/app/)에 있고 네임스페이스는 `luil`이다. 옛 경로 `luil/win32/app_host.h`·`webview.h`·`renderer_policy.h`와 옛 이름 `luil::win32::logic_driver` 등은 한 판 동안 별칭으로 남는다. 별칭은 새 타입 자체를 가리키므로 기존 코드는 고치지 않고 빌드된다. 깨지는 것은 `namespace luil::win32 { class logic_driver; }` 같은 전방 선언뿐이다. 새 코드는 새 경로와 이름을 쓴다.
 
+`luil/app/app_host.h` 하나를 include하면 host API가 모두 들어온다. 그 헤더에는 `logic_driver`와 `app_host`가 있고, frame에 싣는 값과 그 계약은 갈래마다의 헤더로 나뉘어 있다. 한 갈래의 선언과 설명을 한 파일에서 읽고 고치게 하려는 것이다. 각 헤더는 혼자서도 서므로 그 값만 쓰는 곳은 그것만 include해도 된다.
+
+| 헤더 | 담는 것 |
+| --- | --- |
+| [`ui_frame.h`](../../include/luil/app/ui_frame.h) | `ui_frame`, 초점 요청 |
+| [`ui_window.h`](../../include/luil/app/ui_window.h) | 보조 창 `ui_window`, 화면 닻 |
+| [`ui_popup.h`](../../include/luil/app/ui_popup.h) | `ui_popup`, 닫힘 계기, 시스템 항목 앵커, 크기 통지 |
+| [`docked_surface.h`](../../include/luil/app/docked_surface.h) | 도킹 표면, 화면 사각형, 모니터 |
+| [`window_values.h`](../../include/luil/app/window_values.h) | 창 배치, 배경 효과 |
+| [`device_request.h`](../../include/luil/app/device_request.h) | 기기 요청, 권한 값 |
+| [`background_work.h`](../../include/luil/app/background_work.h) | 배경 작업 시간 |
+
 데스크톱 창의 값·보고·훅(`window_delegate`, `window_position`, `window_presentation`, 배경 효과·작업 표시줄·점프 목록·알림 영역 아이콘·전역 단축키의 상태와 보고)은 Windows와 macOS host가 함께 쓰므로 [`luil/app/window_delegate.h`](../../include/luil/app/window_delegate.h)에 있고 네임스페이스는 `luil`이다. 옛 이름 `luil::win32::window_delegate` 등은 같은 방식의 별칭으로 한 판 동안 남는다.
 
 `luil::win32`에 남은 것 가운데 일부는 이름과 달리 Windows 밖에서도 선다. 창 자리 도우미 `parse_window_position`·`placement_in_screen_range`는 Windows·macOS·iOS, 끌기 데이터 도우미([`drop_data.h`](../../include/luil/win32/drop_data.h))는 Windows와 macOS에 구현이 있다. [`media_player`](../../include/luil/win32/media_player.h)는 Windows와 macOS, [`video_frame_player`](../../include/luil/win32/video_frame_player.h)는 Windows·macOS·iOS에 구현이 있다. 구현이 없는 플랫폼에서는 선언은 컴파일되고 부르면 링크가 실패한다.
