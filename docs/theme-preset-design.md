@@ -309,7 +309,7 @@ current_style = luil::with_accents(luil::compose_style(chosen_colors, chosen_sha
 | --- | --- | --- | --- |
 | `control_height` | `controlHeight` | 28 | 글자 단추, 분리 단추, 메뉴 막대, 색 고르기와 명령표의 입력 칸. dropdown과 색·날짜 칸은 높이를 스스로 정하지 않으므로 앱이 이 값으로 자리를 준다 |
 | `choice_height` | `choiceHeight` | 26 | 선택 묶음의 칸 |
-| `row_height` | `rowHeight` | 24 | 체크·라디오 줄, breadcrumb, 목록 머리 |
+| `row_height` | `rowHeight` | 24 | 체크·라디오 줄, breadcrumb, 목록 머리, 토스트의 동작·닫기 단추(24보다 작아지지 않는다) |
 | `header_height` | `headerHeight` | 28 | 묶음 머리, 표 머리 |
 | `menu_item_height` | `menuItemHeight` | 26 | 메뉴 항목 |
 | `slider_row_height` | `sliderRowHeight` | 20 | 슬라이더 줄 |
@@ -323,7 +323,7 @@ current_style = luil::with_accents(luil::compose_style(chosen_colors, chosen_sha
 | `accent_swatch_size`, `accent_swatch_gap` | `accentSwatchSize`, `accentSwatchGap` | 32, 8 | 강조색 견본 |
 | `min_hit_size` (`optional`) | `minHitSize` | 비움 | 최소 누름 자리 |
 
-토스트, 알림 막대, 달력 칸, 스크롤 막대, 별점은 넣지 않는다. 내용이나 config가 크기를 정하는 것들이라 밀도와 함께 움직이면 오히려 어긋난다. 목록 행의 높이와 글자 단추의 자리처럼 앱이 준 값은 언제나 스타일보다 앞선다.
+토스트의 몸, 알림 막대, 달력 칸, 스크롤 막대, 별점은 넣지 않는다. 내용이나 config가 크기를 정하는 것들이라 밀도와 함께 움직이면 오히려 어긋난다. 토스트의 단추만은 손가락으로 누를 크기가 필요해 `row_height`를 따른다. 목록 행의 높이와 글자 단추의 자리처럼 앱이 준 값은 언제나 스타일보다 앞선다.
 
 ### 읽는 방식
 

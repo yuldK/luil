@@ -1,5 +1,6 @@
 #include "luil/ui/toast_element.h"
 
+#include "luil/theme/ui_style.h"
 #include "luil/ui/accessibility.h"
 #include "luil/ui/dialog_elements.h"
 #include "luil/ui/ui_interaction.h"
@@ -383,4 +384,104 @@ TEST_CASE("A paused toast stays opaque and keeps acting", "[ui][toast]")
     REQUIRE(toast.opacity_at(shown + 999h) == 1.0f);
     REQUIRE(toast.next_update({ shown }, luil::interaction_snapshot {}).has_value() == false);
     REQUIRE(messages_of<pressed_message>((*toast.children()[0]->action(luil::ui_trigger::left_click))(luil::ui_action_context {})).size() == 1);
+}
+
+namespace {
+    constexpr luil::ui_element_kind kind_input { luil::application_element_kind(2) };
+    const luil::ui_element_id input_id { kind_input, u8"input" };
+
+    // 입력 칸 하나와 토스트 더미를 가진 800 x 600 화면이다.
+    [[nodiscard]] std::shared_ptr<const luil::ui_tree> input_screen(std::vector<luil::toast_config> toasts)
+    {
+        auto root { std::make_unique<screen_panel>(luil::ui_element_id { kind_panel, u8"root" }) };
+        root->add(std::make_unique<luil::text_input_element>(input_id, luil::text_input_view { .text = u8"글" }, luil::text_input_config {}));
+        root->add(std::make_unique<luil::toast_stack_element>(luil::toast_stack_config { .owner = u8"toasts" }, std::move(toasts)));
+        return std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(root), { 0.0f, 0.0f, 800.0f, 600.0f }, 1.0f));
+    }
+
+    class input_policy final : public luil::interaction_policy
+    {
+    public:
+        [[nodiscard]] std::optional<luil::text_input_target> text_target_of(const luil::ui_element_kind kind) const override
+        {
+            if (kind == kind_input)
+                return luil::text_input_target { 1 };
+            return std::nullopt;
+        }
+
+        [[nodiscard]] luil::input_action make_text_edit_action(const luil::text_edit_request&) const override
+        {
+            return luil::input_action { luil::app_message { pressed_message { u8"edit" } } };
+        }
+    };
+
+    // 요소의 가운데를 왼쪽 단추로 누르고 뗀다.
+    [[nodiscard]] std::vector<luil::input_action> press(luil::interaction_controller& controller, const luil::ui_tree& tree, const luil::ui_element_id& id)
+    {
+        const luil::rect_f box { tree.find(id)->bounds() };
+        const float x { box.x + box.width / 2.0f };
+        const float y { box.y + box.height / 2.0f };
+        std::vector<luil::input_action> actions { controller.process(luil::pointer_pressed_event { x, y, luil::pointer_button::left, std::chrono::steady_clock::now() }) };
+        for (luil::input_action& action : controller.process(luil::pointer_released_event { x, y, luil::pointer_button::left, std::chrono::steady_clock::now() }))
+            actions.push_back(std::move(action));
+        return actions;
+    }
+}
+
+TEST_CASE("Pressing a button of an expiring toast leaves the focus in the input", "[ui][toast][focus]")
+{
+    input_policy policy {};
+    for (const bool close : { true, false })
+    {
+        CAPTURE(close);
+        luil::interaction_controller controller { &policy };
+        const std::shared_ptr<const luil::ui_tree> tree { input_screen({ full_toast(u8"timed", 600s) }) };
+        controller.set_tree(tree);
+        static_cast<void>(press(controller, *tree, input_id));
+        REQUIRE(controller.snapshot().focused_input == input_id);
+
+        const auto pressed { messages_of<pressed_message>(press(controller, *tree, close ? close_id(u8"timed") : action_id(u8"timed"))) };
+        REQUIRE(pressed.size() == 1);
+        REQUIRE(pressed[0].name == (close ? u8"timed/close" : u8"timed/action"));
+        REQUIRE(controller.snapshot().focused == input_id);
+        REQUIRE(controller.snapshot().focused_input == input_id);
+    }
+
+    // 남는 토스트의 단추는 Tab의 자리라, 누르면 다른 단추처럼 초점을 받는다.
+    luil::interaction_controller controller { &policy };
+    const std::shared_ptr<const luil::ui_tree> tree { input_screen({ full_toast(u8"sticky", 0ms) }) };
+    controller.set_tree(tree);
+    static_cast<void>(press(controller, *tree, input_id));
+    static_cast<void>(press(controller, *tree, close_id(u8"sticky")));
+    REQUIRE(controller.snapshot().focused == close_id(u8"sticky"));
+}
+
+TEST_CASE("The toast buttons follow the control size of the style", "[ui][toast][toast-layout]")
+{
+    for (const float scale : { 1.0f, 2.0f })
+    {
+        CAPTURE(scale);
+        luil::ui_metrics metrics {};
+        metrics.controls = luil::touch_control_sizes(48.0f);
+        const luil::measure_context context { .scale = scale, .metrics = &metrics };
+        const luil::toast_config config { full_toast(u8"touch", 0ms) };
+        // 단추 48의 위아래 4씩을 더한 높이다.
+        REQUIRE(luil::toast_element::height_for(config, context, 320.0f) == 56.0f);
+        // 단추가 없는 토스트는 그대로다.
+        luil::toast_config plain {};
+        plain.text = u8"저장했다";
+        REQUIRE(luil::toast_element::height_for(plain, context, 320.0f) == luil::toast_height);
+
+        luil::toast_stack_element stack { {}, { config } };
+        stack.arrange({ .slot = { 0.0f, 0.0f, 800.0f * scale, 600.0f * scale }, .scale = scale, .metrics = &metrics });
+        const luil::ui_element& toast { *stack.children()[0] };
+        REQUIRE(toast.bounds().height == 56.0f * scale);
+        const luil::rect_f action { toast.children()[0]->bounds() };
+        const luil::rect_f close { toast.children()[1]->bounds() };
+        REQUIRE(action.height == 48.0f * scale);
+        REQUIRE(close.width == 48.0f * scale);
+        REQUIRE(close.height == 48.0f * scale);
+        REQUIRE(action.x + action.width == close.x - 4.0f * scale);
+        REQUIRE(action.y == toast.bounds().y + 4.0f * scale);
+    }
 }

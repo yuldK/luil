@@ -33,6 +33,7 @@ namespace luil {
         //    시계를 멈춘(`paused`) 토스트의 누름은 시각을 보지 않고 받는다.
         //  - duration이 0이면 단추가 Tab 자리다. 만료가 있는 토스트의 단추는 Tab이 서지 않고 `ui_command::focus_toasts`로
         //    들어간다 (초점이 얹힌 채 토스트가 사라지면 그 초점이 갈 곳을 잃는다).
+        //  - 만료가 있는 토스트의 단추는 포인터로 눌러도 초점을 옮기지 않는다. 입력 칸에 글을 치던 초점이 남는다.
         std::u8string action_label {};
         ui_action action {};
         // 표시를 시작한 시각과 보여 줄 시간이다.
@@ -43,7 +44,7 @@ namespace luil {
         //  - 라벨 폭에 맞춘 값은 `toast_element::action_width_for`로 묻는다 ("실행 취소"처럼 긴 라벨).
         //  - 배치와 글 폭 예약이 같은 값을 쓴다.
         float action_width { 0.0f };
-        // 글의 최대 줄 수다. 1(기본)이면 지금처럼 높이 40의 한 줄이고 넘치는 글은 끝을 줄인다.
+        // 글의 최대 줄 수다. 1(기본)이면 지금처럼 `toast_height`의 한 줄이고 넘치는 글은 끝을 줄인다.
         //  - 2 이상이면 글 폭에서 줄을 바꾸고 높이가 줄 수만큼 늘어난다 (위아래 여백 10). 넘치는 마지막 줄은 끝을 줄인다.
         //  - 쌓는 배치(`toast_stack_element`)와 만료 흐림이 그 높이를 쓴다. 글리프와 동작 단추는 세로 가운데에 선다.
         std::size_t max_lines { 1 };
@@ -90,9 +91,11 @@ namespace luil {
     };
 
     // 토스트 한 장의 높이와 액션 버튼의 폭이다 (논리 픽셀).
+    //  - 동작·닫기 단추의 크기는 스타일의 `controls.row_height`이고 시스템 글자 배율을 따른다. `toast_close_size`보다 작지
+    //    않다. 단추가 32보다 크면 단추가 있는 토스트는 그 위아래 4씩을 더한 높이다.
     inline constexpr float toast_height { 40.0f };
     inline constexpr float toast_action_width { 64.0f };
-    // 닫기 단추의 한 변이다.
+    // 닫기 단추의 한 변이자 동작 단추의 높이의 하한이다.
     inline constexpr float toast_close_size { 24.0f };
     // 끝나기 전 흐려지는 데 쓰는 시간이다.
     inline constexpr std::chrono::milliseconds toast_fade { 300 };
@@ -107,7 +110,8 @@ namespace luil {
 
         // 라벨 `label`이 잘리지 않는 동작 단추 폭이다 (논리 픽셀). 글자 단추의 맞춤 폭과 같은 식이라 64보다 작지 않다.
         [[nodiscard]] static float action_width_for(const measure_context& context, std::u8string_view label);
-        // 폭 `width`(논리 픽셀)에서 토스트 한 장의 높이다. `max_lines`가 1이면 늘 `toast_height`다.
+        // 폭 `width`(논리 픽셀)에서 토스트 한 장의 높이다. `max_lines`가 1이면 `toast_height`이고, 스타일의 단추가 그 안에
+        // 들지 않으면 단추에 맞춘 높이다.
         [[nodiscard]] static float height_for(const toast_config& config, const measure_context& context, float width);
 
         // `now` 시점의 불투명도다 [0, 1].
@@ -128,6 +132,8 @@ namespace luil {
         toast_config config_ {};
         ui_element* action_ { nullptr };
         ui_element* close_ { nullptr };
+        // 배치에서 정한 단추 크기다 (논리 픽셀). 그리기의 글 폭이 같은 값을 읽는다.
+        float button_size_ { toast_close_size };
     };
 
     // 토스트 여러 장을 slot의 한 모서리에 쌓는 컨테이너다.
