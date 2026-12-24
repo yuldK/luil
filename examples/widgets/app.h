@@ -179,6 +179,19 @@ namespace widgets {
         luil::toast_severity severity { luil::toast_severity::info };
     };
 
+    // toasts: 닫기 단추. 그 토스트를 지운다.
+    struct toast_close_intent
+    {
+        std::u8string id {};
+    };
+
+    // toasts: 사용자가 토스트를 다루기 시작했거나 끝냈다 (`toast_config::attention`).
+    struct toast_attention_intent
+    {
+        std::u8string id {};
+        bool attended { false };
+    };
+
     // --- 앱 상태 ---
     // driver가 소유하고 섹션 빌더가 읽는다.
     // element는 이 값들을 설정으로 받아 그릴 뿐, 직접 바꾸지 않는다.
@@ -207,6 +220,8 @@ namespace widgets {
             std::u8string text {};
             luil::toast_severity severity { luil::toast_severity::info };
             std::chrono::steady_clock::time_point shown_at {};
+            // 시계를 멈춘 시각이다. 비면 흐른다. 다시 흘릴 때 멈춘 만큼 `shown_at`을 뒤로 민다.
+            std::optional<std::chrono::steady_clock::time_point> paused_at {};
         };
         std::vector<toast_entry> toasts {};
         int next_toast_id { 0 };
@@ -259,6 +274,9 @@ namespace widgets {
         void tick(std::chrono::steady_clock::time_point now) override;
 
     private:
+        // 다루는 중이면 그 토스트의 시계를 멈추고, 끝났으면 다시 흘린다.
+        void attend(std::u8string_view id, bool attended);
+
         metrics_intent metrics_ {};
         app_state state_ {};
         std::atomic<bool> closed_ { false };

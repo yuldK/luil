@@ -5,6 +5,8 @@
 // 토스트는 "시간이 흘러야 바뀌는 상태"의 대표라 tick 훅과 짝으로 배운다.
 //   - 목록과 만료 판정은 앱(app_state.toasts)의 몫이다.
 //   - 라이브러리는 shown_at·duration으로 끝날 무렵 흐려지게만 그린다.
+//   - 만료가 있는 토스트는 사용자가 지우고 멈출 수 있게 한다. 닫기 단추는 `dismiss`이고, 다루는 동안은
+//     라이브러리가 `attention`으로 알리면 앱이 `paused`를 세우고, 끝나면 멈춘 만큼 `shown_at`을 뒤로 민다.
 //   - 실제로 목록에서 지우는 것은 driver의 next_tick/tick이다 (app.cpp):
 //     다음 만료 시각을 예고하면 메시지가 없어도 그 시각에 tick이 온다.
 
@@ -74,6 +76,10 @@ namespace widgets {
             // 목록에서 실제로 지우는 것은 driver의 tick이다.
             toast.shown_at = entry.shown_at;
             toast.duration = toast_duration;
+            toast.paused = entry.paused_at.has_value();
+            const std::u8string id { entry.id };
+            toast.dismiss = luil::make_message_action(toast_close_intent { id });
+            toast.attention = [id](const bool attended) { return luil::make_app_action(toast_attention_intent { id, attended }); };
             toasts.push_back(std::move(toast));
         }
         return std::make_unique<luil::toast_stack_element>(std::move(config), std::move(toasts));

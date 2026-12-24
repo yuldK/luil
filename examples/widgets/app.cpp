@@ -165,6 +165,37 @@ namespace widgets {
             state_.toasts.push_back(std::move(entry));
             return;
         }
+        if (const auto* const close { message.get<toast_close_intent>() }; close != nullptr)
+        {
+            std::erase_if(state_.toasts, [close](const app_state::toast_entry& entry) { return entry.id == close->id; });
+            return;
+        }
+        if (const auto* const attention { message.get<toast_attention_intent>() }; attention != nullptr)
+        {
+            attend(attention->id, attention->attended);
+            return;
+        }
+    }
+
+    void widgets_driver::attend(const std::u8string_view id, const bool attended)
+    {
+        const std::chrono::steady_clock::time_point now { std::chrono::steady_clock::now() };
+        // 지운 토스트의 끝 알림은 맞는 것이 없어 흘려보낸다.
+        for (app_state::toast_entry& entry : state_.toasts)
+        {
+            if (entry.id != id)
+                continue;
+            if (attended)
+            {
+                if (entry.paused_at.has_value() == false)
+                    entry.paused_at = now;
+            }
+            else if (entry.paused_at.has_value())
+            {
+                entry.shown_at += now - *entry.paused_at;
+                entry.paused_at.reset();
+            }
+        }
     }
 
     std::shared_ptr<const luil::ui_frame> widgets_driver::make_frame()
@@ -251,11 +282,13 @@ namespace widgets {
 
     std::optional<std::chrono::steady_clock::time_point> widgets_driver::next_tick()
     {
-        // 다음에 만료되는 토스트의 시각을 예고한다.
+        // 다음에 만료되는 토스트의 시각을 예고한다. 시계를 멈춘 토스트는 뺀다.
         // 예고가 없으면 시간 경로는 완전히 잠잔다 (평소 비용 0).
         std::optional<std::chrono::steady_clock::time_point> next {};
         for (const app_state::toast_entry& entry : state_.toasts)
         {
+            if (entry.paused_at.has_value())
+                continue;
             const std::chrono::steady_clock::time_point at { entry.shown_at + toast_duration };
             if (next.has_value() == false || at < *next)
                 next = at;
@@ -266,7 +299,7 @@ namespace widgets {
     void widgets_driver::tick(const std::chrono::steady_clock::time_point now)
     {
         // 예고한 시각이 지나면 메시지가 없어도 여기가 불리고 frame이 다시 게시된다.
-        std::erase_if(state_.toasts, [now](const app_state::toast_entry& entry) { return now >= entry.shown_at + toast_duration; });
+        std::erase_if(state_.toasts, [now](const app_state::toast_entry& entry) { return entry.paused_at.has_value() == false && now >= entry.shown_at + toast_duration; });
     }
 
     std::optional<luil::text_input_target> widgets_policy::text_target_of(const luil::ui_element_kind kind) const
