@@ -1710,6 +1710,12 @@ namespace luil::android {
                         warned_docked_ = true;
                         log_error(u8"Docked surfaces (ui_frame::docked_surfaces) are not supported on Android and are ignored.");
                     }
+                    if ((frame->fullscreen.value_or(false) || frame->topmost.value_or(false)) && warned_window_state_ == false)
+                    {
+                        warned_window_state_ = true;
+                        log_error(u8"ui_frame::fullscreen and ui_frame::topmost are not supported on Android and are ignored.");
+                    }
+                    report_webviews(*frame);
                 }
                 for (auto& old : previous)
                     if (old.anchor.empty() == false && std::none_of(overlays_.begin(), overlays_.end(), [&old](const auto& entry) { return entry.id == old.anchor; }))
@@ -1720,6 +1726,31 @@ namespace luil::android {
                 publish_process_value(back_claimed, frame != nullptr && frame->back != nullptr);
                 apply_device_request(frame != nullptr ? frame->device : device_request {});
                 dirty_ = true;
+            }
+
+            // 웹뷰 host가 없다. 실린 웹뷰마다 `creation_failed`를 한 번 알려 앱이 대신할 길을 타게 한다. frame이 바뀔 때마다
+            // 불러 목록에서 빠진 것을 잊는다.
+            void report_webviews(const ui_frame& frame)
+            {
+                std::vector<unhosted_webview> rows {};
+                rows.reserve(frame.webviews.size());
+                for (const ui_webview& want : frame.webviews)
+                    rows.push_back(unhosted_webview { &want });
+                for (auto& [source, event] : report_unhosted_webviews(unhosted_webviews_, rows, u8"Web views are not supported on Android."))
+                {
+                    log_error(u8"A web view (ui_frame::webviews) was not created. Web views are not supported on Android.");
+                    if (source->on_event == nullptr)
+                        continue;
+                    try
+                    {
+                        if (app_message message { source->on_event(std::move(event)) }; message.empty() == false)
+                            host_->post_app_message(std::move(message));
+                    }
+                    catch (...)
+                    {
+                        log_error(u8"The webview event handler threw an exception.");
+                    }
+                }
             }
 
             void place_overlays()
@@ -2194,6 +2225,9 @@ namespace luil::android {
             overlay_input_router router_ {};
             bool warned_windows_ { false };
             bool warned_docked_ { false };
+            bool warned_window_state_ { false };
+            // 실패를 알린 웹뷰다 (`report_webviews`).
+            std::vector<webview_placement> unhosted_webviews_ {};
             std::u8string ime_surface_ {};
             ui_element_id ime_input_ {};
             std::unique_ptr<ime_session> ime_ {};

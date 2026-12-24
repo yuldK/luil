@@ -95,7 +95,8 @@ namespace luil {
         environment_failed,
         // 환경은 섰지만 이 웹뷰의 컨트롤러를 만들지 못했다.
         controller_failed,
-        // 웹뷰를 뺀 구성(`LUIL_ENABLE_WEBVIEW=OFF`)으로 build했다. 이 실행 파일에서는 서지 않는다.
+        // 웹뷰를 뺀 구성(`LUIL_ENABLE_WEBVIEW=OFF`)으로 build했거나 웹뷰 host가 없는 플랫폼(Android)이다. 이 실행 파일에서는
+        // 서지 않는다. 먼저 묻는 길은 `ui_platform_capabilities::webviews`다.
         not_built,
     };
 

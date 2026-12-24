@@ -60,32 +60,16 @@ namespace luil::win32 {
     void webview_host::synchronize(const std::span<const webview_target> wanted, IDCompositionDevice* const composition)
     {
         static_cast<void>(composition);
-        // 실제 host와 같은 규칙이다 — 앱이 목록에서 뺐다가 다시 싣거나 `anchor`·`user_data_folder`를 바꾸면 다시 알린다.
-        std::erase_if(failed_, [&wanted](const webview_placement& failed) {
-            for (const webview_target& target : wanted)
-                if (target.source != nullptr && target.source->id == failed.id && target.source->anchor == failed.anchor && target.source->user_data_folder == failed.user_data_folder)
-                    return false;
-            return true;
-        });
+        // 무엇을 몇 번 알리는지는 Android와 함께 쓰는 판정이 정한다 (host/popup_reconcile.h).
+        std::vector<unhosted_webview> rows {};
+        rows.reserve(wanted.size());
         for (const webview_target& target : wanted)
+            rows.push_back(unhosted_webview { target.source, target.window != nullptr });
+        for (auto& [source, event] : report_unhosted_webviews(failed_, rows, u8"This build does not include the WebView2 host."))
         {
-            // 실제 host가 만들기를 시작하는 것만 알린다 (앵커 표면·id·프로필 자리가 있는 것).
-            if (target.source == nullptr || target.window == nullptr)
+            if (source->on_event == nullptr || deliver_ == nullptr)
                 continue;
-            const ui_webview& want { *target.source };
-            if (want.id.empty() || want.user_data_folder.empty())
-                continue;
-            if (std::any_of(failed_.begin(), failed_.end(), [&want](const webview_placement& failed) { return failed.id == want.id; }))
-                continue;
-            failed_.push_back(webview_placement { want.id, want.anchor, want.user_data_folder });
-            if (want.on_event == nullptr || deliver_ == nullptr)
-                continue;
-            webview_event event {};
-            event.id = want.id;
-            event.kind = webview_event_kind::creation_failed;
-            event.error = u8"This build does not include the WebView2 host.";
-            event.failure = webview_creation_failure::not_built;
-            deliver_(want.on_event(std::move(event)));
+            deliver_(source->on_event(std::move(event)));
         }
     }
 

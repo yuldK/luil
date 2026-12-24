@@ -46,6 +46,13 @@ GPU API가 플랫폼마다 달라도 앱이 같은 값을 쓰도록 `renderer_mo
 - 공개 헤더의 `alphanumeric_key_code(vk)`와 `platform_key_code(vk)`는 VK가 ASCII라는 가정을 담은 Win32 호환 함수다. Android 입력은 쓰지 않는다.
 - Backspace는 Win32와 같게 `character_typed_event{0x08}`로 보낸다.
 
+### 없는 기능
+
+앱은 [`ui_platform::capabilities`](../include/luil/ui/ui_platform.h)로 묻고 단추를 감춘다. Android host는 `webviews`, `screen_capture`, `topmost`, `fullscreen`, `webview_profile_isolation`이 거짓이다. 그래도 frame에 실려 온 요청은 조용히 버리지 않는다.
+
+- **웹뷰**는 실은 것마다 `creation_failed`(`not_built`)를 한 번 알린다. 웹뷰를 뺀 구성의 Windows와 같은 규칙과 같은 함수([`report_unhosted_webviews`](../src/host/popup_reconcile.h))라, 앱이 그 사건에 건 대신할 길(바깥 브라우저로 열기 등)이 그대로 돈다. 새 갈래를 만들지 않은 것은 앱이 할 일이 같아서다.
+- **`ui_frame::fullscreen`·`topmost`**가 참인 frame은 logcat에 한 번 남기고 무시한다. 시스템 막대를 숨기는 것은 `ui_frame::device`다 ([기기 요청](device-request-design.md)).
+
 ## 앱 host와 패키징
 
 앱 host는 AGDK의 GameActivity 위에 선다. 한글 조합을 받으려면 `View.onCreateInputConnection`을 재정의해야 하는데, 클래스를 재정의하는 일은 JNI로 할 수 없다. GameActivity와 GameTextInput이 그 부분을 컴파일된 AAR로 준다. NativeActivity에는 그 길이 없다.
