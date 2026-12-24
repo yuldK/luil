@@ -23,8 +23,8 @@ namespace luil {
     {
         theme_preference theme { theme_preference::system };
         // 키 컬러 id다.
-        // 표시 계층의 목록(assets/accents.json)에 없으면
-        // 그쪽이 기본색으로 물러서고 저장된 값은 그대로 둔다.
+        // 스타일의 강조색 목록(`accents_of`)에 없으면 표시 계층이 그 테마의 기본색으로 물러서고 저장된 값은 그대로 둔다.
+        //  - 빈 id도 테마의 기본색이다. 테마마다 다른 대표색을 따르려는 앱은 비워 둔다.
         std::u8string accent_id { default_accent_id };
 
         [[nodiscard]] bool operator==(const appearance_settings&) const noexcept = default;

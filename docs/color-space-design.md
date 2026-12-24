@@ -7,7 +7,7 @@
 ## 문제
 
 - 색 계산이 없다. [ui_theme.h](../include/luil/theme/ui_theme.h)에는 `ui_color`(0xAARRGGBB, 11행), `make_ui_color`(22행), `with_alpha`(30행), `relative_luminance`(40행), `is_dark_background`(42행)뿐이다. HSV 변환과 공개 16진 함수가 없다. 16진은 비공개로 셋이 각자 짓는다. ui_style_json.cpp `read_color`(303행)는 스타일 파일의 `#RRGGBB`·`#RRGGBBAA`(알파 뒤)만 엄격히 읽고, [inspector_overlay.cpp](../src/host/inspector_overlay.cpp) `append_hex`(98행)는 검사기 팔레트에 `#AARRGGBB` 아홉 자를 대문자로 쓰며, style_sheet_sample.h `style_color_text`(137행)는 데모에 소문자 `#rrggbb[aa]`를 쓴다.
-- 지각 균일 공간은 비공개다. OKLab 변환(`oklab_from`, `linear_rgb_from`)은 [ui_theme.cpp](../src/theme/ui_theme.cpp) 50~130행의 익명 이름공간에 있고 강조색 합성(367행)만 쓴다.
+- 지각 균일 공간은 비공개다. OKLab 변환(`oklab_from`, `linear_rgb_from`)은 [color_math.cpp](../src/theme/color_math.cpp)의 익명 이름공간에 있고 강조색을 짓고 보정하는 자리만 쓴다.
 - 앱이 색을 글로 받으면 검사를 앱마다 짓는다. 숫자 칸은 `check_number_input`과 `number_input_filter`를 갖지만([number_input.h](../include/luil/ui/number_input.h) 54·71행) 색 글에는 짝이 없다.
 
 ## 공개 형식

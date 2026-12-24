@@ -101,7 +101,7 @@ namespace {
     [[nodiscard]] luil::ui_style filled_style()
     {
         luil::ui_style style {};
-        auto& [dark, light, tones, metrics, tab_bar, popup, text] { style };
+        auto& [dark, light, tones, metrics, tab_bar, popup, text, accents] { style };
         dark = filled_palette(0xFF102030u);
         light = filled_palette(0xFFA0B0C0u);
         tones = filled_tones();
@@ -120,6 +120,8 @@ namespace {
         auto& [line_break, wrap_policy] { text };
         line_break = luil::single_line_break::paragraphs;
         wrap_policy = luil::line_break_policy::unicode;
+
+        accents = luil::make_accent_list({ .default_id = u8"brand", .remove = { u8"blue" }, .items = { luil::accent_key { u8"brand", u8"브랜드", luil::make_ui_color(200, 69, 44) } } });
         return style;
     }
 }
@@ -349,7 +351,7 @@ TEST_CASE("Splitting a style into colors and shape and composing them again lose
     SECTION("시험하는 스타일은 모든 칸이 기본값과 다르다")
     {
         const luil::ui_style defaults {};
-        const auto& [dark, light, tones, metrics, tab_bar, popup, text] { filled };
+        const auto& [dark, light, tones, metrics, tab_bar, popup, text, accents] { filled };
         REQUIRE(dark != defaults.dark);
         REQUIRE(light != defaults.light);
         REQUIRE(dark != light);
@@ -358,6 +360,7 @@ TEST_CASE("Splitting a style into colors and shape and composing them again lose
         REQUIRE(tab_bar != defaults.tab_bar);
         REQUIRE(popup != defaults.popup);
         REQUIRE(text != defaults.text);
+        REQUIRE(accents != defaults.accents);
     }
 
     SECTION("나눠서 합치면 처음 스타일이다")
@@ -370,10 +373,11 @@ TEST_CASE("Splitting a style into colors and shape and composing them again lose
     SECTION("합쳐서 나누면 처음 색과 모양이다")
     {
         luil::ui_color_scheme colors {};
-        auto& [dark, light, tones] { colors };
+        auto& [dark, light, tones, accents] { colors };
         dark = filled.dark;
         light = filled.light;
         tones = filled.tones;
+        accents = filled.accents;
 
         luil::ui_shape_style shape {};
         auto& [metrics, tab_bar, popup, text] { shape };

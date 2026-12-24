@@ -6,11 +6,11 @@
 
 앱은 [`appearance_settings`](../../include/luil/theme/appearance.h)로 테마 선호와 accent id를, `font_settings`로 UI·고정폭 글꼴 가족을 게시한다. 좁은 범위는 `appearance_overrides`와 `font_overrides`의 optional 값으로 덮어쓴다.
 
-`theme_preference`는 `system`, `light`, `dark`다. `apply_overrides()`는 지정된 항목만 대체한다. accent override의 빈 문자열은 미지정으로 취급하지만, font override의 빈 문자열은 내장 기본 글꼴을 명시적으로 선택한다. accent id를 모르는 경우에도 저장된 문자열은 보존하고 표시 계층은 기본 `mint`로 물러선다. font family가 비어 있거나 설치되지 않아도 설정 값은 보존하고 font resolver가 내장 글꼴을 선택한다.
+`theme_preference`는 `system`, `light`, `dark`다. `apply_overrides()`는 지정된 항목만 대체한다. accent override의 빈 문자열은 미지정으로 취급하지만, font override의 빈 문자열은 내장 기본 글꼴을 명시적으로 선택한다. accent id를 모르는 경우에도 저장된 문자열은 보존하고 표시 계층은 색 테마의 기본 강조색으로 물러선다. 테마가 정하지 않았으면 라이브러리 기본(`mint`)이다. font family가 비어 있거나 설치되지 않아도 설정 값은 보존하고 font resolver가 내장 글꼴을 선택한다.
 
 ## 팔레트
 
-`resolve_color_theme()`는 high contrast, system의 OS 선호, 명시적 light/dark 순서로 실제 테마를 고른다. `accent_definition`은 하나의 대표색과 dark/light별 네 역할을 제공한다.
+`resolve_color_theme()`는 high contrast, system의 OS 선호, 명시적 light/dark 순서로 실제 테마를 고른다. `accent_definition`은 하나의 대표색(`swatch`, 라이브러리 화면은 읽지 않는다)과 dark/light별 네 역할을 제공한다.
 
 | 역할 | 용도 |
 | --- | --- |
@@ -36,6 +36,14 @@ accent 4역할에서 파생한 역할은 팔레트에 따로 있다. element가 
 high contrast는 이 파생 역할도 알파 없이 highlight 짝으로 접는다. `row_selection_background`만은 알파 0으로 접어 채움을 없앤다 — 행의 글자는 앱이 그려 highlight 글자로 바꿀 수 없으므로 온전한 highlight를 깔면 글이 사라지고, 왼쪽 표식(`accent`)이 어느 행인지 남긴다. `selection_foreground`는 텍스트 입력이 고른 구간의 글자에 쓰는 짝이라 high contrast에서만 본문 글자와 달라진다.
 
 accent 카탈로그는 `assets/accents.json`에서 빌드 시 생성된다. `system` accent는 OS key color를 실행 시점에 `make_system_accent()`로 합성하고 `set_system_accent()`의 atomic 값으로 교체한다. 정적 `accent_catalog()`에는 넣지 않고 `system_accent()`가 optional 값으로 반환한다. `accent_for()`는 값으로 반환하므로 정적 카탈로그나 실행 시점 합성 결과의 수명이 호출자에게 새지 않는다. 항목의 이름은 `accent_label()`이 라이브러리 언어(`set_text_languages`)로 고른다.
+
+고를 수 있는 강조색은 색 테마마다 다를 수 있다. `ui_style::accents`가 그 목록이고, 비우면 카탈로그를 따른다. 실행 중에는 사본에 `add_accent()`·`remove_accent()`를 불러 새 포인터로 싣는다. 색 하나(`accent_key`)만 주면 그 테마의 밝기 사다리로 네 역할을 짓고, 글이 읽히지 않는 색은 밝기를 옮긴다. 화면에 적용되는 색은 `accent_for(style, id)`이고, `accent_picker_config::style`에 같은 포인터를 주면 고르개에도 그 목록이 선다. 목록은 테마마다 따로이므로 앱의 색은 테마를 바꿀 때 `with_accents()`로 다시 싣는다 ([강조색](../theme-preset-design.md#강조색)).
+
+```cpp
+const std::vector<luil::accent_key> own { { u8"brand", u8"브랜드", luil::make_ui_color(200, 69, 44) } };
+current_style = luil::with_accents(*current_style, own);
+appearance.accent_id = u8"brand";
+```
 
 입력 칸과 컨트롤의 경계(`input_border`·`control_border`)는 반투명 색이다. 두 내장 테마에서 그 색을 `surface_background`·`window_background` 위에 합성한 값은 바탕과 3:1 이상이다 (WCAG 1.4.11 비글자 대비, `tests/ui_theme_tests.cpp`의 `[border-contrast]`). 라이트의 `inputBorder`는 `#1f1f1f80`이다.
 
@@ -89,7 +97,7 @@ frame->tree = std::make_shared<const luil::ui_tree>(std::move(tree));
 
 ### 색과 모양을 따로 고르기
 
-`ui_style` 하나에 색과 모양이 함께 있다. 둘을 따로 고르는 앱은 나눈 값을 쓴다. `ui_color_scheme`은 두 테마의 중립 색과 tone이고, `ui_shape_style`은 치수(컨트롤 크기 포함)와 컴포넌트 칸이다. `color_scheme_of()`와 `shape_style_of()`가 스타일에서 한쪽을 떼어 내고 `compose_style()`이 둘을 합친다. 키 컬러는 사용자 설정이라 어느 쪽에도 없다.
+`ui_style` 하나에 색과 모양이 함께 있다. 둘을 따로 고르는 앱은 나눈 값을 쓴다. `ui_color_scheme`은 두 테마의 중립 색과 tone, 고를 수 있는 강조색 목록이고, `ui_shape_style`은 치수(컨트롤 크기 포함)와 컴포넌트 칸이다. `color_scheme_of()`와 `shape_style_of()`가 스타일에서 한쪽을 떼어 내고 `compose_style()`이 둘을 합친다. **고른** 키 컬러는 사용자 설정이라 어느 쪽에도 없다.
 
 ```cpp
 // 색은 brand의 것, 글자와 컨트롤 크기는 compact의 것이다

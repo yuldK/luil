@@ -24,7 +24,7 @@ file(READ "${SOURCE_DIR}/assets/style.json" style)
 luil_expect_generation("${style}" TRUE "the built-in style")
 file(READ "${output}" header)
 foreach(needle
-    "inline constexpr ui_style default_style"
+    "inline constinit const ui_style default_style"
     ".window_background = 0xFF1E1E1Eu"
     ".secondary_foreground = 0xBFFFFFFFu"
     ".close_button_hover_background = 0xFFC42B1Cu"
