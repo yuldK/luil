@@ -19,11 +19,12 @@
 // 기기 SMB 시험의 서버다 (tests/smb_client_tests.cpp가 띄운다).
 //
 // libsmb2의 서버 쪽 위에 메모리 안의 공유 하나를 둔다 (`IPC$` 밖의 공유 이름은 모두 이 공유다). 시험 프로세스와 따로
-// 돈다 — libsmb2의 서버 고리는 프로세스의 모든 libsmb2 문맥을 돌아, 한 프로세스에 두면 client 문맥까지 건드린다.
+// 돈다 — client가 보는 것이 실제 서버와 같은 다른 프로세스의 상대이고, 서버를 죽여 연결이 끊기는 자리도 본다.
 //  - 사용자는 `reader`, 암호는 `secret`이다. 틀린 암호는 STATUS_LOGON_FAILURE로 답한다. 손으로 볼 때를 위해 guest도
 //    받는다 (mobile demo를 이 서버에 붙여 볼 때 사용자 칸을 비운다).
 //  - 둘째 인자가 `signing`이면 서명을 할 수 있다고 알린다. 그때 서명을 요구하는 client의 요청을 검증하고 답에 서명한다.
-//    없으면 알리지 않는다. 계정으로 붙는 client는 서명 정책을 `follow_server`로 둔다. 서명을 요구하는 client는 거절당한다.
+//    없으면 알리지 않는다. 계정으로 붙는 client는 서명 정책을 `follow_server`로 둔다. 서명을 요구하는 client의 연결은
+//    libsmb2의 서버가 협상에 답하지 않고 끊는다.
 //  - `drop-once` 폴더를 처음 열면 답하지 않고 연결을 끊는다 (끊긴 연결의 재시도 자리). 그다음부터는 빈 폴더다.
 //  - `slow` 폴더는 열기에 2초가 걸린다 (취소·정지 자리). 그동안 서버 전체가 멈춘다.
 //  - 첫 인자는 들을 포트다. 시험이 SIGKILL로 거둔다.
@@ -102,7 +103,7 @@ namespace {
         return 0;
     }
 
-    // libsmb2의 서버는 끊긴 연결을 거둘 때 기다리던 요청의 처리기를 빈 요청으로 부른다. 처리기마다 그것을 거른다.
+    // 처리기는 요청과 답의 자리가 있는지 먼저 본다.
     int on_tree_connect(smb2_server*, smb2_context*, smb2_tree_connect_request* const request, smb2_tree_connect_reply* const reply)
     {
         if (request == nullptr || reply == nullptr)
@@ -215,8 +216,7 @@ namespace {
         if (request == nullptr || reply == nullptr)
             return -1;
         // libsmb2의 서버는 항목을 이 구조체(64비트로 맞춘 칸)로 받아 선 위의 꼴로 바꾼다. 빈 답은
-        // STATUS_NO_MORE_FILES다. 한 답에 여럿을 실으면 libsmb2가 다음 항목 자리를 처음부터 센 값으로 적어 client가
-        // 읽지 못한다 — 그래서 답마다 하나씩 내고, client가 다 받을 때까지 다시 묻는다.
+        // STATUS_NO_MORE_FILES다. 답마다 하나씩 내, client가 다 받을 때까지 다시 묻는 길을 지나게 한다.
         reply->output_buffer = nullptr;
         reply->output_buffer_length = 0;
         const auto opened { handles.find(id_of(request->file_id)) };

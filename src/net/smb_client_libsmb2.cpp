@@ -16,7 +16,9 @@
 
 #include <smb2/libsmb2.h>
 
-// 공유 목록의 답(`srvsvc_NetrShareEnum_rep`)을 놓는 `smb2_free_data`가 여기 있다.
+#include <smb2/libsmb2-share-enum.h>
+
+// 공유 목록의 답(`smb2_share_enum_reply`)을 놓는 `smb2_free_data`가 여기 있다.
 #include <smb2/libsmb2-raw.h>
 
 #include <fcntl.h>
@@ -243,9 +245,9 @@ namespace luil::net {
             return chosen.value_or(0u);
         }
 
-        // libsmb2는 만든 문맥을 모두 잠금 없는 전역 목록(서버 쪽이 도는 `active_contexts`)에 넣고 빼고, 만들 때
-        // `srandom`의 씨앗 셈도 전역이다. worker들이 문맥을 함께 만들고 거두면 그 목록이 깨지므로 둘을 한 잠금으로
-        // 줄 세운다. 거둘 때 부르는 콜백(`on_done`)은 잠금을 잡지 않는다.
+        // 문맥을 만들고 거두는 일을 한 잠금으로 줄 세운다. libsmb2의 전역 상태는 서버 쪽이 받은 문맥의 목록(잠금이 없다)과
+        // `srandom`의 씨앗이다. client 문맥은 그 목록에 들어가지 않지만 공개 헤더는 여러 thread의 동시 호출을 약속하지 않고,
+        // 사용자가 libsmb2를 바꿔 끼울 수도 있다. 거둘 때 부르는 콜백(`on_done`)은 잠금을 잡지 않는다.
         std::mutex context_list_mutex {};
 
         [[nodiscard]] smb2_context* create_context() noexcept
@@ -428,8 +430,9 @@ namespace luil::net {
                 count = std::min(count, max_connecting_fds);
                 pollfd polls[max_connecting_fds] {};
                 const short events { static_cast<short>(smb2_which_events(context)) };
-                // libsmb2가 소켓에 쓰는 곳은 `smb2_service`·`smb2_service_fd` 안뿐이고, 그 소켓은 모두 이 목록에 있다. 맡기기 전에
-                // 끊긴 연결에 쓰는 SIGPIPE를 막는다 (net/socket_no_sigpipe.h). 연결 시도마다 새 소켓이라 매번 건다.
+                // 소켓을 libsmb2에 맡기기 전에 끊긴 연결에 쓰는 SIGPIPE를 막는다 (net/socket_no_sigpipe.h). 연결 시도마다 새 소켓이라
+                // 매번 건다. libsmb2는 `smb2_service_fd`뿐 아니라 요청을 거는 호출(`smb2_*_async`) 안에서도 곧바로 쓴다. 그 호출이
+                // 쓰는 소켓은 여기를 거쳐 연결됐으므로 이미 막혀 있다.
                 for (std::size_t index { 0 }; index < count; ++index)
                 {
                     static_cast<void>(suppress_sigpipe(sockets[index]));
@@ -483,8 +486,8 @@ namespace luil::net {
                         failed = smb2_service_fd(context, polls[index].fd, polls[index].revents) < 0;
                         break;
                     }
-                // 협상의 답을 읽은 이 자리에서 그만두면 공유 연결(암호화하는 첫 요청)이 나가지 않는다. 그 요청은 로그온의 답을
-                // 더 읽은 뒤에야 지어진다.
+                // 제안에 없는 판을 고른 상대는 libsmb2가 협상의 답을 읽다가 끊는다. 암호화의 약속을 그 막기 하나에 기대지 않고,
+                // 협상된 판을 여기서도 본다.
                 if (smb_error unsealed { smb_dialect_refusal(work.request.location, smb2_get_dialect(context)) }; unsealed.empty() == false)
                 {
                     failure = std::move(unsealed);
@@ -540,7 +543,7 @@ namespace luil::net {
             if (sign)
                 smb2_set_sign(context, 1);
             smb2_set_seal(context, location.encrypt ? 1 : 0);
-            // 2.x에는 암호화가 없어 3.x만 제안한다. 제안에 없는 2.x를 고른 상대는 `pump`가 끊는다.
+            // 2.x에는 암호화가 없어 3.x만 제안한다.
             if (location.encrypt)
                 smb2_set_version(context, SMB2_VERSION_ANY3);
             const std::string domain { to_c(location.domain) };
@@ -671,23 +674,24 @@ namespace luil::net {
             }
             case smb_operation::shares: {
                 call = {};
-                if (const int started { smb2_share_enum_async(context, SHARE_INFO_1, on_done, &call) }; started != 0)
+                if (const int started { smb2_share_enum_async(context, SMB2_SHARE_INFO_1, on_done, &call) }; started != 0)
                 {
                     refuse_start(context, started, false, response.error);
                     return attempt { pump_outcome::refused, false };
                 }
                 const pump_outcome outcome { pump(context, call, work, deadline, false, response.error) };
-                auto* const reply { static_cast<srvsvc_NetrShareEnum_rep*>(call.data) };
+                auto* const reply { static_cast<smb2_share_enum_reply*>(call.data) };
                 if (outcome == pump_outcome::done && call.status == 0 && reply != nullptr)
                 {
-                    const srvsvc_SHARE_INFO_1_carray* const items { reply->ses.ShareInfo.Level1.Buffer };
-                    const std::uint32_t count { items != nullptr ? reply->ses.ShareInfo.Level1.EntriesRead : 0u };
+                    const smb2_share_info_1* const items { reply->share_info.info_1 };
+                    const std::uint32_t count { items != nullptr ? reply->entries_read : 0u };
                     for (std::uint32_t index { 0 }; index < count; ++index)
                     {
-                        const srvsvc_SHARE_INFO_1& item { items->share_info_1[index] };
-                        std::u8string name { from_c(item.netname.utf8) };
+                        // 이름과 설명은 없으면 NULL이다.
+                        const smb2_share_info_1& item { items[index] };
+                        std::u8string name { from_c(item.netname) };
                         if (smb_safe_name(name))
-                            response.shares.push_back(make_smb_share(std::move(name), item.type, from_c(item.remark.utf8)));
+                            response.shares.push_back(make_smb_share(std::move(name), item.type, from_c(item.remark)));
                     }
                 }
                 else if (outcome == pump_outcome::done)
@@ -696,12 +700,8 @@ namespace luil::net {
                     const auto code { static_cast<std::uint32_t>(call.status) };
                     response.error = smb_error { smb_error_kind_for_win32(code), u8"NetShareEnumAll was refused (Win32 error " + to_u8(code) + u8").", call.status };
                 }
-                else if (outcome == pump_outcome::refused && (static_cast<std::uint32_t>(call.status) & 0xC0000000u) == 0xC0000000u)
-                {
-                    // 파이프를 열거나 묶다가 NT 상태로 실패했다. 그 상태로 갈래를 다시 본다.
-                    response.error.kind = smb_error_kind_for(0, static_cast<std::uint32_t>(call.status), false);
-                }
-                // 답은 성공이든 거절이든 libsmb2가 지은 것이라 놓는다.
+                // 답은 성공(0)과 srvsvc의 거절(양수)에 함께 온다. libsmb2가 지은 것이라 여기서 놓는다. 파이프를 열거나 묶다가 난
+                // 실패(-errno)에는 답이 없고, 갈래는 `pump`가 정했다.
                 if (reply != nullptr)
                     smb2_free_data(context, reply);
                 if (outcome == pump_outcome::done && response.error.empty() == false)

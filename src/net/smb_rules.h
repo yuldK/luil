@@ -54,8 +54,8 @@ namespace luil::net {
 
     // 서버가 고른 dialect에 암호화가 없는데 이 위치가 요구하면 그 오류(`cannot_connect`)다. 이어도 되면 빈 오류다.
     //  - 아직 협상하지 않았으면(0) 판정하지 않는다.
-    //  - 요구한 연결은 3.x만 제안하지만, libsmb2는 상대가 제안에 없는 2.x를 골라도 받아들이고 짓지 않은(모두 0인) 열쇠로
-    //    암호화해 보낸다. 그래서 암호화한 첫 요청이 나가기 전에 본다.
+    //  - 요구한 연결은 3.x만 제안하고, libsmb2는 제안에 없는 판을 고른 상대를 스스로 끊는다. 2.x로 이어진 연결은 아무것도
+    //    암호화하지 못하므로 그 막기에만 기대지 않고 한 번 더 본다.
     [[nodiscard]] smb_error smb_dialect_refusal(const smb_location& location, std::uint16_t dialect);
 
     // 연결·로그온 단계의 실패 글이 서명 때문인가. libsmb2는 이 실패를 errno로 가릴 수 없게 알려(-ENOMEM, -EACCES) 글을

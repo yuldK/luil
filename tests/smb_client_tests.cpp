@@ -8,6 +8,7 @@
 
 #include <arpa/inet.h>
 #include <netinet/in.h>
+#include <poll.h>
 #include <signal.h>
 #ifdef __APPLE__
 #include <mach-o/dyld.h>
@@ -19,6 +20,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -125,6 +127,153 @@ namespace {
     private:
         int socket_ { -1 };
         std::uint16_t port_ { 0 };
+    };
+
+    // 협상에만 답하는 서버다. 고른 dialect와 security mode를 그대로 알리고, 그 뒤에 온 것은 세기만 한다. libsmb2의 서버로는 낼 수
+    // 없는 답(서명을 못 하는 서버, 제안에 없는 dialect)을 낸다.
+    class negotiate_server
+    {
+    public:
+        negotiate_server(const std::uint16_t dialect, const std::uint16_t security_mode)
+            : dialect_ { dialect }
+            , security_mode_ { security_mode }
+        {
+            socket_ = ::socket(AF_INET, SOCK_STREAM, 0);
+            sockaddr_in address {};
+            address.sin_family = AF_INET;
+            address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+            socklen_t length { sizeof(address) };
+            if (socket_ >= 0 && ::bind(socket_, reinterpret_cast<sockaddr*>(&address), sizeof(address)) == 0 && ::listen(socket_, 8) == 0
+                && ::getsockname(socket_, reinterpret_cast<sockaddr*>(&address), &length) == 0)
+                port_ = ntohs(address.sin_port);
+            thread_ = std::thread { [this] { serve(); } };
+        }
+
+        negotiate_server(const negotiate_server&) = delete;
+        negotiate_server& operator=(const negotiate_server&) = delete;
+
+        ~negotiate_server()
+        {
+            stopping_ = true;
+            thread_.join();
+            if (socket_ >= 0)
+                ::close(socket_);
+        }
+
+        [[nodiscard]] std::u8string server() const
+        {
+            const std::string text { "127.0.0.1:" + std::to_string(port_) };
+            return std::u8string { reinterpret_cast<const char8_t*>(text.data()), text.size() };
+        }
+
+        // 첫 연결이 협상을 하고 닫힐 때까지 기다린다.
+        [[nodiscard]] bool wait_closed(const std::chrono::milliseconds limit) const
+        {
+            const auto deadline { std::chrono::steady_clock::now() + limit };
+            while (closed_ == false && std::chrono::steady_clock::now() < deadline)
+                std::this_thread::sleep_for(5ms);
+            return closed_;
+        }
+
+        // 협상의 답 뒤에 받은 바이트 수다.
+        [[nodiscard]] std::size_t received_after_reply() const noexcept
+        {
+            return after_reply_;
+        }
+
+    private:
+        // 읽을 것이 올 때까지 기다린다. 거두는 중이면 거짓이다.
+        [[nodiscard]] bool readable(const int socket) const
+        {
+            while (stopping_ == false)
+            {
+                pollfd probe { socket, POLLIN, 0 };
+                if (::poll(&probe, 1, 20) > 0)
+                    return true;
+            }
+            return false;
+        }
+
+        [[nodiscard]] bool read_exactly(const int socket, std::uint8_t* const target, const std::size_t size) const
+        {
+            std::size_t received { 0 };
+            while (received < size)
+            {
+                if (readable(socket) == false)
+                    return false;
+                const ssize_t count { ::recv(socket, target + received, size - received, 0) };
+                if (count <= 0)
+                    return false;
+                received += static_cast<std::size_t>(count);
+            }
+            return true;
+        }
+
+        void answer(const int socket)
+        {
+            // 길이 4바이트(big endian)와 요청 하나다.
+            std::array<std::uint8_t, 4> prefix {};
+            if (read_exactly(socket, prefix.data(), prefix.size()) == false)
+                return;
+            std::vector<std::uint8_t> request((std::size_t { prefix[1] } << 16u) | (std::size_t { prefix[2] } << 8u) | prefix[3]);
+            if (read_exactly(socket, request.data(), request.size()) == false)
+                return;
+
+            // 길이 4바이트, SMB2 머리 64바이트, 보안 버퍼가 없는 NEGOTIATE 답 64바이트다 (MS-SMB2 2.2.1, 2.2.4).
+            std::array<std::uint8_t, 4 + 64 + 64> reply {};
+            const auto put = [&reply](const std::size_t at, const std::uint32_t value, const std::size_t size) {
+                for (std::size_t index { 0 }; index < size; ++index)
+                    reply[at + index] = static_cast<std::uint8_t>((value >> (8u * index)) & 0xffu);
+            };
+            constexpr std::size_t header { 4 };
+            constexpr std::size_t body { header + 64 };
+            reply[3] = 128;
+            put(header, 0x424d53feu, 4);
+            put(header + 4, 64, 2);
+            // 답의 credit과 "서버가 보냈다"는 표시다.
+            put(header + 14, 1, 2);
+            put(header + 16, 1, 4);
+            put(body, 65, 2);
+            put(body + 2, security_mode_, 2);
+            put(body + 4, dialect_, 2);
+            put(body + 28, 65536, 4);
+            put(body + 32, 65536, 4);
+            put(body + 36, 65536, 4);
+            put(body + 56, 128, 2);
+            if (::send(socket, reply.data(), reply.size(), 0) != static_cast<ssize_t>(reply.size()))
+                return;
+
+            std::array<std::uint8_t, 512> rest {};
+            while (readable(socket))
+            {
+                const ssize_t count { ::recv(socket, rest.data(), rest.size(), 0) };
+                if (count <= 0)
+                    return;
+                after_reply_ += static_cast<std::size_t>(count);
+            }
+        }
+
+        void serve()
+        {
+            while (readable(socket_))
+            {
+                const int accepted { ::accept(socket_, nullptr, nullptr) };
+                if (accepted < 0)
+                    continue;
+                answer(accepted);
+                ::close(accepted);
+                closed_ = true;
+            }
+        }
+
+        std::uint16_t dialect_ { 0 };
+        std::uint16_t security_mode_ { 0 };
+        int socket_ { -1 };
+        std::uint16_t port_ { 0 };
+        std::atomic<bool> stopping_ { false };
+        std::atomic<bool> closed_ { false };
+        std::atomic<std::size_t> after_reply_ { 0 };
+        std::thread thread_ {};
     };
 
     // 방금 닫은 포트다. 연결하면 거절된다.
@@ -397,7 +546,8 @@ TEST_CASE("An account with the default signing policy lists and reads on a serve
 
 TEST_CASE("An account that requires signing refuses a server that cannot sign", "[net][smb][android][server]")
 {
-    test_server server {};
+    // 3.0.2를 고르고 서명을 할 수 있다고 알리지 않는 서버다. 계정의 로그온을 보내기 전에 그만둔다.
+    const negotiate_server server { 0x0302, 0 };
     collector sink {};
     const auto client { make_client(sink) };
     smb_request request { list_on(server.server(), 10s) };
@@ -409,7 +559,8 @@ TEST_CASE("An account that requires signing refuses a server that cannot sign", 
     INFO(describe(response));
     CHECK(response.error.kind == smb_error_kind::signing_failed);
     CHECK(response.entries.empty());
-    CHECK(server.alive());
+    REQUIRE(server.wait_closed(5s));
+    CHECK(server.received_after_reply() == 0u);
 }
 
 namespace {
@@ -730,7 +881,7 @@ TEST_CASE("Cancelling a waiting request answers it once as cancelled", "[net][sm
 
 TEST_CASE("Overlapping requests create and tear down their contexts safely", "[net][smb][android]")
 {
-    // 닫힌 포트는 연결이 바로 실패해, worker들이 libsmb2 문맥을 겹쳐 만들고 거둔다 (전역 문맥 목록의 경합 자리).
+    // 닫힌 포트는 연결이 바로 실패해, worker들이 libsmb2 문맥을 겹쳐 만들고 거둔다.
     constexpr std::size_t requests { 200 };
     constexpr std::size_t width { 8 };
     collector sink {};
