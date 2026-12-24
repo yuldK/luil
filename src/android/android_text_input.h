@@ -74,7 +74,7 @@ namespace luil::android {
             // 소프트 키보드를 띄우거나 내린다. `secret`이면 암호 칸의 키보드다 (추천·학습 없음).
             // 키보드의 종류는 띄울 때 정해지므로, 띄운 채로 칸의 종류가 바뀌면 다시 불러 세운다.
             std::function<void(bool show, bool secret)> show_keyboard {};
-            // 한 줄 칸에서 IME가 줄을 바꿨다 (Enter). 칸은 줄바꿈을 받지 않고 이 동작으로 바꾼다.
+            // 한 줄 칸에서 IME가 줄을 바꿨다 (Enter). 칸은 줄바꿈을 받지 않고 이 동작으로 바꾼다. 고른 글은 지우지 않는다.
             std::function<void()> submit {};
             // 설정이 바뀌면 키보드가 떠 있는 중에도 적용하고 연결을 다시 세운다.
             std::function<void(const text_input_options&)> configure {};
