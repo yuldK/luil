@@ -244,6 +244,13 @@ namespace luil {
         float max_tab_width { 0.0f };
         // 배지가 서는 자리다.
         tab_badge_placement badge_placement { tab_badge_placement::end };
+        // 참이면 `reorder`나 `move`가 있는 막대의 초점 탭을 Ctrl+Shift+←·→(macOS는 Control+Shift+←·→)로 한 자리
+        // 옮긴다 (keyboard-reorder-design.md).
+        //  - `move`가 있으면 `move(옮길 탭, 이웃 탭, 앞이나 뒤)`, 없으면 `reorder(옮길 탭, 이웃 탭)`이다.
+        //  - 앱이 쓰지 않은 키만 받는다. 같은 조합을 앱 단축키로 두면 앱의 것이 실행된다.
+        //  - `select`가 없는 막대도 탭이 초점을 받는다.
+        //  - 거짓이면 키로 옮기지 않는다. 보조 기술의 옮기기(`access_command::move_previous`·`move_next`)는 남는다.
+        bool reorder_keys { true };
     };
 
     // 넘침 메뉴 버튼의 폭이다 (논리 픽셀). 앞·뒤 단추도 같은 폭이다.

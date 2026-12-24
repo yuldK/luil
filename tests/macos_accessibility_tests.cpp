@@ -240,6 +240,19 @@ TEST_CASE("macOS accessibility values follow the AppKit conventions")
     }
 }
 
+TEST_CASE("A movable item offers its move actions only where it can go", "[macos][access][reorder]")
+{
+    access_info row { info_of(access_role::list_item) };
+    REQUIRE(luil::macos::ax_move_request(row, true).has_value() == false);
+    row.move = luil::access_move { .previous = false, .next = true };
+    REQUIRE(luil::macos::ax_move_request(row, false).has_value() == false);
+    REQUIRE(luil::macos::ax_move_request(row, true)->command == access_command::move_next);
+    row.move = luil::access_move { .previous = true, .next = false };
+    REQUIRE(luil::macos::ax_move_request(row, false)->command == access_command::move_previous);
+    row.enabled = false;
+    REQUIRE(luil::macos::ax_move_request(row, false).has_value() == false);
+}
+
 TEST_CASE("macOS accessibility actions become the same commands as UI Automation")
 {
     SECTION("press follows the state the element carries")

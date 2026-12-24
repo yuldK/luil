@@ -54,6 +54,7 @@ list->set_key_handler([](const luil::key_pressed_event& event) -> std::optional<
 9. 가둠의 Esc dismiss
 10. 기본 버튼의 Enter
 11. 앱 정책의 `on_key`
+12. 앱 정책이 액션을 내지 않은 [순서 바꾸기 키](keyboard-reorder-design.md)
 
 - 텍스트 칸·값 단계·묶음은 이 단계보다 앞이다. 그것들이 가장 안쪽의 소비자이기 때문이다. 텍스트 칸에 초점이 있으면 Ctrl+A는 칸의 전체 선택이고 목록에 오지 않는다.
 - 읽기 전용 칸은 글을 바꾸는 키(Ctrl+X, Ctrl+V, Delete, Enter, Shift+Insert)만 삼키고, Ctrl+Z·Ctrl+Y(Ctrl+Shift+Z 포함)는 소비하지 않는다. 읽기 전용 칸에는 칸 자신의 되돌릴 글이 없으므로 이 키는 위로 흘러 목록의 처리기와 앱 정책의 `on_key`가 받는다. 앱의 실행 취소 stack이 문서 보기에 초점이 있는 동안에도 같은 키로 돈다. 편집 칸의 Ctrl+Z·Ctrl+Y는 지금처럼 칸 자신의 되돌리기와 다시 실행이다.
@@ -66,9 +67,10 @@ list->set_key_handler([](const luil::key_pressed_event& event) -> std::optional<
 
 - 기본은 빈 목록이다. 지금 config로 처리기가 실제로 받는 조합만 답한다.
 - 가상 목록은 다중 선택이면 Ctrl+A(`select-all`, `select_all`이 있을 때)와 Ctrl+Space(`toggle-selection`, `toggle_at_cursor`가 있을 때)를 답한다.
+- 순서를 바꾸는 목록 행과 탭은 Ctrl+Shift+화살표(`move-item`)를 답한다. 이 조합만은 앱이 쓰지 않은 키를 받는다 ([순서 바꾸기의 키보드와 보조 기술](keyboard-reorder-design.md)).
 - 화살표·Home·End·Enter·Space처럼 컨트롤이면 늘 쓰는 수정자 없는 키는 싣지 않는다.
 - 초점이 있는 자리에서 쓰이는 키는 `ancestry_of`의 element들이 답한 목록을 합친 것이다. 앱은 그 목록으로 단축키 충돌을 알리거나 도움말에 보인다.
-- `key_chord::control`은 주 단축키다(macOS는 Command). 가상 목록의 Ctrl+Space는 macOS에서도 물리 Control을 보므로, 그 플랫폼에서 이 힌트를 단축키 글로 그대로 쓰면 ⌘Space로 잘못 읽힌다.
+- `key_chord::control`은 주 단축키다(macOS는 Command). 가상 목록의 Ctrl+Space와 순서 바꾸기의 Ctrl+Shift+화살표는 macOS에서도 물리 Control을 보므로, 그 플랫폼에서 이 힌트를 단축키 글로 그대로 쓰면 ⌘Space·⌘⇧화살표로 잘못 읽힌다.
 
 ## 검증
 

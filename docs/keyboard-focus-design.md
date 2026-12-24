@@ -111,6 +111,7 @@ Group은 여러 항목을 Tab의 한 자리로 접고 내부 탐색을 방향키
 8. modal dismiss
 9. 기본 버튼
 10. 앱 `on_key()`
+11. 앱이 쓰지 않은 [순서 바꾸기 키](keyboard-reorder-design.md)
 
 앞 단계가 키를 소비하면 뒤 단계는 실행하지 않는다. `nullopt`와 빈 action 목록을 구분해 소비 여부를 표현한다.
 

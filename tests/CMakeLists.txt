@@ -43,6 +43,7 @@ add_executable(luil_core_tests
     table_sort_glyph_tests.cpp
     region_hover_tests.cpp
     keyboard_context_menu_tests.cpp
+    keyboard_reorder_tests.cpp
     focus_fallback_tests.cpp
     access_leaf_tests.cpp
     inset_border_tests.cpp

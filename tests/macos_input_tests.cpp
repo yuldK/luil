@@ -119,6 +119,21 @@ TEST_CASE("macOS Command arrows move to line and document ends", "[macos][input]
     CHECK(luil::macos::key_event_for(down, false)->key == luil::key_code::end);
 }
 
+TEST_CASE("macOS Control+Shift arrows stay arrows for moving rows and tabs", "[macos][input][reorder]")
+{
+    // 순서 바꾸기는 Control+Shift+화살표다. Command+화살표는 처음·끝으로 옮겨 가므로 그 조합일 수 없다.
+    luil::macos::key_input down { key(vk_down) };
+    down.control = true;
+    down.shift = true;
+    const auto event { luil::macos::key_event_for(down, false) };
+    REQUIRE(event.has_value());
+    CHECK(event->key == luil::key_code::arrow_down);
+    CHECK(event->control);
+    CHECK(event->shift);
+    CHECK(event->primary_shortcut_down() == false);
+    CHECK(event->non_primary_meta_down() == false);
+}
+
 TEST_CASE("macOS Option is word navigation and Option+Backspace deletes a word", "[macos][input]")
 {
     luil::macos::key_input left { key(vk_left) };

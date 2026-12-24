@@ -82,7 +82,7 @@ Tree 모델과 펼침 상태는 앱이 소유한다. 앱은 현재 보이는 노
 
 ## 선택과 focus group
 
-`select` factory가 있는 행은 `left_click` action을 가지므로 기본 `tab_stop()` 규칙에 따라 focusable하다. Factory가 없으면 목록은 표시 전용이며 행이 Tab 순서에 들어가지 않는다.
+`select` factory가 있는 행은 `left_click` action을 가지므로 기본 `tab_stop()` 규칙에 따라 focusable하다. Factory가 없으면 목록은 표시 전용이며 행이 Tab 순서에 들어가지 않는다. 예외는 순서를 바꾸는 목록이다 — `reorder`가 있고 `reorder_keys`가 켜져 있으면 키로 옮길 수 있게 활성 행이 초점을 받는다.
 
 목록 컨테이너는 세로 focus group이다. Tab은 `selected` 행에 진입하고, 선택된 행이 유효하지 않으면 첫 활성 행에 진입한다. Up/Down은 보이는 행 사이를 순환하고 Home/End는 처음과 끝으로 이동한다. Label은 typeahead 검색에 사용된다.
 
@@ -130,6 +130,8 @@ hover·눌림 채움도 기본은 고른 행의 채움과 같은 자리다 — �
 Reorder는 평평한 목록에서 `moved` 항목을 `target` 자리로 옮기라는 intent다. Tree view에서는 target의 앞, 뒤, 자식 중 어느 의미인지 추가 정책이 필요하므로 앱이 factory에서 해석해야 한다.
 
 `row_active_cursor`는 drag 중 행의 커서를 지정한다. `inherit`이면 기본 grabbing cursor를 사용한다.
+
+같은 `reorder`를 키(Ctrl+Shift+↑·↓)와 보조 기술도 부른다. 대상은 같은 부모 아래의 앞뒤 행이다 ([순서 바꾸기의 키보드와 보조 기술](keyboard-reorder-design.md)).
 
 ## 컨텍스트 메뉴
 
