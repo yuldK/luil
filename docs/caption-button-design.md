@@ -91,6 +91,8 @@ Win32는 `WM_NCACTIVATE`의 `wParam`을 그 창의 활성 상태로 삼는다. �
 
 제목 막대가 시스템의 것인 창에서는 `caption_element`가 자리를 차지하지 않는다. 대신 그 설정의 앱 단추를 제목 막대 오른쪽 끝의 부속 view에 같은 글리프·tooltip·켬 상태로 세운다. 테두리 없는 창(`macos::application_config::borderless`)에서는 앱이 caption을 그리고, host가 이 문서의 판정 규칙(창 단추 → 앱 단추의 client 자리 → 끌기 띠)을 같은 `caption_layout`으로 적용한다. tree에 caption이 없으면 끌 자리가 없는 것만 다르다 ([macOS 창 정책](macos-window-design.md#3-직접-그린-caption의-끌기)).
 
+직접 그린 caption은 그 창이 **키 창**(`NSWindow.isKeyWindow`)일 때 활성이고 아니면 흐리다. 입력을 받는 창을 가리키는 표시라, 키를 갖지 않는 main 창은 활성으로 치지 않는다. `windowDidBecomeKey:`·`windowDidResignKey:`에서 그 창을 다시 그린다. 앱이 뒤로 가면 모든 창이 흐리다. 앱의 다른 창이나 시트가 키를 가져가도 그동안 흐리다. 앵커 창 곁의 popup 판은 키를 빼앗지 않으므로 메뉴를 열어도 창의 caption은 활성 그대로다. popup 판과 도킹 표면은 활성 여부를 싣지 않아 언제나 활성 모양이다. 화면 남기기와 녹화는 Win32처럼 그리는 때의 활성 상태를 담는다. 제목 막대가 시스템의 것인 창은 시스템이 흐린다.
+
 ## 제목 표시줄 안의 client 자리
 
 앱 단추는 창 버튼 바로 옆에만 선다. 브라우저·편집기형 제목 표시줄은 가운데에 검색 칸·명령 단추·뒤로/앞으로 단추를 둔다. 그 자리를 누르게 하려면 끌기 띠 위에 선 element가 "여기는 client"라고 말할 수 있어야 한다.
