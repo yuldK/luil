@@ -59,18 +59,18 @@ table_row_lane,
 **가로 자리.** 고정 폭 `F`는 앞 N열의 폭 합이다. 구역은 둘이다. 고정 `[slot.x, slot.x + F * scale]`, 흐름 `[slot.x + F * scale, 오른쪽 끝]`.
 
 - `column_rect`는 바뀌지 않는다. 고정 열은 `scroll_x` 자리에 0을, 흐르는 열은 `scroll_x_`를 넣는다. 흐르는 칸의 x는 레인 원점이 아니라 지금 식 그대로(`row.x + (begin - scroll_x) * scale`)라 머리글 칸과 행 칸의 bounds가 같다는 기존 약속이 유지된다.
-- 스크롤 값과 범위가 같다. 흐르는 창이 보이는 내용은 `[F + s, viewport + s]`이고 끝까지 흘리면 마지막 열의 끝이 창 끝에 닿으므로 최대값은 고정 유무와 상관없이 `content_width - viewport_width`다. `table_clamp_scroll`, `scroll_source`(table_element.cpp 805~817행), 가로 막대의 `set_metrics`, `scroll_horizontal_to`가 바뀌지 않는다.
+- 스크롤 값과 범위가 같다. 흐르는 창이 보이는 내용은 `[F + s, viewport + s]`이고 끝까지 흘리면 마지막 열의 끝이 창 끝에 닿으므로 최대값은 고정 유무와 상관없이 `content_width - viewport_width`다. `table_clamp_scroll`, `scroll_source`(table_element.cpp), 가로 막대의 `set_metrics`, `scroll_horizontal_to`가 바뀌지 않는다.
 - 경계 `edge = slot.x + F * scale`은 한 식이다. 머리글·행·경계선·들이기가 같은 값을 쓴다. 분수 배율에서 마지막 고정 칸의 오른쪽 끝과 레인의 왼쪽 끝 사이에 한 픽셀 이음매가 생기지 않는다.
 
 **자르기와 자식 순서.** 레인은 구성 때 정한 수 `n`(`frozen_columns`를 열 수로 다듬은 값)이 `0 < n < 열 수`일 때만 선다. 창 폭이 레인의 있고 없음을 정하지 않으므로 tree 모양이 frame마다 달라지지 않는다. `n`이 0이면 tree 모양과 그림이 지금과 같다. `n`이 열 수 이상이면 흐르는 열이 없어 레인도 경계선도 서지 않고 tree 모양은 `n`이 0일 때와 같다.
 
 - 레인은 `clip_children`이고 bounds는 `[edge, 행(머리글)의 오른쪽 끝]`이다. 레인은 자기 자리만 정하고 부품 배치는 행과 머리글이 한다.
-- 행의 자식 순서는 고정 부품(칸·삼각형·체크), 레인(흐르는 부품)이다. Tab 순서가 tree 앞에서 뒤라([ui_tree.cpp](../src/ui/ui_tree.cpp) 403~420행) 열 순서와 맞는다. 두 구역은 겹치지 않아 hit 우선순위와 무관하다.
+- 행의 자식 순서는 고정 부품(칸·삼각형·체크), 레인(흐르는 부품)이다. Tab 순서가 tree 앞에서 뒤라([ui_tree.cpp](../src/ui/ui_tree.cpp)) 열 순서와 맞는다. 두 구역은 겹치지 않아 hit 우선순위와 무관하다.
 - 머리글의 자식 순서는 고정 칸, 레인(흐르는 칸, 흐르는 손잡이), 고정 손잡이다. hit와 접근 질의는 뒤 자식이 이기므로, 경계에 걸친 마지막 고정 열 손잡이의 흐르는 쪽 절반(`table_grip_width / 2`)이 흐르는 칸을 이긴다. 머리글의 부품은 Tab 자리가 아니라 순서가 초점에 닿지 않는다. 칸(HeaderItem)이 손잡이보다 앞이고 칸끼리는 열 순서라 보조 기술이 읽는 머리글 칸의 순서는 고정이 없을 때와 같다. 레인을 맨 앞에 두면 접근 트리가 레인을 접어 흐르는 칸이 고정 칸보다 앞서 읽히므로 이 순서로 한다.
 - 행과 머리글은 부품마다 (부품, 열, 쓰임)을 든 표 `places_`로 부품의 열을 찾는다. 흐르는 열의 부품은 레인의 자식이라 자식 인덱스가 아니라 부품 포인터를 든다. 구역은 열이 `n` 이상인가로 가른다.
 - 행 글은 고정 열과 흐르는 열을 구역 사각형으로 따로 `clipRect`해 그린다. 셀 커서 테(`draw_cell_cursor`)도 칸이 속한 구역 안에서만 그린다. 레인의 `accessibility()`는 `{}`(역할 `none`)다.
 
-**고정이 풀릴 때.** `arrange`가 `viewport_width_`를 정한 뒤(800행 다음) 한 번 `table_frozen_fits`를 묻는다. 거짓이면 그 배치에서 `frozen_columns()`는 0이고 레인 bounds는 행 전체이며 고정 열도 `scroll_x_`를 따라 흐른다. 가로 막대 판정은 열 폭의 합으로 하므로 고정과 맞물려 돌지 않는다. 창이 넓어지면 고정이 돌아온다. `scroll_x`는 앱 상태 그대로다.
+**고정이 풀릴 때.** `arrange`가 `viewport_width_`를 정한 뒤 한 번 `table_frozen_fits`를 묻는다. 거짓이면 그 배치에서 `frozen_columns()`는 0이고 레인 bounds는 행 전체이며 고정 열도 `scroll_x_`를 따라 흐른다. 가로 막대 판정은 열 폭의 합으로 하므로 고정과 맞물려 돌지 않는다. 창이 넓어지면 고정이 돌아온다. `scroll_x`는 앱 상태 그대로다.
 
 **입력.**
 
@@ -85,19 +85,19 @@ table_row_lane,
 | 머리글 커서의 열 순서·폭 키 ([표 문서](table-design.md#머리글의-키보드-커서)) | 끌기와 같다. 구역 경계에서는 순서 키를 삼키고, 고정 열은 같은 한도까지만 넓힌다. 보조 기술의 순서 값도 구역이 범위다 |
 
 - `scroll_delta_to_reveal`(결정 8)은 **왼쪽 끝이 `edge` 이상인 대상에만** 답한다(0.5 물리 픽셀의 여유를 둔다). 본문·행·머리글·고정 칸, 고정 구역에 걸친 칸은 모두 0이다. 본문에 초점이 가면 `route_reveal`이 본문 bounds(왼쪽 끝이 `slot.x`)를 묻는데, 경계와 맞춰 답하면 `-F`가 나와 Tab마다 `scroll(0)`이 logic을 깨우거나 `scroll_x > 0`에서 표가 0으로 되돌아간다. 한계: 고정 구역 아래에 일부 숨은 흐르는 칸은 Tab으로 들이지 못한다. 셀 커서와 F2 길(`table_reveal_delta`)은 들인다. `frozen_columns`가 0이면 본문은 시작과 폭이 창과 같거나 더 넓어 0이라 지금과 같다.
-- 고정 열 손잡이의 한도는 손잡이가 행처럼 표를 가리키는 포인터를 들고 `on_move`의 변화량에만 건다. `table_resize_delta`는 바꾸지 않는다. 작업대가 그 함수를 직접 부른다([workbench_page.cpp](../examples/demo/workbench_page.cpp) 677행).
+- 고정 열 손잡이의 한도는 손잡이가 행처럼 표를 가리키는 포인터를 들고 `on_move`의 변화량에만 건다. `table_resize_delta`는 바꾸지 않는다. 작업대의 `workbench_page::resize_column`([workbench_page.cpp](../examples/demo/workbench_page.cpp))이 그 함수를 직접 부른다.
 - 경계선은 표가 `draw_children` 뒤에 긋는다. 머리글과 본문을 함께 가로지르는 곳이 `table_element::draw`뿐이다.
 - 드래그 앤 드롭 자동 스크롤의 왼쪽 띠는 고정 경계에 선다. 표의 가로 `scroll_source`가 `leading_inset`에 `frozen_width_`(논리)를 싣고 `auto_scroll_flows`가 띠의 시작을 그만큼 안쪽으로 민다. 고정 칸 위는 창 밖과 같아 더 빨리 흐른다. 고정이 서지 않은 배치에서는 0이라 표의 가장자리다. 오른쪽 띠는 세로 막대 앞에 선다. 세로 막대가 선 배치에서 표가 `trailing_inset`에 막대 폭(논리)을 싣고 `auto_scroll_flows`가 띠의 끝을 그만큼 안쪽으로 민다. 막대 위는 창 밖과 같아 더 빨리 흐른다. 막대가 서지 않으면 0이라 표의 가장자리다.
 - 놓기 판정 람다는 고정 열 키 목록을 값으로 담는다. 기존 람다(`key`·`header`)와 같고 표를 가리키는 포인터를 담지 않는다. 탭과 목록이 함께 쓰는 `reorder_drop.h`의 규칙 위에 구역 판정만 더한다.
 
 **접근성.**
 
-- 레인은 `none`이라 `collect_access_children`(accessibility.cpp 25행)이 접고 자식이 그 자리로 오른다. DataGrid·Header·HeaderItem·DataItem의 부모와 순서, 이름, 자동화 id(`kind:owner`)가 `n`이 0일 때와 같다. 하나 다른 것은 머리글 손잡이(Handle) 형제의 순서다: 흐르는 열의 손잡이가 고정 열의 손잡이보다 앞선다.
+- 레인은 `none`이라 `collect_access_children`(accessibility.cpp)이 접고 자식이 그 자리로 오른다. DataGrid·Header·HeaderItem·DataItem의 부모와 순서, 이름, 자동화 id(`kind:owner`)가 `n`이 0일 때와 같다. 하나 다른 것은 머리글 손잡이(Handle) 형제의 순서다: 흐르는 열의 손잡이가 고정 열의 손잡이보다 앞선다.
 - 가려진 흐르는 칸은 `visible_bounds`가 레인 clip 밖이라 nullopt이고 UIA에서 화면 밖으로 읽힌다. 일부만 가려지면 교집합이다. 고정 구역 좌표의 접근 질의는 고정 칸과 행이 답한다.
 - 고정이라는 사실은 알리지 않는다(결정 7). `access_info`에 칸을 더하지 않는다. 가로 막대의 RangeValue와 `SetValue` 규약은 같다.
-- 칸 안 컨트롤의 UIA ScrollIntoView([uia_provider.cpp](../src/win32/uia_provider.cpp) 1315행)는 `route_reveal`을 거치므로 결정 8을 그대로 받는다.
+- 칸 안 컨트롤의 UIA ScrollIntoView([uia_provider.cpp](../src/win32/uia_provider.cpp))는 `route_reveal`을 거치므로 결정 8을 그대로 받는다.
 
-**배율·테마·고대비·움직임 줄이기·기본 문구.** 배율은 경계 한 식이 맡는다. 경계선은 `palette.divider`이고 두께는 `scale`이다. 고대비에서 `divider`는 `window_foreground`다([ui_theme.cpp](../src/theme/ui_theme.cpp) 242행). 선은 머리글 마지막 고정 칸의 오른쪽 선(`box.x + box.width - scale`)과 같은 x에서 본문 높이만큼 이어진다. 움직임이 없어 움직임 줄이기와 닿지 않는다. 기본 문구는 더하지 않는다.
+**배율·테마·고대비·움직임 줄이기·기본 문구.** 배율은 경계 한 식이 맡는다. 경계선은 `palette.divider`이고 두께는 `scale`이다. 고대비에서 `divider`는 `window_foreground`다([ui_theme.cpp](../src/theme/ui_theme.cpp)). 선은 머리글 마지막 고정 칸의 오른쪽 선(`box.x + box.width - scale`)과 같은 x에서 본문 높이만큼 이어진다. 움직임이 없어 움직임 줄이기와 닿지 않는다. 기본 문구는 더하지 않는다.
 
 ## 결정
 

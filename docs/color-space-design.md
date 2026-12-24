@@ -2,7 +2,7 @@
 
 색 고르기가 쓰는 색 계산을 순수 함수로 낸다. HSV 값 형 `hsv_color`, sRGB 8비트 `ui_color`와의 변환, 16진 글의 검사·쓰기·거르기다. 공개 형식은 [color_space.h](../include/luil/ui/color_space.h)의 `hsv_color`·`clamp_hsv`·`color_from_hsv`·`hsv_from_color`·`hex_color_problem`·`hex_color_check`·`check_hex_color`·`format_hex_color`·`hex_color_filter`다.
 
-요소와 popup은 [색 고르기](color-picker-design.md)에 있다. 글 검사와 거르기의 꼴은 [숫자 칸 검증](number-input-design.md)을 따른다. 색 고르기 문서가 250줄을 넘어 이 부분을 나눴다.
+요소와 popup은 [색 고르기](color-picker-design.md)에 있다. 글 검사와 거르기의 꼴은 [숫자 칸 검증](number-input-design.md)을 따른다.
 
 ## 문제
 

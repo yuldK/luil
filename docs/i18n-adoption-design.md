@@ -74,16 +74,16 @@ std::u8string_view info_bar_close() noexcept
 - enum 값을 받는 함수는 `<함수>_<값 이름>`이다. 낱말 묶음은 함수가 아니고 `default_text.cpp` 안에서만 찾는다. 이름은 `<요소>_<부품>` 규칙이다.
 - 한국어 글은 지금과 바이트까지 같다. 그래서 기존 기대값이 그대로다. 날짜는 ko `{year}년 {month}월 {day}일`, en `{month_name} {day}, {year}`다. 날 이름은 ko `{year}년 {month}월 {day}일 {weekday}`(요일은 긴 이름 "화요일"), en `{weekday}, {month_name} {day}, {year}`다. 기본 언어 ko 파일이 `arguments`로 `month_name`을 밝혀 en이 쓰게 한다.
 - 틀린 날(`ok()`가 거짓)의 날 이름은 요일 없는 `date_field_text` 문장이다(지금 "2026년 2월 30일"). 1~12 밖의 달은 `month_name`이 숫자 글자다.
-- 숫자는 지금처럼 숫자 글자를 직접 짓는다. 정수는 표의 `format`이 짓고 소수가 끼는 별점 값 글은 `append_number`로 지어 글 인자로 준다. 별점·색 판 값 글의 숫자 모양과 자릿점은 OS 서식을 따르지 않는다([default_text.h](../src/ui/default_text.h) 44·59행). 언어별 문장만 표로 간다.
+- 숫자는 지금처럼 숫자 글자를 직접 짓는다. 정수는 표의 `format`이 짓고 소수가 끼는 별점 값 글은 `append_number`로 지어 글 인자로 준다. 별점·색 판 값 글의 숫자 모양과 자릿점은 OS 서식을 따르지 않는다([default_text.h](../src/ui/default_text.h)). 언어별 문장만 표로 간다.
 - 영어 글은 저장소의 `en.json`에 있다. 편집 메뉴 여섯은 지금의 영어(`Copy` … `Copy link`) 그대로다. 요일 짧은 이름은 두 글자(`Su`, `Mo`)다. 날 칸 32 논리 픽셀 안에 든다.
 
 **편집 메뉴(결정 1).** `make_text_edit_menu`는 글을 `const string_lookup& strings`에서 찾는다(`src/host` 비공개). Android 호출부가 고르는 선호 목록은 비공개 순수 함수 `text_edit_menu_languages(앱 목록, OS 태그)`가 낸다. 앱이 `set_text_languages`로 정했으면 그 목록이고(빈 목록도 정한 것이라 라이브러리 기본 문구처럼 한국어다), 정하지 않았으면 OS 태그와 그 뒤의 `en`이다. 끝의 `en`은 지금처럼 한국어가 아닌 OS에서 영어로 물러서게 한다. 호출부는 그 목록으로 고른 조회를 `text_edit_menu_strings(OS 태그)`로 받는다. 생성 표 헤더가 `luil_core`의 비공개 include라 `android_app.cpp`가 있는 `luil` target에서는 표를 직접 부르지 않는다. Win32에는 라이브러리가 짓는 편집 메뉴가 없다.
 
-**시스템 강조색 라벨.** 표가 `src/text`에 서므로 `make_system_accent`(ui_theme.cpp 360~392행)가 `system_accent_label`을 라이브러리 언어로 찾는다. 층이 뒤집히지 않는다. `system_accent()`는 부를 때마다 합성하므로 언어를 바꾸면 다음 조회부터 새 이름이다.
+**시스템 강조색 라벨.** 표가 `src/text`에 서므로 `make_system_accent`(ui_theme.cpp)가 `system_accent_label`을 라이브러리 언어로 찾는다. 층이 뒤집히지 않는다. `system_accent()`는 부를 때마다 합성하므로 언어를 바꾸면 다음 조회부터 새 이름이다.
 
-**강조색 이름(결정 4).** `generate_accents.cmake`가 `label`에 글과 언어 맵을 둘 다 받는다. 맵에는 `ko`가 있어야 하고 `accent_definition::label`은 그 `ko` 글이다(지금 값 그대로). 생성기는 `ko` 밖의 이름을 생성 표 `accent_names`에 따로 낸다. `accent_label`은 id로 그 항목을 찾아 라이브러리 표에서 고른 언어(`library_strings().tag()`, 결정 6)와 끝 부분을 뗀 태그로 이름을 찾고 없으면 `label`이다. 시스템 항목은 카탈로그에 없어 `label`이고 그 `label`이 이미 고른 언어다. 테마 고르기(theme_picker_element.cpp 72행)가 이것을 쓴다. 저장소 카탈로그는 25개 모두에 `en`이 있다. 맵의 태그는 문자열 표의 태그 꼴이고 틀리면 빌드가 선다.
+**강조색 이름(결정 4).** `generate_accents.cmake`가 `label`에 글과 언어 맵을 둘 다 받는다. 맵에는 `ko`가 있어야 하고 `accent_definition::label`은 그 `ko` 글이다(지금 값 그대로). 생성기는 `ko` 밖의 이름을 생성 표 `accent_names`에 따로 낸다. `accent_label`은 id로 그 항목을 찾아 라이브러리 표에서 고른 언어(`library_strings().tag()`, 결정 6)와 끝 부분을 뗀 태그로 이름을 찾고 없으면 `label`이다. 시스템 항목은 카탈로그에 없어 `label`이고 그 `label`이 이미 고른 언어다. 테마 고르기(theme_picker_element.cpp)가 이것을 쓴다. 저장소 카탈로그는 모든 항목에 `en`이 있다. 맵의 태그는 문자열 표의 태그 꼴이고 틀리면 빌드가 선다.
 
-**접근 이름 조각(결정 5).** 정보 막대([info_bar_element.cpp](../src/ui/info_bar_element.cpp) 253~263행)와 msg_box([message_box.cpp](../src/ui/message_box.cpp) 22~32행)는 심각도 낱말, 제목, 본문을 공백으로 잇는다. 그대로 둔다.
+**접근 이름 조각(결정 5).** 정보 막대([info_bar_element.cpp](../src/ui/info_bar_element.cpp))와 msg_box([message_box.cpp](../src/ui/message_box.cpp))는 심각도 낱말, 제목, 본문을 공백으로 잇는다. 그대로 둔다.
 
 **첫 요일 질의(결정 3).**
 
@@ -91,7 +91,7 @@ std::u8string_view info_bar_close() noexcept
 - Android: `java.util.Calendar.getInstance().getFirstDayOfWeek()`. 1이 일요일, 7이 토요일이라 `weekday { 값 - 1 }`이다. 1~7 밖이면 빈 값이다.
 - 날짜 꼴의 OS 기본(`GetDateFormatEx`, `DateFormatSymbols`)은 넣지 않는다. 날짜 꼴은 위의 자리 값 문장이고 앱은 `date_field_config::format`·`calendar_text`로 덮는다.
 
-**OS 표시 언어 질의(결정 2).** Windows는 `GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, …)`의 목록이다. 지금 글꼴이 읽는 `GetUserDefaultLocaleName`([win32_fonts.cpp](../src/win32/win32_fonts.cpp) 70~80행)은 지역 서식의 이름이라 쓰지 않는다. Android는 호스트가 `AConfiguration`에서 읽어 둔 태그 하나다(android_app.cpp 152~167·546행).
+**OS 표시 언어 질의(결정 2).** Windows는 `GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, …)`의 목록이다. 지금 글꼴이 읽는 `GetUserDefaultLocaleName`은 지역 서식의 이름이라 쓰지 않는다. Android는 호스트가 `AConfiguration`에서 읽어 둔 태그 하나다(android_app.cpp).
 
 **한글 검사.** `luil_default_text`([verify_default_text.cmake](../cmake/verify_default_text.cmake))가 `src`와 `include` 전체의 코드 줄(주석 밖)에 한글이 없는지 본다. 예외는 `text_area_element.cpp`의 측정 견본 하나뿐이다. 한국어는 `assets/strings/ko.json`과 `accents.json`에만 산다.
 
@@ -119,7 +119,7 @@ std::u8string_view info_bar_close() noexcept
 
 **Win32.** 첫 요일과 표시 언어는 [platform_services_win32.cpp](../src/win32/platform_services_win32.cpp)에 둔다. 값을 바꾸는 순수 함수(0~6을 요일로, 이중 NUL 목록을 태그로)는 비공개 헤더 `src/win32/win32_locale.h`에 두고 `luil_tests`가 친다. 표시 언어를 바꾸면 다시 로그인해야 한다. 지역 설정의 첫 요일은 다음 질의부터 바뀐다.
 
-**Android.** Java 소스는 0줄이다. 첫 요일은 기존 framework 클래스 `java.util.Calendar`를 JNI로 부른다(`FindClass` 선례 android_app.cpp 575행). JNI 흐름은 비공개 파일 `src/android/android_locale.cpp`·`.h`의 함수 `read_first_weekday(JNIEnv&)` 하나에 두고 [platform_services_android.cpp](../src/android/platform_services_android.cpp)가 `jni_thread_scope`(java_vm.h)로 부른다. 지역 참조 틀(`jni_local_frame`)은 `android_settings.cpp`처럼 읽는 함수 안에서 열어 test가 틀의 짝을 센다. 따로 둔 까닭은 `android_settings.cpp`처럼 이 파일만 `luil_core_tests`에 실어 가짜 JNIEnv로 치기 위해서다. `platform_services_android.cpp`는 core test에 들지 않는다. 그래서 어느 thread에서나 된다. `jni_failed`는 nullptr 검사 앞에 둔다(`luil_jni_order`). 실패 지점마다 예외를 거두는지는 가짜 JNIEnv test가 친다(android_settings_tests.cpp와 같은 길). 표시 언어는 JNI 없이 `AConfiguration` 값이다. Android의 luil에는 접근성 계층이 없다. 폰에 보이는 바뀜은 편집 메뉴, 날짜 칸, 달력, 테마 카드의 글이다. unsupported인 부분은 없다.
+**Android.** Java 소스는 0줄이다. 첫 요일은 기존 framework 클래스 `java.util.Calendar`를 JNI로 부른다(`FindClass` 선례는 android_app.cpp). JNI 흐름은 비공개 파일 `src/android/android_locale.cpp`·`.h`의 함수 `read_first_weekday(JNIEnv&)` 하나에 두고 [platform_services_android.cpp](../src/android/platform_services_android.cpp)가 `jni_thread_scope`(java_vm.h)로 부른다. 지역 참조 틀(`jni_local_frame`)은 `android_settings.cpp`처럼 읽는 함수 안에서 열어 test가 틀의 짝을 센다. 따로 둔 까닭은 `android_settings.cpp`처럼 이 파일만 `luil_core_tests`에 실어 가짜 JNIEnv로 치기 위해서다. `platform_services_android.cpp`는 core test에 들지 않는다. 그래서 어느 thread에서나 된다. `jni_failed`는 nullptr 검사 앞에 둔다(`luil_jni_order`). 실패 지점마다 예외를 거두는지는 가짜 JNIEnv test가 친다(android_settings_tests.cpp와 같은 길). 표시 언어는 JNI 없이 `AConfiguration` 값이다. Android의 luil에는 접근성 계층이 없다. 폰에 보이는 바뀜은 편집 메뉴, 날짜 칸, 달력, 테마 카드의 글이다. unsupported인 부분은 없다.
 
 ## 다른 기능과의 관계
 

@@ -100,14 +100,14 @@ if (instance.primary() == false)
 - **표식.** `run()`이 `on_started` 뒤 창을 보이기 전에 주 창에 `SetPropW(L"luil-instance:<이름>", 1)`을 건다. 표식이 서면 받을 준비가 된 것이다(host와 delegate가 있다). `environment.instance`가 비었거나 첫째가 아니거나 host가 없는 smoke 모드거나 delegate가 없으면 걸지 않는다. 이름이 비었거나 241 코드 단위를 넘어 표식을 지을 수 없을 때도 걸지 않고 디버그 출력에 까닭을 남긴다. 같은 자리에서 `instance_from_lower_integrity`가 켜져 있으면 `allow_instance_message`를 건다(결정 6). host를 거두기 직전(`WM_CLOSE`·`WM_ENDSESSION`·`WM_DESTROY`)에 먼저 표식을 지운다. 닫기를 앱이 막아 창이 남으면 표식도 남는다.
 - **받는 자리.** `application_window::handle_window_message`의 `case WM_COPYDATA`다. 주 창만 받는다. 표식이 없거나 `dwData`가 표식 상수가 아니면 기본 처리로 넘긴다.
 - **검증.** 모양이 맞지 않으면 FALSE다. `lpData`는 이 호출 안에서만 유효해 그 안에서 `instance_arguments`로 옮긴다.
-- **콜백.** UI thread에서 `on_file_dropped`처럼 불린다. 던진 예외는 삼키고(디버그 출력에 남긴다) false로 본다. 보낸 쪽이 끝나기를 기다리므로 곧 돌아와야 한다. 앱은 `host.post_app_message_ticketed`로 게시하고 표가 0이 아닌지를 답한다([file-watch-design.md](file-watch-design.md)의 `deliver`와 같다). 대화 상자나 막는 호출을 하지 않는다. 받은 메시지는 크기 조절 루프나 UIA 호출 안에도 도착하는데([window_messages.h](../src/win32/window_messages.h) 22~25줄) 게시만 하는 콜백은 안전하다.
+- **콜백.** UI thread에서 `on_file_dropped`처럼 불린다. 던진 예외는 삼키고(디버그 출력에 남긴다) false로 본다. 보낸 쪽이 끝나기를 기다리므로 곧 돌아와야 한다. 앱은 `host.post_app_message_ticketed`로 게시하고 표가 0이 아닌지를 답한다([file-watch-design.md](file-watch-design.md)의 `deliver`와 같다). 대화 상자나 막는 호출을 하지 않는다. 받은 메시지는 크기 조절 루프나 UIA 호출 안에도 도착하는데([window_messages.h](../src/win32/window_messages.h)) 게시만 하는 콜백은 안전하다.
 - **앞으로 세우기.** 콜백 뒤 표지가 켜져 있고 주 창이 보이면(`IsWindowVisible`) 최소화는 `SW_RESTORE`로 되살리고 `SetForegroundWindow`를 부른다. 이 세 줄은 `advance_focus_request`의 활성화와 같아 helper 하나(`bring_window_forward(HWND)`, `application_window_activation.cpp`의 익명 namespace)로 합친다. 숨은 주 창(`ui_frame::main_hidden`)은 보이게 하지 않는다. 콜백이 true를 답하든 false를 답하든 같다. 보이게 하는 것은 앱이 메시지로 `main_hidden`을 풀고 `focus_request::activate`를 같이 싣는다.
 
 **운반 형식.** `COPYDATASTRUCT`의 `dwData`는 표식 상수 `instance_message_tag`이고 형식 판을 값에 담는다. `lpData`는 UTF-16이다. 첫 코드 단위가 표지(bit 0은 앞으로 세우기, 나머지 비트는 0이어야 하고 아니면 거절한다)이고, 이어 작업 폴더와 인자가 각각 NUL로 끝난다. 인자 개수는 싣지 않고 끝까지 NUL로 끊어 읽는다. 인자가 없으면 작업 폴더의 NUL에서 끝나고, 빈 인자 하나는 NUL 하나라 이 둘이 갈린다. 글자 단위가 OS의 글과 같고 짝 없는 surrogate를 [utf8.h](../src/win32/utf8.h)가 걸러 준다. 크기는 256 KiB 이하, 항목은 4096개 이하다. 한 명령 줄이 32,767자를 넘을 수 없어 실제 크기는 상한 안에 든다. 항목 수는 한 글자 인자 만여 개로 넘길 수 있으나 파일 연결이나 점프 목록의 쓰임은 미치지 못한다. 보내는 쪽이 막고 받는 쪽도 거절한다. `WM_APP` 번호표는 프로세스 안 신호용이라 쓰지 않는다.
 
 **신뢰.** 같은 데스크톱의 어느 프로세스든(UIPI가 막지 않는 한) 표식 창에 보낼 수 있고, 받는 쪽은 보낸 프로세스를 알 길이 없다. 라이브러리는 모양만 검사한다. 앱은 이 인자를 명령 줄과 같이 믿을 수 없는 입력으로 다룬다. 파일 연결이나 URL 프로토콜로 뜬 둘째의 인자는 문서와 웹 링크에서 온다([open_url](platform-services-design.md)이 scheme 허용 목록을 둔 이유와 같다). 뮤텍스는 세션 단위이고 창은 데스크톱 단위다. 같은 세션의 다른 데스크톱에 첫째가 있으면 `not_found`다.
 
-**둘째의 순서.** (1) `single_instance`를 만든다. 첫째이면 평소대로 뜨고 `environment.instance`를 단다. (2) 둘째이면 argv[0]을 뺀 인자를 `send_to_primary`로 보낸다. (3) `ok`면 끝낸다. `failed`(받지 않았다)는 앱이 자기 창을 따로 열지 끝낼지 정한다. (4) `not_found`는 첫째가 막 끝났을 수 있다. 이 객체가 뮤텍스 핸들을 쥔 채라([platform_services_win32.cpp](../src/win32/platform_services_win32.cpp) 156줄 주석) 첫째가 끝나도 이 객체는 둘째로 남는다. 놓고 새로 만들면, 첫째가 이미 끝났을 때 새 객체가 첫째다. 되풀이할지는 앱의 몫이다.
+**둘째의 순서.** (1) `single_instance`를 만든다. 첫째이면 평소대로 뜨고 `environment.instance`를 단다. (2) 둘째이면 argv[0]을 뺀 인자를 `send_to_primary`로 보낸다. (3) `ok`면 끝낸다. `failed`(받지 않았다)는 앱이 자기 창을 따로 열지 끝낼지 정한다. (4) `not_found`는 첫째가 막 끝났을 수 있다. 이 객체가 뮤텍스 핸들을 쥔 채라([platform_services_win32.cpp](../src/win32/platform_services_win32.cpp)의 주석) 첫째가 끝나도 이 객체는 둘째로 남는다. 놓고 새로 만들면, 첫째가 이미 끝났을 때 새 객체가 첫째다. 되풀이할지는 앱의 몫이다.
 
 화면이 없는 기능이라 배율·테마·고대비·움직임 줄이기와 닿지 않는다. 앞으로 선 창의 UIA 초점은 OS의 활성화를 따라 옮겨 간다.
 
@@ -143,7 +143,7 @@ if (instance.primary() == false)
 `send_to_primary`는 `unsupported`를 답하고 `name()`은 받은 이름을 돌려준다. `primary()`가 늘 참이어도 `not_found`보다 `unsupported`가 먼저다. `window_delegate`의 훅은 데스크톱 host만 부른다. Android의 `app_delegate`에는 이 훅이 없다. 받을 길이 없는 까닭은 셋이다.
 
 - OS가 앱마다 프로세스를 하나로 묶는다([platform-services-design.md](platform-services-design.md)). 둘째 프로세스가 생기지 않고, 앱을 다시 여는 요청은 Activity의 Intent로 온다.
-- 살아 있는 Activity가 새 Intent를 받으려면 `onNewIntent`가 필요하다. `GameActivityCallbacks`([GameActivity.h](../third_party/game-activity-prep/include/game-activity/GameActivity.h) 162~298줄)에 새 Intent 콜백이 없다. 4.4.2 AAR의 `GameActivity.class`도 `getIntent`만 있고 `onNewIntent`가 없다.
+- 살아 있는 Activity가 새 Intent를 받으려면 `onNewIntent`가 필요하다. `GameActivityCallbacks`([GameActivity.h](../third_party/game-activity-prep/include/game-activity/GameActivity.h))에 새 Intent 콜백이 없다. 4.4.2 AAR의 `GameActivity.class`도 `getIntent`만 있고 `onNewIntent`가 없다.
 - 재정의하려면 Activity 하위 클래스(Java)가 든다. [Java 0줄 방침](android-design.md#java-소스-방침)과 부딪히므로 하지 않는다. 매니페스트의 `singleTask`([Android 플랫폼 구조](android-design.md))는 Activity를 하나로 묶을 뿐 새 Intent를 네이티브에 건네지 않는다.
 
 시작할 때의 Intent(`Activity.getIntent()`)는 JNI로 읽을 수 있다. 이 문서의 길이 아니라 [OS 알림](os-notification-design.md)의 콜드 스타트 몫이다.

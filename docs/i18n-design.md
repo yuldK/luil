@@ -131,7 +131,7 @@ label.text = app_strings::format(strings_, app_strings::key::files_selected, cou
 
 **조회.**
 
-- 표는 정적 저장소다. `text`가 돌려준 view는 언어를 바꿔도 산다. default_text.h 18행의 약속(돌려주는 view는 정적 저장소)이 그대로 선다.
+- 표는 정적 저장소다. `text`가 돌려준 view는 언어를 바꿔도 산다. default_text.h의 약속(돌려주는 view는 정적 저장소)이 그대로 선다.
 - `format`은 이름마다 인자에서 찾는다. 없는 이름은 `{이름}`을 그대로 남겨 개발자가 화면에서 보게 한다. 수는 십진 숫자 글자다. 자릿점·숫자 모양·소수 서식은 넣지 않는다(G6). 소수가 끼는 글(별점 "3.5")은 부르는 쪽이 지어 글 인자로 준다.
 - 복수 범주는 `count` 인자로 고른다. `count`가 없거나 글이면 other다. 음수는 절댓값으로 본다(CLDR의 n). 고른 범주의 꼴이 비면 other 꼴이다. `find`는 키 표를 처음부터 견준다. 생성기는 키를 이름 차례로 두지만 손으로 지은 표의 차례를 가정하지 않는다. `format`은 생성기를 거치지 않은 표의 틀린 괄호를 지우지 않고 글자 그대로 둔다.
 - `select_strings`는 대소문자와 `_`·`-`를 가리지 않는다. 선호 목록의 태그마다 그대로 찾고, 끝 부분을 하나씩 떼어(`zh-Hant-TW`, `zh-Hant`, `zh`) 찾은 뒤 다음 태그로 간다. 아무것도 없으면 기본 언어다.
@@ -139,20 +139,20 @@ label.text = app_strings::format(strings_, app_strings::key::files_selected, cou
 **언어 상태(결정 4).**
 
 - 라이브러리 기본 문구는 `set_text_languages`의 목록으로 라이브러리 표에서 고른다. 정한 적이 없거나 빈 목록이면 한국어다(G6).
-- 프로세스에 하나다. `set_ui_platform`([ui_platform.h](../include/luil/ui/ui_platform.h) 70행)과 `set_system_accent`([ui_theme.h](../include/luil/theme/ui_theme.h))처럼 앱·호스트가 정하고 요소는 읽기만 한다. 고른 언어 차례는 원자 값이라 요소가 어느 thread에서 읽어도 된다. 목록은 mutex로 지킨다. 라이브러리 안에서 읽는 자리는 비공개 [src/text/library_text.h](../src/text/library_text.h)의 `library_strings()`다. 공개 함수로는 "정한 적 없음"으로 돌아갈 길이 없으므로 같은 헤더의 `reset_text_languages()`를 test의 되돌림 guard가 쓴다.
+- 프로세스에 하나다. `set_ui_platform`([ui_platform.h](../include/luil/ui/ui_platform.h))과 `set_system_accent`([ui_theme.h](../include/luil/theme/ui_theme.h))처럼 앱·호스트가 정하고 요소는 읽기만 한다. 고른 언어 차례는 원자 값이라 요소가 어느 thread에서 읽어도 된다. 목록은 mutex로 지킨다. 라이브러리 안에서 읽는 자리는 비공개 [src/text/library_text.h](../src/text/library_text.h)의 `library_strings()`다. 공개 함수로는 "정한 적 없음"으로 돌아갈 길이 없으므로 같은 헤더의 `reset_text_languages()`를 test의 되돌림 guard가 쓴다.
 - 바꾼 뒤 짓는 요소부터 새 언어다. tree는 frame마다 다시 서므로 다음 frame에 화면이 바뀐다. 이미 지은 요소의 글은 그대로다.
 - 앱 표는 앱이 고른다. 언어를 바꾸는 앱 메시지에서 `set_text_languages`와 `select_strings`를 함께 부르면 두 표가 같은 언어가 된다(앱 표에 그 언어가 있을 때).
 
 **라이브러리 표.**
 
 - 원본은 `assets/strings/ko.json`·`en.json`이고 기본 언어는 `ko`다. 키는 `default_text` 함수 이름이다([default-text-design.md](default-text-design.md). 키 목록은 흡수 문서).
-- 생성 헤더는 내부 표라 설치하지 않는 자리(`LUIL_GENERATED_PRIVATE_INCLUDE_DIRECTORY`, [CMakeLists.txt](../CMakeLists.txt) 73~76행)에 둔다. 경로는 `luil/generated/library_text.h`이고 이름 공간은 `luil::library_text`다. `luil_core`만 include한다. 함수와 키의 짝은 `string_table_tests`가 잠그고 글자 기대값은 `default_text_tests`가 든다.
-- `LUIL_STRINGS` 캐시 변수(폴더, 기본 `assets/strings`)로 소비자가 통째로 바꾼다(`LUIL_STYLE` 선례, 68~71행, 결정 5). 키 집합은 저장소의 `assets/strings/ko.json`과 같아야 하고 기본 언어는 `ko` 그대로다. 생성기의 `REFERENCE_FILE` 인자가 이 일치를 본다. 키마다 모든 언어의 꼴(글·복수형)도 저장소 파일과 같아야 하고, 자리 값은 저장소 파일이 그 키에 밝힌 이름(없으면 그 글이 쓴 이름)만 쓸 수 있다. 값을 넘기는 코드가 저장소 파일을 보므로, 바꿔친 표가 스스로 밝힌 `arguments`로는 이름을 늘리지 못한다. 그 밖의 이름을 받으면 화면과 화면 읽기에 `{이름}`이 글자 그대로 나온다. 언어 파일은 더해도 된다. `ja.json`을 더하면 라이브러리 기본 문구에 일본어가 선다.
+- 생성 헤더는 내부 표라 설치하지 않는 자리(`LUIL_GENERATED_PRIVATE_INCLUDE_DIRECTORY`, [CMakeLists.txt](../CMakeLists.txt))에 둔다. 경로는 `luil/generated/library_text.h`이고 이름 공간은 `luil::library_text`다. `luil_core`만 include한다. 함수와 키의 짝은 `string_table_tests`가 잠그고 글자 기대값은 `default_text_tests`가 든다.
+- `LUIL_STRINGS` 캐시 변수(폴더, 기본 `assets/strings`)로 소비자가 통째로 바꾼다(`LUIL_STYLE` 선례, 결정 5). 키 집합은 저장소의 `assets/strings/ko.json`과 같아야 하고 기본 언어는 `ko` 그대로다. 생성기의 `REFERENCE_FILE` 인자가 이 일치를 본다. 키마다 모든 언어의 꼴(글·복수형)도 저장소 파일과 같아야 하고, 자리 값은 저장소 파일이 그 키에 밝힌 이름(없으면 그 글이 쓴 이름)만 쓸 수 있다. 값을 넘기는 코드가 저장소 파일을 보므로, 바꿔친 표가 스스로 밝힌 `arguments`로는 이름을 늘리지 못한다. 그 밖의 이름을 받으면 화면과 화면 읽기에 `{이름}`이 글자 그대로 나온다. 언어 파일은 더해도 된다. `ja.json`을 더하면 라이브러리 기본 문구에 일본어가 선다.
 
 **앱 표.**
 
 - `luil_add_string_table(<target> NAME <이름 공간> DIRECTORY <폴더> BASE <태그>)`가 같은 생성기를 그 target에 건다. 생성 헤더는 `<target 빌드 폴더>/generated/<NAME>.h`이고 target의 PRIVATE include에 더한다. 언어 파일은 configure 때 폴더에서 모으므로(`CONFIGURE_DEPENDS`) 파일을 더하면 다시 구성된다. custom command는 건 디렉터리의 target만 소비하므로 target을 정의한 CMakeLists에서 부른다. 다른 자리에서 부르면 구성이 선다. 라이브러리 표와 앱 표는 같은 명령 함수(`luil_add_string_table_command`)를 지나 인자가 어긋나지 않는다.
-- 설치본에서도 쓴다. `install.cmake`가 `string_table.cmake`·`generate_strings.cmake`를 `generate_notices.cmake` 곁에 싣고(60~66행) `luil-config.cmake.in`이 include한다.
+- 설치본에서도 쓴다. `install.cmake`가 `string_table.cmake`·`generate_strings.cmake`를 `generate_notices.cmake` 곁에 싣고 `luil-config.cmake.in`이 include한다.
 - 앱 표와 라이브러리 표는 따로 선다. 앱 키는 라이브러리 키와 겹쳐도 된다.
 
 배율·테마·고대비·움직임 줄이기와 입력·초점에는 닿지 않는다. 글이 길어질 때는 각 요소의 지금 규칙(말줄임, 줄 바꿈)을 따른다([default-text-design.md](default-text-design.md)).
@@ -179,7 +179,7 @@ label.text = app_strings::format(strings_, app_strings::key::files_selected, cou
 
 **Win32.** 표와 조회는 `luil_core`의 코드라 플랫폼 코드가 없다. 생성은 빌드 기계의 CMake가 한다. 언어를 정하는 것은 앱이다. OS 표시 언어를 읽는 질의는 [흡수 문서](i18n-adoption-design.md)의 결정 2다.
 
-**Android.** Java 소스는 0줄이고 표는 JNI를 부르지 않는다. 생성 헤더가 `.so` 안에 들어가므로 APK assets가 필요 없다(codicon 글꼴을 싣는 것과 같은 까닭). 시스템 언어를 바꾸면 프로세스는 남고 Activity만 다시 선다. 호스트는 그때 OS 언어를 다시 읽고([android_app.cpp](../src/android/android_app.cpp) 546~547행) 앱의 `on_started`를 다시 부른다(676행). OS 언어를 따르는 앱은 그 자리에서 목록을 다시 정한다. 정한 목록은 프로세스에 남는다. Android의 luil에는 접근성 계층이 없어 접근 이름은 쓰이지 않는다. 폰에 보이는 바뀜은 화면 글(줌 단추, 테마 카드, 날짜 칸, 편집 메뉴)이다. unsupported인 부분은 없다.
+**Android.** Java 소스는 0줄이고 표는 JNI를 부르지 않는다. 생성 헤더가 `.so` 안에 들어가므로 APK assets가 필요 없다(codicon 글꼴을 싣는 것과 같은 까닭). 시스템 언어를 바꾸면 프로세스는 남고 Activity만 다시 선다. 호스트는 그때 OS 언어를 다시 읽고([android_app.cpp](../src/android/android_app.cpp)) 앱의 `on_started`를 다시 부른다. OS 언어를 따르는 앱은 그 자리에서 목록을 다시 정한다. 정한 목록은 프로세스에 남는다. Android의 luil에는 접근성 계층이 없어 접근 이름은 쓰이지 않는다. 폰에 보이는 바뀜은 화면 글(줌 단추, 테마 카드, 날짜 칸, 편집 메뉴)이다. unsupported인 부분은 없다.
 
 ## 다른 기능과의 관계
 
@@ -199,7 +199,7 @@ label.text = app_strings::format(strings_, app_strings::key::files_selected, cou
 - 숫자·날짜·목록 서식, 통화, 상대 시간(G6).
 - 실행 중 표 읽기(파일, APK assets)와 표 다시 읽기(N6).
 - 오른쪽에서 왼쪽으로 쓰는 언어의 글 방향과 거울 배치. 화면 전환의 쪽은 앱이 밀기의 forward·backward를 바꿔 넣는다([화면 전환](page-transition-design.md)).
-- 대체 글꼴의 언어를 앱 언어에 맞추기. 대체 글꼴은 OS 언어로 고른다([font_registry.h](../src/host/font_registry.h) 105~115행). 앱 언어가 OS와 다르면 한자 자형이 OS 언어를 따른다.
+- 대체 글꼴의 언어를 앱 언어에 맞추기. 대체 글꼴은 OS 언어로 고른다([font_registry.h](../src/host/font_registry.h)). 앱 언어가 OS와 다르면 한자 자형이 OS 언어를 따른다.
 - 성·격에 따른 꼴, 조사 고르기(이/가). 문장은 자리 값 뒤에 조사가 오지 않게 쓴다.
 - 1단계 밖의 복수 규칙(결정 3)과 수 여럿을 섞는 문장.
 - 마크업 `{t:key}`(결정 6).

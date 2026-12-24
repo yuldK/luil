@@ -101,7 +101,7 @@ color_picker, color_picker_plane, color_picker_bar, color_picker_preset, color_f
 
 ## 규칙
 
-**구성.** root(`color_picker`)가 견본을 직접 그리고 `draw_children`을 부른다. 자식은 판(`color_picker_plane`), 색상 막대와 알파 막대(`color_picker_bar`), 견본 칸(`color_picker_preset`), 앱 id의 16진 칸(`text_input_element`, [combo_box_element.cpp](../src/ui/combo_box_element.cpp) 41행처럼 앱이 준 id를 쓴다)이다. owner는 `owner`, U+001F, `plane`·`hue`·`alpha`·견본 번호(1부터) 순이다. 세로로 판, 색상 막대, 알파 막대, 견본과 16진 칸의 줄, 견본 칸 줄이 `color_picker_gap`을 두고 선다. 견본 칸은 폭에 맞춰 다음 줄로 넘긴다. 비활성은 앱이 root에 거는 `set_enabled(false)`이고 자식이 arrange에서 따라간다(별점 결정 12).
+**구성.** root(`color_picker`)가 견본을 직접 그리고 `draw_children`을 부른다. 자식은 판(`color_picker_plane`), 색상 막대와 알파 막대(`color_picker_bar`), 견본 칸(`color_picker_preset`), 앱 id의 16진 칸(`text_input_element`, [combo_box_element.cpp](../src/ui/combo_box_element.cpp)처럼 앱이 준 id를 쓴다)이다. owner는 `owner`, U+001F, `plane`·`hue`·`alpha`·견본 번호(1부터) 순이다. 세로로 판, 색상 막대, 알파 막대, 견본과 16진 칸의 줄, 견본 칸 줄이 `color_picker_gap`을 두고 선다. 견본 칸은 폭에 맞춰 다음 줄로 넘긴다. 비활성은 앱이 root에 거는 `set_enabled(false)`이고 자식이 arrange에서 따라간다(별점 결정 12).
 
 **값과 메시지.** 메시지는 `change_to(hsv_color)` 하나다(결정 1). 부분은 자기 채널만 바꾸고 나머지는 그 frame의 `value`에서 옮긴다. 판은 채도와 명도, 막대는 색상이나 알파, 견본 칸은 `hsv_from_color(견본, value)`다. 끌기는 자기 채널의 지금 값을 읽지 않는다. 앞뒤 포인터의 값이 같으면 메시지가 없다. 키는 지금 값에서 한 걸음이고, 값이 격자 사이면 이웃 격자점으로 간다(별점과 같다). 클릭은 뗀 자리의 값이다. 범위는 `clamp_hsv`로 자르고 8비트 색은 `color_from_hsv`로만 짓는다. 16진 확정은 앱이 `hsv_from_color(색, 지금 값)`로 받아 회색·검정에서도 색상을 지킨다. 앱은 `change_to`를 받을 때 16진 초안을 `format_hex_color`로 다시 쓴다.
 
@@ -121,23 +121,23 @@ color_picker, color_picker_plane, color_picker_bar, color_picker_preset, color_f
 
 **접근성.** 키보드 초점이 서는 노드가 곧 보조 기술이 보는 노드다.
 
-- root는 `group`이고 이름은 `name`, 비면 기본 문구(색)다. 값 글은 `format_hex_color`라 UIA Value 패턴이 읽기 전용으로 선다(989행, `SetValue`는 1798행에서 `E_ACCESSDENIED`). 견본은 root가 그리고 노드가 아니다.
+- root는 `group`이고 이름은 `name`, 비면 기본 문구(색)다. 값 글은 `format_hex_color`라 UIA Value 패턴이 읽기 전용으로 선다(`SetValue`는 `E_ACCESSDENIED`). 견본은 root가 그리고 노드가 아니다.
 - 판은 `slider`, 이름 기본 "채도와 명도", 값 글 "채도 40%, 명도 80%"이고 범위는 없다(결정 4). RangeValue가 서지 않는다.
-- 막대는 `slider`이고 범위는 색상 `{ 0, 360, h, 1, 10 }`, 알파 `{ 0, 100, a * 100, 1, 10 }`이다. 별점이 연 `step`·`page`(SmallChange·LargeChange, 1426~1456행)를 채운다. `set_value`는 그 채널만 바꾼 `change_to`이고 같은 값이면 빈 목록, `change_to`가 없으면 nullopt라 읽기 전용이다.
+- 막대는 `slider`이고 범위는 색상 `{ 0, 360, h, 1, 10 }`, 알파 `{ 0, 100, a * 100, 1, 10 }`이다. 별점이 연 `step`·`page`(SmallChange·LargeChange)를 채운다. `set_value`는 그 채널만 바꾼 `change_to`이고 같은 값이면 빈 목록, `change_to`가 없으면 nullopt라 읽기 전용이다.
 - 견본 칸은 `button`이고 이름은 `name`, 비면 16진 글이다. 16진 칸은 `edit`이라 UIA `SetValue`가 앱의 편집 대상을 탄다.
 
 **그리기·테마·고대비.** 판은 색상의 순색을 칠하고, 가로 흰색에서 투명한 흰색으로, 세로 투명에서 검정으로 그라디언트 둘을 얹는다. 결과가 sRGB 부호 값에서 HSV 식 `v * ((1 - s) * 흰색 + s * 순색)`과 같다. 색상 막대는 일곱 정지점(빨강, 노랑, 초록, 청록, 파랑, 자홍, 빨강)이다. 알파 막대와 견본은 4 논리 픽셀 체커(흰색, #CCCCCC) 위에 색을 얹는다.
 
-- 판·막대·견본·견본 칸은 내용의 색이라 모든 테마와 고대비에서 실제 색이다(theming.md의 예외를 넓힌다). 고대비에서 그림을 덮을지 요소가 고르는 선례는 `palette_scope_element.cpp` 27행(`in_high_contrast`)이다. 둘레 1px은 `control_border`(고대비에서 `window_foreground`, ui_theme.cpp 245행), 초점 테는 `ui_tree::draw_focus_ring`이다.
-- 손잡이는 원(판, 반지름 7)과 세로 막대(막대, 폭 6)다. 안쪽 2px 테는 손잡이 아래 색이 `is_dark_background`면 흰색, 아니면 검정이고 바깥 1px은 반대 색이다(강조색 견본의 체크 색 판정, theme_picker_element.cpp 107행). 어느 색 위에서도 보인다.
+- 판·막대·견본·견본 칸은 내용의 색이라 모든 테마와 고대비에서 실제 색이다(theming.md의 예외를 넓힌다). 고대비에서 그림을 덮을지 요소가 고르는 선례는 `palette_scope_element.cpp`의 `in_high_contrast`다. 둘레 1px은 `control_border`(고대비에서 `window_foreground`, ui_theme.cpp), 초점 테는 `ui_tree::draw_focus_ring`이다.
+- 손잡이는 원(판, 반지름 7)과 세로 막대(막대, 폭 6)다. 안쪽 2px 테는 손잡이 아래 색이 `is_dark_background`면 흰색, 아니면 검정이고 바깥 1px은 반대 색이다(강조색 견본의 체크 색 판정, theme_picker_element.cpp). 어느 색 위에서도 보인다.
 - 비활성은 내용을 40% 불투명으로, 손잡이를 `disabled_foreground`로 그린다. 움직임이 없어 움직임 줄이기와 무관하다. 치수는 논리 픽셀이고 그릴 때 배율을 곱한다.
 
 **색 칸과 popup.** `color_field_element`는 `dropdown_element`의 모양이다. 견본 사각형(18), 16진 글, 펼침 화살표를 그린다.
 
 - 접근 역할 `combo_box`, 이름 기본(색), `expanded = open`, 값은 16진 글이다. expand·collapse는 `set_open(목표)`다. 클릭은 `set_open(!open)`, 키는 `field_popup_key_handler(open, set_open, true)`, 열린 동안 root에 `set_focus_leave_action`을 단다(분할 버튼 규약).
 - `make_color_picker_popup`이 `size_for`로 크기를 정하고, tree를 `scale`로 배치하고, `place_field_popup`으로 자리를 놓는다. 크기는 논리 상수의 합이라 글 폭을 재지 않는다. 배율로 잰 글 폭이 모자라 생기는 잘림은 이 popup에 없다.
-- 열 때 앱은 `focus_request { surface = popup id, target = plane_id(owner) }`를 싣는다. 다른 표면으로 옮긴 초점은 떠남으로 치지 않아([ui_interaction.cpp](../src/ui/ui_interaction.cpp) 4464~4467행) 칸이 스스로 닫히지 않는다. Tab은 초점이 선 표면의 tree에서 돈다(4061행). Esc 닫기(`escape_key`)에서는 앱이 칸으로 돌아오는 초점 요청을 한 번 더 싣는다. popup이 사라지면 초점은 지워질 뿐이다. 다른 닫는 계기에서는 돌리지 않는다. 사용자가 누른 자리가 초점을 가진다.
-- 닫는 계기는 분할 버튼 표 그대로다. 16진 칸을 실은 popup은 글을 치는 popup이라 앱이 `surface_moved`·`activation_changed`에 빈 액션을 줘 남긴다. popup이 사라지면 그 tree가 없어 초점 떠남 훅이 서지 않으므로(ui_interaction.cpp 4460~4461행) 앱은 닫는 메시지를 처리할 때 읽히는 16진 초안을 확정한다. 다른 필드를 눌러 임자가 바뀌는 길은 열기 메시지가 바깥 누름 닫기보다 먼저 와 닫는 메시지가 아무것도 하지 않으므로, 데모는 임자가 바뀌는 자리(`show_popup`)에서도 같은 확정을 한다. 한 번에 하나만은 앱의 열린 필드 owner 하나(`open_popup_`)로 지킨다.
+- 열 때 앱은 `focus_request { surface = popup id, target = plane_id(owner) }`를 싣는다. 다른 표면으로 옮긴 초점은 떠남으로 치지 않아([ui_interaction.cpp](../src/ui/ui_interaction.cpp)) 칸이 스스로 닫히지 않는다. Tab은 초점이 선 표면의 tree에서 돈다. Esc 닫기(`escape_key`)에서는 앱이 칸으로 돌아오는 초점 요청을 한 번 더 싣는다. popup이 사라지면 초점은 지워질 뿐이다. 다른 닫는 계기에서는 돌리지 않는다. 사용자가 누른 자리가 초점을 가진다.
+- 닫는 계기는 분할 버튼 표 그대로다. 16진 칸을 실은 popup은 글을 치는 popup이라 앱이 `surface_moved`·`activation_changed`에 빈 액션을 줘 남긴다. popup이 사라지면 그 tree가 없어 초점 떠남 훅이 서지 않으므로(ui_interaction.cpp) 앱은 닫는 메시지를 처리할 때 읽히는 16진 초안을 확정한다. 다른 필드를 눌러 임자가 바뀌는 길은 열기 메시지가 바깥 누름 닫기보다 먼저 와 닫는 메시지가 아무것도 하지 않으므로, 데모는 임자가 바뀌는 자리(`show_popup`)에서도 같은 확정을 한다. 한 번에 하나만은 앱의 열린 필드 owner 하나(`open_popup_`)로 지킨다.
 - 열린 동안 칸을 다시 누르면 [X-4 규칙](menu-focus-fixes-design.md)("펼친 요소의 클릭은 누를 때의 액션")이 닫는다. 칸이 `expanded`를 알리므로 따로 할 일은 없다.
 
 ## 결정
@@ -166,7 +166,7 @@ color_picker, color_picker_plane, color_picker_bar, color_picker_preset, color_f
 
 **Android.** Java 소스는 0줄이다. 코어 요소와 overlay라 JNI도 unsupported도 없다. 시스템 대화를 부르지 않고 같은 요소를 그린다.
 
-- 시작 거리와 스크롤을 가르는 허용치는 Android 설정의 `touch_slop`이다([android_settings.cpp](../src/android/android_settings.cpp) 120행). 터치 앱은 `bar_height`를 올리고 `plane_size`는 폭에 맞춰 준다.
+- 시작 거리와 스크롤을 가르는 허용치는 Android 설정의 `touch_slop`이다([android_settings.cpp](../src/android/android_settings.cpp)). 터치 앱은 `bar_height`를 올리고 `plane_size`는 폭에 맞춰 준다.
 - 소프트 키보드에서 16진 칸은 일반 키보드다.
 - Android의 luil에는 접근성 계층이 없다. 접근성 규칙은 Win32 UIA 기준이다.
 

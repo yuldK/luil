@@ -55,7 +55,7 @@ bool button_switch { false };
 
 과거 표본.
 
-- 표본 하나가 이동 이벤트 하나다. Android가 이미 그렇다(android_input.cpp 195~197행). Win32도 같은 순서를 지킨다.
+- 표본 하나가 이동 이벤트 하나다. Android가 이미 그렇다(android_input.cpp). Win32도 같은 순서를 지킨다.
 - Win32는 luil이 쥔 펜 접촉의 `WM_POINTERUPDATE`에서 `POINTER_INFO::historyCount`가 1보다 크면 `GetPointerPenInfoHistory`를 부른다. 결과는 최근 것이 앞이라 뒤집어, 현재 표본 앞에 오래된 것부터 추적기에 넣는다. 표본마다 자기 `ptPixelLocation`·`PerformanceCount`(없으면 `dwTime`)로 자리와 시각을, 자기 마스크로 압력·기울기를 옮긴다. 버튼·수식 키는 현재 표본의 값이다.
 - 포인터마다 마지막으로 보낸 `frameId`를 들고 그보다 이른 표본은 거른다. 기록 조회가 실패하면 현재 표본만 보낸다. 접촉을 취소하지 않는다.
 - 웹뷰가 임자인 접촉은 지금처럼 원본(`historyCount` 포함)을 중계하고 기록을 읽지 않는다.
@@ -65,12 +65,12 @@ bool button_switch { false };
 - 추적기는 지우개 접촉도 누름·이동·뗌·취소로 낸다. 표식은 `pen->eraser`다. 지우개인지는 누를 때 정하고 접촉 동안 바꾸지 않는다. 지우개 접촉에는 배럴 전환이 없다.
 - 컨트롤러가 이벤트를 받는 맨 앞(`interaction_controller::process`의 첫 줄, tooltip 판정보다 앞)에서 지우개 누름의 임자를 가린다. 누른 자리가 지우개를 받는 잉크 캔버스(`ink()->eraser`)면 잉크 접촉이다. 아니면 그 접촉을 "삼킨 접촉"으로 적고 아무 상태도 바꾸지 않는다. 관성·터치 조작·초점·누름 표시·tooltip·policy의 `on_press`가 그대로다. 삼킨 접촉의 이동·뗌·취소도 hover를 바꾸지 않고 사라진다.
 - 삼킨 접촉은 그 포인터의 뗌·취소에 잊는다. 같은 포인터의 새 누름도 새 접촉이라 잊는다. 끊긴 잉크 접촉의 나머지(아래 끊긴 접촉)도 같은 자리에 적고, 배럴 전환 뒤의 다시 누름만 함께 삼킨다. 마우스의 이동은 버튼을 싣지 않아 삼키지 않는다(hover로 흐른다).
-- 표면 쪽은 바뀌지 않는다. popup 밖 누름(window_surface.cpp 1225행), 조합 확정(1223행), 웹뷰 중계는 지금도 추적기 앞에서 지우개에 돈다.
+- 표면 쪽은 바뀌지 않는다. popup 밖 누름(window_surface.cpp), 조합 확정, 웹뷰 중계는 지금도 추적기 앞에서 지우개에 돈다.
 
 끊긴 접촉.
 
-- 접촉 중 배럴이 바뀌면 추적기가 내는 취소에 `button_switch`를 단다(pointer_sequence.cpp 82행). 그 밖의 취소는 거짓이다.
-- 입력 큐 유실(`cancel_dropped_gestures`, ui_interaction.cpp 4299행)과 `button_switch` 취소는 잉크 접촉을 받은 표본까지로 닫는다. 남은 이벤트는 삼킨다(결정 4). `button_switch` 뒤에 오는 같은 포인터의 오른쪽 다시 누름도 남은 이벤트라 우클릭이 되지 않는다.
+- 접촉 중 배럴이 바뀌면 추적기가 내는 취소에 `button_switch`를 단다(pointer_sequence.cpp). 그 밖의 취소는 거짓이다.
+- 입력 큐 유실(`cancel_dropped_gestures`, ui_interaction.cpp)과 `button_switch` 취소는 잉크 접촉을 받은 표본까지로 닫는다. 남은 이벤트는 삼킨다(결정 4). `button_switch` 뒤에 오는 같은 포인터의 오른쪽 다시 누름도 남은 이벤트라 우클릭이 되지 않는다.
 
 ## 결정
 
@@ -92,7 +92,7 @@ bool button_switch { false };
 
 ### Android
 
-- `copy_motion`이 현재 표본은 `GameActivityPointerAxes_getAxisValue`로, 과거 표본은 `GameActivityMotionEvent_getHistoricalAxisValue(event, axis, pointer, position)`로 `AMOTION_EVENT_AXIS_PRESSURE`·`TILT`·`ORIENTATION`을 읽는다. 인자 순서는 축이 먼저다(GameActivityEvents.h 196행).
+- `copy_motion`이 현재 표본은 `GameActivityPointerAxes_getAxisValue`로, 과거 표본은 `GameActivityMotionEvent_getHistoricalAxisValue(event, axis, pointer, position)`로 `AMOTION_EVENT_AXIS_PRESSURE`·`TILT`·`ORIENTATION`을 읽는다. 인자 순서는 축이 먼저다(GameActivityEvents.h).
 - `start`가 휠 축 둘 옆에서 세 축을 켠다. 켜기는 프로세스 전체 설정이다.
 - 지우개는 `AMOTION_EVENT_TOOL_TYPE_ERASER`(이미 `sample.eraser`), 손바닥 취소는 `FLAG_CANCELED`(이미 `canceled`)다. Java 소스·JNI·framework 호출이 없다. adb 주입은 압력과 기울기를 주지 못한다.
 

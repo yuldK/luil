@@ -175,7 +175,7 @@ root.add(std::move(host));
 
 **Android.** Java 소스는 0줄이다. 코어 element라 JNI도 unsupported도 없다.
 
-- Esc는 `AKEYCODE_ESCAPE`가 `key_code::escape`로 오므로(`android_input.cpp` 61~62행) 그대로 닫힌다. 뒤로 가기는 플랫폼의 계기라 앱이 `message_box_dismiss_message`를 `ui_frame::back`([ui_frame.h](../include/luil/app/ui_frame.h))에 단다. 모바일 데모는 `basics_page::back_action`으로 단다.
+- Esc는 `AKEYCODE_ESCAPE`가 `key_code::escape`로 오므로(`android_input.cpp`) 그대로 닫힌다. 뒤로 가기는 플랫폼의 계기라 앱이 `message_box_dismiss_message`를 `ui_frame::back`([ui_frame.h](../include/luil/app/ui_frame.h))에 단다. 모바일 데모는 `basics_page::back_action`으로 단다.
 - 좁은 화면은 폭을 `자리 폭 - 32`로 줄이고 단추가 넘치면 쌓는다. 터치 앱은 `control_size`에 44(`touch_height`)를 준다. 소프트 키보드는 입력 칸이 없어 무관하다.
 - 접근성은 Android에서 소비되지 않는다([number-input-design.md](number-input-design.md)와 같은 까닭). 모바일 관례인 아래 시트(`sheet_host_element`)는 범위 밖이다.
 
