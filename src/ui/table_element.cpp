@@ -515,13 +515,26 @@ namespace luil {
             return { ui_element_kind::virtual_list, table };
         }
 
+        // 열 폭 변화량을 끌기와 키가 함께 지키는 범위로 다듬는다. `width`는 지금 차지한 폭이다 (비율 열의 최소 폭은
+        // 이 폭으로 잰다).
+        //  - `frozen_table`은 고정 열일 때만 준다. 고정이 서 있으면 흐르는 창이 한 걸음(`table_key_scroll_step`) 아래로
+        //    좁아지는 폭까지 넓힐 수 없다 — 넘으면 고정이 풀려 열이 한꺼번에 움직인다.
+        [[nodiscard]] float limited_resize_delta(const table_column& column, const float width, const float delta, const table_element* const frozen_table)
+        {
+            table_column measured { column };
+            measured.width = width;
+            const float limited { table_resize_delta(measured, delta) };
+            if (frozen_table == nullptr || frozen_table->frozen_columns() == 0u)
+                return limited;
+            return std::min(limited, std::max(0.0f, frozen_table->viewport_width() - table_key_scroll_step - frozen_table->frozen_width()));
+        }
+
         // 열의 오른쪽 경계를 끄는 손잡이다.
         //  - 변화량만 나른다 (`split_handle_element`와 같은 규약). 폭을 가진 것은 앱이다.
         //  - 최소 폭 아래로 가는 몫은 미리 잘라 낸다 (`table_resize_delta`).
-        //  - Tab의 자리가 아니다. 열마다 자리가 서면 표 하나에 자리가 열 수만큼 는다.
-        //  - 고정 열의 손잡이(`frozen_table`)는 표를 가리키는 포인터를 들고 넓히는 몫만 막는다. 고정이 서 있으면 흐르는 창이
-        //    한 걸음(`table_key_scroll_step`) 아래로 좁아지는 폭까지 넓힐 수 없다 — 넘으면 고정이 풀려 열이 한꺼번에 움직인다.
-        //    `table_resize_delta`는 그대로고, 끌기가 한도에서 멈춰도 끝 알림은 끌기마다 한 번 온다.
+        //  - Tab의 자리가 아니다. 열마다 자리가 서면 표 하나에 자리가 열 수만큼 는다. 키로 바꾸는 길은 머리글 커서다.
+        //  - 고정 열의 손잡이(`frozen_table`)는 표를 가리키는 포인터를 들고 넓히는 몫만 막는다 (`limited_resize_delta`).
+        //    끌기가 한도에서 멈춰도 끝 알림은 끌기마다 한 번 온다.
         class table_column_grip_element final : public ui_element
         {
         public:
@@ -545,12 +558,7 @@ namespace luil {
                 // 끄는 동안 머리글이 다시 배치되며 손잡이가 경계를 따라 옮겨 간다.
                 target.follows_pointer = true;
                 target.on_move = [this, column, resize](const ui_action_context& previous, const ui_action_context& current) -> std::vector<input_action> {
-                    // 비율 열은 지금 차지한 폭을 기준으로 최소 폭을 잰다.
-                    table_column measured { column };
-                    measured.width = width();
-                    float delta { table_resize_delta(measured, (current.x - previous.x) / scale_) };
-                    if (frozen_table_ != nullptr && frozen_table_->frozen_columns() > 0u)
-                        delta = std::min(delta, std::max(0.0f, frozen_table_->viewport_width() - table_key_scroll_step - frozen_table_->frozen_width()));
+                    const float delta { limited_resize_delta(column, width(), (current.x - previous.x) / scale_, frozen_table_) };
                     if (delta == 0.0f)
                         return {};
                     return { resize(column.key, delta) };
@@ -630,23 +638,90 @@ namespace luil {
             }
         };
 
+        // 열이 선 자리를 보조 기술이 읽고 바꾸는 값이다. 머리글 칸을 끌어 놓는 일의 짝이다.
+        //  - 화면에 그리지 않고 누름도 받지 않는다. 머리글 칸 아래쪽의 가는 띠에 선다.
+        //  - 값은 1부터 세는 열의 자리고, 범위는 끌어 놓을 수 있는 구역(고정 열, 흐르는 열)이다. 값을 정하면 그 자리의
+        //    열을 대상으로 `reorder_column`을 낸다.
+        class table_column_position_element final : public ui_element
+        {
+        public:
+            // [`first`, `last`)가 그 열의 구역이다.
+            table_column_position_element(ui_element_id id, const table_config& config, const std::size_t index, const std::size_t first, const std::size_t last)
+                : ui_element { std::move(id) }
+                , name_ { table_column_access_name(config.columns[index]) }
+                , reorder_ { config.reorder_column }
+                , index_ { index }
+                , first_ { first }
+            {
+                set_tab_stop(false);
+                zone_keys_.reserve(last - first);
+                for (std::size_t column = first; column < last; ++column)
+                    zone_keys_.push_back(config.columns[column].key);
+            }
+
+            void arrange(const arrange_context& context) override
+            {
+                set_bounds(context.slot);
+            }
+
+            void draw(draw_context&, const interaction_snapshot&) const override
+            {
+            }
+
+            [[nodiscard]] access_info accessibility() const override
+            {
+                return { .role = access_role::slider
+                    , .name = name_
+                    , .range = access_range { .minimum = static_cast<float>(first_ + 1u)
+                        , .maximum = static_cast<float>(first_ + zone_keys_.size())
+                        , .value = static_cast<float>(index_ + 1u)
+                        , .step = 1.0f
+                        , .page = 1.0f
+                    }
+                };
+            }
+
+            [[nodiscard]] std::optional<std::vector<input_action>> access_actions(const access_request& request) const override
+            {
+                if (request.command != access_command::set_value)
+                    return ui_element::access_actions(request);
+                if (std::isfinite(request.value) == false)
+                    return std::nullopt;
+                const float position { std::clamp(std::round(request.value), static_cast<float>(first_ + 1u), static_cast<float>(first_ + zone_keys_.size())) };
+                const std::size_t target { static_cast<std::size_t>(position) - 1u };
+                if (target == index_)
+                    return std::vector<input_action> {};
+                return std::vector<input_action> { reorder_(zone_keys_[index_ - first_], zone_keys_[target - first_]) };
+            }
+
+        private:
+            std::u8string name_ {};
+            std::vector<std::u8string> zone_keys_ {};
+            std::function<input_action(const std::u8string&, const std::u8string&)> reorder_ {};
+            std::size_t index_ { 0 };
+            std::size_t first_ { 0 };
+        };
+
         // 머리글 칸이다. 눌러서 정렬을 청하고, 지금 정렬 방향을 화살표로 보인다.
         class table_header_cell_element final : public ui_element
         {
         public:
-            table_header_cell_element(ui_element_id id, const table_config& config, const table_column& column, drop_zone zone)
+            // `cursor`는 머리글의 키보드 커서가 이 칸에 섰는가다 (`table_config::header_column`).
+            table_header_cell_element(ui_element_id id, const table_config& config, const std::size_t index, drop_zone zone, const bool cursor)
                 : ui_element { std::move(id) }
                 , body_ { body_id(config.owner) }
-                , header_ { column.header }
-                , access_name_ { table_column_access_name(column) }
-                , align_ { column.align }
-                , padding_ { table_column_padding(column) }
-                , sort_ { column.sort }
-                , sort_glyph_ { table_sort_glyph(config.sort_glyphs, column.sort) }
+                , header_ { config.columns[index].header }
+                , access_name_ { table_column_access_name(config.columns[index]) }
+                , align_ { config.columns[index].align }
+                , padding_ { table_column_padding(config.columns[index]) }
+                , sort_ { config.columns[index].sort }
+                , sort_glyph_ { table_sort_glyph(config.sort_glyphs, config.columns[index].sort) }
                 , separator_ { config.header_separators == table_header_separators::all
-                    || (config.header_separators == table_header_separators::resizable_only && column.resizable && config.resize_column != nullptr)
+                    || (config.header_separators == table_header_separators::resizable_only && config.columns[index].resizable && config.resize_column != nullptr)
                 }
+                , cursor_ { cursor }
             {
+                const table_column& column { config.columns[index] };
                 set_tab_stop(false);
                 if (config.build_header != nullptr)
                     if (std::unique_ptr<ui_element> built { config.build_header(column) }; built != nullptr)
@@ -654,6 +729,18 @@ namespace luil {
                         built_ = built.get();
                         add_child(std::move(built));
                     }
+                // 옮길 자리가 없는 열(구역에 혼자다)에는 순서의 값을 두지 않는다.
+                const std::size_t split { lane_split(config) };
+                const std::size_t first { index < split ? 0u : split };
+                const std::size_t last { index < split ? split : config.columns.size() };
+                if (config.reorder_column != nullptr && last - first > 1u)
+                {
+                    auto position { std::make_unique<table_column_position_element>(
+                        ui_element_id { ui_element_kind::table_column_position, part_owner(config.owner, column.key) }, config, index, first, last)
+                    };
+                    position_ = position.get();
+                    add_child(std::move(position));
+                }
                 const ui_element_id header { ui_element_kind::table_header, config.owner };
                 // 머리글 칸을 끌어 다른 칸에 놓으면 열 순서를 바꾸자는 메시지다. 규칙은 탭·목록 행과 한 벌이다
                 // (reorder_drop.h) — 같은 표의 머리글 칸만 받고, 자기 자리는 받지 않는다. 고정 열이 있으면 거기에
@@ -700,10 +787,12 @@ namespace luil {
             void arrange(const arrange_context& context) override
             {
                 set_bounds(context.slot);
+                const float scale { context.scale > 0.0f ? context.scale : 1.0f };
+                if (position_ != nullptr)
+                    position_->arrange(context.for_child({ context.slot.x, context.slot.y + context.slot.height - scale, context.slot.width, scale }));
                 if (built_ == nullptr)
                     return;
                 // 지은 요소는 글과 같은 여백 안쪽이다. 정렬 화살표가 서면 그 몫(14 + 간격 4)만큼 좁아진다.
-                const float scale { context.scale > 0.0f ? context.scale : 1.0f };
                 const float trailing { sort_ != sort_direction::none ? (14.0f + 4.0f) * scale : 0.0f };
                 const float padding { padding_ * scale };
                 built_->arrange(context.for_child(
@@ -733,13 +822,20 @@ namespace luil {
                     text_box.width -= glyph + 4.0f * scale;
                 }
                 if (built_ != nullptr)
-                {
                     draw_children(context, interaction);
-                    return;
+                else
+                {
+                    const SkFont font { make_text_font(context, { .size = context.metrics.small_font_size, .weight = context.metrics.font_weights.small_text }) };
+                    const SkPaint foreground { solid_paint(sort_ != sort_direction::none ? context.palette.primary_foreground : context.palette.secondary_foreground) };
+                    draw_cell_text(context.canvas, header_, text_box, align_, text_elide::end, scale, font, foreground, padding_);
                 }
-                const SkFont font { make_text_font(context, { .size = context.metrics.small_font_size, .weight = context.metrics.font_weights.small_text }) };
-                const SkPaint foreground { solid_paint(sort_ != sort_direction::none ? context.palette.primary_foreground : context.palette.secondary_foreground) };
-                draw_cell_text(context.canvas, header_, text_box, align_, text_elide::end, scale, font, foreground, padding_);
+                // 머리글 커서의 테다. 셀 커서처럼 **본문에 키보드 초점이 있을 때만** 선다.
+                if (cursor_ == false || interaction.focus_visible == false || interaction.focused != body_)
+                    return;
+                SkPaint ring { solid_paint(context.palette.focus_ring) };
+                ring.setStyle(SkPaint::kStroke_Style);
+                ring.setStrokeWidth(2.0f * scale);
+                context.canvas.drawRect(SkRect::MakeXYWH(box.x + scale, box.y + scale, box.width - 2.0f * scale, box.height - 2.0f * scale), ring);
             }
 
             [[nodiscard]] access_info accessibility() const override
@@ -761,8 +857,11 @@ namespace luil {
             sort_direction sort_ { sort_direction::none };
             char32_t sort_glyph_ { 0 };
             bool separator_ { true };
+            bool cursor_ { false };
             // 앱이 지은 내용이다 (`table_config::build_header`). 없으면 머리글 글을 그린다.
             ui_element* built_ { nullptr };
+            // 보조 기술이 열 순서를 읽고 바꾸는 값이다 (`reorder_column`이 있을 때).
+            ui_element* position_ { nullptr };
         };
 
         // 머리글 줄이다. 칸과 경계 손잡이를 열 자리에 앉힌다.
@@ -774,7 +873,7 @@ namespace luil {
         class table_header_element final : public ui_element
         {
         public:
-            explicit table_header_element(const table_element& table)
+            table_header_element(const table_element& table, const std::optional<std::size_t> cursor)
                 : ui_element { ui_element_id { ui_element_kind::table_header, table.config().owner } }
                 , table_ { &table }
             {
@@ -809,8 +908,9 @@ namespace luil {
                 {
                     const table_column& column { config.columns[index] };
                     zone.frozen = index < split;
-                    place(std::make_unique<table_header_cell_element>(ui_element_id { ui_element_kind::table_header_cell, part_owner(config.owner, column.key) }, config, column, zone), index,
-                        false);
+                    place(std::make_unique<table_header_cell_element>(
+                              ui_element_id { ui_element_kind::table_header_cell, part_owner(config.owner, column.key) }, config, index, zone, cursor == index),
+                        index, false);
                 }
                 // 손잡이는 칸 **뒤에** 담는다. 경계에 절반씩 걸쳐 다음 칸 위에도 서므로, 나중에 그려진 것이 hit에서 이긴다.
                 for (std::size_t index = 0; index < config.columns.size(); ++index)
@@ -1081,8 +1181,11 @@ namespace luil {
         if (weighted_)
             resolve_columns(0.0f, 1.0f);
         configured_frozen_ = clamped_frozen(config_);
+        header_keys_ = config_.move_header_column != nullptr && config_.editing.has_value() == false;
+        if (header_keys_)
+            header_cursor_ = column_index(config_.header_column);
 
-        auto header { std::make_unique<table_header_element>(*this) };
+        auto header { std::make_unique<table_header_element>(*this, header_cursor_) };
         header_ = header.get();
         add_child(std::move(header));
 
@@ -1097,7 +1200,18 @@ namespace luil {
         // 계층은 트리 열 안에 그린다. 행 앞에 따로 자리를 두지 않는다.
         rows.tree_gutter = false;
         // 셀 탐색이 켜지면 ←·→는 표가 먼저 해석한다. 셀 커서가 트리 열에 있을 때만 계층 키로 넘긴다 (`move_cell`).
-        rows.tree_keys = config_.move_column == nullptr;
+        rows.tree_keys = config_.move_column == nullptr && header_cursor_.has_value() == false;
+        // 머리글에 선 동안 행의 키는 쉰다. 키보드로 연 메뉴는 그 열의 것이다 (포인터의 행 메뉴는 그대로다).
+        if (header_cursor_.has_value())
+        {
+            rows.toggle_at_cursor = nullptr;
+            if (rows.context_menu != nullptr)
+                rows.context_menu = [this, row_menu = std::move(rows.context_menu)](const std::u8string& key, const ui_action_context& context) -> input_action {
+                    if (context.origin == action_origin::keyboard_context_menu)
+                        return open_header_menu(context);
+                    return row_menu(key, context);
+                };
+        }
         rows.role = access_role::table;
         rows.row_role = access_role::data_item;
         // 행 내용이 표의 열 자리를 읽는다. 표는 그 행들을 담은 본문을 소유하므로 행보다 먼저 사라지지 않는다.
@@ -1107,6 +1221,8 @@ namespace luil {
         auto body { std::make_unique<virtual_list_element>(std::move(rows)) };
         body_ = body.get();
         add_child(std::move(body));
+        if (header_keys_)
+            install_header_keys();
 
         // 가로 막대다. 보임과 자리는 창 폭을 아는 `arrange`가 정한다.
         //  - 자리표는 본문의 세로 막대(`scroll_area_bar`, 표 owner)와 겹치지 않게 부품 자리표로 둔다.
@@ -1127,8 +1243,50 @@ namespace luil {
         }
 
         const bool checks { config_.check_column.empty() == false && config_.toggle_check != nullptr && config_.check_space == table_check_space::toggle };
-        if (config_.scroll_horizontal != nullptr || checks || config_.move_column != nullptr || config_.begin_edit != nullptr)
+        if (config_.scroll_horizontal != nullptr || checks || config_.move_column != nullptr || config_.begin_edit != nullptr || header_keys_)
             set_key_handler([this](const key_pressed_event& event) { return handle_key(event); });
+    }
+
+    void table_element::install_header_keys()
+    {
+        if (const key_step_target* const row_steps { body_->key_step() }; row_steps != nullptr)
+        {
+            key_step_target steps { *row_steps };
+            if (steps.on_step_with != nullptr)
+                steps.on_step_with = [this, rows = steps.on_step_with](const value_step step, const key_step_context& keys) -> std::optional<std::vector<input_action>> {
+                    if (std::optional<std::vector<input_action>> taken { step_header(step, keys.extend || keys.keep_selection) }; taken.has_value())
+                        return taken;
+                    return rows(step, keys);
+                };
+            if (steps.on_step != nullptr)
+                steps.on_step = [this, rows = steps.on_step](const value_step step) -> std::optional<std::vector<input_action>> {
+                    if (std::optional<std::vector<input_action>> taken { step_header(step, false) }; taken.has_value())
+                        return taken;
+                    return rows(step);
+                };
+            body_->set_key_step_target(std::move(steps));
+        }
+        if (header_cursor_.has_value() == false)
+            return;
+
+        // 본문의 실행(Enter·Space)은 머리글에서 정렬이다. 보조 기술의 실행은 그대로 커서 행이다.
+        if (const ui_action* const row_run { body_->action(ui_trigger::left_click) }; row_run != nullptr)
+            body_->set_action(ui_trigger::left_click, [this, run_row = *row_run](const ui_action_context& context) -> std::vector<input_action> {
+                if (context.origin == action_origin::keyboard_enter || context.origin == action_origin::keyboard_space)
+                    return sort_header_column();
+                return run_row(context);
+            });
+        // 행 메뉴가 없거나 행이 없는 본문의 메뉴 키다. 목록은 누름의 답이 아니라(`hit_test`) 포인터는 여기 오지 않는다.
+        if (config_.column_menu != nullptr)
+            body_->set_action(ui_trigger::right_click, [this](const ui_action_context& context) -> std::vector<input_action> { return { open_header_menu(context) }; });
+        // 글자 탐색은 행의 것이라 쉰다. 글자가 앱 단축키로 새지 않게 자리는 그대로 둔다.
+        if (const key_search_target* const row_search { body_->key_search() }; row_search != nullptr)
+        {
+            key_search_target search { *row_search };
+            search.on_search = [](std::u8string_view, bool) -> std::optional<std::vector<input_action>> { return std::nullopt; };
+            body_->set_key_search_target(std::move(search));
+        }
+        set_focus_leave_action([move = config_.move_header_column](const ui_action_context&) -> std::vector<input_action> { return { move(std::u8string {}) }; });
     }
 
     std::optional<std::vector<input_action>> table_element::handle_key(const key_pressed_event& event) const
@@ -1137,8 +1295,13 @@ namespace luil {
         //  - ←·→는 셀 탐색이 켜졌으면 열 이동, 아니면 가로 스크롤이다. 계층 목록의 ←·→는 본문이 먼저 쓴다.
         //  - Space는 커서 행의 체크다. 본문이 Space를 실행 키로 쓰면(`rows.activate`·`activate_with`) 여기까지 오지 않는다.
         //  - F2는 커서 칸의 편집이다.
+        //  - 머리글 커서가 서 있으면 모두 머리글의 것이다. 본문이 걸음 키를 받지 않는 표는 ↑가 여기로 올라온다.
+        if (header_cursor_.has_value())
+            return handle_header_key(event);
         if (event.shortcut_modifier_down() || event.shift)
             return std::nullopt;
+        if (header_keys_ && event.key == key_code::arrow_up && body_->key_step() == nullptr)
+            return step_header(value_step::decrease, false);
         if (event.key == key_code::f2)
             return start_edit();
         if (event.key == key_code::space && config_.check_column.empty() == false && config_.toggle_check != nullptr && config_.check_space == table_check_space::toggle)
@@ -1164,6 +1327,186 @@ namespace luil {
         if (delta == 0.0f)
             return std::vector<input_action> {};
         return std::vector<input_action> { config_.scroll_horizontal(delta) };
+    }
+
+    std::optional<std::vector<input_action>> table_element::step_header(const value_step step, const bool modified) const
+    {
+        if (header_cursor_.has_value())
+        {
+            // 머리글에는 고를 것이 없다. 수식 키의 걸음과 Page는 삼킨다.
+            if (modified)
+                return std::vector<input_action> {};
+            switch (step)
+            {
+            case value_step::increase:
+                return std::vector<input_action> { config_.move_header_column(std::u8string {}) };
+            case value_step::minimum:
+                return go_header(0u);
+            case value_step::maximum:
+                return go_header(config_.columns.size() - 1u);
+            case value_step::decrease:
+            case value_step::decrease_page:
+            case value_step::increase_page:
+                break;
+            }
+            return std::vector<input_action> {};
+        }
+
+        // 본문에서는 첫 행의 ↑만 가져간다. 행이 없는 표도 첫 행이다.
+        if (modified || step != value_step::decrease || config_.columns.empty())
+            return std::nullopt;
+        // 위로 갈 행이 없으면 첫 행이다. 걸음 키를 받지 않는 본문에는 행 커서의 이동이 없으므로 어디서든 올라간다.
+        if (body_->key_step() != nullptr && virtual_list_step_target(body_->model(), body_->cursor(), value_step::decrease, 1).has_value())
+            return std::nullopt;
+        // 들어가는 열은 셀 커서의 열이고, 없으면 창에 보이는 첫 열이다. 고정 열이 서 있으면 첫 열이 늘 보인다.
+        std::optional<std::size_t> column { column_index(config_.cell_column) };
+        if (column.has_value() == false && frozen_columns_ == 0u)
+            for (std::size_t index = 0; index < spans_.size(); ++index)
+                if (spans_[index].begin + spans_[index].width > scroll_x_)
+                {
+                    column = index;
+                    break;
+                }
+        return go_header(column.value_or(0u));
+    }
+
+    std::optional<std::vector<input_action>> table_element::handle_header_key(const key_pressed_event& event) const
+    {
+        const std::size_t column { *header_cursor_ };
+        const bool horizontal { event.key == key_code::arrow_left || event.key == key_code::arrow_right };
+        const bool forward { event.key == key_code::arrow_right };
+        // Enter·Space는 본문의 실행처럼 Shift를 가리지 않는다.
+        if ((event.key == key_code::enter || event.key == key_code::space) && event.shortcut_modifier_down() == false)
+            return sort_header_column();
+        if (event.shortcut_modifier_down() || event.shift)
+        {
+            if (horizontal && event.alt && event.control == false && event.shift == false && event.meta == false && event.primary_shortcut_down() == false)
+                return resize_header_column(forward);
+            if (horizontal && event.shift && event.alt == false && event.non_primary_meta_down() == false && (event.control || event.primary_shortcut_down()))
+                return reorder_header_column(forward);
+            // Ctrl+Space는 보이지 않는 행 커서를 고르게 두지 않는다. 나머지 조합은 앱 단축키로 흐른다.
+            if (event.key == key_code::space && event.control)
+                return std::vector<input_action> {};
+            return std::nullopt;
+        }
+        switch (event.key)
+        {
+        case key_code::arrow_left:
+        case key_code::arrow_right:
+            // 끝에서는 키만 삼킨다 (셀 커서와 같은 규약).
+            if (forward ? column + 1u >= config_.columns.size() : column == 0u)
+                return std::vector<input_action> {};
+            return go_header(forward ? column + 1u : column - 1u);
+        // 걸음 키는 본문이 받는 표에서는 `step_header`로 먼저 간다. 받지 않는 본문에서만 여기로 온다.
+        case key_code::arrow_up:
+            return step_header(value_step::decrease, false);
+        case key_code::arrow_down:
+            return step_header(value_step::increase, false);
+        case key_code::home:
+            return step_header(value_step::minimum, false);
+        case key_code::end:
+            return step_header(value_step::maximum, false);
+        case key_code::page_up:
+        case key_code::page_down:
+        case key_code::f2:
+            return std::vector<input_action> {};
+        default:
+            return std::nullopt;
+        }
+    }
+
+    std::vector<input_action> table_element::go_header(const std::size_t column) const
+    {
+        std::vector<input_action> actions { config_.move_header_column(config_.columns[column].key) };
+        if (column < spans_.size())
+            append_reveal(actions, spans_[column], column);
+        return actions;
+    }
+
+    std::vector<input_action> table_element::sort_header_column() const
+    {
+        const table_column& column { config_.columns[*header_cursor_] };
+        if (column.sortable == false || config_.sort_request == nullptr)
+            return {};
+        return { config_.sort_request(column.key) };
+    }
+
+    std::vector<input_action> table_element::resize_header_column(const bool wider) const
+    {
+        const std::size_t index { *header_cursor_ };
+        const table_column& column { config_.columns[index] };
+        // 손잡이가 서는 열과 같다 (`table_header_element`).
+        if (column.resizable == false || config_.resize_column == nullptr || index >= spans_.size())
+            return {};
+        const float width { spans_[index].width };
+        const float delta { limited_resize_delta(column, width, wider ? table_key_resize_step : -table_key_resize_step, index < configured_frozen_ ? this : nullptr) };
+        if (delta == 0.0f)
+            return {};
+        // 절대 메시지가 있으면 그것이다 — 키를 누른 채 두면 다음 frame 전에 같은 폭을 기준으로 두 번 올 수 있다.
+        std::vector<input_action> actions {
+            config_.resize_column_to != nullptr ? config_.resize_column_to(column.key, width + delta) : config_.resize_column(column.key, delta)
+        };
+        if (config_.resize_column_end != nullptr)
+            actions.push_back(config_.resize_column_end(column.key));
+        append_reveal(actions, { spans_[index].begin, width + delta }, index);
+        return actions;
+    }
+
+    std::vector<input_action> table_element::reorder_header_column(const bool forward) const
+    {
+        const std::size_t index { *header_cursor_ };
+        if (config_.reorder_column == nullptr || index >= spans_.size() || (forward ? index + 1u >= config_.columns.size() : index == 0u))
+            return {};
+        const std::size_t target { forward ? index + 1u : index - 1u };
+        // 끌어 놓기처럼 고정 열과 흐르는 열은 서로 자리를 바꾸지 않는다 (`drop_zone`).
+        const std::size_t split { lane_split(config_) };
+        if ((index < split) != (target < split))
+            return {};
+        std::vector<input_action> actions { config_.reorder_column(config_.columns[index].key, config_.columns[target].key) };
+        const float width { spans_[index].width };
+        append_reveal(actions, { forward ? spans_[target].begin + spans_[target].width - width : spans_[target].begin, width }, target);
+        return actions;
+    }
+
+    input_action table_element::open_header_menu(const ui_action_context& context) const
+    {
+        if (config_.column_menu == nullptr)
+            return std::monostate {};
+        // 메뉴는 머리글 칸에 선다. 칸이 창 밖이면 머리글 줄의 가운데다.
+        const rect_f header { header_->bounds() };
+        const rect_f cell { visible_cell_bounds(header, *header_cursor_).value_or(header) };
+        ui_action_context at { context };
+        at.x = cell.x + cell.width / 2.0f;
+        at.y = cell.y + cell.height / 2.0f;
+        return config_.column_menu(config_.columns[*header_cursor_].key, at);
+    }
+
+    void table_element::append_reveal(std::vector<input_action>& actions, const table_column_span& span, const std::size_t column) const
+    {
+        // 서 있는 고정 열은 흘러도 제자리라 들일 것이 없다.
+        if (config_.scroll_horizontal == nullptr || column < frozen_columns_)
+            return;
+        if (const float delta { table_reveal_delta(span, scroll_x_, frozen_width_, viewport_width_) }; delta != 0.0f)
+            actions.push_back(config_.scroll_horizontal(delta));
+    }
+
+    std::vector<key_hint> table_element::key_hints() const
+    {
+        // `handle_header_key`와 같은 조건이다. 처리기가 받는 키만 답한다.
+        std::vector<key_hint> hints {};
+        if (header_cursor_.has_value() == false)
+            return hints;
+        if (config_.resize_column != nullptr)
+        {
+            hints.push_back({ { .key = key_code::arrow_left, .alt = true }, u8"resize-column" });
+            hints.push_back({ { .key = key_code::arrow_right, .alt = true }, u8"resize-column" });
+        }
+        if (config_.reorder_column != nullptr)
+        {
+            hints.push_back({ { .key = key_code::arrow_left, .control = true, .shift = true }, u8"move-column" });
+            hints.push_back({ { .key = key_code::arrow_right, .control = true, .shift = true }, u8"move-column" });
+        }
+        return hints;
     }
 
     std::optional<std::vector<input_action>> table_element::move_cell(const bool forward) const
@@ -1427,7 +1770,18 @@ namespace luil {
 
     void table_element::draw(draw_context& context, const interaction_snapshot& interaction) const
     {
-        draw_children(context, interaction);
+        // 머리글에 커서가 서 있는 동안 본문은 초점이 없는 것처럼 그린다 — 행 커서와 셀 커서의 테가 머리글의 테와
+        // 함께 서면 어디에 선 것인지 읽히지 않는다.
+        if (header_cursor_.has_value() && interaction.focused == body_->id())
+        {
+            interaction_snapshot unfocused { interaction };
+            unfocused.focused = {};
+            for (const std::unique_ptr<ui_element>& child : children())
+                if (child->visible())
+                    child->draw(context, child.get() == body_ ? unfocused : interaction);
+        }
+        else
+            draw_children(context, interaction);
         // 고정 경계선이다. 머리글과 본문을 함께 가로지르는 곳이 여기뿐이라 표가 자식 뒤에 긋는다 (결정 6).
         //  - 머리글 마지막 고정 칸의 오른쪽 선(`box.x + box.width - scale`)과 같은 x에서 본문 높이만큼 이어진다.
         //  - 흐르는 열이 없으면(레인이 없으면) 경계가 아니다.

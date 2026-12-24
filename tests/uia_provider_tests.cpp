@@ -4386,6 +4386,50 @@ TEST_CASE("A sortable header item serves Invoke with its sort status and a colum
     root->Release();
 }
 
+TEST_CASE("A header item holds its column position as a range that asks for a reorder", "[win32][uia][table-access]")
+{
+    fake_uia_host host {};
+    luil::table_config config {};
+    config.owner = u8"files";
+    luil::table_column name {};
+    name.key = u8"name";
+    name.header = u8"이름";
+    luil::table_column size {};
+    size.key = u8"size";
+    size.header = u8"크기";
+    config.columns = { name, size };
+    config.rows.items = { { .key = u8"a", .label = u8"a" } };
+    config.cell_text = [](const luil::virtual_list_item& row, std::size_t, const luil::table_column&) { return row.label; };
+    config.reorder_column = [](const std::u8string& moved, const std::u8string& target) { return luil::make_app_action(probe_intent { moved + u8">" + target }); };
+    host.tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::make_unique<luil::table_element>(std::move(config)), { 0.0f, 0.0f, 300.0f, 200.0f }, 1.0f));
+    auto* const root { new luil::win32::uia_root_provider { host } };
+    const std::u8string unit { u8"\u001f" };
+
+    luil::win32::uia_element_provider* const position { root->make_element_provider({ luil::ui_element_kind::table_column_position, u8"files" + unit + u8"name" }) };
+    REQUIRE(read_text_property(*position, UIA_NamePropertyId) == L"이름");
+    VARIANT type {};
+    REQUIRE(position->GetPropertyValue(UIA_ControlTypePropertyId, &type) == S_OK);
+    REQUIRE(type.lVal == UIA_SliderControlTypeId);
+    double value { 0.0 };
+    REQUIRE(position->get_Value(&value) == S_OK);
+    REQUIRE(value == 1.0);
+    REQUIRE(position->get_Maximum(&value) == S_OK);
+    REQUIRE(value == 2.0);
+    REQUIRE(position->SetValue(3.0) == E_INVALIDARG);
+    REQUIRE(position->SetValue(2.0) == S_OK);
+    REQUIRE(dispatched_tag(host) == u8"name>size");
+
+    // 머리글 칸 아래의 값이다.
+    IRawElementProviderFragment* parent { nullptr };
+    REQUIRE(position->Navigate(NavigateDirection_Parent, &parent) == S_OK);
+    REQUIRE(parent != nullptr);
+    REQUIRE(static_cast<luil::win32::uia_element_provider*>(parent)->element_id() == luil::ui_element_id { luil::ui_element_kind::table_header_cell, u8"files" + unit + u8"name" });
+
+    parent->Release();
+    position->Release();
+    root->Release();
+}
+
 TEST_CASE("Menu items expose mixed checks, accelerator keys, details and captions", "[win32][uia][menu-detail]")
 {
     fake_uia_host host {};

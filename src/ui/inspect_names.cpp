@@ -259,6 +259,8 @@ namespace luil {
             return u8"dock_split";
         case ui_element_kind::dock_drop:
             return u8"dock_drop";
+        case ui_element_kind::table_column_position:
+            return u8"table_column_position";
         case ui_element_kind::end_of_library_kinds:
         case ui_element_kind::first_application_kind:
             // 끝 표시와 앱 대역의 시작은 kind가 아니다.
