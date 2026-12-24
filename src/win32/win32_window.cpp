@@ -729,8 +729,6 @@ namespace luil::win32 {
                     return false;
                 }
                 // 파일 드롭은 표면의 IDropTarget이 받는다 — 확장 스타일의 몫이 아니다.
-                //  - 크기 한계 계산이 보는 확장 스타일이다. `WS_EX_LAYERED`는 틀 두께와 무관해 넣지 않는다.
-                main_.set_extended_style(WS_EX_APPWINDOW);
                 main_.set_caption(config_.caption);
                 main_.set_minimum_client_size(static_cast<float>(config_.minimum_client_width), static_cast<float>(config_.minimum_client_height));
                 // 자리를 정하지 않았으면 OS에 맡긴다.
@@ -3826,9 +3824,9 @@ namespace luil::win32 {
                         bounds.right = bounds.left + scaled_pixels(source.width, scale);
                         bounds.bottom = bounds.top + scaled_pixels(source.height, scale);
                     }
-                    // client 크기를 창 크기로 바꾸고 작업 영역 안으로 다듬는다.
+                    // 비클라이언트가 0이라(`WM_NCCALCSIZE`) client 사각형이 곧 창 사각형이다. 프레임 두께를 더하면 그만큼
+                    // client가 커지고 화면 닻의 점이 어긋난다. 그 사각형을 작업 영역 안으로 다듬는다.
                     // 보조 창은 전체 화면이 되지 않는다 — 전체 화면은 주 창의 것이다.
-                    static_cast<void>(AdjustWindowRectExForDpi(&bounds, custom_window_style_for(source.caption.buttons, window_display_mode::normal), FALSE, extended, dpi));
                     x = bounds.left;
                     y = bounds.top;
                     width = bounds.right - bounds.left;

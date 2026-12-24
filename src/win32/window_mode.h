@@ -74,7 +74,7 @@ namespace luil::win32 {
     }
 
     // 시스템 캡션을 뗀 뒤의 스타일이다.
-    // **만들 때 쓴 스타일과 크기를 계산할 때 쓴 스타일이 같아야** 프레임 두께가 맞는다.
+    // 만들 때 쓴 `window_style_for`에서 캡션 비트만 뺀 값이라 `remove_system_caption`이 남기는 것과 같다.
     [[nodiscard]] constexpr window_style_bits custom_window_style_for(const caption_buttons& buttons, const window_display_mode mode) noexcept
     {
         return window_style_for(buttons, mode) & ~style_caption;
