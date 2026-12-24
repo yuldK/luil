@@ -2,7 +2,7 @@
 
 `ui_popup::system_anchor`는 popup을 창이 아니라 라이브러리가 관리하는 시스템 항목에 붙인다. 지금 항목은 알림 영역 아이콘(`ui_frame::tray`, macOS는 메뉴 막대의 상태 항목) 하나다. 트레이 앱이 주 창을 숨긴 채 항목 아래에 luil 테마의 판(빠른 설정, 상태 요약)을 띄우는 길이다. 시스템 메뉴는 [알림 영역 아이콘](tray-icon-design.md)의 `tray_icon::menu`가 계속 맡는다.
 
-공개 형식은 [app_host.h](../include/luil/app/app_host.h)의 `popup_system_item`·`popup_edge`·`popup_alignment`·`popup_system_anchor`·`ui_popup::system_anchor`, [ui_platform.h](../include/luil/ui/ui_platform.h)의 `ui_platform_capabilities::system_item_popups`다.
+공개 형식은 [ui_popup.h](../include/luil/app/ui_popup.h)의 `popup_system_item`·`popup_edge`·`popup_alignment`·`popup_system_anchor`·`ui_popup::system_anchor`, [ui_platform.h](../include/luil/ui/ui_platform.h)의 `ui_platform_capabilities::system_item_popups`다.
 
 ## 선언
 
