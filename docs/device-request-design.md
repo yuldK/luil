@@ -1,7 +1,7 @@
 # 기기 요청과 플랫폼 능력
 
 앱이 휴대폰·태블릿에 바라는 것(화면 방향 등)을 플랫폼을 가리지 않는 값으로 말하는 계약이다.
-요청은 [`ui_frame::device`](../include/luil/app/app_host.h)의 `device_request`에 싣고, 플랫폼이 그중
+요청은 [`ui_frame::device`](../include/luil/app/app_host.h)의 [`device_request`](../include/luil/app/device_request.h)에 싣고, 플랫폼이 그중
 무엇을 실제로 하는지는 [`ui_platform::capabilities`](../include/luil/ui/ui_platform.h)가 답한다.
 
 ## 공통 계약
