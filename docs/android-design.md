@@ -58,10 +58,10 @@ worker 정지, 그리기 실패, 화면 남기기 요청은 모두 `app_delegate
 
 ### 없는 기능
 
-앱은 [`ui_platform::capabilities`](../include/luil/ui/ui_platform.h)로 묻고 단추를 감춘다. Android host는 `webviews`, `screen_capture`, `topmost`, `fullscreen`, `webview_profile_isolation`이 거짓이다. 그래도 frame에 실려 온 요청은 조용히 버리지 않는다.
+앱은 [`ui_platform::capabilities`](../include/luil/ui/ui_platform.h)로 묻고 단추를 감춘다. Android host는 `webviews`, `screen_capture`, `topmost`, `fullscreen`, `webview_profile_isolation`이 거짓이다. 그래도 앱이 낸 요청은 조용히 버리지 않는다.
 
 - **웹뷰**는 실은 것마다 `creation_failed`(`not_built`)를 한 번 알린다. 웹뷰를 뺀 구성의 Windows와 같은 규칙과 같은 함수([`report_unhosted_webviews`](../src/host/popup_reconcile.h))라, 앱이 그 사건에 건 대신할 길(바깥 브라우저로 열기 등)이 그대로 돈다. 새 갈래를 만들지 않은 것은 앱이 할 일이 같아서다.
-- **`ui_frame::fullscreen`·`topmost`**가 참인 frame은 logcat에 한 번 남기고 무시한다. 시스템 막대를 숨기는 것은 `ui_frame::device`다 ([기기 요청](device-request-design.md)).
+- **`ui_frame::fullscreen`·`topmost`**가 참인 frame과 **`ui_command::window_toggle_fullscreen`** 명령은 각각 logcat에 한 번 남기고 무시한다. 시스템 막대를 숨기는 것은 `ui_frame::device`다 ([기기 요청](device-request-design.md)).
 
 ## 앱 host와 패키징
 
