@@ -1,3 +1,4 @@
+#requires -Version 7
 # GameActivity의 네이티브 절반을 third_party/game-activity-prep에 설치한다.
 # Android 앱 host가 쓰는 헤더와 arm64-v8a 정적 라이브러리다 (docs/android-design.md).
 # Java 절반(GameActivity 클래스)은 같은 판번의 AAR을 Gradle이 받는다 — 두 절반의

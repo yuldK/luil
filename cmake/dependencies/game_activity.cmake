@@ -53,7 +53,7 @@ function(luil_check_game_activity_pin package_root pin_file version_variable)
             "pinned   : ${pinned_version}, sha256 ${pinned_sha256}\n"
             "Gradle fetches the Java half at the pinned version, so the two halves "
             "would not match at run time.\n"
-            "Fetch it: scripts/fetch_game_activity.ps1\n"
+            "Fetch it: pwsh -File scripts/fetch_game_activity.ps1\n"
             "The script only replaces a folder it installed: delete the folder "
             "first if it has no VERSION.json.")
     endif()
@@ -66,7 +66,7 @@ function(luil_find_game_activity)
         OR NOT EXISTS "${library}")
         message(FATAL_ERROR
             "The GameActivity package was not found: ${LUIL_GAME_ACTIVITY_ROOT}\n"
-            "Fetch it: scripts/fetch_game_activity.ps1\n"
+            "Fetch it: pwsh -File scripts/fetch_game_activity.ps1\n"
             "It downloads the AAR pinned by third_party/game-activity-prep.json and "
             "keeps only the native headers and the arm64-v8a static library.")
     endif()

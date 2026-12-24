@@ -146,7 +146,7 @@ ${json_error}")
                 "The Skia package's NOTICE.md has no section for \"${title}\": "
                 "${notice_markdown}\n"
                 "NOTICE.json names it, so the package is incomplete. Fetch it again:\n"
-                "  scripts/fetch_skia.ps1 -Target ${refetch_target} -Configuration Debug,Release -Force")
+                "  pwsh -Command \"& ./scripts/fetch_skia.ps1 -Target ${refetch_target} -Configuration Debug,Release -Force\"")
         endif()
     endforeach()
     set(${output_variable} "${selected}" PARENT_SCOPE)

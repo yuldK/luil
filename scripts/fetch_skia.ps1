@@ -1,3 +1,4 @@
+#requires -Version 7
 # 배포된 Skia 패키지를 받아 third_party/skia-prep에 설치한다.
 #
 # luil를 빌드하는 데 필요한 Skia는 이것으로 끝난다. Skia 소스도, external

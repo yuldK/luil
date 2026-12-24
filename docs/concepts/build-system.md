@@ -103,8 +103,8 @@ Android에서는 플랫폼을 모르는 층(`luil_core`)과 그 test(`luil_core_
 | Android Studio | SDK와 JDK(JBR)를 준다. SDK Manager에서 platform `android-37`, Build-Tools 37, Command-line Tools, Platform-Tools를 받는다 |
 | NDK | r27d (`27.3.13750724`). SDK 아래 `ndk/27.3.13750724`에 둔다. CMake preset은 `ANDROID_NDK_HOME`의 `build/cmake/android.toolchain.cmake`를 쓰고, Gradle은 `ndkVersion`으로 같은 것을 찾는다 |
 | Ninja | PATH에 없으면 `CMAKE_MAKE_PROGRAM`으로 준다. Visual Studio에 딸린 것을 써도 된다 |
-| Skia | `scripts\fetch_skia.ps1 -Target android-arm64`가 `third_party/skia-prep-android-arm64`에 푼다 |
-| GameActivity | `scripts\fetch_game_activity.ps1`이 AAR의 헤더와 arm64-v8a 정적 라이브러리를 `third_party/game-activity-prep`에 푼다. Java 절반은 Gradle이 같은 판번을 받는다 |
+| Skia | `pwsh -File scripts/fetch_skia.ps1 -Target android-arm64`가 `third_party/skia-prep-android-arm64`에 푼다 |
+| GameActivity | `pwsh -File scripts/fetch_game_activity.ps1`이 AAR의 헤더와 arm64-v8a 정적 라이브러리를 `third_party/game-activity-prep`에 푼다. Java 절반은 Gradle이 같은 판번을 받는다 |
 | 기기 | adb로 연결한다. Android SDK(`ANDROID_HOME`, 없으면 `%LOCALAPPDATA%\Android\Sdk`)의 `platform-tools`를 PATH보다 먼저 찾는다. 여럿이면 `ANDROID_SERIAL`로 정한다 |
 
 `android-arm64-core`와 `android-arm64` 모두 Skia와 GameActivity가 필요하다. 두 preset은 공통 코드와 Android 앱 호스트, 기기 시험을 구성한다. `android-arm64`는 예제와 16KB 페이지 정렬도 켠다. `LUIL_ENABLE_SMB`는 기본 OFF이며 예전 CMake 캐시에 저장된 값이 있으면 그 값을 사용한다.

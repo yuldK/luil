@@ -16,7 +16,7 @@ function(luil_find_webview2)
         OR NOT EXISTS "${LUIL_WEBVIEW2_ROOT}/WebView2.h")
         message(FATAL_ERROR
             "The WebView2 SDK package was not found: ${LUIL_WEBVIEW2_ROOT}\n"
-            "Fetch it: scripts/fetch_webview2.ps1\n"
+            "Fetch it: pwsh -File scripts/fetch_webview2.ps1\n"
             "It downloads the package pinned by third_party/webview2-prep.json - "
             "two headers, one static loader and the licence, nothing else "
             "(13 MB, no NuGet client needed).\n"
@@ -32,7 +32,7 @@ function(luil_find_webview2)
             message(FATAL_ERROR
                 "The WebView2 SDK package is incomplete: "
                 "${LUIL_WEBVIEW2_ROOT}/${component}\n"
-                "Fetch it again: scripts/fetch_webview2.ps1 -Force")
+                "Fetch it again: pwsh -File scripts/fetch_webview2.ps1 -Force")
         endif()
     endforeach()
 

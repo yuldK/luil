@@ -250,7 +250,7 @@ function(luil_check_skia_build flavor build_directory)
     # 이 아래의 검사가 안내하는 명령이다. CMake의 변수는 부르는 함수에도 보인다.
     # 받기 스크립트는 요청하지 않은 구성을 남기므로 걸린 구성만 다시 받게 한다.
     set(luil_skia_refetch
-        "scripts/fetch_skia.ps1 -Target ${LUIL_SKIA_TARGET} -Configuration ${flavor} -Force")
+        "pwsh -File scripts/fetch_skia.ps1 -Target ${LUIL_SKIA_TARGET} -Configuration ${flavor} -Force")
     foreach(component IN LISTS ARGN)
         if(NOT EXISTS "${build_directory}/${component}")
             message(FATAL_ERROR
@@ -258,7 +258,7 @@ function(luil_check_skia_build flavor build_directory)
                 "${build_directory}/${component}\n"
                 "This configure builds a ${flavor}-flavored configuration, "
                 "so that Skia flavour is required.\n"
-                "Fetch it: scripts/fetch_skia.ps1 -Target ${LUIL_SKIA_TARGET} -Configuration ${flavor}\n"
+                "Fetch it: pwsh -File scripts/fetch_skia.ps1 -Target ${LUIL_SKIA_TARGET} -Configuration ${flavor}\n"
                 "or point LUIL_SKIA_BUILD_DEBUG/RELEASE at existing builds.")
         endif()
     endforeach()
@@ -366,7 +366,7 @@ function(luil_find_skia)
         OR NOT EXISTS "${LUIL_SKIA_ROOT}/include/core/SkCanvas.h")
         message(FATAL_ERROR
             "The Skia package was not found: ${LUIL_SKIA_ROOT}\n"
-            "Fetch it: scripts/fetch_skia.ps1 -Target ${LUIL_SKIA_TARGET} -Configuration Debug,Release\n"
+            "Fetch it: pwsh -Command \"& ./scripts/fetch_skia.ps1 -Target ${LUIL_SKIA_TARGET} -Configuration Debug,Release\"\n"
             "It downloads the package pinned by third_party/skia-prep*.json - "
             "headers, static libraries and notices, nothing else.\n"
             "See docs/skia-build.md. To use a Skia tree you built by hand "

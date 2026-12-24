@@ -5,12 +5,13 @@ luil 앱은 상태를 소유하는 logic driver, 입력 정책, 창 delegate로 
 
 ## 의존성 준비
 
-저장소 루트에서 실행한다.
+저장소 루트에서 실행한다. `scripts/`의 스크립트는 PowerShell 7(`pwsh`)이 필요하다. Windows에 기본으로 든 Windows
+PowerShell 5.1에서는 돌지 않는다.
 
 ```powershell
 git submodule update --init third_party/nlohmann_json
-scripts\fetch_skia.ps1 -Configuration Debug,Release
-scripts\fetch_webview2.ps1
+pwsh -Command "& ./scripts/fetch_skia.ps1 -Configuration Debug,Release"
+pwsh -File scripts/fetch_webview2.ps1
 ```
 
 Skia와 WebView2 SDK의 버전·체크섬은 `third_party`의 패키지 설정 파일에

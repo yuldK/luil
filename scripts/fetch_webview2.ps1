@@ -1,3 +1,4 @@
+#requires -Version 7
 # WebView2 SDK를 third_party/webview2-prep에 설치한다.
 # 패키지는 헤더, 정적 로더, 라이선스를 제공한다.
 # third_party/webview2-prep.json의 버전과 SHA-256을 검사한다.

@@ -8,11 +8,12 @@ CMake configure는 준비된 파일을 검사하고 연결한다.
 
 ## 패키지 설치
 
-저장소 루트에서 실행한다.
+저장소 루트에서 실행한다. 스크립트는 PowerShell 7(`pwsh`)이 필요하다. `-Configuration`처럼 값이 여럿인 인자는
+`-File`로 넘기면 글 하나가 되므로 `-Command`로 부른다.
 
 ```powershell
-scripts\fetch_skia.ps1 -Configuration Debug,Release
-scripts\fetch_skia.ps1 -Target android-arm64 -Configuration Debug,Release
+pwsh -Command "& ./scripts/fetch_skia.ps1 -Configuration Debug,Release"
+pwsh -Command "& ./scripts/fetch_skia.ps1 -Target android-arm64 -Configuration Debug,Release"
 pwsh -Command "& ./scripts/fetch_skia.ps1 -Target mac-arm64 -Configuration Debug,Release"
 ```
 
@@ -335,7 +336,7 @@ configure가 멈춘다. `NOTICE.json`이 없는 앞 판번은 전처럼 `NOTICE.
 2. `third_party/skia-prep.json`을 갱신한다. 태그·다운로드 주소·패키지 판번·도구사슬과
    자산마다의 파일 이름·크기·SHA-256이다. Skia commit이 그대로여도 패키지를 다시
    만들었으면 판번이 오른다.
-3. `scripts\fetch_skia.ps1 -Configuration Debug,Release`를 돌린다. 판번이 올랐으므로
+3. `pwsh -Command "& ./scripts/fetch_skia.ps1 -Configuration Debug,Release"`를 돌린다. 판번이 올랐으므로
    재설치가 생략되지 않는다. 생략되었다면 핀이 갱신되지 않은 것이다.
 4. 요구 라이브러리 목록·GN 설정·도구사슬 계약과 공개 헤더가 쓰는 Skia API의
    호환성을 확인한다.
@@ -362,7 +363,7 @@ configure가 멈춘다. `NOTICE.json`이 없는 앞 판번은 전처럼 `NOTICE.
    Direct3D를 포함한 렌더러 스모크, 설치본 소비자 테스트가 관문이다.
 
 ```powershell
-scripts\fetch_skia.ps1 -Configuration Debug,Release
+pwsh -Command "& ./scripts/fetch_skia.ps1 -Configuration Debug,Release"
 cmake --preset vs2026-tests-debug
 cmake --build --preset vs2026-tests-debug
 ctest --preset vs2026-tests-debug
