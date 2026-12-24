@@ -25,6 +25,7 @@
 #include "luil/ui/menu_element.h"
 #include "luil/ui/root_element.h"
 #include "luil/ui/tab_bar_element.h"
+#include "luil/ui/table_element.h"
 #include "luil/ui/teaching_tip_element.h"
 #include "luil/ui/text_area_element.h"
 #include "luil/ui/ui_inspect.h"
@@ -39,6 +40,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -633,6 +635,167 @@ TEST_CASE("A row dropped on another on the lists page takes that row's place, do
     send(page, demo::reorder_intent { u8"항목 1", u8"항목 3" });
     REQUIRE(top_of(2) < top_of(1));
     REQUIRE(top_of(1) < top_of(3));
+}
+
+namespace {
+    [[nodiscard]] const luil::table_config& changes_table(const luil::ui_tree& tree)
+    {
+        const auto* const table { dynamic_cast<const luil::table_element*>(tree.find({ luil::ui_element_kind::table, u8"workbench-changes" })) };
+        REQUIRE(table != nullptr);
+        return table->config();
+    }
+
+    [[nodiscard]] const luil::table_column& changes_column(const luil::table_config& config, const std::u8string_view key)
+    {
+        const auto column { std::ranges::find(config.columns, key, &luil::table_column::key) };
+        REQUIRE(column != config.columns.end());
+        return *column;
+    }
+
+    // 작업대 페이지를 controller에 싣고, 낸 메시지를 페이지에 돌려준 뒤 새 tree를 다시 싣는다.
+    class workbench_driver
+    {
+    public:
+        workbench_driver()
+        {
+            publish();
+        }
+
+        void key(const luil::key_code code, const bool control = false, const bool shift = false, const bool alt = false)
+        {
+            apply(controller_.process(luil::key_pressed_event { code, control, shift, alt, false, {} }));
+        }
+
+        void click(const luil::ui_element_id& id)
+        {
+            const luil::ui_element* const element { tree_->find(id) };
+            REQUIRE(element != nullptr);
+            const luil::rect_f box { element->bounds() };
+            const float x { box.x + box.width / 2.0f };
+            const float y { box.y + box.height / 2.0f };
+            apply(controller_.process(luil::pointer_pressed_event { x, y, luil::pointer_button::left, {} }));
+            apply(controller_.process(luil::pointer_released_event { x, y, luil::pointer_button::left, {} }));
+        }
+
+        template<typename Intent>
+        void post(Intent intent)
+        {
+            send(page, std::move(intent));
+            publish();
+        }
+
+        [[nodiscard]] const luil::table_config& table() const
+        {
+            return changes_table(*tree_);
+        }
+
+        demo::workbench_page page {};
+
+    private:
+        void apply(const std::vector<luil::input_action>& actions)
+        {
+            for (const luil::input_action& action : actions)
+                if (const auto* const message { std::get_if<luil::app_message>(&action) }; message != nullptr)
+                    static_cast<void>(page.handle(*message));
+            publish();
+        }
+
+        void publish()
+        {
+            tree_ = std::make_shared<const luil::ui_tree>(arranged(page.build(1000.0f, 700.0f, 1.0f), 1000.0f, 700.0f));
+            controller_.set_tree(tree_);
+        }
+
+        luil::interaction_controller controller_ {};
+        std::shared_ptr<const luil::ui_tree> tree_ {};
+    };
+}
+
+TEST_CASE("The workbench table header takes the keys for sorting, widths, order and the column menu", "[demo][workbench][table-header-keys]")
+{
+    workbench_driver driver {};
+    // 경로 오름차순의 첫 행이다.
+    driver.click(luil::virtual_list_row_id(u8"workbench-changes", u8"trunk/CMakeLists.txt"));
+    REQUIRE(driver.table().header_column.empty());
+
+    // 첫 행의 ↑가 머리글로 올라가고 ←·→가 열을 옮긴다.
+    driver.key(luil::key_code::arrow_up);
+    REQUIRE(driver.table().header_column == u8"path");
+    driver.key(luil::key_code::arrow_right);
+    REQUIRE(driver.table().header_column == u8"status");
+
+    driver.key(luil::key_code::enter);
+    REQUIRE(changes_column(driver.table(), u8"status").sort == luil::sort_direction::ascending);
+    REQUIRE(driver.table().header_column == u8"status");
+
+    const float width { changes_column(driver.table(), u8"status").width };
+    driver.key(luil::key_code::arrow_right, false, false, true);
+    REQUIRE(changes_column(driver.table(), u8"status").width == width + luil::table_key_resize_step);
+    REQUIRE(driver.page.undo_state().can_undo);
+
+    driver.key(luil::key_code::arrow_right, true, true);
+    REQUIRE(driver.table().columns[2].key == u8"status");
+    REQUIRE(driver.table().header_column == u8"status");
+
+    // Shift+F10은 그 열의 메뉴를 연다. 정렬할 수 있는 열은 항목이 셋이다.
+    driver.key(luil::key_code::f10, false, true);
+    const auto column_menu { driver.page.make_popups(1.0f) };
+    REQUIRE(column_menu.size() == 1u);
+    REQUIRE(column_menu.front().id == u8"workbench-column-menu");
+    REQUIRE(column_menu.front().tree->ids_of_kind(luil::ui_element_kind::menu_item).size() == 3u);
+    driver.post(demo::workbench_menu_select_intent { u8"column-default-width" });
+    REQUIRE(driver.page.make_popups(1.0f).empty());
+    REQUIRE(changes_column(driver.table(), u8"status").width == width);
+    driver.post(demo::workbench_undo_intent {});
+    REQUIRE(changes_column(driver.table(), u8"status").width == width + luil::table_key_resize_step);
+
+    driver.post(demo::workbench_column_menu_intent { u8"size", 10.0f, 10.0f });
+    driver.post(demo::workbench_menu_select_intent { u8"column-descending" });
+    REQUIRE(changes_column(driver.table(), u8"size").sort == luil::sort_direction::descending);
+    // 정렬할 수 없는 열의 메뉴에는 폭 항목만 있다.
+    driver.post(demo::workbench_column_menu_intent { u8"folder", 10.0f, 10.0f });
+    REQUIRE(driver.page.make_popups(1.0f).front().tree->ids_of_kind(luil::ui_element_kind::menu_item).size() == 1u);
+    driver.post(demo::workbench_menu_close_intent {});
+
+    driver.key(luil::key_code::arrow_down);
+    REQUIRE(driver.table().header_column.empty());
+}
+
+TEST_CASE("The workbench clears the header cursor when the app picks or moves rows", "[demo][workbench][table-header-keys]")
+{
+    workbench_driver driver {};
+    const std::u8string row { u8"trunk/CMakeLists.txt" };
+    const auto require_cleared {
+        [&](auto intent) {
+            driver.post(demo::workbench_header_column_intent { u8"size" });
+            REQUIRE(driver.table().header_column == u8"size");
+            driver.post(std::move(intent));
+            REQUIRE(driver.table().header_column.empty());
+        }
+    };
+    require_cleared(demo::workbench_change_pick_intent { row });
+    require_cleared(demo::workbench_change_move_intent { row });
+    require_cleared(demo::workbench_change_toggle_intent { row });
+    require_cleared(demo::workbench_change_selection_intent { row, true });
+    require_cleared(demo::workbench_change_select_all_intent {});
+    require_cleared(demo::workbench_menu_intent { row, 10.0f, 10.0f });
+    // 커서가 선 행이 사라지면 행 커서가 옮겨 간다.
+    driver.post(demo::workbench_change_pick_intent { row });
+    require_cleared(demo::workbench_remove_intent { { row } });
+
+    // 정렬과 열 순서는 행 커서를 옮기지 않으므로 머리글 커서가 남는다.
+    driver.post(demo::workbench_header_column_intent { u8"size" });
+    driver.post(demo::workbench_sort_intent { u8"size" });
+    driver.post(demo::workbench_reorder_column_intent { u8"size", u8"status" });
+    REQUIRE(driver.table().header_column == u8"size");
+
+    // 절대 폭은 한 번이 한 걸음이다. 같은 값이 다시 와도 걸음이 늘지 않는다.
+    const float width { changes_column(driver.table(), u8"path").width };
+    driver.post(demo::workbench_resize_to_intent { u8"path", width + 60.0f });
+    driver.post(demo::workbench_resize_to_intent { u8"path", width + 60.0f });
+    REQUIRE(changes_column(driver.table(), u8"path").width == width + 60.0f);
+    driver.post(demo::workbench_undo_intent {});
+    REQUIRE(changes_column(driver.table(), u8"path").width == width);
 }
 
 TEST_CASE("A page layout names its body after the first heading and leaves it nameless without one", "[demo][scroll]")

@@ -278,6 +278,7 @@ namespace demo {
             { .key = u8"size", .header = u8"크기", .width = 100.0f, .align = luil::column_align::end },
             { .key = u8"folder", .header = u8"폴더", .width = 300.0f, .min_width = 80.0f, .elide = luil::text_elide::middle, .sortable = false },
         };
+        default_columns_ = columns_;
         const std::vector<luil::virtual_list_item> items { change_items() };
         selection_ = luil::selection_reconcile(selection_, {}, items);
         set_author(std::u8string { author_catalog.front() });
@@ -492,7 +493,35 @@ namespace demo {
 
     void workbench_page::reconcile(const std::vector<luil::virtual_list_item>& previous)
     {
+        const std::u8string cursor { selection_.cursor };
         selection_ = luil::selection_reconcile(selection_, previous, change_items());
+        // 앱의 명령이 행 커서를 옮겼으면 머리글 커서도 거둔다 (`table_config::move_header_column`의 계약).
+        if (selection_.cursor != cursor)
+            header_column_.clear();
+    }
+
+    std::vector<luil::table_column>::const_iterator workbench_page::find_column(const std::u8string& key) const
+    {
+        return std::find_if(columns_.begin(), columns_.end(), [&key](const luil::table_column& column) { return column.key == key; });
+    }
+
+    void workbench_page::resize_column(const std::u8string& key, const float delta, const bool merge)
+    {
+        const auto column { find_column(key) };
+        if (column == columns_.end())
+            return;
+        const float width { column->width };
+        const float next { width + luil::table_resize_delta(*column, delta) };
+        if (next == width)
+            return;
+        luil::undo_step step {
+            .label = u8"열 폭 조절",
+            .undo = luil::app_message { workbench_set_width_intent { key, width } },
+            .redo = luil::app_message { workbench_set_width_intent { key, next } },
+            .merge_key = merge ? u8"resize:" + key : std::u8string {},
+            .weight = 2u * (sizeof(workbench_set_width_intent) + key.size()),
+        };
+        commit_step(std::move(step));
     }
 
     void workbench_page::stage_selection(const bool staged)
@@ -583,6 +612,7 @@ namespace demo {
     {
         menu_open_ = false;
         submenu_.clear();
+        menu_column_.clear();
         author_open_ = false;
         author_combo_ = nullptr;
     }
@@ -635,29 +665,36 @@ namespace demo {
             return true;
         }
 
+        // 아래의 행 메시지들은 행 커서를 옮기거나 행을 고른다. 표는 본문을 누를 때 머리글 커서를 스스로 거두지만 보조
+        // 기술이 화면 밖 행을 고르는 길에는 누름이 없어, 앱이 함께 비운다.
         if (const auto* const pick { message.get<workbench_change_pick_intent>() }; pick != nullptr)
         {
+            header_column_.clear();
             selection_ = luil::selection_pick(selection_, change_items(), pick->key, pick->context);
             return true;
         }
         if (const auto* const move { message.get<workbench_change_move_intent>() }; move != nullptr)
         {
+            header_column_.clear();
             selection_ = luil::selection_move(selection_, change_items(), move->key, move->context);
             return true;
         }
         if (const auto* const toggle { message.get<workbench_change_toggle_intent>() }; toggle != nullptr)
         {
+            header_column_.clear();
             selection_ = luil::selection_toggle(selection_, change_items(), toggle->key);
             return true;
         }
         if (const auto* const set { message.get<workbench_change_selection_intent>() }; set != nullptr)
         {
+            header_column_.clear();
             if (luil::selection_contains(selection_, set->key) != set->selected)
                 selection_ = luil::selection_toggle(selection_, change_items(), set->key);
             return true;
         }
         if (message.get<workbench_change_select_all_intent>() != nullptr)
         {
+            header_column_.clear();
             selection_ = luil::selection_select_all(selection_, change_items());
             return true;
         }
@@ -682,26 +719,20 @@ namespace demo {
         }
         if (const auto* const resize { message.get<workbench_resize_intent>() }; resize != nullptr)
         {
-            for (luil::table_column& column : columns_)
-            {
-                if (column.key != resize->column)
-                    continue;
-                const float width { column.width };
-                const float next { width + luil::table_resize_delta(column, resize->delta) };
-                // 같은 열을 이어서 조절하면 한 걸음이다. 한 번의 끌기가 끝나면 `workbench_resize_end_intent`가 끊는다.
-                if (next != width)
-                {
-                    luil::undo_step step {
-                        .label = u8"열 폭 조절",
-                        .undo = luil::app_message { workbench_set_width_intent { column.key, width } },
-                        .redo = luil::app_message { workbench_set_width_intent { column.key, next } },
-                        .merge_key = u8"resize:" + column.key,
-                        .weight = 2u * (sizeof(workbench_set_width_intent) + column.key.size()),
-                    };
-                    commit_step(std::move(step));
-                }
-                break;
-            }
+            // 같은 열을 이어서 조절하면 한 걸음이다. 한 번의 끌기가 끝나면 `workbench_resize_end_intent`가 끊는다.
+            resize_column(resize->column, resize->delta, true);
+            return true;
+        }
+        if (const auto* const resize { message.get<workbench_resize_to_intent>() }; resize != nullptr)
+        {
+            // 절대 값은 한 번이 한 걸음이다. 다음 frame 전에 같은 값이 다시 와도 바뀌는 것이 없어 걸음이 늘지 않는다.
+            if (const auto column { find_column(resize->column) }; column != columns_.end())
+                resize_column(resize->column, resize->width - column->width, false);
+            return true;
+        }
+        if (const auto* const header { message.get<workbench_header_column_intent>() }; header != nullptr)
+        {
+            header_column_ = header->column;
             return true;
         }
         if (message.get<workbench_resize_end_intent>() != nullptr)
@@ -729,8 +760,19 @@ namespace demo {
             // 고르지 않은 행을 우클릭하면 그 행 하나를 고르고 연다 (탐색기의 규칙).
             if (luil::selection_contains(selection_, menu->key) == false)
                 selection_ = luil::selection_pick(selection_, change_items(), menu->key, {});
+            header_column_.clear();
             menu_open_ = true;
             submenu_.clear();
+            menu_column_.clear();
+            menu_x_ = menu->x;
+            menu_y_ = menu->y;
+            return true;
+        }
+        if (const auto* const menu { message.get<workbench_column_menu_intent>() }; menu != nullptr)
+        {
+            menu_open_ = true;
+            submenu_.clear();
+            menu_column_ = menu->column;
             menu_x_ = menu->x;
             menu_y_ = menu->y;
             return true;
@@ -739,6 +781,7 @@ namespace demo {
         {
             menu_open_ = false;
             submenu_.clear();
+            menu_column_.clear();
             return true;
         }
         if (const auto* const submenu { message.get<workbench_submenu_intent>() }; submenu != nullptr)
@@ -750,6 +793,7 @@ namespace demo {
         {
             menu_open_ = false;
             submenu_.clear();
+            const std::u8string column { std::exchange(menu_column_, {}) };
             if (select->command.starts_with(u8"sort:"))
             {
                 const std::vector<luil::virtual_list_item> previous { change_items() };
@@ -766,6 +810,20 @@ namespace demo {
                 stage_selection(select->command == u8"stage");
             else if (select->command == u8"discard")
                 discard_selection();
+            else if ((select->command == u8"column-ascending" || select->command == u8"column-descending") && column.empty() == false)
+            {
+                const std::vector<luil::virtual_list_item> previous { change_items() };
+                sort_column_ = column;
+                sort_direction_ = select->command == u8"column-descending" ? luil::sort_direction::descending : luil::sort_direction::ascending;
+                reconcile(previous);
+            }
+            else if (select->command == u8"column-default-width")
+            {
+                const auto current { find_column(column) };
+                const auto original { std::find_if(default_columns_.begin(), default_columns_.end(), [&column](const luil::table_column& item) { return item.key == column; }) };
+                if (current != columns_.end() && original != default_columns_.end())
+                    resize_column(column, original->width - current->width, false);
+            }
             return true;
         }
         if (message.get<workbench_stage_all_intent>() != nullptr)
@@ -1268,6 +1326,11 @@ namespace demo {
         table.sort_request = [](const std::u8string& column) { return luil::make_app_action(workbench_sort_intent { column }); };
         table.resize_column = [](const std::u8string& column, const float delta) { return luil::make_app_action(workbench_resize_intent { column, delta }); };
         table.resize_column_end = [](const std::u8string& column) { return luil::make_app_action(workbench_resize_end_intent { column }); };
+        table.resize_column_to = [](const std::u8string& column, const float width) { return luil::make_app_action(workbench_resize_to_intent { column, width }); };
+        // 첫 행에서 ↑로 머리글에 올라 정렬(Enter)·폭(Alt+←·→)·순서(Ctrl+Shift+←·→)·열 메뉴(Shift+F10)를 키로 쓴다.
+        table.header_column = header_column_;
+        table.move_header_column = [](const std::u8string& column) { return luil::make_app_action(workbench_header_column_intent { column }); };
+        table.column_menu = [](const std::u8string& column, const luil::ui_action_context& context) { return luil::make_app_action(workbench_column_menu_intent { column, context.x, context.y }); };
 
         luil::panel_config panel {};
         panel.corner_radius = 6.0f;
@@ -1426,6 +1489,26 @@ namespace demo {
         if (menu_open_ == false)
             return popups;
 
+        const auto dismiss = [](luil::popup_dismiss_reason) { return luil::make_app_action(workbench_menu_close_intent {}); };
+        if (menu_column_.empty() == false)
+        {
+            luil::menu_config column_menu {};
+            column_menu.owner = u8"workbench-column-menu";
+            if (const auto column { find_column(menu_column_) }; column != columns_.end() && column->sortable)
+            {
+                const bool sorted { sort_column_ == menu_column_ };
+                const bool descending_now { sort_direction_ == luil::sort_direction::descending };
+                column_menu.items.push_back({ .key = u8"column-ascending", .label = u8"오름차순 정렬", .kind = luil::menu_item_kind::radio, .checked = sorted && descending_now == false });
+                column_menu.items.push_back({ .key = u8"column-descending", .label = u8"내림차순 정렬", .kind = luil::menu_item_kind::radio, .checked = sorted && descending_now });
+            }
+            const bool separated { column_menu.items.empty() == false };
+            column_menu.items.push_back({ .key = u8"column-default-width", .label = u8"기본 폭", .separator_above = separated });
+            column_menu.select = [](const std::u8string& command) { return luil::make_app_action(workbench_menu_select_intent { command }); };
+            popups.push_back(luil::make_menu_popup(std::move(column_menu),
+                { .id = u8"workbench-column-menu", .x = menu_x_ / scale, .y = menu_y_ / scale, .width = workbench_menu_width, .scale = scale, .dismiss = dismiss, .style = style }));
+            return popups;
+        }
+
         // 정렬 하위 메뉴다. 라디오 항목이 지금 정렬 열을, 체크 항목이 방향을 보인다.
         std::vector<luil::menu_item_config> sort_items {
             { .key = u8"sort:path", .label = u8"경로", .kind = luil::menu_item_kind::radio, .checked = sort_column_ == u8"path" },
@@ -1458,7 +1541,6 @@ namespace demo {
             submenu_y += luil::menu_row_height(metrics_of(style));
         }
 
-        const auto dismiss = [](luil::popup_dismiss_reason) { return luil::make_app_action(workbench_menu_close_intent {}); };
         // 하위 메뉴의 Esc는 그 한 단계만 닫는다. host는 Esc를 맨 위 자식 popup의 닫힘으로 먼저 보내므로, 여기서 전체 닫기를
         // 내면 메뉴가 통째로 닫힌다. 그 밖의 계기(밖 누름·창 이동)는 메뉴 전체를 닫는다.
         const auto child_dismiss = [](const luil::popup_dismiss_reason reason) {
