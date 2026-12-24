@@ -115,6 +115,23 @@ namespace luil::win32 {
         //
         // 문서 하나만 산다.
         //  - 초점이 옮겨 가면 session이 내용을 갈아 끼우고 sink에 알린다.
+        // `answer`가 `sent`에서 `typed`의 글자만 빠진 글인가다. 앱의 필터가 글자 경로의 글자를 버린 답이다.
+        [[nodiscard]] bool drops_only_typed(const std::u8string_view sent, const std::u8string_view answer, const std::u32string_view typed) noexcept
+        {
+            std::size_t kept { 0 };
+            for (std::size_t at { 0 }; at < sent.size();)
+            {
+                const text::utf8_decoded current { text::utf8_decode(sent, at) };
+                const std::u8string_view bytes { sent.substr(at, current.length) };
+                if (answer.substr(kept).starts_with(bytes))
+                    kept += bytes.size();
+                else if (typed.find(current.codepoint) == std::u32string_view::npos)
+                    return false;
+                at += bytes.size();
+            }
+            return kept == answer.size();
+        }
+
         class text_store final
             : public ITextStoreACP2
             , public ITfContextOwnerCompositionSink
@@ -179,6 +196,14 @@ namespace luil::win32 {
                 return base_ != nullptr && committed.text == *base_;
             }
 
+            // 앱의 글이 그림자의 바탕에서 글자 경로로 먼저 넣은 글자만 빠진 것인가다.
+            //  - 앱의 필터가 그 글자를 버렸다. 조합 중에는 그림자에서 걷어 낼 수 없으므로 조합을 그대로 잇는다. 확정하면 그 글자가
+            //    든 바탕으로 편집을 보내고, 초안이 같은 필터로 바탕을 다듬어 견준다 (`apply_text_edit`).
+            [[nodiscard]] bool stands_on_dropped(const shadow_document& committed) const noexcept
+            {
+                return base_ != nullptr && typed_.empty() == false && drops_only_typed(*base_, committed.text, typed_);
+            }
+
             // 보낸 편집과 글자를 앱이 아직 처리하지 않았는가다. 그동안의 `committed`는 앞선 입력까지만 실린 옛 글이다.
             //  - 앱이 한도보다 오래 멈춰도 마지막으로 본 글과 번호 그대로면 앱이 바꾼 것이 아니다. 한도에서 놓으면 이어 친
             //    음절이 옛 글 위에 서서 모두 거절되므로, 앱이 답하거나 다른 글을 실을 때까지 기다린다.
@@ -186,6 +211,9 @@ namespace luil::win32 {
             {
                 if (committed.applied_sequence != 0)
                     acknowledges_ = true;
+                // 먼저 넣은 글자까지 앱의 글이 되었다. 그 뒤에 글자가 빠지면 앱이 바꾼 것이다.
+                if (stands_on(committed))
+                    typed_.clear();
                 // 번호 있는 편집까지 답한 글이다. 돌아온 글이 이것이면 뒤의 글자는 아직이다.
                 std::shared_ptr<const std::u8string> answered_text { seen_text_ };
                 if (pending_.empty() == false && committed.applied_sequence != seen_sequence_)
@@ -269,6 +297,8 @@ namespace luil::win32 {
                     text::text_edit_insert(draft, text::text_edit_encode_utf8(character));
                 if (draft.text == document_.text)
                     return;
+                if (character >= U' ' && character != 0x7Fu && typed_.find(character) == std::u32string::npos)
+                    typed_.push_back(character);
 
                 const auto now { std::chrono::steady_clock::now() };
                 if (pending_.empty())
@@ -313,6 +343,7 @@ namespace luil::win32 {
                 document_ = std::move(document);
                 base_ = std::make_shared<const std::u8string>(document_.text);
                 pending_.clear();
+                typed_.clear();
                 seen_sequence_ = document_.applied_sequence;
                 // 새 문서가 앞 문서의 게시 대기를 대신한다. 남기면 다음 lock이 이 칸에 replace_all을 보낸다.
                 dirty_ = false;
@@ -960,6 +991,8 @@ namespace luil::win32 {
             std::shared_ptr<const std::u8string> base_ {};
             // 앱의 처리를 기다리는 입력들이다. 보낸 차례로 든다.
             std::vector<pending_input> pending_ {};
+            // 글자 경로로 먼저 넣었고 앱의 글에 든 것을 아직 보지 못한 글자의 종류다.
+            std::u32string typed_ {};
             std::chrono::steady_clock::time_point pending_deadline_ {};
             // 앱이 마지막 편집에 답하는 데 걸린 시간이다.
             std::chrono::steady_clock::duration answer_time_ { tsf_input_session::acknowledge_wait };
@@ -1100,7 +1133,7 @@ namespace luil::win32 {
                 return;
             if (store_->composing())
             {
-                if (store_->stands_on(committed))
+                if (store_->stands_on(committed) || store_->stands_on_dropped(committed))
                     return;
                 // 앱의 글이 이긴다. 조합 글을 확정하면 앱이 바꾼 글을 덮으므로 버린다.
                 //  - 조합을 끝낸 **뒤에** 글을 바꾼다. 조합 도중 글이 밑에서 바뀌면 TIP이 혼란에 빠진다.

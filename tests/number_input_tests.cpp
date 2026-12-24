@@ -508,6 +508,47 @@ TEST_CASE("A filter that rewrites whole pieces refilters the piece an unanswered
     REQUIRE(state.caret == 3u);
 }
 
+TEST_CASE("A replacement stands on text whose typed character the filter dropped", "[number][input][ime]")
+{
+    // 입력기는 먹지 않은 글자를 앱의 답보다 먼저 자기 글에 넣는다. 그 글자는 `insert`로 앱에 가고 필터가 버린다.
+    const luil::text_insert_filter filter { luil::number_input_filter({ .minimum = 0.0, .maximum = 3600.0 }) };
+    luil::text::text_edit_state state {};
+    const auto type = [&](const std::u8string_view text) { luil::apply_text_edit(state, { .text = std::u8string { text } }, filter); };
+    const auto send = [&](const std::u8string_view base, const std::u8string_view text) {
+        luil::text_edit_request edit { .command = luil::text::text_edit_command::replace_all, .offset = text.size(), .text = std::u8string { text } };
+        edit.base = std::make_shared<const std::u8string>(base);
+        luil::apply_text_edit(state, edit, filter);
+    };
+    type(u8"1");
+    type(u8".");
+    REQUIRE(state.text == u8"1");
+
+    SECTION("The next text lands without the dropped character")
+    {
+        send(u8"1.", u8"1.5");
+        CHECK(state.text == u8"15");
+        CHECK(state.caret == 2u);
+        send(u8"1.5", u8"1.56");
+        CHECK(state.text == u8"156");
+    }
+
+    SECTION("Text the app changed is still kept")
+    {
+        luil::text::text_edit_set_text(state, u8"7", true);
+        send(u8"1.", u8"1.5");
+        CHECK(state.text == u8"7");
+        luil::text::text_edit_set_text(state, {}, true);
+        send(u8"1.", u8"1.5");
+        CHECK(state.text.empty());
+        luil::text::text_edit_set_text(state, u8"12", true);
+        send(u8"1", u8"15");
+        CHECK(state.text == u8"12");
+        // 바탕에만 있는 글자를 필터가 버리지 않으면 앱이 지운 것이다.
+        send(u8"123", u8"1234");
+        CHECK(state.text == u8"12");
+    }
+}
+
 TEST_CASE("Full replacements map both UTF-8 selection ends through a selection filter", "[number][input]")
 {
     luil::text::text_edit_state state {};

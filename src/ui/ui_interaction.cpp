@@ -1298,18 +1298,38 @@ namespace luil {
     }
 
     namespace {
+        // 바탕이 초안을 새 구간만 다듬는 필터로 거르기 전의 글이면 그 두 글과 거른 자리다. 아니면 비어 있다.
+        //  - 필터가 이 초안을 내며 글을 다듬은 적이 있어야 한다. 그러지 않으면 바탕에만 있는 글은 앱이 지운 것이다.
+        //  - 전체 교체를 다듬었으면 그때 적어 둔 것이 답이다.
+        //  - 글자를 넣는 편집(`insert`)은 입력기의 글을 모른다. 입력기는 먹지 않은 글자(조합을 끝낸 빈칸)를 앱의 답보다 먼저 자기
+        //    글에 넣으므로, 두 글이 갈리는 구간을 필터에 걸어 초안의 것과 같으면 그 글자를 버린 것으로 본다.
+        [[nodiscard]] std::shared_ptr<const text::text_edit_filtered_replacement> filtered_from(const text::text_edit_state& state, const std::u8string& base, const text_selection_filter& filter)
+        {
+            const auto& last { state.filtered_replacement };
+            if (last == nullptr || last->draft != state.text)
+                return nullptr;
+            if (last->sent == base)
+                return last;
+            const text::text_change change { text::text_change_between(state.text, base) };
+            const std::u8string_view piece { std::u8string_view { base }.substr(change.offset, change.inserted) };
+            const std::u8string_view kept { std::u8string_view { state.text }.substr(change.offset, change.removed) };
+            if (piece.empty() || filter(piece) != kept)
+                return nullptr;
+            return std::make_shared<const text::text_edit_filtered_replacement>(text::text_edit_filtered_replacement { base, state.text, { { change.offset, change.inserted, change.removed } } });
+        }
+
         // 전체 교체가 바탕으로 삼은 글이 아직 초안의 글인가다.
         //  - 앞 편집을 필터가 다듬었으면 초안은 다듬은 글이고, 답을 받기 전의 IME는 다듬기 전의 글을 바탕으로 안다.
         //  - 글 전체를 다듬는 필터는 바탕도 같은 필터로 다듬어 견준다.
-        //  - 새 구간만 다듬는 필터는 바탕 전체에 걸면 다른 답을 낸다. 다듬은 때 적어 둔 두 글로 견준다.
-        [[nodiscard]] bool stands_on_base(const text::text_edit_state& state, const text_edit_request& request, const text_insert_filter& filter)
+        //  - 새 구간만 다듬는 필터는 바탕 전체에 걸면 다른 답을 낸다. 갈리는 구간으로 견주고, 찾은 두 글을 초안에 적어 둔다.
+        [[nodiscard]] bool stands_on_base(text::text_edit_state& state, const text_edit_request& request, const text_insert_filter& filter)
         {
             if (request.command != text::text_edit_command::replace_all || request.base == nullptr || state.text == *request.base)
                 return true;
             if (const auto* const mapping { filter.target<text_selection_filter>() }; mapping != nullptr && mapping->inserted_only)
             {
-                const auto& last { state.filtered_replacement };
-                return last != nullptr && last->draft == state.text && last->sent == *request.base;
+                state.filtered_replacement = filtered_from(state, *request.base, *mapping);
+                return state.filtered_replacement != nullptr;
             }
             return filter != nullptr && state.text == filter(*request.base);
         }
@@ -1327,6 +1347,18 @@ namespace luil {
                 kept += piece.kept;
             }
             return offset - sent + kept;
+        }
+
+        // 새 구간만 다듬는 필터로 글 조각을 넣는다. 필터가 다듬은 초안이라는 것을 남겨 뒤이은 전체 교체가 읽게 한다.
+        //  - 받은 글을 모르므로 초안을 그대로 적는다. 바탕은 `filtered_from`이 견준다.
+        void insert_filtering(text::text_edit_state& state, const std::u8string& text, const text_selection_filter& filter)
+        {
+            const auto last { std::exchange(state.filtered_replacement, nullptr) };
+            const bool trimmed { last != nullptr && last->draft == state.text };
+            const std::u8string kept { filter(text) };
+            text::text_edit_insert(state, kept);
+            if (trimmed || kept != text)
+                state.filtered_replacement = std::make_shared<const text::text_edit_filtered_replacement>(text::text_edit_filtered_replacement { state.text, state.text, {} });
         }
 
         // 전체 교체에서 바탕에 없던 구간만 거른다. 이미 담긴 글(붙여 넣은 채로 둔 글)은 다시 거르지 않는다.
@@ -1417,7 +1449,10 @@ namespace luil {
         switch (request.command)
         {
         case text::text_edit_command::insert:
-            text::text_edit_insert(state, filtered(request.text));
+            if (const auto* const mapping { filter.target<text_selection_filter>() }; mapping != nullptr && mapping->transform != nullptr && mapping->inserted_only)
+                insert_filtering(state, request.text, *mapping);
+            else
+                text::text_edit_insert(state, filtered(request.text));
             return;
         case text::text_edit_command::backspace:
             text::text_edit_backspace(state);
