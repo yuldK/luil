@@ -96,11 +96,12 @@ namespace demo {
         bool handle(const luil::app_message& message);
         [[nodiscard]] std::unique_ptr<luil::ui_element> build(float width, float height, float scale);
 
-        // 넘침 메뉴가 열려 있으면 탭 막대 오른쪽 아래에 popup을 단다.
-        // 같은 frame에서 build가 만든 element의 자리(bounds)를 쓰므로 build 뒤에 불러야 한다.
         // 셸이 고른 앱 스타일이다. 이 페이지의 막대·분리된 창·메뉴가 그 색과 치수를 쓰고, 여기서 고른 막대 모양만 얹는다.
+        // 그 frame의 막대가 이 값으로 배치되도록 build 전에 부른다.
         // 비었으면 내장 스타일이다. 같은 포인터를 다시 주면 아무것도 바꾸지 않는다.
         void set_app_style(const std::shared_ptr<const luil::ui_style>& style);
+        // 넘침 메뉴가 열려 있으면 탭 막대 오른쪽 아래에 popup을 단다.
+        // 같은 frame에서 build가 만든 element의 자리(bounds)를 쓰므로 build 뒤에 불러야 한다.
         [[nodiscard]] std::vector<luil::ui_popup> make_popups(float scale) const;
         [[nodiscard]] std::vector<luil::ui_window> make_windows() const;
         [[nodiscard]] static std::vector<luil::input_action> route_key(const luil::ui_tree* tree, const luil::key_pressed_event& event);
