@@ -478,6 +478,7 @@ luil_add_source_filter(luil_core_files "app"
     "${public_headers}/app/docked_surface.h"
     "${public_headers}/app/device_request.h"
     "${public_headers}/app/background_work.h"
+    "${public_headers}/app/ui_frame.h"
     "${public_headers}/app/frame_render.h"
     host/fail_fast.h
     host/renderer_policy.cpp

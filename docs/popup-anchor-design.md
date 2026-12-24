@@ -2,7 +2,7 @@
 
 `ui_popup::anchor`는 popup의 위치, 소유 관계, DPI, 활성 수명을 결정하는 앵커 표면 id다. 빈 문자열은 주 창이고 `ui_window::id` 또는 같은 frame의 다른 `ui_popup::id`를 가리킨다.
 
-공개 형식은 [ui_popup.h](../include/luil/app/ui_popup.h)의 `ui_popup`, [ui_window.h](../include/luil/app/ui_window.h)의 `ui_window`, [app_host.h](../include/luil/app/app_host.h)의 `ui_frame`에 있다.
+공개 형식은 [ui_popup.h](../include/luil/app/ui_popup.h)의 `ui_popup`, [ui_window.h](../include/luil/app/ui_window.h)의 `ui_window`, [ui_frame.h](../include/luil/app/ui_frame.h)의 `ui_frame`에 있다.
 
 ## Popup 선언
 
