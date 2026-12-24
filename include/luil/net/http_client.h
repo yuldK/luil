@@ -54,8 +54,10 @@ namespace luil::net {
         std::size_t max_in_flight { 32 };
 
         // UTF-8이 아닌 charset을 옮기는 갈고리다.
-        // 비어 있으면 `codepage_text_transcoder()`를 쓴다 — Windows에서는 앱이 아무것도
-        // 하지 않아도 euc-kr이 읽힌다. Android의 기본값은 utf-16만 옮긴다. macOS는 CoreFoundation의 표로 옮긴다.
+        // 비어 있으면 `codepage_text_transcoder()`를 쓴다 — 앱이 아무것도 하지 않아도 euc-kr이
+        // 읽힌다. Android와 macOS·iOS는 utf-16을 손으로 옮기고, 나머지를 Android는 플랫폼의
+        // CharsetDecoder로, macOS·iOS는 CoreFoundation의 표로 옮긴다. 깨진 바이트는 대체 문자로 바꾸고
+        // `parse_error`에 남긴다. 글을 만들지 못하는 경우는 `codepage_text_transcoder`가 적는다 (http_body.h).
         http_text_transcoder transcode {};
 
         // `stop()`이 남은 손잡이가 닫히기를 기다릴 상한이다.
