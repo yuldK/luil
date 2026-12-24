@@ -5,6 +5,7 @@
 #include "luil/theme/ui_theme.h"
 #include "luil/ui/dialog_elements.h"
 #include "luil/ui/draw_primitives.h"
+#include "luil/ui/font_scale.h"
 #include "luil/ui/stack_element.h"
 
 #include "include/core/SkCanvas.h"
@@ -253,6 +254,27 @@ namespace demo {
     const luil::ui_metrics& metrics_of(const std::shared_ptr<const luil::ui_style>& style) noexcept
     {
         return style != nullptr ? style->metrics : luil::default_ui_style().metrics;
+    }
+
+    float button_row_height(const luil::ui_metrics& metrics) noexcept
+    {
+        return luil::scaled_control_height(metrics.controls.control_height);
+    }
+
+    float check_line_height(const luil::ui_metrics& metrics) noexcept
+    {
+        return luil::scaled_control_height(metrics.controls.row_height);
+    }
+
+    float choice_row_height(const luil::ui_metrics& metrics) noexcept
+    {
+        return luil::scaled_control_height(metrics.controls.choice_height);
+    }
+
+    float control_slot(const luil::ui_metrics& metrics, const float base) noexcept
+    {
+        const float control { button_row_height(metrics) };
+        return control > luil::text_button_height ? std::max(base, control) : base;
     }
 
     float search_menu_height(const luil::menu_config& menu, const luil::ui_metrics& metrics) noexcept

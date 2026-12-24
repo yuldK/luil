@@ -29,6 +29,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace demo {
@@ -360,6 +361,39 @@ namespace demo {
 
     // 셸이 고른 스타일의 치수다. 비었으면 내장 스타일의 것이다. 높이를 배치 전에 세는 곳이 배치와 같은 값을 읽는다.
     [[nodiscard]] const luil::ui_metrics& metrics_of(const std::shared_ptr<const luil::ui_style>& style) noexcept;
+
+    // --- 고른 스타일에 맞춘 줄 높이 ---
+    // 페이지는 줄의 높이를 담을 때 정한다. 상수로 두면 컨트롤이 큰 스타일(comfort, touch)과 큰 시스템 글자에서 컨트롤이
+    // 스타일의 크기로 서지 못하므로 아래 함수로 센다. 값은 논리 픽셀이다.
+
+    // 글자 단추·드롭다운·분리 단추의 줄이다.
+    [[nodiscard]] float button_row_height(const luil::ui_metrics& metrics) noexcept;
+    // 체크·라디오·스위치의 줄이다.
+    [[nodiscard]] float check_line_height(const luil::ui_metrics& metrics) noexcept;
+    // 토글 꼴 선택 묶음의 줄이다.
+    [[nodiscard]] float choice_row_height(const luil::ui_metrics& metrics) noexcept;
+    // 여백을 두거나 낮게 잡은 줄(`base`)이다. 컨트롤이 기본 크기보다 크면 컨트롤이 들어가게 키우고, 아니면 `base` 그대로다.
+    [[nodiscard]] float control_slot(const luil::ui_metrics& metrics, float base) noexcept;
+
+    // 줄 높이를 고른 스타일에서 세는 페이지의 바탕이다. 셸은 짓기 전에 `set_app_style`로 스타일을 넘긴다.
+    // 넘기지 않으면 내장 스타일이다.
+    class styled_page
+    {
+    public:
+        void set_app_style(std::shared_ptr<const luil::ui_style> style) noexcept
+        {
+            app_style_ = std::move(style);
+        }
+
+    protected:
+        [[nodiscard]] const luil::ui_metrics& app_metrics() const noexcept
+        {
+            return metrics_of(app_style_);
+        }
+
+    private:
+        std::shared_ptr<const luil::ui_style> app_style_ {};
+    };
 
     // 이 설정으로 popup이 차지할 높이다 (논리 픽셀). `metrics`는 popup을 배치할 스타일의 치수다.
     [[nodiscard]] float search_menu_height(const luil::menu_config& menu, const luil::ui_metrics& metrics) noexcept;

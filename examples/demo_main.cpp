@@ -97,6 +97,7 @@
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
+#include <initializer_list>
 #include <memory>
 #include <optional>
 #include <span>
@@ -1253,6 +1254,9 @@ namespace demo {
                 tabs_.set_app_style(theme_.style());
                 inspector_.set_style(theme_.style());
                 gallery_.set_app_style(theme_.style());
+                // 줄 높이를 스타일에서 세는 페이지들이다.
+                for (styled_page* const page : std::initializer_list<styled_page*> { &basics_, &files_, &groups_, &images_, &ink_, &lists_, &network_, &popups_, &rich_text_, &toasts_, &webview_, &windows_, &workbench_, &zoom_ })
+                    page->set_app_style(theme_.style());
                 if (page_ == page_overview)
                     return gallery_.build_overview(width);
                 if (page_ == page_controls)

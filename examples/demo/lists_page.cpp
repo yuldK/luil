@@ -455,7 +455,9 @@ namespace demo {
         // 목록이 받는 높이는 아래 줄과 그 사이 간격을 뺀 나머지다.
         // 다듬기의 기준이 실제 창 높이여야 하므로 여기서 미리 뺀다 — `add_flexible`이
         // 나눠 줄 값을 눈대중으로 적으면 앱과 목록이 다른 창을 재게 된다.
-        const float list_height { viewport_height - log_footer_height - log_footer_gap };
+        // 아래 줄에는 링크 단추가 선다.
+        const float footer_height { control_slot(app_metrics(), log_footer_height) };
+        const float list_height { viewport_height - footer_height - log_footer_gap };
         // 격자는 칸이 모두 한 줄 높이라 줄 수로 잰다 (`virtual_list_config::columns`).
         const std::size_t grid_rows { (log_items_->size() + log_grid_columns - 1) / log_grid_columns };
         const float content_height { log_grid_ ? static_cast<float>(grid_rows) * log_tile_height : luil::virtual_list_content_height(*log_items_, log_row_height) };
@@ -509,7 +511,7 @@ namespace demo {
         toggle->set_cursor(luil::ui_cursor::hand);
         toggle->set_action(luil::ui_trigger::left_click, luil::make_message_action(log_grid_intent { log_grid_ == false }));
         footer_row->add_fit(std::move(toggle));
-        column->add(std::move(footer_row), log_footer_height);
+        column->add(std::move(footer_row), footer_height);
 
         luil::panel_config surface_panel {};
         surface_panel.background = [](const luil::ui_color_palette& palette) { return palette.surface_background; };

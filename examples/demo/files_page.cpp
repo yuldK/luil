@@ -21,12 +21,17 @@ namespace demo {
         constexpr float archive_width { 180.0f };
         constexpr float status_height { 18.0f };
         constexpr float button_height { 28.0f };
-        // 목록 위아래의 고정 칸이다 (안내·상태 셋·버튼 줄과 그 사이 간격, 바깥 여백, 감시 구역의 상태 둘과 버튼 줄).
-        constexpr float watch_height { 8.0f + 2.0f * status_height + 8.0f + button_height };
-        constexpr float dialog_height { 8.0f + status_height + button_height };
-        constexpr float fixed_height { page_padding.top + page_padding.bottom + page_header_height + 3.0f * status_height + 8.0f + 8.0f + button_height + watch_height + dialog_height };
         constexpr std::u8string_view watch_file { u8"a.txt" };
         constexpr std::u8string_view renamed_file { u8"b.txt" };
+
+        // 목록 위아래의 고정 칸이다 (안내·상태 셋·버튼 줄과 그 사이 간격, 바깥 여백, 감시 구역의 상태 둘과 버튼 줄).
+        // 버튼 줄의 높이는 스타일을 따른다.
+        [[nodiscard]] constexpr float fixed_height(const float buttons) noexcept
+        {
+            const float watch_height { 8.0f + 2.0f * status_height + 8.0f + buttons };
+            const float dialog_height { 8.0f + status_height + buttons };
+            return page_padding.top + page_padding.bottom + page_header_height + 3.0f * status_height + 8.0f + 8.0f + buttons + watch_height + dialog_height;
+        }
 
         [[nodiscard]] std::u8string kind_name(const luil::file_change_kind kind)
         {
@@ -458,7 +463,8 @@ namespace demo {
     {
         static_cast<void>(width);
         scale_ = scale > 0.0f ? scale : 1.0f;
-        list_height_ = std::max(height - fixed_height - 2.0f * panel_inset, 4.0f * row_height);
+        const float buttons_row { control_slot(app_metrics(), button_height) };
+        list_height_ = std::max(height - fixed_height(buttons_row) - 2.0f * panel_inset, 4.0f * row_height);
         scroll_ = clamp(scroll_);
 
         luil::stack_config config {};
@@ -498,15 +504,15 @@ namespace demo {
         lists->add(make_surface(u8"archive", make_archive_list()), archive_width);
         column->add(std::move(lists), list_height_ + 2.0f * panel_inset);
         column->add_gap(8.0f);
-        column->add(make_buttons(), button_height);
+        column->add(make_buttons(), buttons_row);
         column->add_gap(8.0f);
         column->add(make_label(luil::ui_element_id { kind_text, u8"files-watch-state" }, watch_state_, 11.0f, luil::label_color_role::dim), status_height);
         column->add(make_label(luil::ui_element_id { kind_text, u8"files-watch-batch" }, watch_text_, 11.0f, luil::label_color_role::primary), status_height);
         column->add_gap(8.0f);
-        column->add(make_watch_buttons(), button_height);
+        column->add(make_watch_buttons(), buttons_row);
         column->add_gap(8.0f);
         column->add(make_label(luil::ui_element_id { kind_text, u8"files-dialog-result" }, dialog_text_, 11.0f, luil::label_color_role::primary), status_height);
-        column->add(make_dialog_buttons(), button_height);
+        column->add(make_dialog_buttons(), buttons_row);
         return column;
     }
 

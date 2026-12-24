@@ -404,7 +404,7 @@ namespace demo {
         if (webp_summary_.empty() == false)
             column->add(make_label(luil::ui_element_id { kind_text, u8"images-webp" }, webp_summary_, 11.0f, luil::label_color_role::dim), 16.0f);
         column->add_gap(10.0f);
-        column->add(make_clipboard_row(), clipboard_row_height);
+        column->add(make_clipboard_row(), control_slot(app_metrics(), clipboard_row_height));
         column->add_gap(4.0f);
         column->add(make_label(luil::ui_element_id { kind_text, u8"images-clipboard-result" }, clipboard_result_, 12.0f, luil::label_color_role::primary), 18.0f);
         column->add(make_label(luil::ui_element_id { kind_text, u8"images-clipboard-copy" }, clipboard_copy_, 11.0f, luil::label_color_role::dim), 16.0f);

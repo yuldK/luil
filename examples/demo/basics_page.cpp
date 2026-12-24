@@ -341,10 +341,11 @@ namespace demo {
 
         page_layout page { u8"basics" };
         page.heading(std::u8string { navigation_label(page_basics) }, u8"IME 조합 · 여러 줄 편집 · 기본 단추와 확인 흐름");
-        page.add(make_counter_row(), 32.0f);
+        page.add(make_counter_row(), control_slot(app_metrics(), 32.0f));
         page.gap(16.0f);
         // 숫자 칸의 오류 줄 자리를 늘 잡아 둔다 — 오류가 생겨도 아래 줄이 밀리지 않는다.
-        page.add(make_input_row(), 50.0f + luil::scaled_control_height(luil::text_input_error_height));
+        // 라벨과 사이(22), 입력 칸, 오류 줄이다.
+        page.add(make_input_row(), 22.0f + button_row_height(app_metrics()) + luil::scaled_control_height(luil::text_input_error_height));
         page.gap(16.0f);
         page.add(make_memo(), 118.0f);
         page.gap(16.0f);
@@ -371,7 +372,7 @@ namespace demo {
         if (sweep_.valid() || spinner_.valid())
         {
             page.gap(8.0f);
-            page.add(make_playback_button(), { .length = 26.0f, .cross_length = 132.0f });
+            page.add(make_playback_button(), { .length = control_slot(app_metrics(), 26.0f), .cross_length = 132.0f });
         }
         // 비밀 저장소다. 눌러 보면 자격 증명 관리자에 luil:luil-demo/sample을 쓰고 읽고 지운다.
         page.gap(12.0f);
@@ -385,13 +386,13 @@ namespace demo {
             secret->add(std::move(check), 132.0f);
             const std::u8string report { secret_report_.empty() ? u8"자격 증명 관리자에 쓰고·읽고·지워 본다." : secret_report_ };
             secret->add_flexible(make_label(luil::ui_element_id { kind_text, u8"secret-report" }, report, 11.0f, luil::label_color_role::dim));
-            page.add(std::move(secret), 26.0f);
+            page.add(std::move(secret), control_slot(app_metrics(), 26.0f));
         }
         page.gap(12.0f);
         page.add(make_label(luil::ui_element_id { kind_text, u8"basics-hint" }, u8"확인 대화 상자는 Esc나 바깥을 눌러 닫는다. 초기화 대화는 취소에 초점이 서서 Enter도 취소다.", 11.0f, luil::label_color_role::dim),
             18.0f);
         page.gap(10.0f);
-        page.add(make_dialog_row(), 32.0f);
+        page.add(make_dialog_row(), control_slot(app_metrics(), 32.0f));
         // 대화 상태를 글로도 보인다. 화면과 보조 기술이 같은 말을 읽는다.
         page.gap(8.0f);
         page.add(make_label(luil::ui_element_id { kind_text, u8"dialog-state" }, dialog_open() ? u8"대화: 열림" : u8"대화: 닫힘", 11.0f, luil::label_color_role::primary), 18.0f);
@@ -435,7 +436,7 @@ namespace demo {
         button->set_tooltip(u8"하나 더한다");
         button->set_cursor(luil::ui_cursor::hand);
         button->set_action(luil::ui_trigger::left_click, luil::make_message_action(increment_intent {}));
-        row->add(std::move(button), 32.0f);
+        row->add(std::move(button), control_slot(app_metrics(), 32.0f));
 
         row->add_flexible(make_label(luil::ui_element_id { kind_counter_label }, u8"단추를 누른 횟수: " + to_u8(clicks_), 14.0f, luil::label_color_role::primary));
         return row;
@@ -635,7 +636,7 @@ namespace demo {
         policy.label = u8"한글 음절 사이에서도 바꾸기 (unicode)";
         policy.checked = syllables;
         policy.toggle = luil::make_message_action(line_break_policy_intent { syllables ? luil::text::line_break_policy::hangul_words : luil::text::line_break_policy::unicode });
-        const float policy_height { luil::check_element::height_for(policy) };
+        const float policy_height { luil::check_element::height_for(policy, app_metrics()) };
         column->add(std::make_unique<luil::check_element>(std::move(policy)), { .length = policy_height, .cross_length = 2.0f * line_break_cell_width + 16.0f });
         column->add_gap(4.0f);
 
@@ -693,7 +694,7 @@ namespace demo {
         column->add(make_label(luil::ui_element_id { kind_text, std::move(owner) }, label, 11.0f, luil::label_color_role::dim), 18.0f);
         column->add_gap(4.0f);
         // 오류 줄이 있으면 칸이 그만큼 키를 더 받는다 (측정 단계가 없어 담는 쪽이 더한다).
-        const float height { 28.0f + luil::text_input_element::error_height_for(input_config) };
+        const float height { button_row_height(app_metrics()) + luil::text_input_element::error_height_for(input_config) };
         auto input { std::make_unique<luil::text_input_element>(luil::ui_element_id { input_kind }, std::move(view), std::move(input_config)) };
         // 안내 글은 적으면 사라지므로 접근 이름은 위 라벨이다.
         input->set_access_name(std::move(label));

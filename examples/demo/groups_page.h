@@ -25,7 +25,7 @@ namespace demo {
         std::u8string value {};
     };
 
-    class groups_page
+    class groups_page : public styled_page
     {
     public:
         bool handle(const luil::app_message& message);

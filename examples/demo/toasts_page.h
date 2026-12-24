@@ -141,7 +141,7 @@ namespace demo {
         return { kind_toast_trigger, u8"toasts/tip-target" };
     }
 
-    class toasts_page
+    class toasts_page : public styled_page
     {
     public:
         bool handle(const luil::app_message& message);

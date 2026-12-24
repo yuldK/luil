@@ -361,7 +361,7 @@ namespace demo {
         windows.checked = open_new_windows_here_;
         windows.tooltip = u8"꺼져 있으면 막고 상태 줄에 알린다. 어느 쪽이든 두 번째 창은 뜨지 않는다";
         windows.toggle = luil::make_message_action(webview_new_window_toggle_intent { open_new_windows_here_ == false });
-        column->add(std::make_unique<luil::check_element>(std::move(windows)), luil::check_row_height);
+        column->add(std::make_unique<luil::check_element>(std::move(windows)), check_line_height(app_metrics()));
         column->add_gap(6.0f);
 
         // 두 합성 층을 같은 화면에서 오간다. 기본값인 아래층도 여기서 확인한다.
@@ -372,7 +372,7 @@ namespace demo {
         layer.checked = overlay_;
         layer.tooltip = u8"꺼져 있으면 웹뷰 자리를 투명하게 비우고 그 아래에 깐다 (아래층, 기본값). 같은 웹뷰가 층만 옮긴다";
         layer.toggle = luil::make_message_action(webview_layer_toggle_intent { overlay_ == false });
-        column->add(std::make_unique<luil::check_element>(std::move(layer)), luil::check_row_height);
+        column->add(std::make_unique<luil::check_element>(std::move(layer)), check_line_height(app_metrics()));
         column->add_gap(6.0f);
 
         luil::stack_config button_row {};
@@ -395,7 +395,8 @@ namespace demo {
         };
         mismatch->set_action(luil::ui_trigger::left_click, luil::make_message_action(webview_post_intent { false }));
         buttons->add(std::move(mismatch), 150.0f);
-        column->add(std::move(buttons), 26.0f);
+        const float buttons_height { control_slot(app_metrics(), 26.0f) };
+        column->add(std::move(buttons), buttons_height);
         column->add_gap(6.0f);
 
         // 웹뷰를 본문 위에 떠 있는 판에 붙인다. 모서리는 목표 상태로 말하는 확인란 둘이 고른다.
@@ -406,7 +407,7 @@ namespace demo {
         floating.checked = floating_;
         floating.tooltip = u8"판은 앱 화면의 일부라 창 밖으로 나가지 못한다. 웹뷰는 판 안의 자리를 따라가고, 어느 탭에서든 본문 위에 떠 있다";
         floating.toggle = luil::make_message_action(webview_floating_toggle_intent { floating_ == false });
-        column->add(std::make_unique<luil::check_element>(std::move(floating)), luil::check_row_height);
+        column->add(std::make_unique<luil::check_element>(std::move(floating)), check_line_height(app_metrics()));
         column->add_gap(6.0f);
         luil::stack_config corner_row {};
         corner_row.direction = luil::stack_direction::row;
@@ -425,7 +426,7 @@ namespace demo {
         top.checked = floating_top_;
         top.toggle = luil::make_message_action(webview_floating_corner_intent { floating_left_, floating_top_ == false });
         corners->add(std::make_unique<luil::check_element>(std::move(top)), 200.0f);
-        column->add(std::move(corners), luil::check_row_height);
+        column->add(std::move(corners), check_line_height(app_metrics()));
         column->add_gap(6.0f);
         // 웹뷰를 보조 창으로 옮긴다. 웹뷰가 다른 표면(창)에 서는 길이다.
         luil::check_config detached {};
@@ -435,13 +436,16 @@ namespace demo {
         detached.checked = window_open_;
         detached.tooltip = u8"웹뷰가 보조 창에 나타난다. 창을 닫으면 본문으로 돌아온다";
         detached.toggle = luil::make_message_action(webview_window_toggle_intent { window_open_ == false });
-        column->add(std::make_unique<luil::check_element>(std::move(detached)), luil::check_row_height);
+        column->add(std::make_unique<luil::check_element>(std::move(detached)), check_line_height(app_metrics()));
         column->add_gap(6.0f);
 
         const tab* const current { selected() };
         // 본문 위아래의 바깥 여백과 머리, 그 사이의 탭 막대·확인란·단추 줄(294)을 뺀 나머지다.
-        const float above { page_padding.top + page_padding.bottom + page_header_height + 294.0f };
-        const float body { height > 0.0f ? height - above - (luil::check_row_height + 6.0f) : 320.0f };
+        // 컨트롤이 커진 스타일에서는 확인란 줄 넷과 단추 줄이 자란 만큼 더 뺀다.
+        const float check_height { check_line_height(app_metrics()) };
+        const float grown { 4.0f * (check_height - luil::check_row_height) + (buttons_height - 26.0f) };
+        const float above { page_padding.top + page_padding.bottom + page_header_height + 294.0f + grown };
+        const float body { height > 0.0f ? height - above - (check_height + 6.0f) : 320.0f };
         const float body_height { body > 80.0f ? body : 80.0f };
 
         // 웹뷰의 자리표다. 본문에 서든 떠 있는 판 안에 서든 같은 element고, 웹뷰는 이것이 배치된 자리를 따라간다.

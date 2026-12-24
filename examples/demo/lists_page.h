@@ -108,7 +108,7 @@ namespace demo {
         float delta { 0.0f };
     };
 
-    class lists_page
+    class lists_page : public styled_page
     {
     public:
         lists_page();

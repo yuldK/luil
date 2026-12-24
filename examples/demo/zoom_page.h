@@ -28,7 +28,7 @@ namespace demo {
     {
         bool english { false };
     };
-    class zoom_page
+    class zoom_page : public styled_page
     {
     public:
         bool handle(const luil::app_message& message);

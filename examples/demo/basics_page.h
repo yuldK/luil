@@ -122,7 +122,7 @@ namespace demo {
         std::u8string destination {};
     };
 
-    class basics_page
+    class basics_page : public styled_page
     {
     public:
         // 이 페이지의 메시지를 처리했으면 참이다.

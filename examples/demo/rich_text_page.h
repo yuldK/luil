@@ -18,7 +18,7 @@ namespace demo {
         float delta { 0.0f };
     };
 
-    class rich_text_page
+    class rich_text_page : public styled_page
     {
     public:
         // 이 페이지의 메시지를 처리했으면 참이다. 편집·조합 메시지는 서식 칸의 대상일 때만 갖는다.
