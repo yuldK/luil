@@ -300,6 +300,15 @@ namespace luil::ios {
             const double y { std::atan(slope * std::sin(azimuth)) * degrees };
             return { std::isfinite(x) ? static_cast<float>(x) : 0.0f, std::isfinite(y) ? static_cast<float>(y) : 0.0f };
         }
+
+        // 글 칸의 자리를 묻는 질의의 측정기다. 자리를 내는 질의와 점에서 자리를 찾는 질의가 같은 것을 써야 서로의 거꾸로다.
+        [[nodiscard]] text_measurer field_measurer()
+        {
+            return [](const std::u8string_view text, const float pixel_size) {
+                const SkFont font { configured_ui_typeface(), pixel_size };
+                return measure_text(text, font);
+            };
+        }
     }
 
     // UIKit 앱 하나의 수명이다. 메인 thread에서만 산다 — 그 thread가 luil의 UI thread다.
@@ -419,11 +428,7 @@ namespace luil::ios {
             const text_location location { focused_text_location() };
             if (location.element == nullptr)
                 return std::nullopt;
-            const text_measurer measure = [](const std::u8string_view text, const float pixel_size) {
-                const SkFont font { configured_ui_typeface(), pixel_size };
-                return measure_text(text, font);
-            };
-            std::optional<rect_f> span { location.element->text_span_bounds(text_span_query { document.text, document.caret, begin, end }, measure) };
+            std::optional<rect_f> span { location.element->text_span_bounds(text_span_query { document.text, document.caret, begin, end }, field_measurer()) };
             // 칸이 사는 tree의 원점(안전 영역이나 popup 자리)만큼 옮겨 표면 좌표로 낸다.
             if (span.has_value())
             {
@@ -1120,6 +1125,29 @@ namespace luil::ios {
             if (span.has_value() == false || scale_ <= 0.0f)
                 return CGRectNull;
             return CGRectMake(span->x / scale_, span->y / scale_, std::max(1.0f, span->width) / scale_, span->height / scale_);
+        }
+
+        // view의 점에 가장 가까운 글 자리다 (view 문서의 UTF-16 index). `text_range_rect`의 거꾸로다.
+        //  - 시스템이 caret을 끌어 옮길 때(Space 막대를 길게 눌러 끄는 trackpad) 묻는다. 모르면 값이 없다.
+        [[nodiscard]] std::optional<NSUInteger> text_index_at(const CGPoint point)
+        {
+            if (view_ == nil)
+                return std::nullopt;
+            const text_location location { focused_text_location() };
+            const std::optional<text_input_snapshot> value { location.element != nullptr ? location.element->text_input() : std::nullopt };
+            if (value.has_value() == false)
+                return std::nullopt;
+            const std::u8string_view drawn { value->composing ? value->composition_text : value->text };
+            // tree가 view의 문서를 아직 따라오지 못했으면 index가 어긋난다.
+            if (drawn != macos::from_ns_string([view_ luilText]))
+                return std::nullopt;
+            const std::optional<std::size_t> offset { location.element->offset_at_point(static_cast<float>(point.x) * scale_ - location.origin_x
+                , static_cast<float>(point.y) * scale_ - location.origin_y
+                , field_measurer()
+            ) };
+            if (offset.has_value() == false)
+                return std::nullopt;
+            return static_cast<NSUInteger>(android::utf16_offset_from_utf8(drawn, *offset));
         }
 
         // --- 깨우기 ---
@@ -3658,23 +3686,31 @@ namespace luil::ios {
     return @[];
 }
 
+// 점에 가장 가까운 글 자리다. 초점이 선 칸에서 찾지 못하면 지금 caret이다.
+- (NSUInteger)luilIndexAtPoint:(CGPoint)point
+{
+    const std::optional<NSUInteger> index { self.owner != nullptr ? self.owner->text_index_at(point) : std::nullopt };
+    return index.has_value() ? std::min<NSUInteger>(*index, _text.length) : NSMaxRange([self luilClamp:_selection]);
+}
+
+// 시스템이 caret을 끌어 옮길 때(Space 막대를 길게 눌러 끄는 trackpad) 묻는다. 고른 자리는 `setSelectedTextRange:`로 온다.
 - (UITextPosition*)closestPositionToPoint:(CGPoint)point
 {
-    static_cast<void>(point);
-    // 자리는 앱이 누름으로 옮긴다 (caret 이동은 tree가 한다). 시스템에는 지금 caret을 준다.
-    return [LuilTextPosition positionWithIndex:NSMaxRange([self luilClamp:_selection])];
+    return [LuilTextPosition positionWithIndex:[self luilIndexAtPoint:point]];
 }
 
 - (UITextPosition*)closestPositionToPoint:(CGPoint)point withinRange:(UITextRange*)range
 {
-    static_cast<void>(point);
-    return ((LuilTextRange*)range).end;
+    const NSRange bounds { [self luilClamp:((LuilTextRange*)range).range] };
+    return [LuilTextPosition positionWithIndex:std::clamp<NSUInteger>([self luilIndexAtPoint:point], bounds.location, NSMaxRange(bounds))];
 }
 
 - (UITextRange*)characterRangeAtPoint:(CGPoint)point
 {
-    static_cast<void>(point);
-    return [LuilTextRange rangeWithRange:NSMakeRange(NSMaxRange([self luilClamp:_selection]), 0)];
+    const NSUInteger index { [self luilIndexAtPoint:point] };
+    if (index >= _text.length)
+        return [LuilTextRange rangeWithRange:NSMakeRange(_text.length, 0)];
+    return [LuilTextRange rangeWithRange:[_text rangeOfComposedCharacterSequenceAtIndex:index]];
 }
 
 - (UIView*)textInputView
