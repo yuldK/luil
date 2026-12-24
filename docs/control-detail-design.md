@@ -67,8 +67,8 @@
 ## 토스트의 가운데 자리, 단추 폭, 줄 수
 
 - `toast_corner::top_center`·`bottom_center`: 스택이 slot 가로 가운데에 선다. `margin`은 위·아래 가장자리에만 쓰고 `spacing`·`maximum_count`·쌓는 차례(첫 장이 모서리 쪽)는 네 모서리와 같다.
-- `toast_config::action_width`: 동작 단추 폭이다. 0·음수·NaN이면 `toast_action_width`(64)다. 배치와 글 폭 예약(단추 폭 + 16, 닫기 단추가 함께 서면 28을 더한다)이 같은 값을 쓴다. 라벨에 맞춘 폭은 `toast_element::action_width_for(context, label)`가 글자 단추의 맞춤 폭 식으로 잰다(64보다 작지 않다).
-- `toast_config::max_lines`: 1(기본)이면 지금처럼 높이 40의 한 줄이고 넘치는 글은 끝을 줄인다 — 그리는 길도 그대로라 raster가 같다. 2 이상이면 글 폭에서 줄을 바꾸고(넘치는 마지막 줄은 끝을 줄인다) 높이는 `max(40, 줄 높이 합 + 20)`이다(`toast_element::height_for`, `preferred_size`).
+- `toast_config::action_width`: 동작 단추 폭이다. 0·음수·NaN이면 `toast_action_width`(64)다. 배치와 글 폭 예약(단추 폭 + 16, 닫기 단추가 함께 서면 그 한 변에 4를 더한다)이 같은 값을 쓴다. 라벨에 맞춘 폭은 `toast_element::action_width_for(context, label)`가 글자 단추의 맞춤 폭 식으로 잰다(64보다 작지 않다).
+- `toast_config::max_lines`: 1(기본)이면 지금처럼 높이 40의 한 줄이고 넘치는 글은 끝을 줄인다 — 그리는 길도 그대로라 raster가 같다. 2 이상이면 글 폭에서 줄을 바꾸고(넘치는 마지막 줄은 끝을 줄인다) 높이는 `max(40, 줄 높이 합 + 20)`이다(`toast_element::height_for`, `preferred_size`). 단추가 있고 스타일의 단추가 32보다 크면 높이의 하한은 40이 아니라 단추 + 8이다([토스트](info-bar-design.md)).
   - 가로 스택이 폭 제한 없이 물으면 글 한 줄, 글리프, 여백, 동작 단추를 더한 폭을 답한다. 폭을 줄이면 그 폭에서 줄을 바꿔 높이도 다시 잰다.
   - 스택은 장마다 그 높이를 재서 쌓는다. 만료 흐림은 몸통 상자를 쓰므로 같은 높이다.
   - 글리프·글 덩어리·동작 단추는 토스트의 세로 가운데에 선다.
