@@ -6,7 +6,7 @@ Win32 주 창의 위쪽이나 왼쪽 끝이 움직이는 크기 변경에서, �
 
 ```cpp
 luil::win32::window_config config {};
-config.presentation = luil::win32::window_presentation::layered;
+config.presentation = luil::window_presentation::layered;
 ```
 
 ## 왜 생기는가

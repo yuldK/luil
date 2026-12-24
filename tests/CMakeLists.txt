@@ -38,6 +38,7 @@ add_executable(luil_core_tests
     text_input_trailing_warning_tests.cpp
     progress_segment_tests.cpp
     caption_subtitle_tests.cpp
+    window_namespace_tests.cpp
     scale_override_tests.cpp
     back_forward_click_tests.cpp
     tooltip_fields_tests.cpp

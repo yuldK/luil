@@ -63,7 +63,7 @@ namespace luil {
         timed_out,
     };
 
-    // 요청이 셸에 닿은 정도다. 플랫폼 보고(`win32::tray_status`)가 이 값을 옮긴다.
+    // 요청이 셸에 닿은 정도다. 플랫폼 보고(`tray_status`)가 이 값을 옮긴다.
     enum class tray_sync_state
     {
         off,

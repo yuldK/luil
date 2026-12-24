@@ -6,11 +6,15 @@
 | --- | --- | --- |
 | `luil::logic_driver` | 주로 logic | 메시지 처리, 불변 `ui_frame` 생성, 종료와 시간에 따른 상태 변경 |
 | `luil::interaction_policy` | 주로 input | 텍스트 대상 식별, 편집·조합 메시지 변환, 휠·키·초점 이동 라우팅 |
-| `luil::win32::window_delegate` | UI | 앱 UI 명령, 창 배치·크기 통지, 파일 드롭 |
+| `luil::window_delegate` | UI | 앱 UI 명령, 창 배치·크기 통지, 파일 드롭 |
 
 `app_host`가 input·logic 스레드와 채널을 조립하고, `run_application_window()`의 호출자가 UI 스레드를 맡는다. driver와 policy는 사용 중에 살아 있어야 한다. driver의 `cancel()`, `make_close_message()`, `shutdown_completed()`, `stop_workers()`는 종료할 때 UI에서 logic 스레드가 도는 동안 호출되므로 스레드 안전해야 한다. 특히 `stop_workers()`가 worker를 멈추는 사이에도 `handle`·`tick`·`make_frame`이 돌 수 있다. policy의 TSF·클립보드 변환 경로와 게시된 tree의 액션도 UI에서 실행될 수 있다. 메시지 변환은 앱의 mutable 상태를 직접 수정하지 않도록 작성한다.
 
 host API(`app_host`, `logic_driver`, `ui_frame`, `ui_popup`, `ui_window`, `window_placement`, 웹뷰 값)는 플랫폼을 가리지 않으므로 [`luil/app/`](../../include/luil/app/)에 있고 네임스페이스는 `luil`이다. 옛 경로 `luil/win32/app_host.h`·`webview.h`·`renderer_policy.h`와 옛 이름 `luil::win32::logic_driver` 등은 한 판 동안 별칭으로 남는다. 별칭은 새 타입 자체를 가리키므로 기존 코드는 고치지 않고 빌드된다. 깨지는 것은 `namespace luil::win32 { class logic_driver; }` 같은 전방 선언뿐이다. 새 코드는 새 경로와 이름을 쓴다.
+
+데스크톱 창의 값·보고·훅(`window_delegate`, `window_position`, `window_presentation`, 배경 효과·작업 표시줄·점프 목록·알림 영역 아이콘·전역 단축키의 상태와 보고)은 Windows와 macOS host가 함께 쓰므로 [`luil/app/window_delegate.h`](../../include/luil/app/window_delegate.h)에 있고 네임스페이스는 `luil`이다. 옛 이름 `luil::win32::window_delegate` 등은 같은 방식의 별칭으로 한 판 동안 남는다.
+
+`luil::win32`에 남은 것 가운데 일부는 이름과 달리 Windows 밖에서도 선다. 창 자리 도우미 `parse_window_position`·`placement_in_screen_range`는 Windows·macOS·iOS, 끌기 데이터 도우미([`drop_data.h`](../../include/luil/win32/drop_data.h))는 Windows와 macOS에 구현이 있다. [`media_player`](../../include/luil/win32/media_player.h)는 Windows와 macOS, [`video_frame_player`](../../include/luil/win32/video_frame_player.h)는 Windows·macOS·iOS에 구현이 있다. 구현이 없는 플랫폼에서는 선언은 컴파일되고 부르면 링크가 실패한다.
 
 앱별 element kind는 `application_element_kind(index)`로 정의한다. 액션은 `make_message_action(intent)` 또는 `make_app_action(intent)`로 앱 메시지를 반환한다. input controller가 클릭을 확정하면 `logic_driver::handle(app_message)`가 상태를 바꾸고 `make_frame()`이 새 frame을 만든다. logic이 게시한 frame을 UI가 받아 다시 그린다.
 

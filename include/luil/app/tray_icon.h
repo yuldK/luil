@@ -45,7 +45,7 @@ namespace luil {
     //  - 그림은 몸통(`ui_image::backing`)으로, 툴팁·글·보조 기술 이름은 값으로 견준다. 같은 `ui_image` 복사본을 frame마다 실으면 되고,
     //    새로 지으면 새 그림이다. 메뉴와 `activate`는 견주지 않는다. 사건이 올 때 그 순간의 frame에서 읽는다.
     //  - 하지 못하는 플랫폼(Android·iOS)은 받고 무시한다. 무엇을 하는지는 `ui_platform::capabilities::tray`가 말한다.
-    //  - 셸에 닿았는지는 `win32::tray_report`(Win32·macOS)가 말한다.
+    //  - 셸에 닿았는지는 `tray_report`(Win32·macOS)가 말한다.
     struct tray_icon
     {
         // 그림이다. 비면 창 아이콘(`window_config::icon_resource`, 없으면 시스템 기본)이다.

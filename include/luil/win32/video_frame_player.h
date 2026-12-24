@@ -9,6 +9,8 @@
 #include <optional>
 #include <string>
 
+// 이름은 `win32`지만 구현이 있는 플랫폼은 Windows(Media Engine)와 macOS·iOS(AVPlayer)다. Android에는 몸이 없어,
+// 그 빌드에서 `video_frame_player`를 만들거나 멤버를 부르면 링크가 실패한다. include만 하는 것은 된다.
 namespace luil::win32 {
     struct video_frame_statistics
     {
@@ -17,7 +19,7 @@ namespace luil::win32 {
     };
 
     // 논리 스레드가 만들고 닫는다. UI 트리는 마지막으로 복사된 불변 프레임만 가진다.
-    // Windows는 Media Engine, macOS는 AVPlayer와 AVPlayerItemVideoOutput이다. 두 플랫폼 모두 소리를 함께 낸다.
+    // Windows는 Media Engine, macOS·iOS는 AVPlayer와 AVPlayerItemVideoOutput이다. 모두 소리를 함께 낸다.
     class video_frame_player final
     {
     public:

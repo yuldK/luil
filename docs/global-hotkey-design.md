@@ -1,6 +1,6 @@
 # 전역 단축키
 
-앱이 뒤에 있거나 창이 최소화·숨김이어도 받는 키 조합을 OS에 걸고, 눌림을 앱에 돌려주고, 못 걸었을 때 까닭을 알려 주는 길이다. 앱은 `ui_frame::hotkeys`에 지금 바라는 단축키 목록을 싣고, UI thread가 바뀐 것만 `RegisterHotKey`·`UnregisterHotKey`로 옮긴다. 조합은 앱 안 단축키와 같은 `key_chord`다. Win32와 macOS가 하고 Android·iOS는 unsupported다(받고 무시한다). 공개 형식은 새 헤더 `include/luil/app/global_hotkey.h`의 `global_hotkey`, `ui_frame::hotkeys`, `ui_platform_capabilities::global_hotkeys`, Win32의 `hotkey_status`·`hotkey_report`·`window_delegate::make_hotkey_message`다.
+앱이 뒤에 있거나 창이 최소화·숨김이어도 받는 키 조합을 OS에 걸고, 눌림을 앱에 돌려주고, 못 걸었을 때 까닭을 알려 주는 길이다. 앱은 `ui_frame::hotkeys`에 지금 바라는 단축키 목록을 싣고, UI thread가 바뀐 것만 `RegisterHotKey`·`UnregisterHotKey`로 옮긴다. 조합은 앱 안 단축키와 같은 `key_chord`다. Win32와 macOS가 하고 Android·iOS는 unsupported다(받고 무시한다). 공개 형식은 새 헤더 `include/luil/app/global_hotkey.h`의 `global_hotkey`, `ui_frame::hotkeys`, `ui_platform_capabilities::global_hotkeys`, [window_delegate.h](../include/luil/app/window_delegate.h)의 `hotkey_status`·`hotkey_report`·`window_delegate::make_hotkey_message`다.
 
 눌림을 받는 창은 [알림 영역 아이콘](tray-icon-design.md)과 같은 주 창이다. `WM_HOTKEY`는 시스템 번호라 [작업 표시줄](taskbar-design.md)이 정한 `WM_APP` 번호표에 넣지 않는다.
 
@@ -36,10 +36,10 @@ namespace luil {
 }
 ```
 
-Win32 보고는 [win32_window.h](../include/luil/win32/win32_window.h)의 `tray_report` 옆에 둔다.
+보고 형은 [window_delegate.h](../include/luil/app/window_delegate.h)의 `tray_report` 옆에 둔다.
 
 ```cpp
-namespace luil::win32 {
+namespace luil {
     enum class hotkey_status
     {
         registered,     // 걸렸다
@@ -107,7 +107,7 @@ namespace luil::win32 {
 
 **키 잡기 중.** `interaction_snapshot::key_capture`([ui_element.h](../include/luil/ui/ui_element.h) 985줄)가 참인 동안 `synchronize_hotkeys()`는 걸린 것을 모두 풀고(알리지 않는다) 거짓이 되면 다시 건다. 키 잡기 칸은 다음 키를 모두 받는다고 약속하는데([키보드 단축키](keyboard-shortcut-design.md)) 걸린 조합은 OS가 먼저 가져가 칸에 오지 않아서다. 앱이 할 일은 없다. 풀린 사이 다른 프로그램이 조합을 잡으면 되걸 때 `conflict`로 알린다. 잡는 동안 새로 실은 항목은 걸지 않고 끝난 뒤의 처음 시도로 알린다(결정 11). 걸지 못해 `conflict`·`failed`로 남은 항목은 잡기가 끝나도 되걸지 않고 활성화를 기다린다. 목록이 비어 있으면 발행본을 읽지 않는다(풀 것만 푼다). 인터랙션 발행도 wake를 깨우므로([win32_window.cpp](../src/win32/win32_window.cpp) 2005줄이 같은 발행본을 본다) 별도 신호가 없다.
 
-**다시 걸기와 보고.** `conflict`·`failed` 항목은 요청이 같으면 frame마다 다시 걸지 않는다. 주 창이 활성화될 때(`WM_ACTIVATE`가 `WA_INACTIVE`가 아닐 때) 그런 항목을 한 번씩 다시 건다(결정 6). 보고는 항목마다 시도 결과가 바뀔 때 한 번이다. 처음 시도, chord를 바꾼 시도, 다시 걸어 결과가 달라진 때가 그렇다. 항목을 빼면 알리지 않는다. 훅은 Win32 헤더의 `window_delegate`에 있다.
+**다시 걸기와 보고.** `conflict`·`failed` 항목은 요청이 같으면 frame마다 다시 걸지 않는다. 주 창이 활성화될 때(`WM_ACTIVATE`가 `WA_INACTIVE`가 아닐 때) 그런 항목을 한 번씩 다시 건다(결정 6). 보고는 항목마다 시도 결과가 바뀔 때 한 번이다. 처음 시도, chord를 바꾼 시도, 다시 걸어 결과가 달라진 때가 그렇다. 항목을 빼면 알리지 않는다. 훅은 데스크톱 창의 `window_delegate`에 있다.
 
 - 라이브러리가 걸러 정한 결과가 OS를 부른 결과보다 먼저 알려진다. 한 frame의 보고 순서는 목록 차례가 아니다.
 - 빈 id와 겹친 id의 항목은 그 id로 알린다. 같은 id가 목록에 둘이면 첫째의 결과와 둘째의 `invalid_id`가 같은 id로 따로 온다. 앱은 `invalid_id`가 오면 목록의 id를 고친다.
@@ -151,7 +151,7 @@ namespace luil::win32 {
 
 - `RegisterEventHotKey`로 걸고 앱 event target의 `kEventHotKeyPressed`로 받는다 ([hotkey_macos.h](../src/macos/hotkey_macos.h)). 손쉬운 사용 권한이 들지 않는다. 어떤 호출을 할지는 Win32와 같은 core의 `hotkey_sync`가 고른다.
 - 조합은 Windows 식으로 옮긴다. Ctrl이 Command, Alt가 Option이다. 미리 거르는 조합(`reserved`)은 Windows의 표에 Command+Q·Command+Tab을 더하고, host가 표준 메뉴 항목을 세웠으면(`application_config::standard_menu_items`) Command+H·Option+Command+H·Command+M도 더한 것이다. 표를 따로 두지 않고 가상 키를 이름 키로 되돌려 `system_reserved_chord`에 묻는다. macOS가 따로 쥔 나머지 조합은 Carbon이 `conflict`로 답한다.
-- 보고는 앱 delegate가 `win32::window_delegate`를 구현했을 때만 닿는다.
+- 보고는 앱 delegate가 `window_delegate`를 구현했을 때만 닿는다.
 
 ### Android
 

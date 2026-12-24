@@ -2,6 +2,8 @@
 
 #include "luil/ui/ui_element.h"
 
+// 이름은 `win32`지만 구현이 있는 플랫폼은 Windows(Media Foundation)와 macOS(AVPlayer)다. iOS와 Android에는 몸이 없어,
+// 그 빌드에서 `media_player`를 만들거나 멤버를 부르면 링크가 실패한다. include만 하는 것은 된다.
 namespace luil::win32 {
     enum class media_state { empty, opening, ready, playing, paused, stopped, ended, failed };
 

@@ -11,7 +11,7 @@
 #include <vector>
 
 namespace luil {
-    // 전역 단축키 하나를 걸어 본 결과다 (docs/global-hotkey-design.md). `win32::hotkey_status`가 같은 이름과 차례로 옮긴다.
+    // 전역 단축키 하나를 걸어 본 결과다 (docs/global-hotkey-design.md). `hotkey_status`가 같은 이름과 차례로 옮긴다.
     enum class hotkey_state
     {
         registered,

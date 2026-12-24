@@ -159,4 +159,4 @@ drag event에는 표면 id가 실린다. 보조 창은 자기 tree에서 대상�
 
   파일 끌기면 `CF_HDROP`도 든다. 경로는 `files`로 읽는다. TIFF만 실은 그림처럼 Win32에 같은 이름이 없는 형식은 UTI만 실린다.
 - 원시 데이터(`native_drop_data`)는 끌기의 `NSPasteboard*`다. [`drop_data.h`](../include/luil/win32/drop_data.h)의 도우미가 붙여넣기 판의 형식(UTI)을 읽고, 위 표의 Win32 이름을 같은 뜻의 형식으로 옮긴다. 가상 파일은 파일 약속(`NSFilePromiseReceiver`)의 이름만 읽고 내용은 바이트로 오지 않는다.
-- 받는 element가 없으면 delegate가 `win32::window_delegate`를 구현했을 때 `on_file_dropped`로 물러선다.
+- 받는 element가 없으면 delegate가 `window_delegate`를 구현했을 때 `on_file_dropped`로 물러선다.

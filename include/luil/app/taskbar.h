@@ -81,7 +81,7 @@ namespace luil {
         // 낸 것과 다를 때만 그 목록으로 다시 짓고, 작업이 없으면 지운다.
         //  - 주 창(`ui_frame::taskbar`)의 것만 읽는다. 목록은 앱마다 하나라 독립 창(`ui_window::taskbar`)의 것은 읽지 않는다.
         //  - 단추와 무관하다. 주 창이 숨은 동안에도 내고, 단추가 다시 서도 다시 짓지 않는다. 앱이 끝나도 지우지 않는다.
-        //  - 결과는 `win32::jump_list_report`(Win32·macOS)가 말한다. 진행률·오버레이의 `taskbar_report`에는 섞이지 않는다.
+        //  - 결과는 `jump_list_report`(Win32·macOS)가 말한다. 진행률·오버레이의 `taskbar_report`에는 섞이지 않는다.
         std::optional<taskbar_jump_list> jump_list {};
     };
 }
