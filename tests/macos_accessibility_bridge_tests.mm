@@ -4,6 +4,7 @@
 #include "luil/ui/ui_element.h"
 #include "luil/ui/ui_tree.h"
 #include "macos/macos_text.h"
+#include "text_languages_guard.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -62,11 +63,24 @@ namespace {
             });
         }
 
+        // 받은 옮기기 명령을 메시지로 내는 항목으로 바꾼다.
+        void make_movable(const luil::access_move& move)
+        {
+            move_ = move;
+            set_access_handler([name = id().owner](const luil::access_request& request) -> std::optional<std::vector<luil::input_action>> {
+                if (request.command != luil::access_command::move_previous && request.command != luil::access_command::move_next)
+                    return std::nullopt;
+                const std::u8string way { request.command == luil::access_command::move_next ? u8" next" : u8" previous" };
+                return std::vector<luil::input_action> { luil::make_app_action(pressed_intent { name + way }) };
+            });
+        }
+
         [[nodiscard]] luil::access_info accessibility() const override
         {
             luil::access_info info { ui_element::accessibility() };
             if (expandable_)
                 info.expanded = false;
+            info.move = move_;
             return info;
         }
 
@@ -84,6 +98,7 @@ namespace {
     private:
         luil::rect_f place_ {};
         bool expandable_ { false };
+        std::optional<luil::access_move> move_ {};
     };
 
     [[nodiscard]] std::shared_ptr<const luil::ui_tree> arranged(std::unique_ptr<plain_element> root, const float width, const float height)
@@ -106,6 +121,15 @@ namespace {
     {
         auto root { std::make_unique<plain_element>(luil::ui_element_id { kind_panel, u8"root" }) };
         root->add_button(u8"more", { 20.0f, 20.0f, 80.0f, 40.0f }).make_expandable();
+        return arranged(std::move(root), 200.0f, 100.0f);
+    }
+
+    // 옮길 수 있는 항목 하나와 옮기지 못하는 항목 하나다.
+    [[nodiscard]] std::shared_ptr<const luil::ui_tree> movable_tree(const luil::access_move& move)
+    {
+        auto root { std::make_unique<plain_element>(luil::ui_element_id { kind_panel, u8"root" }) };
+        root->add_button(u8"row", { 20.0f, 20.0f, 80.0f, 40.0f }).make_movable(move);
+        root->add_button(u8"fixed", { 120.0f, 20.0f, 60.0f, 40.0f });
         return arranged(std::move(root), 200.0f, 100.0f);
     }
 
@@ -242,6 +266,40 @@ TEST_CASE("macOS accessibility defers planned actions to the next run loop turn"
         CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.01, true);
     CHECK(fixture.dispatched == std::vector<std::u8string> { u8"more expanded" });
     CHECK(fixture.events.empty());
+}
+
+TEST_CASE("macOS accessibility offers the moves an item can make as custom actions", "[macos][accessibility]")
+{
+    const luil_test::text_languages_guard guard {};
+    guard.use(u8"en");
+    bridge_fixture fixture {};
+    fixture.show(movable_tree({ .horizontal = false, .previous = true, .next = true }));
+    NSAccessibilityElement* const row { fixture.child(0) };
+    NSAccessibilityElement* const fixed { fixture.child(1) };
+    REQUIRE((row != nil));
+    REQUIRE((fixed != nil));
+    CHECK([fixed isAccessibilitySelectorAllowed:@selector(accessibilityCustomActions)] == NO);
+    CHECK(fixed.accessibilityCustomActions.count == 0);
+
+    REQUIRE([row isAccessibilitySelectorAllowed:@selector(accessibilityCustomActions)]);
+    NSArray<NSAccessibilityCustomAction*>* const actions { row.accessibilityCustomActions };
+    REQUIRE(actions.count == 2);
+    CHECK(luil::macos::from_ns_string(actions[0].name) == u8"Move up");
+    CHECK(luil::macos::from_ns_string(actions[1].name) == u8"Move down");
+    const auto move_down { actions[1].handler };
+    REQUIRE((move_down != nil));
+    REQUIRE(move_down());
+    CHECK(fixture.dispatched.empty());
+    for (int round { 0 }; round < 100 && fixture.dispatched.empty(); ++round)
+        CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.01, true);
+    CHECK(fixture.dispatched == std::vector<std::u8string> { u8"row next" });
+
+    // 끝에 닿은 쪽의 동작은 사라지고, 쥐고 있던 동작도 거절된다. 가로로 늘어선 항목은 왼쪽·오른쪽이다.
+    fixture.show(movable_tree({ .horizontal = true, .previous = true, .next = false }));
+    NSArray<NSAccessibilityCustomAction*>* const last { row.accessibilityCustomActions };
+    REQUIRE(last.count == 1);
+    CHECK(luil::macos::from_ns_string(last[0].name) == u8"Move left");
+    CHECK(move_down() == NO);
 }
 
 TEST_CASE("macOS accessibility reports the focused element of the surface", "[macos][accessibility]")

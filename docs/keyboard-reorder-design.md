@@ -52,7 +52,7 @@ macOS는 Command+화살표를 Home·End로 옮기므로(`src/macos/macos_input.h
 
 순서가 바뀐 발행본은 목록·탭 막대의 structure 변화로 알린다 ([접근성](accessibility-design.md)).
 
-macOS·iOS의 사용자 지정 동작이 낼 명령은 `ax_move_request`(`src/macos/accessibility_mapping.h`)가 셈한다. 플랫폼 bridge 가운데 이 명령을 보조 기술의 동작으로 내는 것은 없다. 화면 읽기 사용자의 길은 위의 키다.
+macOS·iOS의 bridge는 이 명령을 VoiceOver의 사용자 지정 동작으로 낸다. 옮길 수 있는 쪽만 내고, 이름은 가로로 늘어선 항목(탭)이면 "왼쪽으로 옮기기"·"오른쪽으로 옮기기", 그 밖은 "위로 옮기기"·"아래로 옮기기"다. 명령과 이름은 `ax_move_request`·`ax_move_name`(`src/macos/accessibility_mapping.h`)이 정하고, 동작을 고른 순간의 tree에 다시 묻는다. 다른 플랫폼의 bridge는 내지 않는다. 거기서 화면 읽기 사용자의 길은 위의 키다.
 
 **Windows는 옮기는 키를 항목의 단축키로 알린다.** UIA에는 항목에 이름 붙인 동작을 다는 자리가 없어, 화면 읽기 사용자가 이 키를 알 길은 `AcceleratorKey` 속성뿐이다.
 
