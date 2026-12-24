@@ -87,6 +87,18 @@ frame->tree = std::make_shared<const luil::ui_tree>(std::move(tree));
 
 표시 계층은 `frame_palette()`로 스타일·테마·accent에서 팔레트 하나를 만들고, 그리기와 창 테두리(DWM)와 웹뷰의 바닥색이 그 하나를 본다. 스타일은 표면마다 그 표면의 tree, `ui_frame::style`, 내장의 차례로 읽는다. popup의 OS 테두리와 웹뷰의 바닥색은 그 표면의 것이고, 주 창의 테두리는 주 tree의 것이다. 창 요소의 명암은 테마 이름이 아니라 `is_dark_background(window_background)`가 정한다 — 앱이 "dark"에 밝은 바탕을 두어도 OS 그림이 바탕을 따라간다. high contrast는 스타일을 무시한다. 접근성 설정은 앱의 스타일보다 세다.
 
+### 색과 모양을 따로 고르기
+
+`ui_style` 하나에 색과 모양이 함께 있다. 둘을 따로 고르는 앱은 나눈 값을 쓴다. `ui_color_scheme`은 두 테마의 중립 색과 tone이고, `ui_shape_style`은 치수(컨트롤 크기 포함)와 컴포넌트 칸이다. `color_scheme_of()`와 `shape_style_of()`가 스타일에서 한쪽을 떼어 내고 `compose_style()`이 둘을 합친다. 키 컬러는 사용자 설정이라 어느 쪽에도 없다.
+
+```cpp
+// 색은 brand의 것, 글자와 컨트롤 크기는 compact의 것이다
+auto style { std::make_shared<const luil::ui_style>(
+    luil::compose_style(luil::color_scheme_of(brand), luil::shape_style_of(compact))) };
+```
+
+나눠서 다시 합친 값은 처음 스타일과 같다. 고대비는 색 테마만 무시하고 모양 세트는 그대로 쓴다. 나눈 까닭과 버린 대안은 [색 테마, 모양 세트, 강조색](../theme-preset-design.md#형)에 있다.
+
 ### 컴포넌트 칸 — 공용 스타일
 
 앱이 화면 전체에서 통일하고 싶은 **모양의 선택**은 컴포넌트마다 `ui_style`의 한 칸에 둔다. 첫 칸은 탭 막대의 `ui_style::tab_bar`(모양·닫기 단추 보이기·상태 표시 자리·바탕 역할)다. popup 창의 모서리(`ui_style::popup`)도 같은 모양의 칸이지만 tree가 아니라 host가 만드는 창이라 `ui_popup::corner`가 비면 host가 그 popup tree의 스타일, `ui_frame::style`의 차례로 읽는다. popup 도우미는 config의 `style`에서 읽어 `ui_popup::corner`를 채운다 ([popup 오버레이](../popup-overlay-design.md#모서리그림자테두리)). 한 줄 글의 줄바꿈 처리(`ui_style::text`, JSON `text.lineBreak`: `space`·`symbol`·`paragraphs`, 기본 `space`)도 host가 그리는 표면의 스타일(그 tree의 것, `ui_frame::style`의 차례)에서 읽어 한 줄 도우미(`draw_text`·`measure_text`)에 건다 — 도우미에 문맥 인자가 없어서다 ([한 줄 도우미의 줄바꿈](../text-layout-design.md#한-줄-도우미의-줄바꿈)). 칸의 값은 enum과 `palette_role`뿐이라 비교되고 JSON(`tabBar`)에 적힌다. 컴포넌트는 그 칸을 **배치 문맥**(`arrange_context::style`, `make_arranged_tree`의 `style`)에서 읽고, 컴포넌트 config의 `std::optional` 칸이 그 막대 하나만 덮는다. 앱이 한 번 적으면 config에 모양을 적지 않은 모든 막대가 따른다. 자세한 규칙과 다음 컴포넌트를 늘리는 모양은 [탭 막대 스타일과 공용 스타일](../tab-bar-style-design.md)에 있다.

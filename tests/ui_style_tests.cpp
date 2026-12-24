@@ -2,10 +2,14 @@
 
 #include "host/frame_state.h"
 #include "luil/theme/ui_theme.h"
+#include "luil/ui/check_element.h"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <array>
+#include <bit>
+#include <cstddef>
 #include <cstdint>
 
 namespace {
@@ -31,6 +35,91 @@ namespace {
         style.tones.pressed = 0.9f;
         style.metrics.body_font_size = 14.0f;
         style.metrics.control_corner_radius = 0.0f;
+        return style;
+    }
+
+    // 모든 역할이 서로 다른 색인 중립 팔레트다. 팔레트는 색만 담으므로 역할이 늘어도 저절로 채워진다.
+    [[nodiscard]] luil::neutral_color_palette filled_palette(const luil::ui_color first) noexcept
+    {
+        std::array<luil::ui_color, sizeof(luil::neutral_color_palette) / sizeof(luil::ui_color)> colors {};
+        for (std::size_t index { 0 }; index < colors.size(); ++index)
+            colors[index] = first + static_cast<luil::ui_color>(index);
+        return std::bit_cast<luil::neutral_color_palette>(colors);
+    }
+
+    [[nodiscard]] luil::accent_tones filled_tones() noexcept
+    {
+        std::array<float, sizeof(luil::accent_tones) / sizeof(float)> tones {};
+        for (std::size_t index { 0 }; index < tones.size(); ++index)
+            tones[index] = static_cast<float>(index + 1) / 64.0f;
+        return std::bit_cast<luil::accent_tones>(tones);
+    }
+
+    // 아래의 구조적 바인딩은 칸 수를 고정한다. 형에 칸이 늘면 컴파일이 멈추므로, 채우지 않은 새 칸이 양쪽에서
+    // 똑같이 기본값이라 왕복 시험이 그냥 지나가는 일이 없다.
+    [[nodiscard]] luil::ui_metrics filled_metrics()
+    {
+        luil::ui_metrics metrics {};
+        auto& [body_font_size, small_font_size, control_corner_radius, row_corner_radius, font_weights, controls] { metrics };
+        body_font_size = 17.0f;
+        small_font_size = 15.0f;
+        control_corner_radius = 7.0f;
+        row_corner_radius = 9.0f;
+
+        auto& [body_text, small_text, button_text, selected_tab, selected_choice, title] { font_weights };
+        body_text = luil::font_weight::medium;
+        small_text = luil::font_weight::light;
+        button_text = luil::font_weight::semibold;
+        selected_tab = luil::font_weight::bold;
+        selected_choice = luil::font_weight::extra_bold;
+        title = luil::font_weight::black;
+
+        auto& [control_height, choice_height, row_height, header_height, menu_item_height, slider_row_height
+            , check_size, switch_width, switch_height, knob_size, input_clear_size, input_spin_width
+            , tab_close_size, expander_width, accent_swatch_size, accent_swatch_gap, min_hit_size] { controls };
+        control_height = 61.0f;
+        choice_height = 62.0f;
+        row_height = 63.0f;
+        header_height = 64.0f;
+        menu_item_height = 65.0f;
+        slider_row_height = 66.0f;
+        check_size = 67.0f;
+        switch_width = 68.0f;
+        switch_height = 69.0f;
+        knob_size = 70.0f;
+        input_clear_size = 71.0f;
+        input_spin_width = 72.0f;
+        tab_close_size = 73.0f;
+        expander_width = 74.0f;
+        accent_swatch_size = 75.0f;
+        accent_swatch_gap = 76.0f;
+        min_hit_size = 77.0f;
+        return metrics;
+    }
+
+    // 모든 칸이 기본값이 아닌 스타일이다.
+    [[nodiscard]] luil::ui_style filled_style()
+    {
+        luil::ui_style style {};
+        auto& [dark, light, tones, metrics, tab_bar, popup, text] { style };
+        dark = filled_palette(0xFF102030u);
+        light = filled_palette(0xFFA0B0C0u);
+        tones = filled_tones();
+        metrics = filled_metrics();
+
+        auto& [variant, close_visibility, indicator_placement, bar_background, selected_background] { tab_bar };
+        variant = luil::tab_bar_variant::flat;
+        close_visibility = luil::tab_close_visibility::selected_or_hovered;
+        indicator_placement = luil::tab_indicator_placement::close_slot;
+        bar_background = luil::palette_role::notice_background;
+        selected_background = luil::palette_role::accent_soft;
+
+        auto& [corner] { popup };
+        corner = luil::popup_corner::square;
+
+        auto& [line_break, wrap_policy] { text };
+        line_break = luil::single_line_break::paragraphs;
+        wrap_policy = luil::line_break_policy::unicode;
         return style;
     }
 }
@@ -250,6 +339,89 @@ TEST_CASE("compose_palette folds neutral colors, the accent and the tones into o
     {
         const luil::accent_definition blue { luil::accent_for(u8"blue") };
         REQUIRE(luil::compose_palette(neutral, accent) == luil::color_palette_for(luil::color_theme::dark, blue));
+    }
+}
+
+TEST_CASE("Splitting a style into colors and shape and composing them again loses nothing", "[theme][style][compose]")
+{
+    const luil::ui_style filled { filled_style() };
+
+    SECTION("시험하는 스타일은 모든 칸이 기본값과 다르다")
+    {
+        const luil::ui_style defaults {};
+        const auto& [dark, light, tones, metrics, tab_bar, popup, text] { filled };
+        REQUIRE(dark != defaults.dark);
+        REQUIRE(light != defaults.light);
+        REQUIRE(dark != light);
+        REQUIRE(tones != defaults.tones);
+        REQUIRE(metrics != defaults.metrics);
+        REQUIRE(tab_bar != defaults.tab_bar);
+        REQUIRE(popup != defaults.popup);
+        REQUIRE(text != defaults.text);
+    }
+
+    SECTION("나눠서 합치면 처음 스타일이다")
+    {
+        REQUIRE(luil::compose_style(luil::color_scheme_of(filled), luil::shape_style_of(filled)) == filled);
+        const luil::ui_style& built_in { luil::default_ui_style() };
+        REQUIRE(luil::compose_style(luil::color_scheme_of(built_in), luil::shape_style_of(built_in)) == built_in);
+    }
+
+    SECTION("합쳐서 나누면 처음 색과 모양이다")
+    {
+        luil::ui_color_scheme colors {};
+        auto& [dark, light, tones] { colors };
+        dark = filled.dark;
+        light = filled.light;
+        tones = filled.tones;
+
+        luil::ui_shape_style shape {};
+        auto& [metrics, tab_bar, popup, text] { shape };
+        metrics = filled.metrics;
+        tab_bar = filled.tab_bar;
+        popup = filled.popup;
+        text = filled.text;
+
+        const luil::ui_style composed { luil::compose_style(colors, shape) };
+        REQUIRE(luil::color_scheme_of(composed) == colors);
+        REQUIRE(luil::shape_style_of(composed) == shape);
+    }
+}
+
+TEST_CASE("Colors and shape are chosen apart and combine into one style", "[theme][style][compose]")
+{
+    const luil::ui_style& built_in { luil::default_ui_style() };
+    const luil::ui_style other { filled_style() };
+    const luil::accent_definition blue { luil::accent_for(u8"blue") };
+    const luil::ui_style recolored { luil::compose_style(luil::color_scheme_of(other), luil::shape_style_of(built_in)) };
+    const luil::ui_style reshaped { luil::compose_style(luil::color_scheme_of(built_in), luil::shape_style_of(other)) };
+
+    SECTION("팔레트는 고른 색 테마만 따른다")
+    {
+        for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
+        {
+            REQUIRE(luil::color_palette_for(recolored, theme, blue) == luil::color_palette_for(other, theme, blue));
+            REQUIRE(luil::color_palette_for(reshaped, theme, blue) == luil::color_palette_for(built_in, theme, blue));
+            REQUIRE(luil::color_palette_for(recolored, theme, blue) != luil::color_palette_for(reshaped, theme, blue));
+        }
+    }
+
+    SECTION("컨트롤 크기와 컴포넌트 모양은 고른 모양 세트만 따른다")
+    {
+        REQUIRE(luil::shape_style_of(recolored) == luil::shape_style_of(built_in));
+        REQUIRE(luil::shape_style_of(reshaped) == luil::shape_style_of(other));
+        const luil::check_config check {};
+        const float built_in_height { luil::check_element::height_for(check, built_in.metrics) };
+        const float other_height { luil::check_element::height_for(check, other.metrics) };
+        REQUIRE(built_in_height != other_height);
+        REQUIRE(luil::check_element::height_for(check, recolored.metrics) == built_in_height);
+        REQUIRE(luil::check_element::height_for(check, reshaped.metrics) == other_height);
+    }
+
+    SECTION("고대비 팔레트는 어느 색 테마를 골라도 같다")
+    {
+        REQUIRE(luil::color_palette_for(recolored, luil::color_theme::high_contrast, blue)
+            == luil::color_palette_for(reshaped, luil::color_theme::high_contrast, blue));
     }
 }
 
