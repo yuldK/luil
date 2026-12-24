@@ -629,7 +629,7 @@ namespace luil::android {
                 }
 
                 stop();
-                return 0;
+                return exit_code_;
             }
 
         private:
@@ -1226,13 +1226,29 @@ namespace luil::android {
             //  - 명령 처리(`handle_command`) 안에서는 부르지 않는다. 창을 거두는 명령처럼 glue가 끝나기를 기다리는 것이 있어, 앱의
             //    훅이 도는 만큼 Java 메인 thread가 선다.
             //  - 닫기는 이 루프가 처리하므로 훅이 도는 동안 온 닫기는 저절로 훅 뒤로 미뤄진다.
-            //  - 받지 않은 실패를 사용자에게 따로 보이지 않는다. 진단은 logcat에 남는다 (docs/android-design.md).
             void deliver_runtime_failure()
             {
                 if (host_->faulted() && failures_.worker_failure_seen() == false)
                     failures_.push_worker_failure(host_->fault_message());
-                if (failures_.deliver([this](const runtime_failure& failure) { return environment_.delegate != nullptr && environment_.delegate->on_runtime_failure(*host_, failure); }))
-                    finish();
+                const auto notify = [this](const runtime_failure& failure) {
+                    return environment_.delegate != nullptr && environment_.delegate->on_runtime_failure(*host_, failure);
+                };
+                if (failures_.deliver(notify, [this](const runtime_failure& failure) { tell_user(failure); }) == false)
+                    return;
+                exit_code_ = 1;
+                finish();
+            }
+
+            // 앱이 받지 않은 끝내는 실패를 Toast로 알린다. 다른 host의 알림 상자처럼 실패의 글을 그대로 보인다.
+            //  - 상자는 답을 기다리는 동안 그리지 못하는 화면을 붙들어 두어야 한다. Toast는 Activity가 끝나도 시스템이 보인다.
+            //  - Toast는 looper가 있는 thread의 것이라 메인 thread에 넘긴다. 이어지는 `finish`도 같은 메인 looper가 받는다. 한 차례에
+            //    함께 깨어 `finish`가 먼저 돌아도 Activity는 `onDestroy`까지 Context로 남고, 다리는 그때까지 이 일을 버리지 않는다.
+            //  - Activity가 이미 졌으면 다리도 없다. 진단은 쌓을 때 남겼다.
+            void tell_user(const runtime_failure& failure) const
+            {
+                if (app_->destroyRequested != 0)
+                    return;
+                static_cast<void>(post_to_main_thread([message = failure.message](JNIEnv& env, const jobject activity) { show_long_toast(env, activity, message); }));
             }
 
             // 표면이 하나라 그리지 못하면 앱을 계속 돌릴 수 없다. 이 뒤로는 그리지 않는다.
@@ -2399,6 +2415,8 @@ namespace luil::android {
             std::shared_ptr<std::optional<int>> original_orientation_ { std::make_shared<std::optional<int>>() };
             bool dirty_ { false };
             bool finishing_ { false };
+            // `run`의 답이다. 끝내는 실패를 앱에 냈으면 1이다.
+            int exit_code_ { 0 };
             // 앱에 알릴 실행 중 실패다.
             runtime_failure_queue failures_ { &log_error };
             // 그리지 못해 앱을 끝내는 중이다. 렌더러는 남기되 더 부르지 않는다.

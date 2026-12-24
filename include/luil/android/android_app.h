@@ -86,8 +86,8 @@ namespace luil::android {
     //  - 햅틱(`haptic_request`, `app_host::perform_haptic`)은 메인 thread에서 `performHapticFeedback`으로 낸다.
     //    사용자의 터치 피드백 설정을 따른다.
     //  - 실행 중 실패는 `app_delegate::on_runtime_failure`로 알린다. worker가 멈췄거나 그리지 못하면 훅이 돌아온 뒤
-    //    Activity를 끝낸다. 앱이 받지 않아도 사용자에게 상자를 띄우지 않고 logcat에만 남긴다.
+    //    Activity를 끝낸다. 앱이 그 실패를 받지 않았으면 실패의 글을 시스템 Toast로 보인 뒤 끝낸다.
     //  - 화면 남기기와 녹화(`capture_request`, `record_request`)는 지원하지 않는다. 요청마다 `capture_failed`로 답한다.
-    // 반환값은 0이면 정상 종료, 아니면 시작에 실패한 것이다.
+    // 반환값은 0이면 정상 종료, 1이면 시작에 실패했거나 치명적인 실행 중 실패로 끝난 것이다.
     int run_application(android_app* app, const application_config& config, const application_environment& environment);
 }

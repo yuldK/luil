@@ -122,6 +122,59 @@ TEST_CASE("A handler that throws still lets a fatal failure close the app", "[an
     CHECK(record.reports.size() == 4);
 }
 
+TEST_CASE("The user is told only about a fatal failure the app did not accept", "[android][runtime_failure]")
+{
+    recorder record {};
+    std::vector<luil::runtime_failure> told {};
+    const auto tell = [&](const luil::runtime_failure& failure) {
+        // 앱의 훅이 먼저다.
+        CHECK(record.notified.size() == 1);
+        told.push_back(failure);
+    };
+    const auto answer = [&record](const bool accepted) {
+        return [&record, accepted](const luil::runtime_failure& failure) {
+            record.notified.push_back(failure);
+            return accepted;
+        };
+    };
+
+    SECTION("a fatal failure the app did not accept")
+    {
+        record.queue.push({ .kind = luil::runtime_failure_kind::render_failed, .message = u8"render", .fatal = true });
+        CHECK(record.queue.deliver(answer(false), tell));
+        REQUIRE(told.size() == 1);
+        CHECK(told.front().message == u8"render");
+    }
+    SECTION("a fatal failure the app accepted")
+    {
+        record.queue.push({ .kind = luil::runtime_failure_kind::render_failed, .message = u8"render", .fatal = true });
+        CHECK(record.queue.deliver(answer(true), tell));
+        CHECK(told.empty());
+    }
+    SECTION("a failure that does not end the app")
+    {
+        record.queue.push(capture_failure(u8"first"));
+        CHECK_FALSE(record.queue.deliver(answer(false), tell));
+        CHECK(told.empty());
+    }
+    SECTION("a handler that throws did not accept it")
+    {
+        record.queue.push_worker_failure(u8"worker");
+        const auto refuse = [&record](const luil::runtime_failure& failure) -> bool {
+            record.notified.push_back(failure);
+            throw std::runtime_error { "handler" };
+        };
+        CHECK(record.queue.deliver(refuse, tell));
+        CHECK(told.size() == 1);
+    }
+    SECTION("telling the user fails")
+    {
+        record.queue.push_worker_failure(u8"worker");
+        CHECK(record.queue.deliver(answer(false), [](const luil::runtime_failure&) { throw std::runtime_error { "tell" }; }));
+        CHECK_FALSE(record.queue.pending());
+    }
+}
+
 TEST_CASE("A failure without a description still carries a message", "[android][runtime_failure]")
 {
     recorder record {};

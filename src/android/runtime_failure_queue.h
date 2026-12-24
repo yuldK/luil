@@ -20,6 +20,8 @@ namespace luil::android {
         using report_function = std::function<void(const std::u8string&)>;
         // 앱의 훅이다. 앱이 받았으면 참이다.
         using notify_function = std::function<bool(const runtime_failure&)>;
+        // 앱이 받지 않은 끝내는 실패를 사용자에게 알린다.
+        using tell_user_function = std::function<void(const runtime_failure&)>;
 
         explicit runtime_failure_queue(report_function report);
 
@@ -34,7 +36,8 @@ namespace luil::android {
         //  - 훅이 도는 동안 다시 부르면 아무것도 내지 않는다. 그동안 쌓인 것은 훅이 돌아온 뒤의 차례에 나온다.
         //  - 끝내는 실패(`fatal`)를 냈으면 훅의 답과 관계없이 참이다. 남은 것과 그 뒤에 쌓는 것은 진단만 남기고 버린다.
         //  - 훅이 던지면 받지 않은 것으로 본다.
-        [[nodiscard]] bool deliver(const notify_function& notify);
+        //  - `tell_user`는 끝내는 실패를 앱이 받지 않았을 때만, 훅이 돌아온 뒤 한 번 부른다. 던져도 끝내기는 이어진다.
+        [[nodiscard]] bool deliver(const notify_function& notify, const tell_user_function& tell_user = {});
 
     private:
         report_function report_ {};
