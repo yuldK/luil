@@ -240,6 +240,24 @@ TEST_CASE("Bitfield masks after a 40-byte header pick the channels they name", "
     REQUIRE(pixels_of(image) == opaque_sample);
 }
 
+TEST_CASE("A 52-byte header has no alpha mask even when the compression asks for one", "[clipboard][image]")
+{
+    // `BI_ALPHABITFIELDS`(6)인데 머리에는 R·G·B 마스크 셋의 자리만 있다. 넷째를 읽으면 첫 픽셀이 알파 마스크가 된다.
+    const dib_spec spec { .header_size = 52, .width = 3, .height = 2, .compression = bi_bitfields, .masks = { 0x00FF0000u, 0x0000FF00u, 0x000000FFu, 0u } };
+    std::vector<std::uint8_t> block { make_dib(spec, opaque_sample) };
+    put_u32(block, 16, 6u);
+    luil::image_decode_error error {};
+    const luil::ui_image image { decode(dib_data(block), error) };
+    REQUIRE(error.empty());
+    REQUIRE(pixels_of(image) == opaque_sample);
+
+    // 머리뿐인 블록은 그 밖을 읽지 않고 거절한다.
+    block.resize(52);
+    luil::image_decode_error short_error {};
+    REQUIRE(decode(dib_data(block), short_error).valid() == false);
+    REQUIRE(short_error.kind == luil::image_decode_error_kind::incomplete_input);
+}
+
 TEST_CASE("A DIB shorter than its header says is refused", "[clipboard][image]")
 {
     std::vector<std::uint8_t> block { make_dib(dib_spec { .width = 3, .height = 2, .bit_count = 24 }, opaque_sample) };

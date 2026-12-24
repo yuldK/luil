@@ -142,7 +142,7 @@ namespace luil {
             std::array<std::uint32_t, 4> masks {};
             if (bitfields(layout.compression))
             {
-                const std::size_t count { layout.compression == compression_alpha_bitfields ? 4u : 3u };
+                std::size_t count { layout.compression == compression_alpha_bitfields ? 4u : 3u };
                 std::size_t origin { info_header_bytes };
                 if (header_size < header_rgb_masks_end)
                 {
@@ -153,6 +153,12 @@ namespace luil {
                         return false;
                     }
                     origin = header_size;
+                }
+                else
+                {
+                    // 머리 안의 마스크는 머리가 담은 만큼만 읽는다. 52~55바이트 머리에는 알파 자리가 없어,
+                    // 넷을 읽으면 블록 밖이나 픽셀을 알파 마스크로 읽는다.
+                    count = std::min<std::size_t>(count, (header_size - info_header_bytes) / 4u);
                 }
                 for (std::size_t index = 0; index < count; ++index)
                     masks[index] = read_u32(bytes, origin + index * 4u);
