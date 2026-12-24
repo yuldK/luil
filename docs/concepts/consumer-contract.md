@@ -50,6 +50,10 @@ target_link_libraries(my_app PRIVATE luil::luil)
 
 Skia 패키지의 기능별 아카이브를 쓰는 기능은 넷이고 모두 기본은 끈다: `LUIL_ENABLE_SVG`, `LUIL_ENABLE_TEXT_SHAPING`, `LUIL_ENABLE_AVIF`, `LUIL_ENABLE_LOTTIE` ([Skia 빌드 준비](../skia-build.md#기능별-아카이브)). 끈 기능은 아카이브를 링크하지 않고 고지에도 싣지 않으며, 공개 API는 그대로 남아 `unsupported_format`으로 답한다. 켠 기능은 기능별 아카이브가 든 패키지(win-x64 r3, android-arm64 r2 이후)를 요구한다. 설치본의 `luil-config.cmake`는 네 값을 같은 이름으로, 켠 Skia 기능의 목록을 `LUIL_SKIA_FEATURES`로 알린다. 텍스트 모양 잡기는 실행 시점에 플랫폼 ICU(Windows 10 1903, Android 12)를 열고, 없으면 모양 잡기 없이 그린다 ([SVG와 Lottie](../vector-image-design.md)).
 
+### 의존성 설치본의 대조
+
+configure는 Skia·WebView2 설치본 가운데 받기 스크립트가 만든 것(`VERSION.json`이 있는 폴더)을 핀과 대조하고, 다르면 멈춘다 ([구성 검사](../skia-build.md#구성-검사)). 설치 패키지는 luil을 빌드할 때의 핀을 config 옆에 싣고 `LUIL_SKIA_ROOT`·`LUIL_WEBVIEW2_ROOT`의 설치본을 그것과 대조한다. luil 라이브러리를 컴파일한 것과 다른 Skia로 앱을 링크하지 않게 하기 위해서다. 다른 판을 일부러 쓰는 소비자는 `find_package(luil)` 전에 `LUIL_CHECK_DEPENDENCY_PINS`를 `OFF`로 둔다. 그 값으로 빌드한 luil의 설치본은 기본이 `OFF`다. 손으로 빌드한 트리에는 `VERSION.json`이 없어 켠 채로도 지나간다.
+
 ### 판 호환
 
 1.0 전의 minor 판은 API를 깨뜨릴 수 있다. 그래서 설치 패키지는 **같은 minor만** 호환이라고 답한다. `find_package(luil 0.1)`은 설치된 0.1의 뒤 patch를 받아들이고 0.2는 configure에서 거절한다. 소비자는 minor를 올릴 때 요청하는 판번을 함께 올린다. 1.0부터는 같은 major를 호환으로 본다 ([`install.cmake`](../../cmake/install.cmake)). `add_subdirectory`로 들인 소비자는 판번 검사를 거치지 않으므로 핀을 올릴 때 직접 확인한다.

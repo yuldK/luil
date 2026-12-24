@@ -117,6 +117,10 @@ configure_file(
     "${LUIL_GENERATED_INCLUDE_DIRECTORY}/luil/generated/version.h"
     @ONLY)
 
+# 받아 온 Skia·WebView2 설치본(VERSION.json이 있는 폴더)이 저장소의 핀과 다르면 configure를 멈춘다.
+# 일부러 다른 판을 쓰는 자리에서만 끈다. 손으로 빌드한 트리는 켠 채로도 지나간다.
+option(LUIL_CHECK_DEPENDENCY_PINS "Fail when a fetched Skia or WebView2 package differs from the pin file." ON)
+
 # Skia 헤더와 라이브러리 위치를 정한다.
 # 기본값은 fetch_skia.ps1의 설치 디렉터리이며 직접 빌드한 트리도 지정할 수 있다.
 # skia-prep에 헤더가 없고 third_party/skia에 있으면 해당 소스 트리를 사용한다.

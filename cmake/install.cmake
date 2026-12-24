@@ -72,4 +72,15 @@ function(luil_install_rules)
         "${LUIL_CMAKE_DIRECTORY}/string_table.cmake"
         "${LUIL_CMAKE_DIRECTORY}/generate_strings.cmake"
         DESTINATION lib/cmake/luil)
+
+    # config가 소비자의 Skia·WebView2 설치본을 이 luil을 빌드한 핀과 대조한다 (dependencies/skia.cmake·webview2.cmake).
+    if(LUIL_SKIA_TARGET STREQUAL "win-x64")
+        set(skia_pin "${LUIL_THIRD_PARTY_DIRECTORY}/skia-prep.json")
+    else()
+        set(skia_pin "${LUIL_THIRD_PARTY_DIRECTORY}/skia-prep-${LUIL_SKIA_TARGET}.json")
+    endif()
+    install(FILES "${skia_pin}" DESTINATION lib/cmake/luil)
+    if(LUIL_ENABLE_WEBVIEW)
+        install(FILES "${LUIL_THIRD_PARTY_DIRECTORY}/webview2-prep.json" DESTINATION lib/cmake/luil)
+    endif()
 endfunction()

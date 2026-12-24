@@ -244,6 +244,93 @@ function(luil_check_skia_ios_deployment build_directory)
     endif()
 endfunction()
 
+# JSON 글에서 값 하나를 읽는다. 읽지 못하면 비운다.
+function(luil_read_skia_record output_variable json_text)
+    string(JSON value ERROR_VARIABLE error GET "${json_text}" ${ARGN})
+    if(error)
+        set(value "")
+    endif()
+    set(${output_variable} "${value}" PARENT_SCOPE)
+endfunction()
+
+# 설치본이 핀이 말하는 그 패키지인지 본다. 핀을 올리고 받기 스크립트를 다시 돌리지 않은 자리는 파일과 GN 인자
+# 검사를 모두 지나 옛 Skia로 조용히 빌드되기 때문이다. 판정의 근거는 받기 스크립트가 설치본에 적은 VERSION.json이고,
+# 견주는 값은 그 스크립트가 설치를 생략할 때 보는 것과 같다 (scripts/fetch_skia.ps1).
+#  - VERSION.json이 없으면 손으로 빌드한 트리다. 견줄 것이 없으므로 지나간다.
+#  - 남은 인자는 이 패키지의 `out/` 산출물을 쓰는 구성(Debug·Release)이다. 그 구성은 아카이브의 해시까지 본다.
+#  - `-Symbols`로 받은 Release는 심볼 자산의 해시를 적으므로 그것도 받아들인다.
+function(luil_check_skia_pin package_root pin_file)
+    if(DEFINED LUIL_CHECK_DEPENDENCY_PINS AND NOT LUIL_CHECK_DEPENDENCY_PINS)
+        return()
+    endif()
+    if(NOT EXISTS "${package_root}/VERSION.json")
+        return()
+    endif()
+    if(NOT EXISTS "${pin_file}")
+        message(FATAL_ERROR "The Skia pin file was not found: ${pin_file}")
+    endif()
+    file(READ "${pin_file}" pin_text)
+    file(READ "${package_root}/VERSION.json" installed_text)
+
+    set(differences "")
+    foreach(field IN ITEMS
+        "skia_commit=skia.commit"
+        "package_revision=package_revision"
+        "png_codec=png_codec"
+        "target=target"
+        "toolchain=toolchain.compiler")
+        string(REGEX MATCH "^([^=]+)=(.+)$" matched "${field}")
+        set(name "${CMAKE_MATCH_1}")
+        string(REPLACE "." ";" installed_path "${CMAKE_MATCH_2}")
+        luil_read_skia_record(pinned "${pin_text}" "${name}")
+        luil_read_skia_record(installed "${installed_text}" ${installed_path})
+        if(NOT installed STREQUAL pinned)
+            list(APPEND differences "${name}: installed '${installed}', pinned '${pinned}'")
+        endif()
+    endforeach()
+
+    # 옮기다 끊긴 설치 자리는 받기 스크립트가 이 표지를 남긴다.
+    luil_read_skia_record(incomplete "${installed_text}" incomplete)
+    if(incomplete)
+        list(APPEND differences "the installation is incomplete")
+    endif()
+
+    foreach(flavor IN LISTS ARGN)
+        luil_read_skia_record(installed "${installed_text}" configurations "${flavor}" archive_sha256)
+        string(TOLOWER "${installed}" installed)
+        set(accepted "")
+        foreach(asset IN ITEMS "${flavor}" "${flavor}Symbols")
+            luil_read_skia_record(pinned "${pin_text}" assets "${asset}" sha256)
+            string(TOLOWER "${pinned}" pinned)
+            if(NOT pinned STREQUAL "")
+                list(APPEND accepted "${pinned}")
+            endif()
+        endforeach()
+        if(installed STREQUAL "" OR NOT installed IN_LIST accepted)
+            string(JOIN "' or '" accepted_text ${accepted})
+            list(APPEND differences "${flavor} archive sha256: installed '${installed}', pinned '${accepted_text}'")
+        endif()
+    endforeach()
+
+    if(differences STREQUAL "")
+        return()
+    endif()
+    set(flavors ${ARGN})
+    if(NOT flavors)
+        set(flavors Debug Release)
+    endif()
+    string(JOIN "," flavor_list ${flavors})
+    luil_read_skia_record(target "${pin_text}" target)
+    string(JOIN "\n  " difference_text ${differences})
+    message(FATAL_ERROR
+        "The Skia package does not match the pin file.\n"
+        "Package: ${package_root}\n"
+        "Pin    : ${pin_file}\n"
+        "  ${difference_text}\n"
+        "Fetch it: pwsh -Command \"& ./scripts/fetch_skia.ps1 -Target ${target} -Configuration ${flavor_list}\"\n"
+        "To build with this package anyway, set LUIL_CHECK_DEPENDENCY_PINS=OFF.")
+endfunction()
+
 # flavor 하나의 산출물 전체를 검사한다.
 # Skia 빌드는 skia.lib 하나가 아니라 external별 라이브러리를 함께 낸다.
 function(luil_check_skia_build flavor build_directory)
@@ -413,6 +500,36 @@ function(luil_find_skia)
     if(LUIL_SKIA_NEEDS_RELEASE)
         luil_check_skia_build(Release "${LUIL_SKIA_BUILD_RELEASE}" ${skia_components})
         list(APPEND validated_flavors Release)
+    endif()
+
+    # 핀은 설치본 config 옆의 것이 먼저다. 그 luil을 빌드할 때의 핀이다. 빌드 트리에서는 third_party의 것이다.
+    if(LUIL_SKIA_TARGET STREQUAL "win-x64")
+        set(pin_name "skia-prep.json")
+    else()
+        set(pin_name "skia-prep-${LUIL_SKIA_TARGET}.json")
+    endif()
+    set(pin_file "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/${pin_name}")
+    if(NOT EXISTS "${pin_file}")
+        get_filename_component(pin_file
+            "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../../third_party/${pin_name}" ABSOLUTE)
+    endif()
+    # 다른 곳의 빌드를 가리킨 구성은 패키지의 아카이브와 상관이 없다.
+    set(packaged_flavors "")
+    foreach(flavor IN LISTS validated_flavors)
+        string(TOUPPER "${flavor}" flavor_name)
+        string(TOLOWER "${flavor}" flavor_directory)
+        get_filename_component(build_directory "${LUIL_SKIA_BUILD_${flavor_name}}" ABSOLUTE)
+        get_filename_component(packaged_directory
+            "${LUIL_SKIA_ROOT}/out/skia-ui-${flavor_directory}" ABSOLUTE)
+        if(build_directory STREQUAL packaged_directory)
+            list(APPEND packaged_flavors "${flavor}")
+        endif()
+    endforeach()
+    luil_check_skia_pin("${LUIL_SKIA_ROOT}" "${pin_file}" ${packaged_flavors})
+    # 핀이나 설치본이 바뀌면 다시 구성해 대조한다.
+    if(EXISTS "${pin_file}" AND EXISTS "${LUIL_SKIA_ROOT}/VERSION.json")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+            "${pin_file}" "${LUIL_SKIA_ROOT}/VERSION.json")
     endif()
 
     # 두 번째 `find_package(luil)`에서는 target이 이미 서 있다. 위의 검사와 아래에서 호출자에게
