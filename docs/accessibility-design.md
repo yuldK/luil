@@ -71,7 +71,7 @@ Modal dialog(`modal_host_config::name`)와 선택 묶음(`choice_group_config::n
 
 - 조각의 id는 `<owner>/block/<차례>`다. 내용에서 얻은 id는 늘어나는 블록을 frame마다 다른 element로 만들어 provider와 화면 읽기의 자리가 끊긴다. 대신 앞에 블록이 끼거나 빠지면 뒤의 차례가 밀려, 화면 읽기의 자리가 같은 차례의 다른 블록에 선다.
 - 차례가 밀린 조각을 모두 읽지 않도록 조각은 `access_info::positional_id`를 단다. 발행본 대조는 이전 발행본의 같은 부모 아래에서 밀려난 글과 같은 글이면 옮겨 온 것으로 보아 알리지 않는다. 빠진 블록도 새로 읽을 글이 없어 알리지 않는다. 블록의 순서만 바뀌어도 알림이 없다.
-- 링크는 `access_info::mirrors_text`를 단다. 글이 블록의 글에 이미 들어 있어, 링크가 알리면 같은 글이 두 번 읽힌다. macOS·iOS가 live region의 글을 모을 때(`ax_live_text`)도 안쪽의 이런 요소를 뺀다.
+- 링크는 `access_info::mirrors_text`를 단다. 글이 블록의 글에 이미 들어 있어, 링크가 알리면 같은 글이 두 번 읽힌다. macOS·iOS가 live region의 글을 모을 때(`ax_live_text`)도, iOS가 이름 없는 행·단추의 label을 안쪽 글로 지을 때도 안쪽의 이런 요소를 뺀다.
 
 `tree`와 `table`은 `list`처럼 항목의 선택 container다(`access_selection_container`). 표의 본문은 행을 고르는 DataGrid로 선다. Windows의 `table_element` 본문에는 Grid·Table 패턴도 붙는다.
 
