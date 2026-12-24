@@ -1543,6 +1543,67 @@ TEST_CASE("One decoded frame equals that frame of the whole animation", "[ui][im
     }
 }
 
+namespace {
+    // `side`×`side` 화면에 1×1 점을 번갈아 두 자리에 찍는 gif다. 점이 바로 앞 점을 덮지 않아 장마다
+    // 바로 앞 장이 필요하고, 사슬 길이가 곧 장 수다.
+    [[nodiscard]] std::vector<std::uint8_t> chained_gif(const int side, const int frames)
+    {
+        const std::uint8_t low { static_cast<std::uint8_t>(side) };
+        const std::uint8_t high { static_cast<std::uint8_t>(side >> 8) };
+        std::vector<std::uint8_t> bytes { 'G', 'I', 'F', '8', '9', 'a', low, high, low, high, 0x80, 0, 0, 0xFF, 0, 0, 0, 0xFF, 0 };
+        for (int frame { 0 }; frame < frames; ++frame)
+        {
+            const std::uint8_t left { static_cast<std::uint8_t>(frame % 2) };
+            bytes.insert(bytes.end(), { 0x21, 0xF9, 0x04, 0x04, 0x0A, 0x00, 0x00, 0x00, 0x2C, left, 0, 0, 0, 1, 0, 1, 0, 0x00, 0x02, 0x02, 0x44, 0x01, 0x00 });
+        }
+        bytes.push_back(0x3B);
+        return bytes;
+    }
+}
+
+TEST_CASE("A deep frame chain is walked one frame at a time and stops when asked", "[ui][image][frames][cancel]")
+{
+    // 코덱에게 앞 장을 맡기면 사슬만큼 재귀해 stack이 넘친다.
+    constexpr int frames { 100000 };
+    const std::vector<std::uint8_t> bytes { chained_gif(2, frames) };
+    luil::image_decode_error error {};
+    const luil::ui_image last { luil::decode_image_frame_bytes(bytes, frames - 1, {}, error) };
+    REQUIRE(error.empty());
+    // 윗줄의 두 점이 겹겹이 남아 있고 아랫줄은 투명이라 배경이다.
+    const luil::ui_color red { 0xFFFF0000 };
+    const luil::ui_color background { luil::color_palette_for(luil::color_theme::dark).window_background };
+    REQUIRE(raster_pixels(last, 2, 2) == std::vector<luil::ui_color> { red, red, background, background });
+
+    const auto asked { std::make_shared<int>(0) };
+    luil::image_decode_error cancelled {};
+    REQUIRE(luil::decode_image_frame_bytes(bytes, frames - 1, { .cancelled = cancelled_after(asked, 50) }, cancelled).valid() == false);
+    REQUIRE(cancelled.kind == luil::image_decode_error_kind::cancelled);
+    // 사슬 끝까지 가지 않고 그 자리에서 접는다.
+    REQUIRE(*asked == 51);
+}
+
+TEST_CASE("An animation whose composition work is beyond the limit is refused", "[ui][image][animation][frames]")
+{
+    // 2048×2048 화면(4 M 픽셀)에 1100장이면 원본 × 장 수가 4 G 픽셀을 넘는다. 줄여 받아도 합성은 원본
+    // 크기라 `max_width`로 낮아지지 않는다.
+    constexpr int frames { 1100 };
+    const std::vector<std::uint8_t> bytes { chained_gif(2048, frames) };
+    luil::image_decode_error whole {};
+    REQUIRE(luil::decode_animated_image_bytes(bytes, { .max_width = 16 }, whole).valid() == false);
+    REQUIRE(whole.kind == luil::image_decode_error_kind::animation_too_large);
+
+    luil::image_decode_error late {};
+    REQUIRE(luil::decode_image_frame_bytes(bytes, frames - 1, {}, late).valid() == false);
+    REQUIRE(late.kind == luil::image_decode_error_kind::animation_too_large);
+    REQUIRE(late.frame == static_cast<std::size_t>(frames - 1));
+
+    // 사슬이 짧은 앞 장은 읽는다. 장 목록도 합성하지 않으므로 그대로다.
+    luil::image_decode_error early {};
+    REQUIRE(luil::decode_image_frame_bytes(bytes, 3, { .max_width = 16 }, early).valid());
+    REQUIRE(early.empty());
+    REQUIRE(luil::read_image_frames_bytes(bytes, early).durations.size() == static_cast<std::size_t>(frames));
+}
+
 TEST_CASE("A frame outside the list, a cancelled frame and a smaller frame", "[ui][image][frames][cancel]")
 {
     luil::image_decode_error error {};
