@@ -259,3 +259,23 @@ TEST_CASE("A size-limited webp that cannot fit, is cancelled or has no pixels", 
     REQUIRE(luil::encode_webp_within(luil::ui_image {}, {}, empty_error).bytes.empty());
     REQUIRE(empty_error == u8"The image is empty.");
 }
+
+TEST_CASE("A size-limited webp with no minimum side stops at one pixel", "[ui][image][encode][limit]")
+{
+    const luil::ui_image noise { make_noise_image(16) };
+    for (const int minimum_side : { 1, 0, -5 })
+    {
+        CAPTURE(minimum_side);
+        // 1×1 webp보다 작은 한도다. 끝나지 않으면 접힘 갈고리가 끊고 `cancelled`로 드러난다.
+        luil::webp_size_limit_options options {};
+        options.maximum_bytes = 10u;
+        options.minimum_side = minimum_side;
+        const auto asked { std::make_shared<int>(0) };
+        options.cancelled = [asked] { return ++*asked > 1'000; };
+        std::u8string error {};
+        const luil::webp_size_limit_result result { luil::encode_webp_within(noise, options, error) };
+        REQUIRE(result.cancelled == false);
+        REQUIRE(result.bytes.empty());
+        REQUIRE(error.find(u8"even at 1x1") != std::u8string::npos);
+    }
+}
