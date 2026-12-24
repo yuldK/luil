@@ -141,6 +141,47 @@ TEST_CASE("Breadcrumb parts navigate, open children and list the folded segments
     REQUIRE(tree.root()->focus_group() == luil::focus_axis::horizontal);
 }
 
+TEST_CASE("A breadcrumb that cannot open its folded segments shows no button for them", "[ui][breadcrumb]")
+{
+    luil::breadcrumb_config config { make_config() };
+    config.open_collapsed = nullptr;
+    auto element { std::make_unique<luil::breadcrumb_element>(config) };
+    luil::breadcrumb_element* const bar { element.get() };
+    luil::arrange_context context {};
+    context.slot = { 0.0f, 0.0f, 180.0f, 24.0f };
+    context.measurer = &half_size_measurer;
+    bar->arrange(context);
+    const luil::ui_tree tree { std::move(element) };
+    // 접는 수와 남은 조각의 자리는 단추가 있을 때와 같다.
+    REQUIRE(bar->collapsed() == 2u);
+    REQUIRE(tree.find(luil::breadcrumb_collapsed_id(u8"path")) == nullptr);
+    const luil::ui_element* const documents { tree.find(luil::breadcrumb_segment_id(u8"path", u8"documents")) };
+    REQUIRE(documents != nullptr);
+    REQUIRE(documents->bounds().x == 40.0f);
+    // 말줄임 표시 자리는 누르는 자리가 아니다.
+    const luil::ui_element* const hit { tree.hit_test(12.0f, 12.0f) };
+    REQUIRE((hit == nullptr || hit->id().kind == luil::ui_element_kind::breadcrumb));
+}
+
+TEST_CASE("A folded breadcrumb button without a label is named by the segments it holds", "[ui][breadcrumb]")
+{
+    luil::breadcrumb_config config { make_config() };
+    config.collapsed_label.clear();
+    config.segments[0].access_name = u8"드라이브";
+    auto element { std::make_unique<luil::breadcrumb_element>(config) };
+    luil::breadcrumb_element* const bar { element.get() };
+    luil::arrange_context context {};
+    context.slot = { 0.0f, 0.0f, 180.0f, 24.0f };
+    context.measurer = &half_size_measurer;
+    bar->arrange(context);
+    const luil::ui_tree tree { std::move(element) };
+    REQUIRE(bar->collapsed() == 2u);
+    const luil::ui_element* const overflow { tree.find(luil::breadcrumb_collapsed_id(u8"path")) };
+    REQUIRE(overflow != nullptr);
+    REQUIRE(overflow->accessibility().name == u8"드라이브 › Users");
+    REQUIRE(overflow->tooltip().empty());
+}
+
 TEST_CASE("Start elision keeps the end of a path on a grapheme boundary", "[ui][breadcrumb][elide]")
 {
     const SkFont font { luil::configured_ui_typeface(), 12.0f };

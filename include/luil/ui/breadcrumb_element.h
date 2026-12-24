@@ -35,6 +35,7 @@ namespace luil {
         // `breadcrumb_chevron_id`로 그 단추를 찾는다.
         std::function<input_action(const std::u8string& key, const ui_action_context& context)> open_children {};
         // 폭이 모자라 앞쪽 조각을 접었을 때 그 "…" 단추를 눌렀다. 접힌 조각의 키다 (앞에서부터).
+        //  - 비어 있으면 단추를 세우지 않는다. 접은 자리에는 누를 수도 초점이 설 수도 없는 "…" 표시만 남는다.
         std::function<input_action(const std::vector<std::u8string>& keys, const ui_action_context& context)> open_collapsed {};
         // 조각을 가운데 버튼으로 눌렀다 (새 탭에서 열기). 비어 있으면 받지 않는다.
         std::function<input_action(const std::u8string& key)> middle_click {};
@@ -47,7 +48,8 @@ namespace luil {
         std::u8string current_label {};
         // 꺾쇠 단추의 tooltip이자 이름의 뒤다 ("하위 항목" → "문서 · 하위 항목").
         std::u8string children_label {};
-        // 접은 단추의 tooltip이자 이름이다 ("앞 경로").
+        // 접은 단추의 tooltip이자 이름이다 ("앞 경로"). 비어 있으면 tooltip이 없고, 접근 이름은 접힌 조각의 이름을
+        // " › "로 이은 글이다.
         std::u8string collapsed_label {};
         // 앞에서 이만큼의 조각은 접지 않는다 (작업 공간·드라이브). 0이면 지금처럼 맨 앞부터 접는다.
         //  - 접기는 그 다음 조각부터이고 "…" 단추는 고정 조각 바로 뒤에 선다. 지금 자리는 고정하지 않아도 접지 않는다.
@@ -98,11 +100,15 @@ namespace luil {
         [[nodiscard]] std::size_t collapsed() const noexcept;
 
     private:
+        [[nodiscard]] std::u8string collapsed_names() const;
+
         breadcrumb_config config_ {};
         // 조각마다의 글 element와 꺾쇠(없으면 nullptr)다 (설정 차례).
         std::vector<ui_element*> items_ {};
         std::vector<ui_element*> chevrons_ {};
+        // 접은 단추다. 열 길이 없으면 nullptr이고 `overflow_box_`에 표시만 그린다.
         ui_element* overflow_ { nullptr };
+        rect_f overflow_box_ {};
         std::size_t collapsed_ { 0 };
     };
 }

@@ -160,8 +160,12 @@ namespace luil {
         set_focus_group(focus_axis::horizontal);
 
         // 접은 단추는 고정 조각 바로 뒤(고정이 없으면 맨 앞)다 — 화면의 차례가 보조 기술의 차례다.
+        //  - 접힌 조각을 열 길(`open_collapsed`)이 없으면 단추를 세우지 않는다. 눌러도 아무 일이 없는 단추는 고장으로 보인다.
+        //    자리는 그대로 두고 말줄임 글리프만 긋는다 (`draw`).
         const std::size_t pinned { pinned_count(config_) };
         const auto add_overflow = [this] {
+            if (config_.open_collapsed == nullptr)
+                return;
             button_config overflow_config {};
             overflow_config.glyph = codicons::icon_ellipsis;
             overflow_config.icon_size = glyph_size;
@@ -218,7 +222,7 @@ namespace luil {
                 chevrons_.push_back(nullptr);
         }
 
-        if (config_.open_collapsed != nullptr)
+        if (overflow_ != nullptr)
             overflow_->set_action(ui_trigger::left_click, [this, open = config_.open_collapsed](const ui_action_context& context) -> std::vector<input_action> {
                 std::vector<std::u8string> keys {};
                 const std::size_t first { pinned_count(config_) };
@@ -283,11 +287,22 @@ namespace luil {
             x += clipped;
         };
         const std::size_t pinned { pinned_count(config_) };
-        overflow_->set_visible(collapsed_ > 0);
+        overflow_box_ = {};
+        if (overflow_ != nullptr)
+        {
+            overflow_->set_visible(collapsed_ > 0);
+            // 앱이 단추의 글을 주지 않으면 접힌 조각의 이름을 이은 것이 접근 이름이다. 글리프뿐인 단추는 읽을 것이 없다.
+            if (config_.collapsed_label.empty())
+                overflow_->set_access_name(collapsed_names());
+        }
         const auto place_overflow = [&] {
             if (collapsed_ == 0)
                 return;
-            place(*overflow_, overflow_width * scale);
+            overflow_box_ = { x, box.y, std::max(0.0f, std::min(overflow_width * scale, right - x)), box.height };
+            if (overflow_ != nullptr)
+                place(*overflow_, overflow_width * scale);
+            else
+                x += overflow_box_.width;
             // 접은 단추 뒤의 꺾쇠는 그리기만 하는 칸이다.
             x += separator_width * scale;
         };
@@ -329,12 +344,30 @@ namespace luil {
                     draw_centered_glyph(context.canvas, codicons::icon_chevron_right, slot, font, paint);
             };
             if (collapsed_ > 0)
-                separator_after(overflow_->bounds());
+            {
+                if (overflow_ == nullptr && overflow_box_.width >= glyph_size * scale)
+                    draw_centered_glyph(context.canvas, codicons::icon_ellipsis, overflow_box_, font, paint);
+                separator_after(overflow_box_);
+            }
             for (std::size_t index { 0 }; index < items_.size(); ++index)
                 if (items_[index]->visible() && chevrons_[index] == nullptr && has_separator(config_, index))
                     separator_after(items_[index]->bounds());
         }
         draw_children(context, interaction);
+    }
+
+    std::u8string breadcrumb_element::collapsed_names() const
+    {
+        std::u8string names {};
+        const std::size_t first { pinned_count(config_) };
+        for (std::size_t index { first }; index < first + collapsed_ && index < config_.segments.size(); ++index)
+        {
+            const breadcrumb_segment& segment { config_.segments[index] };
+            if (names.empty() == false)
+                names += u8" › ";
+            names += segment.access_name.empty() ? segment.label : segment.access_name;
+        }
+        return names;
     }
 
     access_info breadcrumb_element::accessibility() const

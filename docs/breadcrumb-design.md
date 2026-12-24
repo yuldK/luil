@@ -25,6 +25,7 @@ path.current_label = u8"현재 위치";
 
 **폭이 모자라면 앞에서부터 접는다.** 앞쪽 조각들을 "…" 단추 하나로 바꾸고, 그 단추가 접힌 조각의 키를 앞에서부터 `open_collapsed`로 낸다. 앱은 그 키로 메뉴를 연다.
 
+- `open_collapsed`가 비면 단추를 세우지 않고 같은 자리에 "…" 글리프만 긋는다. 눌러도 아무 일이 없는 단추는 고장으로 보이고, 초점이 설 까닭도 없다. 접는 수와 폭은 단추가 있을 때와 같다.
 - 접을 수는 배치가 정한다(`collapsed_count`) — 들어가는 가장 작은 수다. 같은 설정이라도 폭이 바뀌면 다시 접는다.
 - 지금 자리는 끝까지 남는다. 그마저 들어가지 않으면 그 글의 끝을 줄인다.
 - 조각 하나를 접어도 "…" 단추가 같은 폭을 차지해 줄지 않으면 그다음 수로 간다. 폭이 줄지 않는 접기는 하지 않는다.
@@ -49,6 +50,7 @@ row->add(std::move(search), luil::stack_item { .length = 200.0f });
 - 막대는 이름 있는 `access_role::navigation`이다. UIA에서는 Group에 navigation 랜드마크(`UIA_NavigationLandmarkTypeId`)를 단다 — 화면 읽기 프로그램의 랜드마크 이동으로 닿는다.
 - 조각은 링크다. 지금 자리는 이름 뒤에 `current_label`을 붙인다("Documents · 현재 위치" — 앱 화면 규칙의 "접근성 이름에는 상태를 함께 쓴다").
 - 꺾쇠의 이름·tooltip은 "조각 · `children_label`", "…" 단추는 `collapsed_label`이다. 글은 앱의 언어로 준다.
+- `collapsed_label`이 비면 "…" 단추의 접근 이름은 접힌 조각의 이름을 " › "로 이은 글이다. 글리프뿐인 단추가 이름 없이 서지 않고, 라이브러리 문자열을 더하지 않아도 앱의 언어로 읽힌다. tooltip은 세우지 않는다.
 
 ## 앞쪽 말줄임
 
@@ -56,7 +58,8 @@ row->add(std::move(search), luil::stack_item { .length = 200.0f });
 
 ## 검증
 
-- `tests/breadcrumb_tests.cpp`: 폭에 따른 접기 수(줄지 않는 접기를 건너뜀, 지금 자리만 남김), 숨은 조각과 "…" 단추가 내는 접힌 키, 조각·꺾쇠의 메시지, 지금 자리의 이름·누를 것 없음, navigation 역할과 가로 묶음, 앞쪽 말줄임의 끝 보존과 글자소 경계.
+- `tests/breadcrumb_tests.cpp`: 폭에 따른 접기 수(줄지 않는 접기를 건너뜀, 지금 자리만 남김), 숨은 조각과 "…" 단추가 내는 접힌 키, 조각·꺾쇠의 메시지, 지금 자리의 이름·누를 것 없음, navigation 역할과 가로 묶음, 앞쪽 말줄임의 끝 보존과 글자소 경계, `open_collapsed`가 빈 막대에 단추가 서지 않는 것, `collapsed_label`이 빈 단추의 접근 이름.
 - `tests/breadcrumb_detail_tests.cpp`: 고정 조각이 접히지 않고 "…" 단추가 그 뒤에 서는 것, 접힌 키가 고정 조각을 빼는 것, `width_for`·`preferred_size`의 접힌 폭, 줄어드는 맞춤 항목 안에서 막대가 접힌 폭에 서는 것, 글리프의 폭과 접근 이름, 지금 자리 칩의 칠.
+- `tests/palette_role_raster_tests.cpp`: 단추가 없는 접은 자리에도 말줄임 글리프가 칠해지는 것.
 - `tests/uia_provider_tests.cpp`: navigation 역할의 Group과 랜드마크.
 - 데모 "버튼과 컨트롤" 페이지의 경로 막대(창 폭을 줄이면 앞부터 접힌다).
