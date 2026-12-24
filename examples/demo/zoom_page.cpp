@@ -1,5 +1,6 @@
 #include "demo/zoom_page.h"
 
+#include "luil/ui/accessibility.h"
 #include "luil/ui/dialog_elements.h"
 #include "luil/ui/stack_element.h"
 
@@ -8,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #include <utility>
 
 namespace demo {
@@ -75,6 +77,114 @@ namespace demo {
             float rotation_ { 0.0f };
             float scale_ { 1.0f };
             luil::zoom_point origin_ {};
+        };
+
+        // 지금 각도를 바늘로 보이고 키로 돌리는 다이얼이다. 라이브러리에 없는 요소라 보조 기술에 내줄 정보(`accessibility`),
+        // 보조 기술의 실행(`access_actions`), 키 걸음(`set_key_step_target`)을 스스로 답한다.
+        class rotation_dial final : public luil::ui_element
+        {
+        public:
+            rotation_dial(const float rotation, const float step)
+                : ui_element { { kind_layout, u8"zoom-rotation-dial" } }
+                , rotation_ { rotation }
+                , step_ { step }
+            {
+                // 누름 동작이 없는 요소라 Tab의 자리를 스스로 정한다.
+                set_tab_stop(true);
+                set_access_name(u8"회전 다이얼");
+                set_tooltip(u8"화살표 " + to_u8(static_cast<int>(step_)) + u8"°, Page " + to_u8(static_cast<int>(page())) + u8"°, Home 0°, End 180°");
+                // 화살표 두 축을 모두 받는다. 오른쪽과 위가 시계 방향이다. 초점은 다이얼에 남는다.
+                luil::key_step_target steps {};
+                steps.axis = luil::focus_axis::both;
+                steps.up_increases = true;
+                steps.on_step = [this](const luil::value_step step) { return std::optional { turn_to(target_of(step)) }; };
+                set_key_step_target(std::move(steps));
+            }
+
+            void arrange(const luil::arrange_context& context) override
+            {
+                scale_ = context.scale;
+                const float side { std::min(context.slot.width, context.slot.height) };
+                set_bounds({ context.slot.x, context.slot.y, side, side });
+            }
+
+            void draw(luil::draw_context& context, const luil::interaction_snapshot& interaction) const override
+            {
+                static_cast<void>(interaction);
+                const luil::rect_f box { bounds() };
+                const float center_x { box.x + box.width / 2.0f };
+                const float center_y { box.y + box.height / 2.0f };
+                const float radius { std::max(0.0f, box.width / 2.0f - 2.0f * scale_) };
+                const float angle { rotation_ * std::numbers::pi_v<float> / 180.0f };
+                SkPaint paint {};
+                paint.setAntiAlias(true);
+                paint.setStyle(SkPaint::kStroke_Style);
+                paint.setStrokeWidth(2.0f * scale_);
+                paint.setColor(context.palette.secondary_foreground);
+                context.canvas.drawCircle(center_x, center_y, radius, paint);
+                // 0도는 위이고 양수가 시계 방향이다 (확대 보기의 회전과 같다).
+                paint.setColor(context.palette.accent);
+                context.canvas.drawLine(center_x, center_y, center_x + radius * std::sin(angle), center_y - radius * std::cos(angle), paint);
+            }
+
+            // 보조 기술에는 범위가 있는 값(slider)이다. 값 글은 화면의 각도 label과 같은 말이다.
+            [[nodiscard]] luil::access_info accessibility() const override
+            {
+                luil::access_info info { .role = luil::access_role::slider };
+                info.name = access_name();
+                info.range = luil::access_range { -180.0f, 180.0f, rotation_, step_, page() };
+                info.value = to_u8(static_cast<int>(std::lround(rotation_))) + u8"°";
+                return info;
+            }
+
+            // 값 정하기만 스스로 답한다. 범위 밖의 값은 끝으로 자른다. 그 밖의 명령은 기본에 맡긴다.
+            [[nodiscard]] std::optional<std::vector<luil::input_action>> access_actions(const luil::access_request& request) const override
+            {
+                if (request.command != luil::access_command::set_value)
+                    return ui_element::access_actions(request);
+                if (std::isnan(request.value))
+                    return std::vector<luil::input_action> {};
+                return turn_to(std::clamp(request.value, -180.0f, 180.0f));
+            }
+
+        private:
+            [[nodiscard]] float page() const noexcept
+            {
+                return 3.0f * step_;
+            }
+
+            [[nodiscard]] float target_of(const luil::value_step step) const noexcept
+            {
+                switch (step)
+                {
+                case luil::value_step::decrease:
+                    return rotation_ - step_;
+                case luil::value_step::increase:
+                    return rotation_ + step_;
+                case luil::value_step::decrease_page:
+                    return rotation_ - page();
+                case luil::value_step::increase_page:
+                    return rotation_ + page();
+                case luil::value_step::minimum:
+                    return 0.0f;
+                case luil::value_step::maximum:
+                    return 180.0f;
+                }
+                return rotation_;
+            }
+
+            // 단추·키와 같은 `rotate_intent`는 상대 각도다. 180도를 넘는 값은 확대 보기의 계산이 접는다.
+            // 지금 각도면 빈 목록이라 키를 삼키되 할 일이 없다.
+            [[nodiscard]] std::vector<luil::input_action> turn_to(const float target) const
+            {
+                if (target == rotation_)
+                    return {};
+                return { luil::make_app_action(rotate_intent { target - rotation_, {} }) };
+            }
+
+            float rotation_ { 0.0f };
+            float step_ { 0.0f };
+            float scale_ { 1.0f };
         };
     }
 
@@ -172,6 +282,7 @@ namespace demo {
         rotation_controls->add(rotate_button(u8"zoom-rotate-left", u8"-15°", -settings.rotation_step), 56.0f);
         rotation_controls->add(rotate_button(u8"zoom-rotate-right", u8"+15°", settings.rotation_step), 56.0f);
         rotation_controls->add(rotate_button(u8"zoom-rotate-reset", u8"0°", -state_.rotation), 48.0f);
+        rotation_controls->add(std::make_unique<rotation_dial>(state_.rotation, settings.rotation_step), controls_height);
         rotation_controls->add(
             make_label({ kind_text, u8"zoom-rotation" }, u8"회전 " + to_u8(static_cast<int>(std::lround(state_.rotation))) + u8"°", 13.0f, luil::label_color_role::primary), 120.0f);
         column->add(std::move(rotation_controls), controls_height);

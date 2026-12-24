@@ -58,6 +58,7 @@ luil_demo를 열면 기능 색인에서 각 예제로 바로 이동할 수 있�
 | 견본 막대·가운데 버튼 닫기·줄이기·한 탭씩 넘기기·새 탭 꼬리 | tab_bar_config::preview, middle_click_close, min_tab_width, overflow_mode, trailing | [탭](../examples/demo/tabs_page.cpp) |
 | 실행 중 요소 검사기(Ctrl+Shift+I)와 tree 글 | ui_frame::inspector, inspector_config, describe_element, dump_tree | [검사기](../examples/demo/inspector_page.cpp) |
 | 읽기 전용 칸에 초점이 있어도 Ctrl+Z·Ctrl+Y가 앱 on_key에 닿는다 | text_area_config::read_only, interaction_policy::on_key | [기본 입력](../examples/demo/basics_page.cpp) |
+| 직접 만든 요소가 보조 기술과 키에 스스로 답하기 (회전 다이얼) | ui_element::accessibility, access_actions, set_key_step_target | [확대](../examples/demo/zoom_page.cpp) |
 
 공개 헤더는 luil/ui/theme_picker_element.h, luil/ui/check_element.h, luil/app/menu_popup.h다.
 소스 포함과 설치 패키지 모두 기존의 luil::luil 링크 대상으로 사용할 수 있다.
