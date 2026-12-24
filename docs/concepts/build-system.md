@@ -54,6 +54,23 @@ Visual Studio용 Catch2가 빌드 직후 기록한 실행 파일 경로를 다�
 
 tooling을 켜면 소스 스타일 검사 타깃 `luil_style_check`가 생긴다. 검사는 돌 때마다 PATH에서 PowerShell을 찾으므로 구성 단계는 PowerShell이 없어도 계속된다. clang-format은 검사하지 않는다. 손으로 고른 줄바꿈을 formatter가 다시 채우기 때문이다. `.clang-format`은 줄 길이 제한 없이 편집기에서 고른 범위에 쓰는 선택 도구다. 실행 파일의 리소스 통합은 [소비자 계약](consumer-contract.md)을 따른다.
 
+## 메모리 오류 검사
+
+`LUIL_ENABLE_ASAN`은 라이브러리·테스트·예제를 모두 AddressSanitizer로 짓는다. 기본은 꺼져 있고 프리셋이 켠다. 경계를 넘은 접근과 해제한 메모리의 사용을 만나면 실행 파일이 호출 스택을 찍고 멈춘다.
+
+```powershell
+cmake --preset vs2026-asan
+cmake --build --preset vs2026-asan
+ctest --preset vs2026-asan
+```
+
+- Windows의 MSVC에서, luil이 최상위 프로젝트일 때만 선다. 계측한 라이브러리는 ASan 런타임이 있는 실행 파일에만 링크되므로 `LUIL_INSTALL`을 함께 끈다.
+- Release만 받는다. Debug가 거는 `/RTC1`은 `/fsanitize=address`와 함께 설 수 없다.
+- Skia 패키지는 계측하지 않은 것을 그대로 쓴다. Skia 안에서 난 오류는 heap 함수와 `memcpy` 같은 가로챈 함수를 지날 때만 잡힌다.
+- 표준 라이브러리의 컨테이너 주석(`_DISABLE_STL_ANNOTATION`)은 끈다. 계측하지 않은 Skia와 링크되지 않기 때문이다. 그래서 `vector`의 size와 capacity 사이를 읽는 오류는 잡지 못한다.
+- Skia의 일부 형은 ASan으로 컴파일하면 멤버가 하나 늘어 패키지와 크기가 어긋난다. [skia_asan_layout.h](../../cmake/compiler/skia_asan_layout.h)를 모든 소스의 맨 앞에 들여 배치를 맞춘다.
+- MSVC에는 UndefinedBehaviorSanitizer와 ThreadSanitizer가 없다. 이 구성은 메모리 오류만 본다.
+
 ## Android
 
 Android에서는 플랫폼을 모르는 층(`luil_core`)과 그 test(`luil_core_tests`), GameActivity 위의 앱 host(`luil`), 예제를 세운다 ([Android 플랫폼 구조](../android-design.md)). 같은 CMake가 대상 플랫폼을 보고 갈린다. Windows에서는 RC 언어·Windows 검사·MSVC 옵션을, Android에서는 [`platform/android.cmake`](../../cmake/platform/android.cmake)의 검사와 [`compiler/clang.cmake`](../../cmake/compiler/clang.cmake)의 `-Wall -Wextra -Werror`를 쓴다. 설치·Direct3D·웹뷰는 Android 구성에서 꺼진다.
