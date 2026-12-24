@@ -249,6 +249,9 @@ TEST_CASE("No clipboard image is an empty image and an error", "[clipboard][imag
     luil::image_decode_error large_error {};
     REQUIRE(decode(large, large_error).valid() == false);
     REQUIRE(large_error.kind == luil::image_decode_error_kind::input_too_large);
+    // 플랫폼은 어느 상한에 걸렸는지 알리지 않으므로 글은 바이트 상한과 픽셀 상한을 함께 말한다.
+    REQUIRE(large_error.message.find(u8"256 MiB") != std::u8string::npos);
+    REQUIRE(large_error.message.find(u8"64 M pixels") != std::u8string::npos);
 }
 
 TEST_CASE("A clipboard DIB is scaled down to the decode bounds after it is read", "[clipboard][image]")

@@ -317,7 +317,8 @@ namespace luil {
     {
         if (data.image_too_large)
         {
-            error = make_error(image_decode_error_kind::input_too_large, u8"The clipboard image is larger than the 256 MiB read limit.");
+            // 플랫폼은 어느 상한에 걸렸는지 알리지 않으므로 둘을 함께 말한다.
+            error = make_error(image_decode_error_kind::input_too_large, u8"The clipboard image is too large to read (over 256 MiB, or over 64 M pixels where the platform converts it).");
             return {};
         }
         if (data.image_format == clipboard_image_format::none || data.image == nullptr || data.image->empty())
