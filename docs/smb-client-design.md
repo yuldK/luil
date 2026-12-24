@@ -316,7 +316,7 @@ iOS에는 이 권한을 미리 묻거나 상태를 읽는 API가 없다. 그래�
   - `.local` 이름: 같은 거절이면 연결하지 않고 "Local network access was denied (DNS-SD lookup)."로 답한다.
   - IP 주소: 시스템이 TCP 연결을 막아 libsmb2가 연결 실패("No route to host", `EHOSTUNREACH`)를 돌려준다.
 - **끊긴 연결에서 앱이 죽지 않는다.** Apple 플랫폼은 상대가 끊은 TCP 소켓에 쓰면 SIGPIPE를 보내고, 기본 처리가 프로세스를
-  끝낸다 (Android는 런타임이 이미 무시한다). libsmb2는 소켓을 제 안에서 만들고 `writev`로 쓰며 `MSG_NOSIGNAL`을 줄 자리가 없다.
+  끝낸다 (Android 앱 프로세스는 런타임이 이미 막아 둔다). libsmb2는 소켓을 제 안에서 만들고 `writev`로 쓰며 `MSG_NOSIGNAL`을 줄 자리가 없다.
   그래서 client가 libsmb2에 소켓을 맡기기 전마다(`smb2_service_fd` 앞) `smb2_get_fds`가 알린 소켓에 `SO_NOSIGPIPE`를 건다
   ([`net/socket_no_sigpipe.h`](../src/net/socket_no_sigpipe.h)). libsmb2는 요청을 거는 호출(`*_async`) 안에서도 바로 쓰는데, 그때의
   소켓은 연결하는 동안 이미 옵션을 건 것이다. 쓰기는 `EPIPE`로 실패해 연결 실패로 돌아온다 — 쉬던 연결이면 한 번 새 연결로 다시 하고, 서버가 꺼졌으면
@@ -344,7 +344,8 @@ iOS에는 이 권한을 미리 묻거나 상태를 읽는 API가 없다. 그래�
 
 기기 test는 `LUIL_ENABLE_SMB`를 켠 구성에서 `luil_smb_tests`로 돈다. 셸에서 도는 실행 파일이라 JVM이 필요 없고,
 [`adb_run.cmake`](../cmake/android/adb_run.cmake)가 실행 파일 옆의 `libsmb2.so`와 시험 서버를 함께 올린다
-(`LIBRARIES`).
+(`LIBRARIES`). 셸에는 런타임이 없으므로 실행 파일이 시작할 때 앱 프로세스처럼 SIGPIPE를 신호 마스크로 막고, 시험 서버는
+무시한다.
 
 iOS는 `ios-arm64-simulator` 구성(`LUIL_BUILD_TESTS`·`LUIL_ENABLE_SMB`를 켬)에서 같은 `luil_smb_tests`가 시뮬레이터 안에서
 돈다 (`xcrun simctl spawn`, 기기는 `LUIL_IOS_TEST_SIMULATOR`, 기본 `booted`). 직접 mDNS test 대신 시스템 DNS-SD로 찾고, SIGPIPE 막기
