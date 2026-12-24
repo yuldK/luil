@@ -1522,6 +1522,76 @@ namespace luil::win32 {
         }
     }
 
+    std::u8string webview_host::drop_page_at(const std::u8string& anchor, const int client_x, const int client_y) const
+    {
+        for (const std::unique_ptr<entry>& candidate : entries_)
+        {
+            if (candidate->anchor != anchor || candidate->state != creation_state::ready || candidate->composition_controller == nullptr || candidate->attached_to == nullptr
+                || candidate->shown == false)
+                continue;
+            if (translate_webview_pointer(candidate->applied, client_x, client_y).inside == false)
+                continue;
+            ComPtr<ICoreWebView2CompositionController3> controller {};
+            if (SUCCEEDED(candidate->composition_controller.As(&controller)))
+                return candidate->id;
+        }
+        return {};
+    }
+
+    const webview_host::entry* webview_host::drag_target(const std::u8string& id, const POINT client, POINT& local) const noexcept
+    {
+        const entry* const target { find(id) };
+        if (target == nullptr || target->composition_controller == nullptr)
+            return nullptr;
+        local = POINT { client.x - target->applied.x, client.y - target->applied.y };
+        return target;
+    }
+
+    // 아래 넷은 컨트롤러를 따로 쥐고 부른다. 런타임이 다른 프로세스라 부르는 동안 메시지가 돌 수 있고, 그 사이에
+    // 항목이 없어질 수 있다.
+    DWORD webview_host::page_drag_entered(const std::u8string& page, IDataObject* const data, const DWORD key_state, const POINT client, const DWORD allowed)
+    {
+        POINT local {};
+        const entry* const target { drag_target(page, client, local) };
+        ComPtr<ICoreWebView2CompositionController3> controller {};
+        if (target == nullptr || FAILED(target->composition_controller.As(&controller)))
+            return DROPEFFECT_NONE;
+        DWORD effect { allowed };
+        return SUCCEEDED(controller->DragEnter(data, key_state, local, &effect)) ? effect : static_cast<DWORD>(DROPEFFECT_NONE);
+    }
+
+    DWORD webview_host::page_drag_moved(const std::u8string& page, const DWORD key_state, const POINT client, const DWORD allowed)
+    {
+        POINT local {};
+        const entry* const target { drag_target(page, client, local) };
+        ComPtr<ICoreWebView2CompositionController3> controller {};
+        if (target == nullptr || FAILED(target->composition_controller.As(&controller)))
+            return DROPEFFECT_NONE;
+        DWORD effect { allowed };
+        return SUCCEEDED(controller->DragOver(key_state, local, &effect)) ? effect : static_cast<DWORD>(DROPEFFECT_NONE);
+    }
+
+    void webview_host::page_drag_left(const std::u8string& page)
+    {
+        POINT local {};
+        const entry* const target { drag_target(page, POINT {}, local) };
+        ComPtr<ICoreWebView2CompositionController3> controller {};
+        if (target == nullptr || FAILED(target->composition_controller.As(&controller)))
+            return;
+        static_cast<void>(controller->DragLeave());
+    }
+
+    DWORD webview_host::page_drag_dropped(const std::u8string& page, IDataObject* const data, const DWORD key_state, const POINT client, const DWORD allowed)
+    {
+        POINT local {};
+        const entry* const target { drag_target(page, client, local) };
+        ComPtr<ICoreWebView2CompositionController3> controller {};
+        if (target == nullptr || FAILED(target->composition_controller.As(&controller)))
+            return DROPEFFECT_NONE;
+        DWORD effect { allowed };
+        return SUCCEEDED(controller->Drop(data, key_state, local, &effect)) ? effect : static_cast<DWORD>(DROPEFFECT_NONE);
+    }
+
     namespace {
         [[nodiscard]] std::optional<COREWEBVIEW2_POINTER_EVENT_KIND> pointer_event_kind(const UINT message) noexcept
         {

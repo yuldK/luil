@@ -63,6 +63,26 @@ namespace luil::win32 {
     // 끌기에 실린 경로와 형식을 읽는다.
     [[nodiscard]] os_drag_data read_os_drag(IDataObject* data);
 
+    // 웹 페이지가 가진 자리의 끌기를 넘겨받는 창구다 (웹뷰 host).
+    // 네 호출은 OLE의 것을 그대로 옮긴다. `page`는 `drop_target_host::drop_page_at`의 답이고 `client`는 표면 client의
+    // 물리 픽셀이다 — 페이지 기준으로 옮기는 것은 받는 쪽이다.
+    //  - `allowed`는 페이지가 고를 수 있는 효과의 집합이고, 답은 페이지가 고른 효과다. 넘기지 못했으면 `DROPEFFECT_NONE`이다.
+    class page_drop_receiver
+    {
+    public:
+        page_drop_receiver() = default;
+        page_drop_receiver(const page_drop_receiver&) = delete;
+        page_drop_receiver(page_drop_receiver&&) = delete;
+        page_drop_receiver& operator=(const page_drop_receiver&) = delete;
+        page_drop_receiver& operator=(page_drop_receiver&&) = delete;
+        virtual ~page_drop_receiver() = default;
+
+        [[nodiscard]] virtual DWORD page_drag_entered(const std::u8string& page, IDataObject* data, DWORD key_state, POINT client, DWORD allowed) = 0;
+        [[nodiscard]] virtual DWORD page_drag_moved(const std::u8string& page, DWORD key_state, POINT client, DWORD allowed) = 0;
+        virtual void page_drag_left(const std::u8string& page) = 0;
+        [[nodiscard]] virtual DWORD page_drag_dropped(const std::u8string& page, IDataObject* data, DWORD key_state, POINT client, DWORD allowed) = 0;
+    };
+
     // 표면이 OS 끌기를 받는 창구다.
     // IDropTarget이 OLE의 부름을 이 훅으로 옮긴다 — COM 껍데기와 표면이 서로의
     // 형태를 모른다. 좌표는 그 표면의 client 물리 픽셀이다 (포인터 이벤트와 같은 규약).
@@ -85,6 +105,21 @@ namespace luil::win32 {
         // `key_state`는 OLE가 `Drop`에 실은 그 순간의 키 상태다 (`MK_CONTROL`·`MK_SHIFT`·`MK_ALT`). 다른 프로그램에서
         // 끌어오는 동안 키보드 입력은 그쪽에 있어 이 thread의 `GetKeyState`는 낡은 값이다.
         [[nodiscard]] virtual bool file_drag_dropped(float x, float y, const os_drag_data& drag, IDataObject* data, DWORD key_state) = 0;
+
+        // 이 자리의 끌기를 가질 웹 페이지다. 빈 값이면 위의 네 훅이 받는다.
+        //  - 값이 있는 자리의 끌기는 위의 훅에 가지 않고 `page_receiver`로 간다. 파일이 아닌 끌기도 그렇다.
+        //  - 기본은 페이지가 없는 것이다.
+        [[nodiscard]] virtual std::u8string drop_page_at(const float x, const float y)
+        {
+            static_cast<void>(x);
+            static_cast<void>(y);
+            return {};
+        }
+        // 그 페이지가 끌기를 받는 창구다. 없으면 `drop_page_at`을 묻지 않는다.
+        [[nodiscard]] virtual page_drop_receiver* page_receiver() noexcept
+        {
+            return nullptr;
+        }
     };
 
     // 창 하나의 IDropTarget이다.
@@ -115,6 +150,8 @@ namespace luil::win32 {
         //
         // effect는 [in, out]이다 — 들어오는 값이 source가 허락한 집합이므로
         // 덮어쓰기 전에 읽고 그 안에서만 고른다.
+        //  - OLE의 진입·떠남은 창마다 한 번이다. 창 안에서 끌기의 임자가 tree와 웹 페이지 사이를 옮겨 가면 앞 임자의
+        //    떠남과 새 임자의 진입을 여기서 낸다.
         HRESULT STDMETHODCALLTYPE DragEnter(IDataObject* data, DWORD key_state, POINTL point, DWORD* effect) override;
         HRESULT STDMETHODCALLTYPE DragOver(DWORD key_state, POINTL point, DWORD* effect) override;
         HRESULT STDMETHODCALLTYPE DragLeave() override;
@@ -122,14 +159,32 @@ namespace luil::win32 {
 
     private:
         [[nodiscard]] POINT client_point(POINTL point) const noexcept;
+        // 이 자리의 임자를 정해 진입·이동을 전하고 답할 효과를 돌려준다.
+        [[nodiscard]] DWORD track(DWORD key_state, POINT client, DWORD allowed);
+        // 이 자리를 가진 페이지다. 페이지에 넘길 데이터 객체나 창구가 없으면 빈 값이다.
+        [[nodiscard]] std::u8string page_under(POINT client);
+        // 페이지에 허락할 효과다.
+        [[nodiscard]] DWORD page_effects(DWORD allowed) const noexcept;
+        // 들어왔다고 알린 임자에게만 떠남을 알린다.
+        void leave_page();
+        void leave_tree();
+        // 끌기 하나가 끝났다. 쥔 것을 모두 놓는다.
+        void end_drag() noexcept;
 
         HWND window_ { nullptr };
         drop_target_host* host_ { nullptr };
         ULONG references_ { 1 };
-        // 받기로 한 끌기에 실린 것이다 — 거절한 끌기는 여기 남기지 않는다.
-        // 비어 있지 않다는 것이 곧 "host에게 들어왔다고 알렸다"라서,
-        // DragLeave가 짝 없는 알림을 내지 않는다.
+        // tree가 받기로 한 끌기에 실린 것이다 — 거절한 끌기는 여기 남기지 않는다.
         os_drag_data drag_ {};
+        // host에게 들어왔다고 알렸고 아직 떠남·놓기가 없다. 짝 없는 떠남을 내지 않는 근거다.
+        bool tree_entered_ { false };
+        // 들어왔다고 알린 웹 페이지다. 빈 값이면 없다.
+        std::u8string page_ {};
+        // 끌기 동안 쥐는 데이터 객체다 (AddRef). `DragOver`에는 오지 않는데, 끌기가 도중에 페이지 위로 옮겨 가면
+        // 페이지의 진입이 이것을 요구한다.
+        IDataObject* data_ { nullptr };
+        // 디스크의 파일 목록(`CF_HDROP`)이 실렸다.
+        bool carries_files_ { false };
         // 셸의 끄는 그림이다. 만들지 못하면 그림만 빠진다.
         IDropTargetHelper* helper_ { nullptr };
         // 그림에 들어왔다고 알렸다. 짝인 DragLeave·Drop을 한 번 낸다.

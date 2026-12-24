@@ -5,6 +5,7 @@
 #include "luil/app/webview.h"
 #include "luil/theme/ui_theme.h"
 #include "win32/surface_input.h"
+#include "win32/win32_drop.h"
 
 #include <windows.h>
 
@@ -62,7 +63,7 @@ namespace luil::win32 {
     // 웹뷰를 끈 구성(LUIL_ENABLE_WEBVIEW=OFF)은 같은 인터페이스의 stub
     // (webview_host_stub.cpp)을 대신 컴파일한다 — 아무것도 세우지 않고 placeholder만
     // 남는다. 창 계층은 어느 쪽인지 묻지 않는다.
-    class webview_host
+    class webview_host : public page_drop_receiver
     {
     public:
         using environment_completion = std::function<void(HRESULT, ICoreWebView2Environment*)>;
@@ -183,6 +184,18 @@ namespace luil::win32 {
         // 웹뷰가 쥔 그 포인터의 접촉을 취소로 끝낸다 (캡처 상실·조회 실패).
         void cancel_pointer_input(const std::u8string& anchor, std::uint32_t pointer_id);
 
+        // 이 표면의 그 자리(client 물리 픽셀)에서 OS 끌기를 받는 웹뷰의 id다. 없으면 빈 값이다.
+        //  - 자리의 판정은 `relay_pointer`와 같되 누름을 쥔 웹뷰의 캡처는 보지 않는다. 끌기는 커서가 있는 자리의 것이다.
+        //  - 런타임이 끌기를 받는 인터페이스(`ICoreWebView2CompositionController3`)를 내주지 않으면 답하지 않는다. 그
+        //    자리는 웹뷰가 없는 것처럼 표면이 처리한다.
+        [[nodiscard]] std::u8string drop_page_at(const std::u8string& anchor, int client_x, int client_y) const;
+        // `page_drop_receiver`다. 컨트롤러의 `DragEnter`·`DragOver`·`DragLeave`·`Drop`으로 옮긴다.
+        //  - 페이지의 `dragenter`·`dragover`·`drop`과 놓기의 기본 동작이 여기서 나온다.
+        [[nodiscard]] DWORD page_drag_entered(const std::u8string& page, IDataObject* data, DWORD key_state, POINT client, DWORD allowed) override;
+        [[nodiscard]] DWORD page_drag_moved(const std::u8string& page, DWORD key_state, POINT client, DWORD allowed) override;
+        void page_drag_left(const std::u8string& page) override;
+        [[nodiscard]] DWORD page_drag_dropped(const std::u8string& page, IDataObject* data, DWORD key_state, POINT client, DWORD allowed) override;
+
         // 모두 없앤다. 창이 사라지기 전에 UI thread가 부른다.
         void shutdown() noexcept;
 
@@ -195,6 +208,8 @@ namespace luil::win32 {
         // 이 표면의 그 자리에서 마우스 포인터를 갖는 웹뷰다. 없으면 nullptr이고, 있으면 `local`에 웹뷰 기준 자리를
         // 담는다. 보내는 것과 커서를 묻는 것이 같은 답을 쓴다.
         [[nodiscard]] entry* pointer_target(const std::u8string& anchor, int client_x, int client_y, webview_pointer& local) const;
+        // 끌기를 넘길 웹뷰다. 컨트롤러가 없으면 nullptr이고, 있으면 `local`에 웹뷰 기준 자리를 담는다.
+        [[nodiscard]] const entry* drag_target(const std::u8string& id, POINT client, POINT& local) const noexcept;
 
         [[nodiscard]] environment* acquire_environment(const std::u8string& user_data_folder);
         void begin_controller(entry& target, HWND window);

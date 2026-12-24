@@ -169,6 +169,7 @@ namespace luil::win32 {
 
     surface_drop_target::~surface_drop_target()
     {
+        end_drag();
         if (helper_ != nullptr)
             helper_->Release();
     }
@@ -209,25 +210,102 @@ namespace luil::win32 {
         return value;
     }
 
-    HRESULT surface_drop_target::DragEnter(IDataObject* const data, DWORD, const POINTL point, DWORD* const effect)
+    std::u8string surface_drop_target::page_under(const POINT client)
     {
-        drag_ = read_os_drag(data);
-        // 덮어쓰기 전에 들어온 허락 집합을 읽는다.
-        DWORD chosen { accepted_effect(allowed_effect(effect), drag_.empty() == false) };
-        if (chosen == DROPEFFECT_NONE)
+        if (data_ == nullptr || host_->page_receiver() == nullptr)
+            return {};
+        return host_->drop_page_at(static_cast<float>(client.x), static_cast<float>(client.y));
+    }
+
+    DWORD surface_drop_target::page_effects(const DWORD allowed) const noexcept
+    {
+        // 페이지는 파일의 내용만 읽는다. 디스크의 파일에 MOVE를 답하면 source(탐색기)가 옮겨졌다고 믿고 원본을 지운다.
+        //  - 파일이 아닌 끌기는 그대로 둔다. 글을 옮기는 끌기처럼 MOVE만 허락하는 source가 있다.
+        const DWORD offered { allowed & static_cast<DWORD>(DROPEFFECT_COPY | DROPEFFECT_MOVE | DROPEFFECT_LINK) };
+        return carries_files_ ? offered & ~static_cast<DWORD>(DROPEFFECT_MOVE) : offered;
+    }
+
+    void surface_drop_target::leave_page()
+    {
+        if (page_.empty())
+            return;
+        // 부르는 동안 메시지가 돈다. 다시 들어와도 같은 페이지에 두 번 알리지 않게 먼저 비운다.
+        const std::u8string page { std::exchange(page_, {}) };
+        if (page_drop_receiver* const receiver { host_->page_receiver() }; receiver != nullptr)
+            receiver->page_drag_left(page);
+    }
+
+    void surface_drop_target::leave_tree()
+    {
+        if (std::exchange(tree_entered_, false))
+            host_->file_drag_left();
+    }
+
+    void surface_drop_target::end_drag() noexcept
+    {
+        drag_ = {};
+        tree_entered_ = false;
+        page_.clear();
+        carries_files_ = false;
+        if (IDataObject* const held { std::exchange(data_, nullptr) }; held != nullptr)
+            held->Release();
+    }
+
+    DWORD surface_drop_target::track(const DWORD key_state, const POINT client, const DWORD allowed)
+    {
+        const std::u8string page { page_under(client) };
+        if (page != page_)
+            leave_page();
+        if (page.empty() == false)
         {
-            // 받지 않을 끌기다 — 실린 것을 쥐고 있지 않는다.
-            // 수락 대상 강조를 켜지도, 뒤이은 DragLeave가 짝 없는 알림을 내지도 않는다.
-            drag_ = {};
+            leave_tree();
+            const bool entered { page_.empty() == false };
+            page_ = page;
+            const DWORD offered { page_effects(allowed) };
+            page_drop_receiver* const receiver { host_->page_receiver() };
+            const DWORD answer {
+                entered
+                    ? receiver->page_drag_moved(page, key_state, client, offered)
+                    : receiver->page_drag_entered(page, data_, key_state, client, offered)
+            };
+            return answer & offered;
         }
+
+        // 끌기는 창 단위로 받아 두고, 답만 자리에 따라 가린다 — 불투명 표면 위에서
+        // 들어와도 그 밖으로 옮기면 놓을 수 있다.
+        const DWORD chosen { accepted_effect(allowed, drag_.empty() == false) };
+        if (chosen == DROPEFFECT_NONE)
+            return chosen;
+        const float x { static_cast<float>(client.x) };
+        const float y { static_cast<float>(client.y) };
+        bool open { false };
+        if (tree_entered_)
+            open = host_->file_drag_moved(x, y);
         else
         {
-            // 끌기는 창 단위로 받아 두고, 답만 자리에 따라 가린다 — 불투명 표면 위에서
-            // 들어와도 그 밖으로 옮기면 놓을 수 있다.
-            const POINT client { client_point(point) };
-            if (host_->file_drag_entered(static_cast<float>(client.x), static_cast<float>(client.y), drag_) == false)
-                chosen = DROPEFFECT_NONE;
+            tree_entered_ = true;
+            open = host_->file_drag_entered(x, y, drag_);
         }
+        return open ? chosen : static_cast<DWORD>(DROPEFFECT_NONE);
+    }
+
+    HRESULT surface_drop_target::DragEnter(IDataObject* const data, const DWORD key_state, const POINTL point, DWORD* const effect)
+    {
+        end_drag();
+        data_ = data;
+        if (data_ != nullptr)
+            data_->AddRef();
+        os_drag_data drag { read_os_drag(data) };
+        carries_files_ = drag.files.empty() == false
+            || std::find(drag.formats.begin(), drag.formats.end(), u8"CF_HDROP") != drag.formats.end();
+        // 덮어쓰기 전에 들어온 허락 집합을 읽는다.
+        const DWORD allowed { allowed_effect(effect) };
+        // tree가 받지 않을 끌기면 실린 것을 쥐고 있지 않는다.
+        // 수락 대상 강조를 켜지도, 뒤이은 DragLeave가 짝 없는 알림을 내지도 않는다.
+        if (accepted_effect(allowed, drag.empty() == false) != DROPEFFECT_NONE)
+            drag_ = std::move(drag);
+
+        const DWORD chosen { track(key_state, client_point(point), allowed) };
         if (effect != nullptr)
             *effect = chosen;
         // 받지 않는 끌기라도 그림은 보인다 — 커서가 "받지 않음"을 보이는 동안에도 무엇을 끄는지는 사용자가 안다.
@@ -239,18 +317,12 @@ namespace luil::win32 {
         return S_OK;
     }
 
-    HRESULT surface_drop_target::DragOver(DWORD, const POINTL point, DWORD* const effect)
+    HRESULT surface_drop_target::DragOver(const DWORD key_state, const POINTL point, DWORD* const effect)
     {
-        // 받기로 한 끌기면 그 자리에 놓을 수 있는지를 host가 답한다 — 불투명 표면(modal·메뉴·토스트)이 가린 자리,
-        // 파일 없는 끌기에서 받는 element가 없는 자리는 NONE이다. 어느 element가 받는가는 놓는 순간 정한다
-        // (os-dragdrop-design.md).
-        DWORD chosen { accepted_effect(allowed_effect(effect), drag_.empty() == false) };
-        if (chosen != DROPEFFECT_NONE)
-        {
-            const POINT client { client_point(point) };
-            if (host_->file_drag_moved(static_cast<float>(client.x), static_cast<float>(client.y)) == false)
-                chosen = DROPEFFECT_NONE;
-        }
+        // 그 자리에 놓을 수 있는지는 자리의 임자가 답한다. tree의 자리면 불투명 표면(modal·메뉴·토스트)이 가린 자리,
+        // 파일 없는 끌기에서 받는 element가 없는 자리가 NONE이다. 어느 element가 받는가는 놓는 순간 정한다
+        // (os-dragdrop-design.md). 웹 페이지의 자리면 페이지의 답이다.
+        const DWORD chosen { track(key_state, client_point(point), allowed_effect(effect)) };
         if (effect != nullptr)
             *effect = chosen;
         if (helper_entered_)
@@ -263,9 +335,9 @@ namespace luil::win32 {
 
     HRESULT surface_drop_target::DragLeave()
     {
-        if (drag_.empty() == false)
-            host_->file_drag_left();
-        drag_ = {};
+        leave_page();
+        leave_tree();
+        end_drag();
         if (helper_entered_)
         {
             static_cast<void>(helper_->DragLeave());
@@ -280,16 +352,29 @@ namespace luil::win32 {
         // NONE은 **아무도 받지 않았을 때만** 답한다. 소비자가 이미 내용을 처리한 뒤에
         // NONE을 답하면 답과 행동이 어긋난다.
         //  - 내용은 `Drop`이 준 데이터 객체에서 꺼낸다. 들어올 때의 것과 대개 같지만 OLE가 이 호출에 준 것이 계약이다.
-        DWORD chosen { accepted_effect(allowed_effect(effect), drag_.empty() == false) };
-        if (chosen != DROPEFFECT_NONE)
+        const DWORD allowed { allowed_effect(effect) };
+        const POINT client { client_point(point) };
+        const std::u8string page { page_under(client) };
+        // 마지막 이동 뒤에 자리의 임자가 바뀌었으면 놓기 전에 옮긴다 — 앞 임자는 떠남을, 새 임자는 진입을 받는다.
+        if (page != page_ || (page.empty() && tree_entered_ == false))
+            static_cast<void>(track(key_state, client, allowed));
+        DWORD chosen { DROPEFFECT_NONE };
+        if (page.empty() == false)
         {
-            const POINT client { client_point(point) };
-            if (host_->file_drag_dropped(static_cast<float>(client.x), static_cast<float>(client.y), drag_, data, key_state) == false)
+            // 놓기가 그 페이지의 끌기를 끝낸다.
+            page_.clear();
+            const DWORD offered { page_effects(allowed) };
+            chosen = host_->page_receiver()->page_drag_dropped(page, data, key_state, client, offered) & offered;
+        }
+        else
+        {
+            chosen = accepted_effect(allowed, drag_.empty() == false);
+            if (chosen != DROPEFFECT_NONE && host_->file_drag_dropped(static_cast<float>(client.x), static_cast<float>(client.y), drag_, data, key_state) == false)
                 chosen = DROPEFFECT_NONE;
         }
         if (effect != nullptr)
             *effect = chosen;
-        drag_ = {};
+        end_drag();
         // 그림은 놓기의 답과 함께 거둔다.
         if (helper_entered_)
         {

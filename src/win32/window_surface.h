@@ -128,6 +128,20 @@ namespace luil::win32 {
             static_cast<void>(window);
             return {};
         }
+        // 이 표면의 이 자리(client 물리 픽셀)에서 OS 끌기를 받는 웹뷰의 id다 (`webview_host::drop_page_at`).
+        //  - 기본은 없다 — 웹뷰를 모르는 test 대역이 그대로 선다.
+        [[nodiscard]] virtual std::u8string webview_drop_page(const std::u8string& surface, int client_x, int client_y)
+        {
+            static_cast<void>(surface);
+            static_cast<void>(client_x);
+            static_cast<void>(client_y);
+            return {};
+        }
+        // 그 웹뷰에 끌기를 넘기는 창구다. 없으면 nullptr이다.
+        [[nodiscard]] virtual page_drop_receiver* webview_drop_receiver() noexcept
+        {
+            return nullptr;
+        }
 
         // frame의 외양 선호를 `frame_state`로 옮긴다 (테마·고대비·글꼴).
         // 돌려준 typeface는 그 frame을 그리는 동안 살아 있어야 한다.
@@ -713,6 +727,9 @@ namespace luil::win32 {
         bool file_drag_moved(float x, float y) override;
         void file_drag_left() override;
         bool file_drag_dropped(float x, float y, const os_drag_data& drag, IDataObject* data, DWORD key_state) override;
+        // 웹뷰 자리의 끌기는 페이지의 것이다. 포인터처럼 client 좌표 그대로 묻는다.
+        [[nodiscard]] std::u8string drop_page_at(float x, float y) override;
+        [[nodiscard]] page_drop_receiver* page_receiver() noexcept override;
         // 그 자리에 놓을 수 있는가 (진입·이동의 답).
         //  - 불투명 표면이 가린 자리는 아니다.
         //  - 파일 끌기는 그 밖이면 어디나 받는다 — 받는 element가 없으면 창 전체 물러섬(`on_file_dropped`)이 받는다.
