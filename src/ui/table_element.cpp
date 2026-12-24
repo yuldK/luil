@@ -789,7 +789,11 @@ namespace luil {
                 set_bounds(context.slot);
                 const float scale { context.scale > 0.0f ? context.scale : 1.0f };
                 if (position_ != nullptr)
+                {
+                    // 순서의 값은 머리글 칸의 부품이라 표가 꺼지면 함께 꺼진다. 앱이 지은 머리글에는 번지지 않는다.
+                    position_->set_parent_enabled(enabled());
                     position_->arrange(context.for_child({ context.slot.x, context.slot.y + context.slot.height - scale, context.slot.width, scale }));
+                }
                 if (built_ == nullptr)
                     return;
                 // 지은 요소는 글과 같은 여백 안쪽이다. 정렬 화살표가 서면 그 몫(14 + 간격 4)만큼 좁아진다.

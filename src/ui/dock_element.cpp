@@ -181,6 +181,8 @@ namespace luil {
                 set_bounds(context.slot);
                 const float height { std::clamp(floating_header_height_of(header_height_, context) * context.scale, 0.0f, std::max(0.0f, context.slot.height)) };
                 children()[0]->arrange(context.for_child({ context.slot.x, context.slot.y, context.slot.width, height }));
+                // 묶음은 dock의 부품이라 함께 꺼진다. 머리 요소는 앱의 것이라 번지지 않는다.
+                children()[1]->set_parent_enabled(enabled());
                 children()[1]->arrange(context.for_child({ context.slot.x, context.slot.y + height, context.slot.width, context.slot.height - height }));
             }
 
