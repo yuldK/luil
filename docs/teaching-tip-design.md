@@ -177,7 +177,7 @@ teaching_tip, teaching_tip_scrim, teaching_tip_body, teaching_tip_image, teachin
 ## 다른 기능과의 관계
 
 - **화면 전환.** 풍선은 이전 화면 tree에 넣지 않는다([page-transition-design.md](page-transition-design.md)). 화면이 바뀌면 앱이 이전 화면을 짓기 전에 풍선을 닫고, 새 화면에서 바로 여는 안내는 `page_transition_end` 뒤에 연다. 전환 중에는 대상이 최종 자리에 있고 그림만 움직여 꼬리가 어긋나 보인다. modal이면 덮개가 전환 위에 선다.
-- **데모 셸.** `make_overlay`는 어느 페이지에서나 불리므로 페이지가 바뀔 때 `make_page_motion`보다 먼저 `close_tip`을 부른다. `close_popups`에는 넣지 않는다. 메뉴가 닫힐 때 오는 `popup_close_intent`도 그 함수를 불러 풍선까지 닫히기 때문이다. 오버레이는 frame에 싣는 것과 같은 스타일 포인터로 배치해야 풍선이 잰 줄과 그린 글이 같은 치수다.
+- **데모 셸.** `make_overlay`는 어느 페이지에서나 불리므로 페이지가 바뀔 때 `make_page_motion`보다 먼저 `close_tip`을 부른다. `close_popups`에는 넣지 않는다. 메뉴가 닫힐 때 오는 `popup_close_intent`도 그 함수를 불러 풍선까지 닫히기 때문이다. 오버레이는 주 tree에 싣는 것과 같은 스타일로 배치해야 풍선이 잰 줄과 그린 글이 같은 치수다.
 - **뒤로 가기.** 모바일 `frame->back`은 시트 갈래 뒤, 페이지 닫기 앞에 열린 modal 풍선의 `back_action`을 싣는다.
 - **정보 막대와 msg_box.** 닫기 단추 모양과 `text`·`action` 쌍은 정보 막대를 따른다. 되돌릴 수 없는 일을 묻는 danger 단추는 msg_box의 몫이다.
 

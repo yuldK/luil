@@ -2,9 +2,11 @@
 
 #include "luil/ui/dialog_elements.h"
 #include "luil/ui/panel_element.h"
+#include "luil/ui/scroll_area_element.h"
 #include "luil/ui/stack_element.h"
 #include "luil/ui/ui_inspect.h"
 
+#include <algorithm>
 #include <utility>
 
 namespace demo {
@@ -12,6 +14,8 @@ namespace demo {
         // 단추 줄의 높이와 줄 사이 간격이다 (논리 픽셀).
         constexpr float controls_height { 32.0f };
         constexpr float row_spacing { 8.0f };
+        // 아래 `assemble`이 쌓는 내용의 높이다: 줄 아홉(20·24·24·32·32·104·20·24·24), 줄 사이 여덟, 위아래 여백 16.
+        constexpr float content_height { 304.0f + 8.0f * row_spacing + 2.0f * 16.0f };
 
         // 검사기가 앱 kind에 붙이는 이름이다. 라이브러리 kind는 이름표가 알고 있다.
         [[nodiscard]] std::vector<luil::inspector_kind_name> demo_kind_names()
@@ -22,6 +26,11 @@ namespace demo {
 
     bool inspector_page::handle(const luil::app_message& message)
     {
+        if (const auto* const scroll { message.get<inspector_scroll_intent>() }; scroll != nullptr)
+        {
+            scroll_ = std::clamp(scroll_ + scroll->delta, 0.0f, std::max(0.0f, content_height - height_));
+            return true;
+        }
         const auto* const intent { message.get<inspector_command_intent>() };
         if (intent == nullptr)
             return false;
@@ -130,6 +139,16 @@ namespace demo {
         motion_status->add(make_label({ kind_text, u8"sidebar-motion" }, shell_status_.sidebar_motion, 14.0f, luil::label_color_role::primary), 160.0f);
         motion_status->add(make_label({ kind_text, u8"page-transition-state" }, shell_status_.page_transition, 14.0f, luil::label_color_role::primary), 280.0f);
         column->add(std::move(motion_status), 24.0f);
-        return column;
+
+        luil::scroll_area_config scroll_config {};
+        scroll_config.owner = u8"inspector-page";
+        scroll_config.content_height = content_height;
+        scroll_config.scroll_offset = scroll_;
+        scroll_config.scroll = [](const float delta) { return luil::make_app_action(inspector_scroll_intent { delta }); };
+        auto area { std::make_unique<luil::scroll_area_element>(std::move(scroll_config)) };
+        // 막대는 영역의 이름을 물려받는다. 이름이 없으면 보조 기술에서 무엇을 흘리는지 모른다.
+        area->set_access_name(u8"검사기");
+        area->set_content(std::move(column));
+        return area;
     }
 }
