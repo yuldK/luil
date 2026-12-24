@@ -76,7 +76,7 @@ namespace luil {
                 bool ordered { false };
                 unsigned next { 1 };
             };
-            // 열린 링크 하나다. 주소는 여기 한 번만 두고 `style`에는 번호만 싣는다. 구간을 만들 때 옮겨 담는다.
+            // 열린 링크 하나다. 주소는 여기 한 번만 두고 구간을 만들 때 옮겨 담는다.
             struct link_state
             {
                 std::size_t id { 0 };
@@ -85,6 +85,17 @@ namespace luil {
                 std::size_t first_span { 0 };
                 // 한도를 넘겨 글로 돌린 링크다.
                 bool dropped { false };
+            };
+            // 열려 있는 강조의 수다.
+            //  - md4c는 링크 주소 안의 표식과 바깥의 표식을 짝지을 수 있다. 주소 안의 것은 건너뛰므로 여는 사건 없이 닫는
+            //    사건만 오거나(`[](*)*`), 닫는 사건이 오지 않는다(`*[a](*)`). 종류마다 세면 짝 없는 닫음은 셀 것이 없어
+            //    지나가고, 닫히지 않은 것은 블록과 함께 끝난다.
+            struct open_marks
+            {
+                unsigned bold { 0 };
+                unsigned italic { 0 };
+                unsigned code { 0 };
+                unsigned strike { 0 };
             };
             markdown_limits limits {};
             std::vector<link_state> links {};
@@ -96,8 +107,7 @@ namespace luil {
             unsigned quotes { 0 };
             std::size_t next_link { 1 };
             std::u8string prefix {};
-            markdown_span style {};
-            std::vector<markdown_span> styles {};
+            open_marks marks {};
             std::exception_ptr error {};
 
             void finish()
@@ -110,6 +120,27 @@ namespace luil {
                     blocks.push_back(std::move(*current));
                 }
                 current.reset();
+                // 강조와 링크는 블록을 넘지 않는다. 링크 하나의 구간이 두 블록에 걸치면 요소가 링크 자식을 찾지 못한다.
+                marks = {};
+                links.clear();
+            }
+
+            // 강조 종류의 셈이다. 서식을 바꾸지 않는 구간(그림)이면 없다.
+            [[nodiscard]] unsigned* mark_of(const MD_SPANTYPE type) noexcept
+            {
+                switch (type)
+                {
+                case MD_SPAN_STRONG:
+                    return &marks.bold;
+                case MD_SPAN_EM:
+                    return &marks.italic;
+                case MD_SPAN_CODE:
+                    return &marks.code;
+                case MD_SPAN_DEL:
+                    return &marks.strike;
+                default:
+                    return nullptr;
+                }
             }
 
             void start()
@@ -127,14 +158,19 @@ namespace luil {
                 start();
                 if (value.empty())
                     return;
-                markdown_span span { style };
-                span.begin = current->text.size();
+                markdown_span span {
+                    .begin = current->text.size(),
+                    .bold = marks.bold > 0,
+                    .italic = marks.italic > 0,
+                    .code = marks.code > 0,
+                    .strike = marks.strike > 0,
+                };
                 current->text += value;
                 span.end = current->text.size();
-                // 열린 링크 가운데 가장 안쪽이 `style.link_id`의 링크다.
-                link_state* const link { span.link_id != 0 ? &links.back() : nullptr };
-                if (link != nullptr && link->dropped)
-                    span.link_id = 0;
+                // 글은 열린 링크 가운데 가장 안쪽의 것이다.
+                link_state* const link { links.empty() ? nullptr : &links.back() };
+                if (link != nullptr && link->dropped == false)
+                    span.link_id = link->id;
                 // 맞닿은 같은 서식은 합친다. 문자 참조와 줄마다 따로 오는 글이 구간과 주소 사본을 늘리지 않는다.
                 if (current->spans.empty() == false)
                 {
@@ -211,6 +247,8 @@ namespace luil {
                     break;
                 case MD_BLOCK_LI: {
                     builder.finish();
+                    if (builder.lists.empty())
+                        break;
                     auto& list { builder.lists.back() };
                     const auto number { std::to_string(list.next++) };
                     builder.prefix = list.ordered ? std::u8string { number.begin(), number.end() } + u8". " : u8"• ";
@@ -250,12 +288,14 @@ namespace luil {
                 if (type == MD_BLOCK_UL || type == MD_BLOCK_OL)
                 {
                     builder.finish();
-                    builder.lists.pop_back();
+                    if (builder.lists.empty() == false)
+                        builder.lists.pop_back();
                 }
                 if (type == MD_BLOCK_QUOTE)
                 {
                     builder.finish();
-                    --builder.quotes;
+                    if (builder.quotes > 0)
+                        --builder.quotes;
                 }
             });
         }
@@ -264,24 +304,16 @@ namespace luil {
         {
             auto& builder { *static_cast<document_builder*>(data) };
             return builder.guard([&] {
-                builder.styles.push_back(builder.style);
-                if (type == MD_SPAN_STRONG)
-                    builder.style.bold = true;
-                if (type == MD_SPAN_EM)
-                    builder.style.italic = true;
-                if (type == MD_SPAN_CODE)
-                    builder.style.code = true;
-                if (type == MD_SPAN_DEL)
-                    builder.style.strike = true;
+                if (unsigned* const open { builder.mark_of(type) }; open != nullptr)
+                    ++*open;
                 if (type == MD_SPAN_A)
                 {
                     std::optional<std::u8string> destination { attribute_text(static_cast<MD_SPAN_A_DETAIL*>(detail)->href, builder.limits.max_link_bytes) };
                     // `open_url`이 열지 않는 글자가 든 주소는 링크로 세우지 않고 글만 남긴다.
                     if (destination.has_value() && url_has_unopenable_character(*destination))
                         destination.reset();
-                    builder.style.link_id = builder.next_link++;
                     builder.links.push_back({
-                        .id = builder.style.link_id,
+                        .id = builder.next_link++,
                         .destination = destination.has_value() ? std::move(*destination) : std::u8string {},
                         .first_span = builder.current.has_value() ? builder.current->spans.size() : 0,
                         .dropped = destination.has_value() == false,
@@ -294,9 +326,9 @@ namespace luil {
         {
             auto& builder { *static_cast<document_builder*>(data) };
             return builder.guard([&] {
-                builder.style = std::move(builder.styles.back());
-                builder.styles.pop_back();
-                if (type == MD_SPAN_A)
+                if (unsigned* const open { builder.mark_of(type) }; open != nullptr && *open > 0)
+                    --*open;
+                if (type == MD_SPAN_A && builder.links.empty() == false)
                     builder.links.pop_back();
             });
         }

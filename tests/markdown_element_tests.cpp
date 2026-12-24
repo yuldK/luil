@@ -231,6 +231,40 @@ TEST_CASE("Short markdown cannot multiply a long link address", "[ui][markdown]"
     REQUIRE(held(references) > 0);
 }
 
+TEST_CASE("Markdown survives emphasis that opens or closes only inside a link address", "[ui][markdown]")
+{
+    const auto plain = [](const luil::markdown_block& block) {
+        return std::ranges::all_of(block.spans, [](const auto& span) { return span.bold == false && span.italic == false && span.strike == false && span.code == false && span.link.empty(); });
+    };
+
+    SECTION("a closing mark without its opening mark")
+    {
+        // md4c는 주소 안의 여는 표식을 건너뛰고 닫는 사건만 낸다.
+        for (const std::u8string_view source : { u8"[](*)*", u8"[](**)**", u8"[](~~)~~", u8"![](*)*", u8"> - [](*)*" })
+        {
+            const auto blocks { luil::parse_markdown(std::u8string { source } + u8"\n\nnext") };
+            REQUIRE(blocks.empty() == false);
+            CHECK(blocks.back().text == u8"next");
+            CHECK(plain(blocks.back()));
+        }
+        const auto blocks { luil::parse_markdown(u8"**a [b](*)* c** d") };
+        REQUIRE(blocks.size() == 1);
+        REQUIRE(blocks[0].text == u8"a b c d");
+        // 짝 없는 닫음은 바깥의 굵게를 끝내지 않는다.
+        REQUIRE(std::ranges::all_of(blocks[0].spans, [&](const auto& span) { return span.bold == (span.end < blocks[0].text.size()) && span.italic == false; }));
+    }
+    SECTION("an opening mark without its closing mark")
+    {
+        // 닫히지 않은 강조와 링크는 그 블록에서 끝난다.
+        const auto blocks { luil::parse_markdown(u8"*[a](*)\n\nnext\n\n- [b](x)") };
+        REQUIRE(blocks.size() == 3);
+        CHECK(plain(blocks[1]));
+        REQUIRE(blocks[2].spans.size() == 1);
+        CHECK(blocks[2].spans[0].link == u8"x");
+        CHECK(blocks[2].spans[0].italic == false);
+    }
+}
+
 TEST_CASE("An empty list item keeps its marker to itself", "[ui][markdown]")
 {
     const auto texts = [](const std::u8string_view source) {

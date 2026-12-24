@@ -85,6 +85,9 @@ namespace {
         folder.add("inline", std::u8string_view { u8"# 제목\n\n**굵게** *기울임* ~~취소~~ `code` [링크](https://example.com \"t\") ![그림](a.png)\n" });
         folder.add("blocks", std::u8string_view { u8"> 인용\n> - a\n>   1. b\n\n---\n\n```cpp\nint x;\n```\n\n    indented\n" });
         folder.add("references", std::u8string_view { u8"[a][r] <https://example.com> &amp; &#44032; <b>html</b>\n\n[r]: https://example.com/x\n" });
+        // 강조의 한쪽 표식이 링크 주소 안에 있다. 분석기는 닫는 사건만, 또는 여는 사건만 받는다.
+        folder.add("unopened", std::u8string_view { u8"[](*)*" });
+        folder.add("unclosed", std::u8string_view { u8"*[a](*)\n\n- [b](x)\n" });
     }
 
     void write_dib(const std::filesystem::path& root)
