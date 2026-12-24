@@ -194,7 +194,7 @@ test는 빌드한 기계에서 그대로 돈다. Windows 프리셋은 Windows �
 | OS 알림 | UserNotifications(`UNUserNotificationCenter`). 앱 번들에서만 서고 맨 실행 파일은 `unsupported`다. 권한은 `app_permission::notifications`로 묻는다 ([OS 알림](../os-notification-design.md#macos)) |
 | 클립보드 | 일반 붙여넣기 판의 글·HTML·그림(PNG와 TIFF)·파일 URL. 잘라내기의 뜻은 이 라이브러리의 형식으로 싣고, 번호는 `changeCount`다. 바뀜은 앞에 있는 동안 번호를 견줘 알린다 |
 | 파일 대화 상자 | `NSOpenPanel`·`NSSavePanel`을 소유 창의 sheet로 연다. 거르개는 모든 거르개의 확장자를 합친다 |
-| OS 끌어 놓기 | `accept_file_drop`이면 창 view가 파일·주소·글·그림 끌기를 받는다. 원시 데이터는 끌기의 `NSPasteboard*`이고 `drop_data.h` 도우미가 읽는다 |
+| OS 끌어 놓기 | `accept_file_drop`이면 창 view가 파일·주소·글·HTML·그림 끌기를 받는다. 원시 데이터는 끌기의 `NSPasteboard*`이고 `drop_data.h` 도우미가 읽는다 |
 | 화면 남기기 | `capture_request`·`record_request`를 그리기와 같은 상태로 raster에 다시 태워 무손실 WebP로 남긴다 |
 | 작업 표시줄·트레이·전역 단축키 | 진행률·오버레이는 Dock 타일, 점프 목록은 Dock 메뉴(누르면 그 인자로 새로 띄운다), 트레이는 메뉴 막대 상태 항목, 전역 단축키는 Carbon `RegisterEventHotKey`(조합의 Ctrl이 Command)다 |
 | 햅틱 | `NSHapticFeedbackManager`(Force Touch 트랙패드) |
