@@ -501,6 +501,7 @@ namespace demo {
             luil::panel_config panel {};
             panel.corner_radius = 8.0f;
             panel.border = [](const luil::ui_color_palette& palette) { return palette.control_border; };
+            panel.hover_fill = true;
             auto card { std::make_unique<luil::panel_element>(luil::ui_element_id { kind_card }, std::move(panel)) };
             card->set_access_name(u8"보고서.md");
             card->set_cursor(luil::ui_cursor::hand);

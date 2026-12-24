@@ -91,6 +91,7 @@ namespace mobile_demo {
         else
             panel_config.background = [](const luil::ui_color_palette& palette) { return palette.window_background; };
         panel_config.corner_radius = selected ? 8.0f : 0.0f;
+        panel_config.hover_fill = true;
         const std::u8string key { entry.key };
         auto panel { std::make_unique<luil::panel_element>(luil::ui_element_id { kind_page_entry, key }, std::move(panel_config)) };
         panel->set_cursor(luil::ui_cursor::hand);

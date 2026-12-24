@@ -177,6 +177,68 @@ TEST_CASE("A panel shadow falls outside the box and deeper below it", "[ui][pane
     }
 }
 
+TEST_CASE("A panel fills under the content while hovered or pressed only when asked", "[ui][panel][raster]")
+{
+    const luil::ui_color_palette palette { luil::color_palette_for(luil::color_theme::dark) };
+    const luil::rect_f slot { 0.0f, 0.0f, 100.0f, 50.0f };
+    const luil::ui_element_id card { luil::application_element_kind(0), u8"card" };
+    luil::interaction_snapshot hovered {};
+    hovered.hovered = card;
+    luil::interaction_snapshot pressed {};
+    pressed.hovered = card;
+    pressed.pressed = card;
+
+    // 카드 가운데의 픽셀이다.
+    const auto center {
+        [&](const luil::ui_tree& tree, const luil::interaction_snapshot& interaction) {
+            luil::testing::raster_frame frame { 200, 100, palette, raster_scale };
+            frame.draw(tree, interaction);
+            return frame.pixel_at(100, 50);
+        }
+    };
+
+    SECTION("켠 panel은 올림과 누름이 쉼과 다르고 서로도 다르다")
+    {
+        luil::panel_config config {};
+        config.hover_fill = true;
+        const luil::ui_tree tree { build(std::move(config), slot, slot, false) };
+        const luil::ui_color rest { center(tree, luil::interaction_snapshot {}) };
+        REQUIRE(rest == palette.surface_background);
+        REQUIRE(center(tree, hovered) != rest);
+        REQUIRE(center(tree, pressed) != rest);
+        REQUIRE(center(tree, pressed) != center(tree, hovered));
+    }
+
+    SECTION("채움은 내용 아래다")
+    {
+        luil::panel_config config {};
+        config.hover_fill = true;
+        const luil::ui_tree tree { build(std::move(config), slot, slot, true) };
+        REQUIRE(center(tree, hovered) == red);
+    }
+
+    SECTION("켜지 않은 panel은 올려도 그대로다")
+    {
+        const luil::ui_tree tree { build(luil::panel_config {}, slot, slot, false) };
+        REQUIRE(center(tree, hovered) == palette.surface_background);
+        REQUIRE(center(tree, pressed) == palette.surface_background);
+    }
+
+    SECTION("고대비에서는 채우지 않고 테두리를 두른다")
+    {
+        const luil::ui_color_palette contrast { luil::color_palette_for(luil::color_theme::high_contrast) };
+        luil::panel_config config {};
+        config.hover_fill = true;
+        const luil::ui_tree tree { build(std::move(config), slot, slot, false) };
+        luil::testing::raster_frame frame { 200, 100, contrast, raster_scale };
+        frame.set_theme(luil::color_theme::high_contrast);
+        frame.draw(tree, hovered);
+        REQUIRE(frame.pixel_at(100, 50) == contrast.surface_background);
+        REQUIRE(frame.pixel_at(1, 50) == contrast.button_hover_background);
+        REQUIRE(frame.pixel_at(100, 2) == contrast.button_hover_background);
+    }
+}
+
 TEST_CASE("Setting a panel's content again replaces the earlier content", "[ui][panel]")
 {
     luil::panel_element panel { luil::ui_element_id { luil::application_element_kind(0) }, luil::panel_config {} };
