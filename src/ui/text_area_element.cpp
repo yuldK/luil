@@ -865,8 +865,9 @@ namespace luil {
         const std::u8string_view content { text.substr(row.begin, row.end - row.begin) };
         const auto layout { row_layout(text, row) };
         const auto position { [&](const std::size_t at) { return layout.valid() ? layout.caret_rect(at).x : measure(content.substr(0, at)); } };
-        const float from { text_left() + position(std::min(begin, row.end) - row.begin) };
-        const float to { text_left() + position(std::min(end, row.end) - row.begin) };
+        const auto extent { text_row_extent(layout, std::min(begin, row.end) - row.begin, std::min(end, row.end) - row.begin, position) };
+        const float from { text_left() + extent.left };
+        const float to { text_left() + extent.right };
         return rect_f { std::min(from, to), top, std::abs(to - from), line_height };
     }
 
