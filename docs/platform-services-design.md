@@ -100,7 +100,7 @@ const auto result = luil::replace_file_atomically(path, bytes, { .revision = ver
 - 제어 문자(C0·DEL·C1)가 섞이면 거짓이다. 브라우저와 OS는 이런 글자를 걸러 읽어 ` javascript:`·`java\tscript:`가 되살아난다. 고쳐 읽지 않고 막는다.
 - 빈칸·`"`·`<`·`>`·백틱이 어디든 있으면 거짓이다. 모두 URI에 그대로 올 수 없는 글자다. Windows에 등록된 처리기의 명령 줄은 보통 `"처리기.exe" "%1"` 꼴이고 셸은 주소를 이스케이프하지 않고 끼운다. 주소 속 따옴표가 그 인용을 닫으면 뒤의 글이 처리기의 별도 인자(스위치)가 된다. HTML의 `&quot;`나 마크다운의 `<…>` 목적지로 그런 주소가 들어올 수 있다. 빈칸이나 따옴표를 실어야 하는 앱은 percent-encode해 넘긴다. 라이브러리가 대신 바꾸지 않는 것은 위와 같이 고쳐 읽지 않기 위해서다.
 
-허용되지 않은 주소는 열지 않고 `failed`다. 열 앱이 없으면 `not_found`다.
+허용되지 않은 주소는 열지 않고 `failed`다. 열 앱이 없으면 `not_found`다. iOS만 뒤의 것을 지키지 못한다([아래](#macosios)).
 
 ### Windows
 
@@ -109,6 +109,12 @@ const auto result = luil::replace_file_atomically(path, bytes, { .revision = ver
 - `SEE_MASK_NOASYNC`: 메시지 루프가 없거나 곧 끝날 thread에서 불러도 넘기기가 끝난 뒤 돌아온다.
 - `SEE_MASK_FLAG_NO_UI`: 처리기가 없을 때 shell의 대화 상자 대신 `ERROR_NO_ASSOCIATION`을 받아 `not_found`로 답한다.
 - scheme 처리기가 COM으로 서는 shell 확장일 수 있어, 부르는 thread에서 COM을 apartment로 연다(문서의 권고다. 이미 열려 있으면 그대로 쓴다).
+
+### macOS·iOS
+
+macOS는 `NSWorkspace openURL:`이 열었는지를 바로 답해, 거짓이면 `not_found`다.
+
+iOS는 `UIApplication openURL:options:completionHandler:`를 주 thread에 넘긴다. 열었는지는 뒤늦게 completion handler로 오고, 열 앱이 있는지 미리 묻는 `canOpenURL:`은 앱의 Info.plist에 적어 둔 scheme만 답한다. `open_url`은 어느 thread에서나 부르고 바로 돌아오므로 결과를 기다리지 않는다. 그래서 `ok`는 시스템에 넘겼다는 뜻이고 `not_found`가 없다. 열지 못하면 표준 오류에 scheme만 남긴다(주소에는 사용자의 값이 담길 수 있다).
 
 ### Android
 

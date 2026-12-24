@@ -168,8 +168,11 @@ namespace luil {
     [[nodiscard]] bool url_scheme_allowed(std::u8string_view url, std::span<const std::u8string> schemes);
 
     // 기본 브라우저·메일 앱으로 주소를 연다. 어느 thread에서나 부른다.
-    //  - 허용되지 않은 주소는 열지 않고 `failed`다. 열 앱이 없으면 `not_found`다.
-    //  - Windows: `ShellExecuteExW`(open). Android: `ACTION_VIEW` Intent를 앱 context로 띄운다.
+    //  - 허용되지 않은 주소는 열지 않고 `failed`다. 열 앱이 없으면 `not_found`다. iOS는 예외다.
+    //  - Windows: `ShellExecuteExW`(open). Android: `ACTION_VIEW` Intent를 앱 context로 띄운다. macOS: `NSWorkspace`.
+    //  - iOS: `UIApplication`에 주 thread에서 넘긴다. 결과가 비동기로 와 `ok`는 "시스템에 넘겼다"는 뜻이고, 열 앱이 없어도
+    //    `not_found`가 오지 않는다. 열지 못하면 표준 오류에 scheme을 남긴다. `not_found`로 대신할 길(주소 복사·안내)을 띄우는
+    //    앱은 iOS에서 그 길을 따로 둔다.
     [[nodiscard]] platform_result open_url(std::u8string_view url, const open_url_options& options = {});
 
     // **부른 thread**를 배경 우선순위로 내리거나(참) 되돌린다(거짓). 색인 작성·섬네일처럼 사용자를 기다리게 하지 않는 일에 쓴다.
