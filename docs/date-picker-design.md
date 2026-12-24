@@ -6,10 +6,11 @@
 
 ## 문제
 
-- 날짜 형과 계산이 없다. `include`·`src`에 `year_month_day`·`weekday`·`sys_days`를 쓰는 곳이 없다. 표준 형은 두 툴체인에 있다(NDK 27.3의 libc++ `__chrono/year_month_day.h`·`weekday.h`·`calendar.h`).
-- 달력 본체가 없다. 닫힌 칸의 선례는 라벨과 화살표만 그리고 목록은 앱이 popup에 싣는 `dropdown_element`([dropdown_element.h](../include/luil/ui/dropdown_element.h) 34~36행)와 `color_field_element`다. 42칸 격자, 머리 줄, 키, 접근 이름은 앱 몫이다.
-- 두 축 초점 이동이 없다. 묶음 화살표는 구성원을 차례로만 돈다. `both` 축도 네 화살표를 같은 차례 이동으로 받는다([ui_interaction.cpp](../src/ui/ui_interaction.cpp) 4471행, 4492~4497행). 한 주(7칸) 이동은 controller가 하지 못한다. 가상 목록은 목록 하나를 자리로 두고 커서를 앱 상태로 둔다([virtual_list_element.h](../include/luil/ui/virtual_list_element.h) 351~353행).
-- popup 초점은 앱이 옮긴다. 초점 요청은 `ui_popup::id`를 표면으로 받고([ui_frame.h](../include/luil/app/ui_frame.h)의 `focus_request::surface`), 다른 표면으로 옮긴 초점은 떠남으로 치지 않으며(ui_interaction.cpp 4708~4712행), 초점 element가 tree에서 사라지면 지울 뿐이다(4522~4528행).
+앱이 날짜 고르기를 직접 지으면 다음을 모두 맞춰야 한다.
+
+- 달력 본체. 42칸 격자, 머리 줄, 키, 접근 이름이 든다. 닫힌 칸은 `dropdown_element`([dropdown_element.h](../include/luil/ui/dropdown_element.h))와 `color_field_element`처럼 라벨과 화살표만 그리고 본체는 popup에 싣는다.
+- 두 축 초점 이동. 묶음 화살표는 구성원을 차례로만 돌고 `both` 축도 네 화살표를 같은 차례 이동으로 받는다([ui_interaction.cpp](../src/ui/ui_interaction.cpp)). 한 주(7칸) 이동은 controller가 하지 못하므로, 가상 목록([virtual_list_element.h](../include/luil/ui/virtual_list_element.h))처럼 목록 하나를 자리로 두고 커서를 앱 상태로 둔다.
+- popup 초점. 앱이 `ui_popup::id`를 표면으로 한 초점 요청으로 옮긴다. 다른 표면으로 옮긴 초점은 떠남으로 치지 않고, 초점 element가 tree에서 사라지면 초점은 지워지기만 한다.
 - Android 시스템 날짜 대화(`DatePickerDialog`)는 콜백 인터페이스(`OnDateSetListener`) 구현이 필요해 Java 0줄로 부르지 못한다.
 
 ## 공개 형식

@@ -4,10 +4,10 @@
 
 ## 문제
 
-- 구간 만들기가 앱 몫이고 증분이 없다. 문서 칸은 앱이 만든 구간을 받을 뿐이고(`text_area_config::spans`), 예제의 diff 칸은 글 전체를 훑어 구간을 짓는다(`decorate_diff`). 읽기 전용 글은 한 번이면 된다. 편집하는 글은 키마다 전체를 훑게 된다.
-- 편집이 어디를 바꿨는지 알 길이 없다. `apply_text_edit`는 변경 구간을 남기지 않는다. IME 확정(`replace_all`), 되돌리기(`text_edit_undo`), `text_edit_set_text`는 글 전체를 통째로 바꾼다([text_edit.cpp](../src/text/text_edit.cpp)). 증분으로 고치려면 이전 글과 직접 견주어야 한다.
-- 색 역할이 다섯뿐이다(`primary`·`secondary`·`accent`·`warning`·`error`). 키워드와 문자열을 `warning`·`error`로 가르면 오류 표시처럼 읽힌다. 구간 색은 팔레트 역할로만 받으므로 앱이 임의 색을 쓸 길도 없다.
-- 구간에 기울임을 걸 수 없다. 배치의 `text_layout_style`은 `italic`을 갖고 배치 cache key도 해시하지만, `text_span`에 칸이 없어 `metric_styles`가 `bold`만 넘긴다.
+- 문서 칸은 앱이 만든 구간을 받는다(`text_area_config::spans`). 읽기 전용 글은 한 번 훑어 지으면 되지만 편집하는 글은 키마다 전체를 훑게 되므로 증분이 필요하다.
+- `apply_text_edit`는 변경 구간을 남기지 않고 IME 확정(`replace_all`), 되돌리기(`text_edit_undo`), `text_edit_set_text`는 글 전체를 바꾼다([text_edit.cpp](../src/text/text_edit.cpp)). 증분으로 고치려면 이전 글과 직접 견주어야 한다.
+- 키워드와 문자열을 `warning`·`error` 색으로 가르면 오류 표시처럼 읽힌다. 구간 색은 팔레트 역할로만 받으므로 구문 색 역할이 따로 있어야 한다.
+- 고대비에서 색이 모여도 남는 단서(주석의 기울임)가 있어야 한다.
 
 ## 공개 형식
 

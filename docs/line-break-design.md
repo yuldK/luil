@@ -4,12 +4,12 @@
 
 ## 문제
 
-- 접기는 두 곳이었고 둘 다 ASCII 공백만 보았다. [text_layout.cpp](../src/ui/text_layout.cpp)의 `build_text_layout`은 `content[cut] == u8' '`와 `find_last_of(u8' ')`로 자리를 찾고, [text_area_element.cpp](../src/ui/text_area_element.cpp)의 `wrap_paragraph`도 같은 두 식이었다. 공백이 없으면 글자소 경계(`text::grapheme_boundaries`)에서 잘랐다.
-- 그래서 `https://example.com/a/b`나 `alpha-beta-gamma`는 슬래시·하이픈이 아니라 폭이 다한 글자에서 갈렸다. 일본어·중국어 문단은 공백이 없어 늘 글자소 접기로만 바뀌고, `」`·`。`가 줄 머리에 오고 `「`가 줄 끝에 남았다. `100 km`처럼 NBSP로 붙인 글도 글자 사이에서 갈릴 수 있었다. 앱이 이것을 고칠 길이 없었다.
-- 줄 끝에 매달려 폭에서 빠지는 것도 `u8' '`뿐이었다. 전각 공백(U+3000)은 줄 폭에 들어 오른쪽 정렬과 가운데 정렬이 밀렸다.
-- 두 구현이 조금 달랐다. `build_text_layout`은 공백을 글자소 단위로 건너고 자른 자리를 글자소 경계로 맞췄다. `wrap_paragraph`는 `++cut`과 `cut = start + space + 1`로 byte 단위로 건너 맞추지 않았다. 공백 뒤에 결합 부호가 오면 측정기 길의 여러 줄 칸만 글자소 한가운데서 잘랐다.
-- 길은 넷이다. label은 `label_element.cpp`의 `block_style`을 지나 `text_block.cpp`의 `wrap_lines`에서, markdown은 `markdown_element.cpp`에서, 여러 줄 칸의 native 길은 `layout_request`에서 `text_layout_request`를 짓고 `build_text_layout`에 닿는다. 여러 줄 칸의 측정기 길(`native_layout_`이 거짓)만 `wrap_paragraph`다.
-- [텍스트 레이아웃 설계](text-layout-design.md)가 첫 단계에서 공백 우선 정책을 보존하고 UAX #14를 별도 단계로 미뤘다. 이 문서가 그 단계다.
+ASCII 공백에서만 접고 공백이 없으면 글자소 경계에서 자르면 다음이 생긴다.
+
+- `https://example.com/a/b`나 `alpha-beta-gamma`가 슬래시·하이픈이 아니라 폭이 다한 글자에서 갈린다. 일본어·중국어 문단은 공백이 없어 글자소 접기로만 바뀌고, `」`·`。`가 줄 머리에 오고 `「`가 줄 끝에 남는다. `100 km`처럼 NBSP로 붙인 글도 글자 사이에서 갈릴 수 있다.
+- 줄 끝에 매달려 폭에서 빠지는 것이 ASCII 공백뿐이면 전각 공백(U+3000)이 줄 폭에 들어 오른쪽 정렬과 가운데 정렬이 밀린다.
+- 접는 자리를 고르는 코드는 배치 길(`build_text_layout`)과 여러 줄 칸의 측정기 길(`wrap_paragraph`) 두 곳이다. 규칙을 한 곳(`line_break_opportunities`)에 두지 않으면 둘이 갈리고, 자른 자리를 글자소 경계에 맞추지 않으면 결합 부호가 갈린다.
+- label·markdown·여러 줄 칸의 native 길은 `text_layout_request`를 지어 `build_text_layout`에 닿으므로 정책은 요청(`text_layout_request::line_break`)에 싣는다.
 
 ## 공개 형식
 

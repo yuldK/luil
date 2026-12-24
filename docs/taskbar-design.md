@@ -6,14 +6,9 @@ Win32 창 계층의 공통 자리도 이 문서가 정한다. `WM_APP` 번호표
 
 ## 문제
 
-- 작업 표시줄 단추를 만지는 코드가 없다. `src/`·`include/`·`examples/`·`tests/` 어디에도 `ITaskbarList3`, `TaskbarButtonCreated`, 앱 식별(AUMID) 설정, `FlashWindowEx`가 없다.
-- 앱이 직접 부를 수도 없다. `ITaskbarList3`는 `HWND`를 받는데 공개 헤더는 `HWND`를 드러내지 않고, 창 프로시저를 앱에 열어 주는 훅도 없다([win32_window.h](../include/luil/win32/win32_window.h)).
-- 오래 걸리는 일(내려받기, 내보내기)의 진행이 창이 최소화된 동안 어디에도 보이지 않는다. 주 창을 숨기고(`ui_frame::main_hidden`) 독립 창만 남기는 앱은 창마다 단추가 따로 서는데([multi-window-design.md](multi-window-design.md)) 그 단추에 상태를 걸 길이 없다.
-- 단추는 만들어진 뒤에야 호출을 듣는다. 셸이 단추를 만들면 등록 메시지 `TaskbarButtonCreated`를 창에 보내고, 탐색기가 다시 뜨면 단추가 새로 선다. 상태를 다시 걸려면 창 프로시저에서 그 메시지를 받아야 한다.
-- Win32 창 계층의 공통 자리가 흩어져 있다.
-  - `WM_APP` 번호가 `win32_window.cpp`의 익명 namespace(+1~+4)와 [window_surface.h](../src/win32/window_surface.h)(+5)에 나뉘어 있다. 같은 창에서 겹치면 안 된다는 주석뿐이다.
-  - Win32는 `ui_platform_capabilities`를 하나도 켜지 않는다. `publish_popup_support()`가 `rounded_popup_corners`만 적는다.
-  - `RegisterWindowMessage`로 받는 메시지가 하나도 없다.
+- 내려받기·내보내기처럼 오래 걸리는 일의 진행은 창이 최소화된 동안에도 보여야 한다. 주 창을 숨기고(`ui_frame::main_hidden`) 독립 창만 남기는 앱은 창마다 단추가 따로 선다([multi-window-design.md](multi-window-design.md)).
+- 앱이 직접 부르기 어렵다. `ITaskbarList3`는 `HWND`를 받고, 단추는 만들어진 뒤에야 호출을 듣는다. 셸이 단추를 만들면 등록 메시지 `TaskbarButtonCreated`를 창에 보내고 탐색기가 다시 뜨면 단추가 새로 선다. 상태를 다시 걸려면 창 프로시저에서 그 메시지를 받아야 하는데 그 프로시저는 라이브러리의 것이다.
+- `WM_APP` 번호, 등록 메시지의 수신, 능력 플래그의 게시는 tray·hotkey도 쓰는 Win32 창 계층의 공통 자리라 한곳에 정한다.
 
 ## 공개 형식
 

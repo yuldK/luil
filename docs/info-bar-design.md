@@ -6,13 +6,13 @@
 
 ## 문제
 
-앱이 화면 안에 남는 알림을 만들려면 토스트를 흉내 내거나 전부 직접 짓는다.
+앱이 화면 안에 남는 알림을 만들려면 토스트를 흉내 내거나 전부 직접 지어야 하고, 그러면 다음이 생긴다.
 
 - `toast_element`는 상주 알림의 자리가 아니다. 모서리에 떠 내용을 덮고, 제목이 없으며, `toast_config::max_lines`를 정하지 않으면 본문이 높이 40의 한 줄이다([컨트롤의 작은 표현 칸](control-detail-design.md#토스트의-가운데-자리-단추-폭-줄-수)).
-- 심각도 색·글리프가 `toast_element.cpp`의 익명 namespace 함수 `severity_color`·`severity_glyph`에 갇혀 있다. 배지는 두 심각도의 글리프를 `badge_paint.cpp`의 `tone_glyph`에 따로 적었다. 같은 경고가 자리마다 달라지고, 고대비 규칙을 한쪽만 지킬 수 있다.
-- 줄이 바뀌는 본문의 높이를 행 stack이 답하지 못한다. 가로 stack은 자식에게 폭 제한 없이 크기를 묻는다([stack_element.cpp](../src/ui/stack_element.cpp)의 `preferred_size`). 글리프·`wrap` label·단추를 행으로 묶으면 label은 한 줄 높이를 답하고, 담는 쪽의 `add_fit`이 그 높이로 자리를 잡아 줄 바뀐 글이 넘친다. 앱은 `measure_text_block`으로 폭을 빼 가며 높이를 직접 센다.
-- 접근 이름에 심각도가 없다. 토스트의 이름은 본문뿐이라 화면을 보지 않는 사용자는 경고와 정보를 가를 수 없다.
-- 나타나는 순간을 보조 기술에 알릴 길이 없다. `access_role::alert`는 UIA Text로만 번역되고(`uia_provider.cpp`의 `control_type_for`), 새 요소는 `diff_access_snapshots`에서 부모의 structure 변화로 접힌다. UIA Notification은 입력 칸 오류 글에만 쓴다(`announce_changes`의 `after.error`).
+- 심각도 색·글리프를 요소마다 따로 적으면 같은 경고가 자리마다 달라지고, 고대비 규칙을 한쪽만 지킬 수 있다.
+- 가로 stack의 `preferred_size`는 자식에게 폭 제한 없이 크기를 묻는다([stack_element.cpp](../src/ui/stack_element.cpp)). 글리프·`wrap` label·단추를 행으로 묶으면 label이 한 줄 높이를 답해, 담는 쪽의 `add_fit`이 잡은 자리에서 줄 바뀐 글이 넘친다. 앱은 `measure_text_block`으로 폭을 빼 가며 높이를 직접 센다.
+- 이름이 본문뿐이면 화면을 보지 않는 사용자는 경고와 정보를 가를 수 없다.
+- `access_role::alert`는 UIA Text로만 번역되고 새 요소는 접근 스냅샷 비교에서 부모의 structure 변화로 접힌다. 나타나는 순간은 따로 알려야 한다.
 
 ## 공개 형식
 

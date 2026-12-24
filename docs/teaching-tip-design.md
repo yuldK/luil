@@ -6,13 +6,13 @@
 
 ## 문제
 
-앱이 대상을 가리키는 안내를 띄우려면 자리부터 닫힘까지 모두 짓는다.
+앱이 대상을 가리키는 안내를 띄우려면 자리부터 닫힘까지 모두 지어야 한다.
 
-- 대상 옆에 놓는 host가 없다. `modal_host_element`는 내용을 자리 가운데에 놓고 앱이 준 만큼 밀 뿐이다([modal_host_element.cpp](../src/ui/modal_host_element.cpp) 112~118행). `sheet_host_element`는 화면 가장자리에 붙는다.
-- 꼬리 달린 상자가 없다. tooltip은 hover 수명이고 초점과 단추를 받지 않는다([tooltip-design.md](tooltip-design.md)의 "Hover와 입력 수명"). 자리 계산 `tooltip_bounds`는 [ui_tree.cpp](../src/ui/ui_tree.cpp) 익명 namespace(32~57행)라 밖에서 못 쓰고 아래·위만 안다.
-- `place_field_popup`도 아래·위만 알고 `ui_popup`에 넣을 논리 x·y를 낸다([field_popup.h](../include/luil/ui/field_popup.h) 34~48행). 옆 방향과 꼬리 자리는 앱 몫이다.
-- 배치 중인 element는 다른 element의 자리를 모른다. `arrange_context`에는 자리·배율·측정기·스타일뿐이다([ui_element.h](../include/luil/ui/ui_element.h) 740~798행). 이름으로 찾아 보이는 자리를 재는 `ui_tree::find`·`visible_bounds`는 게시된 tree에서만 된다([ui_tree.h](../include/luil/ui/ui_tree.h) 96·112행). 지금 앱은 같은 frame에 먼저 배치한 element의 `bounds()`를 읽어 popup 자리에 쓴다([popups_page.cpp](../examples/demo/popups_page.cpp) 470·494·521행).
-- 바깥 누름이 대상까지 누르지 않게 하려면 같은 tree의 덮개가 흡수해야 한다. popup 밖 누름은 닫자는 메시지를 내고 클릭을 그대로 보낸다([window_surface.cpp](../src/win32/window_surface.cpp) 600~606행).
+- `modal_host_element`는 내용을 자리 가운데에 놓고 앱이 준 만큼 밀 뿐이고([modal_host_element.cpp](../src/ui/modal_host_element.cpp)), `sheet_host_element`는 화면 가장자리에 붙는다.
+- tooltip은 hover 수명이고 초점과 단추를 받지 않는다([tooltip-design.md](tooltip-design.md)의 "Hover와 입력 수명"). 꼬리 달린 상자와 네 방향 자리가 필요하다.
+- `place_field_popup`은 아래·위만 알고 `ui_popup`에 넣을 논리 x·y를 낸다([field_popup.h](../include/luil/ui/field_popup.h)).
+- 배치 중인 element는 다른 element의 자리를 모른다. `arrange_context`에는 자리·배율·측정기·스타일뿐이고([ui_element.h](../include/luil/ui/ui_element.h)) `ui_tree::find`·`visible_bounds`는 게시된 tree에서만 된다([ui_tree.h](../include/luil/ui/ui_tree.h)). 대상의 자리는 같은 frame에 먼저 배치한 element의 `bounds()`에서 읽는다.
+- 바깥 누름이 대상까지 누르지 않게 하려면 같은 tree의 덮개가 흡수해야 한다. popup 밖 누름은 닫자는 메시지를 내고 클릭을 그대로 보낸다([window_surface.cpp](../src/win32/window_surface.cpp)).
 
 이웃 요소와는 이렇게 갈린다.
 

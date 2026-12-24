@@ -4,12 +4,14 @@
 
 ## 문제
 
-- 칸은 구간을 그리기만 한다. `text_area_config::spans`([text_area_element.h](../include/luil/ui/text_area_element.h) 124행)는 앱이 준 `text_span`을 칠할 뿐이고 편집하면 offset이 어긋난다. 구문 강조는 바뀐 줄을 글에서 다시 칠해 이 문제를 피하지만([syntax_highlighter.h](../include/luil/ui/syntax_highlighter.h)), 사용자가 고른 서식은 글에서 다시 지을 수 없다. 앱이 편집마다 구간을 옮겨야 한다.
-- `text_span`에 밑줄·코드 칸이 없다([text_document.h](../include/luil/ui/text_document.h) 31~40행). 배치 쪽 `text_layout_style`은 `code`를 받아 code face로 배치하지만([text_layout.h](../include/luil/ui/text_layout.h) 25~33행, `text_layout_skia.cpp` 128행), 칸의 `metric_styles`는 `bold || italic`인 구간만 넘긴다([text_area_element.cpp](../src/ui/text_area_element.cpp) 463행). 칸의 밑줄은 링크와 조합 글에만 긋는다.
-- 실행 취소가 서식을 모른다. `text_edit_revision`은 글·caret·anchor만 담는다(text_edit.h 19~24행). 서식만 바꾼 동작은 기록에 없고, 앱이 따로 기록을 지으면 칸이 4단계에서 먼저 받는 Ctrl+Z([ui_interaction.cpp](../src/ui/ui_interaction.cpp) `process_text_input_key`의 `key_z` 갈래)와 순서가 어긋난다.
-- IME는 글 전체를 바꾼다. TSF와 GameTextInput은 확정 글을 `replace_all`로 보낸다([win32_tsf_input.cpp](../src/win32/win32_tsf_input.cpp) 206행, [android_text_input.cpp](../src/android/android_text_input.cpp) 409행). 어디가 바뀌었는지 다시 견주어야 서식을 옮길 수 있다.
-- 서식 명령을 받는 자리가 없다. Ctrl+B·I·U·K는 칸이 쓰지 않아 위로 흐르지만(`process_text_input_key`의 `default`) 받아 주는 helper가 없어 앱마다 id·단축키·메뉴 체크를 다시 적는다.
-- 보조 기술이 서식을 모른다. Text 패턴 범위의 `GetAttributeValue`는 `IsReadOnly`만 답하고 `FindAttribute`는 늘 빈 답이다([uia_provider.cpp](../src/win32/uia_provider.cpp) 2175·2122행).
+구간을 그리는 것만으로는 서식 편집이 서지 않는다.
+
+- `text_area_config::spans`([text_area_element.h](../include/luil/ui/text_area_element.h))는 앱이 준 `text_span`을 칠할 뿐이라 편집하면 offset이 어긋난다. 구문 강조는 바뀐 줄을 글에서 다시 칠해 피하지만([syntax_highlighter.h](../include/luil/ui/syntax_highlighter.h)), 사용자가 고른 서식은 글에서 다시 지을 수 없어 편집을 따라 옮겨 가야 한다.
+- 폭을 바꾸는 서식(굵게·기울임·코드)은 배치에 넘겨야 caret과 줄 넘김이 맞는다.
+- 실행 취소는 글과 서식을 함께 되돌려야 한다. 서식만 바꾼 동작도 한 걸음이고, 앱이 따로 기록을 지으면 칸이 먼저 받는 Ctrl+Z([ui_interaction.cpp](../src/ui/ui_interaction.cpp)의 `process_text_input_key`)와 순서가 어긋난다.
+- IME는 글 전체를 바꾼다. TSF와 GameTextInput은 확정 글을 `replace_all`로 보내므로 어디가 바뀌었는지 견주어야 서식을 옮길 수 있다.
+- Ctrl+B·I·U·K는 칸이 쓰지 않아 위로 흐른다. 받는 helper가 없으면 앱마다 id·단축키·메뉴 체크를 다시 적는다.
+- 서식은 화면 읽기에도 알려야 한다. 알리지 않으면 화면에 보이는 차이를 화면 읽기 사용자가 알 길이 없다.
 
 ## 공개 형식
 

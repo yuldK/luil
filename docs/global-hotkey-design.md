@@ -6,12 +6,11 @@
 
 ## 문제
 
-- 전역 키를 거는 코드가 없다. `src/`·`include/`·`tests/`·`examples/` 어디에도 `RegisterHotKey`, `WM_HOTKEY`가 없다.
-- 앱 안 단축키는 앱이 앞에 있을 때만 온다. 키는 초점 표면의 `WM_KEYDOWN`으로 와서 `post_key_event`([window_surface.cpp](../src/win32/window_surface.cpp) 1393줄)가 `key_pressed_event`로 만든다. 다른 앱이 앞이거나 주 창이 `main_hidden`이면 오지 않는다.
-- 앱이 직접 걸 수 없다. `RegisterHotKey`는 눌림을 받을 `HWND`와 창 안에서 겹치지 않는 번호(0..0xBFFF)를 요구한다. 공개 헤더는 `HWND`를 드러내지 않고 창 프로시저 훅도 없다([win32_window.h](../include/luil/win32/win32_window.h)). 창이 사라질 때 풀어야 한다.
-- 키 이름이 OS에 닿지 않는다. VK에서 `key_code`로 가는 표는 둘이다. `named_key_from_virtual`([surface_input.cpp](../src/win32/surface_input.cpp) 163줄)은 방향·F1~F12 따위를, `named_key_from_win32_virtual`([key_mapping.cpp](../src/host/key_mapping.cpp) 4줄)은 구두점·키패드를 낸다. 반대 방향은 영문자·숫자·플랫폼 대역(`platform_key_of`, [ui_events.h](../include/luil/ui/ui_events.h) 445줄)뿐이다.
-- 실패가 정상 경로다. 다른 프로그램이 쓰는 조합은 `ERROR_HOTKEY_ALREADY_REGISTERED`로 실패한다. 호출이 UI thread에서 일어나 앱에 동기 반환이 없고 결과를 돌려줄 길이 필요하다.
-- 조합의 형은 이미 있다. `key_chord`([commands.h](../include/luil/ui/commands.h) 11줄)는 문자열 왕복(`shortcut_label`·`parse_shortcut`)과 키 잡기 칸까지 갖췄다. 빠진 것은 걸기·받기·결과다.
+- 앱 안 단축키는 앱이 앞에 있을 때만 온다. 키는 초점 표면의 `WM_KEYDOWN`이 `key_pressed_event`가 되므로([window_surface.cpp](../src/win32/window_surface.cpp)) 다른 앱이 앞이거나 주 창이 `main_hidden`이면 오지 않는다.
+- `RegisterHotKey`는 눌림을 받을 `HWND`와 창 안에서 겹치지 않는 번호(0..0xBFFF)를 요구하고 눌림은 창 프로시저의 `WM_HOTKEY`로 온다. 주 창 프로시저는 라이브러리의 것이고 앱에 메시지 훅이 없다. 창이 사라질 때 풀어야 한다.
+- `RegisterHotKey`는 가상 키를 받고 `key_chord`의 키는 `key_code`라, 걸 수 있는 키는 `key_code`에서 가상 키로 가는 표([key_mapping.cpp](../src/host/key_mapping.cpp)의 `win32_virtual_from_key`)가 정한다.
+- 실패가 정상 경로다. 다른 프로그램이 쓰는 조합은 `ERROR_HOTKEY_ALREADY_REGISTERED`로 실패한다. 호출이 UI thread에서 일어나 앱에 동기 반환이 없으므로 결과를 돌려줄 길이 필요하다.
+- 조합의 형은 `key_chord`([commands.h](../include/luil/ui/commands.h))다. 문자열 왕복(`shortcut_label`·`parse_shortcut`)과 키 잡기 칸을 갖추고 있어 전역 키도 같은 형을 쓴다.
 
 ## 공개 형식
 

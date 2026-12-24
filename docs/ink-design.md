@@ -6,11 +6,12 @@
 
 ## 문제
 
-- 펜 접촉은 지금 마우스 왼쪽 버튼이다([터치 제스처와 펜 입력](touch-pen-input-design.md)). 앱이 그리기를 지으려면 `pointer_drag_target`을 세워야 한다. 그 손잡이가 받는 `ui_action_context`(ui_element.h 99행)는 자리와 수식 키뿐이라 압력·시각·포인터 id가 없다.
-- 손잡이가 된 요소 위에서는 터치가 흐르지 않는다. `process_touch_press`(ui_interaction.cpp 1678행)는 `pointer_drag()`가 있는 요소를 확대 보기 이동에서 뺀다. 펜으로 그리는 화면을 손가락으로 옮길 수 없다.
-- 지우개 끝의 접촉은 추적기가 삼킨다(`pointer_sequence_tracker::accept`, pointer_sequence.cpp 44·72·76·105행과 `cancel`의 146행). 앱은 지우개를 받을 길이 없다. 문서도 "잉크 편집은 후속 기능의 범위다"라고 남겼다(touch-pen-input-design.md).
-- 압력은 Win32가 이미 읽는다(`GetPointerPenInfo`, window_surface.cpp 1171행). 그러나 `pointer_sample`로 옮기는 것은 배럴과 지우개 표식뿐이다(1282~1283행). Android는 압력 축을 켜지도 않는다(android_app.cpp 653~654행은 휠 축 둘만 켠다).
-- 획 수천 개를 그릴 자리가 없다. tree는 표본이 올 때마다 다시 지어지고 요소는 매번 새로 선다. 요소에 캐시를 두면 다음 tree에서 사라진다.
+앱이 있는 부품만으로 필기를 지으면 다음에 막힌다.
+
+- 펜 접촉은 마우스 왼쪽 버튼과 같은 길이다([터치 제스처와 펜 입력](touch-pen-input-design.md)). 끌기 손잡이(`pointer_drag_target`)가 받는 `ui_action_context`는 자리와 수식 키뿐이라 압력·시각·포인터 id가 없다.
+- 손잡이가 된 요소 위에서는 터치가 흐르지 않는다. `pointer_drag()`가 있는 요소는 확대 보기 이동에서 빠지므로 펜으로 그리는 화면을 손가락으로 옮길 수 없다.
+- 지우개 끝의 접촉은 일반 컨트롤이 받지 않는다. 지우개를 받는 자리가 따로 있어야 한다.
+- 획 수천 개를 그려야 하는데 tree는 표본이 올 때마다 다시 지어지고 요소는 매번 새로 선다. 요소에 둔 캐시는 다음 tree에서 사라진다.
 
 ## 공개 형식
 

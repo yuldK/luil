@@ -6,12 +6,13 @@
 
 ## 문제
 
-- 알림 영역을 만지는 코드가 없다. `src/`·`include/`·`examples/`·`tests/` 어디에도 `Shell_NotifyIconW`, `NOTIFYICONDATAW`가 없다.
-- 앱이 직접 부를 수 없다. `Shell_NotifyIconW`는 콜백을 받을 `HWND`와 창 메시지 번호를 요구한다. 공개 헤더는 `HWND`를 드러내지 않고 창 프로시저 훅도 없다([win32_window.h](../include/luil/win32/win32_window.h)). 주 창의 `WM_APP` 번호는 [window_messages.h](../src/win32/window_messages.h)가 쥔다.
-- 탐색기가 다시 뜨면 아이콘이 사라진다. 다시 달려면 `TaskbarCreated` 방송을 받아야 한다. 등록과 UIPI 허용(`allow_shell_events`)은 있지만 [application_window_shell.cpp](../src/win32/application_window_shell.cpp)의 `handle_shell_event`는 `taskbar_button_created`가 아니면 돌아간다.
-- 오른쪽 클릭 메뉴를 세울 길이 없다. `ui_popup`은 표면 id 앵커만 있고 화면 좌표 앵커가 없다(`window_screen_anchor`는 `ui_window`의 것이다). popup 창은 `WS_EX_NOACTIVATE`라 다른 앱을 누를 때의 닫힘을 스스로 받지 못한다. 트레이 앱은 주 창을 숨긴(`main_hidden`) 채 메뉴를 띄우는 일이 흔한데, 숨은 창은 앵커가 될 수 없다.
-- 그림은 반만 있다. 창 아이콘은 실행 파일 리소스 id(`window_config::icon_resource`, `create()`의 `LoadIconW`)뿐이다. 실행 중 지은 그림은 `make_icon`([icon_from_image.h](../src/win32/icon_from_image.h))이 `HICON`으로 옮기지만 작업 표시줄 오버레이만 쓴다. 알림 영역은 작업 표시줄의 테마(`SystemUsesLightTheme`)를 따르는데 코드는 앱 모드(`AppsUseLightTheme`, 174줄)만 읽는다.
-- "닫으면 트레이로 숨기고 트레이에서 끝낸다"의 나머지는 이미 있다. `ui_frame::close`·`main_hidden`([ui_frame.h](../include/luil/app/ui_frame.h))과 `ui_command::application_exit`다. 빠진 것은 아이콘과 그 사건이다.
+앱이 알림 영역 아이콘을 직접 지으면 다음에 막힌다.
+
+- `Shell_NotifyIconW`는 콜백을 받을 `HWND`와 창 메시지 번호를 요구한다. 주 창 프로시저와 `WM_APP` 번호([window_messages.h](../src/win32/window_messages.h))는 라이브러리의 것이다.
+- 탐색기가 다시 뜨면 아이콘이 사라진다. 다시 달려면 `TaskbarCreated` 방송을 받아야 하고 관리자 권한 창은 UIPI 허용이 든다.
+- `ui_popup`은 표면 id 앵커만 있어 화면 좌표에 메뉴를 세울 수 없다. popup 창은 `WS_EX_NOACTIVATE`라 다른 앱을 누를 때의 닫힘을 스스로 받지 못하고, 트레이 앱이 주 창을 숨긴(`main_hidden`) 채 메뉴를 띄우면 숨은 창은 앵커가 될 수 없다.
+- 창 아이콘은 실행 파일 리소스 id(`window_config::icon_resource`)라 실행 중 지은 그림은 `HICON`으로 옮겨야 한다. 알림 영역은 작업 표시줄의 테마(`SystemUsesLightTheme`)를 따르므로 앱 모드(`AppsUseLightTheme`)와 다를 수 있다.
+- "닫으면 트레이로 숨기고 트레이에서 끝낸다"는 `ui_frame::close`·`main_hidden`([ui_frame.h](../include/luil/app/ui_frame.h))과 `ui_command::application_exit`로 짓는다.
 
 ## 공개 형식
 

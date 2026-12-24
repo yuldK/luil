@@ -4,11 +4,13 @@
 
 ## 문제
 
-- 저장소 어디에도 감시 원시가 없다. `src/`에 `ReadDirectoryChangesW`도 inotify도 없다. 앱이 직접 thread를 세우고, OS 호출을 걸고, 막힌 기다림을 풀 정지 길을 따로 짓는다.
+앱이 폴더 감시를 직접 지으면 다음을 모두 맞춰야 한다.
+
+- OS 원시(`ReadDirectoryChangesW`, inotify)를 thread에서 기다려야 하므로 thread를 세우고 막힌 기다림을 풀 정지 길을 따로 짓는다.
 - 결과를 나르는 길은 `app_host::post_app_message`다. app inbox는 `reject_newest`라 포화하면 조용히 버린다([app_host.h](../include/luil/app/app_host.h), [messaging.md](concepts/messaging.md)). 원 이벤트를 하나씩 메시지로 만들면 폭주 한 번에 알림이 사라지고, 앱은 사라진 것도 모른다.
-- 같은 파일의 저장 한 번이 이벤트 여럿이다. luil의 `replace_file_atomically`부터 `<이름>.<pid>.tmp`에 쓰고 이름을 바꾼다([platform-services-design.md](platform-services-design.md)). 합치는 규칙이 없으면 앱은 임시 파일을 읽으려 하거나 같은 파일을 여러 번 다시 읽는다.
+- 같은 파일의 저장 한 번이 이벤트 여럿이다. luil의 `replace_file_atomically`부터 임시 파일에 쓰고 이름을 바꾼다([platform-services-design.md](platform-services-design.md)). 합치는 규칙이 없으면 앱은 임시 파일을 읽으려 하거나 같은 파일을 여러 번 다시 읽는다.
 - 두 OS의 뜻이 다르다. Windows는 이름 바꿈을 옛 이름·새 이름 두 항목으로, inotify는 cookie로 짝지은 두 이벤트로 준다. inotify는 하위 폴더를 따라가지 않는다. 넘침은 Windows가 빈 결과로, inotify가 `IN_Q_OVERFLOW`로 알린다. 앱마다 이 차이를 다시 맞춘다.
-- 정지가 종료 순서에 끼지 않는다. 감시 thread가 `deliver` 도중에 앱 자원이 부서지면 그 자리가 곧 use-after-free다.
+- 감시 thread가 `deliver` 도중에 앱 자원이 부서지면 use-after-free다. 정지가 종료 순서에 맞아야 한다.
 
 ## 공개 형식
 

@@ -6,14 +6,14 @@
 
 ## 문제
 
-앱이 별점을 만들려면 slider를 비틀거나 단추 다섯을 직접 놓아야 한다.
+앱이 slider를 비틀거나 단추 다섯을 놓아 별점을 만들면 다음에 막힌다.
 
-- `slider_element`는 연속 막대다. 눈금 반올림은 값을 가진 앱의 몫이라고 못 박혀 있어([slider_element.h](../include/luil/ui/slider_element.h) 25행) 값이 별 수로 떨어지지 않는다. 별 모양도, 같은 별을 다시 눌러 지우는 규칙도 없다.
+- `slider_element`는 연속 막대다. 눈금 반올림은 값을 가진 앱의 몫이라([slider_element.h](../include/luil/ui/slider_element.h)) 값이 별 수로 떨어지지 않는다. 별 모양도, 같은 별을 다시 눌러 지우는 규칙도 없다.
 - 단추 다섯이면 접근 tree에 단추 다섯이 선다. 보조 기술이 읽어야 하는 것은 값 하나를 가진 슬라이더 하나다. 키 걸음, UIA 절대 값 요청, 값 글을 앱마다 다시 짓는다.
-- 미리 보기를 그릴 근거가 없다. `interaction_snapshot::hovered`는 id 하나이고([ui_element.h](../include/luil/ui/ui_element.h) 859행), 포인터 자리 `hover_point`는 tooltip이 있는 요소에서만 기록되며 지연이 지나면 멈춘다(874~879행). element 하나의 `draw`는 포인터가 어느 별 위인지 모른다.
-- 평균 같은 소수 값을 별의 일부로 채워 보이는 표시 요소가 없다. `progress_element`는 0..1 막대이고 눌리지 않는다([progress_element.h](../include/luil/ui/progress_element.h)).
-- 스크롤 안에서 끌기가 부딪힌다. slider가 쓰는 시작 거리 0의 손잡이는 누르는 즉시 조작이라 스크롤 후보가 아니다([touch-pen-input-design.md](touch-pen-input-design.md)). 별 줄 위에서 시작한 쓸기가 창을 흘리지 못한다.
-- 기본 문구가 없다. "별점 N / M" 꼴의 값 이름을 앱이 매번 짓는다.
+- element는 포인터가 어느 별 위인지 모른다. `interaction_snapshot::hovered`는 id 하나이고 포인터 자리 `hover_point`는 tooltip이 있는 요소에서만 기록되며 지연이 지나면 멈춘다([ui_element.h](../include/luil/ui/ui_element.h)).
+- 평균 같은 소수 값은 별의 일부를 채워 보여야 한다. `progress_element`는 0..1 막대다([progress_element.h](../include/luil/ui/progress_element.h)).
+- slider의 시작 거리 0 손잡이는 누르는 즉시 조작이라 스크롤 후보가 아니다([touch-pen-input-design.md](touch-pen-input-design.md)). 별 줄에 그대로 쓰면 그 위에서 시작한 쓸기가 창을 흘리지 못한다.
+- "별점 N / M" 꼴의 값 이름은 라이브러리 기본 문구가 있어야 앱이 매번 짓지 않는다.
 
 ## 공개 형식
 

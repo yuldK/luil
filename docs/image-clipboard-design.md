@@ -6,11 +6,12 @@
 
 ## 문제
 
-- 클립보드는 글과 파일 목록뿐이다. `clipboard_request`는 그 넷이다([ui_events.h](../include/luil/ui/ui_events.h) 660줄). Win32는 `CF_UNICODETEXT`와 `CF_HDROP`만 다룬다([win32_clipboard.h](../src/win32/win32_clipboard.h)). Android는 글만 다룬다([android_clipboard.h](../src/android/android_clipboard.h)).
-- 앱이 직접 짤 자리가 없다. 클립보드는 UI thread 자원인데 주 창 프로시저는 공개 헤더에 없다. 앱이 `OpenClipboard`를 따로 부르면 `scoped_clipboard`의 재시도와 반쪽 형식 거두기(win32_clipboard.cpp 297~350줄)를 다시 짠다.
-- 그림을 그대로 실을 수 없다. `ui_image`는 [image_element.h](../include/luil/ui/image_element.h) 44줄에 있고 그 헤더는 `ui_element.h`를 include한다. `ui_element.h`는 12줄에서 `ui_events.h`를 include하므로 `ui_events.h`의 구조체는 `ui_image`를 값으로 들 수 없다.
-- 창 계층은 인코더·디코더를 부르지 않는다. 창이 있는 모든 앱에 링크되기 때문이다([window_surface.cpp](../src/win32/window_surface.cpp) 77~81줄, [이미지 인코딩](image-encode-design.md)). 픽셀 읽기는 된다. 작업 표시줄의 [icon_from_image.cpp](../src/win32/icon_from_image.cpp) 3줄이 core의 `ui/image_pixels.h`를 include해 `read_image_pixels`를 부른다.
-- Android 글 붙여넣기는 그림 항목을 글로 붙인다. `read_text_from_clipboard`가 `ClipData.Item.coerceToText`를 부르고(android_clipboard.cpp 84줄), 그림 URI는 `content://…` 글이 되어 칸에 들어간다.
+앱이 그림을 주고받는 길을 직접 지으면 다음을 모두 맞춰야 한다.
+
+- 클립보드는 UI thread 자원이고 주 창 프로시저는 라이브러리의 것이다. 앱이 `OpenClipboard`를 따로 부르면 `scoped_clipboard`의 재시도와 반쪽 형식 거두기([win32_clipboard.cpp](../src/win32/win32_clipboard.cpp))를 다시 짜야 한다.
+- `ui_element.h`가 `ui_events.h`를 include하므로 `ui_events.h`의 구조체가 그림을 값으로 들려면 `ui_image`가 `ui_element.h`에 기대지 않는 헤더([ui_image.h](../include/luil/ui/ui_image.h))에 있어야 한다.
+- 창 계층은 인코더·디코더를 부르지 않는다. 창이 있는 모든 앱에 링크되기 때문이다([window_surface.cpp](../src/win32/window_surface.cpp), [이미지 인코딩](image-encode-design.md)). 픽셀 읽기는 된다.
+- Android의 `ClipData.Item.coerceToText`는 그림 URI를 `content://…` 글로 바꾸므로 글 붙여넣기는 그림 항목을 걸러야 한다(결정 8).
 
 ## 공개 형식
 

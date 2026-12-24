@@ -4,12 +4,10 @@
 
 ## 문제
 
-설정은 UI thread 안에서만 쓰인다.
+설정을 UI thread의 그리기에만 쓰면 앱이 든 값에는 닿지 않는다.
 
-- Win32는 `src/win32/system_appearance_win32.cpp`의 `read_reduce_motion`이 `SPI_GETCLIENTAREAANIMATION`을 읽는다. `WM_SETTINGCHANGE`·`WM_THEMECHANGED`에서 다시 읽는다. 값은 `frame_state::reduce_motion`을 거쳐 `draw_context::reduce_motion`으로, 예고 시각을 묻는 `arm_update_timer`에서 `update_context::reduce_motion`으로 간다.
-- logic thread에는 닿는 길이 없다. `window_metrics`·`app_delegate`·`ui_frame` 어디에도 이 값이 없다. 앱이 든 `transition`(데모의 사이드바 접힘 폭)은 앱이 logic thread에서 현재 값을 셈해 config로 먹인다. element는 전환 중인지 모르므로 앱은 움직임 줄이기를 지킬 방법이 없다. 스프링과 화면 전환도 같은 모양이다.
-- Android는 이 값을 읽지 않는다. `src/android/android_app.cpp`의 `render`는 `frame_state::reduce_motion`을 채우지 않고, 예고 시각을 묻는 `update_context { now }`도 그렇다. 그래서 `spinner_element`·`badge_paint`·`tab_bar_element`가 Android에서 계속 돈다.
-- 토스트의 흐려짐(`toast_element::opacity_at`)은 Win32에서도 이 값을 읽지 않는다. 캐럿 깜빡임(`text_input_element::next_update`)과 움직이는 이미지(`image_element::next_update`)도 읽지 않는다.
+- 앱이 든 `transition`·스프링·화면 전환은 앱이 logic thread에서 현재 값을 셈해 config로 먹인다. element는 전환 중인지 모르므로, 값이 logic thread에 오지 않으면 앱은 움직임 줄이기를 지킬 수 없다.
+- element의 움직임은 `draw_context::reduce_motion`과 예고 시각의 `update_context::reduce_motion`이 막는다. 플랫폼이 둘을 채우지 않으면 `spinner_element`·배지·`tab_bar_element`가 계속 돈다.
 
 ## 공개 형식
 

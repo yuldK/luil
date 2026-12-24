@@ -6,11 +6,12 @@
 
 ## 문제
 
-- 공개 이벤트에 펜 값이 없다. `pointer_moved_event`·`pressed`·`released`(ui_events.h 76~146행)는 장치·포인터 id·접촉·수식 키·배율뿐이다.
-- Win32는 펜 값을 읽고 버린다. `handle_pointer_message`(window_surface.cpp 1152행)가 `GetPointerPenInfo`로 `POINTER_PEN_INFO`를 복사하지만(1171행) `pointer_sample`로 옮기는 것은 배럴과 지우개뿐이다(1282~1283행). 합쳐 온 과거 표본(`GetPointerPenInfoHistory`)은 읽지 않는다.
-- Android는 축을 켜지 않는다. `copy_motion`(android_app.cpp 199행)은 x·y와 휠 값만 옮기고, `start`는 `GameActivityPointerAxes_enableAxis`로 휠 축 둘만 켠다(653~654행). GameActivity는 켠 축만 옮긴다. `motion_pointer`(android_input.h 13행)는 id·도구·x·y뿐이다.
-- 지우개는 추적기가 통째로 삼킨다. `pointer_sequence_tracker::accept`의 누름(pointer_sequence.cpp 44행), 취소(72행), 이동(76행), 뗌(105행)과 `cancel`(146행)이 지우개 접촉이면 아무 이벤트도 내지 않는다. 그 아래의 컨트롤러는 지우개를 볼 수 없다.
-- 접촉 중 배럴 전환의 취소와 시스템 취소가 같은 `pointer_cancelled_event`다(pointer_sequence.cpp 82행). 그리던 획을 남길지 버릴지 가를 수 없다.
+필기에는 마우스 이벤트만으로 모자라다.
+
+- 압력·기울기·시각이 이벤트에 실려야 한다. 합쳐 온 과거 표본(Win32 `GetPointerPenInfoHistory`)을 읽지 않으면 빠른 획이 꺾인다.
+- Android는 켠 축만 옮긴다. 압력·기울기를 읽으려면 `GameActivityPointerAxes_enableAxis`로 그 축을 켜야 한다.
+- 지우개 접촉을 추적기가 삼키면 그 아래의 컨트롤러는 지우개를 볼 수 없다. 삼키는 자리는 컨트롤러여야 한다.
+- 접촉 중 배럴 전환의 취소와 시스템 취소를 가르지 못하면 그리던 획을 남길지 버릴지 알 수 없다.
 
 ## 공개 형식
 

@@ -8,13 +8,12 @@
 
 ## 문제
 
-정보 막대와 분할 버튼은 "앱 값이 비면 한국어 기본값"으로 만들어졌다. 같은 꼴이 요소마다 다른 자리에 흩어져 있다.
+요소가 기본 글을 제각기 두면 다음이 생긴다.
 
-- 정보 막대의 닫기 단추 이름 "닫기"와 심각도 낱말 넷이 익명 namespace에 있다([info_bar_element.cpp](../src/ui/info_bar_element.cpp)의 `default_close_name`·`default_severity_name`). 분할 버튼의 화살표 이름은 `default_arrow_suffix`(" 옵션")를 본체 이름 뒤에 이어 붙여 짓는다([split_button_element.cpp](../src/ui/split_button_element.cpp)).
-- 줌 단추 이름 "축소"·"확대"·"맞춤"이 `zoom_controls_element` 생성자에 박혀 있다([zoom_view_element.cpp](../src/ui/zoom_view_element.cpp)). `zoom_controls_config`에는 이름 칸이 없어 앱이 바꿀 길이 없다. 이 글은 화면 글이자 접근 이름(`set_access_name(text)`)이다.
-- [theme_picker_element.h](../include/luil/ui/theme_picker_element.h)는 공개 헤더에서 `name`("테마"), `labels`(밝게·시스템·어둡게), 강조색 고르기의 `name`("강조색")을 한국어로 초기화한다. 기본 문구가 헤더 안에 있어 한곳에 모을 수 없다.
-- 콤보 상자의 후보 받는 중 표시가 접근 이름을 영어 "Loading suggestions"로 박고(`combo_box_element.cpp`의 `suggestion_popup`) config에는 덮을 칸도 없다. 요소가 스스로 놓는 글 가운데 한국어 기본 정책과 어긋나는 유일한 영어 기본값이다.
-- 새 요소가 따를 규칙이 없다. msg_box의 표준 단추, rating의 값 이름, undo_stack의 라벨 문장이 각자 한국어를 박으면 번역할 글이 다시 흩어진다.
+- "앱 값이 비면 기본 문구"라는 같은 규칙이 요소마다 따로 서고 번역할 글이 흩어진다.
+- config에 칸이 없는 글(생성자에 박은 단추 이름 등)은 앱이 바꿀 길이 없다.
+- 공개 헤더의 초기값으로 둔 글은 한곳에 모을 수 없다.
+- 새 요소가 따를 규칙이 없으면 대화 상자의 표준 단추, 별점의 값 이름, 실행 취소의 명령 이름이 각자 글을 박는다.
 
 ## 공개 형식
 
@@ -72,21 +71,20 @@ controls.fit_label = u8"Fit";
 
 ## 규칙
 
-**흩어진 한국어 글의 전수와 판정.** 코드를 열어 센 결과다. 옮기는 낱말은 열다섯이다(닫기 1, 심각도 4, 분할 버튼 1, 줌 3, 테마 고르기 4, 강조색 고르기 1, 콤보 1).
+**앱 글이 비면 기본 문구가 서는 자리.** 낱말 전부는 [default_text.h](../src/ui/default_text.h)가 원본이다. 여러 요소에 걸친 규칙의 자리는 다음과 같다.
 
-| 자리 | 지금 | 판정 |
+| 자리 | 글 | 방식 |
 | --- | --- | --- |
-| `info_bar_element.cpp` 41행 | 닫기 단추 이름 "닫기" | 옮긴다. `info_bar_close()` |
-| `info_bar_element.cpp` 43~57행 | 심각도 낱말 넷 | 옮긴다. `severity_name(severity)` |
-| `split_button_element.cpp` 28행, 169행 | 접미사 " 옵션"을 호출부가 이어 붙임 | 옮긴다. `split_button_arrow_name(body)`가 어순까지 가진다(결정 2) |
-| `zoom_view_element.cpp` 438·443·446행 | 축소·확대·맞춤 | 옮긴다. 칸 셋을 더한다(결정 6) |
-| `theme_picker_element.h` 18·20·51행 | 공개 헤더의 한국어 기본값 | 옮긴다. 헤더는 비우고 생성자가 채운다(결정 3) |
-| `combo_box_element.cpp` 164행 | 영어 "Loading suggestions" | 옮긴다. 한국어로 바꾸고 칸을 더한다(결정 5) |
-| `src/theme/ui_theme.cpp` 376행 | 시스템 강조색의 라벨 "시스템" | 옮겼다. 표가 아래 층(`src/text`)에 서서 층이 뒤집히지 않는다(키 `system_accent_label`) |
-| `assets/accents.json` 라벨 25개 | 빌드 때 생성되는 카탈로그 자료 | 옮겼다. 표가 아니라 카탈로그의 언어 맵으로 두고 `accent_label`로 고른다([흡수 문서](i18n-adoption-design.md) 결정 4) |
-| `src/host/text_edit_menu.cpp` 25~30행 | 편집 메뉴 여섯 쌍 | 옮겼다. `bool korean`이 표 조회가 됐다(키 `text_edit_menu_*`, [흡수 문서](i18n-adoption-design.md) 결정 1) |
-| 캡션·대화 상자 닫기·사이드바·탭 막대·이동 경로·트리 상태 줄·숫자 칸 증감과 지우기 툴팁·오류 글·명령 팔레트 글 | 앱이 주고 비면 없다 | 그대로 둔다(결정 4) |
-| `commands.cpp` 키 이름, 디코드·플랫폼 진단 영어 글, `text_area_element.cpp` 544행 측정 견본 | 단축키 왕복 이름, 개발자용 진단, 글자 높이 재기 | 대상이 아니다 |
+| 정보 막대 | 닫기 단추 이름, 심각도 낱말 | `info_bar_close()`, `severity_name(severity)` |
+| 분할 버튼 | 화살표의 접근 이름 | `split_button_arrow_name(body)`가 어순까지 가진다(결정 2) |
+| 줌 단추 | 축소·확대·맞춤 | `zoom_controls_config`의 칸 셋(결정 6) |
+| 테마 고르기·강조색 고르기 | 묶음 이름, 밝게·시스템·어둡게 | 공개 헤더는 비우고 생성자가 채운다(결정 3) |
+| 콤보 상자 | 후보를 받는 중의 접근 이름 | `loading_name` 칸이 비면 기본 문구(결정 5) |
+| 시스템 강조색 | 라벨 "시스템" | 아래 층(`src/text`)의 표 키 `system_accent_label` |
+| 강조색 카탈로그 | 색마다의 라벨 | 카탈로그의 언어 맵을 두고 `accent_label`로 고른다([흡수 문서](i18n-adoption-design.md) 결정 4) |
+| 편집 메뉴 | 메뉴 낱말 | 표 키 `text_edit_menu_*`([흡수 문서](i18n-adoption-design.md) 결정 1) |
+| 캡션·대화 상자 닫기·사이드바·탭 막대·이동 경로·트리 상태 줄·숫자 칸 증감과 지우기 툴팁·오류 글·명령 팔레트 글 | 앱이 주는 글 | 비면 없다(결정 4) |
+| 키 이름, 디코드·플랫폼 진단 글, 측정 견본 | 단축키 왕복 이름, 개발자용 진단, 글자 높이 재기 | 대상이 아니다 |
 
 **기본값이 서는 자리.** 라이브러리가 스스로 화면이나 접근 tree에 글을 놓고 앱이 줄 config 칸이 있는 곳이다. 칸이 없으면 칸을 더한다. 제목·본문·동작 글처럼 앱이 아니면 만들 수 없는 글에는 기본값이 없다.
 
@@ -116,7 +114,7 @@ controls.fit_label = u8"Fit";
 
 ## 플랫폼
 
-모두 플랫폼을 모르는 core의 요소라 두 백엔드가 같은 코드를 쓴다. `win32_window.cpp`와 `android_app.cpp`를 건드리지 않는다.
+모두 플랫폼을 모르는 core의 요소라 모든 백엔드가 같은 코드를 쓴다.
 
 **Win32.** 접근 이름은 각 요소의 `accessibility().name`에서 UIA Name으로 간다. 줌 단추는 글이 곧 이름이다. Windows 표시 언어는 읽지 않는다.
 

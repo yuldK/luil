@@ -4,10 +4,11 @@
 
 ## 문제
 
-- 데모의 페이지 바꿈은 값 하나를 바꿀 뿐이다. [demo_main.cpp](../examples/demo_main.cpp) 441~449줄이 `navigate_intent`에서 `page_`를 바꾸고 popup을 닫는다. 다음 `make_frame`이 `build_page`로 새 페이지만 짓는다(689줄). 이전 페이지는 그 frame에 통째로 사라진다. 모바일 데모도 같다([app.cpp](../examples/mobile_demo/app.cpp) 39~51줄의 이동·뒤로, 144~162줄의 본문).
-- 움직임 값은 앱이 든다([transition.h](../include/luil/ui/transition.h) 9~16줄). 사이드바는 `spring_value`로 폭을 config에 넣고(demo_main.cpp 935줄), 도는 동안 `next_tick`이 `spring_next_update`를 내 16ms마다 tree를 다시 짓는다(836~845줄). 이 길로는 값 하나가 움직일 뿐 두 화면을 겹쳐 그릴 수 없다. 이전 화면은 tree에 없다.
-- 하위 tree를 시각만으로 옮겨 그리는 요소가 없다. 독립 tree를 그리는 선례는 tooltip 하나다(`tooltip_config::content`, [ui_element.h](../include/luil/ui/ui_element.h) 1031줄). `draw_tooltip_content`([ui_tree.cpp](../src/ui/ui_tree.cpp) 60~89줄)가 옮기고 자른 canvas에 빈 snapshot으로 그린다. 그룹 알파는 요소 안의 `saveLayerAlphaf`뿐이다([color_picker_element.cpp](../src/ui/color_picker_element.cpp) 364줄, [list_element.cpp](../src/ui/list_element.cpp) 199줄).
-- 그리기 밖은 모두 배치한 `bounds()`를 읽는다. hit test([ui_element.cpp](../src/ui/ui_element.cpp) 566~589줄), 놓을 자리(617~641줄), 초점 테(ui_tree.cpp 711~757줄의 `draw_focus_ring`이 `visible_bounds`를 부른다), UIA 좌표다. 앱이 이전 화면을 같은 tree에 넣으면 id가 겹치고([ui_tree.h](../include/luil/ui/ui_tree.h) 94~100줄) 두 화면이 함께 눌리고 읽힌다.
+앱이 이미 가진 부품만으로는 두 화면을 겹쳐 그릴 수 없다.
+
+- 움직임 값은 앱이 든다([transition.h](../include/luil/ui/transition.h)). 값을 config에 넣고 도는 동안 tree를 다시 짓는 길로는 값 하나가 움직일 뿐이고, 페이지를 바꾸면 이전 페이지는 새 tree에 없다.
+- 하위 tree를 시각만으로 옮겨 그려야 한다. 독립 tree를 옮기고 잘라 그리는 것은 tooltip 내용(`draw_tooltip_content`)과 같은 꼴이고, 그룹 알파는 요소 안의 `saveLayerAlphaf`다.
+- 그리기 밖의 hit test, 놓을 자리, 초점 테, UIA 좌표는 모두 배치한 `bounds()`를 읽는다. 이전 화면을 같은 tree에 넣으면 id가 겹치고([ui_tree.h](../include/luil/ui/ui_tree.h)) 두 화면이 함께 눌리고 읽힌다. 그래서 떠나는 화면은 따로 지은 tree로 넘긴다.
 
 ## 공개 형식
 
