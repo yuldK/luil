@@ -828,6 +828,10 @@ namespace luil {
         struct config
         {
             wake_signals wake {};
+            // input thread의 controller 설정이다.
+            //  - 플랫폼의 창 runner는 `double_click_time`·`touch`와, 플랫폼에 따라 `measure_text`·`text_edit_menu`만 채운다.
+            //    나머지(`region_cycle_keys`·`focus_on_removal`·`double_click_with_modifiers`·`auto_scroll` 등)는 기본값이고 runner의
+            //    설정에는 받는 칸이 없다. 바꾸려면 `app_host`를 직접 조립한다.
             interaction_config interaction {};
             // 플랫폼의 햅틱 출력이다 (device-request-design.md). 비어 있으면 햅틱이 없는 플랫폼이다.
             // input thread(길게 누르기, element 액션)와 `perform_haptic`을 부른 아무 thread에서 불리므로
@@ -939,6 +943,8 @@ namespace luil {
         // 사용자에게 권한을 묻는다. **어느 thread에서 불러도 된다.**
         //  - 참이면 물었고, 사용자의 답은 앱 메시지로 온다 (`app_delegate::make_permission_message`).
         //  - 거짓이면 묻지 않았다. 필요 없거나(`not_required`) 이미 받았거나 묻는 길이 없다 — 메시지도 오지 않는다.
+        //  - Android: 다른 권한을 묻는 중이면 줄에 세워 두었다가 앞의 답 뒤에 묻고, 이때도 참이다. 묻는 중이거나 줄에 선
+        //    권한을 다시 물어도 참이며 답은 한 번만 온다.
         bool request_permission(app_permission permission) const noexcept;
         // 아래 셋도 UI thread 전용이다 — 마지막으로 본 판을 멤버에 들고 있어서다.
         // 마지막으로 게시된 frame이다.
