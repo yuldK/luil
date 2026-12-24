@@ -1,6 +1,7 @@
 #include "luil/win32/app_host.h"
 
 #include "host/system_appearance_observer.h"
+#include "host/tick_wait.h"
 
 #include "luil/ui/app_message.h"
 #include "luil/ui/ui_interaction.h"
@@ -285,6 +286,22 @@ TEST_CASE("The logic thread ticks on schedule without any messages", "[win32][ho
         std::this_thread::sleep_for(30ms);
         REQUIRE(driver.ticks.load() == 3);
     }
+}
+
+TEST_CASE("Waiting for a tick rounds the remaining time up so the logic thread does not spin", "[host][tick]")
+{
+    const std::chrono::steady_clock::time_point now { 10s };
+    // 1ms에 못 미치는 나머지는 0이 아니다. 0은 곧바로 돌아오는 대기라 tick 시각까지 헛돌게 된다.
+    REQUIRE(luil::tick_receive_wait(now + 1ns, now) == 1ms);
+    REQUIRE(luil::tick_receive_wait(now + 900us, now) == 1ms);
+    REQUIRE(luil::tick_receive_wait(now + 1ms, now) == 1ms);
+    REQUIRE(luil::tick_receive_wait(now + 1001us, now) == 2ms);
+    // 때가 됐거나 지난 tick은 기다리지 않는다.
+    REQUIRE(luil::tick_receive_wait(now, now) == 0ms);
+    REQUIRE(luil::tick_receive_wait(now - 5ms, now) == 0ms);
+    // 예고가 없거나 멀면 종료 신호를 확인하는 주기다.
+    REQUIRE(luil::tick_receive_wait(std::nullopt, now) == luil::idle_receive_wait);
+    REQUIRE(luil::tick_receive_wait(now + 1h, now) == luil::idle_receive_wait);
 }
 
 TEST_CASE("Shutting down the host follows the close-first order", "[win32][host]")
