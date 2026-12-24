@@ -55,20 +55,24 @@ namespace luil::net {
     }
 }
 
-// 열림과 끝남을 상태에 적는다. 그 밖의 사건은 task가 직접 답한다.
+// 열림과 끝남을 상태에 적고 인증 요구에 답한다. 그 밖의 사건은 task가 직접 답한다.
 @interface LuilWebSocketDelegate : NSObject <NSURLSessionWebSocketDelegate>
-- (instancetype)initWithState:(std::shared_ptr<luil::net::socket_state>)state;
+- (instancetype)initWithState:(std::shared_ptr<luil::net::socket_state>)state integratedAuthentication:(BOOL)integrated;
 @end
 
 @implementation LuilWebSocketDelegate {
     std::shared_ptr<luil::net::socket_state> _state;
+    BOOL _integratedAuthentication;
 }
 
-- (instancetype)initWithState:(std::shared_ptr<luil::net::socket_state>)state
+- (instancetype)initWithState:(std::shared_ptr<luil::net::socket_state>)state integratedAuthentication:(BOOL)integrated
 {
     self = [super init];
     if (self != nil)
+    {
         _state = std::move(state);
+        _integratedAuthentication = integrated;
+    }
     return self;
 }
 
@@ -97,6 +101,39 @@ namespace luil::net {
     static_cast<void>(response);
     static_cast<void>(request);
     completionHandler(nil);
+}
+
+// 로그인 신원으로 답할 수 있는 요구는 앱이 켜지 않았으면 거절한다. HTTP client(macos_http_client.mm)와 같은 규칙이다.
+//  - 거절한 요구의 401·407은 101이 아닌 답이라 `open`이 거절로 읽는다.
+//  - 서버 인증서 검증을 비롯한 나머지 요구는 기본 처리다.
+- (void)answerChallenge:(NSURLAuthenticationChallenge*)challenge
+      completionHandler:(void (^)(NSURLSessionAuthChallengeDisposition, NSURLCredential*))completionHandler
+{
+    NSString* const method { challenge.protectionSpace.authenticationMethod };
+    const bool integrated { [method isEqualToString:NSURLAuthenticationMethodNTLM] == YES || [method isEqualToString:NSURLAuthenticationMethodNegotiate] == YES };
+    if (integrated && _integratedAuthentication == NO)
+        completionHandler(NSURLSessionAuthChallengeRejectProtectionSpace, nil);
+    else
+        completionHandler(NSURLSessionAuthChallengePerformDefaultHandling, nil);
+}
+
+// NTLM·Negotiate는 세션 단위의 요구라 이쪽으로 온다.
+- (void)URLSession:(NSURLSession*)session
+    didReceiveChallenge:(NSURLAuthenticationChallenge*)challenge
+      completionHandler:(void (^)(NSURLSessionAuthChallengeDisposition, NSURLCredential*))completionHandler
+{
+    static_cast<void>(session);
+    [self answerChallenge:challenge completionHandler:completionHandler];
+}
+
+- (void)URLSession:(NSURLSession*)session
+                   task:(NSURLSessionTask*)task
+    didReceiveChallenge:(NSURLAuthenticationChallenge*)challenge
+      completionHandler:(void (^)(NSURLSessionAuthChallengeDisposition, NSURLCredential*))completionHandler
+{
+    static_cast<void>(session);
+    static_cast<void>(task);
+    [self answerChallenge:challenge completionHandler:completionHandler];
 }
 
 - (void)URLSession:(NSURLSession*)session task:(NSURLSessionTask*)task didCompleteWithError:(NSError*)error
@@ -175,7 +212,7 @@ namespace luil::net {
                     NSOperationQueue* const queue { [[NSOperationQueue alloc] init] };
                     queue.maxConcurrentOperationCount = 1;
                     queue.name = @"luil-websocket-delegate";
-                    LuilWebSocketDelegate* const delegate { [[LuilWebSocketDelegate alloc] initWithState:state_] };
+                    LuilWebSocketDelegate* const delegate { [[LuilWebSocketDelegate alloc] initWithState:state_ integratedAuthentication:request.use_integrated_authentication ? YES : NO] };
 
                     NSMutableURLRequest* const upgrade { [NSMutableURLRequest requestWithURL:url cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:unlimited_seconds] };
                     [upgrade setValue:@"luil" forHTTPHeaderField:@"User-Agent"];

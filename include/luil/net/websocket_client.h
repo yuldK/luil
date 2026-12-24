@@ -34,7 +34,7 @@ namespace luil::net {
         //  - macOS·iOS: task를 띄운 뒤 연결이 열리기까지 전체를 이 시간 안에서 기다린다.
         std::chrono::milliseconds connect_timeout { 10000 };
         // upgrade의 NTLM·Negotiate 요구에 OS 자격 증명으로 자동 응답한다. **기본은 거짓이다.**
-        // 뜻과 주의는 `http_client_config::use_integrated_authentication`과 같다. Windows 구현만 읽는다.
+        // 뜻과 주의는 `http_client_config::use_integrated_authentication`과 같다. Windows와 macOS·iOS 구현이 읽는다.
         bool use_integrated_authentication { false };
         // upgrade 요청에 더 싣는 헤더다 (`Authorization` 같은 것). 같은 이름이 여럿이면(대소문자를 가리지 않는다)
         // 뒤의 것이 이긴다. 어기면 `create`가 실패한다.
