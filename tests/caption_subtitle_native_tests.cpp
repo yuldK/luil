@@ -153,7 +153,7 @@ namespace {
     // 창 버튼 셋과 앱 단추 하나가 오른쪽 끝에서 42씩 차지한다.
     constexpr int activation_button_width { 42 };
 
-    [[nodiscard]] SkBitmap render_activation(const bool window_active, const luil::interaction_snapshot& interaction)
+    [[nodiscard]] SkBitmap render_activation(const bool window_active, const luil::interaction_snapshot& interaction, const luil::ui_color_palette& palette = activation_palette())
     {
         const sk_sp<SkTypeface> ui { luil::configured_ui_typeface() };
         REQUIRE(ui != nullptr);
@@ -169,7 +169,6 @@ namespace {
         luil::caption_element caption { std::move(config) };
         caption.arrange({ .slot = { 0.0f, 0.0f, static_cast<float>(activation_width), 0.0f }, .scale = 1.0f });
 
-        const luil::ui_color_palette palette { activation_palette() };
         SkBitmap bitmap {};
         bitmap.allocN32Pixels(activation_width, activation_height);
         SkCanvas canvas { bitmap };
@@ -224,6 +223,29 @@ TEST_CASE("An inactive window dims the caption text and glyphs only", "[caption]
     // 바탕은 그대로다.
     REQUIRE(inactive.getColor(buttons_left - 2, 1) == SK_ColorWHITE);
     REQUIRE(inactive.getColor(activation_width - 2, activation_height - 2) == active.getColor(activation_width - 2, activation_height - 2));
+}
+
+TEST_CASE("A palette without an inactive caption color still draws an inactive caption", "[caption][caption-subtitle][raster]")
+{
+    // 합성 없이 손으로 채운 팔레트다. 비활성 글자색, 그것도 없으면 캡션 글자색으로 그린다.
+    const int buttons_left { activation_width - 4 * activation_button_width };
+    luil::ui_color_palette palette { activation_palette() };
+    palette.disabled_foreground = palette.caption.inactive_foreground;
+    palette.caption.inactive_foreground = 0;
+    const SkBitmap expected { render_activation(false, {}) };
+    REQUIRE(count_inks(expected, 0, activation_width).inactive > 0);
+    CHECK(same_pixels(render_activation(false, {}, palette), expected, 0, activation_width));
+
+    palette.disabled_foreground = 0;
+    const SkBitmap undimmed { render_activation(false, {}, palette) };
+    CHECK(count_inks(undimmed, 0, 40).title > 0);
+    CHECK(count_inks(undimmed, 40, buttons_left).title > 0);
+    for (int button { 0 }; button < 4; ++button)
+    {
+        INFO("button " << button);
+        const int left { buttons_left + button * activation_button_width };
+        CHECK(count_inks(undimmed, left, left + activation_button_width).title > 0);
+    }
 }
 
 TEST_CASE("A hovered caption button looks the same whether the window is active", "[caption][caption-subtitle][raster]")

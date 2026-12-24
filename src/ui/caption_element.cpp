@@ -22,6 +22,15 @@ namespace luil {
             return [command](const ui_action_context&) -> std::vector<input_action> { return { input_action { command } }; };
         }
 
+        // 비활성 창의 제목과 글리프의 색이다. 합성한 팔레트는 언제나 이 역할을 채운다.
+        //  - 비운 것은 합성 없이 손으로 채운 팔레트다. 그대로 그리면 창이 뒤로 갈 때 제목과 단추가 투명해진다.
+        [[nodiscard]] ui_color inactive_caption_ink(const ui_color_palette& palette) noexcept
+        {
+            if (palette.caption.inactive_foreground != 0)
+                return palette.caption.inactive_foreground;
+            return palette.disabled_foreground != 0 ? palette.disabled_foreground : palette.caption.foreground;
+        }
+
         std::unique_ptr<button_element> make_caption_button(const ui_element_kind kind, const button_config config, const ui_command command, std::u8string tooltip)
         {
             auto button { std::make_unique<button_element>(ui_element_id { kind }, config) };
@@ -167,7 +176,7 @@ namespace luil {
 
         // 비활성 창은 글과 글리프만 흐리게 그린다. 바탕은 그대로다.
         const bool active { context.window_active };
-        const SkPaint foreground { solid_paint(active ? context.palette.caption.foreground : context.palette.caption.inactive_foreground) };
+        const SkPaint foreground { solid_paint(active ? context.palette.caption.foreground : inactive_caption_ink(context.palette)) };
         const SkFont title_font { make_text_font(context, { .size = static_cast<float>(config_.metrics.title_font_size), .weight = context.metrics.font_weights.title }) };
 
         float title_left { box.x + static_cast<float>(config_.metrics.title_left_padding) * scale };
@@ -205,7 +214,7 @@ namespace luil {
         // 단추는 쉬는 글리프를 caption 글자색으로 그린다. 그 역할만 바꾼 팔레트를 내려 준다. hover·눌림의 색은 다른 역할이라
         // 활성일 때와 같다.
         ui_color_palette dimmed { context.palette };
-        dimmed.caption.foreground = dimmed.caption.inactive_foreground;
+        dimmed.caption.foreground = inactive_caption_ink(context.palette);
         draw_context inactive { derive_draw_context(context, dimmed, context.scale) };
         draw_children(inactive, interaction);
     }
