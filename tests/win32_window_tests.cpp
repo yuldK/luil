@@ -422,6 +422,7 @@ namespace {
         std::function<void(luil::app_host&)> exercise {};
         std::vector<luil::window_placement> reports {};
         std::function<void(luil::screen_rect&)> moving {};
+        std::function<void(luil::app_host&, const luil::app_ui_command&)> command {};
         bool exercised {};
         std::exception_ptr failure {};
 
@@ -434,6 +435,12 @@ namespace {
         void on_native_window_created(luil::app_host&, void* handle) override
         {
             window = static_cast<HWND>(handle);
+        }
+
+        void execute_app_ui_command(luil::app_host& host, const luil::app_ui_command& received) override
+        {
+            if (command)
+                command(host, received);
         }
 
         void on_native_frame(luil::app_host& host, const luil::ui_frame&) override
@@ -1088,6 +1095,64 @@ TEST_CASE("A placement request off every screen resizes at the restore position"
         REQUIRE(left_fullscreen.bottom - left_fullscreen.top == away.height);
     };
     probe.run(saved, std::make_shared<luil::ui_frame>());
+}
+
+namespace {
+    [[nodiscard]] luil::ui_popup command_popup(const std::u8string& id, const std::uint32_t command, const std::u8string& anchor = {})
+    {
+        luil::ui_popup popup { .id = id, .anchor = anchor, .width = 40, .height = 20 };
+        popup.tree = std::make_shared<const luil::ui_tree>(std::make_unique<luil::root_element>());
+        popup.dismiss = [command](luil::popup_dismiss_reason) { return luil::input_action { luil::app_ui_command { command } }; };
+        return popup;
+    }
+}
+
+TEST_CASE("Popups can be replaced while their dismiss commands are running", "[win32][window][live-placement][popup]")
+{
+    // 닫힘 동작이 app_ui_command면 delegate가 바로 불린다. 그 안에서 새 frame을 대조하는 것은 delegate가 모달을 돌리는 동안의
+    // 중첩 메시지 루프가 하는 일이다.
+    const auto saved { saved_test_placement(test_monitor()) };
+    live_placement_delegate probe {};
+    std::vector<std::uint32_t> commands {};
+    auto first { std::make_shared<luil::ui_frame>() };
+    first->popups.push_back(command_popup(u8"first", 1));
+    first->popups.push_back(command_popup(u8"second", 2));
+
+    SECTION("a trigger that closes every popup")
+    {
+        probe.exercise = [&](luil::app_host& host) {
+            probe.publish(host, std::make_shared<luil::ui_frame>(*first));
+            probe.command = [&](luil::app_host& running, const luil::app_ui_command& received) {
+                commands.push_back(received.command);
+                if (commands.size() == 1)
+                    probe.publish(running, std::make_shared<luil::ui_frame>());
+            };
+            REQUIRE(SetWindowPos(probe.window, nullptr, 0, 0, saved.width - 40, saved.height - 40, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE));
+            probe.command = {};
+        };
+        probe.run(saved, first);
+        REQUIRE(commands == std::vector<std::uint32_t> { 1, 2 });
+    }
+    SECTION("an anchor that is closed by the next frame")
+    {
+        auto menu { std::make_shared<luil::ui_frame>() };
+        menu->popups.push_back(command_popup(u8"menu", 1));
+        menu->popups.push_back(command_popup(u8"submenu", 3, u8"menu"));
+        probe.exercise = [&](luil::app_host& host) {
+            probe.publish(host, std::make_shared<luil::ui_frame>(*menu));
+            probe.command = [&](luil::app_host& running, const luil::app_ui_command& received) {
+                commands.push_back(received.command);
+                auto replaced { std::make_shared<luil::ui_frame>(*first) };
+                for (int index { 0 }; index < 8; ++index)
+                    replaced->popups.push_back(command_popup(u8"extra" + std::u8string(static_cast<std::size_t>(index) + 1u, u8'.'), 4));
+                probe.publish(running, replaced);
+            };
+            probe.publish(host, std::make_shared<luil::ui_frame>());
+            probe.command = {};
+        };
+        probe.run(saved, menu);
+        REQUIRE(commands == std::vector<std::uint32_t> { 3 });
+    }
 }
 
 TEST_CASE("App close requests bypass the latch without enabling another user close", "[win32][window][close]")

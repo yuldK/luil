@@ -1099,7 +1099,8 @@ namespace luil::win32 {
                     // 앱의 frame 훅 안에서 창이 사라졌으면 위에서 모은 표면도 없다.
                     if (window_ == nullptr)
                         return 0;
-                    for (surface_content& popup_content : synchronize_popups())
+                    std::vector<input_action> dismissals {};
+                    for (surface_content& popup_content : synchronize_popups(dismissals))
                         contents.push_back(std::move(popup_content));
                     contents.push_back(main_surface_content());
                     // 무엇을 다시 그릴지 고르는 규칙은 한 곳에 있다.
@@ -1110,6 +1111,10 @@ namespace luil::win32 {
                     //    있다. 그러면 이번 게시의 테마 변화를 이 wake가 놓친다.
                     const bool every_surface { posting_changes_every_surface() };
                     invalidate_surfaces(surfaces_to_repaint(contents, every_surface));
+                    // 대조 결과를 다 쓴 뒤다. 동작이 모달을 돌리면 그 안에서 창이 사라질 수 있다.
+                    static_cast<void>(dispatch_popup_dismissals(std::move(dismissals)));
+                    if (window_ == nullptr)
+                        return 0;
                     // 미룬 배치가 새 tree를 기다리고 있으면 이 게시가 그 tree일 수 있다. `WM_PAINT`는 큐가 빌 때에야
                     // 오므로, 끄는 동안 마우스 메시지가 이어지면 창이 그만큼 늦게 따라온다. 바로 그린다.
                     if (layered_ && deferred_placements_.empty() == false)
@@ -1413,11 +1418,13 @@ namespace luil::win32 {
                     //    안 된다.** 게시의 wake가 아직 큐에 있는 동안 이 메시지가
                     //    끼어들면, 여기서 삼킨 tree를 그 wake는 "이미 같다"고 보아
                     //    popup이 낡은 채로 남는다.
-                    invalidate_surfaces(surfaces_to_repaint(synchronize_popups(), false));
+                    std::vector<input_action> dismissals {};
+                    invalidate_surfaces(surfaces_to_repaint(synchronize_popups(dismissals), false));
                     InvalidateRect(window_, nullptr, FALSE);
                     refresh_tray_appearance();
                     // 이 모니터의 배율이 바뀌었다. 그 모니터 가장자리의 도킹 표면을 새 배율로 다시 푼다.
                     refresh_displays();
+                    static_cast<void>(dispatch_popup_dismissals(std::move(dismissals)));
                     return 0;
                 }
                 case WM_DISPLAYCHANGE:
@@ -3030,7 +3037,9 @@ namespace luil::win32 {
                 webviews_.synchronize(targets, composition_.acquire(composition_error));
             }
 
-            [[nodiscard]] std::vector<surface_content> synchronize_popups()
+            // 사라지는 popup에 붙은 것들의 닫힘 동작은 `dismissals`에 담는다. 부른 쪽이 자기 일을 마친 뒤에 배분한다
+            // (`dispatch_popup_dismissals`).
+            [[nodiscard]] std::vector<surface_content> synchronize_popups(std::vector<input_action>& dismissals)
             {
                 // 주 창과 함께 파괴된 표면을 먼저 걷어낸다.
                 // 표면은 자기 procedure 안에서 자기를 지울 수 없어 창만 놓고 남아 있다.
@@ -3098,10 +3107,9 @@ namespace luil::win32 {
                 for (const auto& removed : plan.destroy)
                     for (const auto& child : popups_)
                         if (child->id() != removed && anchored_popup(removed, child->id()) != nullptr)
-                            if (auto action { child->take_dismiss_action(popup_dismiss_reason::anchor_closed) }; action.has_value())
-                                dispatch_action(std::move(*action));
+                            collect_popup_dismiss(*child, popup_dismiss_reason::anchor_closed, dismissals);
                 for (auto position { plan.destroy.rbegin() }; position != plan.destroy.rend(); ++position)
-                    destroy_popup(*position);
+                    destroy_popup(*position, dismissals);
                 for (const std::size_t index : plan.move)
                     move_popup(wanted[index]);
                 // 이번 대조에서 만들어진 popup이다.
@@ -3487,12 +3495,11 @@ namespace luil::win32 {
                 }
             }
 
-            void destroy_popup(const std::u8string& id)
+            void destroy_popup(const std::u8string& id, std::vector<input_action>& dismissals)
             {
                 for (const auto& child : popups_)
                     if (child->id() != id && anchored_popup(id, child->id()) != nullptr)
-                        if (auto action { child->take_dismiss_action(popup_dismiss_reason::anchor_closed) }; action.has_value())
-                            dispatch_action(std::move(*action));
+                        collect_popup_dismiss(*child, popup_dismiss_reason::anchor_closed, dismissals);
                 for (auto position = popups_.begin(); position != popups_.end(); ++position)
                 {
                     if ((*position)->id() != id)
@@ -3508,28 +3515,48 @@ namespace luil::win32 {
 
             void destroy_all_popups()
             {
+                std::vector<input_action> dismissals {};
                 while (popups_.empty() == false)
-                    destroy_popup(popups_.back()->id());
+                    destroy_popup(popups_.back()->id(), dismissals);
+                static_cast<void>(dispatch_popup_dismissals(std::move(dismissals)));
             }
 
-            // popup 하나의 닫힘 요청을 낸다. 냈으면 참이다.
+            // popup 하나의 닫힘 동작을 받아 `dismissals`에 담는다.
             //  - 앱 factory의 예외는 그 popup에서 거둔다. 새면 나머지 popup이 닫히지 않고 이 계기를 낳은 메시지(크기 변경,
             //    활성 전환)의 남은 처리도 건너뛴다.
-            [[nodiscard]] bool request_popup_dismiss(popup_surface& popup, const popup_dismiss_reason reason)
+            void collect_popup_dismiss(popup_surface& popup, const popup_dismiss_reason reason, std::vector<input_action>& dismissals) noexcept
             {
                 try
                 {
-                    std::optional<input_action> action { popup.take_dismiss_action(reason) };
-                    if (action.has_value() == false)
-                        return false;
-                    dispatch_action(std::move(*action));
-                    return true;
+                    if (std::optional<input_action> action { popup.take_dismiss_action(reason) }; action.has_value())
+                        dismissals.push_back(std::move(*action));
                 }
                 catch (...)
                 {
                     report_runtime_error(u8"The popup dismiss factory threw an exception.");
-                    return false;
                 }
+            }
+
+            // 모아 둔 닫힘 동작을 차례로 배분한다. 하나라도 냈으면 참이다.
+            //  - **`popups_`를 도는 중에는 부르지 않는다.** 동작이 app_ui_command면 delegate가 바로 불리고, 그것이 모달을
+            //    돌리면 중첩 메시지 루프가 새 frame을 대조해 popup을 만들고 없앤다. 돌던 반복자와 popup 참조가 낡는다.
+            //  - 그래서 부른 뒤에는 `popups_`, `window_`, `host_`가 달라졌을 수 있다.
+            bool dispatch_popup_dismissals(std::vector<input_action> dismissals)
+            {
+                bool dispatched { false };
+                for (input_action& action : dismissals)
+                {
+                    try
+                    {
+                        dispatch_action(std::move(action));
+                        dispatched = true;
+                    }
+                    catch (...)
+                    {
+                        report_runtime_error(u8"A popup dismiss action threw an exception.");
+                    }
+                }
+                return dispatched;
             }
 
             // 닫힘 계기 하나를 모든 popup에 알린다.
@@ -3537,9 +3564,10 @@ namespace luil::win32 {
             // 무엇 하나라도 냈으면 참이다.
             bool dismiss_popups(const popup_dismiss_reason reason) override
             {
+                std::vector<input_action> dismissals {};
+                popup_surface* deepest { nullptr };
                 if (reason == popup_dismiss_reason::escape_key)
                 {
-                    popup_surface* deepest { nullptr };
                     std::size_t maximum { 0 };
                     for (const auto& popup : popups_)
                     {
@@ -3553,13 +3581,15 @@ namespace luil::win32 {
                             deepest = popup.get();
                         }
                     }
-                    if (deepest != nullptr)
-                        return request_popup_dismiss(*deepest, reason);
                 }
-                bool requested { false };
-                for (const std::unique_ptr<popup_surface>& popup : popups_)
-                    requested = request_popup_dismiss(*popup, reason) || requested;
-                return requested;
+                if (deepest != nullptr)
+                    collect_popup_dismiss(*deepest, reason, dismissals);
+                else
+                {
+                    for (const std::unique_ptr<popup_surface>& popup : popups_)
+                        collect_popup_dismiss(*popup, reason, dismissals);
+                }
+                return dispatch_popup_dismissals(std::move(dismissals));
             }
 
             // --- 보조 top-level 창 ---

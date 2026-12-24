@@ -27,6 +27,8 @@ UI thread는 다음 계기를 `ui_popup::dismiss(reason)`으로 전달한다.
 
 빈 dismiss callback은 해당 계기에 popup을 유지한다. 어떤 popup도 Esc를 닫지 않으면 키를 삼키지 않고 앱 정책으로 보낸다.
 
+Win32 host는 계기에 해당하는 callback을 모두 부른 뒤에 받은 동작을 차례로 배분한다. 동작이 app UI 명령이면 delegate가 그 자리에서 불리고, 그 안에서 모달을 돌리면 중첩 메시지 루프가 popup을 만들고 없앨 수 있어서다. frame 대조로 앵커가 사라져 닫히는 popup의 동작도 대조를 마친 뒤에 배분한다.
+
 ## Frame과 repaint
 
 `WM_PAINT`가 `window_surface::render()`를 호출하는 유일한 그림 경로다. frame·interaction 게시나 `WM_SIZE`, `WM_DPICHANGED`, 테마 변경, timer는 표면을 무효화한다. render는 최신 frame/tree/interaction, client rect, maximized 상태, DPI, 고대비를 결합해 `frame_state`를 만들고 글꼴 설정을 반영한다. 실제 팔레트는 `draw_frame()`이 합성한다. surface별 interaction은 표면 경계에서 필터링하고 caption hover를 그 뒤에 합친다.
