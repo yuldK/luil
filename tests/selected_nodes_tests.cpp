@@ -5,7 +5,7 @@
 #include "luil/net/websocket_client.h"
 #include "luil/win32/media_player.h"
 #include "host/font_registry.h"
-#include "loopback_http_server.h"
+#include "loopback_socket.h"
 #include "ui/ligature_carets.h"
 #include "websocket_test_server.h"
 #include "win32/media_player_events.h"
@@ -230,6 +230,50 @@ namespace {
         REQUIRE(client != nullptr);
         return client;
     }
+
+    // 들어온 연결을 완성하지 않는 port다. 여기 잇는 client는 잇는 중에 머문다.
+    class held_connect_port
+    {
+    public:
+        held_connect_port()
+        {
+            sockets_ready_ = luil::testing::loopback_socket::startup();
+            if (sockets_ready_ == false)
+                return;
+            socket_ = luil::testing::loopback_socket::bind_loopback(false, port_);
+            if (socket_ == luil::testing::loopback_no_socket || luil::testing::loopback_socket::listen_without_connecting(socket_) == false)
+                port_ = 0;
+        }
+
+        held_connect_port(const held_connect_port&) = delete;
+        held_connect_port& operator=(const held_connect_port&) = delete;
+
+        ~held_connect_port()
+        {
+            if (socket_ != luil::testing::loopback_no_socket)
+                luil::testing::loopback_socket::close(socket_);
+            if (sockets_ready_)
+                luil::testing::loopback_socket::cleanup();
+        }
+
+        // 0이면 세우지 못했다.
+        [[nodiscard]] std::uint16_t port() const noexcept
+        {
+            return port_;
+        }
+
+        // client의 연결 요청이 닿을 때까지 기다린다.
+        [[nodiscard]] bool wait_connecting(const std::chrono::microseconds limit) const
+        {
+            bool failed { false };
+            return luil::testing::loopback_socket::wait_readable(socket_, limit, failed);
+        }
+
+    private:
+        std::uintptr_t socket_ { luil::testing::loopback_no_socket };
+        std::uint16_t port_ { 0 };
+        bool sockets_ready_ { false };
+    };
 
     // ---------- media ----------
     struct media_log
@@ -1969,25 +2013,25 @@ TEST_CASE("websocket: stop during connect, during receive, and from many senders
     }
     SECTION("TCP를 잇는 중 stop")
     {
-        // 듣지 않는 port다. Windows는 되돌이 연결이 거절돼도 SYN을 몇 번 다시 보내 잠시 잇는 중에 머문다.
-        const luil::testing::loopback_dead_port dead {};
-        REQUIRE(dead.port() != 0);
-        const std::string url { "ws://127.0.0.1:" + std::to_string(dead.port()) + "/" };
+        const held_connect_port held {};
+        REQUIRE(held.port() != 0);
+        const std::string url { "ws://127.0.0.1:" + std::to_string(held.port()) + "/" };
         ws_log log {};
         std::u8string error {};
         auto client { luil::net::websocket_client::create({ .url = { url.begin(), url.end() }, .connect_timeout = 10000ms }, { .deliver = [&](auto e) { log.push(std::move(e)); } }, error) };
         REQUIRE(client != nullptr);
-        std::this_thread::sleep_for(200ms);
+        REQUIRE(held.wait_connecting(5000ms));
         const auto start { std::chrono::steady_clock::now() };
         client->stop();
         const auto elapsed { std::chrono::steady_clock::now() - start };
         INFO("stop took ms " << std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count());
         CHECK(elapsed < 2000ms);
-        const auto count { log.snapshot().size() };
+        const auto events { log.snapshot() };
+        REQUIRE(events.size() == 1);
+        CHECK(events.back().kind == luil::net::websocket_event_kind::closed);
+        CHECK(events.back().error.kind == luil::net::http_error_kind::stopped);
         std::this_thread::sleep_for(300ms);
-        CHECK(log.snapshot().size() == count);
-        if (count > 0)
-            CHECK(log.snapshot().back().error.kind == luil::net::http_error_kind::stopped);
+        CHECK(log.snapshot().size() == 1);
     }
     SECTION("수신 대기 중 stop, 여러 thread가 보내는 중 stop")
     {
@@ -2017,23 +2061,37 @@ TEST_CASE("websocket: stop during connect, during receive, and from many senders
             CHECK(count_kind(log.snapshot(), luil::net::websocket_event_kind::closed) <= 1);
         }
     }
-    SECTION("열리기 전 send는 거절하고, 대기 개수 상한을 지킨다")
+    SECTION("열리기 전 send는 거절한다")
     {
+        ws_log log {};
+        auto client { connect(log, server, "/mute", {}, 10000ms) };
+        REQUIRE(pump_until([&] { return server.upgrades() == 1; }, 5000ms));
+        CHECK_FALSE(client->send_text(u8"too early"));
+        client->stop();
+    }
+    SECTION("대기 개수 상한을 지킨다")
+    {
+        // 서버가 읽지 않아 writer는 TCP 버퍼가 차면 보내기에서 멈춘다. 그래서 writer가 아무리 빨라도 받아들인 메시지는
+        // 버퍼에 드는 만큼과 상한을 넘지 못한다. 모두 더한 크기는 그 버퍼보다 훨씬 크고, 바이트 상한에는 닿지 않는다.
+        constexpr int message_count { 1000 };
+        const std::vector<std::uint8_t> message(65536u, std::uint8_t { 0x5A });
         ws_log log {};
         luil::net::websocket_client_config config {};
         config.max_pending_messages = 3;
-        auto client { connect(log, server, "/echo", std::move(config)) };
-        // create 직후에는 아직 열리지 않았을 수 있다.
-        const bool early { client->send_text(u8"too early") };
+        config.max_pending_bytes = message.size() * (message_count + 1);
+        auto client { connect(log, server, "/noread", std::move(config)) };
         REQUIRE(log.wait([](const auto& e) { return has_kind(e, luil::net::websocket_event_kind::opened); }));
-        int accepted { 0 };
-        for (int i { 0 }; i < 1000; ++i)
-            accepted += client->send_text(u8"x") ? 1 : 0;
-        INFO("early accepted " << early << " accepted of 1000 " << accepted);
-        CHECK(accepted >= 3);
-        CHECK(accepted < 1000);
+        // 대기 줄이 비어 있을 때 보아야 상한이 아니라 닫기의 규칙이 거절한 것이다.
         CHECK_FALSE(client->close(1005));
         CHECK_FALSE(client->close(1000, std::u8string(124, u8'a')));
+        int accepted { 0 };
+        while (accepted < message_count && client->send_binary(message))
+            ++accepted;
+        INFO("accepted of " << message_count << ": " << accepted);
+        CHECK(accepted >= 3);
+        CHECK(accepted < message_count);
+        // 연결이 닫혀서 거절한 것이 아니다.
+        CHECK_FALSE(has_kind(log.snapshot(), luil::net::websocket_event_kind::closed));
         client->stop();
     }
 }

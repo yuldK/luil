@@ -30,6 +30,7 @@ namespace luil::testing {
     //  - `/badutf8`: UTF-8이 아닌 텍스트를 보낸다.
     //  - `/badframe`: mask를 켠 frame을 보낸다 (서버가 보내는 frame은 mask를 켜지 못한다, RFC 6455 5.1).
     //  - `/silent`: Close에 답하지 않는다.
+    //  - `/noread`: 연 뒤 아무것도 읽지 않는다. client의 보내기는 TCP 버퍼가 차면 멈춘다.
     class websocket_test_server
     {
     public:
@@ -294,6 +295,12 @@ namespace luil::testing {
             if (write_all(socket, bytes_of(accept)) == false)
                 return;
 
+            if (target == "/noread")
+            {
+                while (stopping_.load() == false)
+                    std::this_thread::sleep_for(std::chrono::milliseconds { 20 });
+                return;
+            }
             if (target == "/drop")
             {
                 loopback_socket::shutdown_send(socket);
