@@ -355,7 +355,7 @@ namespace demo {
         };
         // 막대와 같은 식으로 탭 폭과 레인 폭을 미리 잰다 — 고른 탭을 레인 안으로 들이는 계산이 쓴다.
         //  - 넘치면 꼬리(새 탭)·넘침 메뉴, 한 탭씩이면 앞·뒤 단추까지 레인에서 빠진다.
-        const float bar_width { std::max(0.0f, width - 48.0f) };
+        const float bar_width { std::max(0.0f, width - page_padding.left - page_padding.right) };
         const float previous_lane { lane_width_ };
         const float smallest { luil::fitted_tab_width(tabs_.size(), 150.0f, shrink_ ? narrow_tab_width : 0.0f, 0.0f) };
         const bool overflowing { static_cast<float>(tabs_.size()) * smallest + new_tab_width > bar_width };
@@ -377,12 +377,9 @@ namespace demo {
         bar_ = bar.get();
 
         luil::stack_config config {};
-        config.padding = luil::edge_insets::all(24.0f);
+        config.padding = page_padding;
         auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"tabs" }, config) };
-        column->add(make_label(luil::ui_element_id { kind_text, u8"tabs-hint" },
-                        u8"탭 사이로 끌어 순서를 바꾸고, 창 밖으로 놓아 분리하세요. 우클릭 / Shift+F10으로 탭 메뉴를 열고, 가운데 버튼으로 닫습니다.", 11.0f, luil::label_color_role::dim),
-            18.0f);
-        column->add_gap(8.0f);
+        add_page_header(*column, page_tabs, u8"tabs-hint", u8"탭을 끌어 순서를 바꾸고 창 밖에 놓으면 분리된다. 우클릭·Shift+F10은 탭 메뉴, 가운데 버튼은 닫기다.");
         column->add(make_settings(), 5.0f * luil::choice_toggle_height + 4.0f * luil::choice_toggle_gap + 8.0f + tab_bar_height);
         column->add_gap(12.0f);
         auto toolbar { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"tabs-toolbar" }, luil::stack_config { .direction = luil::stack_direction::row, .spacing = 8.0f }) };

@@ -653,12 +653,9 @@ namespace demo {
         static_cast<void>(scale);
 
         luil::stack_config config {};
-        config.padding = luil::edge_insets::all(24.0f);
+        config.padding = page_padding;
         auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"network" }, config) };
-        column->add(make_label(luil::ui_element_id { kind_text, u8"network-hint" }, u8"되돌이 서버가 이 프로세스 안에 서 있다 — 인터넷 없이 돈다. 주소를 고쳐 밖으로 보내도 된다.", 11.0f,
-                        luil::label_color_role::dim),
-            18.0f);
-        column->add_gap(10.0f);
+        add_page_header(*column, page_network, u8"network-hint", u8"되돌이 서버가 이 프로세스 안에 서 있다 — 인터넷 없이 돈다. 주소를 고쳐 밖으로 보내도 된다.");
         column->add(make_address_row(), 28.0f);
         column->add_gap(8.0f);
         column->add(make_preset_strip(), 28.0f);

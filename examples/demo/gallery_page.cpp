@@ -368,7 +368,7 @@ namespace demo {
     std::unique_ptr<luil::ui_element> gallery_page::build_controls()
     {
         page_layout page { u8"controls" };
-        page.heading(u8"버튼과 컨트롤", u8"상태가 실제로 바뀌는 공용 컨트롤입니다. 직접 눌러 보세요.");
+        page.heading(std::u8string { navigation_label(page_controls) }, u8"상태가 실제로 바뀌는 공용 컨트롤입니다. 직접 눌러 보세요.");
 
         page.begin_card(u8"단추");
         auto buttons { row(u8"gallery/buttons") };

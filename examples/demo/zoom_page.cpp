@@ -115,14 +115,13 @@ namespace demo {
     std::unique_ptr<luil::ui_element> zoom_page::build(const float width, const float height, const float scale)
     {
         static_cast<void>(scale);
-        // 위아래 여백 32, 설명 28, 단추 줄 둘, 사이 간격 셋이다.
-        viewport_ = { std::max(0.0f, width - 32.0f), std::max(0.0f, height - (32.0f + 28.0f + 2.0f * controls_height + 3.0f * row_spacing)) };
+        // 바깥 여백, 머리, 단추 줄 둘과 그 뒤의 간격을 뺀 나머지다. 머리는 뒤의 간격까지 `page_header_height`다.
+        viewport_ = { std::max(0.0f, width - page_padding.left - page_padding.right)
+            , std::max(0.0f, height - (page_padding.top + page_padding.bottom + page_header_height + 2.0f * controls_height + 2.0f * row_spacing))
+        };
         state_ = luil::zoom_about(config(), viewport_, 1.0f, {});
-        auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"zoom-page" }, luil::stack_config { .spacing = 8.0f, .padding = luil::edge_insets::all(16.0f) }) };
-        column->add(
-            make_label({ kind_text, u8"zoom-help" }, u8"휠·두 손가락: 확대·회전 / 빈 곳 끌기: 이동 / 초점에서 +, -, 0, 화살표, Page, Shift+←→·Home: 회전 / 멈추면 커서가 숨습니다", 12.0f,
-                luil::label_color_role::primary),
-            28.0f);
+        auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"zoom-page" }, luil::stack_config { .spacing = row_spacing, .padding = page_padding }) };
+        add_page_header(*column, page_zoom, u8"zoom-help", u8"휠·두 손가락: 확대·회전 / 빈 곳 끌기: 이동 / 초점에서 +, -, 0, 화살표, Page, Shift+←→·Home: 회전 / 멈추면 커서가 숨습니다", row_spacing);
         // 축 맞춤 단추 둘이다 (image-frames-scaling-design.md). 계산은 라이브러리의 `zoom_fit_actions`이고 단추 글은 앱이 단다.
         //  - 맞추지 않는 축은 지금 창 가운데에 있는 도면 자리를 지킨다.
         luil::stack_config controls_config {};
@@ -152,7 +151,7 @@ namespace demo {
         auto language_toggle { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_layout, u8"zoom-label-toggle" }, luil::text_button_config { .text = u8"줌 단추 글 바꾸기" }) };
         language_toggle->set_action(luil::ui_trigger::left_click, luil::make_message_action(zoom_labels_intent { english_labels_ == false }));
         controls->add(std::move(language_toggle), 136.0f);
-        controls->add(make_label({ kind_text, u8"zoom-label-language" }, english_labels_ ? u8"줌 단추 글: English" : u8"줌 단추 글: 기본", 13.0f, luil::label_color_role::primary), 160.0f);
+        controls->add(make_label({ kind_text, u8"zoom-label-language" }, english_labels_ ? u8"줌 단추 글: English" : u8"줌 단추 글: 기본", 13.0f, luil::label_color_role::primary), 148.0f);
         column->add(std::move(controls), controls_height);
         // 회전 단추 셋과 지금 각도다. 단추는 키(Shift+←/→/Home)와 같은 `rotate_by` 메시지를 보내 UIA가 Invoke로 되풀이한다.
         //  - 0도 복귀는 지금 각도를 되돌리는 상대 각도다. 이미 0도면 할 일이 없으므로 단추를 끈다. 켜 둔 채 빈 동작을 내면

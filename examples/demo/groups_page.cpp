@@ -72,11 +72,9 @@ namespace demo {
         const float view_height { luil::choice_group_element::height_for(view) };
 
         luil::stack_config config {};
-        config.padding = luil::edge_insets::all(24.0f);
+        config.padding = page_padding;
         auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"groups" }, config) };
-        column->add(
-            make_label(luil::ui_element_id { kind_text, u8"groups-hint" }, u8"접힌 그룹의 내용은 tree에 없어 보이지도 눌리지도 않는다.", 11.0f, luil::label_color_role::dim), 18.0f);
-        column->add_gap(10.0f);
+        add_page_header(*column, page_groups, u8"groups-hint", u8"접힌 그룹의 내용은 tree에 없어 보이지도 눌리지도 않는다.");
         column->add(std::move(group), group_height);
         column->add_gap(20.0f);
         column->add(make_label(luil::ui_element_id { kind_text, u8"view-hint" }, u8"보기 방식 (선택 묶음)", 11.0f, luil::label_color_role::dim), 18.0f);

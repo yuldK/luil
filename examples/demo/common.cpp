@@ -97,11 +97,28 @@ namespace demo {
     }
 
     namespace {
-        // 본문의 바깥 여백과 카드의 안쪽 여백이다 (논리 픽셀).
-        constexpr luil::edge_insets page_padding { 40.0f, 32.0f, 40.0f, 32.0f };
+        // 카드의 안쪽 여백이다 (논리 픽셀).
         constexpr float card_padding { 16.0f };
         // 카드 사이 간격이다.
         constexpr float card_spacing { 16.0f };
+    }
+
+    std::u8string_view navigation_label(const std::u8string_view page) noexcept
+    {
+        for (const navigation_page& entry : navigation_pages)
+            if (entry.key == page)
+                return entry.label;
+        return {};
+    }
+
+    void add_page_header(luil::stack_element& column, const std::u8string_view page, std::u8string description_key, std::u8string description, const float spacing)
+    {
+        const std::u8string owner { page };
+        auto header { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, owner + u8"/header" }, luil::stack_config {}) };
+        header->add(make_label({ kind_text, owner + u8"/heading/0" }, std::u8string { navigation_label(page) }, page_title_font, luil::label_color_role::primary), page_title_height);
+        header->add(make_label({ kind_text, std::move(description_key) }, std::move(description), page_description_font, luil::label_color_role::dim), page_description_height);
+        // 담는 stack의 간격이 머리 뒤에도 붙으므로 그만큼 아래 여백을 덜 잡는다.
+        column.add(std::move(header), page_header_height - spacing);
     }
 
     page_layout::page_layout(std::u8string owner, const float max_width)
@@ -153,9 +170,9 @@ namespace demo {
         if (heading_ == 0)
             first_heading_ = title;
         const std::u8string key { owner_ + u8"/heading/" + to_u8(heading_++) };
-        add(make_label({ kind_text, key }, std::move(title), 18.0f, luil::label_color_role::primary), 28.0f);
-        add(make_label({ kind_text, key + u8"/description" }, std::move(description), 12.0f, luil::label_color_role::dim), 20.0f);
-        gap(20.0f);
+        add(make_label({ kind_text, key }, std::move(title), page_title_font, luil::label_color_role::primary), page_title_height);
+        add(make_label({ kind_text, key + u8"/description" }, std::move(description), page_description_font, luil::label_color_role::dim), page_description_height);
+        gap(page_header_gap);
     }
 
     void page_layout::begin_card(std::u8string title, std::u8string description)

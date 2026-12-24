@@ -325,12 +325,9 @@ namespace demo {
         bar.select = [](const std::u8string& key) { return luil::make_app_action(webview_tab_select_intent { key }); };
 
         luil::stack_config config {};
-        config.padding = luil::edge_insets::all(24.0f);
+        config.padding = page_padding;
         auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"webview" }, config) };
-        column->add(make_label(luil::ui_element_id { kind_text, u8"webview-hint" }, u8"탭마다 그리는 쪽이 다르다 — HTML은 웹뷰가, 글과 그림은 우리 element가 그린다.", 11.0f,
-                        luil::label_color_role::dim),
-            18.0f);
-        column->add_gap(8.0f);
+        add_page_header(*column, page_webview, u8"webview-hint", u8"탭마다 그리는 쪽이 다르다 — HTML은 웹뷰가, 글과 그림은 우리 element가 그린다.");
         column->add(std::make_unique<luil::tab_bar_element>(std::move(bar)), 34.0f);
         column->add_gap(6.0f);
 
@@ -405,7 +402,9 @@ namespace demo {
         column->add_gap(6.0f);
 
         const tab* const current { selected() };
-        const float body { height > 0.0f ? height - 368.0f - (luil::check_row_height + 6.0f) : 320.0f };
+        // 본문 위아래의 바깥 여백과 머리, 그 사이의 탭 막대·확인란·단추 줄(294)을 뺀 나머지다.
+        const float above { page_padding.top + page_padding.bottom + page_header_height + 294.0f };
+        const float body { height > 0.0f ? height - above - (luil::check_row_height + 6.0f) : 320.0f };
         const float body_height { body > 80.0f ? body : 80.0f };
 
         // 웹뷰의 자리표다. 본문에 서든 떠 있는 판 안에 서든 같은 element고, 웹뷰는 이것이 배치된 자리를 따라간다.

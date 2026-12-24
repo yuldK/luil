@@ -30,7 +30,7 @@ namespace demo {
         constexpr float grouped_minimum { 88.0f };
         constexpr float split_handle_height { 16.0f };
         // 두 판 밖에서 늘 자리를 차지하는 것들의 합이다 (여백·힌트·간격·손잡이).
-        constexpr float split_fixed { 2.0f * 24.0f + 18.0f + 8.0f + split_handle_height + 18.0f + 6.0f };
+        constexpr float split_fixed { page_padding.top + page_padding.bottom + page_header_height + split_handle_height + 18.0f + 6.0f };
 
         // tree view가 보여 주는 고정 트리다 (pre-order).
         // 무엇이 펼쳐졌는지는 **앱 상태**이고, 목록에는 "지금 보이는 줄들"만 준다 —
@@ -290,13 +290,9 @@ namespace demo {
         static_cast<void>(width);
         static_cast<void>(scale);
         luil::stack_config config {};
-        config.padding = luil::edge_insets::all(24.0f);
+        config.padding = page_padding;
         auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"lists" }, config) };
-        column->add(make_label(luil::ui_element_id { kind_text, u8"lists-hint" },
-                        u8"왼쪽은 순서를 바꾸는 목록, 가운데는 접는 tree, 오른쪽은 만 줄이 넘는 가상 목록이다 (Tab으로 들어가 ↑↓·Page·Home/End·글자로 옮긴다). 판 사이를 끌면 자리를 나눈다.", 11.0f,
-                        luil::label_color_role::dim),
-            18.0f);
-        column->add_gap(8.0f);
+        add_page_header(*column, page_lists, u8"lists-hint", u8"순서 바꾸기·접는 트리·가상 목록이다. ↑↓·Page·Home/End·글자로 옮기고 판 사이를 끌어 나눈다.");
 
         // 두 목록이 나머지를 나눠 갖고, 나눈 자리는 손잡이가 옮긴다.
         // 아래 판의 높이가 앱 상태이고 위 판이 나머지를 갖는다 (창이 커지면 위가 먹는다).

@@ -287,6 +287,26 @@ namespace demo {
     //  - 창이 넓어져도 줄 길이와 컨트롤의 비율이 그대로라 화면이 늘어져 보이지 않는다.
     inline constexpr float page_max_width { 720.0f };
 
+    // 페이지 본문의 바깥 여백이다 (논리 픽셀). 흘리는 페이지와 흘리지 않는 페이지가 같은 값을 써서 제목의 자리가 같다.
+    inline constexpr luil::edge_insets page_padding { 40.0f, 32.0f, 40.0f, 32.0f };
+    // 페이지 머리의 제목 줄, 설명 줄, 그 아래 여백이다.
+    inline constexpr float page_title_height { 28.0f };
+    inline constexpr float page_description_height { 20.0f };
+    inline constexpr float page_header_gap { 20.0f };
+    inline constexpr float page_header_height { page_title_height + page_description_height + page_header_gap };
+    // 페이지 머리의 제목과 설명 글자 크기다.
+    inline constexpr float page_title_font { 18.0f };
+    inline constexpr float page_description_font { 12.0f };
+
+    // 사이드바 목록에서 그 페이지의 이름을 찾는다. 없는 키면 빈 글이다.
+    [[nodiscard]] std::u8string_view navigation_label(std::u8string_view page) noexcept;
+
+    // 흘림 영역 없이 창의 자리를 나눠 갖는 페이지의 머리다. `page_layout::heading`과 같은 두 줄이고 제목은 사이드바의 이름이다.
+    //  - `column`은 머리를 담을 세로 stack이고 `spacing`은 그 stack의 항목 간격이다.
+    //    머리 다음 요소는 `page_layout`의 첫 내용과 같은 자리에서 시작한다.
+    //  - `description_key`는 설명 label의 owner다.
+    void add_page_header(luil::stack_element& column, std::u8string_view page, std::u8string description_key, std::u8string description, float spacing = 0.0f);
+
     // 고정 높이 예제의 내용 높이를 함께 모아 공용 scroll_area에 넘긴다.
     // 페이지가 길어지거나 창이 작아져도 휠·막대·초점 드러내기가 함께 동작한다.
     //  - 본문은 `max_width`를 넘지 않는다. 폭에서 높이를 재는 element는 `content_width`를 쓴다.

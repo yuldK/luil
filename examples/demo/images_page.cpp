@@ -395,12 +395,9 @@ namespace demo {
         row->add_flexible(make_preview());
 
         luil::stack_config config {};
-        config.padding = luil::edge_insets::all(24.0f);
+        config.padding = page_padding;
         auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"images" }, config) };
-        column->add(make_label(luil::ui_element_id { kind_text, u8"images-hint" }, u8"그림 파일을 왼쪽 영역에 끌어다 놓거나 눌러서 고르면 오른쪽에 미리 보기가 선다.", 11.0f,
-                        luil::label_color_role::dim),
-            18.0f);
-        column->add_gap(12.0f);
+        add_page_header(*column, page_images, u8"images-hint", u8"그림 파일을 왼쪽 영역에 끌어다 놓거나 눌러서 고르면 오른쪽에 미리 보기가 선다.");
         column->add_flexible(std::move(row));
         column->add_gap(10.0f);
         column->add(make_status(), 16.0f);

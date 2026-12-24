@@ -471,7 +471,7 @@ namespace demo {
         color_field_ = nullptr;
         date_field_ = nullptr;
         page_layout page { u8"popups" };
-        page.heading(u8"메뉴와 팝업", u8"우클릭 또는 Shift+F10으로 문서 작업을 열고, 선택 결과를 확인하세요.");
+        page.heading(std::u8string { navigation_label(page_popups) }, u8"우클릭 또는 Shift+F10으로 문서 작업을 열고, 선택 결과를 확인하세요.");
 
         luil::dropdown_config dropdown {};
         dropdown.owner = u8"presentation";

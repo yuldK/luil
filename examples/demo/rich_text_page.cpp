@@ -48,7 +48,7 @@ namespace demo {
         static_cast<void>(height);
         static_cast<void>(scale);
         page_layout page { u8"rich-text" };
-        page.heading(u8"서식 있는 글", u8"굵게 · 기울임 · 밑줄 · 코드 · 링크 · 서식 실행 취소 · 서식 복사와 붙여넣기");
+        page.heading(std::u8string { navigation_label(page_rich_text) }, u8"굵게 · 기울임 · 밑줄 · 코드 · 링크 · 서식 실행 취소 · 서식 복사와 붙여넣기");
         page.add(make_label(luil::ui_element_id { kind_text, u8"rich-help" }, u8"범위를 골라 토글이나 Ctrl+B·I·U·K를 누른다. 고른 곳 없이 누르면 다음에 칠 글자의 서식이다.", 11.0f, luil::label_color_role::dim),
             18.0f);
         page.gap(6.0f);

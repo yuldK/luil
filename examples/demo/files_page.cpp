@@ -24,7 +24,7 @@ namespace demo {
         // 목록 위아래의 고정 칸이다 (안내·상태 셋·버튼 줄과 그 사이 간격, 바깥 여백, 감시 구역의 상태 둘과 버튼 줄).
         constexpr float watch_height { 8.0f + 2.0f * status_height + 8.0f + button_height };
         constexpr float dialog_height { 8.0f + status_height + button_height };
-        constexpr float fixed_height { 2.0f * 24.0f + 18.0f + 8.0f + 3.0f * status_height + 8.0f + 8.0f + button_height + watch_height + dialog_height };
+        constexpr float fixed_height { page_padding.top + page_padding.bottom + page_header_height + 3.0f * status_height + 8.0f + 8.0f + button_height + watch_height + dialog_height };
         constexpr std::u8string_view watch_file { u8"a.txt" };
         constexpr std::u8string_view renamed_file { u8"b.txt" };
 
@@ -462,13 +462,9 @@ namespace demo {
         scroll_ = clamp(scroll_);
 
         luil::stack_config config {};
-        config.padding = luil::edge_insets::all(24.0f);
+        config.padding = page_padding;
         auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"files" }, config) };
-        column->add(
-            make_label(luil::ui_element_id { kind_text, u8"files-hint" },
-                u8"Ctrl·Shift+클릭으로 여럿을 고른다. 고른 것을 끌어 폴더에 놓고(Ctrl은 복사), 왼쪽 손잡이를 끌어 범위를 고른다 — 가장자리에 대면 목록이 흐른다.", 11.0f, luil::label_color_role::dim),
-            18.0f);
-        column->add_gap(8.0f);
+        add_page_header(*column, page_files, u8"files-hint", u8"Ctrl·Shift+클릭으로 여럿을 고르고 폴더에 끌어 놓는다(Ctrl은 복사). 손잡이를 끌면 범위를 고른다.");
         column->add(make_label(
                         luil::ui_element_id { kind_text, u8"files-selection" },
                         u8"고른 것 " + count_text(selection_.size()) + u8": " +

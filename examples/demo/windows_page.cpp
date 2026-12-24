@@ -36,7 +36,7 @@ namespace demo {
 
         // 페이지 위쪽에 고정한 흘림 상태 줄이다 (논리 픽셀).
         // 본문은 이 줄 아래의 영역에서 흐르므로 영역이 받는 높이는 페이지 높이에서 이 줄을 뺀 값이다.
-        constexpr luil::edge_insets scroll_status_padding { 24.0f, 8.0f, 24.0f, 4.0f };
+        constexpr luil::edge_insets scroll_status_padding { page_padding.left, 8.0f, page_padding.right, 4.0f };
         constexpr float scroll_status_line_height { 18.0f };
         constexpr float scroll_status_height { scroll_status_padding.top + scroll_status_line_height + scroll_status_padding.bottom };
 
@@ -873,12 +873,10 @@ namespace demo {
     std::unique_ptr<luil::stack_element> windows_page::build_content()
     {
         luil::stack_config config {};
-        config.padding = luil::edge_insets::all(24.0f);
+        // 위에 붙은 흘림 상태 줄이 차지한 만큼 덜 띄워 제목이 다른 페이지와 같은 높이에 선다.
+        config.padding = { page_padding.left, page_padding.top - scroll_status_height, page_padding.right, page_padding.bottom };
         auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"windows" }, config) };
-        column->add(
-            make_label(luil::ui_element_id { kind_text, u8"windows-hint" }, u8"보조 창은 자기 캡션·테두리·DPI를 갖는 진짜 창이다. 열림·닫힘은 앱 상태다.", 11.0f, luil::label_color_role::dim),
-            18.0f);
-        column->add_gap(4.0f);
+        add_page_header(*column, page_windows, u8"windows-hint", u8"보조 창은 자기 캡션·테두리·DPI를 갖는 진짜 창이다. 열림·닫힘은 앱 상태다.");
         column->add(make_label(luil::ui_element_id { kind_text, u8"windows-resize-hint" }, u8"창을 끌어 옮기고 가장자리로 크기를 바꿔 본다 — 내용은 metrics 메시지로 다시 배치된다.", 11.0f,
                         luil::label_color_role::dim),
             18.0f);

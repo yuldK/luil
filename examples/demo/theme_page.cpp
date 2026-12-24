@@ -330,7 +330,7 @@ namespace demo {
         // 카드 안의 element가 실제로 받는 폭이다. 테마 카드와 견본은 이 폭으로 줄 수를 정한다.
         const float content_width { page_layout::card_content_width(width) };
         page_layout page { u8"theme" };
-        page.heading(u8"모양과 색", u8"고른 값은 화면 전체에 바로 적용됩니다.");
+        page.heading(std::u8string { navigation_label(page_theme) }, u8"고른 값은 화면 전체에 바로 적용됩니다.");
 
         page.begin_card(u8"테마");
         luil::theme_picker_config themes {};

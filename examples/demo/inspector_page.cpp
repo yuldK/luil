@@ -15,7 +15,8 @@ namespace demo {
         constexpr float controls_height { 32.0f };
         constexpr float row_spacing { 8.0f };
         // 아래 `assemble`이 쌓는 내용의 높이다: 줄 아홉(20·24·24·32·32·104·20·24·24), 줄 사이 여덟, 위아래 여백 16.
-        constexpr float content_height { 304.0f + 8.0f * row_spacing + 2.0f * 16.0f };
+        // 바깥 여백과 머리, 그 아래 줄 여덟의 높이 합(284)과 사이 간격 일곱이다. 머리는 뒤의 간격까지 `page_header_height`다.
+        constexpr float content_height { page_padding.top + page_padding.bottom + page_header_height + 284.0f + 7.0f * row_spacing };
 
         // 검사기가 앱 kind에 붙이는 이름이다. 라이브러리 kind는 이름표가 알고 있다.
         [[nodiscard]] std::vector<luil::inspector_kind_name> demo_kind_names()
@@ -73,8 +74,8 @@ namespace demo {
     std::unique_ptr<luil::ui_element> inspector_page::assemble() const
     {
         const luil::inspector_config names { config() };
-        auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"inspector-page" }, luil::stack_config { .spacing = row_spacing, .padding = luil::edge_insets::all(16.0f) }) };
-        column->add(make_label({ kind_text, u8"inspector-help" }, u8"Ctrl+Shift+I로 켠다 / 마우스를 올린 요소에 윤곽과 정보 상자가 얹힌다 / 단추로 조상과 선택을 옮긴다", 12.0f, luil::label_color_role::dim), 20.0f);
+        auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"inspector-page" }, luil::stack_config { .spacing = row_spacing, .padding = page_padding }) };
+        add_page_header(*column, page_inspector, u8"inspector-help", u8"Ctrl+Shift+I로 켠다 / 마우스를 올린 요소에 윤곽과 정보 상자가 얹힌다 / 단추로 조상과 선택을 옮긴다", row_spacing);
 
         luil::stack_config status_config {};
         status_config.direction = luil::stack_direction::row;
