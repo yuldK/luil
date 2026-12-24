@@ -2461,6 +2461,13 @@ namespace luil::macos {
                     host_->post_app_message(std::move(message));
                 return;
             }
+            // 확대한 테두리 없는 창의 x·y·크기는 주 창처럼 돌아갈 자리다. 화면을 채운 사각형을 알리면 그 값으로 다시 연 창은
+            // 돌아갈 자리를 잃는다.
+            if (surface.zoomed && surface.restore_frame.has_value() && has_title_bar(surface.window) == false)
+            {
+                placement = content_placement_of(*surface.restore_frame, surface.window);
+                placement.maximized = true;
+            }
             if (surface.want.placement == nullptr || surface.reported_placement == placement)
                 return;
             surface.reported_placement = placement;
@@ -3732,8 +3739,9 @@ namespace luil::macos {
                 const NSRect content_rect { NSMakeRect(top_left->x, top_left->y - content.height, content.width, content.height) };
                 [surface.window setFrame:frame_within_visible_screen([surface.window frameRectForContentRect:content_rect]) display:NO];
             }
+            // `zoom:`을 직접 부르지 않는다. 제목 막대가 없는 창의 확대는 host가 드는 값이라 `set_zoomed`를 거쳐야 선다.
             if (want.initial_placement.has_value() && want.initial_placement->maximized)
-                [surface.window zoom:nil];
+                set_zoomed(surface, true);
             read_surface_size(surface);
             create_renderer(surface);
             create_webviews(surface);

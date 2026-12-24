@@ -85,7 +85,8 @@ Skia view의 포인터 추적(`NSTrackingArea`)은 `inactive_hover`(기본 참)�
 제목 막대가 없는 창의 확대는 host가 든다. `NSWindow.isZoomed`는 그런 창에서 참을 돌려준다 (`styleMask`를 Borderless로 바꾼 창, 높이가 작은 창 포함). 그 판정에 기대면 `maximized = true`에 옛 보통 자리를 실어 보고하게 되므로 기대지 않는다.
 
 - 제목 막대가 있는 창은 시스템 확대(`zoom:`)와 `isZoomed`다.
-- 제목 막대가 없는 창의 확대(`ui_command::window_toggle_maximize`, caption 확대 단추, 두 번 누르기)는 그 화면의 보이는 영역을 채우고 돌아갈 자리를 든다. `maximized`는 앱이 확대한 동안만 참이고, 나머지는 실제 사각형을 보고한다.
+- 제목 막대가 없는 창의 확대(`ui_command::window_toggle_maximize`, caption 확대 단추, 두 번 누르기)는 그 화면의 보이는 영역을 채우고 돌아갈 자리를 든다. `maximized`는 앱이 확대한 동안만 참이다. 그동안 x·y·크기는 돌아갈 자리를, 나머지 때는 실제 사각형을 보고한다.
+- 저장 배치의 `maximized`로 창을 여는 길도 주 창·보조 창 모두 같은 확대(`set_zoomed`)를 거친다. `zoom:`을 직접 부르면 테두리 없는 창은 host가 든 상태가 서지 않는다.
 
 ## 8. 시스템 제목 막대의 caption 앱 단추
 
