@@ -22,6 +22,7 @@
 #include "luil/ui/scroll_area_element.h"
 #include "luil/ui/slider_element.h"
 #include "luil/ui/split_button_element.h"
+#include "luil/ui/tab_bar_element.h"
 #include "luil/ui/table_element.h"
 #include "luil/ui/teaching_tip_element.h"
 #include "luil/ui/text_area_element.h"
@@ -4541,6 +4542,79 @@ TEST_CASE("A header item holds its column position as a range that asks for a re
 
     parent->Release();
     position->Release();
+    root->Release();
+}
+
+TEST_CASE("Reorderable rows and tabs announce the keys that move them", "[win32][uia][move-keys]")
+{
+    fake_uia_host host {};
+    auto* const root { new luil::win32::uia_root_provider { host } };
+    // 없는 단축키는 빈 값(VT_EMPTY)으로 답한다. 그러면 UIA가 기본값(빈 글)을 준다.
+    const auto keys_of = [root](const luil::ui_element_id& id) -> std::wstring {
+        luil::win32::uia_element_provider* const item { root->make_element_provider(id) };
+        VARIANT value {};
+        REQUIRE(item->GetPropertyValue(UIA_AcceleratorKeyPropertyId, &value) == S_OK);
+        item->Release();
+        if (value.vt == VT_EMPTY)
+            return {};
+        REQUIRE(value.vt == VT_BSTR);
+        std::wstring text { value.bstrVal, SysStringLen(value.bstrVal) };
+        static_cast<void>(VariantClear(&value));
+        return text;
+    };
+    const auto row = [](const char8_t* const key) { return luil::ui_element_id { luil::ui_element_kind::list_row, key }; };
+    const auto tab = [](const char8_t* const key) { return luil::ui_element_id { luil::ui_element_kind::tab, key }; };
+    const auto show = [&host](std::unique_ptr<luil::ui_element> element) {
+        host.tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(element), { 0.0f, 0.0f, 800.0f, 200.0f }, 1.0f));
+    };
+    const auto reorder = [](const std::u8string& moved, const std::u8string&) { return luil::make_app_action(probe_intent { moved }); };
+
+    luil::list_config list {};
+    list.owner = u8"list";
+    list.row_height = 20.0f;
+    for (const char8_t* const key : { u8"a", u8"b", u8"c" })
+        list.items.push_back({ .key = key, .label = key });
+    list.reorder = reorder;
+    show(std::make_unique<luil::list_element>(list));
+    // 지금 옮길 수 있는 쪽만 알린다. 끝의 행은 한쪽뿐이다.
+    CHECK(keys_of(row(u8"a")) == L"Ctrl+Shift+Down");
+    CHECK(keys_of(row(u8"b")) == L"Ctrl+Shift+Up Ctrl+Shift+Down");
+    CHECK(keys_of(row(u8"c")) == L"Ctrl+Shift+Up");
+
+    // 비활성 행은 초점을 받지 못해 키가 닿지 않는다.
+    luil::list_config disabled { list };
+    disabled.items[1].enabled = false;
+    show(std::make_unique<luil::list_element>(disabled));
+    CHECK(keys_of(row(u8"b")).empty());
+
+    // 키를 끈 목록은 옮길 수 있어도(끌기, 보조 기술의 명령) 듣지 않는 키를 알리지 않는다.
+    luil::list_config silent { list };
+    silent.reorder_keys = false;
+    show(std::make_unique<luil::list_element>(silent));
+    REQUIRE(host.tree->find(row(u8"b"))->accessibility().move.has_value());
+    CHECK(keys_of(row(u8"b")).empty());
+
+    // 옮길 수 없는 목록과 행이 하나뿐인 목록이다.
+    luil::list_config fixed { list };
+    fixed.reorder = {};
+    show(std::make_unique<luil::list_element>(fixed));
+    CHECK(keys_of(row(u8"b")).empty());
+    luil::list_config single { list };
+    single.items.resize(1);
+    show(std::make_unique<luil::list_element>(single));
+    CHECK(keys_of(row(u8"a")).empty());
+
+    // 탭은 가로로 옮긴다.
+    luil::tab_bar_config tabs {};
+    tabs.owner = u8"tabs";
+    for (const char8_t* const key : { u8"a", u8"b", u8"c" })
+        tabs.items.push_back({ .key = key, .label = key });
+    tabs.select = [](const std::u8string& key) { return luil::make_app_action(probe_intent { key }); };
+    tabs.reorder = reorder;
+    show(std::make_unique<luil::tab_bar_element>(tabs));
+    CHECK(keys_of(tab(u8"a")) == L"Ctrl+Shift+Right");
+    CHECK(keys_of(tab(u8"b")) == L"Ctrl+Shift+Left Ctrl+Shift+Right");
+    CHECK(keys_of(tab(u8"c")) == L"Ctrl+Shift+Left");
     root->Release();
 }
 

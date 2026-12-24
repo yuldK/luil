@@ -201,6 +201,7 @@ namespace luil {
         access_live live { access_live::off };
         // 이 요소를 실행하는 단축키다 ("Ctrl+O"). 비면 없다. UIA에서는 AcceleratorKey 속성이다.
         //  - 접근 키(`access_key`)와 다르다. 저쪽은 메뉴 안에서 고르는 글자, 이쪽은 메뉴를 열지 않고도 실행하는 조합이다.
+        //  - 비어 있고 키로 옮길 수 있는 항목(`move`와 `ui_element::key_reorder`)이면 Windows는 옮기는 키를 대신 알린다.
         std::u8string accelerator_key {};
         // 눌러서 정렬하는 머리글 칸의 지금 정렬이다. 없으면 정렬할 수 없는 칸이다.
         //  - 값이 있는 머리글 칸(`header_item`)은 실행(UIA Invoke)을 받는다 — 정렬을 청하는 누름이다.
