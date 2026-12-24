@@ -587,6 +587,8 @@ luil_add_source_filter(luil_files "win32/host"
     win32/executable_path.cpp
     win32/executable_path.h
     win32/owned_handle.h
+    win32/initial_placement.cpp
+    win32/initial_placement.h
     win32/instance_message.cpp
     win32/instance_message.h
     win32/platform_services_win32.cpp
