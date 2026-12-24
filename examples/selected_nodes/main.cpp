@@ -19,6 +19,8 @@ namespace selected_nodes {
                     metrics_ = *metrics;
                 if (const auto* command { message.get<luil::dock_command>() }; command != nullptr)
                     (void)luil::apply_dock_command(state_.dock, *command);
+                if (const auto* close { message.get<close_floating>() }; close != nullptr)
+                    std::erase_if(state_.dock.floating, [&](const luil::floating_dock& item) { return item.group.key == close->key; });
                 if (const auto* command { message.get<luil::pager_command>() }; command != nullptr)
                     state_.page = luil::apply_pager_command(state_.page, 3, *command);
                 if (const auto* composition { message.get<luil::text_composition_event>() }; composition != nullptr)

@@ -19,6 +19,12 @@ namespace selected_nodes {
         return layout;
     }
 
+    // 떠 있는 패널의 닫기 단추가 내는 메시지다. 닫기는 도킹 명령이 아니라 앱이 자기 배치에서 지우는 일이다.
+    struct close_floating
+    {
+        std::u8string key {};
+    };
+
     struct scene_state
     {
         luil::dock_layout dock { initial_layout() };
