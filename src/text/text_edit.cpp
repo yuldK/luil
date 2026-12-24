@@ -7,6 +7,7 @@
 #include "text/text_format_internal.h"
 
 #include <algorithm>
+#include <iterator>
 #include <memory>
 #include <utility>
 
@@ -17,14 +18,25 @@ namespace luil::text {
             return (static_cast<unsigned int>(value) & 0xC0u) == 0x80u;
         }
 
-        // 낱말 문자다.
-        // 비 ASCII는 모두 낱말로 본다.
-        //  - 한글 경로 조각이 통째로 움직인다.
-        bool is_word_byte(const char8_t value) noexcept
+        struct word_delimiter_range { char32_t begin; char32_t end; };
+
+#include "text/word_delimiter_data.h"
+
+        // `offset`에서 시작하는 글자소가 낱말 글자인가다. 첫 코드포인트로 정한다.
+        //  - ASCII는 영숫자만 낱말이다.
+        //  - ASCII 밖은 문장 부호와 공백이 아니면 낱말이다. 한글 경로 조각이 통째로 움직인다.
+        //  - 낱말 분할 사전은 두지 않는다. 띄어 쓰지 않는 한자·가나는 부호 사이가 한 덩어리다.
+        //  - 깨진 바이트는 낱말이다.
+        bool is_word_at(const std::u8string_view text, const std::size_t offset) noexcept
         {
-            if (value >= 0x80u)
-                return true;
-            return (value >= u8'a' && value <= u8'z') || (value >= u8'A' && value <= u8'Z') || (value >= u8'0' && value <= u8'9');
+            const char8_t value { text[offset] };
+            if (value < 0x80u)
+                return (value >= u8'a' && value <= u8'z') || (value >= u8'A' && value <= u8'Z') || (value >= u8'0' && value <= u8'9');
+            const char32_t codepoint { utf8_decode(text, offset).codepoint };
+            const auto found { std::lower_bound(std::begin(word_delimiter_ranges), std::end(word_delimiter_ranges), codepoint,
+                [](const word_delimiter_range& item, const char32_t wanted) { return item.end < wanted; })
+            };
+            return found == std::end(word_delimiter_ranges) || codepoint < found->begin;
         }
 
         std::size_t previous_boundary(const std::u8string_view text, std::size_t offset) noexcept
@@ -97,9 +109,9 @@ namespace luil::text {
         std::size_t word_left(const std::u8string_view text, std::size_t offset)
         {
             grapheme_walker walker { text };
-            while (offset > 0 && is_word_byte(text[walker.previous(offset)]) == false)
+            while (offset > 0 && is_word_at(text, walker.previous(offset)) == false)
                 offset = walker.previous(offset);
-            while (offset > 0 && is_word_byte(text[walker.previous(offset)]))
+            while (offset > 0 && is_word_at(text, walker.previous(offset)))
                 offset = walker.previous(offset);
             return offset;
         }
@@ -108,9 +120,9 @@ namespace luil::text {
         std::size_t word_right(const std::u8string_view text, std::size_t offset)
         {
             grapheme_walker walker { text };
-            while (offset < text.size() && is_word_byte(text[offset]))
+            while (offset < text.size() && is_word_at(text, offset))
                 offset = walker.next(offset);
-            while (offset < text.size() && is_word_byte(text[offset]) == false)
+            while (offset < text.size() && is_word_at(text, offset) == false)
                 offset = walker.next(offset);
             return offset;
         }
@@ -505,12 +517,12 @@ namespace luil::text {
         // 끝에 섰으면 마지막 문자가 속한 덩어리를 고른다.
         grapheme_walker walker { text };
         const std::size_t sample { at < text.size() ? at : walker.previous(at) };
-        const bool word { is_word_byte(text[sample]) };
+        const bool word { is_word_at(text, sample) };
         std::size_t begin { sample };
-        while (begin > 0 && is_word_byte(text[walker.previous(begin)]) == word)
+        while (begin > 0 && is_word_at(text, walker.previous(begin)) == word)
             begin = walker.previous(begin);
         std::size_t end { sample };
-        while (end < text.size() && is_word_byte(text[end]) == word)
+        while (end < text.size() && is_word_at(text, end) == word)
             end = walker.next(end);
         state.anchor = begin;
         state.caret = end;
