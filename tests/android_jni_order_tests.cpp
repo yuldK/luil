@@ -16,6 +16,7 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstdarg>
@@ -31,6 +32,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -636,10 +638,33 @@ namespace {
         return outcome { scope.state(), answer };
     }
 
-    // 지금 살아 있는 가짜 환경의 JNIEnv를 내주는 JavaVM이다. thread를 붙이지 않고 그 env를 쓰게 한다.
+    // `detached_threads`가 살아 있는 동안은 붙이지 않은 thread를 JVM에 붙지 않은 thread로 답하고 붙이고 뗀 수를 센다.
+    std::atomic<bool> threads_start_detached { false };
+    std::atomic<int> attach_count { 0 };
+    std::atomic<int> detach_count { 0 };
+    thread_local bool thread_attached { false };
+
+    // 지금 살아 있는 가짜 환경의 JNIEnv를 내주는 JavaVM이다. 따로 켜지 않으면 thread를 붙이지 않고 그 env를 쓰게 한다.
     jint JNICALL vm_get_env(JavaVM*, void** const env, jint)
     {
+        if (threads_start_detached && thread_attached == false)
+            return JNI_EDETACHED;
         *env = current_env;
+        return JNI_OK;
+    }
+
+    jint JNICALL vm_attach_current_thread(JavaVM*, JNIEnv** const env, void*)
+    {
+        ++attach_count;
+        thread_attached = true;
+        *env = current_env;
+        return JNI_OK;
+    }
+
+    jint JNICALL vm_detach_current_thread(JavaVM*)
+    {
+        ++detach_count;
+        thread_attached = false;
         return JNI_OK;
     }
 
@@ -647,8 +672,29 @@ namespace {
     {
         JNIInvokeInterface table {};
         table.GetEnv = vm_get_env;
+        table.AttachCurrentThread = vm_attach_current_thread;
+        table.DetachCurrentThread = vm_detach_current_thread;
         return table;
     }
+
+    class detached_threads
+    {
+    public:
+        detached_threads()
+        {
+            attach_count = 0;
+            detach_count = 0;
+            threads_start_detached = true;
+        }
+        detached_threads(const detached_threads&) = delete;
+        detached_threads(detached_threads&&) = delete;
+        detached_threads& operator=(const detached_threads&) = delete;
+        detached_threads& operator=(detached_threads&&) = delete;
+        ~detached_threads()
+        {
+            threads_start_detached = false;
+        }
+    };
 
     // 살아 있는 동안만 프로세스의 JavaVM이 가짜다. `open_url`과 비밀 저장소는 JNIEnv를 인자로 받지 않고 여기서 얻는다.
     class fake_vm_scope
@@ -1385,6 +1431,71 @@ TEST_CASE("Android WebSocket reports the null answer of its transport as timed o
     CHECK_FALSE(scope.state().pending);
     CHECK(scope.state().calls_while_pending == 0);
     CHECK(scope.state().popped == scope.state().pushed);
+}
+
+TEST_CASE("Android WebSocket keeps its reader and writer threads attached to the JVM", "[android][websocket][jni_order]")
+{
+    using namespace luil::net;
+    const fake_vm_scope vm {};
+    capture_app_context();
+    fake_env scope {};
+    // 한 바이트의 binary 메시지다.
+    current->websocket_frame = std::vector<jbyte> { 2, 1 };
+    const auto transport { make_android_websocket_transport() };
+    const detached_threads detached {};
+    // 가짜 환경은 한 번에 한 thread만 쓴다. 각 thread를 끝낸 뒤 센다.
+    int received { 0 };
+    std::thread reader {
+        [&transport, &received]
+        {
+            http_error error {};
+            if (transport->open({ .url = u8"ws://test.invalid/" }, 1, error) == false)
+                return;
+            for (int index { 0 }; index < 3; ++index)
+            {
+                websocket_packet packet {};
+                if (transport->receive(packet, 1, error))
+                    ++received;
+            }
+        }
+    };
+    reader.join();
+    CHECK(received == 3);
+    CHECK(attach_count == 1);
+    CHECK(detach_count == 1);
+
+    int sent { 0 };
+    std::thread writer {
+        [&transport, &sent]
+        {
+            const std::uint8_t bytes[] { 1 };
+            http_error error {};
+            for (int index { 0 }; index < 3; ++index)
+            {
+                if (transport->send(bytes, false, error))
+                    ++sent;
+            }
+            if (transport->close(1000, u8"", error))
+                ++sent;
+        }
+    };
+    writer.join();
+    CHECK(sent == 4);
+    CHECK(attach_count == 2);
+    CHECK(detach_count == 2);
+
+    // `shutdown`은 앱의 thread도 부른다. 그 thread는 붙여 두지 않아 thread가 끝나기 전에 이미 떼어져 있다.
+    int detached_after_shutdown { 0 };
+    std::thread closer {
+        [&transport, &detached_after_shutdown]
+        {
+            transport->shutdown();
+            detached_after_shutdown = detach_count;
+        }
+    };
+    closer.join();
+    CHECK(detached_after_shutdown == 3);
+    CHECK(attach_count == 3);
 }
 
 TEST_CASE("Opening a URL leaves no pending exception when any JNI call fails", "[android][jni_order]")
