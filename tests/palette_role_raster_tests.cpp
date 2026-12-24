@@ -1422,3 +1422,81 @@ TEST_CASE("High contrast draws the lines on a hovered header in the highlight pa
         }
     }
 }
+
+namespace {
+    // 목록·popup을 연 칸 셋이다. `open`이 거짓이면 닫힌 칸이다.
+    [[nodiscard]] std::unique_ptr<luil::ui_element> popup_field(const int kind, const bool open)
+    {
+        if (kind == 0)
+        {
+            luil::dropdown_config config {};
+            config.owner = u8"field";
+            config.text = u8"mono";
+            config.open = open;
+            config.toggle = nothing();
+            return std::make_unique<luil::dropdown_element>(std::move(config));
+        }
+        if (kind == 1)
+        {
+            luil::date_field_config config {};
+            config.owner = u8"field";
+            config.value = day_of(9);
+            config.open = open;
+            config.set_open = [](bool) -> luil::input_action { return luil::make_app_action(0); };
+            return std::make_unique<luil::date_field_element>(std::move(config));
+        }
+        luil::color_field_config config {};
+        config.owner = u8"field";
+        config.value = { 120.0f, 1.0f, 1.0f, 1.0f };
+        config.open = open;
+        config.set_open = [](bool) -> luil::input_action { return luil::make_app_action(0); };
+        return std::make_unique<luil::color_field_element>(std::move(config));
+    }
+}
+
+TEST_CASE("The border of an open field reads the focus ring role", "[ui][raster][focus-ring][open-field]")
+{
+    const luil::rect_f slot { 20.0f, 20.0f, 300.0f, 56.0f };
+    for (const int kind : { 0, 1, 2 })
+    {
+        CAPTURE(kind);
+        const luil::ui_tree open { arranged(popup_field(kind, true), slot) };
+        const luil::ui_tree closed { arranged(popup_field(kind, false), slot) };
+        const luil::ui_element_id id { open.root()->id() };
+        const luil::rect_f box { open.root()->bounds() };
+        // 테두리는 칸 안쪽 한 논리 픽셀이다. 왼쪽 변의 가운데를 잰다.
+        const int x { static_cast<int>(box.x) };
+        const int y { static_cast<int>(box.y + box.height / 2.0f) };
+
+        luil::ui_color_palette marked { luil::color_palette_for(luil::color_theme::dark) };
+        marked.accent = second_marker;
+        marked.focus_ring = marker;
+        CHECK(draw_tree(open, marked, luil::color_theme::dark, {}).pixel_at(x, y) == marker);
+        CHECK(draw_tree(closed, marked, luil::color_theme::dark, {}).pixel_at(x, y) != marker);
+
+        for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
+        {
+            const luil::ui_color_palette built { luil::color_palette_for(theme) };
+            for (const luil::ui_color layer : { built.window_background, built.surface_background, built.raised_background })
+            {
+                // 프레임의 바탕색이 창 바탕이라, 다른 바탕은 그 색을 창 바탕 자리에 둔다.
+                luil::ui_color_palette palette { built };
+                palette.window_background = layer;
+                INFO("theme " << static_cast<int>(theme) << " background " << layer);
+                CHECK(contrast_of(draw_tree(open, palette, theme, {}).pixel_at(x, y), layer) >= 3.0f);
+            }
+        }
+
+        // 고대비의 초점 색은 hover 채움과 같은 highlight다. 채움 위의 테두리는 짝 색이라 묻히지 않는다.
+        const luil::high_contrast_colors colors { system_colors() };
+        const luil::ui_color_palette contrast { luil::high_contrast_palette_for(colors) };
+        const luil::testing::raster_frame resting { draw_tree(open, contrast, luil::color_theme::high_contrast, {}) };
+        CHECK(resting.pixel_at(x, y) == colors.highlight_background);
+        CHECK(contrast_of(resting.pixel_at(x, y), colors.window_background) >= 3.0f);
+        luil::interaction_snapshot hovering {};
+        hovering.hovered = id;
+        const luil::testing::raster_frame over { draw_tree(open, contrast, luil::color_theme::high_contrast, hovering) };
+        CHECK(over.pixel_at(x, y) == colors.highlight_foreground);
+        CHECK(contrast_of(over.pixel_at(x, y), colors.highlight_background) >= 3.0f);
+    }
+}

@@ -60,20 +60,21 @@ namespace luil {
         const float radius { context.metrics.control_corner_radius * scale };
 
         // 텍스트 입력 칸과 같은 표면·테두리 규칙이다.
-        // 목록이 떠 있으면 초점을 받은 것처럼 테두리를 강조한다.
+        // 목록이 떠 있으면 초점을 받은 입력 칸처럼 테두리를 강조한다.
         ui_color background { context.palette.input_background };
         if (enabled() && interaction.pressed == id())
             background = context.palette.button_pressed_background;
         else if (enabled() && interaction.hovered == id())
             background = context.palette.button_hover_background;
         context.canvas.drawRRect(SkRRect::MakeRectXY(body, radius, radius), solid_paint(background));
-        draw_inset_border(context.canvas, box, radius, scale, config_.open ? context.palette.accent : context.palette.input_border);
+        // 열림의 테두리는 바탕과 3:1을 넘는 초점 색이다. 고대비의 hover 채움은 그 색과 같은 highlight라 채움 위에서는 짝 색이다.
+        const bool filled { hover_fill_shown(interaction, id(), enabled()) };
+        draw_inset_border(context.canvas, box, radius, scale, config_.open ? ink_over_hover_fill(context, filled, context.palette.focus_ring) : context.palette.input_border);
 
         // 오른쪽의 펼침 화살표다.
         // 떠 있는 동안은 뒤집어 닫는 쪽을 가리킨다.
         const float arrow_width { 18.0f * scale };
         const SkFont glyph_font { sk_ref_sp(context.codicon_typeface), 12.0f * scale };
-        const bool filled { hover_fill_shown(interaction, id(), enabled()) };
         const SkPaint glyph { solid_paint(ink_over_hover_fill(context, filled, enabled() ? context.palette.secondary_foreground : context.palette.disabled_foreground)) };
         draw_centered_glyph(context.canvas, config_.open ? codicons::icon_chevron_up : codicons::icon_chevron_down, { box.x + box.width - arrow_width - 4.0f * scale, box.y, arrow_width, box.height },
             glyph_font, glyph);
