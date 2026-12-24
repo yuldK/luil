@@ -602,6 +602,242 @@ TEST_CASE("Stop ends within the budget when idle and during a burst", "[file_wat
     REQUIRE(took < 1500ms);
 }
 
+#if defined(_WIN32)
+namespace {
+    // 다음 폴더 열기 하나를 막는다. 응답 없는 서버의 경로를 흉내 낸다.
+    //  - `cancellable`이면 쓰는 이 없는 파이프를 읽어 OS가 끊을 수 있게 막는다. 아니면 `release`까지 막힌다.
+    class blocked_open
+    {
+    public:
+        explicit blocked_open(const bool cancellable)
+            : state_ { std::make_shared<state>() }
+        {
+            REQUIRE(CreatePipe(&state_->read_end, &state_->write_end, nullptr, 0) != FALSE);
+            state_->released = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+            REQUIRE(state_->released != nullptr);
+            luil::win32::set_file_watch_open_hook_for_tests([shared = state_, cancellable] {
+                if (shared->armed.exchange(false) == false)
+                    return;
+                shared->entered.store(true);
+                if (cancellable)
+                {
+                    char byte { 0 };
+                    DWORD read { 0 };
+                    if (ReadFile(shared->read_end, &byte, 1, &read, nullptr) == FALSE)
+                        shared->error.store(GetLastError());
+                }
+                else
+                    WaitForSingleObject(shared->released, INFINITE);
+                shared->left.store(true);
+            });
+        }
+        blocked_open(const blocked_open&) = delete;
+        blocked_open& operator=(const blocked_open&) = delete;
+        ~blocked_open()
+        {
+            luil::win32::set_file_watch_open_hook_for_tests({});
+            release();
+            // 파이프를 닫으면 남은 읽기도 끝난다.
+            CloseHandle(state_->write_end);
+            static_cast<void>(wait(state_->left));
+            CloseHandle(state_->read_end);
+            CloseHandle(state_->released);
+        }
+
+        void release() const
+        {
+            SetEvent(state_->released);
+        }
+
+        [[nodiscard]] bool wait_entered() const
+        {
+            return wait(state_->entered);
+        }
+
+        // 막힌 열기가 끝나기를 기다려 그 읽기의 오류를 답한다.
+        [[nodiscard]] DWORD wait_left() const
+        {
+            return wait(state_->left) ? state_->error.load() : ERROR_TIMEOUT;
+        }
+
+        [[nodiscard]] bool left() const
+        {
+            return state_->left.load();
+        }
+
+    private:
+        struct state
+        {
+            HANDLE read_end { nullptr };
+            HANDLE write_end { nullptr };
+            HANDLE released { nullptr };
+            std::atomic<bool> armed { true };
+            std::atomic<bool> entered { false };
+            std::atomic<bool> left { false };
+            std::atomic<DWORD> error { 0 };
+        };
+
+        [[nodiscard]] static bool wait(const std::atomic<bool>& flag)
+        {
+            const auto deadline { std::chrono::steady_clock::now() + 5s };
+            while (flag.load() == false && std::chrono::steady_clock::now() < deadline)
+                std::this_thread::sleep_for(1ms);
+            return flag.load();
+        }
+
+        std::shared_ptr<state> state_ {};
+    };
+
+    // 다른 thread에서 건 `add`의 답이다.
+    struct pending_add
+    {
+        luil::file_watch_ticket ticket {};
+        std::u8string error {};
+        std::atomic<bool> returned { false };
+        std::thread thread {};
+
+        pending_add(luil::file_watcher& watcher, const std::u8string& path)
+        {
+            const auto run = [this, &watcher, path] {
+                ticket = watcher.add(path, luil::file_watch_scope::folder, error);
+                returned.store(true);
+            };
+            thread = std::thread { run };
+        }
+        pending_add(const pending_add&) = delete;
+        pending_add& operator=(const pending_add&) = delete;
+        ~pending_add()
+        {
+            if (thread.joinable())
+                thread.join();
+        }
+    };
+}
+
+TEST_CASE("A folder that does not answer holds back neither the other watches nor stop", "[file_watch][platform]")
+{
+    const scratch_folder live {};
+    const scratch_folder silent {};
+    const scratch_folder later {};
+    recorder sink {};
+    luil::file_watcher_config config { test_config(sink) };
+    // 시한이 아니라 `stop`이 끊는지 본다.
+    config.add_timeout = 60s;
+    const auto watcher { make_watcher(std::move(config)) };
+    static_cast<void>(add(*watcher, live.text(), luil::file_watch_scope::folder));
+
+    const blocked_open blocked { true };
+    pending_add waiting { *watcher, silent.text() };
+    REQUIRE(blocked.wait_entered());
+
+    write_file(live.file(u8"a.txt"), "one");
+    REQUIRE(sink.wait_change(change(file_change_kind::created, u8"a.txt")));
+    static_cast<void>(add(*watcher, later.text(), luil::file_watch_scope::folder));
+    write_file(later.file(u8"b.txt"), "two");
+    REQUIRE(sink.wait_change(change(file_change_kind::created, u8"b.txt")));
+    REQUIRE_FALSE(waiting.returned.load());
+
+    const auto begin { std::chrono::steady_clock::now() };
+    watcher->stop();
+    REQUIRE(std::chrono::steady_clock::now() - begin < 1500ms);
+    REQUIRE(blocked.wait_left() == ERROR_OPERATION_ABORTED);
+    waiting.thread.join();
+    REQUIRE_FALSE(waiting.ticket);
+    REQUIRE(waiting.error == u8"The file watcher stopped.");
+}
+
+TEST_CASE("Adding a folder that does not answer fails at the timeout and can be tried again", "[file_watch][platform]")
+{
+    const scratch_folder folder {};
+    recorder sink {};
+    luil::file_watcher_config config { test_config(sink) };
+    // 두 번째 `add`는 부하가 걸린 기기에서도 이 안에 걸린다.
+    config.add_timeout = 1000ms;
+    const auto watcher { make_watcher(std::move(config)) };
+
+    const blocked_open blocked { true };
+    std::u8string error {};
+    const auto begin { std::chrono::steady_clock::now() };
+    REQUIRE_FALSE(watcher->add(folder.text(), luil::file_watch_scope::folder, error));
+    REQUIRE(std::chrono::steady_clock::now() - begin < 3s);
+    REQUIRE(error.find(u8"too long") != std::u8string::npos);
+    REQUIRE(blocked.wait_left() == ERROR_OPERATION_ABORTED);
+
+    static_cast<void>(add(*watcher, folder.text(), luil::file_watch_scope::folder));
+    write_file(folder.file(u8"a.txt"), "one");
+    REQUIRE(sink.wait_change(change(file_change_kind::created, u8"a.txt")));
+    watcher->stop();
+}
+
+TEST_CASE("Stop leaves behind an open that cannot be cancelled", "[file_watch][platform]")
+{
+    const scratch_folder folder {};
+    recorder sink {};
+    luil::file_watcher_config config { test_config(sink) };
+    config.add_timeout = 60s;
+    config.stop_budget = 200ms;
+    auto watcher { make_watcher(std::move(config)) };
+
+    const blocked_open blocked { false };
+    pending_add waiting { *watcher, folder.text() };
+    REQUIRE(blocked.wait_entered());
+    const auto begin { std::chrono::steady_clock::now() };
+    watcher->stop();
+    REQUIRE(std::chrono::steady_clock::now() - begin < 1500ms);
+    waiting.thread.join();
+    REQUIRE_FALSE(waiting.ticket);
+    REQUIRE_FALSE(blocked.left());
+
+    // 감시자가 사라진 뒤에 돌아온 열기는 감시자를 만지지 않고 끝난다.
+    watcher.reset();
+    blocked.release();
+    REQUIRE(blocked.wait_left() == 0);
+}
+
+TEST_CASE("Adding from deliver opens the folder and stop still ends it", "[file_watch][platform]")
+{
+    const scratch_folder first {};
+    const scratch_folder second {};
+    recorder sink {};
+    luil::file_watcher_config config { test_config(sink) };
+    config.add_timeout = 60s;
+    const auto inner { config.deliver };
+    std::unique_ptr<luil::file_watcher> watcher {};
+    std::atomic<bool> once { true };
+    std::atomic<bool> refused { false };
+    config.deliver = [&](file_change_batch batch) {
+        if (once.exchange(false))
+        {
+            std::u8string error {};
+            refused.store(static_cast<bool>(watcher->add(second.text(), luil::file_watch_scope::folder, error)) == false);
+        }
+        return inner(std::move(batch));
+    };
+    watcher = make_watcher(std::move(config));
+    static_cast<void>(add(*watcher, first.text(), luil::file_watch_scope::folder));
+
+    SECTION("the folder answers")
+    {
+        write_file(first.file(u8"a.txt"), "one");
+        REQUIRE(sink.wait_change(change(file_change_kind::created, u8"a.txt")));
+        write_file(second.file(u8"b.txt"), "two");
+        REQUIRE(sink.wait_change(change(file_change_kind::created, u8"b.txt")));
+        REQUIRE_FALSE(refused.load());
+        watcher->stop();
+    }
+    SECTION("the folder does not answer")
+    {
+        const blocked_open blocked { true };
+        write_file(first.file(u8"a.txt"), "one");
+        REQUIRE(blocked.wait_entered());
+        const auto begin { std::chrono::steady_clock::now() };
+        watcher->stop();
+        REQUIRE(std::chrono::steady_clock::now() - begin < 1500ms);
+        REQUIRE(refused.load());
+    }
+}
+#endif
+
 #if defined(__ANDROID__)
 TEST_CASE("A subtree gains a watch when a new directory is renamed before delivery", "[file_watch][platform]")
 {
