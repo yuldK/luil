@@ -1277,7 +1277,10 @@ namespace luil::macos {
                 events.push_back(raw_input_event { std::move(*key) });
             // Backspace는 누름이면서 글자다 (Win32의 WM_KEYDOWN 뒤 WM_CHAR U+0008).
             if (backspace_key(input.key_code))
+            {
+                note_typed(backspace_character(input));
                 events.push_back(raw_input_event { character_typed_event { backspace_character(input), input.time } });
+            }
             post_events(*key_surface_, std::move(events));
         }
 
@@ -1287,7 +1290,12 @@ namespace luil::macos {
             const std::optional<text_input_target> target { focused_text_target() };
             if (const std::optional<text_span> span { replacement_span(replacement) }; span.has_value() && target.has_value())
             {
-                post_replacement(*target, focused_field(), replace_text(input_document(), span->begin, span->end, text));
+                const text_input_document document { input_document() };
+                const std::u8string_view fitted { fitting_text(document, text) };
+                // 한 줄 칸에 줄 바꿈부터 온 글이다. 넣을 것이 없는데 구간만 지우지 않는다.
+                if (fitted.empty() && text.empty() == false)
+                    return;
+                post_replacement(*target, focused_field(), document, replace_text(document, span->begin, span->end, fitted));
                 return;
             }
             if (composition_.has_value())
@@ -1315,6 +1323,7 @@ namespace luil::macos {
                     function_key = true;
                     continue;
                 }
+                note_typed(character);
                 events.push_back(raw_input_event { character_typed_event { character, time } });
             }
             // 기능 키(F5 등)는 사설 글자로 온다. 글자가 아니라 키다.
@@ -1451,12 +1460,18 @@ namespace luil::macos {
         }
 
         // 새 tree와 초점에 입력기 쪽을 맞춘다. 조합하던 칸이 읽기 전용이 되면 조합을 끝낸다 — 그 글은 `post_edit`가 버린다.
+        //  - 조합하던 칸의 글을 앱이 바꿨으면 조합 글을 버린다. 확정하면 앱이 바꾼 글 위에 들어간다. caret만 옮긴 것은 이어 간다.
         //  - 암호 칸이 키보드를 받는 동안만 보안 입력을 켠다. 초점·키 창·앱 활성이 바뀌면 `pump`가 다시 부른다.
         void synchronize_text_input()
         {
             secret_keyboard_.protect(secret_field_active());
             if (composition_.has_value() && focused_text_target() == composition_->target && committed_document().read_only)
                 commit_composition();
+            // tree의 글이 아니라 그림자와 견준다. 보낸 입력이 돌아오는 중의 글은 앱이 바꾼 것이 아니다.
+            //  - 칸이 tree에서 사라진 것은 글을 바꾼 것이 아니다. 그 조합은 초점이 떠날 때의 길로 끝난다.
+            if (composition_.has_value() && composition_->field == focused_field() && focused_text_location().element != nullptr
+                && input_document().text != composition_->base.text)
+                discard_composition();
         }
 
         // 후보 창이 설 자리다 (화면 좌표, 점). 초점 칸이 사는 창의 좌표로 옮긴다.
@@ -4366,7 +4381,25 @@ namespace luil::macos {
         // 입력기에 보일 초점 칸의 글이다. 방금 확정해 아직 tree에 실리지 않은 글까지 든다.
         [[nodiscard]] text_input_document input_document() const
         {
-            return shadow_.resolve(focused_field(), committed_document(), now());
+            const text_field field { focused_field() };
+            std::optional<std::u8string_view> base {};
+            if (composition_.has_value() && composition_->field == field)
+                base = composition_->base.text;
+            return shadow_.resolve(field, committed_document(), now(), base);
+        }
+
+        // 확정 편집을 그림자에 적고 편집에 달 번호를 받는다. 편집을 보내기 전에 부른다. `base`는 편집이 딛고 선 글이다.
+        [[nodiscard]] std::uint64_t record_edit(const text_field& field, const text_input_document& base, text_input_document document)
+        {
+            // 초점이 이미 옮겨 갔으면 tree에서 찾는 글은 다른 칸의 것이다.
+            return shadow_.record(field, std::move(document), now(), field == focused_field() ? committed_document() : text_input_document {}, base.text);
+        }
+
+        // 조합을 거치지 않고 글자 경로로 가는 글자를 그림자에도 넣는다. 글자를 보내기 전에 부른다.
+        void note_typed(const char32_t character)
+        {
+            if (composition_.has_value() == false && focused_text_target().has_value())
+                shadow_.note_typed(focused_field(), character, committed_document(), now());
         }
 
         // 입력기가 보는 글이다. 조합 중이면 조합 글을 넣은 글과 그 안의 선택이다.
@@ -4404,39 +4437,46 @@ namespace luil::macos {
         }
 
         // 구간을 바꾼 글을 보낸다. 구간만 바꾸는 편집 명령이 없어 글 전체를 바꾼다 (Win32 TSF의 확정과 같다). 실행 취소는 한 번이다.
-        void post_replacement(const text_input_target target, text_field field, text_input_document document)
+        //  - `base`는 바꾸기 전에 입력기가 본 글이다. 그 사이 앱이 글을 바꿨으면 앱의 글이 남는다.
+        void post_replacement(const text_input_target target, const text_field& field, const text_input_document& base, const text_input_document& document)
         {
-            text_edit_request request {};
-            request.target = target;
-            request.command = text::text_edit_command::replace_all;
-            request.text = document.text;
-            request.offset = document.caret;
-            request.anchor = document.anchor;
-            request.sequence = shadow_.record(std::move(field), std::move(document), now());
-            post_edit(std::move(request));
+            const std::uint64_t sequence { record_edit(field, base, document) };
+            post_edit(replacement_request(target, base, document, sequence));
+        }
+
+        // 앱이 글을 바꿔 조합을 버린다. 조합 글은 어디에도 넣지 않는다.
+        void discard_composition()
+        {
+            if (composition_.has_value() == false)
+                return;
+            const text_input_target target { composition_->target };
+            composition_.reset();
+            post_composition(text_composition_event { target, {}, 0, 0, 0, false });
+            [[NSTextInputContext currentInputContext] discardMarkedText];
         }
 
         // 조합을 끝내고 확정 글을 칸에 넣는다. 조합이 대신하던 구간(시작할 때의 선택)을 확정 글로 바꾼다.
-        void finish_composition(const std::u8string& text)
+        void finish_composition(const std::u8string& committed)
         {
             if (composition_.has_value() == false)
                 return;
             const composition_state state { std::move(*composition_) };
             composition_.reset();
             post_composition(text_composition_event { state.target, {}, 0, 0, 0, false });
+            const std::u8string text { fitting_text(state.base, committed) };
             if (text.empty())
                 return;
             text_input_document document { replace_text(state.base, state.begin, state.end, text) };
             if (state.replaces)
             {
-                post_replacement(state.target, state.field, std::move(document));
+                post_replacement(state.target, state.field, state.base, document);
                 return;
             }
             text_edit_request request {};
             request.target = state.target;
             request.command = text::text_edit_command::insert;
             request.text = text;
-            request.sequence = shadow_.record(state.field, std::move(document), now());
+            request.sequence = record_edit(state.field, state.base, std::move(document));
             post_edit(std::move(request));
         }
 
