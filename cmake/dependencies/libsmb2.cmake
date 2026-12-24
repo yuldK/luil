@@ -19,7 +19,8 @@ function(luil_find_libsmb2)
     # upstream의 cmake/ConfigureChecks.cmake와 같은 검사다. 결과를 upstream의 config.h 틀에 넣는다. 틀의 칸 가운데 여기서
     # 채우지 않는 것은 꺼진 채로 둔다.
     #  - HAVE_LIBQUIC·HAVE_LIBRDMACM(Linux의 QUIC·RDMA 전송), HAVE_OPENSSL(기본이 끔), HAVE_LIBKRB5·HAVE_GSS_GSS_H·
-    #    HAVE_GSSAPI_GSSAPI_H(Kerberos)는 바깥 라이브러리를 부른다. TCP와 NTLM, libsmb2에 든 암호 구현만 쓴다.
+    #    HAVE_GSSAPI_GSSAPI_H(Kerberos)는 바깥 라이브러리를 부른다. 전송은 TCP, 로그온은 NTLM만 쓰고 바깥 라이브러리를 더 링크하지
+    #    않는다. AES는 iOS에서 시스템의 CommonCrypto를, Android에서 libsmb2에 든 구현을 쓴다.
     #  - HAVE_STRUCT_ADDRINFO·HAVE_STRUCT_IOVEC는 게임기의 network.h에만 뜻이 있다.
     include(CheckIncludeFile)
     include(CheckIncludeFiles)
