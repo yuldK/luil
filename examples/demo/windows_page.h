@@ -38,8 +38,8 @@
 //    `CF_HDROP` 없이 가상 파일과 URL만 실은 끌기도 받는다 (os-dragdrop-design.md). 네 줄이 UIA로 읽힌다: 요청·모니터·크기·끌어 놓기.
 
 #include "demo/common.h"
+#include "luil/app/app_host.h"
 #include "luil/app/platform_services.h"
-#include "luil/win32/app_host.h"
 #include "luil/win32/win32_window.h"
 
 #include <array>
@@ -189,7 +189,7 @@ namespace demo {
     // 주 창과 독립 창이 같은 메시지로 온다. 어느 단추인지는 `report.surface`다.
     struct taskbar_report_intent
     {
-        luil::win32::taskbar_report report {};
+        luil::taskbar_report report {};
     };
 
     // 점프 목록을 채우거나 비운다. 처음에는 손대지 않는다 (`taskbar_request::jump_list`가 비어 있다).
@@ -201,7 +201,7 @@ namespace demo {
     // 라이브러리가 알린 점프 목록의 보고다 (`window_delegate::make_jump_list_message`).
     struct jump_list_report_intent
     {
-        luil::win32::jump_list_report report {};
+        luil::jump_list_report report {};
     };
 
     // 같은 이름의 둘째 인스턴스가 보낸 인자와 작업 폴더다 (`window_delegate::on_instance_arguments`).
@@ -237,7 +237,7 @@ namespace demo {
     // 라이브러리가 알린 알림 영역 아이콘의 상태다 (`window_delegate::make_tray_message`).
     struct tray_report_intent
     {
-        luil::win32::tray_report report {};
+        luil::tray_report report {};
     };
 
     // --- 도킹 표면 구역의 메시지 ---
@@ -312,7 +312,7 @@ namespace demo {
     // 라이브러리가 알린 전역 단축키 하나의 걸어 본 결과다 (`window_delegate::make_hotkey_message`).
     struct hotkey_report_intent
     {
-        luil::win32::hotkey_report report {};
+        luil::hotkey_report report {};
     };
 
     class windows_page
@@ -324,7 +324,7 @@ namespace demo {
         // 열려 있는 도구 창을 frame의 windows 목록으로 만든다.
         // 도구 창은 페이지를 옮겨도 열려 있다 — 독립된 창이라 페이지의 일부가 아니다.
         //  - `style`은 셸이 주 tree에 실은 스타일이다. 창 tree와 메뉴 popup, 도킹 표면에 싣는다. 비었으면 내장 스타일이다.
-        [[nodiscard]] std::vector<luil::win32::ui_window> make_windows(const std::shared_ptr<const luil::ui_style>& style = {});
+        [[nodiscard]] std::vector<luil::ui_window> make_windows(const std::shared_ptr<const luil::ui_style>& style = {});
 
         // 도구 창 안에 떠 있는 메뉴를 popup으로 만든다.
         // 앵커가 도구 창이라 자리·소유자·배율이 전부 그 창을 따른다.
@@ -444,12 +444,12 @@ namespace demo {
         int taskbar_window_step_ { 0 };
         taskbar_window_metrics_intent taskbar_window_metrics_ {};
         // 마지막으로 받은 보고다. 요청이 기본값이던 단추는 보고가 없다.
-        std::optional<luil::win32::taskbar_report> taskbar_report_ {};
-        std::optional<luil::win32::taskbar_report> taskbar_window_report_ {};
+        std::optional<luil::taskbar_report> taskbar_report_ {};
+        std::optional<luil::taskbar_report> taskbar_window_report_ {};
         // 점프 목록을 채웠는가다. 비어 있으면 손대지 않는다 (앞 실행이 지은 목록도 그대로다).
         std::optional<bool> jump_list_filled_ {};
         // 마지막으로 받은 점프 목록 보고다. 셸에 낸 일이 없으면 없다.
-        std::optional<luil::win32::jump_list_report> jump_list_report_ {};
+        std::optional<luil::jump_list_report> jump_list_report_ {};
         // 마지막으로 받은 둘째 인스턴스의 인자다. 받은 적이 없으면 없다.
         std::optional<luil::instance_arguments> instance_arguments_ {};
         // 알림 영역 구역의 상태다 (모두 앱 상태다).
@@ -460,7 +460,7 @@ namespace demo {
         std::array<luil::ui_image, 2> tray_pictures_ {};
         bool tray_hidden_ { false };
         // 마지막으로 받은 보고다. 아이콘을 켠 적이 없으면 없다.
-        std::optional<luil::win32::tray_report> tray_report_ {};
+        std::optional<luil::tray_report> tray_report_ {};
         // 마지막 사건을 화면 글로 옮긴 것이다. 받은 적이 없으면 비었다.
         std::u8string tray_event_ {};
         // 전역 단축키 구역의 상태다 (모두 앱 상태다).
@@ -471,7 +471,7 @@ namespace demo {
         bool hotkey_front_ { false };
         int hotkey_presses_ { 0 };
         // id마다 마지막으로 받은 보고다. 끄고 켜도 지우지 않는다 (까닭은 `hotkey_toggle_intent`를 받는 자리에 있다).
-        std::vector<luil::win32::hotkey_report> hotkey_reports_ {};
+        std::vector<luil::hotkey_report> hotkey_reports_ {};
         // 도킹 표면 구역의 상태다 (모두 앱 상태다).
         bool docked_open_ { false };
         luil::screen_edge docked_edge_ { luil::screen_edge::bottom };

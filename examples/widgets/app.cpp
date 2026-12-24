@@ -167,7 +167,7 @@ namespace widgets {
         }
     }
 
-    std::shared_ptr<const luil::win32::ui_frame> widgets_driver::make_frame()
+    std::shared_ptr<const luil::ui_frame> widgets_driver::make_frame()
     {
         const float scale { metrics_.scale > 0.0f ? metrics_.scale : 1.0f };
         const float width { metrics_.width > 0.0f ? metrics_.width : 900.0f };
@@ -232,7 +232,7 @@ namespace widgets {
             root->add(std::move(overlay));
         }
 
-        auto frame { std::make_shared<luil::win32::ui_frame>() };
+        auto frame { std::make_shared<luil::ui_frame>() };
         frame->tree = std::make_shared<const luil::ui_tree>(std::move(root));
         // popup의 자리는 배치가 끝난 tree에서 잰다. tree가 frame에 담긴 뒤에도 element는 그대로다.
         frame->popups = build_popups(state_, dropdown, { 0.0f, 0.0f, width, height }, scale);

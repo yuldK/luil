@@ -15,10 +15,10 @@
 
 #include "demo/common.h"
 
+#include "luil/app/app_host.h"
 #include "luil/app/file_watcher.h"
 #include "luil/ui/ui_events.h"
 #include "luil/ui/virtual_list_element.h"
-#include "luil/win32/app_host.h"
 
 #include <atomic>
 #include <cstddef>
@@ -133,7 +133,7 @@ namespace demo {
 
         bool handle(const luil::app_message& message);
         // 창과 host가 준비된 직후 UI thread가 넘긴다. 감시자의 `deliver`가 묶음을 logic thread로 나를 길이다.
-        void bind_host(luil::win32::app_host& host) noexcept;
+        void bind_host(luil::app_host& host) noexcept;
         // 종료 3단계다 (UI thread). 이 뒤로 `deliver`가 불리지 않는다.
         void stop_watcher() noexcept;
         // width·height는 내용 영역의 논리 픽셀 크기다.
@@ -184,7 +184,7 @@ namespace demo {
 
         // 감시 구역이다. 감시자는 logic thread가 쥐고, UI thread의 종료 단계는 원자적 손잡이로만 본다
         // (demo_main.cpp의 `live_client_`와 같은 이유다).
-        std::atomic<luil::win32::app_host*> host_ { nullptr };
+        std::atomic<luil::app_host*> host_ { nullptr };
         std::unique_ptr<luil::file_watcher> watcher_ {};
         std::atomic<luil::file_watcher*> live_watcher_ { nullptr };
         std::filesystem::path watch_folder_ {};

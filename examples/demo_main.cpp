@@ -191,7 +191,7 @@ namespace demo {
         //    사용자가 창 자리를 잃는 것이 형식을 엄히 지키는 것보다 나쁘다.
         //  - 전체 화면이면 앞의 넷은 **돌아갈 자리**다 (app_host.h의 `window_placement`).
         //    한 줄에 둘이 함께 실려 있어 따로 저장할 것이 없다.
-        [[nodiscard]] std::optional<luil::win32::window_placement> parse_placement(const std::u8string_view text) noexcept
+        [[nodiscard]] std::optional<luil::window_placement> parse_placement(const std::u8string_view text) noexcept
         {
             std::array<int, 6> values {};
             const char* cursor { reinterpret_cast<const char*>(text.data()) };
@@ -217,19 +217,19 @@ namespace demo {
                 return std::nullopt;
             if ((values[4] != 0 && values[4] != 1) || (values[5] != 0 && values[5] != 1))
                 return std::nullopt;
-            const luil::win32::window_placement placement { values[0], values[1], values[2], values[3], values[4] != 0, values[5] != 0 };
+            const luil::window_placement placement { values[0], values[1], values[2], values[3], values[4] != 0, values[5] != 0 };
             if (placement.valid() == false)
                 return std::nullopt;
             return placement;
         }
 
-        [[nodiscard]] std::string format_placement(const luil::win32::window_placement& placement)
+        [[nodiscard]] std::string format_placement(const luil::window_placement& placement)
         {
             return std::to_string(placement.x) + "," + std::to_string(placement.y) + "," + std::to_string(placement.width) + "," + std::to_string(placement.height) + ","
                 + (placement.maximized ? "1" : "0") + "," + (placement.fullscreen ? "1" : "0");
         }
 
-        [[nodiscard]] std::optional<luil::win32::window_placement> load_placement()
+        [[nodiscard]] std::optional<luil::window_placement> load_placement()
         {
             const std::filesystem::path path { placement_file_path() };
             if (path.empty())
@@ -244,7 +244,7 @@ namespace demo {
             return parse_placement(std::u8string_view { reinterpret_cast<const char8_t*>(line.data()), line.size() });
         }
 
-        void save_placement(const luil::win32::window_placement& placement)
+        void save_placement(const luil::window_placement& placement)
         {
             const std::filesystem::path path { placement_file_path() };
             if (path.empty())
@@ -293,7 +293,7 @@ namespace demo {
 
         // logic thread가 소유하는 앱 상태다.
         // 페이지가 자기 상태·메시지·화면을 맡고, 셸은 내비게이션과 조립만 한다.
-        class demo_driver final : public luil::win32::logic_driver
+        class demo_driver final : public luil::logic_driver
         {
         public:
             // `page`가 비어 있지 않으면 그 페이지로 시작한다 (--page=).
@@ -322,7 +322,7 @@ namespace demo {
             // 배출구(`deliver`)가 답을 logic thread로 나르려면 이 포인터가 필요하다.
             //  - `on_started`는 메시지 루프 **전**에 불리고 첫 요청은 사람이 눌러야
             //    나가므로, 붙기 전에 답이 올 창은 없다.
-            void bind_host(luil::win32::app_host& host) noexcept
+            void bind_host(luil::app_host& host) noexcept
             {
                 host_.store(&host);
                 files_.bind_host(host);
@@ -354,7 +354,7 @@ namespace demo {
                 // 값을 logic thread로 나르는 것 하나다 (http_client.h의 계약).
                 //  - 완료 답은 inbox가 가득 차도 버려지지 않는 게시로 보낸다. 함께 쥘 배경 작업은 없어 비운다.
                 config.deliver = [this](luil::net::http_response response) {
-                    if (luil::win32::app_host* const host { host_.load() }; host != nullptr)
+                    if (luil::app_host* const host { host_.load() }; host != nullptr)
                         host->post_app_message_holding(luil::app_message { network_response_intent { std::move(response) } }, {});
                 };
                 client_ = luil::net::http_client::create(std::move(config), client_error_);
@@ -368,7 +368,7 @@ namespace demo {
                 // 권한을 묻는다. 묻지 않았으면(필요 없음·이미 답함) 지금 상태를 곧바로 보인다. 답은 delegate의 권한 메시지로 온다.
                 if (action == os_notification_action::request_permission)
                 {
-                    luil::win32::app_host* const host { host_.load() };
+                    luil::app_host* const host { host_.load() };
                     os_notification_permission_intent permission {};
                     if (host != nullptr && host->request_permission(luil::app_permission::notifications))
                         permission.pending = true;
@@ -548,7 +548,7 @@ namespace demo {
                         return;
                     const int left { static_cast<int>(edge->left * metrics_.scale) };
                     const int top { static_cast<int>(edge->top * metrics_.scale) };
-                    luil::win32::window_placement next { placement_ };
+                    luil::window_placement next { placement_ };
                     next.x -= left;
                     next.width += left;
                     next.y -= top;
@@ -777,7 +777,7 @@ namespace demo {
                     server->stop();
             }
 
-            [[nodiscard]] std::shared_ptr<const luil::win32::ui_frame> make_frame() override
+            [[nodiscard]] std::shared_ptr<const luil::ui_frame> make_frame() override
             {
                 // 네트워크 페이지는 client를 모르므로 "지금 몇 개가 날아가 있는가"도
                 // 셸이 물어 넣는다 (취소 단추가 잠기는 자리다).
@@ -882,7 +882,7 @@ namespace demo {
                     root->add(std::move(toasts));
                 }
 
-                auto frame { std::make_shared<luil::win32::ui_frame>() };
+                auto frame { std::make_shared<luil::ui_frame>() };
                 // 스타일은 tree에만 싣는다. host가 이것으로 주 창을 그리고 스타일 없는 popup에도 같은 색을 쓴다.
                 frame->tree = std::make_shared<const luil::ui_tree>(std::move(root), app_style);
                 frame->appearance = theme_.appearance();
@@ -927,13 +927,13 @@ namespace demo {
                 // 도구 창은 페이지의 일부가 아니라 어느 페이지에서든 열려 있다.
                 for (luil::ui_window& window : tabs_.make_windows())
                     frame->windows.push_back(std::move(window));
-                for (luil::win32::ui_window& window : windows_.make_windows(app_style))
+                for (luil::ui_window& window : windows_.make_windows(app_style))
                     frame->windows.push_back(std::move(window));
                 // 테마 페이지의 배경 효과 견본 창이다.
-                for (luil::win32::ui_window& window : theme_.make_windows())
+                for (luil::ui_window& window : theme_.make_windows())
                     frame->windows.push_back(std::move(window));
                 // 웹뷰 페이지가 웹뷰를 옮겨 둔 창이다. 웹뷰는 그 창을 앵커로 싣는다.
-                for (luil::win32::ui_window& window : webview_.make_windows(app_style))
+                for (luil::ui_window& window : webview_.make_windows(app_style))
                     frame->windows.push_back(std::move(window));
                 // 창 페이지의 도킹 표면이다. 페이지를 옮겨도 화면 가장자리에 남는다.
                 frame->docked_surfaces = windows_.make_docked_surfaces(app_style);
@@ -942,7 +942,7 @@ namespace demo {
                 // 웹뷰도 어느 페이지에서든 실려 있다. 페이지를 떠났다고 목록에서
                 // 빼면 웹뷰가 사라지고 읽던 문서도 함께 사라진다 — 자리표가 없는
                 // frame에서는 그 자리가 없어 저절로 감춰질 뿐이다.
-                if (std::optional<luil::win32::ui_webview> view { webview_.webview() }; view.has_value())
+                if (std::optional<luil::ui_webview> view { webview_.webview() }; view.has_value())
                     frame->webviews.push_back(std::move(*view));
                 // 도구 창 안의 메뉴다. 앵커가 그 창이라 자리도 그 창 기준이고,
                 // 창 tree를 만든 뒤라야 메뉴 버튼의 자리를 안다.
@@ -1330,15 +1330,15 @@ namespace demo {
             // client가 서지 못한 이유다 (`create`의 규약 — 성공하면 건드리지 않는다).
             std::u8string client_error_ {};
             // 배출구가 답을 나를 자리다. `demo_delegate::on_started`가 채운다.
-            std::atomic<luil::win32::app_host*> host_ { nullptr };
+            std::atomic<luil::app_host*> host_ { nullptr };
             // 셸이 아는 표 둘이다 (취소가 겨눌 자리 — 페이지의 것과 같은 값이다).
             luil::net::http_ticket network_pending_ {};
             luil::net::http_ticket network_heartbeat_ {};
 
             // 마지막으로 보고된 배치다. 종료 저장에 쓴다.
-            luil::win32::window_placement placement_ {};
+            luil::window_placement placement_ {};
             // 지금 싣는 배치 요청과 그 번호다. 창 페이지의 끝 옮기기가 낸다.
-            std::optional<luil::win32::window_placement> placement_request_ {};
+            std::optional<luil::window_placement> placement_request_ {};
             std::uint64_t placement_revision_ { 0 };
 
             std::u8string page_ {};
@@ -1464,7 +1464,7 @@ namespace demo {
             }
         };
 
-        class demo_delegate final : public luil::win32::window_delegate
+        class demo_delegate final : public luil::window_delegate
         {
         public:
             // driver를 아는 유일한 이유는 배출구가 쓸 host를 건네주기 위해서다.
@@ -1476,7 +1476,7 @@ namespace demo {
 
             // 창과 host가 준비된 직후다 (메시지 루프 전).
             // HTTP client의 배출구가 답을 넣을 곳이 이 host다.
-            void on_started(luil::win32::app_host& host) override
+            void on_started(luil::app_host& host) override
             {
                 driver_.bind_host(host);
                 // 앱 식별은 창보다 먼저 섰다. 토스트 페이지의 상태 줄이 처음부터 이 값을 보인다.
@@ -1509,36 +1509,36 @@ namespace demo {
                 return luil::app_message { window_metrics_intent { metrics.width, metrics.height, metrics.scale, metrics.reduce_motion } };
             }
 
-            [[nodiscard]] luil::app_message make_backdrop_message(const luil::win32::backdrop_report& report) override
+            [[nodiscard]] luil::app_message make_backdrop_message(const luil::backdrop_report& report) override
             {
                 return luil::app_message { backdrop_report_intent { report } };
             }
 
             // 작업 표시줄 단추에 요청이 닿은 정도다. 창 페이지가 받아 글로 보인다.
-            [[nodiscard]] luil::app_message make_taskbar_message(const luil::win32::taskbar_report& report) override
+            [[nodiscard]] luil::app_message make_taskbar_message(const luil::taskbar_report& report) override
             {
                 return luil::app_message { taskbar_report_intent { report } };
             }
 
             // 점프 목록을 셸에 낸 결과는 창 페이지의 반영 줄이 읽는다.
-            [[nodiscard]] luil::app_message make_jump_list_message(const luil::win32::jump_list_report& report) override
+            [[nodiscard]] luil::app_message make_jump_list_message(const luil::jump_list_report& report) override
             {
                 return luil::app_message { jump_list_report_intent { report } };
             }
 
             // 알림 영역 아이콘이 셸에 닿은 정도도 창 페이지의 반영 줄이 읽는다.
-            [[nodiscard]] luil::app_message make_tray_message(const luil::win32::tray_report& report) override
+            [[nodiscard]] luil::app_message make_tray_message(const luil::tray_report& report) override
             {
                 return luil::app_message { tray_report_intent { report } };
             }
 
             // 전역 단축키를 걸어 본 결과도 창 페이지의 반영 줄이 읽는다.
-            [[nodiscard]] luil::app_message make_hotkey_message(const luil::win32::hotkey_report& report) override
+            [[nodiscard]] luil::app_message make_hotkey_message(const luil::hotkey_report& report) override
             {
                 return luil::app_message { hotkey_report_intent { report } };
             }
 
-            [[nodiscard]] luil::app_message make_window_placement_message(const luil::win32::window_placement& placement) override
+            [[nodiscard]] luil::app_message make_window_placement_message(const luil::window_placement& placement) override
             {
                 return luil::app_message { placement_intent { placement } };
             }
@@ -1564,7 +1564,7 @@ namespace demo {
 
             // 받는 칸이 아닌 곳에 놓인 파일의 물러섬이다.
             // 데모는 토스트로 알린다 — 참을 돌려주므로 여러 개를 놓아도 하나다.
-            [[nodiscard]] bool on_file_dropped(luil::win32::app_host& host, const std::u8string& path) override
+            [[nodiscard]] bool on_file_dropped(luil::app_host& host, const std::u8string& path) override
             {
                 host.post_app_message(luil::app_message { toast_request_intent { u8"받은 파일: " + path, luil::toast_severity::info } });
                 return true;
@@ -1573,7 +1573,7 @@ namespace demo {
             // 같은 이름의 둘째 인스턴스가 보낸 인자와 작업 폴더다. 창 페이지가 받아 한 줄로 보인다.
             //  - 보낸 쪽이 끝나기를 기다리므로 게시만 하고, 표가 0이 아닌지를 답한다 (file-watch-design.md의 `deliver`와 같다).
             //    앞으로 세우기는 라이브러리가 콜백 뒤에 한다.
-            [[nodiscard]] bool on_instance_arguments(luil::win32::app_host& host, const luil::instance_arguments& arguments) override
+            [[nodiscard]] bool on_instance_arguments(luil::app_host& host, const luil::instance_arguments& arguments) override
             {
                 // 이 데모가 끝나는 중에 COM이 띄운 둘째가 알림 표식을 넘길 수 있다. 파일 인자가 아니라 받기만 하고 보이지 않는다.
                 if (luil::notification_launch(arguments.arguments))
@@ -1681,9 +1681,9 @@ namespace {
                 config.initial_position = position;
             }
             else if (argument == u8"--presentation=standard")
-                config.presentation = luil::win32::window_presentation::standard;
+                config.presentation = luil::window_presentation::standard;
             else if (argument == u8"--presentation=layered")
-                config.presentation = luil::win32::window_presentation::layered;
+                config.presentation = luil::window_presentation::layered;
             else if (argument == u8"--caption=top" || argument == u8"--caption=bottom")
                 caption_bottom = argument == u8"--caption=bottom";
             else if (argument == u8"--backdrop=none")
@@ -1773,7 +1773,7 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPWSTR, _In_ int)
         config.initial_placement = demo::load_placement();
 
     demo::demo_driver driver { start_page, instance.primary() };
-    driver.set_window_options(caption_bottom, config.presentation == luil::win32::window_presentation::layered, backdrop);
+    driver.set_window_options(caption_bottom, config.presentation == luil::window_presentation::layered, backdrop);
     driver.set_page_transition(std::move(page_transition), page_transition_length);
     demo::demo_policy policy {};
     demo::demo_delegate delegate { driver };

@@ -23,7 +23,7 @@
 #include <system_error>
 
 namespace {
-    class desktop_delegate final : public luil::win32::window_delegate
+    class desktop_delegate final : public luil::window_delegate
     {
     public:
         // 감시자를 내려 둔 뒤 임시 폴더를 지운다. host와 logic은 이미 멈췄다.

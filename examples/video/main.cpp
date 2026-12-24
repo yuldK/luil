@@ -292,10 +292,10 @@ namespace video_demo {
             std::atomic<bool> closed_ {};
         };
 
-        class delegate final : public luil::win32::window_delegate
+        class delegate final : public luil::window_delegate
         {
         public:
-            bool on_file_dropped(luil::win32::app_host& host, const std::u8string& path) override
+            bool on_file_dropped(luil::app_host& host, const std::u8string& path) override
             {
                 const std::filesystem::path file { path };
                 auto extension { file.extension().u8string() };

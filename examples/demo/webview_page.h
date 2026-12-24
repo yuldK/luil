@@ -11,9 +11,9 @@
 // 흔들리면 예제가 아니어서다 (network_page와 같은 판단이다).
 
 #include "demo/common.h"
+#include "luil/app/webview.h"
 #include "luil/ui/image_decode.h"
 #include "luil/ui/image_element.h"
-#include "luil/win32/webview.h"
 
 #include <filesystem>
 #include <optional>
@@ -29,7 +29,7 @@ namespace demo {
     // 웹뷰가 낸 일이다 (라이브러리가 `on_event`로 만들어 준다).
     struct webview_report_intent
     {
-        luil::win32::webview_event event {};
+        luil::webview_event event {};
     };
 
     // 새 창 요청을 이 웹뷰에서 열지를 바꾼다 (`webview_policy::open_new_windows_here`).
@@ -92,10 +92,10 @@ namespace demo {
         //  - 브라우저 프로세스가 죽은 뒤에는 **다른 id로** 싣는다. 목록에서 뺐다가
         //    다시 싣는 것과 같은 일이고, 그것이 라이브러리가 새로 세우는 계기다
         //    (webview.h의 `browser_process_failed`).
-        [[nodiscard]] std::optional<luil::win32::ui_webview> webview() const;
+        [[nodiscard]] std::optional<luil::ui_webview> webview() const;
         // 웹뷰를 따로 띄운 창이다. 켜 둔 동안 웹뷰는 그 창의 자리표에 선다.
         //  - `style`은 셸이 주 tree에 실은 스타일이다. 창 tree에 싣는다. 비었으면 내장 스타일이다.
-        [[nodiscard]] std::vector<luil::win32::ui_window> make_windows(const std::shared_ptr<const luil::ui_style>& style = {}) const;
+        [[nodiscard]] std::vector<luil::ui_window> make_windows(const std::shared_ptr<const luil::ui_style>& style = {}) const;
 
     private:
         // 탭 하나다.

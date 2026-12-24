@@ -44,25 +44,25 @@ namespace demo {
         }
 
         // 라이브러리가 알린 상태를 사람의 말로 옮긴다. 서지 않은 까닭은 사용자가 할 수 있는 일과 함께 적는다.
-        [[nodiscard]] std::u8string backdrop_status_text(const std::optional<luil::win32::backdrop_report>& report)
+        [[nodiscard]] std::u8string backdrop_status_text(const std::optional<luil::backdrop_report>& report)
         {
             if (report.has_value() == false)
                 return u8"상태: 아직 알림이 없습니다.";
             switch (report->status)
             {
-            case luil::win32::backdrop_status::off:
+            case luil::backdrop_status::off:
                 return u8"상태: 효과를 쓰지 않습니다.";
-            case luil::win32::backdrop_status::applied:
+            case luil::backdrop_status::applied:
                 return u8"상태: 효과가 섰습니다.";
-            case luil::win32::backdrop_status::unsupported_presentation:
+            case luil::backdrop_status::unsupported_presentation:
                 return u8"상태: 레이어드 표시에서는 이 효과를 쓸 수 없습니다. Acrylic은 됩니다.";
-            case luil::win32::backdrop_status::unsupported_system:
+            case luil::backdrop_status::unsupported_system:
                 return u8"상태: 이 Windows는 이 효과를 지원하지 않습니다.";
-            case luil::win32::backdrop_status::transparency_disabled:
+            case luil::backdrop_status::transparency_disabled:
                 return u8"상태: Windows 설정의 투명 효과가 꺼져 있습니다.";
-            case luil::win32::backdrop_status::high_contrast:
+            case luil::backdrop_status::high_contrast:
                 return u8"상태: 고대비에서는 효과를 깔지 않습니다.";
-            case luil::win32::backdrop_status::remote_session:
+            case luil::backdrop_status::remote_session:
                 return u8"상태: 원격 데스크톱에서는 효과가 그려지지 않습니다.";
             }
             return {};
@@ -247,12 +247,12 @@ namespace demo {
         return false;
     }
 
-    std::vector<luil::win32::ui_window> theme_page::make_windows() const
+    std::vector<luil::ui_window> theme_page::make_windows() const
     {
-        std::vector<luil::win32::ui_window> windows {};
+        std::vector<luil::ui_window> windows {};
         if (sample_window_open_ == false)
             return windows;
-        luil::win32::ui_window window {};
+        luil::ui_window window {};
         window.id = sample_window_id;
         window.caption = make_sample_caption();
         window.x = 80.0f;

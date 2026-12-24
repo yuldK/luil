@@ -149,7 +149,7 @@ namespace demo {
         }
     }
 
-    void files_page::bind_host(luil::win32::app_host& host) noexcept
+    void files_page::bind_host(luil::app_host& host) noexcept
     {
         host_.store(&host);
     }
@@ -170,7 +170,7 @@ namespace demo {
             luil::file_watcher_config config {};
             // 감시 thread에서 불린다. host가 받았는지를 답해야 inbox가 넘쳐도 감시자가 그 묶음을 다시 낸다.
             config.deliver = [this](luil::file_change_batch batch) {
-                luil::win32::app_host* const host { host_.load() };
+                luil::app_host* const host { host_.load() };
                 return host != nullptr && host->post_app_message_ticketed(luil::app_message { files_watch_batch_intent { std::move(batch) } }) != 0;
             };
             watcher_ = luil::file_watcher::create(std::move(config), error);
