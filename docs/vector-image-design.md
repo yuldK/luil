@@ -123,10 +123,11 @@ Skia의 SVG 모듈과 Skottie는 문서를 재귀로 짓고 그린다. 깊이에
 | | SVG | Lottie |
 | --- | --- | --- |
 | 깊이 256 | 겹친 요소에 `<use href>`, `url(#…)`, gradient·pattern·filter의 `href`를 따라간 것을 잇는다. filter 안에서는 primitive가 이어받는 것도 잇는다 | 겹친 `{`·`[`에 `refId`를 따라간 것을 잇는다. 효과, 도형을 바꾸는 항목, `parent`도 잇는다 |
+| 그리기 하나에 모이는 색 표 | 한 filter에서 이어진 색 표와 그림이 여섯을 넘으면 거절 | 둘 이상 모일 수 있으면 CPU 표면에 그린다 |
 | 100만 (`max_document_elements`) | 참조를 펼친 요소 수. `fill`·`stroke`의 pattern은 이어받는 도형마다 센다 | `refId`를 펼친 객체 수 |
 | 순환 | 자기를 다시 거치는 참조는 거절 | 자기를 다시 부르는 precomp는 거절 |
 
-넘으면 `unsupported_format`이다. 상한은 Skia가 실제로 거치는 것보다 작게 재지 않도록 잡는다.
+거절은 `unsupported_format`이다. 상한은 Skia가 실제로 거치는 것보다 작게 재지 않도록 잡는다.
 
 - **같은 `id`를 여럿이 쓰면 가장 큰 것을 잰다.** 어느 것이 불릴지는 모듈이 그 요소를 세우는지에 달렸다. 하나를 골라 재면 얕은 것 뒤에 깊은 사슬이 숨는다. 그 가운데 하나라도 자기를 다시 거치면 순환이다.
 - **pattern 칠은 이어받는다.** pattern 안의 도형이 바깥 `<g>`의 `fill`·`stroke`를 받아 다음 pattern으로 들어가므로, pattern으로 칠한 요소의 깊이는 안의 겹침에 pattern의 깊이를 **더한** 것이다. gradient는 내용을 그리지 않아 더하지 않는다.
@@ -143,16 +144,34 @@ Skia의 SVG 모듈과 Skottie는 문서를 재귀로 짓고 그린다. 깊이에
 | Lottie 레이어 효과 하나 | 8 | 레이어를 무늬로 다시 그리는 효과가 있다 |
 | Lottie 레이어 스타일, 도형을 바꾸는 항목(merge, trim path 따위), `parent` 하나 | 1 | 앞의 것을 하나씩 감싸거나 부모의 변환을 따라간다 |
 
-아래 넷은 **나란히 적혀 있어도** 이어진 만큼 재귀한다. 겹친 깊이만 재면 얕고 긴 문서가 상한을 비켜 간다. 반대로 개수를 그대로 세면 정상 파일이 거절되므로, 실제로 이어지는 것만 센다.
+아래 다섯은 **나란히 적혀 있어도** 이어진 만큼 재귀한다. 겹친 깊이만 재면 얕고 긴 문서가 상한을 비켜 간다. 반대로 개수를 그대로 세면 정상 파일이 거절되므로, 실제로 이어지는 것만 센다.
 
 - **filter primitive**는 `in`·`in2`·`result`를 따라가 가장 긴 갈래를 잰다. 그림자를 여럿 겹친 filter는 그림자마다 primitive가 여럿이지만 이어지는 것은 겹치는 걸음뿐이다. 입력을 적지 않았거나 모르는 이름을 적으면 바로 앞의 결과를 받는 것으로 본다.
 - **Lottie의 `parent`**는 레이어 배열마다 부모를 따라간 가장 긴 사슬을 잰다. 레이어 수백 개가 한 부모를 두어도 한 단이다. 번호를 읽지 못했거나 겹치거나 순환하면 부모를 적은 레이어를 모두 이은 것으로 본다.
+- **다른 레이어를 읽는 레이어**는 읽히는 레이어를 자기 안에서 짓는다. displacement map 효과가 번호로 부르는 것과 매트가 그렇다. displacement map이 읽는 것이 다시 displacement map이면 그 수만큼 이어지고, 돌아오면 순환이다.
 - **도형을 바꾸는 항목**은 같은 배열에 적은 수만큼 앞의 도형을 감싼다. 도형 자체와 칠은 몇이든 세지 않는다.
 - **Lottie의 효과**는 그 레이어가 부르는 precomp까지 감싸는 것으로 본다. 표현식이 읽는 조절 값(`… Control`, `Pseudo/…`)은 그리는 것이 없어 세지 않는다.
 
 따라가는 속성과 키의 목록, 자리마다의 단수는 지금 고정한 Skia의 동작에 맞춘 것이다. Skia 핀을 올릴 때 견주는 절차는 [의존성 버전 변경](skia-build.md#의존성-버전-변경)에 있다.
 
 훑는 것은 상한을 재는 데 필요한 만큼만 읽고 문법은 Skia가 본다. XML은 UTF-16도 읽고, 속성 값의 문자 참조와 JSON 이름의 escape를 푼다. 문서가 선언한 entity는 Skia의 XML 해석기가 거절한다.
+
+### 그리기 하나에 모이는 텍스처
+
+Skia는 색만 바꾸는 필터를 바로 그리지 않고 뒤로 미뤄 합친다. 그 가운데 색 표를 쓰는 것은 하나마다 텍스처를 더하므로, 이어 적은 수만큼이 그리기 하나에 모인다. **Skia의 Direct3D 12 백엔드는 그리기 하나에 텍스처 여덟까지만 다룬다.** 넘으면 Debug 패키지는 단언으로 프로세스를 끝내고, Release 패키지는 배열 밖을 읽는다. 오류로 돌아오지 않으므로 그 전에 문서에서 센다.
+
+| | 세는 것 | 상한 | 넘으면 |
+| --- | --- | --- | --- |
+| SVG filter | 입력을 따라간 가장 무거운 갈래의 그림 하나와 `feComponentTransfer`의 수. 입력이 둘인 primitive(`feBlend`·`feComposite`·`feDisplacementMap`)는 두 갈래를 한 번에 읽어 더한다 | 6 | 거절 |
+| Lottie 색 효과 | 레이어의 색 표 수(levels 하나에 1이나 2, tritone·toner는 1)에 그 레이어가 부르는 precomp의 것을 더한 가장 무거운 길 | 1 | CPU 표면에 그린다 |
+| Lottie 셰이더 효과 | 효과 하나가 읽는 그림과 레이어 | 6 | CPU 표면에 그린다 |
+
+- **SVG의 여섯은 여덟에서 둘을 뺀 값이다.** filter의 결과를 자리에 놓는 그리기에 가위의 mask와, 섞을 때 읽는 바탕이 더 든다. 사이에 낀 primitive가 앞의 표를 털어 내는지는 값에 달려, 털지 않는 것으로 본다. 나란한 갈래는 저마다 따로 그려지므로 그림자를 몇 겹 겹쳐도 모이지 않는다.
+- **Lottie의 하나는 여덟에서 일곱을 뺀 값이다.** 표가 없는 그리기도 작은 도형이나 글리프의 atlas 네 쪽, 정지점이 많은 gradient, 가위의 mask, 바탕을 함께 읽을 수 있다.
+- **SVG는 거절하고 Lottie는 우회한다.** 한 filter에 색 표를 여섯 번 잇는 SVG는 평범하지 않지만, 색 효과를 둘 건 Lottie 레이어는 흔하다. CPU 그리기에는 이 한도가 없어, `skottie_scene`이 화면에 보일 자리만큼의 메모리 표면에 같은 변환으로 그린 뒤 그림 한 장으로 얹는다. 결과는 같고 그리는 비용이 GPU에서 부르는 thread로 옮는다.
+- **깊이 상한은 이것을 대신하지 못한다.** 깊이는 stack을 지키는 값이라 filter primitive를 서른한 단까지 받지만, 텍스처는 여덟에서 끝난다. 반대로 색 표를 쓰지 않는 색 필터(`feColorMatrix` 따위)는 몇이 이어져도 텍스처를 더하지 않아 깊이만 본다. 둘을 따로 재고 어느 쪽이든 먼저 넘는 것이 거절한다.
+- **앱이 옮기지 못한다.** 넘긴 결과가 느린 그림이 아니라 프로세스의 종료다.
+- 문서를 여는 자리는 어느 렌더러가 그릴지 모르므로 플랫폼을 가리지 않고 같은 값을 쓴다. Vulkan·Metal·OpenGL 백엔드는 프로그램을 세울 때 texture sampler의 수를 장치의 한도와 견주어, 넘으면 그 그리기만 뺀다. Vulkan이 보장하는 가장 작은 한도와 Metal의 한도가 16이므로 여덟 이하인 그리기는 그 안에 든다.
 
 ### 남는 위험
 
@@ -175,6 +194,7 @@ SVG의 `<text>`와 Lottie의 글자 레이어는 공장(`SkShapers::Factory`)을
 ## 검증
 
 - [`tests/image_animation_tests.cpp`](../tests/image_animation_tests.cpp)는 `lottie_frame_at`의 장 고르기·예고·끝·빈 값을 순수 함수로 잠그고, Skottie 대신 시각으로 색을 고르는 가짜 장면(`painted_scene`)으로 그리기·우선순위·`next_update`를 잠근다. 손으로 기록한 `SkPicture`로 벡터 그림이 칸 배율로 다시 그려지는 것(경계가 섞이지 않는 것)과 조각 밖이 잘리는 것도 같은 파일에서 본다. 어느 구성에서나 돈다.
-- [`tests/vector_image_tests.cpp`](../tests/vector_image_tests.cpp)는 켠 구성에서 실제 SVG·Lottie 견본을 읽어 크기·실패 갈래·취소·그린 픽셀을 보고, 끈 구성에서 `unsupported_format`을 본다. 품은 그림의 픽셀 상한과 합, 깊이 상한이 통과시키는 가장 깊은 문서들이 stack 512 KB인 thread에서 풀리고 그려지는 것, 한 단 더 이은 문서와 나란히 적은 사슬의 거절, 겹치거나 두 배로 부르는 문서·같은 이름 뒤에 숨긴 사슬·이어받은 pattern 칠의 거절도 여기서 본다.
+- [`tests/vector_image_tests.cpp`](../tests/vector_image_tests.cpp)는 켠 구성에서 실제 SVG·Lottie 견본을 읽어 크기·실패 갈래·취소·그린 픽셀을 보고, 끈 구성에서 `unsupported_format`을 본다. 품은 그림의 픽셀 상한과 합, 깊이 상한이 통과시키는 가장 깊은 문서들이 stack 512 KB인 thread에서 풀리고 그려지는 것, 한 단 더 이은 문서와 나란히 적은 사슬의 거절, 겹치거나 두 배로 부르는 문서·같은 이름 뒤에 숨긴 사슬·이어받은 pattern 칠의 거절도 여기서 본다. 색 표가 상한만큼 모이는 filter가 열리고 하나 더하면 거절되는 것도 같은 파일이다.
+- [`tests/gpu_image_tiling_tests.cpp`](../tests/gpu_image_tiling_tests.cpp)는 색 표의 상한이 통과시키는 가장 무거운 SVG와, 색 표나 셰이더 입력이 많아 CPU로 우회하는 Lottie를 창 없는 Direct3D 12 표면에 그려 CPU 표면의 그림과 견준다. 상한을 넘는 SVG는 그리지 않는다. 거절되지 않으면 시험 프로세스가 끝나기 때문이다.
 - [`tests/embedded_assets_tests.cpp`](../tests/embedded_assets_tests.cpp)는 고지가 켠 기능의 구성요소(Expat·HarfBuzz·libgrapheme·libavif)만 담는지를 본다.
 - [`tests/text_shaping_tests.cpp`](../tests/text_shaping_tests.cpp)는 별도 실행 파일에서 ICU를 끈 뒤 luil의 공장을 연다. fallback을 켜면 ZWJ 이모지의 글자소 경계와 아랍어의 RTL 방향이 유지되고, 끄면 primitive 공장인지 본다. Windows와 Android에서 같은 시험이 돈다.

@@ -10,25 +10,30 @@
 #include "include/core/SkCanvas.h"
 #include "include/core/SkData.h"
 #include "include/core/SkFontMgr.h"
+#include "include/core/SkImage.h"
+#include "include/core/SkImageInfo.h"
+#include "include/core/SkM44.h"
+#include "include/core/SkMatrix.h"
+#include "include/core/SkPixmap.h"
 #include "include/core/SkRect.h"
 #include "include/core/SkRefCnt.h"
 #include "include/core/SkSize.h"
+#include "include/core/SkSurface.h"
 #include "modules/skottie/include/Skottie.h"
 #include "modules/skshaper/include/SkShaper_factory.h"
 
 #include <algorithm>
-#include <charconv>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <mutex>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
-#include <system_error>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -53,11 +58,15 @@ namespace luil {
         // 장면은 시각으로 옮길 때마다 바뀐다(`seekFrameTime`). 그래서 옮기고 그리는 두 걸음을
         // 자물쇠 하나로 묶는다 — 같은 값을 두 창이 서로 다른 시각으로 함께 그릴 수 있고,
         // 그 사이에 다른 시각이 끼면 엉뚱한 장면이 그려진다.
+        //  - `on_cpu`인 장면은 언제나 CPU 표면에 그려, 다른 표면에는 그 결과를 그림 한 장으로 얹는다.
+        //    그리기 하나에 GPU 백엔드가 다루지 못할 만큼의 텍스처가 모일 수 있는 문서다
+        //    (`maximum_lottie_tables`).
         class skottie_scene final : public lottie_backing
         {
         public:
-            explicit skottie_scene(sk_sp<skottie::Animation> animation)
+            skottie_scene(sk_sp<skottie::Animation> animation, const bool on_cpu)
                 : animation_ { std::move(animation) }
+                , on_cpu_ { on_cpu }
             {
             }
 
@@ -65,11 +74,39 @@ namespace luil {
             {
                 const std::scoped_lock lock { mutex_ };
                 animation_->seekFrameTime(seconds);
-                animation_->render(&canvas, &bounds);
+                // 픽셀이 메모리에 있는 canvas면 이미 CPU로 그린다.
+                SkPixmap pixels {};
+                if (on_cpu_ && canvas.peekPixels(&pixels) == false)
+                    draw_on_cpu(canvas, bounds);
+                else
+                    animation_->render(&canvas, &bounds);
             }
 
         private:
+            // 화면에 보일 자리만큼의 표면에 같은 변환으로 그려, 화면의 픽셀에 맞춰 얹는다. 배율이 그대로라
+            // 결과가 흐려지지 않는다. 표면을 얻지 못하면 그리지 않는다.
+            void draw_on_cpu(SkCanvas& canvas, const SkRect& bounds) const
+            {
+                const SkM44 transform { canvas.getLocalToDevice() };
+                SkIRect target { transform.asM33().mapRect(bounds).roundOut() };
+                if (target.intersect(canvas.getDeviceClipBounds()) == false)
+                    return;
+                const sk_sp<SkSurface> surface { SkSurfaces::Raster(SkImageInfo::MakeN32Premul(target.width(), target.height(), canvas.imageInfo().refColorSpace())) };
+                if (surface == nullptr)
+                    return;
+                SkCanvas& own { *surface->getCanvas() };
+                own.translate(static_cast<float>(-target.left()), static_cast<float>(-target.top()));
+                own.concat(transform);
+                animation_->render(&own, &bounds);
+
+                canvas.save();
+                canvas.setMatrix(SkMatrix::I());
+                canvas.drawImage(surface->makeTemporaryImage(), static_cast<float>(target.left()), static_cast<float>(target.top()));
+                canvas.restore();
+            }
+
             sk_sp<skottie::Animation> animation_ {};
+            bool on_cpu_ { false };
             mutable std::mutex mutex_ {};
         };
 
@@ -87,20 +124,45 @@ namespace luil {
         // 고정이다.
         //  - 깊이 상한은 stack 512 KB인 thread에서 짓고 그려도 여유가 남는 값이다.
         //  - 나란히 적힌 것 가운데 Skottie가 재귀로 잇는 것도 깊이로 센다. 도형을 바꾸는 항목(trim path
-        //    따위)과 레이어의 효과는 앞의 것을 하나씩 감싸고, `parent`는 부모의 변환을 따라간다.
+        //    따위)과 레이어의 효과는 앞의 것을 하나씩 감싸고, `parent`는 부모의 변환을 따라간다. 효과가
+        //    번호로 부른 레이어(displacement map)와 매트로 쓴 레이어는 부른 쪽 안에서 지어진다.
         constexpr std::size_t maximum_lottie_depth { 256 };
         // 효과 하나를 몇 단으로 세는가. 그리는 도중에 그 레이어를 안에서 다시 그리는 효과가 있다.
         constexpr std::size_t lottie_effect_depth { 8 };
+        // GPU에 바로 그리는 장면에서 그리기 하나에 모일 수 있는 색 표의 상한이다. 넘으면 CPU 표면에 그린다.
+        //
+        // Skottie는 레이어의 색 효과를 바로 그리지 않고 자손의 그리기까지 내려 합치며, 그 가운데 levels·
+        // tritone·toner는 하나마다 색 표를 텍스처로 더한다. Skia의 Direct3D 12 백엔드는 그리기 하나에 텍스처
+        // 여덟까지만 다루고 넘으면 배열 밖을 읽는다 — 잡을 수 있는 실패가 아니다.
+        //  - 표가 없는 그리기도 일곱까지 쓴다: 작은 도형이나 글리프의 atlas 네 쪽, gradient, 가위의 mask, 섞을
+        //    때 읽는 바탕. 그래서 남는 하나까지만 GPU에 맡긴다.
+        //  - 색 효과를 여럿 건 문서는 흔하므로 거절하지 않는다. CPU 그리기에는 이 한도가 없다.
+        constexpr std::size_t maximum_lottie_tables { 1 };
+        // 문서가 품은 셰이더 효과 하나가 읽는 그림과 레이어의 상한이다. 까닭은 같고, 그 그리기에는 가위의
+        // mask와 바탕만 더 들어 둘을 남긴다.
+        constexpr std::size_t maximum_lottie_shader_children { 6 };
         // 훑는 동안 접었는지를 묻는 간격이다.
         constexpr std::size_t lottie_scan_cancel_bytes { 1u << 20 };
 
-        // 뿌리 또는 `assets`의 원소 하나다. precomp는 그 원소를 `refId`로 부른다.
+        // 다른 단위를 부른 자리다.
+        struct lottie_reference
+        {
+            // 부른 자리의 깊이다.
+            std::size_t depth { 0 };
+            // 레이어면 단위의 번호, 아니면 `refId` 이름의 번호다.
+            std::size_t target { 0 };
+            bool layer { false };
+        };
+
+        // 뿌리, `assets`의 원소, 레이어 하나다. 레이어는 놓인 배열이 부르고, 효과와 매트가 한 번 더 부른다.
+        // precomp는 `assets`의 원소를 `refId`로 부른다.
         struct lottie_unit
         {
             std::uint64_t objects { 0 };
             std::size_t depth { 0 };
-            // (부른 자리의 깊이, `refId` 이름의 번호)
-            std::vector<std::pair<std::size_t, std::size_t>> references {};
+            // 레이어의 효과가 자손의 그리기에 더하는 색 표의 수다.
+            std::size_t tables { 0 };
+            std::vector<lottie_reference> references {};
         };
 
         struct lottie_structure
@@ -112,6 +174,8 @@ namespace luil {
             // 어느 것을 부를지 따지지 않고 모두를 잰다.
             std::unordered_map<std::string, std::size_t> names {};
             std::vector<std::vector<std::size_t>> definitions {};
+            // 셰이더 효과 하나가 `maximum_lottie_shader_children`보다 많이 읽는가.
+            bool crowded_shader { false };
         };
 
         // 이름의 번호다. 처음 보는 이름이면 새로 낸다.
@@ -178,11 +242,19 @@ namespace luil {
             return value;
         }
 
-        // `layers` 배열의 레이어 하나가 적은 `ind`와 `parent`다.
+        // `layers` 배열의 레이어 하나가 다른 레이어와 이어지는 것이다.
         struct lottie_layer_link
         {
             std::optional<int> index {};
             std::optional<int> parent {};
+            // 매트로 쓰는가(`tt`), 그리고 매트의 번호다(`tp`). 번호가 없으면 바로 앞의 레이어다.
+            bool matted { false };
+            std::optional<int> matte {};
+            // displacement map 효과가 읽는 레이어의 번호들이다.
+            std::vector<int> displacements {};
+            // 레이어의 단위와, 그 내용을 감싸는 단수다.
+            std::size_t unit { 0 };
+            std::size_t wraps { 0 };
         };
 
         // 부모를 가장 멀리 따라간 수다. `tangled`면 어느 레이어를 가리키는지 알 수 없는 배열이라, 부모를
@@ -233,18 +305,57 @@ namespace luil {
             return longest;
         }
 
-        // `position`부터의 JSON 값이 정수면 그 값이다. Skottie는 값 하나를 배열로 싼 것도 읽는다.
-        [[nodiscard]] std::optional<int> read_json_integer(const std::string_view text, std::size_t position) noexcept
+        // `position`부터의 JSON 값이 수면 그 값이다. Skottie는 값 하나를 배열로 싼 것도 읽는다.
+        [[nodiscard]] std::optional<double> read_json_number(const std::string_view text, std::size_t position) noexcept
         {
             const auto space = [](const char character) { return character == ' ' || character == '\t' || character == '\r' || character == '\n'; };
+            const auto digit = [&text, &position] { return position < text.size() && text[position] >= '0' && text[position] <= '9'; };
             while (position < text.size() && (space(text[position]) || text[position] == '['))
                 ++position;
-            int value { 0 };
-            const char* const end { text.data() + text.size() };
-            const std::from_chars_result parsed { std::from_chars(text.data() + position, end, value) };
-            if (parsed.ec != std::errc {} || (parsed.ptr != end && space(*parsed.ptr) == false && *parsed.ptr != ',' && *parsed.ptr != '}' && *parsed.ptr != ']'))
+            const bool negative { position < text.size() && text[position] == '-' };
+            if (negative)
+                ++position;
+            // 표준의 실수 해석기는 갖추지 않은 플랫폼이 있고 locale을 따르는 것도 있다. 견주는 데 쓰는 값이라
+            // 끝자리까지 같을 까닭이 없다.
+            double value { 0.0 };
+            int exponent { 0 };
+            bool digits { false };
+            for (; digit(); ++position, digits = true)
+                value = value * 10.0 + (text[position] - '0');
+            if (position < text.size() && text[position] == '.')
+            {
+                for (++position; digit(); ++position, digits = true)
+                {
+                    value = value * 10.0 + (text[position] - '0');
+                    --exponent;
+                }
+            }
+            if (digits && position < text.size() && (text[position] == 'e' || text[position] == 'E'))
+            {
+                ++position;
+                const bool shrinks { position < text.size() && text[position] == '-' };
+                if (position < text.size() && (text[position] == '-' || text[position] == '+'))
+                    ++position;
+                int power { 0 };
+                for (digits = false; digit(); ++position, digits = true)
+                    power = std::min(power * 10 + (text[position] - '0'), 100000);
+                exponent += shrinks ? -power : power;
+            }
+            if (digits == false || (position < text.size() && space(text[position]) == false && text[position] != ',' && text[position] != '}' && text[position] != ']'))
                 return std::nullopt;
-            return value;
+            value *= std::pow(10.0, exponent);
+            if (std::isfinite(value) == false)
+                return std::nullopt;
+            return negative ? -value : value;
+        }
+
+        // Skottie가 정수로 읽는 값이다. 소수는 버린다.
+        [[nodiscard]] std::optional<int> read_json_integer(const std::string_view text, const std::size_t position) noexcept
+        {
+            const std::optional<double> value { read_json_number(text, position) };
+            if (value.has_value() == false || *value < std::numeric_limits<int>::min() || *value > std::numeric_limits<int>::max())
+                return std::nullopt;
+            return static_cast<int>(*value);
         }
 
         // 앞의 도형을 감싸는 항목인가 (merge, trim, 모서리 둥글리기, offset, pucker, repeater, zigzag).
@@ -259,6 +370,14 @@ namespace luil {
             return name.ends_with(" Control") || name.starts_with("Pseudo/");
         }
 
+        // 효과가 그리기에 더하는 색 표의 수다. 값에 따라 덜 쓰기도 하지만 많은 쪽으로 센다.
+        [[nodiscard]] std::size_t effect_tables(const std::string_view name) noexcept
+        {
+            if (name == "ADBE Pro Levels2")
+                return 2;
+            return name == "ADBE Easy Levels2" || name == "ADBE Tritone" || name == "CC Toner" ? 1 : 0;
+        }
+
         // JSON을 재귀 없이 훑어 깊이, 객체 수, `refId`를 모은다. 문법은 Skottie가 본다. 겹친 깊이나 객체
         // 수가 여기서 이미 넘거나 앱이 접었으면 거짓이다.
         [[nodiscard]] bool scan_lottie(const std::string_view text, const image_decode_options& options, lottie_structure& structure)
@@ -270,6 +389,11 @@ namespace luil {
                 layer,
                 effects,
                 effect,
+                // 효과의 값 목록, 그 첫 값과 나머지 값, 첫 값이 든 것(`v`)이다.
+                properties,
+                first_property,
+                property,
+                first_value,
                 styles,
                 style,
                 shapes,
@@ -287,18 +411,33 @@ namespace luil {
                 // 연 때까지 모은 `refId`와 레이어의 수다.
                 std::size_t first_reference { 0 };
                 std::size_t first_layer { 0 };
-                // `layer`의 번호와 부모, 그리고 그 둘을 정수 하나로 읽지 못했는가. 배열까지 올라간다.
+                // 단위 하나를 여는 객체인가, 그 가운데 `assets`의 원소인가. 닫을 때 바깥 단위로 돌아간다.
+                bool unit_root { false };
+                bool asset { false };
+                std::size_t outer_unit { 0 };
+                std::size_t outer_base { 0 };
+                // 지금까지 연 자식 객체의 수다 (`properties`).
+                std::size_t children { 0 };
+                // `layer`의 이음과, 번호나 부모를 정수 하나로 읽지 못했는가. 배열까지 올라간다.
                 lottie_layer_link link {};
                 bool tangled { false };
                 // `effect`가 그리는 것이 없는 조절 값인가 (형이 5이고 이름이 조절 값의 것).
                 bool control_type { false };
                 bool control_name { false };
                 bool drawn_effect { false };
+                // `effect`가 더하는 색 표, 셰이더가 읽는 그림과 레이어의 수, 그리고 그 효과의 이름이다.
+                std::size_t tables { 0 };
+                std::size_t shader_children { 0 };
+                bool shader { false };
+                bool displacement { false };
+                std::optional<int> displaced {};
             };
 
             std::vector<json_frame> stack {};
             std::vector<lottie_layer_link> layers {};
+            // 지금 든 단위와, 그 단위 밖에서 연 것의 수다.
             std::size_t current { 0 };
+            std::size_t base { 0 };
             const auto role_of = [&stack](const bool object) {
                 if (stack.empty())
                     return json_role::other;
@@ -315,6 +454,10 @@ namespace luil {
                         return json_role::style;
                     case json_role::shapes:
                         return json_role::shape;
+                    case json_role::properties:
+                        return parent.children == 0 ? json_role::first_property : json_role::property;
+                    case json_role::first_property:
+                        return parent.key == "v" ? json_role::first_value : json_role::other;
                     default:
                         return json_role::other;
                     }
@@ -327,28 +470,61 @@ namespace luil {
                     return json_role::shapes;
                 if (parent.role == json_role::layer && parent.key == "ef")
                     return json_role::effects;
+                if (parent.role == json_role::effect && parent.key == "ef")
+                    return json_role::properties;
                 return parent.role == json_role::layer && parent.key == "sy" ? json_role::styles : json_role::other;
             };
-            // 맨 위의 객체나 배열을 닫고 그 깊이를 바깥에 넘긴다. asset의 깊이는 그 단위의 것이다.
-            const auto close = [&stack, &layers, &structure, &current] {
+            // 배열 하나의 레이어가 서로를 부르는 자리를 단위에 더한다. 번호가 겹치면 Skottie처럼 뒤의 것이다.
+            //  - 자기를 가리키는 displacement map은 Skottie가 비워 둔다. 여럿이 도는 것은 순환으로 거절된다.
+            //  - 부르는 것은 상대의 내용이라, 상대가 쓰는 매트까지 이어지지는 않는다.
+            const auto link_layers = [&structure](const std::span<const lottie_layer_link> links, const std::size_t container, const std::size_t depth) {
+                std::unordered_map<int, std::size_t> units {};
+                for (const lottie_layer_link& link : links)
+                    if (link.index.has_value() && *link.index >= 0)
+                        units.insert_or_assign(*link.index, link.unit);
+                const lottie_layer_link* previous { nullptr };
+                for (const lottie_layer_link& link : links)
+                {
+                    for (const int displacement : link.displacements)
+                        if (const auto found { units.find(displacement) }; found != units.end() && found->second != link.unit)
+                            structure.units[link.unit].references.push_back({ 1 + link.wraps, found->second, true });
+                    const int before { previous != nullptr ? previous->index.value_or(-1) : -1 };
+                    const int matte { link.matte.value_or(-1) };
+                    if (const auto found { units.find(matte < 0 ? before : matte) }; link.matted && found != units.end())
+                        structure.units[container].references.push_back({ depth + 1, found->second, true });
+                    previous = &link;
+                }
+            };
+            // 맨 위의 객체나 배열을 닫고 그 깊이를 바깥에 넘긴다. 단위를 연 객체의 깊이는 그 단위의 것이다.
+            const auto close = [&stack, &layers, &structure, &current, &base, &link_layers] {
                 json_frame frame { std::move(stack.back()) };
                 stack.pop_back();
                 lottie_unit& unit { structure.units[current] };
                 if (frame.role == json_role::layer)
                 {
-                    layers.push_back(frame.link);
+                    frame.link.unit = current;
+                    frame.link.wraps = frame.wraps;
+                    unit.tables = frame.tables;
+                    layers.push_back(std::move(frame.link));
                     stack.back().tangled = stack.back().tangled || frame.tangled;
                 }
                 else if (frame.role == json_role::layers)
                 {
+                    const std::span<const lottie_layer_link> links { std::span { layers }.subspan(frame.first_layer) };
                     // 변환은 레이어를 짓는 자리에서 따라가므로 레이어 한 단 아래에 선다.
-                    if (const std::size_t chain { longest_parent_chain(std::span { layers }.subspan(frame.first_layer), frame.tangled) }; chain > 0)
+                    if (const std::size_t chain { longest_parent_chain(links, frame.tangled) }; chain > 0)
                         frame.below = std::max(frame.below, 1 + chain);
+                    link_layers(links, current, stack.size() - base + 1);
                     layers.resize(frame.first_layer);
                 }
                 else if (frame.role == json_role::effect && (frame.drawn_effect || frame.control_type == false || frame.control_name == false))
                 {
-                    stack[stack.size() - 2].wraps += lottie_effect_depth;
+                    json_frame& layer { stack[stack.size() - 2] };
+                    layer.wraps += lottie_effect_depth;
+                    layer.tables += frame.tables;
+                    if (frame.displacement && frame.displaced.has_value())
+                        layer.link.displacements.push_back(*frame.displaced);
+                    structure.crowded_shader = structure.crowded_shader || (frame.shader && frame.shader_children > maximum_lottie_shader_children);
                 }
                 else if (frame.role == json_role::style)
                 {
@@ -357,12 +533,18 @@ namespace luil {
                 // 감싸는 것은 이 안에서 부른 precomp도 감싼다.
                 if (frame.wraps > 0)
                     for (std::size_t index { frame.first_reference }; index < unit.references.size(); ++index)
-                        unit.references[index].first += frame.wraps;
+                        unit.references[index].depth += frame.wraps;
                 const std::size_t depth { 1 + frame.wraps + frame.below };
-                if (stack.empty() || (current != 0 && stack.size() == 2))
+                if (frame.unit_root)
+                {
                     unit.depth = std::max(unit.depth, depth);
+                    current = frame.outer_unit;
+                    base = frame.outer_base;
+                }
                 else
+                {
                     stack.back().below = std::max(stack.back().below, depth);
+                }
             };
             std::uint64_t objects { 0 };
             // 한 객체에 `refId`를 거듭 적으면 객체 수보다 많아진다. 따로 센다.
@@ -376,8 +558,6 @@ namespace luil {
                         return false;
                     next_cancel_check += lottie_scan_cancel_bytes;
                 }
-                // asset 안의 깊이는 `assets` 배열과 뿌리를 뺀 값이다.
-                const std::size_t base { current == 0 ? std::size_t { 0 } : std::size_t { 2 } };
                 const char character { text[position++] };
                 if (character == '"')
                 {
@@ -387,25 +567,41 @@ namespace luil {
                     if (stack.back().role == json_role::shape && stack.back().expects_key == false && stack.back().key == "ty" && shape_modifier(value))
                         ++stack[stack.size() - 2].wraps;
                     if (stack.back().role == json_role::effect && stack.back().expects_key == false && stack.back().key == "mn")
-                        (effect_control(value) ? stack.back().control_name : stack.back().drawn_effect) = true;
+                    {
+                        json_frame& effect { stack.back() };
+                        (effect_control(value) ? effect.control_name : effect.drawn_effect) = true;
+                        effect.tables = std::max(effect.tables, effect_tables(value));
+                        effect.shader = effect.shader || value == "SkSL Shader";
+                        effect.displacement = effect.displacement || value == "ADBE Displacement Map";
+                    }
                     if (stack.back().expects_key)
                         stack.back().key = std::move(value);
                     else if (stack.back().key == "refId" && ++references > structure.object_limit)
                         return false;
                     else if (stack.back().key == "refId")
-                        structure.units[current].references.emplace_back(stack.size() - base, name_index(structure, std::move(value)));
-                    else if (stack.back().key == "id" && current != 0 && stack.size() == 3)
+                        structure.units[current].references.push_back({ stack.size() - base, name_index(structure, std::move(value)), false });
+                    else if (stack.back().key == "id" && stack.back().asset)
                         structure.definitions[name_index(structure, std::move(value))].push_back(current);
                 }
                 else if (character == '{' || character == '[')
                 {
                     const bool object { character == '{' };
-                    if (object && current == 0 && stack.size() == 2 && stack[0].key == "assets" && stack[1].object == false)
+                    const bool asset { object && stack.size() == 2 && stack[0].key == "assets" && stack[1].object == false };
+                    json_frame frame { .object = object, .expects_key = object, .role = role_of(object), .first_layer = layers.size(), .unit_root = stack.empty(), .asset = asset, .outer_unit = current, .outer_base = base };
+                    if (object && stack.empty() == false)
+                        ++stack.back().children;
+                    if (asset || frame.role == json_role::layer)
                     {
-                        current = structure.units.size();
+                        const std::size_t unit { structure.units.size() };
+                        if (asset == false)
+                            structure.units[current].references.push_back({ stack.size() - base, unit, true });
                         structure.units.emplace_back();
+                        frame.unit_root = true;
+                        current = unit;
+                        base = stack.size();
                     }
-                    stack.push_back({ .object = object, .expects_key = object, .role = role_of(object), .first_reference = structure.units[current].references.size(), .first_layer = layers.size() });
+                    frame.first_reference = structure.units[current].references.size();
+                    stack.push_back(std::move(frame));
                     if (object)
                     {
                         ++structure.units[current].objects;
@@ -418,8 +614,6 @@ namespace luil {
                 {
                     if (stack.empty() == false)
                         close();
-                    if (stack.size() == 2)
-                        current = 0;
                 }
                 else if ((character == ':' || character == ',') && stack.empty() == false && stack.back().object)
                 {
@@ -433,9 +627,31 @@ namespace luil {
                         frame.tangled = frame.tangled || number.has_value() || value.has_value() == false;
                         number = value.value_or(0);
                     }
+                    else if (character == ':' && frame.role == json_role::layer && frame.key == "tt")
+                    {
+                        frame.link.matted = read_json_integer(text, position).value_or(0) != 0;
+                    }
+                    else if (character == ':' && frame.role == json_role::layer && frame.key == "tp")
+                    {
+                        frame.link.matte = read_json_integer(text, position);
+                    }
                     else if (character == ':' && frame.role == json_role::effect && frame.key == "ty")
                     {
-                        (read_json_integer(text, position) == 5 ? frame.control_type : frame.drawn_effect) = true;
+                        const std::optional<int> type { read_json_integer(text, position) };
+                        (type == 5 ? frame.control_type : frame.drawn_effect) = true;
+                        // 이름 없이 번호만 적은 tritone이다.
+                        if (type == 23)
+                            frame.tables = std::max<std::size_t>(frame.tables, 1);
+                    }
+                    else if (character == ':' && (frame.role == json_role::property || frame.role == json_role::first_property) && frame.key == "ty")
+                    {
+                        // 셰이더에 넘기는 그림(98)과 레이어 자신(99)이다.
+                        if (const std::optional<int> type { read_json_integer(text, position) }; type == 98 || type == 99)
+                            ++stack[stack.size() - 3].shader_children;
+                    }
+                    else if (character == ':' && frame.role == json_role::first_value && frame.key == "k")
+                    {
+                        stack[stack.size() - 4].displaced = read_json_integer(text, position);
                     }
                 }
             }
@@ -444,8 +660,9 @@ namespace luil {
             return true;
         }
 
-        // `refId`를 펼친 객체 수와 깊이가 상한 안인가. 자기를 다시 부르는 precomp는 거짓이다.
-        [[nodiscard]] bool expansion_within_limits(const lottie_structure& structure)
+        // 부르는 것을 펼친 객체 수와 깊이가 상한 안이면, 그리기 하나에 모일 수 있는 색 표의 수다. 상한을
+        // 넘거나 자기를 다시 부르면 빈 값이다.
+        [[nodiscard]] std::optional<std::size_t> measure_expansion(const lottie_structure& structure)
         {
             enum class visit
             {
@@ -458,6 +675,7 @@ namespace luil {
                 visit state { visit::none };
                 std::uint64_t objects { 0 };
                 std::size_t depth { 0 };
+                std::size_t tables { 0 };
             };
 
             // 번호가 단위 수 아래면 단위이고 그 위는 이름이다. 이름은 그 이름을 쓴 asset 가운데 가장 큰 값이다.
@@ -471,8 +689,8 @@ namespace luil {
                         visit_target(definition, std::size_t { 0 });
                     return;
                 }
-                for (const auto& [site, name] : structure.units[index].references)
-                    visit_target(unit_count + name, site);
+                for (const lottie_reference& reference : structure.units[index].references)
+                    visit_target(reference.layer ? reference.target : unit_count + reference.target, reference.depth);
             };
 
             while (pending.empty() == false)
@@ -491,7 +709,7 @@ namespace luil {
                             pending.push_back(target);
                     });
                     if (cycle)
-                        return false;
+                        return std::nullopt;
                     continue;
                 }
                 pending.pop_back();
@@ -499,6 +717,8 @@ namespace luil {
                     continue;
                 own.state = visit::done;
 
+                // 색 효과는 부르는 것의 그리기까지 내려간다. 나란한 것끼리는 모이지 않는다.
+                for_each_target(index, [&measured, &own](const std::size_t target, const std::size_t) { own.tables = std::max(own.tables, measured[target].tables); });
                 if (index >= unit_count)
                 {
                     for_each_target(index, [&measured, &own](const std::size_t target, const std::size_t) {
@@ -507,6 +727,7 @@ namespace luil {
                     });
                     continue;
                 }
+                own.tables += structure.units[index].tables;
                 own.objects = structure.units[index].objects;
                 own.depth = structure.units[index].depth;
                 for_each_target(index, [&measured, &own, limit = structure.object_limit](const std::size_t target, const std::size_t site) {
@@ -514,9 +735,9 @@ namespace luil {
                     own.depth = std::max(own.depth, site + measured[target].depth);
                 });
                 if (own.objects > structure.object_limit || own.depth > maximum_lottie_depth)
-                    return false;
+                    return std::nullopt;
             }
-            return true;
+            return measured.front().tables;
         }
 
         // 읽은 바이트를 Lottie 장면으로 세운다.
@@ -529,14 +750,14 @@ namespace luil {
             register_optional_image_decoders();
             const std::string_view text { static_cast<const char*>(data->data()), data->size() };
             lottie_structure structure { .object_limit = document_element_limit(options) };
-            const bool within { scan_lottie(text, options, structure) && expansion_within_limits(structure) };
+            const std::optional<std::size_t> tables { scan_lottie(text, options, structure) ? measure_expansion(structure) : std::nullopt };
             // 장면을 짓기 **전에** 묻는다. 짓는 것이 이 함수에서 가장 긴 걸음이다.
             if (decode_cancelled(options))
             {
                 error = cancelled_error();
                 return {};
             }
-            if (within == false)
+            if (tables.has_value() == false)
             {
                 error = make_error(image_decode_error_kind::unsupported_format, u8"The Lottie animation nests or repeats its content beyond the decode limit.");
                 return {};
@@ -592,7 +813,7 @@ namespace luil {
             const image_pixel_size size { decoded_image_size(width > 0 ? width : 1, height > 0 ? height : 1, options) };
             const std::chrono::nanoseconds duration { std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::duration<double> { seconds }) };
 
-            ui_lottie result { image_access::lottie(std::make_shared<const skottie_scene>(std::move(animation)), size.width, size.height, duration, frame_rate) };
+            ui_lottie result { image_access::lottie(std::make_shared<const skottie_scene>(std::move(animation), *tables > maximum_lottie_tables || structure.crowded_shader), size.width, size.height, duration, frame_rate) };
             if (result.valid() == false)
                 error = make_error(image_decode_error_kind::internal_error, u8"Failed to build the Lottie animation.");
             return result;

@@ -619,6 +619,60 @@ TEST_CASE("The svg depth limit follows how filter primitives feed each other", "
     })));
 }
 
+TEST_CASE("An svg filter that gathers too many colour tables for one draw is refused", "[ui][image][svg]")
+{
+    // 색 표를 쓰는 primitive는 뒤로 미뤄져 그리기 하나에 모인다. 그 수가 GPU가 다루는 텍스처의 수를 넘으면
+    // 프로세스가 끝나므로 문서를 거절한다. 상한 바로 아래를 GPU에 그리는 것은 gpu_image_tiling_tests.cpp에 있다.
+    const auto opens = [](const std::string& text, const std::uint64_t limit = 0) {
+        luil::image_decode_error error {};
+        const bool valid { luil::decode_svg_bytes(bytes_of(text), { .max_document_elements = limit }, error).valid() };
+        REQUIRE(error.kind == (valid ? luil::image_decode_error_kind::none : luil::image_decode_error_kind::unsupported_format));
+        return valid;
+    };
+    const std::string transfer { R"(<feComponentTransfer><feFuncR type="gamma" exponent="0.5"/></feComponentTransfer>)" };
+    const auto transfers = [&transfer](const int count, const std::string_view source, const std::string_view result) {
+        std::string text { "<feOffset in=\"" };
+        ((text += source) += "\" dx=\"0\"/>");
+        for (int index { 0 }; index < count; ++index)
+            text += transfer;
+        return ((text += "<feOffset dx=\"0\" result=\"") += result) + "\"/>";
+    };
+    const auto one_filter = [](const std::string& primitives) {
+        return filter_svg(1, [&primitives](int) { return primitives; });
+    };
+
+    REQUIRE(opens(filter_svg(5, [&transfer](int) { return transfer; })));
+    REQUIRE(opens(filter_svg(6, [&transfer](int) { return transfer; })) == false);
+    // 요소 상한을 올려도 열리지 않는다.
+    REQUIRE(opens(filter_svg(6, [&transfer](int) { return transfer; }), std::numeric_limits<std::uint64_t>::max()) == false);
+    // 사이에 낀 primitive는 표를 비운다고 보지 않는다.
+    REQUIRE(opens(filter_svg(12, [&transfer](const int index) { return index % 2 == 0 ? transfer : std::string { R"(<feGaussianBlur stdDeviation="0"/>)" }; })) == false);
+    REQUIRE(opens(filter_svg(6, [&transfer](int) { return "<feMerge><feMergeNode/></feMerge>" + transfer; })) == false);
+
+    // 두 입력을 받는 primitive는 양쪽의 그림과 표를 그리기 하나에서 읽는다.
+    for (const std::string_view primitive : { "feBlend", "feComposite", "feDisplacementMap" })
+    {
+        CAPTURE(primitive);
+        const std::string both { "<" + std::string { primitive } + R"( in="a" in2="b"/>)" };
+        REQUIRE(opens(one_filter(transfers(2, "SourceGraphic", "a") + transfers(2, "SourceGraphic", "b") + both)));
+        REQUIRE(opens(one_filter(transfers(2, "SourceGraphic", "a") + transfers(3, "SourceGraphic", "b") + both)) == false);
+    }
+
+    // 나란한 갈래는 저마다 따로 그려져 몇이든 모이지 않는다. 그림자마다 표를 하나씩 쓰는 filter가 그렇다.
+    std::string branches {};
+    std::string nodes {};
+    for (int index { 0 }; index < 50; ++index)
+    {
+        const std::string name { "r" + std::to_string(index) };
+        branches += transfers(5, "SourceAlpha", name);
+        nodes += "<feMergeNode in=\"" + name + "\"/>";
+    }
+    REQUIRE(opens(one_filter(branches + "<feMerge>" + nodes + "</feMerge>")));
+    REQUIRE(opens(filter_svg(20, [&transfer](const int index) {
+        return "<feGaussianBlur in=\"SourceAlpha\" stdDeviation=\"1\"/>" + transfer + "<feBlend in2=\"" + (index == 0 ? "SourceGraphic" : "s" + std::to_string(index - 1)) + "\" result=\"s" + std::to_string(index) + "\"/>";
+    })));
+}
+
 TEST_CASE("An svg that nests or repeats beyond the limit is refused before it is read", "[ui][image][svg]")
 {
     require_svg_refused(bytes_of(nested_svg(255)));
@@ -877,6 +931,21 @@ namespace {
     };
     constexpr std::string_view slider_effect { R"({"ty":5,"mn":"ADBE Slider Control","ef":[{"ty":0,"v":{"a":0,"k":1}}]})" };
 
+    // 번호가 `layer`인 레이어를 읽어 그림을 비트는 효과다.
+    [[nodiscard]] std::string displacement_effect(const std::string_view layer)
+    {
+        return R"({"ty":5,"mn":"ADBE Displacement Map","ef":[{"ty":10,"v":{"a":0,"k":)" + std::string { layer } + R"(}},{"ty":7,"v":{"a":0,"k":1}},{"ty":0,"v":{"a":0,"k":0.1}},)"
+            R"({"ty":7,"v":{"a":0,"k":2}},{"ty":0,"v":{"a":0,"k":0.1}},{"ty":7,"v":{"a":0,"k":2}}]})";
+    }
+
+    // 레이어마다 다음 레이어를 읽는 사슬이다.
+    [[nodiscard]] std::string displaced_lottie(const int count, const std::string_view suffix = "")
+    {
+        return layered_lottie(count, [count, suffix](const int index) {
+            return index < count ? ",\"ef\":[" + displacement_effect(std::to_string(index + 1) + std::string { suffix }) + "]" : std::string {};
+        });
+    }
+
     void require_lottie_refused(const std::string& text)
     {
         luil::image_decode_error error {};
@@ -895,6 +964,7 @@ TEST_CASE("A Lottie at the depth limit decodes and draws on the promised stack",
         { parented_lottie(254), parented_lottie(255) },
         { shaped_lottie(249, merge), shaped_lottie(250, merge) },
         { affected_lottie(30, tile_effect), affected_lottie(31, tile_effect) },
+        { displaced_lottie(28), displaced_lottie(29) },
     };
     for (const auto& [deepest, beyond] : documents)
     {
@@ -929,6 +999,18 @@ TEST_CASE("The Lottie depth limit counts side by side items only where they wrap
     require_lottie_refused(layered_lottie(5'000, [](const int index) { return ",\"parent\":[" + std::to_string(index + 1) + ".0]"; }));
     require_lottie_refused(layered_lottie(5000, [](const int index) { return ",\"parent\":" + std::to_string(index % 5000 + 1); }));
     REQUIRE(opens(layered_lottie(3, [](const int index) { return ",\"parent\":" + std::to_string(index % 3 + 1); })));
+
+    // displacement map은 번호로 부른 레이어를 자기 안에서 짓는다. 번호를 소수로 적어도 같은 레이어다.
+    require_lottie_refused(displaced_lottie(5'000));
+    require_lottie_refused(displaced_lottie(5'000, ".0"));
+    require_lottie_refused(displaced_lottie(5'000, "e0"));
+    // 여럿이 한 레이어를 읽거나 자기를 읽거나 없는 레이어를 읽는 것은 이어지지 않는다.
+    REQUIRE(opens(layered_lottie(1'000, [](const int index) { return index == 1 ? std::string {} : ",\"ef\":[" + displacement_effect("1") + "]"; })));
+    REQUIRE(opens(layered_lottie(1'000, [](const int index) { return ",\"ef\":[" + displacement_effect(std::to_string(index)) + "]"; })));
+    REQUIRE(opens(layered_lottie(1'000, [](const int index) { return ",\"ef\":[" + displacement_effect(std::to_string(index + 5'000)) + "]"; })));
+    require_lottie_refused(layered_lottie(2, [](const int index) { return ",\"ef\":[" + displacement_effect(std::to_string(3 - index)) + "]"; }));
+    // 매트로 쓴 레이어의 매트까지는 이어지지 않는다.
+    REQUIRE(opens(layered_lottie(1'000, [](const int index) { return index == 1 ? std::string {} : std::string { ",\"tt\":1" }; })));
 
     // 효과는 그 레이어가 부르는 precomp까지 감싼다.
     std::string wrapped { precomp_lottie(20, 1) };

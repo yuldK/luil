@@ -1192,6 +1192,7 @@ target_compile_definitions(luil_tests PRIVATE "LUIL_TESTS_WEBVIEW=$<BOOL:${LUIL_
 target_compile_definitions(luil_tests PRIVATE
     "LUIL_TESTS_AVIF=$<BOOL:${LUIL_ENABLE_AVIF}>"
     "LUIL_TESTS_SVG=$<BOOL:${LUIL_ENABLE_SVG}>"
+    "LUIL_TESTS_LOTTIE=$<BOOL:${LUIL_ENABLE_LOTTIE}>"
     "LUIL_TESTS_TEXT_SHAPING=$<BOOL:${LUIL_ENABLE_TEXT_SHAPING}>"
     "LUIL_TESTS_TEXT_SHAPING_FALLBACK=$<BOOL:${LUIL_ENABLE_TEXT_SHAPING_FALLBACK}>")
 luil_disable_automatic_windows_manifest(luil_tests)

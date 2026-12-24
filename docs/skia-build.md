@@ -347,8 +347,13 @@ configure가 멈춘다. `NOTICE.json`이 없는 앞 판번은 전처럼 `NOTICE.
      `feImage`의 `href`처럼 지금은 따라가지 않는 속성을 따라가게 되었는지도 본다.
    - Lottie: 다른 레이어나 asset을 가리키는 키(`refId`, `parent`)와 앞의 것을 감싸는 도형
      항목·효과. `src/ui/lottie_decode.cpp`의 `scan_lottie`, `shape_modifier`, `effect_control`이다.
+     번호로 다른 레이어를 부르는 효과(displacement map)와 매트는 `link_layers`가 잇는다.
    - 한 단에 드는 stack이 늘었을 수 있다. 가장 깊은 문서를 stack 512 KB인 thread에서 그리는
      시험(`tests/vector_image_tests.cpp`)을 Debug와 Release에서 모두 돌린다.
+   - Direct3D 12 백엔드가 그리기 하나에 다루는 텍스처의 수(`DescriptorTableCache::kRangeSizesCount`)가
+     여덟 그대로인지, 색 표를 텍스처로 더하는 필터가 늘었는지 본다. SVG는 `element_kind`의
+     `feComponentTransfer`, Lottie는 `effect_tables`가 센다
+     ([그리기 하나에 모이는 텍스처](vector-image-design.md#그리기-하나에-모이는-텍스처)).
 6. Debug와 Release를 모두 빌드하고 테스트를 돌린다. 이미지 디코딩, 래스터 그리기,
    Direct3D를 포함한 렌더러 스모크, 설치본 소비자 테스트가 관문이다.
 
