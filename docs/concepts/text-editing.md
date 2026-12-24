@@ -47,6 +47,10 @@ UCD 16.0.0의 `auxiliary/GraphemeBreakProperty.txt`, `emoji/emoji-data.txt`, `Un
 Unicode 판을 올릴 때는 줄 나눔 표(`scripts/generate_line_break_data.py`가 쓰는 `src/text/line_break_data.h`,
 [줄 나눔 규칙](../line-break-design.md))도 같은 UCD로 다시 만든다.
 
+`tests/grapheme_tests.cpp`(`luil_core_tests`)는 GB 규칙마다 고른 대표 사례로 내장 표를 시험한다. 환경 변수
+`LUIL_UCD_DIRECTORY`가 가리키는 UCD의 `auxiliary/GraphemeBreakTest.txt`도 내장 표로 모두 돌린다. 판이
+16.0.0이 아니면 실패하고, 변수가 없으면 건너뛴다(`SKIP`). 원본은 저장소에 넣지 않는다.
+
 Backspace도 한 글자소를 지우되, 마지막 코드포인트가 Mn·Mc·Me 결합 부호인 일반 글은 그 부호만 벗긴다.
 `e`와 결합 악센트에서는 `e`가 남는다. ZWJ·이체 선택자·피부색·keycap·국기·한글 자모 시퀀스는
 통째로 지운다. IME 조합 중 caret과 삭제는 계속 IME가 정한다. 조합 표시 상태는 이 규칙으로 다시 맞추지 않는다.
