@@ -42,6 +42,11 @@ namespace luil::testing {
         // 127.0.0.1의 빈 포트에 묶은 TCP 소켓이다. `listen`이 참이면 듣기까지 한다.
         // 실패하면 `loopback_no_socket`이다.
         [[nodiscard]] std::uintptr_t bind_loopback(bool listen, std::uint16_t& port) noexcept;
+#if defined(_WIN32)
+        // 묶기만 한 소켓에서 듣되 들어온 연결을 완성하지 않는다. 상대의 connect는 거절도 성공도 없이 잇는 중에 머물고,
+        // 연결이 닿은 것은 `wait_readable`로 안다. 닫으면 기다리던 연결은 끊긴다. POSIX에는 이런 소켓이 없다.
+        [[nodiscard]] bool listen_without_connecting(std::uintptr_t socket) noexcept;
+#endif
         // 127.0.0.1의 그 포트에 잇는다. 실패하면 `loopback_no_socket`이다.
         [[nodiscard]] std::uintptr_t connect_loopback(std::uint16_t port) noexcept;
 

@@ -70,6 +70,14 @@ namespace luil::testing::loopback_socket {
         return static_cast<std::uintptr_t>(opened);
     }
 
+    bool listen_without_connecting(const std::uintptr_t socket) noexcept
+    {
+        // 앱이 받을지 정할 때까지 스택이 SYN에 답하지 않게 한다. 듣기 전에 걸어야 한다.
+        const BOOL deferred { TRUE };
+        return setsockopt(native(socket), SOL_SOCKET, SO_CONDITIONAL_ACCEPT, reinterpret_cast<const char*>(&deferred), static_cast<int>(sizeof(deferred))) == 0
+            && ::listen(native(socket), SOMAXCONN) == 0;
+    }
+
     std::uintptr_t connect_loopback(const std::uint16_t port) noexcept
     {
         const SOCKET opened { socket(AF_INET, SOCK_STREAM, IPPROTO_TCP) };
