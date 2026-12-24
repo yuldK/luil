@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -121,4 +122,21 @@ TEST_CASE("Atomic replace follows a symbolic link to its destination", "[platfor
     REQUIRE(replace(link, "again"));
     REQUIRE(is_link(link));
     REQUIRE(read_file(real) == "again");
+}
+
+TEST_CASE("Atomic replace leaves no temporary file when the ACL forbids deletion", "[platform][atomic-file]")
+{
+    const scratch_folder folder {};
+    const std::filesystem::path path { folder.file("locked.json") };
+    write_file(path, "old");
+    const std::string quoted { "'" + path.string() + "'" };
+    REQUIRE(std::system(("/bin/chmod +a 'everyone deny delete' " + quoted).c_str()) == 0);
+
+    // 삭제를 막은 파일은 이름 바꾸기로 덮을 수 없다. 옮긴 ACL이 임시 파일의 삭제까지 막지는 않는다.
+    CHECK_FALSE(replace(path, "new"));
+    CHECK(read_file(path) == "old");
+    CHECK(std::distance(std::filesystem::directory_iterator { folder.file("") }, std::filesystem::directory_iterator {}) == 1);
+
+    // 임시 폴더를 치울 수 있게 되돌린다.
+    CHECK(std::system(("/bin/chmod -N " + quoted).c_str()) == 0);
 }
