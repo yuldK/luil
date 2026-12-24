@@ -5,6 +5,7 @@
 #include "luil/ui/choice_group_element.h"
 #include "luil/ui/color_picker_element.h"
 #include "luil/ui/dialog_elements.h"
+#include "luil/ui/draw_primitives.h"
 #include "luil/ui/dropdown_element.h"
 #include "luil/ui/group_element.h"
 #include "luil/ui/grouped_list_element.h"
@@ -13,6 +14,7 @@
 #include "luil/ui/markdown_element.h"
 #include "luil/ui/menu_bar_element.h"
 #include "luil/ui/menu_element.h"
+#include "luil/ui/panel_element.h"
 #include "luil/ui/progress_element.h"
 #include "luil/ui/scrollbar_element.h"
 #include "luil/ui/slider_element.h"
@@ -392,6 +394,26 @@ namespace {
         return builder.detach();
     }
 
+    // 위로는 흘렀고 아래로는 끝까지 흘린 창의 가장자리를 그린다.
+    class scrolled_edges final : public luil::ui_element
+    {
+    public:
+        scrolled_edges()
+            : luil::ui_element { { luil::application_element_kind(0) } }
+        {
+        }
+
+        void arrange(const luil::arrange_context& context) override
+        {
+            set_bounds(context.slot);
+        }
+
+        void draw(luil::draw_context& context, const luil::interaction_snapshot&) const override
+        {
+            luil::draw_scroll_edges(context, bounds(), 100.0f, 100.0f, { .shadows = true });
+        }
+    };
+
     // `hovered`에 포인터를 올린 고대비 그림이다. 글과 글리프를 모두 그린다.
     [[nodiscard]] luil::testing::raster_frame hovered_high_contrast(const luil::ui_tree& tree, const luil::ui_element_id& hovered)
     {
@@ -425,6 +447,71 @@ namespace {
         REQUIRE(element != nullptr);
         REQUIRE(frame.count_color(inner(element->bounds(), 4.0f), system_colors().highlight_background) > 0);
         require_pair_within(tree, frame, id);
+    }
+}
+
+TEST_CASE("A disabled calendar uses the disabled ink instead of fading", "[ui][raster][calendar][high-contrast]")
+{
+    for (const bool high_contrast : { false, true })
+    {
+        CAPTURE(high_contrast);
+        const luil::ui_color_palette palette {
+            high_contrast ? luil::high_contrast_palette_for(system_colors()) : luil::color_palette_for(luil::color_theme::dark)
+        };
+        luil::calendar_config config {};
+        config.owner = u8"cal";
+        config.cursor = day_of(9);
+        config.today = day_of(9);
+        config.value = day_of(9);
+        config.select = [](std::chrono::year_month_day) -> luil::input_action { return luil::make_app_action(0); };
+        auto calendar { std::make_unique<luil::calendar_element>(std::move(config)) };
+        calendar->set_enabled(false);
+        const luil::ui_tree tree { luil::make_arranged_tree(std::move(calendar), { 0.0f, 0.0f, 450.0f, 500.0f }, raster_scale, {}, &desktop_metrics()) };
+        luil::testing::raster_frame frame { 460, 520, palette, raster_scale };
+        frame.set_theme(high_contrast ? luil::color_theme::high_contrast : luil::color_theme::dark);
+        frame.set_typeface(block_typeface());
+        frame.draw(tree, {});
+
+        // 고른 날의 채움은 강조색이 아니라 비활성 글색이다. 고대비의 색은 불투명이라 그 색이 그대로 남는다 — 흐리는
+        // 층이 있으면 남지 않는다.
+        const luil::ui_element* const day { tree.find(luil::calendar_element::day_id(u8"cal", day_of(9))) };
+        REQUIRE(day != nullptr);
+        CHECK(frame.count_color(inner(day->bounds(), 3.0f), palette.accent) == 0);
+        if (high_contrast)
+            CHECK(frame.count_color(inner(day->bounds(), 8.0f), palette.disabled_foreground) > 0);
+        // 달 제목·요일·날 숫자도 비활성 글색이다.
+        const luil::rect_f all { 0.0f, 0.0f, 460.0f, 520.0f };
+        CHECK(frame.count_color(all, palette.primary_foreground) == 0);
+        CHECK(frame.count_color(all, palette.secondary_foreground) == 0);
+    }
+}
+
+TEST_CASE("High contrast draws no translucent shadow and keeps an edge where the shadow was the only one", "[ui][raster][high-contrast]")
+{
+    const luil::ui_color_palette palette { luil::high_contrast_palette_for(system_colors()) };
+
+    SECTION("a panel that floats on its shadow alone")
+    {
+        luil::panel_config config {};
+        config.shadow = 0.5f;
+        auto panel { std::make_unique<luil::panel_element>(luil::ui_element_id { luil::application_element_kind(0) }, std::move(config)) };
+        const luil::ui_tree tree { arranged(std::move(panel), { 40.0f, 40.0f, 100.0f, 100.0f }) };
+        const luil::testing::raster_frame frame { draw_tree(tree, palette, luil::color_theme::high_contrast, {}) };
+        CHECK(frame.pixel_at(38, 90) == palette.window_background);
+        CHECK(frame.pixel_at(90, 142) == palette.window_background);
+        CHECK(frame.pixel_at(40, 90) == palette.control_border);
+    }
+
+    SECTION("scroll edge shadows become divider lines on the sides that still scroll")
+    {
+        const luil::rect_f slot { 0.0f, 0.0f, 100.0f, 100.0f };
+        const luil::ui_tree tree { arranged(std::make_unique<scrolled_edges>(), slot) };
+        const luil::testing::raster_frame frame { draw_tree(tree, palette, luil::color_theme::high_contrast, {}) };
+        CHECK(frame.pixel_at(50, 0) == palette.divider);
+        CHECK(frame.pixel_at(50, 6) == palette.window_background);
+        CHECK(frame.pixel_at(50, 93) == palette.window_background);
+        // 끝까지 흘린 아래쪽에는 선이 없다.
+        CHECK(frame.pixel_at(50, 99) == palette.window_background);
     }
 }
 

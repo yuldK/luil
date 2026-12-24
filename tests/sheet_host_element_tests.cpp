@@ -1,5 +1,8 @@
 #include "luil/ui/sheet_host_element.h"
 
+#include "raster_probe.h"
+
+#include "luil/theme/ui_theme.h"
 #include "luil/ui/accessibility.h"
 #include "luil/ui/app_message.h"
 #include "luil/ui/panel_element.h"
@@ -82,8 +85,9 @@ namespace {
                 child->arrange(context);
         }
 
-        void draw(luil::draw_context&, const luil::interaction_snapshot&) const override
+        void draw(luil::draw_context& context, const luil::interaction_snapshot& interaction) const override
         {
+            draw_children(context, interaction);
         }
     };
 
@@ -967,6 +971,23 @@ TEST_CASE("A press on the handle reports a release at rest when the app asks for
     REQUIRE(release.visible_height == 400.0f);
     REQUIRE(release.target_height == 776.0f);
     REQUIRE(release.velocity == 0.0f);
+}
+
+TEST_CASE("A sheet in high contrast is outlined instead of shadowed", "[ui][sheet][raster][high-contrast]")
+{
+    luil::high_contrast_colors colors {};
+    colors.window_background = luil::make_ui_color(255, 255, 255);
+    colors.window_foreground = luil::make_ui_color(0, 0, 0);
+    const luil::ui_color_palette palette { luil::high_contrast_palette_for(colors) };
+    // 뒤 화면을 막지 않는 시트라 scrim이 없다.
+    const auto tree { sheet_tree(sheet_config(luil::sheet_kind::bottom, false)) };
+    luil::testing::raster_frame frame { 400, 800, palette, 1.0f };
+    frame.set_theme(luil::color_theme::high_contrast);
+    frame.draw(*tree, {});
+    // 반 높이의 시트는 y 400에서 시작한다. 그 위에는 번짐이 없고 첫 줄이 둘레선이다.
+    CHECK(frame.pixel_at(100, 396) == palette.window_background);
+    CHECK(frame.pixel_at(100, 400) == palette.control_border);
+    CHECK(frame.pixel_at(100, 403) == palette.surface_background);
 }
 
 TEST_CASE("A handle with no stop to report only drags", "[ui][sheet]")

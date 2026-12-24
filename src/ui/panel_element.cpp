@@ -82,6 +82,9 @@ namespace luil {
                     context.canvas.drawRect(SkRect::MakeXYWH(box.x + box.width - line, box.y + radius, line, box.height - radius * 2.0f), paint);
             }
         }
+        // 고대비는 그림자를 긋지 않는다 (`draw_surface_shadow`). 테두리 없이 그림자로만 뜨던 판은 둘레선으로 가른다.
+        else if (high_contrast && config_.shadow > 0.0f)
+            stroke_inside(context.canvas, shape, radius, scale, context.palette.control_border);
         // 고대비의 올림·누름 표시다. 카드의 테두리 위에 얹는다.
         if (config_.hover_fill && high_contrast && hover_fill_shown(interaction, id(), enabled()))
         {
