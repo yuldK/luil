@@ -18,6 +18,7 @@
 #include <cstdint>
 #include <cwchar>
 #include <filesystem>
+#include <functional>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -1251,6 +1252,102 @@ TEST_CASE("The window hit test reads the caption band from the published tree", 
     REQUIRE(hit_test_at(window, luil::window_display_mode::normal, 300, 10) == HTCAPTION);
 
     DestroyWindow(window);
+}
+
+namespace {
+    // 부르는 thread의 COM apartment다. 초기화하지 않은 thread는 빈 값이다 (다른 thread가 세운 MTA에 얹혀 있어도 그렇다).
+    [[nodiscard]] std::optional<APTTYPE> own_apartment()
+    {
+        APTTYPE type { APTTYPE_CURRENT };
+        APTTYPEQUALIFIER qualifier { APTTYPEQUALIFIER_NONE };
+        if (FAILED(CoGetApartmentType(&type, &qualifier)) || qualifier == APTTYPEQUALIFIER_IMPLICIT_MTA)
+            return std::nullopt;
+        return type;
+    }
+
+    class apartment_delegate final : public luil::win32::window_delegate
+    {
+    public:
+        std::optional<APTTYPE> apartment {};
+
+        void on_started(luil::app_host& host) override
+        {
+            apartment = own_apartment();
+            host.post_ui_command(luil::ui_command::application_exit);
+        }
+    };
+
+    struct apartment_run
+    {
+        int code { -1 };
+        std::optional<APTTYPE> inside {};
+        std::optional<APTTYPE> after {};
+        std::wstring box {};
+    };
+
+    // 새 thread에서 `prepare`를 부르고 창 하나를 띄웠다 닫는다. 시험 thread의 COM 상태에 기대지 않는다.
+    [[nodiscard]] apartment_run run_in_new_thread(const std::function<void()>& prepare)
+    {
+        apartment_run seen {};
+        const luil::win32::scoped_error_box box { [&seen](HWND, const std::wstring& text, const std::wstring&) { seen.box = text; } };
+        const auto body = [&] {
+            prepare();
+            close_origin_driver driver {};
+            apartment_delegate delegate {};
+            luil::win32::window_config config {};
+            config.class_name = L"Luil.Test.Apartment";
+            config.renderer = luil::renderer_mode::cpu;
+            seen.code = luil::win32::run_application_window(config, { &driver, nullptr, &delegate });
+            seen.inside = delegate.apartment;
+            seen.after = own_apartment();
+            // `prepare`가 세운 MTA를 거둔다. 남기면 다른 시험의 thread가 거기에 얹힌다.
+            if (seen.after.has_value())
+                CoUninitialize();
+        };
+        std::thread { body }.join();
+        return seen;
+    }
+}
+
+TEST_CASE("The window sets up its own COM apartment and releases it", "[win32][window][com]")
+{
+    const apartment_run seen { run_in_new_thread([] {}) };
+    REQUIRE(seen.code == 0);
+    REQUIRE(seen.inside.has_value());
+    REQUIRE((*seen.inside == APTTYPE_STA || *seen.inside == APTTYPE_MAINSTA));
+    REQUIRE_FALSE(seen.after.has_value());
+    REQUIRE(seen.box.empty());
+}
+
+TEST_CASE("The window leaves an apartment that the app set up standing", "[win32][window][com]")
+{
+    std::optional<luil::win32::com_sta_scope> held {};
+    std::optional<APTTYPE> after_release {};
+    const auto body = [&] {
+        held.emplace();
+        close_origin_driver driver {};
+        apartment_delegate delegate {};
+        luil::win32::window_config config {};
+        config.class_name = L"Luil.Test.Apartment";
+        config.renderer = luil::renderer_mode::cpu;
+        CHECK(luil::win32::run_application_window(config, { &driver, nullptr, &delegate }) == 0);
+        CHECK(own_apartment().has_value());
+        held.reset();
+        after_release = own_apartment();
+    };
+    std::thread { body }.join();
+    REQUIRE_FALSE(after_release.has_value());
+}
+
+TEST_CASE("A multithreaded apartment stops the window from starting and says why", "[win32][window][com]")
+{
+    const apartment_run seen { run_in_new_thread([] { static_cast<void>(CoInitializeEx(nullptr, COINIT_MULTITHREADED)); }) };
+    REQUIRE(seen.code == 1);
+    // 창을 세우기 전에 멈춘다.
+    REQUIRE_FALSE(seen.inside.has_value());
+    REQUIRE(seen.box.find(L"single-threaded apartment") != std::wstring::npos);
+    // 앱이 세운 MTA는 건드리지 않는다.
+    REQUIRE(seen.after == APTTYPE_MTA);
 }
 
 TEST_CASE("A failed renderer leaves no window behind", "[win32][window]")

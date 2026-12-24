@@ -4485,6 +4485,14 @@ namespace luil::win32 {
             return 1;
         }
 
+        // 창이 쓰는 COM 개체보다 먼저 서고 나중에 사라진다. 앱이 먼저 세운 STA가 있으면 그 위에 한 겹 더할 뿐이다.
+        const com_sta_scope com {};
+        if (com.succeeded() == false)
+        {
+            show_startup_error(u8"The thread that runs the window could not become a COM single-threaded apartment. It must not be initialized as a multithreaded apartment before run_application_window.", config);
+            return 1;
+        }
+
         // 앱 식별은 창보다 먼저다. 창이 서는 순간 작업 표시줄이 프로세스의 AUMID로 단추를 묶는다.
         //  - 규칙 밖의 id는 시작 실패다 (잘못된 터치 설정과 같다). 조용히 넘기면 앱은 알림이 서는 줄 안다.
         //  - 레지스트리 쓰기 같은 OS 실패는 시작을 막지 않는다. 그때 알림이 `unsupported`이고 `show_notification`이 그 글을 든다.

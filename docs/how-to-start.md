@@ -58,6 +58,9 @@ element의 액션은 앱 상태를 직접 바꾸는 대신 `app_message`를 반�
 `make_message_action`은 메시지 하나를 반환하는 액션을 만드는 도우미다.
 앱은 메시지를 처리한 상태로 다음 화면을 구성한다.
 
+Windows에서는 `run_application_window`를 부른 thread가 UI 스레드다. COM STA는 이 함수가 세우므로 앱이 따로
+준비하지 않는다. 그 thread를 MTA로 초기화해 두면 창이 뜨지 않고 시작 실패로 끝난다.
+
 ## 배치와 표시 규칙
 
 - 앱 설정의 길이는 논리 픽셀을 사용한다. 배치 문맥의 배율로 실제 그리기 좌표를 구한다.

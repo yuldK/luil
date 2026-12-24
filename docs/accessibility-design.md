@@ -114,7 +114,7 @@ Model container의 항목 provider는 그 container의 id를 함께 보관한다
 
 Runtime id는 element id의 kind와 owner를 그대로 늘어놓은 정수 배열이다. 가상 cell은 id가 table을 담지 않으므로 본문 owner의 길이와 글을 앞세운다. 값이 id에서만 나오므로 tree가 바뀌어도, 지어지지 않은 model item이어도, 사라졌다가 다시 나타나도 같은 id는 같은 runtime id를 답한다. Root가 번호를 나눠 주고 tree에 없는 것을 거두는 방식은 지어지지 않은 item을 가려낼 수 없어 살아 있는 item의 runtime id를 바꾼다.
 
-Provider는 `ProviderOptions_ServerSideProvider | ProviderOptions_UseComThreading`을 선언한다. UI Automation이 호출을 window STA로 marshal하므로 surface 상태는 UI thread가 소유할 수 있다. 따라서 접근성 runtime에는 `com_sta_scope`가 필요하다.
+Provider는 `ProviderOptions_ServerSideProvider | ProviderOptions_UseComThreading`을 선언한다. UI Automation이 호출을 window STA로 marshal하므로 surface 상태는 UI thread가 소유할 수 있다. 따라서 창 thread는 STA여야 하고, `run_application_window`가 창보다 먼저 그것을 세운다. 세울 수 없으면(MTA로 초기화된 thread) 창을 띄우지 않고 시작 실패로 끝낸다. 잠그지 않은 상태로 provider를 내주지 않으려는 것이다.
 
 ## Geometry와 hit testing
 
