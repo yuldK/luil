@@ -163,6 +163,7 @@ auto client = luil::net::websocket_client::create(
 UTF-8, close code/길이, Android frame 길이·mask·continuation·control 규칙을 확인한다.
 Windows는 WinHTTP가 framing과 ping/pong을 맡고 Android는 Java 전송부가 맡는다.
 Windows의 TLS 하한, proxy 대체, cookie·통합 인증 규칙은 HTTP client와 같다 ([HTTP client](http-client-design.md#tls와-trust-boundary)).
+macOS·iOS도 HTTP client처럼 NTLM·Negotiate 요구를 기본으로 거절한다. 그런 요구만 하는 서버와는 열리지 않는다.
 Android는 앱의 평문 통신 정책을 지키고 TLS의 신뢰 사슬·호스트 이름을 검사한다.
 URL은 ASCII escape한 ws/wss 주소이며 URL 자격 증명·재지정·압축 확장은 지원하지 않는다.
 upgrade의 3xx는 거절된 답이다. 앱이 적은 헤더(토큰 같은 것)가 앱이 지정하지 않은 서버로 나가지 않는다.
