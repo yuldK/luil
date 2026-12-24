@@ -5,6 +5,7 @@
 #include "luil/theme/ui_style.h"
 #include "luil/ui/dialog_elements.h"
 #include "luil/ui/draw_primitives.h"
+#include "luil/ui/font_scale.h"
 #include "luil/ui/markdown_element.h"
 #include "luil/ui/text_area_element.h"
 #include "luil/ui/ui_tree.h"
@@ -576,6 +577,210 @@ TEST_CASE("Visible native text ranges preserve gaps in bidirectional rows", "[ui
     CHECK(ranges[0].end == 3);
     CHECK(ranges[1].begin == 7);
     CHECK(ranges[1].end == 9);
+}
+
+namespace {
+    // 여러 줄 칸을 그린 그림과 그 첫 줄의 글자 자리다. 좌표는 물리 픽셀이다.
+    //  - 글자마다 가운데 열을 본다. 바탕은 글자가 닿지 않는 줄 맨 위에서, 밑줄은 기준선 아래의 제 자리에서 읽는다.
+    struct drawn_text_area
+    {
+        static constexpr float scale { 2.0f };
+
+        drawn_text_area(luil::text_input_view view, luil::text_area_config config, const luil::ui_color_palette& palette)
+            : frame { 500, 200, palette, scale }
+        {
+            config.font_size = 20.0f;
+            config.wrap = false;
+            const std::u8string text { view.displayed_text() };
+            const std::u8string first { text.substr(0, text.find(u8'\n')) };
+            std::vector<luil::text_layout_style> styles {};
+            if (config.spans != nullptr)
+                for (const auto& span : *config.spans)
+                    if (span.code)
+                        styles.push_back({ span.begin, std::min(span.end, first.size()), false, false, true });
+
+            tree.emplace(luil::make_arranged_tree(
+                std::make_unique<luil::text_area_element>(luil::ui_element_id { luil::application_element_kind(1), u8"mixed" }, std::move(view), std::move(config)),
+                { 0.0f, 0.0f, 500.0f, 200.0f }, scale));
+            row = *static_cast<const luil::text_area_element&>(*tree->root()).line_rect(0);
+            layout = luil::make_text_layout({ .text = first, .font_size = luil::scaled_font_size(20.0f, scale), .line_height = row.height, .styles = std::move(styles) });
+            frame.draw(*tree, luil::interaction_snapshot {});
+        }
+
+        [[nodiscard]] int column(const luil::text_layout_cluster& cluster) const
+        {
+            return static_cast<int>(row.x + (cluster.left + cluster.right) * 0.5f);
+        }
+        [[nodiscard]] luil::ui_color fill(const luil::text_layout_cluster& cluster) const
+        {
+            return frame.pixel_at(column(cluster), static_cast<int>(row.y) + 1);
+        }
+        // 기준선에서 `offset` 논리 픽셀 아래에 그은 선의 색이다.
+        [[nodiscard]] luil::ui_color line(const luil::text_layout_cluster& cluster, const float offset) const
+        {
+            return frame.pixel_at(column(cluster), static_cast<int>(row.y + layout.lines().front().baseline + offset * scale) + 1);
+        }
+        // 기준선 위의 글자 자리에 선 `color`의 화소 수다. 이웃 글자가 넘어온 가장자리는 뺀다.
+        [[nodiscard]] int ink(const luil::text_layout_cluster& cluster, const luil::ui_color color) const
+        {
+            return frame.count_color({ row.x + cluster.left + 2.0f, row.y, cluster.right - cluster.left - 4.0f, layout.lines().front().baseline }, color);
+        }
+        [[nodiscard]] bool on_link(const luil::text_layout_cluster& cluster) const
+        {
+            const auto* const hit { tree->hit_test(row.x + (cluster.left + cluster.right) * 0.5f, row.y + row.height * 0.5f) };
+            return hit != nullptr && hit->id().kind == luil::ui_element_kind::text_link;
+        }
+
+        std::optional<luil::ui_tree> tree {};
+        luil::rect_f row {};
+        luil::text_layout layout {};
+        luil::testing::raster_frame frame;
+    };
+
+    [[nodiscard]] luil::ui_color_palette range_palette()
+    {
+        luil::ui_color_palette palette { luil::color_palette_for(luil::color_theme::dark) };
+        palette.primary_foreground = 0xFFFFFFFFu;
+        palette.link_foreground = 0xFFFF0000u;
+        palette.accent = 0xFF00FF00u;
+        palette.document_search_background = 0xFF204060u;
+        palette.document_search_foreground = 0xFFFFFF00u;
+        palette.document_added_background = 0xFF206040u;
+        palette.raised_background = 0xFF402060u;
+        return palette;
+    }
+
+    template<typename value_type>
+    [[nodiscard]] std::shared_ptr<const std::vector<value_type>> shared_list(std::vector<value_type> values)
+    {
+        return std::make_shared<const std::vector<value_type>>(std::move(values));
+    }
+
+    // 글의 모든 글자소 구간을 부른다.
+    template<typename check_function>
+    void for_each_range(const std::u8string_view text, check_function&& check)
+    {
+        const auto boundaries { luil::text::grapheme_boundaries(text) };
+        for (std::size_t first { 0 }; first + 1 < boundaries.size(); ++first)
+            for (std::size_t last { first + 1 }; last < boundaries.size(); ++last)
+                check(boundaries[first], boundaries[last]);
+    }
+
+    // 원문의 한 구간이 화면에서 둘로 갈라지는 줄, 오른쪽에서 왼쪽으로만 쓰는 줄, 왼쪽에서 오른쪽으로만 쓰는 줄이다.
+    const std::vector<std::u8string> direction_rows { u8"ab אבג cd", u8"אבג ab דהו", u8"אבגד", u8"ab cd" };
+}
+
+TEST_CASE("Text area range backgrounds cover only the glyphs of the range in a bidirectional row", "[ui][text-layout][native][bidi][text-area][raster]")
+{
+    if (luil::ui_text_shaping_enabled() == false)
+        SKIP("Text shaping is disabled");
+
+    const auto palette { range_palette() };
+    for (const auto& text : direction_rows)
+        for_each_range(text, [&](const std::size_t begin, const std::size_t end) {
+            const auto check = [&](luil::text_area_config config, const luil::ui_color background) {
+                const drawn_text_area area { { .text = text }, std::move(config), palette };
+                for (const auto& cluster : area.layout.clusters())
+                {
+                    CAPTURE(begin, end, cluster.begin, cluster.left, cluster.right, background);
+                    CHECK((area.fill(cluster) == background) == (cluster.begin >= begin && cluster.begin < end));
+                }
+            };
+
+            luil::text_area_config searched {};
+            searched.highlights = { { begin, end } };
+            check(std::move(searched), palette.document_search_background);
+
+            luil::text_span added { begin, end };
+            added.background = luil::text_background_role::added;
+            luil::text_area_config changed {};
+            changed.spans = shared_list<luil::text_span>({ added });
+            check(std::move(changed), palette.document_added_background);
+
+            luil::text_span code { begin, end };
+            code.code = true;
+            luil::text_area_config coded {};
+            coded.spans = shared_list<luil::text_span>({ code });
+            check(std::move(coded), palette.raised_background);
+        });
+}
+
+TEST_CASE("Text area links and underlines follow their glyphs in a bidirectional row", "[ui][text-layout][native][bidi][text-area][link][raster]")
+{
+    if (luil::ui_text_shaping_enabled() == false)
+        SKIP("Text shaping is disabled");
+
+    const auto palette { range_palette() };
+    for (const auto& text : direction_rows)
+        for_each_range(text, [&](const std::size_t begin, const std::size_t end) {
+            const auto inside = [&](const luil::text_layout_cluster& cluster) { return cluster.begin >= begin && cluster.begin < end; };
+
+            // 링크는 글자색, 밑줄, 누르는 자리가 모두 같은 글자에 선다.
+            luil::text_area_config linked {};
+            linked.links = shared_list<luil::text_link>({ { begin, end, u8"https://a.b" } });
+            const drawn_text_area link { { .text = text }, std::move(linked), palette };
+            for (const auto& cluster : link.layout.clusters())
+            {
+                CAPTURE(begin, end, cluster.begin, cluster.left, cluster.right);
+                CHECK(link.on_link(cluster) == inside(cluster));
+                CHECK((link.line(cluster, 1.0f) == palette.link_foreground) == inside(cluster));
+                if (text[cluster.begin] == u8' ')
+                    continue;
+                CHECK((link.ink(cluster, palette.link_foreground) > 0) == inside(cluster));
+                CHECK((link.ink(cluster, palette.primary_foreground) > 0) == (inside(cluster) == false));
+            }
+
+            // 검색 결과의 글자색도 구간의 글자에만 선다.
+            luil::text_area_config searched {};
+            searched.highlights = { { begin, end } };
+            const drawn_text_area match { { .text = text }, std::move(searched), palette };
+            for (const auto& cluster : match.layout.clusters())
+            {
+                CAPTURE(begin, end, cluster.begin, cluster.left, cluster.right);
+                if (text[cluster.begin] != u8' ')
+                    CHECK((match.ink(cluster, palette.document_search_foreground) > 0) == inside(cluster));
+            }
+
+            luil::text_span line { begin, end, luil::text_color_role::accent };
+            line.underline = true;
+            luil::text_area_config lined {};
+            lined.spans = shared_list<luil::text_span>({ line });
+            const drawn_text_area underline { { .text = text }, std::move(lined), palette };
+            const drawn_text_area composition { { .composing = true, .composition_text = text, .composing_begin = begin, .composing_end = end }, {}, palette };
+            for (const auto& cluster : underline.layout.clusters())
+            {
+                CAPTURE(begin, end, cluster.begin, cluster.left, cluster.right);
+                CHECK((underline.line(cluster, 1.0f) == palette.link_foreground) == inside(cluster));
+                CHECK((composition.line(cluster, 2.0f) == palette.accent) == inside(cluster));
+            }
+        });
+}
+
+TEST_CASE("A text area range over a line break marks the break at the right edge of a bidirectional row", "[ui][text-layout][native][bidi][text-area][raster]")
+{
+    if (luil::ui_text_shaping_enabled() == false)
+        SKIP("Text shaping is disabled");
+
+    const auto palette { range_palette() };
+    for (const std::u8string& text : { std::u8string { u8"ab אבג cd" }, std::u8string { u8"אבג ab דהו" }, std::u8string { u8"ab cd" } })
+        for (const auto begin : luil::text::grapheme_boundaries(text))
+        {
+            luil::text_area_config config {};
+            config.highlights = { { begin, text.size() + 1 } };
+            const drawn_text_area area { { .text = text + u8"\ncd" }, std::move(config), palette };
+            for (const auto& cluster : area.layout.clusters())
+            {
+                CAPTURE(begin, cluster.begin, cluster.left, cluster.right);
+                CHECK((area.fill(cluster) == palette.document_search_background) == (cluster.begin >= begin));
+            }
+
+            // 줄 바꿈 칸은 4 논리 픽셀이고 줄의 오른쪽 끝에 붙는다. 선택의 줄 바꿈 칸과 같은 자리다.
+            CAPTURE(begin);
+            const float edge { area.row.x + area.layout.size().width };
+            const int top { static_cast<int>(area.row.y) + 1 };
+            CHECK(area.frame.pixel_at(static_cast<int>(edge + 4.0f), top) == palette.document_search_background);
+            CHECK(area.frame.pixel_at(static_cast<int>(edge + 10.0f), top) != palette.document_search_background);
+        }
 }
 
 namespace {

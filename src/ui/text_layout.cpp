@@ -302,11 +302,12 @@ namespace luil {
             {
                 // 선택 구간은 논리 순서이고 칠할 조각은 시각 순서다. 경계의 caret 한 쌍만
                 // 쓰면 RTL에 인접한 무관한 글까지 칠해진다. 합자 안쪽만 caret 위치를 쓴다.
+                //  - cluster는 원문 순서라 구간의 처음을 이분 탐색한다. 긴 줄에 구간이 많아도 구간마다 줄 전체를 훑지 않는다.
                 std::vector<std::pair<float, float>> parts {};
-                for (const auto& cluster : data_->clusters)
+                auto next { std::partition_point(data_->clusters.begin(), data_->clusters.end(), [from](const auto& cluster) { return cluster.end <= from; }) };
+                for (; next != data_->clusters.end() && next->begin < to; ++next)
                 {
-                    if (cluster.line != index || cluster.end <= from || cluster.begin >= to)
-                        continue;
+                    const auto& cluster { *next };
                     const float first { from > cluster.begin ? x_at(stops, from) : (cluster.rtl ? cluster.right : cluster.left) };
                     const float last { to < cluster.end ? x_at(stops, to) : (cluster.rtl ? cluster.left : cluster.right) };
                     parts.emplace_back(std::min(first, last), std::max(first, last));
@@ -314,12 +315,21 @@ namespace luil {
                 if (end > row.end && row.wrapped == false)
                     parts.emplace_back(row.width, row.width + data_->font_size / 3.0f);
                 std::sort(parts.begin(), parts.end());
-                for (const auto& [left, right] : parts)
+                // 닿은 변은 조각의 값 그대로 견준다. 폭에서 되돌려 셈하면 반올림 때문에 맞닿은 조각이 갈라져 사이에 옅은 선이 선다.
+                float edge { 0.0f };
+                for (auto part { parts.begin() }; part != parts.end(); ++part)
                 {
-                    if (rects.empty() || rects.back().y != row.top || rects.back().x + rects.back().width < left)
+                    const auto [left, right] { *part };
+                    if (part == parts.begin() || edge < left)
+                    {
                         rects.push_back({ left, row.top, right - left, row.height });
+                        edge = right;
+                    }
                     else
-                        rects.back().width = std::max(rects.back().width, right - rects.back().x);
+                    {
+                        edge = std::max(edge, right);
+                        rects.back().width = edge - rects.back().x;
+                    }
                 }
                 continue;
             }
