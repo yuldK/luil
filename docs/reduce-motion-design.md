@@ -74,7 +74,7 @@ Android의 읽기는 비공개다 (`src/android/android_settings.h`).
 
 **3. Android가 설정 변경을 아는 때.** 시작, `APP_CMD_RESUME`, `APP_CMD_GAINED_FOCUS`에서 다시 읽는다. 설정 앱에서 돌아오거나 분할 화면에서 초점이 돌아오는 흐름을 덮고, frame 경로에 들지 않는다. 변경 관찰(`ContentObserver`, `DurationScaleChangeListener`)은 Java 클래스가 필요해 Java 0줄 방침에 막힌다. 앱이 보이고 초점도 있는 채로 바뀌면 다음 재개나 초점까지 모른다.
 
-**4. Win32 변경을 누가 고치나.** Win32의 알림은 `src/win32/win32_window.cpp`의 두 곳이 맡는다. `make_window_metrics_message`가 칸을 채우고, `WM_SETTINGCHANGE` case가 값이 달라졌을 때만 metrics를 다시 보낸다. 그 case는 테마·플랫폼 능력·알림 영역 아이콘 갱신과 함께 쓰고 이 설정이 아닌 일로도 자주 온다. 그래서 다른 갱신을 모두 마친 뒤 앞뒤 값을 견준다.
+**4. Win32 변경을 누가 고치나.** Win32의 알림은 두 곳이 맡는다. `src/win32/application_window_placement.cpp`의 `make_window_metrics_message`가 칸을 채우고, `src/win32/win32_window.cpp`의 `WM_SETTINGCHANGE` case가 값이 달라졌을 때만 metrics를 다시 보낸다. 그 case는 테마·플랫폼 능력·알림 영역 아이콘 갱신과 함께 쓰고 이 설정이 아닌 일로도 자주 온다. 그래서 다른 갱신을 모두 마친 뒤 앞뒤 값을 견준다.
 
 **5. 앱이 값을 쓰는 helper.** `motion_duration` 하나를 `transition.h`에 둔다. 앱마다 줄인 길이를 다시 짓지 않고 같은 규칙을 쓴다. 스프링은 길이가 없어 `spring_to`가 같은 이름의 `reduce_motion` 인자를 받는다. 앱이 `motion_duration`을 거치지 않으면 그 전환은 줄지 않는다.
 

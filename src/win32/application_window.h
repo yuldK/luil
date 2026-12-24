@@ -156,7 +156,7 @@ namespace luil::win32 {
         void deliver_failure();
         void report_runtime_error(const std::u8string& error) const noexcept;
 
-        // --- 주 창의 배치와 metrics ---
+        // --- 주 창의 배치와 metrics: application_window_placement.cpp ---
         void set_dpi(std::uint32_t dpi) noexcept;
         int scale_for_dpi(int value) const noexcept;
         void fit_initial_bounds() noexcept;
