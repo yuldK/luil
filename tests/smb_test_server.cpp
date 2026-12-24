@@ -25,6 +25,7 @@
 //  - 둘째 인자가 `signing`이면 서명을 할 수 있다고 알린다. 그때 서명을 요구하는 client의 요청을 검증하고 답에 서명한다.
 //    없으면 알리지 않는다. 계정으로 붙는 client는 서명 정책을 `follow_server`로 둔다. 서명을 요구하는 client의 연결은
 //    libsmb2의 서버가 협상에 답하지 않고 끊는다.
+//  - 공유 이름이 `sealed`면 공유가 암호화를 요구한다고 알린다. 공유의 내용은 같다.
 //  - `drop-once` 폴더를 처음 열면 답하지 않고 연결을 끊는다 (끊긴 연결의 재시도 자리). 그다음부터는 빈 폴더다.
 //  - `slow` 폴더는 열기에 2초가 걸린다 (취소·정지 자리). 그동안 서버 전체가 멈춘다.
 //  - 첫 인자는 들을 포트다. 시험이 SIGKILL로 거둔다.
@@ -128,6 +129,8 @@ namespace {
             return 0;
         }
         reply->share_type = SMB2_SHARE_TYPE_DISK;
+        if (share == "SEALED")
+            reply->share_flags = SMB2_SHAREFLAG_ENCRYPT_DATA;
         reply->maximal_access = 0x101f01ff;
         return 0;
     }
