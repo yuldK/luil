@@ -877,7 +877,13 @@ namespace luil::win32 {
             if (app_host* const host { context_.host() }; host != nullptr)
             {
                 if (const std::optional<char32_t> codepoint { merge_utf16_code_unit(pending_high_surrogate_, static_cast<char16_t>(word_parameter)) }; codepoint.has_value())
+                {
                     host->post_raw_input(character_typed_event { *codepoint, std::chrono::steady_clock::now() });
+                    // 입력기도 이 글자를 안다. 다음 음절의 조합이 앱보다 먼저 시작해도 글자 뒤에 선다.
+                    //  - controller가 버리는 글자(키 잡기, 메뉴 막대)는 칸에 닿지 않는다.
+                    if (text_input_ != nullptr && key_capturing() == false && menu_keys_active() == false)
+                        text_input_->note_typed_character(*codepoint);
+                }
                 return LRESULT { 0 };
             }
             return std::nullopt;

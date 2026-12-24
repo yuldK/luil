@@ -1,5 +1,6 @@
 #include "win32/win32_tsf_input.h"
 
+#include "luil/text/text_edit.h"
 #include "luil/text/utf8_text.h"
 #include "win32/utf8.h"
 
@@ -178,47 +179,110 @@ namespace luil::win32 {
                 return base_ != nullptr && committed.text == *base_;
             }
 
-            // 보낸 편집을 앱이 아직 처리하지 않았는가다. 그동안의 `committed`는 앞선 편집까지만 실린 옛 글이다.
+            // 보낸 편집과 글자를 앱이 아직 처리하지 않았는가다. 그동안의 `committed`는 앞선 입력까지만 실린 옛 글이다.
             //  - 앱이 한도보다 오래 멈춰도 마지막으로 본 글과 번호 그대로면 앱이 바꾼 것이 아니다. 한도에서 놓으면 이어 친
             //    음절이 옛 글 위에 서서 모두 거절되므로, 앱이 답하거나 다른 글을 실을 때까지 기다린다.
-            [[nodiscard]] bool awaiting_edit(const shadow_document& committed, const std::chrono::steady_clock::time_point now)
+            [[nodiscard]] bool awaiting_input(const shadow_document& committed, const std::chrono::steady_clock::time_point now)
             {
                 if (committed.applied_sequence != 0)
                     acknowledges_ = true;
-                if (pending_sequences_.empty() == false && committed.applied_sequence != seen_sequence_)
+                // 번호 있는 편집까지 답한 글이다. 돌아온 글이 이것이면 뒤의 글자는 아직이다.
+                std::shared_ptr<const std::u8string> answered_text { seen_text_ };
+                if (pending_.empty() == false && committed.applied_sequence != seen_sequence_)
                 {
-                    const auto answered { std::ranges::find(pending_sequences_, committed.applied_sequence) };
-                    if (answered == pending_sequences_.end())
+                    const auto answered { std::ranges::find(pending_, committed.applied_sequence, &pending_input::sequence) };
+                    if (committed.applied_sequence == 0 || answered == pending_.end())
                     {
                         // 이 문서에 보낸 편집의 답이 아니다. 앱이 초안을 새로 지어 번호가 0으로 돌아갔거나 다른 초안을 보인다.
                         // 앞서 보낸 편집의 번호는 이 초안에 오지 않을 수 있으므로 기다리지 않는다.
                         //  - 새 초안이 뒤이은 편집까지 처리했으면 그 번호가 와서 아래의 답으로 읽힌다.
                         //  - 앞선 초안의 번호도 0이었으면 아직 처리하지 않은 것과 구별되지 않는다. 한도까지만 기다린다.
-                        pending_sequences_.clear();
+                        pending_.clear();
                     }
                     else
                     {
-                        // 앱이 앞에서부터 하나씩 답하는 중이다. 글이 보낸 것과 달라도(거르개) 남은 편집의 답을 기다린다.
-                        pending_sequences_.erase(pending_sequences_.begin(), answered + 1);
-                        seen_text_ = std::make_shared<const std::u8string>(committed.text);
-                        pending_deadline_ = now + tsf_input_session::acknowledge_wait;
+                        // 앱이 앞에서부터 하나씩 답하는 중이다. 글이 보낸 것과 달라도(거르개) 남은 입력의 답을 기다린다.
+                        answer_time_ = now - answered->sent;
+                        answered_text = answered->text;
+                        take_answer(answered + 1, committed, now);
                     }
                 }
                 seen_sequence_ = committed.applied_sequence;
+                // 글자에는 번호가 없다. 그 글자까지 들어간 글이 온 것을 처리로 본다.
+                if (pending_.empty() == false && committed.text != *answered_text)
+                    for (auto typed { pending_.begin() }; typed != pending_.end() && typed->sequence == 0; ++typed)
+                        if (committed.text == *typed->text)
+                        {
+                            take_answer(typed + 1, committed, now);
+                            break;
+                        }
                 // 뷰를 손으로 짓는 앱은 번호를 돌려주지 않는다. 보낸 글이 그대로 돌아온 것을 처리로 본다.
                 if (acknowledges_ == false && stands_on(committed))
-                    pending_sequences_.clear();
-                if (pending_sequences_.empty())
+                    pending_.clear();
+                if (pending_.empty())
                     return false;
 
-                // 그런 앱에서는 조합 중에만 기다린다. 조합이 없을 때도 기다리면 앱이 고친 글이 늦게 실린다.
-                const bool waits { acknowledges_ || composing_ };
-                // 번호가 0이면 편집을 버린 것과 새로 지은 초안도 이렇게 보인다. 그때는 한도를 지킨다.
-                const bool untouched { committed.applied_sequence != 0 && seen_text_ != nullptr && committed.text == *seen_text_ };
-                if (untouched || (waits && now < pending_deadline_))
-                    return true;
-                pending_sequences_.clear();
-                return false;
+                const bool untouched { committed.text == *seen_text_ };
+                const bool in_time { now < pending_deadline_ };
+                bool waits { false };
+                if (awaiting_only_characters())
+                    // 앱이 버린 글자일 수도 있다. 조합 중에는 글이 바뀔 때까지 두고, 아니면 한도에서 앱의 글로 돌아간다.
+                    waits = untouched && (composing_ || in_time);
+                else
+                {
+                    // 번호를 돌려주지 않는 앱에서는 조합 중에만 기다린다. 조합이 없을 때도 기다리면 앱이 고친 글이 늦게
+                    // 실린다. 글자가 함께 가는 중이면 글이 그대로인 동안은 기다린다. 놓으면 다음 음절이 그 글자를 잃는다.
+                    const bool typed { std::ranges::find(pending_, std::uint64_t { 0 }, &pending_input::sequence) != pending_.end() };
+                    // 번호가 0이면 편집을 버린 것과 새로 지은 초안도 그대로인 것처럼 보인다. 그때는 한도를 지킨다.
+                    waits = (untouched && committed.applied_sequence != 0)
+                        || (in_time && (acknowledges_ || composing_ || (typed && untouched)));
+                }
+                if (waits == false)
+                    pending_.clear();
+                return waits;
+            }
+
+            // 답을 기다리는 것이 글자 경로의 글자뿐인가다.
+            [[nodiscard]] bool awaiting_only_characters() const noexcept
+            {
+                return pending_.empty() == false && std::ranges::all_of(pending_, [](const pending_input& input) { return input.sequence == 0; });
+            }
+
+            // 창의 글자 경로로 간 글자를 그림자에 먼저 넣는다. controller가 그 글자로 내는 편집과 같은 함수로 고친다.
+            void type(const char32_t character)
+            {
+                // 아직 답하지 않은 글자마다 글의 사본을 든다. 멈춘 앱에 키를 눌러 두어도 끝없이 쌓지 않는다.
+                constexpr std::size_t pending_limit { 32 };
+                // 글자를 받지 않는 문서와, TIP이 문서를 쥔 동안에는 건드리지 않는다.
+                if (target_.has_value() == false || document_.read_only || composing_ || lock_flags_ != 0 || pending_.size() >= pending_limit)
+                    return;
+
+                text::text_edit_state draft {};
+                draft.text = document_.text;
+                draft.caret = document_.caret;
+                draft.anchor = document_.anchor;
+                if (character == U'\b')
+                    text::text_edit_backspace(draft);
+                else if (character == 0x7Fu)
+                    text::text_edit_delete_word_left(draft);
+                else if (character >= U' ')
+                    text::text_edit_insert(draft, text::text_edit_encode_utf8(character));
+                if (draft.text == document_.text)
+                    return;
+
+                const auto now { std::chrono::steady_clock::now() };
+                if (pending_.empty())
+                    seen_text_ = base_;
+                base_ = std::make_shared<const std::u8string>(draft.text);
+                pending_.push_back({ 0, base_, now });
+                if (awaiting_only_characters())
+                    pending_deadline_ = now + character_wait();
+
+                const long old_length { acp_length(document_.text) };
+                document_.text = std::move(draft.text);
+                document_.caret = draft.caret;
+                document_.anchor = draft.anchor;
+                notify_replaced(old_length);
             }
 
             // 조합을 버리는 동안에는 아무것도 확정해 보내지 않는다. TSF가 조합을 끝내며 부르는 callback도 게시를 낸다.
@@ -248,16 +312,22 @@ namespace luil::win32 {
                 target_ = target;
                 document_ = std::move(document);
                 base_ = std::make_shared<const std::u8string>(document_.text);
-                pending_sequences_.clear();
+                pending_.clear();
                 seen_sequence_ = document_.applied_sequence;
                 // 새 문서가 앞 문서의 게시 대기를 대신한다. 남기면 다음 lock이 이 칸에 replace_all을 보낸다.
                 dirty_ = false;
 
+                // sink가 mask로 청약한 알림만 보낸다.
+                if (sink_ != nullptr && status_changed && (sink_mask_ & TS_AS_STATUS_CHANGE) == TS_AS_STATUS_CHANGE)
+                    static_cast<void>(sink_->OnStatusChange(document_.read_only ? TS_SD_READONLY : 0));
+                notify_replaced(old_length);
+            }
+
+            // 글과 선택이 바깥에서 바뀐 것을 TIP에 알린다.
+            void notify_replaced(const long old_length)
+            {
                 if (sink_ == nullptr)
                     return;
-                // sink가 mask로 청약한 알림만 보낸다.
-                if (status_changed && (sink_mask_ & TS_AS_STATUS_CHANGE) == TS_AS_STATUS_CHANGE)
-                    static_cast<void>(sink_->OnStatusChange(document_.read_only ? TS_SD_READONLY : 0));
                 if ((sink_mask_ & TS_AS_TEXT_CHANGE) == TS_AS_TEXT_CHANGE)
                 {
                     TS_TEXTCHANGE change {};
@@ -310,11 +380,12 @@ namespace luil::win32 {
                 edit.anchor = document_.anchor;
                 edit.sequence = edit_sequence.fetch_add(1, std::memory_order_relaxed) + 1;
                 edit.base = std::exchange(base_, std::make_shared<const std::u8string>(document_.text));
-                // 기다리는 편집이 없으면 그림자의 바탕이 곧 마지막으로 본 앱의 글이다.
-                if (pending_sequences_.empty())
+                // 기다리는 입력이 없으면 그림자의 바탕이 곧 마지막으로 본 앱의 글이다.
+                if (pending_.empty())
                     seen_text_ = edit.base;
-                pending_sequences_.push_back(edit.sequence);
-                pending_deadline_ = std::chrono::steady_clock::now() + tsf_input_session::acknowledge_wait;
+                const auto now { std::chrono::steady_clock::now() };
+                pending_.push_back({ edit.sequence, base_, now });
+                pending_deadline_ = now + tsf_input_session::acknowledge_wait;
                 host_->post_edit(std::move(edit));
             }
 
@@ -805,6 +876,16 @@ namespace luil::win32 {
             }
 
         private:
+            // 앱에 보냈고 아직 돌아오지 않은 입력 하나다.
+            struct pending_input
+            {
+                // 편집의 번호다. 창의 글자 경로로 간 글자는 0이다.
+                std::uint64_t sequence { 0 };
+                // 이 입력까지 처리된 글이다.
+                std::shared_ptr<const std::u8string> text {};
+                std::chrono::steady_clock::time_point sent {};
+            };
+
             ~text_store()
             {
                 if (sink_ != nullptr)
@@ -821,6 +902,22 @@ namespace luil::win32 {
             [[nodiscard]] bool write_locked() const noexcept
             {
                 return (lock_flags_ & TS_LF_READWRITE) == TS_LF_READWRITE;
+            }
+
+            // 앞의 입력들에 답이 왔다. 그때의 글을 새 기준으로 삼아 남은 입력을 기다린다.
+            void take_answer(const std::vector<pending_input>::iterator rest, const shadow_document& committed, const std::chrono::steady_clock::time_point now)
+            {
+                pending_.erase(pending_.begin(), rest);
+                seen_text_ = std::make_shared<const std::u8string>(committed.text);
+                pending_deadline_ = now + (awaiting_only_characters() ? character_wait() : tsf_input_session::acknowledge_wait);
+            }
+
+            // 답이 없는 글자를 기다리는 한도다. 앱이 버린 글자(빈칸을 받지 않는 칸)를 오래 기다리면 다음 음절이 없는 글자
+            // 위에 선다. 앱이 편집에 답하는 데 걸린 시간의 두 배면 처리한 글자는 돌아온다.
+            [[nodiscard]] std::chrono::steady_clock::duration character_wait() const noexcept
+            {
+                constexpr std::chrono::steady_clock::duration shortest { std::chrono::milliseconds { 50 } };
+                return std::clamp<std::chrono::steady_clock::duration>(answer_time_ * 2, shortest, tsf_input_session::acknowledge_wait);
             }
 
             // 조합 구간을 ACP로 다시 읽는다.
@@ -861,10 +958,12 @@ namespace luil::win32 {
             shadow_document document_ {};
             // 그림자가 딛고 선 확정 글이다 (마지막으로 실은 앱의 글이거나 마지막으로 보낸 글). 다음 편집의 바탕이 된다.
             std::shared_ptr<const std::u8string> base_ {};
-            // 앱의 처리를 기다리는 편집들의 번호다. 보낸 차례로 든다.
-            std::vector<std::uint64_t> pending_sequences_ {};
+            // 앱의 처리를 기다리는 입력들이다. 보낸 차례로 든다.
+            std::vector<pending_input> pending_ {};
             std::chrono::steady_clock::time_point pending_deadline_ {};
-            // 마지막으로 본 앱의 번호와 글이다. 글은 편집을 기다리는 동안에만 뜻이 있다.
+            // 앱이 마지막 편집에 답하는 데 걸린 시간이다.
+            std::chrono::steady_clock::duration answer_time_ { tsf_input_session::acknowledge_wait };
+            // 마지막으로 본 앱의 번호와 글이다. 글은 입력을 기다리는 동안에만 뜻이 있다.
             std::uint64_t seen_sequence_ { 0 };
             std::shared_ptr<const std::u8string> seen_text_ {};
             // 앱이 편집의 번호를 돌려준 적이 있다.
@@ -997,7 +1096,7 @@ namespace luil::win32 {
                 finish_composition();
                 return;
             }
-            if (store_->awaiting_edit(committed, now))
+            if (store_->awaiting_input(committed, now))
                 return;
             if (store_->composing())
             {
@@ -1030,6 +1129,9 @@ namespace luil::win32 {
 
             BOOL eaten { FALSE };
             const bool down { message == WM_KEYDOWN };
+            // 앱이 버린 글자를 기다리던 중이면 TIP이 다음 조합을 시작하기 전에 앱의 글로 돌아간다.
+            if (down && store_->composing() == false && store_->awaiting_only_characters())
+                synchronize(std::chrono::steady_clock::now());
             const HRESULT tested {
                 down ? keystroke_manager_->TestKeyDown(word_parameter, long_parameter, &eaten) : keystroke_manager_->TestKeyUp(word_parameter, long_parameter, &eaten),
             };
@@ -1046,6 +1148,12 @@ namespace luil::win32 {
         [[nodiscard]] bool composing() const noexcept
         {
             return store_ != nullptr && store_->composing();
+        }
+
+        void note_typed_character(const char32_t character)
+        {
+            if (store_ != nullptr)
+                store_->type(character);
         }
 
         void commit_composition()
@@ -1173,6 +1281,11 @@ namespace luil::win32 {
     bool tsf_input_session::handle_key(const UINT message, const WPARAM word_parameter, const LPARAM long_parameter)
     {
         return impl_->handle_key(message, word_parameter, long_parameter);
+    }
+
+    void tsf_input_session::note_typed_character(const char32_t character)
+    {
+        impl_->note_typed_character(character);
     }
 
     void tsf_input_session::commit_composition()
