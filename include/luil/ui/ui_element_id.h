@@ -231,6 +231,8 @@ namespace luil {
         menu_header,
         // 토스트의 닫기 단추다 (`toast_config::dismiss`). owner는 토스트 설정의 id다.
         toast_close,
+        // 표의 열이 선 자리를 보조 기술이 읽고 바꾸는 값이다. 머리글 칸 안에 선다.
+        table_column_position,
         end_of_library_kinds,
         // 앱이 정의하는 kind는 이 값부터다 (`application_element_kind`).
         // 라이브러리 kind가 늘어도 앱 상수가 밀리지 않도록 예약 대역을 넉넉히 둔다 (지금 쓰는 것의 열 배 넘게).

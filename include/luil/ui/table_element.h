@@ -141,6 +141,8 @@ namespace luil {
     inline constexpr float table_grip_width { 8.0f };
     // ←·→ 한 번이 가로로 흘리는 거리다 (논리 픽셀).
     inline constexpr float table_key_scroll_step { 48.0f };
+    // 머리글에서 Alt+←·→ 한 번이 바꾸는 열 폭이다 (논리 픽셀).
+    inline constexpr float table_key_resize_step { 8.0f };
     // 열 경계 손잡이가 보조 기술에 알리는 폭의 위 끝이다 (논리 픽셀). 지금 폭이 더 넓으면 그 폭이다.
     //  - 열 폭에는 위 한도가 없다. 범위(UIA RangeValue)는 위 끝이 있어야 서므로 알리는 값일 뿐이고, 끌기와 값 정하기를
     //    막지 않는다.
@@ -252,6 +254,20 @@ namespace luil {
         //    요소 안의 누를 수 있는 것(단추·체크 상자)을 누르면 그것의 동작이고 정렬은 청하지 않는다.
         //  - 보조 기술은 머리글 칸(HeaderItem) 아래에 그 요소를 자식으로 읽는다. 칸의 이름은 그대로 열 이름이다.
         table_header_builder build_header {};
+        // 머리글 줄의 키보드 커서가 선 열이다 (열 키, 앱 상태). 비었거나 `columns`에 없는 키면 커서는 본문에 있다.
+        std::u8string header_column {};
+        // 머리글 커서를 이 열로 옮기자는 메시지다. **있으면 머리글 줄이 화살표 이동에 든다.** 빈 키는 본문으로 돌아가자는 것이다.
+        //  - 본문의 첫 행에서 ↑가 머리글로 들어간다. 들어가는 열은 `cell_column`이고, 없으면 창에 보이는 첫 열이다.
+        //  - 머리글에서 ←·→·Home·End는 열 이동, ↓는 본문, Enter·Space는 `sort_request`, Alt+←·→는 열 폭
+        //    (`table_key_resize_step`), Ctrl+Shift+←·→는 열 순서(`reorder_column`)다. 옮긴 열이 창 밖이면
+        //    `scroll_horizontal`로 들인다. 키보드 컨텍스트 메뉴는 그 열의 `column_menu`다.
+        //  - 폭은 `resizable`이고 `resize_column`이 있는 열만 바뀐다. `resize_column_to`가 있으면 그 값으로, 없으면
+        //    변화량으로 내고 `resize_column_end`가 뒤따른다. 순서는 끌어 놓기처럼 고정 구역 경계를 넘지 않는다.
+        //  - 초점은 본문에 남는다. Tab의 자리가 늘지 않고, 본문이 Tab의 자리일 때(`rows.move`·`move_with`·`activate`)
+        //    닿는다.
+        //  - **앱은 행 커서를 옮기거나 행을 고르는 메시지(`rows.move`·`move_with`·`select`·`pick`)를 받으면
+        //    `header_column`을 비운다.** 초점이 표를 떠나면 표가 빈 키를 낸다. 편집 중(`editing`)에는 서지 않는다.
+        table_column_message_factory move_header_column {};
     };
 
     // 열 하나가 차지하는 가로 자리다 (논리 픽셀, 가로 스크롤 전).
@@ -328,6 +344,8 @@ namespace luil {
     //  - 열 경계를 끌면 폭 변화량을, 머리글을 누르면 정렬 요청을 낸다. 정렬과 폭 저장은 앱의 몫이다.
     //  - 보조 기술은 본문을 표(DataGrid)로, 행을 DataItem으로, 머리글 칸을 HeaderItem으로 읽는다.
     //  - 앞 열 몇 개는 가로 스크롤에서 제자리에 세울 수 있다 (`table_config::frozen_columns`). 흐르는 열은 고정 구역 밖으로 잘린다.
+    //  - 머리글 줄은 화살표 이동에 넣을 수 있다 (`table_config::move_header_column`). 정렬·열 폭·열 순서가 키로 선다.
+    //  - 열 순서를 바꿀 수 있는 표(`reorder_column`)의 머리글 칸은 그 열의 자리를 값(RangeValue)으로도 읽고 바꾼다.
     //
     // 아직 없는 것은 table-design.md의 "범위"에 있다 (열 가상화, 셀 범위 선택, Grid·Table 패턴, 오른쪽 고정).
     class table_element final : public ui_element
@@ -361,6 +379,9 @@ namespace luil {
         //    왼쪽 끝이 표의 시작이라 늘 0이다 — 경계와 맞춰 답하면 본문에 초점이 갈 때마다 표가 되돌아간다.
         //  - 한계: 왼쪽 밖이나 고정 구역 아래에 일부 숨은 칸은 이 길로 들이지 못한다. 셀 커서와 F2 길은 들인다.
         [[nodiscard]] float scroll_delta_to_reveal(const rect_f& target) const override;
+        // 머리글 커서가 서 있을 때만 Alt+←·→(`u8"resize-column"`, `resize_column`이 있을 때)와
+        // Ctrl+Shift+←·→(`u8"move-column"`, `reorder_column`이 있을 때)를 답한다.
+        [[nodiscard]] std::vector<key_hint> key_hints() const override;
 
         // 행 칸과 머리글이 배치에서 읽는다 (같은 tree 안의 부품이라 표가 먼저 배치된다).
         [[nodiscard]] const table_config& config() const noexcept;
@@ -379,6 +400,20 @@ namespace luil {
         [[nodiscard]] std::optional<std::vector<input_action>> handle_key(const key_pressed_event& event) const;
         [[nodiscard]] std::optional<std::vector<input_action>> move_cell(bool forward) const;
         [[nodiscard]] std::optional<std::vector<input_action>> start_edit() const;
+        // 머리글 줄의 키보드다 (`table_config::move_header_column`).
+        //  - 본문의 걸음 키·Enter·Space·메뉴 키는 본문이 먼저 받으므로, 지은 본문의 그 자리를 표가 감싼다.
+        void install_header_keys();
+        // 걸음 키가 머리글의 것이면 낼 메시지다. 본문의 것이면 nullopt다. `modified`는 Shift·Ctrl이 함께인가다.
+        [[nodiscard]] std::optional<std::vector<input_action>> step_header(value_step step, bool modified) const;
+        // 머리글 커서가 서 있을 때 본문이 쓰지 않은 키다.
+        [[nodiscard]] std::optional<std::vector<input_action>> handle_header_key(const key_pressed_event& event) const;
+        [[nodiscard]] std::vector<input_action> go_header(std::size_t column) const;
+        [[nodiscard]] std::vector<input_action> sort_header_column() const;
+        [[nodiscard]] std::vector<input_action> resize_header_column(bool wider) const;
+        [[nodiscard]] std::vector<input_action> reorder_header_column(bool forward) const;
+        [[nodiscard]] input_action open_header_menu(const ui_action_context& context) const;
+        // 그 자리에 설 열이 창 밖이면 들이는 메시지를 `actions`에 더한다.
+        void append_reveal(std::vector<input_action>& actions, const table_column_span& span, std::size_t column) const;
         // 그 열을 창 안으로 들이는 가로 스크롤 변화량이다 (이미 보이면 0).
         [[nodiscard]] float reveal_delta(std::size_t column) const noexcept;
         [[nodiscard]] std::optional<std::size_t> column_index(std::u8string_view key) const noexcept;
@@ -386,6 +421,10 @@ namespace luil {
         void resolve_columns(float available, float scale);
         // 비율 열이 하나라도 있는가다.
         bool weighted_ { false };
+        // 머리글 줄이 화살표 이동에 드는가다 (`move_header_column`이 있고 편집 중이 아니다).
+        bool header_keys_ { false };
+        // 머리글 커서가 선 열이다. 비면 커서는 본문에 있다.
+        std::optional<std::size_t> header_cursor_ {};
         ui_element* header_ { nullptr };
         virtual_list_element* body_ { nullptr };
         scrollbar_element* horizontal_bar_ { nullptr };

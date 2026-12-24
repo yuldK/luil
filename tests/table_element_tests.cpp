@@ -2021,3 +2021,411 @@ TEST_CASE("Three equal columns divide the available width without an extra bar",
     REQUIRE(luil::table_scrollbars_for(config, 272.0f, 100.5f, 300.0f, 1.0f, desktop_metrics()) == luil::table_scrollbars { false, false });
     REQUIRE(luil::table_scrollbars_for(config, 272.0f, 100.0f, 300.0f, 1.0f, desktop_metrics()) == luil::table_scrollbars { true, true });
 }
+
+namespace {
+    struct header_intent
+    {
+        std::u8string column {};
+    };
+
+    struct reorder_intent
+    {
+        std::u8string moved {};
+        std::u8string target {};
+    };
+
+    struct resize_to_intent
+    {
+        std::u8string column {};
+        float width { 0.0f };
+    };
+
+    struct menu_intent
+    {
+        std::u8string column {};
+        float x { 0.0f };
+        float y { 0.0f };
+    };
+
+    struct row_menu_intent
+    {
+        std::u8string key {};
+    };
+
+    // 머리글 줄이 화살표 이동에 드는 표다. `header`가 비었으면 커서는 본문에 있다.
+    [[nodiscard]] luil::table_config header_config(const std::u8string& header)
+    {
+        luil::table_config config { make_config() };
+        config.header_column = header;
+        config.move_header_column = [](const std::u8string& column) { return luil::make_app_action(header_intent { column }); };
+        config.reorder_column = [](const std::u8string& moved, const std::u8string& target) { return luil::make_app_action(reorder_intent { moved, target }); };
+        return config;
+    }
+
+    // 새로 지은 표의 본문에 초점을 두고 키 하나를 보낸다.
+    [[nodiscard]] std::vector<luil::input_action> keyed(luil::table_config config, const luil::key_code key, const bool control = false, const bool shift = false, const bool alt = false)
+    {
+        luil::interaction_controller controller {};
+        controller.set_tree(published(std::move(config)));
+        focus_body(controller);
+        return controller.process(luil::key_pressed_event { key, control, shift, alt, false, at(10) });
+    }
+
+    // 낸 것이 머리글 커서를 `column`으로 옮기자는 메시지인가.
+    [[nodiscard]] bool moves_header(const std::vector<luil::input_action>& actions, const std::u8string& column)
+    {
+        const header_intent* const moved { message_at<header_intent>(actions, 0) };
+        return moved != nullptr && moved->column == column;
+    }
+}
+
+TEST_CASE("Up on the first row enters the table header", "[ui][table][keys][table-header-keys]")
+{
+    REQUIRE(moves_header(keyed(header_config({}), luil::key_code::arrow_up), u8"name"));
+
+    // 셀 커서가 있으면 그 열로 들어간다.
+    luil::table_config cells { header_config({}) };
+    cells.cell_column = u8"author";
+    REQUIRE(moves_header(keyed(std::move(cells), luil::key_code::arrow_up), u8"author"));
+
+    // 첫 행이 아니면 ↑는 행의 것이다.
+    luil::table_config second { header_config({}) };
+    second.rows.cursor = u8"row-b";
+    const std::vector<luil::input_action> upward { keyed(std::move(second), luil::key_code::arrow_up) };
+    REQUIRE(message_at<move_intent>(upward, 0) != nullptr);
+    REQUIRE(message_at<move_intent>(upward, 0)->key == u8"row-a");
+
+    // 고를 수 없는 줄이 앞에 있으면 첫 활성 행이 첫 행이다.
+    luil::table_config titled { header_config({}) };
+    titled.rows.items[0].enabled = false;
+    titled.rows.cursor = u8"row-b";
+    REQUIRE(moves_header(keyed(std::move(titled), luil::key_code::arrow_up), u8"name"));
+
+    // 수식 키와 함께인 ↑는 들어가지 않는다.
+    REQUIRE(keyed(header_config({}), luil::key_code::arrow_up, true).empty());
+    REQUIRE(keyed(header_config({}), luil::key_code::arrow_up, false, false, true).empty());
+
+    // 행이 없는 표도 머리글에 닿는다.
+    luil::table_config empty { header_config({}) };
+    empty.rows.items.clear();
+    REQUIRE(moves_header(keyed(std::move(empty), luil::key_code::arrow_up), u8"name"));
+
+    // 행 커서를 옮기지 않고 실행만 받는 본문도 같다.
+    luil::table_config run_only { header_config({}) };
+    run_only.rows.move = nullptr;
+    run_only.rows.activate = [](const std::u8string& key) { return luil::make_app_action(move_intent { key }); };
+    REQUIRE(moves_header(keyed(std::move(run_only), luil::key_code::arrow_up), u8"name"));
+
+    // 머리글 이동을 켜지 않았거나 편집 중이면 지금과 같다.
+    REQUIRE(keyed(make_config(), luil::key_code::arrow_up).empty());
+    luil::table_config editing { header_config(u8"name") };
+    editing.editing = luil::table_cell_ref { u8"row-a", u8"name" };
+    const std::shared_ptr<const luil::ui_tree> editing_tree { published(std::move(editing)) };
+    REQUIRE(find(*editing_tree, { luil::ui_element_kind::table, u8"files" }).key_hints().empty());
+    REQUIRE(find(*editing_tree, { luil::ui_element_kind::table, u8"files" }).focus_leave_action() == nullptr);
+}
+
+TEST_CASE("Entering the header brings the first column in sight into view", "[ui][table][keys][table-header-keys]")
+{
+    // 앞 열이 80이라 끝까지(76) 흘려도 창 왼쪽에 걸치고, 더 좁히면(40) 창 밖으로 나간다.
+    luil::table_config scrolled { header_config({}) };
+    scrolled.columns[0].width = 40.0f;
+    scrolled.columns[0].min_width = 20.0f;
+    scrolled.columns[1].width = 120.0f;
+    scrolled.columns[2].width = 120.0f;
+    scrolled.scroll_x = 60.0f;
+    const std::vector<luil::input_action> entered { keyed(std::move(scrolled), luil::key_code::arrow_up) };
+    REQUIRE(moves_header(entered, u8"author"));
+    REQUIRE(message_at<scroll_x_intent>(entered, 1) != nullptr);
+    REQUIRE(message_at<scroll_x_intent>(entered, 1)->delta == -20.0f);
+}
+
+TEST_CASE("Header keys move between columns, sort, and return to the rows", "[ui][table][keys][table-header-keys]")
+{
+    // → 는 옆 열이고, 창 밖으로 넘친 열은 들인다. 작성자 열의 끝(250)이 창(184)보다 66 뒤다.
+    const std::vector<luil::input_action> right { keyed(header_config(u8"name"), luil::key_code::arrow_right) };
+    REQUIRE(moves_header(right, u8"author"));
+    REQUIRE(message_at<scroll_x_intent>(right, 1) != nullptr);
+    REQUIRE(message_at<scroll_x_intent>(right, 1)->delta == 66.0f);
+    REQUIRE(moves_header(keyed(header_config(u8"author"), luil::key_code::arrow_left), u8"name"));
+    // 끝에서는 키만 삼킨다.
+    REQUIRE(keyed(header_config(u8"name"), luil::key_code::arrow_left).empty());
+    REQUIRE(keyed(header_config(u8"revision"), luil::key_code::arrow_right).empty());
+    REQUIRE(moves_header(keyed(header_config(u8"author"), luil::key_code::home), u8"name"));
+    REQUIRE(moves_header(keyed(header_config(u8"name"), luil::key_code::end), u8"revision"));
+
+    // ↓는 본문으로 돌아간다. 행 커서는 그대로다.
+    const std::vector<luil::input_action> down { keyed(header_config(u8"author"), luil::key_code::arrow_down) };
+    REQUIRE(down.size() == 1u);
+    REQUIRE(moves_header(down, u8""));
+
+    // 머리글에 선 동안 행의 키는 쉰다.
+    for (const luil::key_code key : { luil::key_code::arrow_up, luil::key_code::page_up, luil::key_code::page_down, luil::key_code::f2 })
+        REQUIRE(keyed(header_config(u8"name"), key).empty());
+
+    // Enter와 Space는 정렬이다. 정렬할 수 없는 열은 삼킨다.
+    for (const luil::key_code key : { luil::key_code::enter, luil::key_code::space })
+    {
+        const std::vector<luil::input_action> sorted { keyed(header_config(u8"author"), key) };
+        REQUIRE(message_at<sort_intent>(sorted, 0) != nullptr);
+        REQUIRE(message_at<sort_intent>(sorted, 0)->column == u8"author");
+        REQUIRE(keyed(header_config(u8"revision"), key).empty());
+
+        // 본문이 Enter·Space를 실행으로 쓰는 표에서도 같고, 본문에서는 그대로 실행이다.
+        luil::table_config runs { header_config(u8"author") };
+        runs.rows.activate = [](const std::u8string& row) { return luil::make_app_action(cell_intent { u8"run", { row, {} } }); };
+        luil::table_config rows { runs };
+        rows.header_column.clear();
+        REQUIRE(message_at<sort_intent>(keyed(std::move(runs), key), 0) != nullptr);
+        const std::vector<luil::input_action> ran { keyed(std::move(rows), key) };
+        REQUIRE(message_at<cell_intent>(ran, 0) != nullptr);
+    }
+
+    // 없는 열을 가리키면 커서는 본문에 있다.
+    const std::vector<luil::input_action> stale { keyed(header_config(u8"gone"), luil::key_code::arrow_down) };
+    REQUIRE(message_at<move_intent>(stale, 0) != nullptr);
+
+    // 셀 탐색이 켜진 표의 머리글에서 ←·→는 셀 커서가 아니라 머리글 커서다.
+    luil::table_config cells { header_config(u8"name") };
+    cells.cell_column = u8"name";
+    cells.move_column = [](const std::u8string& column) { return luil::make_app_action(column_intent { column }); };
+    REQUIRE(moves_header(keyed(std::move(cells), luil::key_code::arrow_right), u8"author"));
+}
+
+TEST_CASE("The table header adds no Tab stop and typing does not move the rows", "[ui][table][keys][table-header-keys]")
+{
+    const std::shared_ptr<const luil::ui_tree> tree { published(header_config(u8"name")) };
+    for (const std::u8string key : { u8"name", u8"author", u8"revision" })
+    {
+        REQUIRE_FALSE(find(*tree, { luil::ui_element_kind::table_header_cell, part(key) }).focusable());
+        REQUIRE_FALSE(find(*tree, { luil::ui_element_kind::table_column_position, part(key) }).focusable());
+    }
+
+    editor_policy policy {};
+    luil::interaction_controller controller { &policy };
+    controller.set_tree(tree);
+    focus_body(controller);
+    REQUIRE(controller.process(luil::character_typed_event { U'r', at(10) }).empty());
+    // 같은 글자가 본문에서는 행 커서를 옮긴다.
+    luil::interaction_controller rows {};
+    rows.set_tree(published(header_config({})));
+    focus_body(rows);
+    REQUIRE(message_at<move_intent>(rows.process(luil::character_typed_event { U'r', at(10) }), 0) != nullptr);
+    REQUIRE(policy.keys == 0);
+}
+
+TEST_CASE("Alt and an arrow resize the header column within the drag limits", "[ui][table][keys][table-header-keys]")
+{
+    const auto resize = [](luil::table_config config, const luil::key_code key) { return keyed(std::move(config), key, false, false, true); };
+    const std::vector<luil::input_action> wider { resize(header_config(u8"name"), luil::key_code::arrow_right) };
+    REQUIRE(wider.size() == 2u);
+    REQUIRE(message_at<resize_intent>(wider, 0) != nullptr);
+    REQUIRE(message_at<resize_intent>(wider, 0)->column == u8"name");
+    REQUIRE(message_at<resize_intent>(wider, 0)->delta == luil::table_key_resize_step);
+    REQUIRE(message_at<resize_end_intent>(wider, 1) != nullptr);
+    REQUIRE(message_at<resize_end_intent>(wider, 1)->column == u8"name");
+    REQUIRE(message_at<resize_intent>(resize(header_config(u8"name"), luil::key_code::arrow_left), 0)->delta == -luil::table_key_resize_step);
+
+    // 최소 폭(80)까지만 줄이고, 닿았으면 키만 삼킨다.
+    luil::table_config near { header_config(u8"name") };
+    near.columns[0].width = 84.0f;
+    REQUIRE(message_at<resize_intent>(resize(std::move(near), luil::key_code::arrow_left), 0)->delta == -4.0f);
+    luil::table_config narrowest { header_config(u8"name") };
+    narrowest.columns[0].width = 80.0f;
+    REQUIRE(resize(std::move(narrowest), luil::key_code::arrow_left).empty());
+
+    // 절대 메시지가 있으면 그 폭을 낸다.
+    luil::table_config absolute { header_config(u8"name") };
+    absolute.resize_column_to = [](const std::u8string& column, const float width) { return luil::make_app_action(resize_to_intent { column, width }); };
+    const std::vector<luil::input_action> set { resize(std::move(absolute), luil::key_code::arrow_right) };
+    REQUIRE(message_at<resize_to_intent>(set, 0) != nullptr);
+    REQUIRE(message_at<resize_to_intent>(set, 0)->width == 168.0f);
+    REQUIRE(message_at<resize_end_intent>(set, 1) != nullptr);
+
+    // 넓힌 열의 끝이 창 밖이면 들인다. 작성자 열의 끝(258)이 창(184)보다 74 뒤다.
+    luil::table_config outside { header_config(u8"author") };
+    const std::vector<luil::input_action> revealed { resize(std::move(outside), luil::key_code::arrow_right) };
+    REQUIRE(message_at<scroll_x_intent>(revealed, 2) != nullptr);
+    REQUIRE(message_at<scroll_x_intent>(revealed, 2)->delta == 74.0f);
+
+    // 고정 열은 끌기처럼 흐르는 창이 한 걸음(48)까지 좁아지는 폭(136)에서 멈춘다.
+    const auto frozen = [&resize](const float width) {
+        luil::table_config config { header_config(u8"name") };
+        config.columns = frozen_layout_columns();
+        config.columns[0].width = width;
+        config.frozen_columns = 1u;
+        return resize(std::move(config), luil::key_code::arrow_right);
+    };
+    REQUIRE(message_at<resize_intent>(frozen(130.0f), 0)->delta == 6.0f);
+    REQUIRE(frozen(136.0f).empty());
+
+    // 끌 수 없는 열과 폭 메시지가 없는 표는 삼킨다.
+    luil::table_config fixed { header_config(u8"name") };
+    fixed.columns[0].resizable = false;
+    REQUIRE(resize(std::move(fixed), luil::key_code::arrow_right).empty());
+    luil::table_config deaf { header_config(u8"name") };
+    deaf.resize_column = nullptr;
+    REQUIRE(resize(std::move(deaf), luil::key_code::arrow_right).empty());
+
+    // 본문에 선 Alt+←·→는 앱 단축키로 흐른다.
+    editor_policy policy {};
+    luil::interaction_controller controller { &policy };
+    controller.set_tree(published(header_config({})));
+    focus_body(controller);
+    static_cast<void>(controller.process(luil::key_pressed_event { luil::key_code::arrow_left, false, false, true, false, at(10) }));
+    REQUIRE(policy.keys == 1);
+}
+
+TEST_CASE("Control, Shift and an arrow reorder the header column inside its zone", "[ui][table][keys][table-header-keys]")
+{
+    const auto reorder = [](luil::table_config config, const luil::key_code key) { return keyed(std::move(config), key, true, true); };
+    const std::vector<luil::input_action> right { reorder(header_config(u8"name"), luil::key_code::arrow_right) };
+    REQUIRE(message_at<reorder_intent>(right, 0) != nullptr);
+    REQUIRE(message_at<reorder_intent>(right, 0)->moved == u8"name");
+    REQUIRE(message_at<reorder_intent>(right, 0)->target == u8"author");
+    // 옮긴 뒤의 자리(90에서 250)가 창(184) 밖이라 들인다.
+    REQUIRE(message_at<scroll_x_intent>(right, 1) != nullptr);
+    REQUIRE(message_at<scroll_x_intent>(right, 1)->delta == 66.0f);
+    const std::vector<luil::input_action> left { reorder(header_config(u8"author"), luil::key_code::arrow_left) };
+    REQUIRE(message_at<reorder_intent>(left, 0) != nullptr);
+    REQUIRE(message_at<reorder_intent>(left, 0)->target == u8"name");
+
+    REQUIRE(reorder(header_config(u8"name"), luil::key_code::arrow_left).empty());
+    REQUIRE(reorder(header_config(u8"revision"), luil::key_code::arrow_right).empty());
+    luil::table_config deaf { header_config(u8"name") };
+    deaf.reorder_column = nullptr;
+    REQUIRE(reorder(std::move(deaf), luil::key_code::arrow_right).empty());
+
+    // 고정 열과 흐르는 열은 서로 자리를 바꾸지 않는다.
+    const auto frozen = [&reorder](const std::u8string& column, const luil::key_code key) {
+        luil::table_config config { header_config(column) };
+        config.columns = frozen_layout_columns();
+        config.frozen_columns = 1u;
+        return reorder(std::move(config), key);
+    };
+    REQUIRE(frozen(u8"name", luil::key_code::arrow_right).empty());
+    REQUIRE(frozen(u8"alpha", luil::key_code::arrow_left).empty());
+    REQUIRE(message_at<reorder_intent>(frozen(u8"alpha", luil::key_code::arrow_right), 0) != nullptr);
+}
+
+TEST_CASE("The header cursor answers its key hints", "[ui][table][keys][table-header-keys]")
+{
+    const std::shared_ptr<const luil::ui_tree> header { published(header_config(u8"name")) };
+    const std::vector<luil::key_hint> hints { find(*header, { luil::ui_element_kind::table, u8"files" }).key_hints() };
+    REQUIRE(hints.size() == 4u);
+    REQUIRE(hints[0].identifier == u8"resize-column");
+    REQUIRE(hints[0].keys.alt);
+    REQUIRE(hints[2].identifier == u8"move-column");
+    REQUIRE(hints[2].keys.control);
+    REQUIRE(hints[2].keys.shift);
+
+    const std::shared_ptr<const luil::ui_tree> rows { published(header_config({})) };
+    REQUIRE(find(*rows, { luil::ui_element_kind::table, u8"files" }).key_hints().empty());
+}
+
+TEST_CASE("The keyboard context menu in the header opens the column menu at its cell", "[ui][table][keys][table-header-keys]")
+{
+    const auto with_menus = [](const std::u8string& column) {
+        luil::table_config config { header_config(column) };
+        config.column_menu = [](const std::u8string& key, const luil::ui_action_context& context) { return luil::make_app_action(menu_intent { key, context.x, context.y }); };
+        config.rows.context_menu = [](const std::u8string& key, const luil::ui_action_context&) { return luil::make_app_action(row_menu_intent { key }); };
+        return config;
+    };
+    const auto menu = [](luil::table_config config) { return keyed(std::move(config), luil::key_code::f10, false, true); };
+
+    const std::vector<luil::input_action> header { menu(with_menus(u8"name")) };
+    REQUIRE(message_at<menu_intent>(header, 0) != nullptr);
+    REQUIRE(message_at<menu_intent>(header, 0)->column == u8"name");
+    REQUIRE(message_at<menu_intent>(header, 0)->x == 80.0f);
+    REQUIRE(message_at<menu_intent>(header, 0)->y == luil::table_header_height / 2.0f);
+
+    // 본문에서는 행의 메뉴다.
+    REQUIRE(message_at<row_menu_intent>(menu(with_menus({})), 0) != nullptr);
+
+    // 행 메뉴가 없거나 행이 없어도 머리글의 메뉴는 열린다.
+    luil::table_config plain { with_menus(u8"name") };
+    plain.rows.context_menu = nullptr;
+    REQUIRE(message_at<menu_intent>(menu(std::move(plain)), 0) != nullptr);
+    luil::table_config empty { with_menus(u8"name") };
+    empty.rows.items.clear();
+    REQUIRE(message_at<menu_intent>(menu(std::move(empty)), 0) != nullptr);
+}
+
+TEST_CASE("Focus leaving the table sends the header cursor back", "[ui][table][keys][table-header-keys]")
+{
+    luil::interaction_controller controller {};
+    controller.set_tree(published(header_config(u8"name")));
+    focus_body(controller);
+    const std::vector<luil::input_action> left { controller.process(luil::pointer_pressed_event { 500.0f, 500.0f, luil::pointer_button::left, at(10) }) };
+    REQUIRE(controller.snapshot().focused == luil::ui_element_id {});
+    REQUIRE(moves_header(left, u8""));
+}
+
+TEST_CASE("The header cursor ring replaces the row cursor ring", "[ui][table][raster][table-header-keys]")
+{
+    const luil::ui_color_palette palette { luil::color_palette_for(luil::color_theme::dark) };
+    luil::interaction_snapshot focused {};
+    focused.focused = { luil::ui_element_kind::virtual_list, u8"files" };
+    focused.focus_visible = true;
+    const auto draw = [&focused](luil::table_config config, luil::testing::raster_frame& frame) {
+        config.cell_text = nullptr;
+        config.rows.cursor = u8"row-b";
+        for (luil::virtual_list_item& item : config.rows.items)
+            item.label.clear();
+        for (luil::table_column& column : config.columns)
+            column.header.clear();
+        frame.draw(*published(std::move(config), 2.0f), focused);
+    };
+    // 머리글의 이름 칸은 물리 [0, 320) × [0, 56), 커서 행(둘째 줄)은 [96, 136)이다. 본문의 초점 테가 닿는 가장자리(본문
+    // 위로 번지는 몫까지)는 뺀다.
+    const luil::rect_f cell { 0.0f, 0.0f, 318.0f, 46.0f };
+    const luil::rect_f row { 20.0f, 96.0f, 300.0f, 40.0f };
+
+    luil::testing::raster_frame header_frame { 400, 600, palette, 2.0f };
+    draw(header_config(u8"name"), header_frame);
+    REQUIRE(header_frame.count_color(cell, palette.focus_ring) > 0);
+    REQUIRE(header_frame.count_color(row, palette.accent) == 0);
+
+    luil::testing::raster_frame row_frame { 400, 600, palette, 2.0f };
+    draw(header_config({}), row_frame);
+    REQUIRE(row_frame.count_color(cell, palette.focus_ring) == 0);
+    REQUIRE(row_frame.count_color(row, palette.accent) > 0);
+}
+
+TEST_CASE("Assistive technology reads a column position and sets it to reorder", "[ui][table][accessibility][table-access][table-header-keys]")
+{
+    const std::shared_ptr<const luil::ui_tree> tree { published(header_config({})) };
+    const luil::ui_element& position { find(*tree, { luil::ui_element_kind::table_column_position, part(u8"name") }) };
+    const luil::access_info info { position.accessibility() };
+    REQUIRE(info.role == luil::access_role::slider);
+    REQUIRE(info.name == u8"이름");
+    REQUIRE(info.range.has_value());
+    REQUIRE(info.range->minimum == 1.0f);
+    REQUIRE(info.range->maximum == 3.0f);
+    REQUIRE(info.range->value == 1.0f);
+
+    const auto set = [&position](const float value) { return luil::plan_access_request(position, { luil::access_command::set_value, value }); };
+    const std::optional<std::vector<luil::input_action>> moved { set(2.0f) };
+    REQUIRE(moved.has_value());
+    REQUIRE(message_at<reorder_intent>(*moved, 0) != nullptr);
+    REQUIRE(message_at<reorder_intent>(*moved, 0)->moved == u8"name");
+    REQUIRE(message_at<reorder_intent>(*moved, 0)->target == u8"author");
+    // 범위 밖은 끝 자리고, 지금 자리는 할 일이 없다.
+    REQUIRE(message_at<reorder_intent>(*set(10.0f), 0)->target == u8"revision");
+    REQUIRE(set(1.0f)->empty());
+    REQUIRE_FALSE(set(std::numeric_limits<float>::quiet_NaN()).has_value());
+
+    // 순서를 바꿀 수 없는 표에는 값이 없다.
+    REQUIRE(published(make_config())->find({ luil::ui_element_kind::table_column_position, part(u8"name") }) == nullptr);
+
+    // 값의 범위는 끌어 놓을 수 있는 구역이다. 구역에 혼자인 열에는 값이 없다.
+    luil::table_config frozen { header_config({}) };
+    frozen.columns = frozen_layout_columns();
+    frozen.frozen_columns = 1u;
+    const std::shared_ptr<const luil::ui_tree> zoned { published(std::move(frozen)) };
+    REQUIRE(zoned->find({ luil::ui_element_kind::table_column_position, part(u8"name") }) == nullptr);
+    const luil::access_info alpha { find(*zoned, { luil::ui_element_kind::table_column_position, part(u8"alpha") }).accessibility() };
+    REQUIRE(alpha.range->minimum == 2.0f);
+    REQUIRE(alpha.range->maximum == 4.0f);
+    REQUIRE(alpha.range->value == 2.0f);
+}
