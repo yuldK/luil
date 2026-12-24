@@ -91,13 +91,17 @@ namespace mobile_demo {
         }
         if (const auto* const undo { message.get<toast_undo_intent>() }; undo != nullptr)
         {
-            for (auto position = toasts_.begin(); position != toasts_.end(); ++position)
-            {
-                if (position->id != undo->id)
-                    continue;
-                toasts_.erase(position);
-                break;
-            }
+            remove(undo->id);
+            return true;
+        }
+        if (const auto* const close { message.get<toast_close_intent>() }; close != nullptr)
+        {
+            remove(close->id);
+            return true;
+        }
+        if (const auto* const attention { message.get<toast_attention_intent>() }; attention != nullptr)
+        {
+            attend(attention->id, attention->attended);
             return true;
         }
         if (const auto* const bar { message.get<info_bar_intent>() }; bar != nullptr)
@@ -154,13 +158,38 @@ namespace mobile_demo {
         toasts_.push_back(std::move(entry));
     }
 
+    void toasts_page::remove(const std::u8string_view id)
+    {
+        std::erase_if(toasts_, [id](const toast_entry& entry) { return entry.id == id; });
+    }
+
+    void toasts_page::attend(const std::u8string_view id, const bool attended)
+    {
+        // 지운 토스트의 끝 알림은 흘려보낸다.
+        const auto found { std::find_if(toasts_.begin(), toasts_.end(), [id](const toast_entry& entry) { return entry.id == id; }) };
+        if (found == toasts_.end())
+            return;
+        const std::chrono::steady_clock::time_point now { std::chrono::steady_clock::now() };
+        if (attended)
+        {
+            if (found->paused_at.has_value() == false)
+                found->paused_at = now;
+            return;
+        }
+        if (found->paused_at.has_value())
+        {
+            found->shown_at += now - *found->paused_at;
+            found->paused_at.reset();
+        }
+    }
+
     void toasts_page::prune()
     {
-        // 만료된 토스트를 지운다.
+        // 만료된 토스트를 지운다. 시계를 멈춘 것은 두고 본다.
         // 만료 시각은 next_expiry가 driver의 next_tick으로 예고하므로
         // 메시지가 없어도 그 시각의 tick이 이 함수를 불러 목록이 실제로 준다.
         const std::chrono::steady_clock::time_point now { std::chrono::steady_clock::now() };
-        std::erase_if(toasts_, [now](const toast_entry& entry) { return entry.duration.count() > 0 && now >= entry.shown_at + entry.duration; });
+        std::erase_if(toasts_, [now](const toast_entry& entry) { return entry.paused_at.has_value() == false && entry.duration.count() > 0 && now >= entry.shown_at + entry.duration; });
     }
 
     std::optional<std::chrono::steady_clock::time_point> toasts_page::next_expiry() const
@@ -171,7 +200,7 @@ namespace mobile_demo {
         std::optional<std::chrono::steady_clock::time_point> next {};
         for (const toast_entry& entry : toasts_)
         {
-            if (entry.duration.count() == 0)
+            if (entry.duration.count() == 0 || entry.paused_at.has_value())
                 continue;
             const std::chrono::steady_clock::time_point at { entry.shown_at + entry.duration };
             if (next.has_value() == false || at < *next)
@@ -185,6 +214,7 @@ namespace mobile_demo {
         page_column column { u8"toasts" };
         column.note(u8"toasts-hint", u8"토스트는 아래쪽에 쌓인다.");
         column.note(u8"toasts-hint-2", u8"시간이 다 되면 흐려지며 사라진다.");
+        column.wrapped_note(u8"toasts-hint-3", u8"누르고 있는 동안은 시계가 멈추고, 닫기 단추로 바로 지운다.", width, scale);
         column.gap(12.0f);
 
         // 심각도별 트리거다. 좁은 화면에서는 두 줄로 나눈다.
@@ -423,11 +453,14 @@ namespace mobile_demo {
             toast.severity = entry.severity;
             toast.shown_at = entry.shown_at;
             toast.duration = entry.duration;
+            toast.paused = entry.paused_at.has_value();
+            const std::u8string id { entry.id };
+            toast.dismiss = luil::make_message_action(toast_close_intent { id });
+            toast.attention = [id](const bool attended) { return luil::make_app_action(toast_attention_intent { id, attended }); };
             // 계속 남는 토스트만 액션 버튼을 갖는다.
             //  - 흐려져 보이지 않는 토스트의 버튼이 눌리는 유령을 만들지 않는다.
             if (entry.duration.count() == 0)
             {
-                const std::u8string id { entry.id };
                 toast.action_label = u8"실행 취소";
                 toast.action = [id](const luil::ui_action_context&) -> std::vector<luil::input_action> {
                     return {
