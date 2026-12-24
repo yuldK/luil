@@ -121,7 +121,7 @@ namespace demo {
     // 묶음 하나를 한 줄로 적는다 ("변경: created a.txt, renamed a.txt→b.txt, rescan"). UIA Name으로 되읽는 글이다.
     [[nodiscard]] std::u8string describe_file_change_batch(const luil::file_change_batch& batch);
 
-    class files_page
+    class files_page : public styled_page
     {
     public:
         files_page();

@@ -162,7 +162,7 @@ namespace demo {
         std::u8string value {};
     };
 
-    class popups_page
+    class popups_page : public styled_page
     {
     public:
         // 오늘은 고정 날(2026-11-03)이다. test가 이것을 쓴다. 데모는 시작할 때 `local_today()`를 한 번 읽어 준다.

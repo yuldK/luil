@@ -59,7 +59,7 @@ namespace demo {
     // 경로의 확장자가 그 목록에 있는가 (대소문자를 가리지 않는다).
     [[nodiscard]] bool is_supported_image(std::u8string_view path);
 
-    class images_page
+    class images_page : public styled_page
     {
     public:
         // 이 페이지의 메시지를 처리했으면 참이다.

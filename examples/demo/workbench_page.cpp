@@ -1288,7 +1288,8 @@ namespace demo {
 
         luil::virtual_list_config& rows { table.rows };
         rows.items = change_items();
-        rows.row_height = 24.0f;
+        // 줄마다 고르는 체크가 선다.
+        rows.row_height = check_line_height(app_metrics());
         rows.multiple_selection = true;
         rows.selection = selection_.keys;
         rows.cursor = selection_.cursor;
@@ -1378,7 +1379,7 @@ namespace demo {
         find_config.submit = luil::make_message_action(workbench_find_step_intent { 1 });
         head->add(std::make_unique<luil::text_input_element>(luil::ui_element_id { kind_workbench_find_input }, luil::make_text_input_view(find_, find_composition_, target_workbench_find),
                       std::move(find_config)),
-            luil::stack_item { .weight = 1.0f, .cross_length = 28.0f, .minimum = 96.0f, .maximum = 180.0f });
+            luil::stack_item { .weight = 1.0f, .cross_length = button_row_height(app_metrics()), .minimum = 96.0f, .maximum = 180.0f });
         std::u8string count {};
         if (matched_query_.empty() == false)
             count = matches_.empty() ? std::u8string { u8"없음" } : to_u8(static_cast<int>(current_match_ + 1)) + u8"/" + to_u8(static_cast<int>(matches_.size()));
@@ -1392,8 +1393,9 @@ namespace demo {
             return button;
         };
         // 아이콘만 있는 단추는 정사각형으로 둔다 (글자 단추의 최소 폭을 쓰지 않는다).
-        head->add(step_button(u8"find-previous", luil::codicons::icon_arrow_up, u8"이전 찾은 곳", -1), luil::stack_item { .length = 28.0f, .cross_length = 28.0f });
-        head->add(step_button(u8"find-next", luil::codicons::icon_arrow_down, u8"다음 찾은 곳", 1), luil::stack_item { .length = 28.0f, .cross_length = 28.0f });
+        const float step { button_row_height(app_metrics()) };
+        head->add(step_button(u8"find-previous", luil::codicons::icon_arrow_up, u8"이전 찾은 곳", -1), luil::stack_item { .length = step, .cross_length = step });
+        head->add(step_button(u8"find-next", luil::codicons::icon_arrow_down, u8"다음 찾은 곳", 1), luil::stack_item { .length = step, .cross_length = step });
 
         // 읽기 전용 문서 칸이다. 줄 번호와 +/- 표시, 줄 바탕, 머리 줄의 굵은 색 구간, 찾은 곳을 같은 배치 값 위에 칠한다.
         //  - 코드 글꼴로 접지 않고 가로로 흘린다. 선택과 복사는 읽기 전용에서도 된다.
@@ -1420,7 +1422,7 @@ namespace demo {
         column_config.padding = luil::edge_insets::all(8.0f);
         column_config.spacing = 6.0f;
         auto column { std::make_unique<luil::stack_element>(workbench_id(u8"diff-column"), column_config) };
-        column->add(std::move(head), 28.0f);
+        column->add(std::move(head), button_row_height(app_metrics()));
         if (patch_error_.empty() == false)
             column->add(std::make_unique<luil::label_element>(workbench_id(u8"patch-error"), luil::label_config { .text = patch_error_, .color = luil::label_color_role::error }), 20.0f);
         column->add_flexible(std::make_unique<luil::text_area_element>(
@@ -1440,8 +1442,9 @@ namespace demo {
         luil::grid_config config {};
         config.columns = { luil::grid_track::fit(), luil::grid_track::flexible() };
         // 작성자 줄은 콤보가 검증 글을 칸 아래에 둘 자리만큼 높아진다.
-        const float author_height { author_error_.empty() ? 28.0f : 48.0f };
-        config.rows = { luil::grid_track::fit(28.0f), luil::grid_track::fixed(author_height), luil::grid_track::fit(28.0f) };
+        const float field_height { button_row_height(app_metrics()) };
+        const float author_height { author_error_.empty() ? field_height : field_height + 20.0f };
+        config.rows = { luil::grid_track::fit(field_height), luil::grid_track::fixed(author_height), luil::grid_track::fit(field_height) };
         config.column_spacing = 12.0f;
         config.row_spacing = 6.0f;
         auto form { std::make_unique<luil::grid_element>(workbench_id(u8"form"), std::move(config)) };

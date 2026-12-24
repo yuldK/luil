@@ -102,14 +102,14 @@ namespace demo {
         add_button(*switches, u8"inspector-down", u8"조상 아래로", inspector_command::levels_down, 96.0f);
         add_button(*switches, u8"inspector-outline", state_.outline_text(), inspector_command::toggle_outline, 128.0f);
         add_button(*switches, u8"inspector-palette", state_.palette_text(), inspector_command::toggle_palette, 144.0f);
-        column->add(std::move(switches), controls_height);
+        column->add(std::move(switches), control_slot(metrics_of(style_), controls_height));
 
         auto moves { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"inspector-moves" }, row_config) };
         add_button(*moves, u8"inspector-parent", u8"부모", inspector_command::select_parent, 80.0f);
         add_button(*moves, u8"inspector-child", u8"첫 자식", inspector_command::select_child, 80.0f);
         add_button(*moves, u8"inspector-prev", u8"이전", inspector_command::select_previous, 80.0f);
         add_button(*moves, u8"inspector-next", u8"다음", inspector_command::select_next, 80.0f);
-        column->add(std::move(moves), controls_height);
+        column->add(std::move(moves), control_slot(metrics_of(style_), controls_height));
 
         // 들여다볼 견본이다. 안쪽 여백(padding)과 간격(spacing)이 있는 stack이라 안쪽 여백 띠와 inset 수치가 보인다.
         luil::panel_config sample_config {};
@@ -125,7 +125,7 @@ namespace demo {
         auto sample_button { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_layout, u8"inspector-sample-button" }, luil::text_button_config { .text = u8"견본 단추" }) };
         // 아무 일도 하지 않는 단추다. 눌러서 검사 대상의 상태가 달라지지 않게 하면서도 hover와 초점을 받는다.
         sample_button->set_action(luil::ui_trigger::left_click, [](const luil::ui_action_context&) { return std::vector<luil::input_action> {}; });
-        sample_stack->add(std::move(sample_button), 28.0f);
+        sample_stack->add(std::move(sample_button), button_row_height(metrics_of(style_)));
         sample->set_content(std::move(sample_stack));
         // 안쪽 여백 위아래 8, 줄 22와 22, 단추 28, 간격 8 둘이라 높이는 104다.
         column->add(std::move(sample), 104.0f);

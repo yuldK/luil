@@ -13,6 +13,7 @@
 #include "demo/toasts_page.h"
 #include "demo/workbench_page.h"
 #include "demo/zoom_page.h"
+#include "demo_control_sizes.h"
 
 #include "luil/app/app_host.h"
 #include "luil/app/frame_render.h"
@@ -2960,4 +2961,43 @@ TEST_CASE("Every demo page arranges and draws with each color scheme and shape s
         send(theme, demo::shape_style_intent { shape.id });
         draw_all();
     }
+}
+
+TEST_CASE("The desktop demo pages give every control the height of a large control style", "[demo][layout]")
+{
+    const auto style { demo_tests::large_control_style() };
+    const auto require_fits = [&style](const std::u8string_view name, std::unique_ptr<luil::ui_element> page) {
+        const std::string page_name { name.begin(), name.end() };
+        CAPTURE(page_name);
+        CHECK(demo_tests::short_controls(std::move(page), style) == std::vector<std::string> {});
+    };
+
+    demo::gallery_page gallery {};
+    gallery.set_app_style(style);
+    require_fits(u8"overview", gallery.build_overview(1200.0f));
+    require_fits(u8"controls", gallery.build_controls());
+    demo::toasts_page toasts {};
+    toasts.set_app_style(style);
+    require_fits(u8"toasts", toasts.build(1200.0f, 900.0f, 1.0f));
+    demo::popups_page popups {};
+    popups.set_app_style(style);
+    require_fits(u8"popups", popups.build(1200.0f, 900.0f, 1.0f));
+    demo::rich_text_page rich_text {};
+    rich_text.set_app_style(style);
+    require_fits(u8"rich text", rich_text.build(1200.0f, 900.0f, 1.0f));
+    demo::tabs_page tabs {};
+    tabs.set_app_style(style);
+    require_fits(u8"tabs", tabs.build(1200.0f, 900.0f, 1.0f));
+    demo::zoom_page zoom {};
+    zoom.set_app_style(style);
+    require_fits(u8"zoom", zoom.build(1200.0f, 900.0f, 1.0f));
+    demo::inspector_page inspector {};
+    inspector.set_style(style);
+    require_fits(u8"inspector", inspector.build(1200.0f, 900.0f, 1.0f));
+    demo::lists_page lists {};
+    lists.set_app_style(style);
+    require_fits(u8"lists", lists.build(1200.0f, 900.0f, 1.0f));
+    demo::workbench_page workbench {};
+    workbench.set_app_style(style);
+    require_fits(u8"workbench", workbench.build(1200.0f, 900.0f, 1.0f));
 }

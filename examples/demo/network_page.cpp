@@ -660,11 +660,11 @@ namespace demo {
         config.padding = page_padding;
         auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"network" }, config) };
         add_page_header(*column, page_network, u8"network-hint", u8"내장 서버가 이 프로세스 안에서 돈다 — 인터넷 없이 된다. 주소를 고쳐 밖으로 보내도 된다.");
-        column->add(make_address_row(), 28.0f);
+        column->add(make_address_row(), control_slot(app_metrics(), 28.0f));
         column->add_gap(8.0f);
-        column->add(make_preset_strip(), 28.0f);
+        column->add(make_preset_strip(), control_slot(app_metrics(), 28.0f));
         column->add_gap(10.0f);
-        column->add(make_control_row(), luil::check_row_height);
+        column->add(make_control_row(), check_line_height(app_metrics()));
         column->add_gap(14.0f);
         column->add(make_label(luil::ui_element_id { kind_text, u8"network-header" }, header_text(), 12.0f, luil::label_color_role::primary), 18.0f);
         column->add_gap(6.0f);

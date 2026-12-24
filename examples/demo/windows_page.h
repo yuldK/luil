@@ -315,7 +315,7 @@ namespace demo {
         luil::hotkey_report report {};
     };
 
-    class windows_page
+    class windows_page : public styled_page
     {
     public:
         bool handle(const luil::app_message& message);

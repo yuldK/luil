@@ -225,9 +225,10 @@ namespace demo {
     std::unique_ptr<luil::ui_element> zoom_page::build(const float width, const float height, const float scale)
     {
         static_cast<void>(scale);
+        const float controls_row { control_slot(app_metrics(), controls_height) };
         // 바깥 여백, 머리, 단추 줄 둘과 그 뒤의 간격을 뺀 나머지다. 머리는 뒤의 간격까지 `page_header_height`다.
         viewport_ = { std::max(0.0f, width - page_padding.left - page_padding.right)
-            , std::max(0.0f, height - (page_padding.top + page_padding.bottom + page_header_height + 2.0f * controls_height + 2.0f * row_spacing))
+            , std::max(0.0f, height - (page_padding.top + page_padding.bottom + page_header_height + 2.0f * controls_row + 2.0f * row_spacing))
         };
         state_ = luil::zoom_about(config(), viewport_, 1.0f, {});
         auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"zoom-page" }, luil::stack_config { .spacing = row_spacing, .padding = page_padding }) };
@@ -262,7 +263,7 @@ namespace demo {
         language_toggle->set_action(luil::ui_trigger::left_click, luil::make_message_action(zoom_labels_intent { english_labels_ == false }));
         controls->add(std::move(language_toggle), 136.0f);
         controls->add(make_label({ kind_text, u8"zoom-label-language" }, english_labels_ ? u8"줌 단추 글: English" : u8"줌 단추 글: 기본", 13.0f, luil::label_color_role::primary), 148.0f);
-        column->add(std::move(controls), controls_height);
+        column->add(std::move(controls), controls_row);
         // 회전 단추 셋과 지금 각도다. 단추는 키(Shift+←/→/Home)와 같은 `rotate_by` 메시지를 보내 UIA가 Invoke로 되풀이한다.
         //  - 0도 복귀는 지금 각도를 되돌리는 상대 각도다. 이미 0도면 할 일이 없으므로 단추를 끈다. 켜 둔 채 빈 동작을 내면
         //    보조 기술의 Invoke가 오류로 끝난다.
@@ -282,10 +283,10 @@ namespace demo {
         rotation_controls->add(rotate_button(u8"zoom-rotate-left", u8"-15°", -settings.rotation_step), 56.0f);
         rotation_controls->add(rotate_button(u8"zoom-rotate-right", u8"+15°", settings.rotation_step), 56.0f);
         rotation_controls->add(rotate_button(u8"zoom-rotate-reset", u8"0°", -state_.rotation), 48.0f);
-        rotation_controls->add(std::make_unique<rotation_dial>(state_.rotation, settings.rotation_step), controls_height);
+        rotation_controls->add(std::make_unique<rotation_dial>(state_.rotation, settings.rotation_step), controls_row);
         rotation_controls->add(
             make_label({ kind_text, u8"zoom-rotation" }, u8"회전 " + to_u8(static_cast<int>(std::lround(state_.rotation))) + u8"°", 13.0f, luil::label_color_role::primary), 120.0f);
-        column->add(std::move(rotation_controls), controls_height);
+        column->add(std::move(rotation_controls), controls_row);
         auto view { std::make_unique<luil::zoom_view_element>(config()) };
         view->set_access_name(u8"도면 확대 보기");
         // 그림 위에서 포인터가 1.5초 멈추면 커서를 감춘다. 움직이거나 누르면 곧바로 돌아온다.

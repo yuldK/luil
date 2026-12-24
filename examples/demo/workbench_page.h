@@ -338,7 +338,7 @@ namespace demo {
         float width { 0.0f };
     };
 
-    class workbench_page
+    class workbench_page : public styled_page
     {
     public:
         workbench_page();

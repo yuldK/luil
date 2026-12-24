@@ -80,7 +80,7 @@ namespace demo {
         float scale { 1.0f };
     };
 
-    class webview_page
+    class webview_page : public styled_page
     {
     public:
         bool handle(const luil::app_message& message);

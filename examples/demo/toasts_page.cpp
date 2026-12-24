@@ -374,7 +374,7 @@ namespace demo {
         add_trigger(u8"success", u8"성공", luil::codicons::icon_pass, luil::toast_severity::success);
         add_trigger(u8"warning", u8"경고", luil::codicons::icon_warning, luil::toast_severity::warning);
         add_trigger(u8"error", u8"오류", luil::codicons::icon_error, luil::toast_severity::error);
-        page.add(std::move(row), luil::text_button_height);
+        page.add(std::move(row), button_row_height(app_metrics()));
         page.end_card();
 
         // "실행 취소"가 있는 토스트다. 계속 남는 것(duration 0)의 단추는 Tab 자리고, 사라지는 것의 단추에는 명령으로 들어간다.
@@ -394,7 +394,7 @@ namespace demo {
         add_undo(u8"focus-toasts", u8"토스트로 초점 옮기기", [](const luil::ui_action_context&) -> std::vector<luil::input_action> {
             return { luil::input_action { luil::ui_command::focus_toasts } };
         });
-        page.add(std::move(undo_row), luil::text_button_height);
+        page.add(std::move(undo_row), button_row_height(app_metrics()));
         page.end_card();
 
         // 정보 막대다. 토스트와 달리 닫기 전까지 남고, 본문은 폭에서 줄을 바꾼다.
@@ -431,7 +431,7 @@ namespace demo {
             auto reopen_row { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"info-bar-reopen-row" }, reopen_row_config) };
             reopen_row->add_fit(std::move(reopen));
             page.gap(8.0f);
-            page.add(std::move(reopen_row), luil::text_button_height);
+            page.add(std::move(reopen_row), button_row_height(app_metrics()));
         }
         page.end_card();
 
@@ -463,7 +463,7 @@ namespace demo {
         };
         add_opener(u8"toasts/tip-open-modal", u8"덮개로 열기", true);
         add_opener(u8"toasts/tip-open-modeless", u8"비모달로 열기", false);
-        page.add(std::move(row), luil::text_button_height);
+        page.add(std::move(row), button_row_height(app_metrics()));
         page.gap(8.0f);
 
         // 열림, 방향, 마지막 닫힘을 label로 그려 UIA가 되읽는다. 방향은 바라는 방향이고, 지난 frame에 대상을 찾지 못했으면 "대상 없음"이다.
@@ -537,7 +537,7 @@ namespace demo {
         add_button(u8"os-notification-replace", u8"OS 알림 바꾸기", os_notification_action::replace);
         add_button(u8"os-notification-close", u8"OS 알림 거두기", os_notification_action::close);
         add_button(u8"os-notification-permission", u8"알림 권한 묻기", os_notification_action::request_permission);
-        page.add(std::move(row), luil::text_button_height);
+        page.add(std::move(row), button_row_height(app_metrics()));
         page.gap(8.0f);
         page.add(make_label({ kind_text, u8"os-notification-status" }, u8"OS 알림 상태: " + availability_text(os_status_), 12.0f, luil::label_color_role::dim), 22.0f);
         page.add(make_label({ kind_text, u8"os-notification-result" }, u8"OS 알림 결과: " + result_text(os_result_), 12.0f, luil::label_color_role::dim), 22.0f);

@@ -52,13 +52,13 @@ namespace demo {
         page.add(make_label(luil::ui_element_id { kind_text, u8"rich-help" }, u8"범위를 골라 토글이나 Ctrl+B·I·U·K를 누른다. 고른 곳 없이 누르면 다음에 칠 글자의 서식이다.", 11.0f, luil::label_color_role::dim),
             18.0f);
         page.gap(6.0f);
-        page.add(sample_.make_toolbar(kind_layout, toolbar_spacing), luil::text_button_height);
+        page.add(sample_.make_toolbar(kind_layout, toolbar_spacing), button_row_height(app_metrics()));
         page.gap(6.0f);
         page.add(sample_.make_editor(kind_rich_editor_input, luil::make_text_input_view(sample_.state(), composition_, target_rich_editor)), editor_height);
         page.gap(6.0f);
         page.add(make_label(luil::ui_element_id { kind_text, u8"rich-state" }, sample_.status_text(), 11.0f, luil::label_color_role::dim), 16.0f);
         page.gap(8.0f);
-        page.add(sample_.make_clipboard_buttons(kind_layout, toolbar_spacing, clipboard_button_width), luil::text_button_height);
+        page.add(sample_.make_clipboard_buttons(kind_layout, toolbar_spacing, clipboard_button_width), button_row_height(app_metrics()));
         page.gap(6.0f);
         page.add(make_label(luil::ui_element_id { kind_text, u8"rich-clipboard" }, sample_.clipboard_text(), 11.0f, luil::label_color_role::dim), 16.0f);
         return page.finish(scroll_, [](const float delta) { return luil::make_app_action(rich_text_page_scroll_intent { delta }); });

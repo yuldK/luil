@@ -249,15 +249,15 @@ namespace demo {
                         style.variant == luil::tab_bar_variant::connected  ? u8"connected"
                             : style.variant == luil::tab_bar_variant::flat ? u8"flat"
                                                                            : u8"underline"),
-            luil::choice_toggle_height);
+            choice_row_height(metrics_of(app_style_)));
         column->add(setting_row(u8"close", u8"닫기 단추", { { u8"always", u8"늘 보이기" }, { u8"hover", u8"선택·포인터만" } },
                         style.close_visibility == luil::tab_close_visibility::always ? u8"always" : u8"hover"),
-            luil::choice_toggle_height);
+            choice_row_height(metrics_of(app_style_)));
         column->add(setting_row(u8"indicator", u8"상태 표시", { { u8"corner", u8"아이콘 모서리" }, { u8"slot", u8"닫기 단추 자리" } },
                         style.indicator_placement == luil::tab_indicator_placement::icon_corner ? u8"corner" : u8"slot"),
-            luil::choice_toggle_height);
-        column->add(setting_row(u8"overflow", u8"넘칠 때", { { u8"scroll", u8"스크롤" }, { u8"step", u8"한 탭씩" } }, step_overflow_ ? u8"step" : u8"scroll"), luil::choice_toggle_height);
-        column->add(setting_row(u8"width", u8"탭 폭", { { u8"fixed", u8"고정" }, { u8"shrink", u8"모자라면 줄이기" } }, shrink_ ? u8"shrink" : u8"fixed"), luil::choice_toggle_height);
+            choice_row_height(metrics_of(app_style_)));
+        column->add(setting_row(u8"overflow", u8"넘칠 때", { { u8"scroll", u8"스크롤" }, { u8"step", u8"한 탭씩" } }, step_overflow_ ? u8"step" : u8"scroll"), choice_row_height(metrics_of(app_style_)));
+        column->add(setting_row(u8"width", u8"탭 폭", { { u8"fixed", u8"고정" }, { u8"shrink", u8"모자라면 줄이기" } }, shrink_ ? u8"shrink" : u8"fixed"), choice_row_height(metrics_of(app_style_)));
         column->add_gap(8.0f);
 
         // 견본이다. 모양마다 막대 하나를 그림으로만 둔다 — 누르거나 초점이 가지 않고 보조 기술에는 이름 하나로 읽힌다.
@@ -380,7 +380,7 @@ namespace demo {
         config.padding = page_padding;
         auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"tabs" }, config) };
         add_page_header(*column, page_tabs, u8"tabs-hint", u8"탭을 끌어 순서를 바꾸고 창 밖에 놓으면 분리된다. 우클릭·Shift+F10은 탭 메뉴, 가운데 버튼은 닫기다.");
-        column->add(make_settings(), 5.0f * luil::choice_toggle_height + 4.0f * luil::choice_toggle_gap + 8.0f + tab_bar_height);
+        column->add(make_settings(), 5.0f * choice_row_height(metrics_of(app_style_)) + 4.0f * luil::choice_toggle_gap + 8.0f + tab_bar_height);
         column->add_gap(12.0f);
         auto toolbar { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"tabs-toolbar" }, luil::stack_config { .direction = luil::stack_direction::row, .spacing = 8.0f }) };
         for (const luil::app_command& command : tab_commands())
@@ -394,7 +394,7 @@ namespace demo {
             button->set_action(luil::ui_trigger::left_click, luil::make_message_action(tab_menu_command_intent { command.id }));
             toolbar->add_fit(std::move(button));
         }
-        column->add(std::move(toolbar), luil::text_button_height);
+        column->add(std::move(toolbar), button_row_height(metrics_of(app_style_)));
         column->add_gap(12.0f);
         column->add(std::move(bar), tab_bar_height);
         // 이어지는 모양은 선택된 탭이 내용 판과 한 판이라 사이를 띄우지 않는다. 판의 바탕이 선택된 탭 바탕(표면)과 같다.
@@ -620,7 +620,7 @@ namespace demo {
             auto restore { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_layout, u8"detached-restore" }, std::move(restore_config)) };
             restore->set_cursor(luil::ui_cursor::hand);
             restore->set_action(luil::ui_trigger::left_click, luil::make_message_action(tab_attach_intent { key }));
-            body->add(std::move(restore), { .length = luil::text_button_height, .cross_length = 200.0f });
+            body->add(std::move(restore), { .length = button_row_height(metrics_of(app_style_)), .cross_length = 200.0f });
             root->add_flexible(std::move(body));
             // 분리된 창의 막대도 같은 앱 스타일로 배치한다 — 고른 모양이 창마다 따로 놀지 않는다.
             window.tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(root), { 0.0f, 0.0f, item.width * scale, item.height * scale }, scale, {}, nullptr, &style_));

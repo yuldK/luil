@@ -61,7 +61,7 @@ namespace demo {
         };
         add_check(u8"ink-mouse", u8"마우스로 그리기", sketch_.mouse(), ink_command::toggle_mouse);
         add_check(u8"ink-touch", u8"손가락으로 그리기", sketch_.touch(), ink_command::toggle_touch);
-        column->add(std::move(controls), controls_height);
+        column->add(std::move(controls), control_slot(app_metrics(), controls_height));
 
         // 캔버스는 투명하다. 판(바탕·테두리)은 앱이 깐다.
         luil::panel_config board_config {};

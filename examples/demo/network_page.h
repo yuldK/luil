@@ -85,7 +85,7 @@ namespace demo {
     //  - `/beat`의 회차도 여기 산다. 서버 thread에서 불리므로 원자적으로 센다.
     [[nodiscard]] std::function<luil::testing::loopback_response(const luil::testing::loopback_request&)> make_network_handler();
 
-    class network_page
+    class network_page : public styled_page
     {
     public:
         // 이 페이지의 메시지를 처리했으면 참이다.

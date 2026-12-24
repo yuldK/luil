@@ -889,13 +889,13 @@ namespace demo {
         const bool open { tool_open_ };
         toggle->set_action(luil::ui_trigger::left_click,
             [open](const luil::ui_action_context&) -> std::vector<luil::input_action> { return { luil::make_app_action(tool_window_toggle_intent { open == false }) }; });
-        column->add(std::move(toggle), { .length = 26.0f, .cross_length = 140.0f });
+        column->add(std::move(toggle), { .length = control_slot(app_metrics(), 26.0f), .cross_length = 140.0f });
         column->add_gap(8.0f);
         // 아직 없는 창의 칸에 초점을 청한다. luil이 칸이 설 때까지 요청을 들고 있다가 한 번 이행한다.
         auto focus { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_tool_toggle, u8"focus" }, luil::text_button_config { .text = u8"도구 창 메모 칸에 초점" }) };
         focus->set_cursor(luil::ui_cursor::hand);
         focus->set_action(luil::ui_trigger::left_click, luil::make_message_action(tool_focus_intent {}));
-        column->add(std::move(focus), { .length = 26.0f, .cross_length = 180.0f });
+        column->add(std::move(focus), { .length = control_slot(app_metrics(), 26.0f), .cross_length = 180.0f });
         column->add_gap(18.0f);
 
         // 주 창의 전체 화면 전환이다.
@@ -926,7 +926,7 @@ namespace demo {
             fullscreen->set_action(luil::ui_trigger::left_click,
                 [](const luil::ui_action_context&) -> std::vector<luil::input_action> { return { luil::input_action { luil::ui_command::window_toggle_fullscreen } }; });
         }
-        column->add(std::move(fullscreen), { .length = 26.0f, .cross_length = 140.0f });
+        column->add(std::move(fullscreen), { .length = control_slot(app_metrics(), 26.0f), .cross_length = 140.0f });
         column->add_gap(6.0f);
 
         // 같은 전환을 앱 상태로 하는 길이다. 켜면 셸이 이 값을 매 frame 싣고 UI thread가 창과 대조한다.
@@ -937,7 +937,7 @@ namespace demo {
         frame_mode.checked = frame_fullscreen_.has_value();
         frame_mode.tooltip = u8"켜면 위 단추가 명령 대신 앱 상태를 뒤집고 창이 그 값을 따른다. 켜는 순간에는 보통 창이 된다";
         frame_mode.toggle = luil::make_message_action(frame_fullscreen_mode_intent { frame_fullscreen_.has_value() == false });
-        column->add(std::make_unique<luil::check_element>(std::move(frame_mode)), luil::check_row_height);
+        column->add(std::make_unique<luil::check_element>(std::move(frame_mode)), check_line_height(app_metrics()));
 
         // 주 창 캡션의 자리다. 그리기는 셸의 배치를 따르고, 끌기·창 버튼·Alt+Space 메뉴는 게시된 tree에서
         // 캡션이 선 자리를 읽어 따라간다 — 라이브러리에 앵커를 따로 알리지 않는다.
@@ -952,7 +952,7 @@ namespace demo {
         auto position { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_tool_toggle, u8"caption-position" }, std::move(position_config)) };
         position->set_cursor(luil::ui_cursor::hand);
         position->set_action(luil::ui_trigger::left_click, luil::make_message_action(caption_position_intent { bottom == false }));
-        column->add(std::move(position), { .length = 26.0f, .cross_length = 140.0f });
+        column->add(std::move(position), { .length = control_slot(app_metrics(), 26.0f), .cross_length = 140.0f });
 
         // 위·왼쪽 끝을 옮기는 크기 변경이다. 캡션을 아래에 두고 누르면, 표준 표시에서는 크기가 바뀐 직후 한 합성 동안
         // 캡션이 창 맨 위에 보이고, 레이어드 표시에서는 그 frame이 없다.
@@ -975,7 +975,7 @@ namespace demo {
         add_edge(u8"edge-top-shrink", u8"위에서 줄이기", edge_resize_intent { .top = -80.0f });
         add_edge(u8"edge-left-grow", u8"왼쪽으로 키우기", edge_resize_intent { .left = 80.0f });
         add_edge(u8"edge-left-shrink", u8"왼쪽에서 줄이기", edge_resize_intent { .left = -80.0f });
-        column->add(std::move(edges), 26.0f);
+        column->add(std::move(edges), control_slot(app_metrics(), 26.0f));
 
         // 플랫폼 도구다. 경로 따옴표·COM·핸들 정리는 라이브러리가 맡는다.
         column->add_gap(18.0f);
@@ -989,7 +989,7 @@ namespace demo {
         auto notepad { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_tool_toggle, u8"notepad" }, luil::text_button_config { .text = u8"메모장 열기" }) };
         notepad->set_action(luil::ui_trigger::left_click, luil::make_message_action(launch_notepad_intent {}));
         tools->add(std::move(notepad), 100.0f);
-        column->add(std::move(tools), 26.0f);
+        column->add(std::move(tools), control_slot(app_metrics(), 26.0f));
         if (platform_report_.empty() == false)
         {
             column->add_gap(4.0f);
@@ -1063,7 +1063,7 @@ namespace demo {
         add_state(u8"normal", u8"진행 정상", luil::taskbar_progress_state::normal);
         add_state(u8"error", u8"진행 오류", luil::taskbar_progress_state::error);
         add_state(u8"paused", u8"진행 일시정지", luil::taskbar_progress_state::paused);
-        column.add(std::move(states), 26.0f);
+        column.add(std::move(states), control_slot(app_metrics(), 26.0f));
         column.add_gap(6.0f);
 
         // 값은 정상·오류·일시정지에서만 단추에 닿는다. 셸에는 1000단계로 간다.
@@ -1074,7 +1074,7 @@ namespace demo {
         slider.change_to = [](const float value) { return luil::make_app_action(taskbar_value_intent { value, false }); };
         auto value { std::make_unique<luil::slider_element>(luil::ui_element_id { kind_layout, u8"windows-taskbar-value" }, std::move(slider)) };
         value->set_tooltip(u8"작업 표시줄 진행 값");
-        column.add(std::move(value), { .length = luil::slider_row_height, .cross_length = taskbar_slider_width });
+        column.add(std::move(value), { .length = app_metrics().controls.slider_row_height, .cross_length = taskbar_slider_width });
         column.add_gap(6.0f);
 
         auto controls { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"windows-taskbar-controls" }, row_config) };
@@ -1085,7 +1085,7 @@ namespace demo {
         add_control(u8"taskbar-window-toggle", taskbar_window_open_ ? u8"독립 창 닫기" : u8"독립 창 열기", taskbar_window_open_, luil::make_message_action(taskbar_window_toggle_intent { taskbar_window_open_ == false }),
             120.0f);
         add_control(u8"taskbar-window-step", u8"독립 창 진행 바꾸기", false, luil::make_message_action(taskbar_window_step_intent {}), 140.0f);
-        column.add(std::move(controls), 26.0f);
+        column.add(std::move(controls), control_slot(app_metrics(), 26.0f));
         column.add_gap(4.0f);
         std::u8string window_text { u8"작업 표시줄 독립 창: 닫힘" };
         if (taskbar_window_open_)
@@ -1113,7 +1113,7 @@ namespace demo {
         const bool cleared { jump_list_filled_.has_value() && filled == false };
         controls->add(make_taskbar_button(u8"jump-list-fill", u8"점프 목록 채우기", filled, luil::make_message_action(jump_list_fill_intent { true })), 130.0f);
         controls->add(make_taskbar_button(u8"jump-list-clear", u8"점프 목록 비우기", cleared, luil::make_message_action(jump_list_fill_intent { false })), 130.0f);
-        column.add(std::move(controls), 26.0f);
+        column.add(std::move(controls), control_slot(app_metrics(), 26.0f));
         add_tray_section(column);
     }
 
@@ -1165,9 +1165,9 @@ namespace demo {
         auto controls { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"windows-tray-controls" }, row_config) };
         controls->add(make_taskbar_button(u8"tray-on", u8"트레이 아이콘 켜기", tray_on_, luil::make_message_action(tray_toggle_intent { true })), 140.0f);
         controls->add(make_taskbar_button(u8"tray-off", u8"트레이 아이콘 끄기", false, luil::make_message_action(tray_toggle_intent { false })), 140.0f);
-        column.add(std::move(controls), 26.0f);
+        column.add(std::move(controls), control_slot(app_metrics(), 26.0f));
         column.add_gap(6.0f);
-        column.add(make_taskbar_button(u8"tray-picture", u8"트레이 그림 바꾸기", false, luil::make_message_action(tray_picture_intent {})), { .length = 26.0f, .cross_length = 140.0f });
+        column.add(make_taskbar_button(u8"tray-picture", u8"트레이 그림 바꾸기", false, luil::make_message_action(tray_picture_intent {})), { .length = control_slot(app_metrics(), 26.0f), .cross_length = 140.0f });
         add_hotkey_section(column);
     }
 
@@ -1219,7 +1219,7 @@ namespace demo {
         auto controls { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"windows-hotkey-controls" }, row_config) };
         controls->add(make_taskbar_button(u8"hotkey-on", u8"전역 단축키 켜기", hotkey_on_, luil::make_message_action(hotkey_toggle_intent { true })), 140.0f);
         controls->add(make_taskbar_button(u8"hotkey-off", u8"전역 단축키 끄기", false, luil::make_message_action(hotkey_toggle_intent { false })), 140.0f);
-        column.add(std::move(controls), 26.0f);
+        column.add(std::move(controls), control_slot(app_metrics(), 26.0f));
         column.add_gap(6.0f);
 
         // 확인란은 스스로 바뀌지 않는다. 바뀐 뒤의 상태를 실은 액션을 매 frame 새로 싣는다.
@@ -1230,10 +1230,10 @@ namespace demo {
         front.checked = hotkey_front_;
         front.tooltip = u8"켜면 눌릴 때 숨은 주 창을 되살려 앞으로 세운다. 라이브러리는 창을 세우지 않는다";
         front.toggle = luil::make_message_action(hotkey_front_intent { hotkey_front_ == false });
-        column.add(std::make_unique<luil::check_element>(std::move(front)), luil::check_row_height);
+        column.add(std::make_unique<luil::check_element>(std::move(front)), check_line_height(app_metrics()));
         column.add_gap(6.0f);
         // 마지막 단추다. 같은 조합의 둘째 id를 더한다. 끄기가 되돌린다.
-        column.add(make_taskbar_button(u8"hotkey-conflict", u8"충돌 시험 켜기", hotkey_conflict_, luil::make_message_action(hotkey_conflict_intent {})), { .length = 26.0f, .cross_length = 140.0f });
+        column.add(make_taskbar_button(u8"hotkey-conflict", u8"충돌 시험 켜기", hotkey_conflict_, luil::make_message_action(hotkey_conflict_intent {})), { .length = control_slot(app_metrics(), 26.0f), .cross_length = 140.0f });
         add_docked_section(column);
     }
 
@@ -1263,14 +1263,14 @@ namespace demo {
         auto controls { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"windows-docked-controls" }, row_config) };
         controls->add(make_taskbar_button(u8"docked-on", u8"도킹 표면 켜기", docked_open_, luil::make_message_action(docked_toggle_intent { true })), 140.0f);
         controls->add(make_taskbar_button(u8"docked-off", u8"도킹 표면 끄기", false, luil::make_message_action(docked_toggle_intent { false })), 140.0f);
-        column.add(std::move(controls), 26.0f);
+        column.add(std::move(controls), control_slot(app_metrics(), 26.0f));
         column.add_gap(6.0f);
         auto shape { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"windows-docked-shape" }, row_config) };
         shape->add(make_taskbar_button(u8"docked-edge", u8"가장자리 바꾸기", false, luil::make_message_action(docked_edge_intent {})), 140.0f);
         shape->add(make_taskbar_button(u8"docked-thin", u8"띠로 바꾸기", docked_thin_, luil::make_message_action(docked_thin_intent {})), 140.0f);
-        column.add(std::move(shape), 26.0f);
+        column.add(std::move(shape), control_slot(app_metrics(), 26.0f));
         column.add_gap(6.0f);
-        column.add(make_taskbar_button(u8"docked-activate", u8"도킹 표면 활성화", false, luil::make_message_action(docked_activate_intent {})), { .length = 26.0f, .cross_length = 140.0f });
+        column.add(make_taskbar_button(u8"docked-activate", u8"도킹 표면 활성화", false, luil::make_message_action(docked_activate_intent {})), { .length = control_slot(app_metrics(), 26.0f), .cross_length = 140.0f });
     }
 
     std::vector<luil::ui_docked_surface> windows_page::make_docked_surfaces(const std::shared_ptr<const luil::ui_style>& style)
@@ -1452,7 +1452,7 @@ namespace demo {
             return { luil::make_app_action(tool_note_file_intent { payload.files.front() }) };
         };
         note_input->set_drop_target(std::move(note_drop));
-        column->add(std::move(note_input), 28.0f);
+        column->add(std::move(note_input), control_slot(app_metrics(), 28.0f));
         column->add_gap(14.0f);
 
         // 페이지를 넘던 토스트 요청이 창도 넘는다.
@@ -1460,7 +1460,7 @@ namespace demo {
         auto toast { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_tool_toast }, luil::text_button_config { .text = u8"토스트 보내기" }) };
         toast->set_cursor(luil::ui_cursor::hand);
         toast->set_action(luil::ui_trigger::left_click, luil::make_message_action(toast_request_intent { u8"도구 창에서 온 토스트: " + note_.text, luil::toast_severity::success }));
-        column->add(std::move(toast), { .length = 26.0f, .cross_length = 140.0f });
+        column->add(std::move(toast), { .length = control_slot(app_metrics(), 26.0f), .cross_length = 140.0f });
         column->add_gap(10.0f);
 
         // 이 창에 앵커를 둔 메뉴다.
@@ -1473,7 +1473,7 @@ namespace demo {
         menu_config.set_open = [](const bool open) { return luil::make_app_action(tool_menu_toggle_intent { open }); };
         auto menu_button { std::make_unique<luil::split_button_element>(std::move(menu_config)) };
         tool_menu_button_ = menu_button.get();
-        column->add(std::move(menu_button), { .length = 26.0f, .cross_length = 140.0f });
+        column->add(std::move(menu_button), { .length = control_slot(app_metrics(), 26.0f), .cross_length = 140.0f });
         column->arrange({ .slot = { 0.0f, caption_height, width, height - caption_height }, .scale = scale, .style = style.get() });
         root->add(std::move(column));
         return std::make_shared<const luil::ui_tree>(std::move(root), style);
