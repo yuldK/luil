@@ -129,7 +129,11 @@ JSON에는 `application/json`, `text/json`, `+json` suffix가 포함된다. 설�
 
 Sniffing은 PNG, JPEG, GIF, WebP, BMP signature만 인식한다. JSON이나 text를 추측하지 않고 명확한 declared type을 덮어쓰지 않는다. 잘못된 server header를 아는 application은 `assume_kind`를 명시할 수 있다.
 
-JSON은 byte와 nesting depth 제한을 별도로 적용한다. Text는 UTF-8과 ASCII를 직접 받고, 잘못된 UTF-8은 U+FFFD로 대체하면서 parsing warning을 기록한다. 그 밖의 charset은 `http_client_config::transcode`를 사용한다. 기본 Windows code-page transcoder는 EUC-KR, Shift-JIS, Windows-1252, UTF-16 등을 처리한다. 모르는 charset은 byte를 보존하고 이유를 기록한다.
+JSON은 byte와 nesting depth 제한을 별도로 적용한다. Text는 UTF-8과 ASCII를 직접 받고, 잘못된 UTF-8은 U+FFFD로 대체하면서 parsing warning을 기록한다. 그 밖의 charset은 `http_client_config::transcode`를 사용한다. 기본 code-page transcoder는 EUC-KR, Shift-JIS, Windows-1252, UTF-16 등을 처리한다. 모르는 charset은 byte를 보존하고 이유를 기록한다.
+
+기본 transcoder는 깨진 바이트도 UTF-8과 같이 다룬다. 표에 없거나 잘린 바이트를 대체 문자로 바꾼 글을 주고 `parse_error`에 그 사실을 남긴다. 바이트 하나 때문에 큰 글 전체를 잃으면 화면에서 빈 응답과 구별되지 않고, 플랫폼마다 결과가 갈리면 앱이 같은 서버를 다르게 다뤄야 한다. 원본 byte는 언제나 남으므로 엄격한 판정이 필요한 앱은 `parse_error`를 보거나 자기 transcoder를 넣는다. 홀수 길이와 짝 없는 surrogate의 UTF-16은 옮기지 않는다 — 잘린 것이 온전한 답으로 보인다. 대체 문자 자체는 플랫폼의 표를 따른다 (Windows는 code page의 기본 글자, Android는 U+FFFD).
+
+EUC-KR은 CP949, Shift-JIS는 CP932, ISO-8859-1과 그 별칭은 Windows-1252로 읽는다. Android와 macOS·iOS는 이 별칭을 [`http_engine_rules.h`](../src/net/http_engine_rules.h)의 표 하나로 보고, test가 그 표를 Windows의 표와 견준다.
 
 Image parsing은 [이미지 디코딩](image-decode-design.md)과 같은 제한과 보장을 사용한다. `parse.image.animated = false`는 thumbnail용 still frame 하나만 decode한다.
 
@@ -202,7 +206,7 @@ Android의 `http_client`는 JNI로 `java.net.HttpURLConnection`을 부른다 ([`
 - **압축.** `decompress`가 참이면 플랫폼이 gzip을 청하고 몰래 푼다. 그때 답의 `Content-Encoding`과 `Content-Length` 헤더는 지워진 채로 온다. 거짓이면 `Accept-Encoding: identity`를 보낸다. deflate는 풀지 않는다.
 - **Timeout.** `connect_timeout`과 `receive_timeout`은 연결·읽기 상한이 된다. `send_timeout`에 해당하는 것이 없어 몸 보내기는 `total_timeout`만 막는다.
 - **헤더.** 플랫폼이 지어 붙이는 `X-Android-*` 헤더는 답에서 뺀다.
-- **Charset.** UTF-8은 기존 판정, UTF-16은 엄격한 C++ 변환을 유지한다. 나머지는 C++ JNI에서 Android `CharsetDecoder`를 호출한다. EUC-KR·CP949는 확장 한글을 포함하는 windows-949, Shift_JIS·CP932는 windows-31j, Latin-1은 기존 Windows 해석과 같은 windows-1252로 읽는다. 그 밖의 이름은 Android가 지원하는 Charset에 맡긴다. 잘린 바이트와 지원하지 않는 이름은 `parse_error`이고 원본 바이트는 보존한다. 새 Java 소스나 추가 변환 라이브러리가 필요 없다.
+- **Charset.** UTF-8은 기존 판정, UTF-16은 엄격한 C++ 변환을 유지한다. 나머지는 C++ JNI에서 Android `CharsetDecoder`를 호출한다. EUC-KR·CP949는 확장 한글을 포함하는 windows-949, Shift_JIS·CP932는 windows-31j, Latin-1은 기존 Windows 해석과 같은 windows-1252로 읽는다. 그 밖의 이름은 Android가 지원하는 Charset에 맡긴다. 엄격한 변환이 `CharacterCodingException`으로 실패하면 decoder를 `REPLACE`로 바꿔 다시 옮긴다. 지원하지 않는 이름은 글 없이 `parse_error`다. 원본 바이트는 보존한다. 새 Java 소스나 추가 변환 라이브러리가 필요 없다.
 - **TLS.** 플랫폼 기본값과 인증서 검증을 그대로 쓴다. TLS 1.2·1.3만으로 묶으려면 직접 만든 `SSLSocketFactory`가 필요해 두지 않았다 (Android 9 이하는 1.0·1.1도 받을 수 있다).
 - **오류.** `native_error`는 0이고 `message`가 Java 예외의 클래스 이름과 글이다. 앱의 network security config가 그 host로 평문 http를 막으면 선을 건드리기 전에 `secure_failure`로 답한다 (`NetworkSecurityPolicy`에 묻는다. 플랫폼은 뜻이 드러나지 않는 `IOException`을 던진다).
 - **몸과 동사.** 플랫폼은 몸 있는 GET을 POST로 바꾸고 몸 있는 DELETE를 거절한다 (`connection_lost`). WinHTTP는 그대로 보낸다.

@@ -1,4 +1,5 @@
 #if defined(_WIN32)
+#include "net/http_engine_rules.h"
 #include "net/winhttp/http_text_transcode.h"
 #endif
 
@@ -9,10 +10,11 @@
 
 #include <array>
 #include <cstdint>
+#include <string>
 #include <string_view>
 #include <vector>
 
-// Windows의 코드 페이지 변환과 macOS의 CoreFoundation 변환이다. Android는 utf-8과 utf-16만 옮긴다 (http_body_tests.cpp에 그 둘이 있다).
+// Windows의 코드 페이지 변환과 macOS의 CoreFoundation 변환이다. Android의 같은 축은 android_charset_tests.cpp가 JVM 안에서 본다.
 namespace {
     using luil::net::http_body;
     using luil::net::http_media_type;
@@ -38,7 +40,37 @@ TEST_CASE("The default transcoder really reads euc-kr", "[net][body]")
     REQUIRE(body.as_text() == u8"한글");
 }
 
+TEST_CASE("A broken euc-kr body keeps its text and says bytes were replaced", "[net][body]")
+{
+    // "한글 A " 뒤에 짝 잃은 첫 바이트 하나다. 바이트 하나 때문에 글 전체를 버리지 않는다.
+    constexpr std::array<std::uint8_t, 8> broken { 0xC7u, 0xD1u, 0xB1u, 0xDBu, 0x20u, 0x41u, 0x20u, 0x81u };
+
+    const http_body body { luil::net::decode_http_body(bytes_of(broken), media_type(u8"text/plain; charset=euc-kr"), {}, luil::net::codepage_text_transcoder()) };
+    CHECK(body.parse_error.empty() == false);
+    CHECK(body.as_text().starts_with(u8"한글 A "));
+    CHECK(body.data().size() == broken.size());
+}
+
 #if defined(_WIN32)
+// Android·macOS의 별칭표(net/http_engine_rules.h)는 Windows의 표와 같은 문자 집합으로 읽는다.
+TEST_CASE("The shared charset aliases agree with the Windows code page table", "[net][body]")
+{
+    for (const luil::net::charset_alias& alias : luil::net::charset_aliases)
+    {
+        // Windows의 표에 없는 이름이다.
+        if (alias.name == u8"latin-1")
+            continue;
+        unsigned int expected { 1252u };
+        if (alias.family == luil::net::charset_family::korean)
+            expected = 949u;
+        else if (alias.family == luil::net::charset_family::japanese)
+            expected = 932u;
+
+        INFO(std::string(alias.name.begin(), alias.name.end()));
+        CHECK(luil::net::charset_code_page(alias.name) == expected);
+    }
+}
+
 // 이름을 Windows 코드 페이지 번호로 옮기는 표다. macOS는 CoreFoundation이 IANA 이름을 직접 읽어 이 표가 없다.
 TEST_CASE("The charset table answers the names servers actually send", "[net][body]")
 {

@@ -57,6 +57,22 @@ TEST_CASE("A backslash in the authority is refused instead of being read two way
     CHECK(origin_of(u8"https://api.test?q=\\@evil.test").host == u8"api.test");
 }
 
+TEST_CASE("Charset aliases are found whatever their case and padding", "[net][body]")
+{
+    using luil::net::charset_family;
+    using luil::net::find_charset_family;
+
+    CHECK(find_charset_family(u8" EUC-KR\t") == charset_family::korean);
+    CHECK(find_charset_family(u8"Shift_JIS") == charset_family::japanese);
+    CHECK(find_charset_family(u8"ISO_8859-1") == charset_family::latin1);
+    CHECK(find_charset_family(u8"csISOLatin1") == charset_family::latin1);
+    CHECK(find_charset_family(u8"iso-8859-15") == charset_family::other);
+    CHECK(find_charset_family(u8"utf-8") == charset_family::other);
+    CHECK(find_charset_family(u8"") == charset_family::other);
+    CHECK(luil::net::lossy_charset_note(u8"euc-kr") == u8"Some bytes are not valid euc-kr; they were replaced.");
+    CHECK(luil::net::lossy_charset_note(u8"x\n\u00E9") == u8"Some bytes are not valid x???; they were replaced.");
+}
+
 TEST_CASE("A URL the backends cannot send is refused before the wire", "[net][message]")
 {
     http_error failure {};
