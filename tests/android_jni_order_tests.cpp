@@ -67,6 +67,8 @@ namespace {
         // `PackageManager.PERMISSION_GRANTED`는 0이다.
         jint permission { 0 };
         jboolean performed { JNI_TRUE };
+        // `Toast.makeText`가 받은 시간이다. 부르지 않았으면 -1이다.
+        jint toast_length { -1 };
         // 클립 항목의 `getText`가 null이다 (글 없는 URI 항목).
         bool clip_text_missing { false };
         // `CharSequence.length`의 답이다. 읽는 글 "hello"의 길이다.
@@ -457,10 +459,16 @@ namespace {
         return object();
     }
 
-    jobject JNICALL call_static_object_v(JNIEnv*, jclass, jmethodID, va_list)
+    jobject JNICALL call_static_object_v(JNIEnv*, jclass, const jmethodID method, va_list arguments)
     {
         if (step())
             return nullptr;
+        if (method != nullptr && method_name(method) == "makeText")
+        {
+            static_cast<void>(va_arg(arguments, jobject));
+            static_cast<void>(va_arg(arguments, jobject));
+            current->toast_length = va_arg(arguments, jint);
+        }
         return object();
     }
 
@@ -956,6 +964,22 @@ TEST_CASE("Haptic feedback leaves no pending exception when any JNI call fails",
     };
     const outcome success { run_once(run) };
     REQUIRE(success.state.calls > 1);
+    CHECK(success.state.popped == 1);
+    check_failure_points(run, success, 0);
+}
+
+TEST_CASE("A long toast is shown once and leaves no pending exception when any JNI call fails", "[android][jni_order][runtime_failure]")
+{
+    const auto run = [](JNIEnv& env)
+    {
+        luil::android::show_long_toast(env, object(), u8"The logic thread stopped.");
+        return 0;
+    };
+    const outcome success { run_once(run) };
+    REQUIRE(success.state.calls > 1);
+    // `Toast.LENGTH_LONG`은 1이다. void 호출은 `show` 하나다.
+    CHECK(success.state.toast_length == 1);
+    CHECK(success.state.void_calls == 1);
     CHECK(success.state.popped == 1);
     check_failure_points(run, success, 0);
 }

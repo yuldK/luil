@@ -5,8 +5,9 @@
 #include <jni.h>
 
 #include <optional>
+#include <string_view>
 
-// 앱의 기기 요청(`device_request`)을 Activity와 창에 옮기는 JNI 층이다 (device-request-design.md).
+// 앱의 기기 요청(`device_request`)과 사용자에게 보일 알림을 Activity와 창에 옮기는 JNI 층이다 (device-request-design.md).
 // 전부 View 계층이나 Activity 상태를 만지므로 **메인 thread에서만** 부른다 (`post_to_main_thread`).
 namespace luil::android {
     // 화면 방향 요청을 Activity에 옮긴다.
@@ -25,6 +26,10 @@ namespace luil::android {
     // 창의 decor view로 햅틱을 낸다 (`View.performHapticFeedback`, 상수는 `haptic_feedback_constant`).
     // 플래그 없이 불러 사용자의 시스템 진동·터치 피드백 설정을 따른다 — 사용자가 껐으면 조용하다.
     void perform_haptic_feedback(JNIEnv& env, jobject activity, int constant);
+
+    // 글을 시스템 Toast로 길게 보인다 (`Toast.LENGTH_LONG`). 앱이 받지 않은 끝내는 실패를 알리는 데 쓴다.
+    //  - Toast는 시스템이 보이므로 곧바로 Activity를 끝내도 남는다. 보이지 못하면 logcat에 남기고 돌아온다.
+    void show_long_toast(JNIEnv& env, jobject activity, std::u8string_view text);
 
     // 앱의 targetSdkVersion이다 (`getApplicationInfo().targetSdkVersion`). 읽지 못하면 0이다.
     // View를 만지지 않아 아무 thread(JNI가 붙은)에서 부를 수 있다.

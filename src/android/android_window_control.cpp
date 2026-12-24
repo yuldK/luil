@@ -1,5 +1,6 @@
 #include "android/android_window_control.h"
 
+#include "android/android_text_input.h"
 #include "android/device_request.h"
 #include "android/java_vm.h"
 
@@ -14,6 +15,8 @@ namespace luil::android {
         constexpr jint transient_bars_by_swipe { 2 };
         // `View.SYSTEM_UI_FLAG_HIDE_NAVIGATION`·`FULLSCREEN`·`IMMERSIVE_STICKY`다 (API 30 아래).
         constexpr jint immersive_flags { 0x2 | 0x4 | 0x1000 };
+        // `Toast.LENGTH_LONG`이다.
+        constexpr jint toast_length_long { 1 };
 
         // 객체의 인자 없는 메서드 하나를 불러 객체를 받는다. 실패하면 nullptr다.
         [[nodiscard]] jobject call_object(JNIEnv& env, const jobject target, const char* const name, const char* const signature)
@@ -120,6 +123,35 @@ namespace luil::android {
             return;
         // 사용자가 터치 피드백을 껐으면 시스템이 거절한다. 울리지 않은 까닭을 logcat에서 가른다.
         __android_log_print(ANDROID_LOG_DEBUG, "luil", "haptic feedback %d performed %d", constant, performed ? 1 : 0);
+    }
+
+    void show_long_toast(JNIEnv& env, const jobject activity, const std::u8string_view text)
+    {
+        const auto show = [&env, activity, text] {
+            const jni_local_frame frame { env };
+            if (frame.pushed() == false)
+                return false;
+            const jclass toast_type { env.FindClass("android/widget/Toast") };
+            if (jni_failed(env) || toast_type == nullptr)
+                return false;
+            const jmethodID make_text { env.GetStaticMethodID(toast_type, "makeText", "(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;") };
+            if (jni_failed(env) || make_text == nullptr)
+                return false;
+            const jmethodID show_toast { env.GetMethodID(toast_type, "show", "()V") };
+            if (jni_failed(env) || show_toast == nullptr)
+                return false;
+            // JNI의 글은 modified UTF-8이다. BMP 밖 글자는 그대로 넘기면 깨진다.
+            const jstring message { env.NewStringUTF(modified_utf8_from_utf8(text).c_str()) };
+            if (jni_failed(env) || message == nullptr)
+                return false;
+            const jobject toast { env.CallStaticObjectMethod(toast_type, make_text, activity, message, toast_length_long) };
+            if (jni_failed(env) || toast == nullptr)
+                return false;
+            env.CallVoidMethod(toast, show_toast);
+            return jni_failed(env) == false;
+        };
+        if (show() == false)
+            __android_log_print(ANDROID_LOG_WARN, "luil", "Failed to show the toast.");
     }
 
     void apply_system_bars(JNIEnv& env, const jobject activity, const system_bars_mode mode)
