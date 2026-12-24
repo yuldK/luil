@@ -10,6 +10,7 @@
 #include "luil/ui/group_element.h"
 #include "luil/ui/grouped_list_element.h"
 #include "luil/ui/info_bar_element.h"
+#include "luil/ui/label_element.h"
 #include "luil/ui/list_element.h"
 #include "luil/ui/markdown_element.h"
 #include "luil/ui/menu_bar_element.h"
@@ -173,6 +174,35 @@ TEST_CASE("Disabling a list disables the rows and the bar it assembles", "[ui][e
             config.toggle_check = by_key();
             return std::make_unique<luil::table_element>(std::move(config));
         });
+    }
+
+    SECTION("table_element column positions")
+    {
+        // 순서의 값은 누름도 초점도 받지 않고 보조 기술만 바꾼다.
+        for (const bool enabled : { true, false })
+        {
+            luil::table_config config {};
+            config.owner = u8"table";
+            config.columns = { { .key = u8"name", .header = u8"이름", .width = 100.0f }, { .key = u8"size", .header = u8"크기", .width = 100.0f } };
+            config.rows = rows_config();
+            config.cell_text = [](const luil::virtual_list_item&, std::size_t, const luil::table_column&) { return std::u8string { u8"cell" }; };
+            config.reorder_column = [](const std::u8string&, const std::u8string&) { return nothing(); };
+            auto table { std::make_unique<luil::table_element>(std::move(config)) };
+            table->set_enabled(enabled);
+            table->arrange({ { 0.0f, 0.0f, 400.0f, 300.0f }, 1.0f });
+            std::size_t positions { 0 };
+            const std::function<void(const luil::ui_element&)> visit = [&](const luil::ui_element& element) {
+                if (element.id().kind == luil::ui_element_kind::table_column_position)
+                {
+                    ++positions;
+                    CHECK(element.enabled() == enabled);
+                }
+                for (const auto& child : element.children())
+                    visit(*child);
+            };
+            visit(*table);
+            REQUIRE(positions == 2u);
+        }
     }
 
     SECTION("grouped_list_element")
@@ -398,6 +428,21 @@ TEST_CASE("Disabling a notice or a panel disables the controls it assembles", "[
             config.layout.root.children = { left, right };
             config.panels = { { .key = u8"one", .label = u8"하나" }, { .key = u8"two", .label = u8"둘" } };
             config.change = [](luil::dock_command) { return nothing(); };
+            return std::make_unique<luil::dock_element>(std::move(config));
+        });
+    }
+
+    SECTION("dock_element with a header over a floating group")
+    {
+        check_disabled_parts([] {
+            luil::dock_config config {};
+            config.owner = u8"dock";
+            config.layout.floating.push_back({ .group = { .key = u8"floating", .panels = { u8"one" }, .selected = u8"one" } });
+            config.panels = { { .key = u8"one", .label = u8"하나" } };
+            config.change = [](luil::dock_command) { return nothing(); };
+            config.floating_header = [](const luil::dock_floating_context&) {
+                return std::make_unique<luil::label_element>(luil::ui_element_id { luil::application_element_kind(0), u8"header" }, luil::label_config {});
+            };
             return std::make_unique<luil::dock_element>(std::move(config));
         });
     }
