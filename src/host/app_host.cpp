@@ -4,6 +4,7 @@
 #include "host/font_registry.h"
 #include "host/frame_state.h"
 #include "host/system_popup.h"
+#include "host/tick_wait.h"
 #include "luil/text/utf8_text.h"
 #include "luil/ui/draw_primitives.h"
 
@@ -912,16 +913,7 @@ namespace luil {
         while (true)
         {
             // 예고된 tick이 있으면 그때까지만 기다린다.
-            // 없으면 250ms — 종료 신호 확인 주기다.
-            std::chrono::milliseconds wait { 250 };
-            if (next_tick.has_value())
-            {
-                const auto remaining { std::chrono::duration_cast<std::chrono::milliseconds>(*next_tick - std::chrono::steady_clock::now()) };
-                if (remaining < wait)
-                    wait = remaining > std::chrono::milliseconds { 0 } ? remaining : std::chrono::milliseconds { 0 };
-            }
-
-            const messaging::receive_status status { assembly_->app_inbox.receive_wait(received, wait) };
+            const messaging::receive_status status { assembly_->app_inbox.receive_wait(received, tick_receive_wait(next_tick, std::chrono::steady_clock::now())) };
             if (status == messaging::receive_status::closed)
             {
                 publish_frame();
