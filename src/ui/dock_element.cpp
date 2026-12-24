@@ -1,6 +1,7 @@
 #include "luil/ui/dock_element.h"
 
 #include "luil/ui/draw_primitives.h"
+#include "luil/ui/font_scale.h"
 #include "ui/default_text.h"
 #include "include/core/SkCanvas.h"
 #include "include/core/SkPaint.h"
@@ -15,9 +16,17 @@ namespace luil {
     {
         rect_f bounds {};
         float scale { 1.0f };
+        // 떠 있는 묶음의 머리 높이(논리 픽셀)다. 머리를 짓지 않는 dock은 0이다.
+        float header { 0.0f };
     };
 
     namespace {
+        // 떠 있는 묶음의 머리 높이(논리 픽셀)다.
+        float floating_header_height_of(const float configured, const arrange_context& context)
+        {
+            return configured > 0.0f ? configured : scaled_control_height(context.measure().style_metrics().controls.header_height);
+        }
+
         // 배치와 메시지만 조립한다. 탭 끌기와 손잡이 입력은 기존 요소가 맡는다.
         class dock_branch final : public ui_element
         {
@@ -152,6 +161,39 @@ namespace luil {
         private:
             float tab_height_ { 32.0f };
         };
+
+        // 떠 있는 묶음 위에 앱의 머리 요소를 얹는다. 머리의 모양과 입력은 앱의 것이고 여기는 자리만 나눈다.
+        class dock_floating_element final : public ui_element
+        {
+        public:
+            dock_floating_element(ui_element_id id, std::unique_ptr<ui_element> header, std::unique_ptr<ui_element> body, const float header_height)
+                : ui_element { std::move(id) }, header_height_ { header_height }
+            {
+                set_clip_children(true);
+                // 머리의 빈 자리를 누르거나 거기에 놓은 것이 아래 묶음으로 새지 않는다.
+                set_hit_opaque(true);
+                add_child(std::move(header));
+                add_child(std::move(body));
+            }
+
+            void arrange(const arrange_context& context) override
+            {
+                set_bounds(context.slot);
+                const float height { std::clamp(floating_header_height_of(header_height_, context) * context.scale, 0.0f, std::max(0.0f, context.slot.height)) };
+                children()[0]->arrange(context.for_child({ context.slot.x, context.slot.y, context.slot.width, height }));
+                children()[1]->arrange(context.for_child({ context.slot.x, context.slot.y + height, context.slot.width, context.slot.height - height }));
+            }
+
+            void draw(draw_context& context, const interaction_snapshot& interaction) const override
+            {
+                const auto box { bounds() };
+                context.canvas.drawRect(SkRect::MakeXYWH(box.x, box.y, box.width, box.height), solid_paint(context.palette.surface_background));
+                draw_children(context, interaction);
+            }
+
+        private:
+            float header_height_ { 0.0f };
+        };
     }
 
     dock_element::dock_element(dock_config config)
@@ -167,10 +209,42 @@ namespace luil {
         add_child(std::move(root));
         for (const auto& item : config_.layout.floating)
         {
-            auto floating { make_node(item.group) };
+            auto floating { make_floating(item.group) };
             floating_.push_back(floating.get());
             add_child(std::move(floating));
         }
+    }
+
+    std::unique_ptr<ui_element> dock_element::make_floating(const dock_node& node)
+    {
+        auto body { make_node(node) };
+        if (config_.floating_header == nullptr)
+            return body;
+        dock_floating_context context { node };
+        if (config_.change != nullptr)
+        {
+            // dock의 크기와 배율은 배치한 뒤에야 안다. 머리 요소는 그보다 먼저 지으므로 메시지를 만들 때 읽는다.
+            const auto command = [geometry = geometry_, key = node.key, minimum = config_.minimum_pane](const dock_operation operation, const rect_f& delta) {
+                const float scale { geometry->scale };
+                return dock_command { .operation = operation, .target = key
+                    , .bounds = { delta.x / scale, delta.y / scale, delta.width / scale, delta.height / scale }
+                    , .area = { geometry->bounds.width / scale, geometry->bounds.height / scale }
+                    , .minimum = minimum
+                };
+            };
+            context.move = [emit = config_.change, command](const float dx, const float dy) {
+                return emit(command(dock_operation::reposition, { dx, dy }));
+            };
+            context.resize = [emit = config_.change, command](const rect_f& delta) {
+                return emit(command(dock_operation::resize_floating, delta));
+            };
+        }
+        auto header { config_.floating_header(context) };
+        if (header == nullptr)
+            return body;
+        return std::make_unique<dock_floating_element>(ui_element_id { ui_element_kind::dock, config_.owner + u8"/" + node.key + u8"/floating" }
+            , std::move(header), std::move(body), config_.floating_header_height
+        );
     }
 
     std::unique_ptr<ui_element> dock_element::make_node(const dock_node& node)
@@ -214,8 +288,9 @@ namespace luil {
             };
             tabs.unclaimed_drop = [emit, geometry = geometry_](const drag_payload& payload, const drag_release& release) {
                 const float scale { geometry->scale };
+                // 머리가 서는 dock에서는 그 높이만큼 위에서 시작해야 탭이 놓은 자리에 선다.
                 return emit({ .operation = dock_operation::detach, .panel = payload.dragged_owner,
-                    .bounds = { (release.x - geometry->bounds.x - payload.grab_offset_x) / scale, (release.y - geometry->bounds.y - payload.grab_offset_y) / scale, 360.0f, 240.0f }, .release = release
+                    .bounds = { (release.x - geometry->bounds.x - payload.grab_offset_x) / scale, (release.y - geometry->bounds.y - payload.grab_offset_y) / scale - geometry->header, 360.0f, 240.0f }, .release = release
                 });
             };
         }
@@ -241,6 +316,7 @@ namespace luil {
         set_bounds(context.slot);
         geometry_->bounds = context.slot;
         geometry_->scale = context.scale > 0.0f ? context.scale : 1.0f;
+        geometry_->header = config_.floating_header != nullptr ? floating_header_height_of(config_.floating_header_height, context) : 0.0f;
         // 분할·탭 묶음은 모두 dock이 조립한 부품이라 dock이 꺼지면 함께 꺼진다.
         for (const std::unique_ptr<ui_element>& part : children())
             part->set_parent_enabled(enabled());

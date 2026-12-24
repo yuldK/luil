@@ -4,7 +4,7 @@
 
 | 부품 | 공개 진입점 | 하는 일 |
 | --- | --- | --- |
-| 도킹 패널 | `ui/dock_element.h` | 분할 tree, 탭 선택·순서·그룹 이동, 가장자리 drop, 같은 표면 안의 떠 있는 패널, 빈 그룹·분할 정리 |
+| 도킹 패널 | `ui/dock_element.h` | 분할 tree, 탭 선택·순서·그룹 이동, 가장자리 drop, 같은 표면 안의 떠 있는 패널과 그 머리 요소 자리, 빈 그룹·분할 정리 |
 | 넘기는 페이지 | `ui/pager_element.h` | 가로 페이지 배치·clip, 터치 이동, 속도 투영과 정착, 취소 정착, 휠·키보드 이동 |
 | 시·분 선택 | `ui/time_picker_element.h` | 숫자 칸 두 개, 스핀 버튼, 24/12시간제, 오전·오후, 범위 판정, 번역 기본 문구 |
 | 합자 caret | 기존 `ui/text_layout.h` | GDEF 좌표를 공통 layout의 caret·hit test·선택·IME 경로에 반영 |
@@ -28,9 +28,37 @@ config.change = [](luil::dock_command command) {
 `apply_dock_command`는 사본에서 이동한 뒤 검증해 반영하므로 잘못된 목적지 때문에 panel이 사라지지 않는다.
 `content` factory는 선택된 panel만 짓는다. 편집 초안은 factory 밖 앱 상태로 보존한다.
 
-떠 있는 패널은 같은 표면 안에서 clip된다. 탭을 빈 곳으로 끌어 다시 띄우거나 다른 그룹에 붙일 수 있다.
+떠 있는 패널은 같은 표면 안에서 clip된다. 탭을 다른 그룹에 놓으면 붙고, 받는 대상이 없는 자리(dock 바깥, 분할 손잡이 띠)에
+놓으면 그 자리에 새로 뜬다. 그룹들이 dock의 자리를 모두 덮으므로 dock이 창을 채우면 그런 자리는 좁다. 떠 있는 패널을
+옮기는 길은 탭 끌기가 아니라 아래의 머리 요소다.
 별도의 OS 창을 만들려는 앱은 `dock_command::release`의 화면 좌표를 읽고 기존 다중 창 경로로 처리한다.
-기본 helper는 OS 창을 만들지 않는다. `reposition`·`raise`는 앱이 자체 제목줄·명령에 연결할 수도 있다.
+기본 helper는 OS 창을 만들지 않는다. `reposition`·`raise`·`resize_floating`은 앱이 자체 명령에 연결할 수도 있다.
+
+### 떠 있는 패널의 머리 요소
+
+라이브러리는 떠 있는 패널에 제목줄·크기 손잡이·닫기를 그리지 않는다. 모양은 앱의 것이라서다. 대신
+`dock_config::floating_header`가 떠 있는 묶음마다 그 위에 앱의 요소를 세울 자리를 낸다. 높이는
+`floating_header_height`이고, 비면 스타일의 `controls.header_height`다.
+
+```cpp
+config.floating_header = [](const luil::dock_floating_context& context) -> std::unique_ptr<luil::ui_element> {
+    // title_bar는 앱의 요소다. 끌기 손잡이에서 context.move를 부른다.
+    return std::make_unique<title_bar>(context.group.key, context.move, context.resize);
+};
+```
+
+- 옮기기와 크기 바꾸기는 `context.move`·`context.resize`에 끈 만큼(tree의 물리 픽셀)을 넘겨 메시지를 만든다.
+  배율은 앱이 알 필요가 없고, dock의 크기가 `dock_command::area`에 실린다. `apply_dock_command`는 지금 보이는 자리에서
+  셈해 그 안으로 다듬으므로, 가장자리 너머로 끌어도 저장한 자리가 화면과 갈라지지 않는다. 변화량을 지금 배치에 더하는
+  것이라 새 frame 앞에 이동이 여러 번 와도 누락되지 않는다.
+- `area` 없이 앱이 직접 지은 `reposition`은 더하기만 한다. 배치는 보이는 자리만 dock 안으로 들인다.
+- `resize_floating`의 `bounds`는 네 값이 모두 변화량이라 어느 가장자리든 끌 수 있다. 폭과 높이는 `minimum_pane`
+  (0 이하면 `dock_floating_minimum`)보다 작아지지 않는다. 분할의 비율을 바꾸는 `resize`와는 다른 명령이다.
+- 닫기는 도킹 명령이 아니다. 앱이 `dock_layout::floating`에서 그 항목을 지운다. 저장하지 않은 내용을 물을지는 앱이 안다.
+- 손잡이는 `pointer_drag_target::follows_pointer`를 켜고, id는 `context.group.key`로 짓는다. 손잡이가 끄는 대로 옮겨 가고
+  앞으로 올라오며 차례가 바뀌어도 끌기가 이어지는 근거다.
+- 머리 위의 누름과 놓기는 아래 묶음으로 새지 않는다. 그 위에 놓은 탭은 붙지도 새로 뜨지도 않는다.
+
 
 페이지 offset의 단위는 페이지다. `1.25`는 두 번째 장에서 다음 장으로 1/4만큼 간 자리다.
 

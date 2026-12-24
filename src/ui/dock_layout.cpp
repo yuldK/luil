@@ -69,6 +69,51 @@ namespace luil {
             }
         }
 
+        // 떠 있는 묶음의 한 축을 옮긴다. area가 0 이하면 dock의 크기를 모르는 것이라 다듬지 않는다.
+        void move_axis(float& position, const float length, const float delta, const float area)
+        {
+            if (area <= 0.0f)
+            {
+                position += delta;
+                return;
+            }
+            // 배치가 보이는 자리를 dock 안으로 들이므로 거기서 셈한다. 저장한 값에서 셈하면 밖에 남은 만큼 되끌어도
+            // 움직이지 않는다.
+            const float room { area - std::min(length, area) };
+            position = std::clamp(std::clamp(position, 0.0f, room) + delta, 0.0f, room);
+        }
+
+        // 떠 있는 묶음의 한 축에서 앞 가장자리를 `shift`만큼, 길이를 `grow`만큼 바꾼다.
+        void resize_axis(float& position, float& length, const float shift, const float grow, const float minimum, const float area)
+        {
+            if (shift == 0.0f && grow == 0.0f)
+                return;
+            float size { area > 0.0f ? std::min(length, area) : length };
+            float start { area > 0.0f ? std::clamp(position, 0.0f, area - size) : position };
+            float end { start + size + shift + grow };
+            start += shift;
+            if (area > 0.0f)
+            {
+                start = std::max(start, 0.0f);
+                end = std::min(end, area);
+            }
+            size = end - start;
+            if (size < minimum)
+            {
+                // 끄는 쪽이 멈추고 반대쪽 가장자리는 제자리다.
+                if (shift != 0.0f)
+                    start = end - minimum;
+                size = minimum;
+            }
+            if (area > 0.0f)
+            {
+                size = std::min(size, area);
+                start = std::clamp(start, 0.0f, area - size);
+            }
+            position = start;
+            length = size;
+        }
+
         bool valid_node(const dock_node& node, std::set<std::u8string>& keys, std::set<std::u8string>& panels)
         {
             if (node.key.empty() || keys.insert(node.key).second == false || std::isfinite(node.ratio) == false)
@@ -129,19 +174,30 @@ namespace luil {
                 return false;
             target->ratio = std::clamp(target->ratio + command.delta, 0.05f, 0.95f);
         }
-        else if (command.operation == dock_operation::raise || command.operation == dock_operation::reposition)
+        else if (command.operation == dock_operation::raise || command.operation == dock_operation::reposition || command.operation == dock_operation::resize_floating)
         {
             const auto found { std::ranges::find_if(next.floating, [&](const auto& item) { return item.group.key == command.target; }) };
             if (found == next.floating.end())
                 return false;
             auto item { std::move(*found) };
             next.floating.erase(found);
+            const auto& change { command.bounds };
+            const auto& area { command.area };
+            if (command.operation != dock_operation::raise
+                && (std::isfinite(change.x) == false || std::isfinite(change.y) == false || std::isfinite(area.width) == false || std::isfinite(area.height) == false))
+                return false;
             if (command.operation == dock_operation::reposition)
             {
-                if (std::isfinite(command.bounds.x) == false || std::isfinite(command.bounds.y) == false)
+                move_axis(item.bounds.x, item.bounds.width, change.x, area.width);
+                move_axis(item.bounds.y, item.bounds.height, change.y, area.height);
+            }
+            else if (command.operation == dock_operation::resize_floating)
+            {
+                if (std::isfinite(change.width) == false || std::isfinite(change.height) == false || std::isfinite(command.minimum) == false)
                     return false;
-                item.bounds.x += command.bounds.x;
-                item.bounds.y += command.bounds.y;
+                const float minimum { command.minimum > 0.0f ? command.minimum : dock_floating_minimum };
+                resize_axis(item.bounds.x, item.bounds.width, change.x, change.width, minimum, area.width);
+                resize_axis(item.bounds.y, item.bounds.height, change.y, change.height, minimum, area.height);
             }
             next.floating.push_back(std::move(item));
         }
