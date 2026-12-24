@@ -1,0 +1,161 @@
+{
+    "label": { "ko": "숲", "en": "Forest" },
+    "description": { "ko": "이끼 낀 바탕에 호박빛 강조", "en": "Mossy surfaces with an amber accent" },
+    "dark": {
+        "windowBackground": "#131a15",
+        "surfaceBackground": "#1b241e",
+        "primaryForeground": "#e2ebe4",
+        "secondaryForeground": "#e2ebe4bf",
+        "disabledForeground": "#e2ebe473",
+        "divider": "#e2ebe41f",
+        "inputBackground": "#e2ebe414",
+        "inputBorder": "#e2ebe466",
+        "controlBorder": "#e2ebe48c",
+        "groupBorder": "#e2ebe440",
+        "warningAccent": "#dcaa2d",
+        "errorAccent": "#ea757e",
+        "buttonHoverBackground": "#e2ebe41a",
+        "buttonHoverForeground": "#e2ebe4",
+        "buttonPressedBackground": "#e2ebe42e",
+        "tooltipBackground": "#171f1a",
+        "tooltipBorder": "#545d57",
+        "contentShadow": "#000000",
+        "noticeBackground": "#3c2a28",
+        "raisedBackground": "#253229",
+        "thumbBackground": "#e2ebe429",
+        "backdropBackground": "#131a1559",
+        "syntaxKeyword": "#6cb2f2",
+        "syntaxString": "#dba184",
+        "syntaxComment": "#8dbb78",
+        "syntaxNumber": "#b5cea8",
+        "syntaxType": "#4ec9b0",
+        "syntaxFunction": "#dcdcaa",
+        "placeholderForeground": "#e2ebe4a6",
+        "successAccent": "#6fcf8a",
+        "caption": {
+            "background": "#0f1511",
+            "foreground": "#e2ebe4",
+            "buttonHoverBackground": "#292f2b",
+            "buttonHoverForeground": "#e2ebe4",
+            "closeButtonHoverBackground": "#c42b1c",
+            "closeButtonHoverForeground": "#ffffff"
+        }
+    },
+    "light": {
+        "windowBackground": "#f2f6f0",
+        "surfaceBackground": "#fcfdfb",
+        "primaryForeground": "#17211a",
+        "secondaryForeground": "#17211abf",
+        "disabledForeground": "#17211a73",
+        "divider": "#17211a1f",
+        "inputBackground": "#17211a14",
+        "inputBorder": "#17211a80",
+        "controlBorder": "#17211a8d",
+        "groupBorder": "#17211a40",
+        "warningAccent": "#8f5f00",
+        "errorAccent": "#c0303a",
+        "buttonHoverBackground": "#17211a14",
+        "buttonHoverForeground": "#17211a",
+        "buttonPressedBackground": "#17211a24",
+        "tooltipBackground": "#ffffff",
+        "tooltipBorder": "#cccecd",
+        "contentShadow": "#000000",
+        "noticeBackground": "#f8e8e9",
+        "raisedBackground": "#e4ece1",
+        "thumbBackground": "#ffffff",
+        "backdropBackground": "#f2f6f066",
+        "syntaxKeyword": "#002beb",
+        "syntaxString": "#a31515",
+        "syntaxComment": "#006b00",
+        "syntaxNumber": "#0a6b4a",
+        "syntaxType": "#14667e",
+        "syntaxFunction": "#6e5320",
+        "placeholderForeground": "#17211aad",
+        "successAccent": "#1b773b",
+        "caption": {
+            "background": "#e9efe6",
+            "foreground": "#17211a",
+            "buttonHoverBackground": "#d4dad1",
+            "buttonHoverForeground": "#17211a",
+            "closeButtonHoverBackground": "#c42b1c",
+            "closeButtonHoverForeground": "#ffffff"
+        }
+    },
+    "tones": {
+        "pressed": 0.7,
+        "softButton": 0.25,
+        "softButtonHover": 0.35,
+        "activeToggle": 0.22,
+        "selection": 0.31,
+        "rowSelection": 0.2,
+        "dropTarget": 0.3,
+        "dangerButton": 0.2,
+        "dangerButtonHover": 0.32,
+        "dangerButtonPressed": 0.42,
+        "documentChange": 0.12,
+        "documentSearch": 0.31
+    },
+    "accents": {
+        "default": "amber",
+        "ramp": {
+            "dark": {
+                "accent": { "lightness": 0.78, "maxChroma": 0.14 },
+                "accentHover": { "lightness": 0.84, "maxChroma": 0.14 },
+                "accentSoft": { "lightness": 0.89, "maxChroma": 0.1 },
+                "accentEmphasisFg": { "lightness": 0.94, "maxChroma": 0.06 }
+            },
+            "light": {
+                "accent": { "lightness": 0.47, "maxChroma": 0.14 },
+                "accentHover": { "lightness": 0.42, "maxChroma": 0.14 },
+                "accentSoft": { "lightness": 0.38, "maxChroma": 0.14 },
+                "accentEmphasisFg": { "lightness": 0.38, "maxChroma": 0.14 }
+            }
+        },
+        "items": [
+            {
+                "id": "amber",
+                "label": { "ko": "앰버", "en": "Amber" },
+                "key": "#e0a11a"
+            }
+        ]
+    },
+    "metrics": {
+        "bodyFontSize": 13,
+        "smallFontSize": 12,
+        "controlCornerRadius": 6,
+        "rowCornerRadius": 8,
+        "fontWeights": {
+            "bodyText": "regular",
+            "smallText": "regular",
+            "buttonText": "medium",
+            "selectedTab": "semibold",
+            "selectedChoice": "semibold",
+            "title": "semibold"
+        },
+        "controls": {
+            "controlHeight": 30,
+            "choiceHeight": 28,
+            "rowHeight": 28,
+            "headerHeight": 30,
+            "menuItemHeight": 26,
+            "sliderRowHeight": 20,
+            "checkSize": 14,
+            "switchWidth": 30,
+            "switchHeight": 16,
+            "knobSize": 12
+        }
+    },
+    "tabBar": {
+        "variant": "underline",
+        "closeVisibility": "always",
+        "indicatorPlacement": "iconCorner",
+        "barBackground": "windowBackground",
+        "selectedBackground": "surfaceBackground"
+    },
+    "popup": {
+        "corner": "roundSmall"
+    },
+    "text": {
+        "lineBreak": "space"
+    }
+}

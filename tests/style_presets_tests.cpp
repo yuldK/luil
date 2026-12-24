@@ -141,7 +141,7 @@ TEST_CASE("Every built-in color scheme keeps every color rule in both themes and
 
         // 시스템 강조색은 테마의 사다리로 지어 목록 밖에 선다. OS가 줄 수 있는 색으로 같은 규칙을 잰다.
         luil::ui_color_scheme with_system { *scheme };
-        luil::accent_list_config config { .inherit = false };
+        luil::accent_list_config config { .default_id = u8"key-i", .inherit = false };
         std::size_t index { 0 };
         for (const luil::ui_color key : { 0xFF0078D4u, 0xFFE81123u, 0xFFFFB900u, 0xFF107C10u, 0xFF808080u, 0xFF8000FFu, 0xFF00FF00u, 0xFFFFFF00u })
         {
