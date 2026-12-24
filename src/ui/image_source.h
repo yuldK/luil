@@ -34,5 +34,8 @@ namespace luil {
         [[nodiscard]] bool check_source_pixels(std::uint64_t width, std::uint64_t height, const image_decode_options& options, image_decode_error& error);
         // 그 상한의 값이다. 문서 하나가 품은 그림의 합을 재는 자리(SVG·Lottie)가 쓴다.
         [[nodiscard]] std::uint64_t source_pixel_limit(const image_decode_options& options) noexcept;
+        // SVG의 요소와 Lottie의 객체를 참조까지 펼쳐 센 수의 상한이다 (`max_document_elements`, 기본 100만).
+        // 이 값에 1을 더한 수 둘의 곱에 한 번 더 더해도 64비트를 넘지 않는다.
+        [[nodiscard]] std::uint64_t document_element_limit(const image_decode_options& options) noexcept;
     }
 }

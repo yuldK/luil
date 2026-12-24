@@ -26,7 +26,7 @@ const luil::ui_image middle { luil::decode_image_frame_bytes(bytes, table.durati
 - 움직이지 않는 파일도 한 장짜리 목록이다(움직이는 문의 규약과 같다).
 - **장 하나는 합성이 끝난 그림이다.** 장 목록의 `fRequiredFrame`을 따라 그 장에 필요한 앞 장들을 모으고, 가장 앞의 것부터 한 버퍼에 `fPriorFrame`을 주며 겹쳐 푼다. 그래서 150번 장을 읽는 값은 대개 앞 장 150개를 푸는 값이다. 여러 장을 차례로 볼 앱은 `load_animated_image_file`이 낫다.
   - 앞 장 없이(`fPriorFrame = kNoFrame`) 청하면 코덱이 앞 장들을 재귀로 푼다. 사슬이 긴 파일은 stack이 넘치고, 그 한 호출 동안에는 접을 수도 없다.
-- 장은 원본 크기로 펴고 다 된 장을 줄인다(움직이는 그림의 규칙과 같다). 들고 있는 것은 한 장이라, 장을 모두 합한 상한은 걸리지 않는다. 원본 한 장의 상한(`max_source_pixels`)과 작업량 상한(원본 크기 × 풀 장 수가 4 G 픽셀, `animation_too_large`)은 걸린다.
+- 장은 원본 크기로 펴고 다 된 장을 줄인다(움직이는 그림의 규칙과 같다). 들고 있는 것은 한 장이라, 장을 모두 합한 상한은 걸리지 않는다. 원본 한 장의 상한(`max_source_pixels`)과 작업량 상한(원본 크기 × 풀 장 수가 `max_decode_work_pixels`, 기본 4 G 픽셀, `animation_too_large`)은 걸린다.
 - 범위 밖 장 번호는 `frame_out_of_range`이고, `error.frame`이 그 번호를 든다.
 - 취소는 장 하나를 풀기 전마다, 그리고 다 푼 뒤에 묻는다.
 

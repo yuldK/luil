@@ -18,6 +18,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <span>
 #include <string>
@@ -1602,6 +1603,32 @@ TEST_CASE("An animation whose composition work is beyond the limit is refused", 
     REQUIRE(luil::decode_image_frame_bytes(bytes, 3, { .max_width = 16 }, early).valid());
     REQUIRE(early.empty());
     REQUIRE(luil::read_image_frames_bytes(bytes, early).durations.size() == static_cast<std::size_t>(frames));
+}
+
+TEST_CASE("The app moves the composition work limit", "[ui][image][animation][frames]")
+{
+    // 64×64 화면에 10장이면 원본 × 장 수가 40960 픽셀이다. 상한이 그 값이면 열리고 하나 모자라면 거절된다.
+    constexpr int frames { 10 };
+    constexpr std::uint64_t work { 64u * 64u * 10u };
+    const std::vector<std::uint8_t> bytes { chained_gif(64, frames) };
+    luil::image_decode_error error {};
+    REQUIRE(luil::decode_animated_image_bytes(bytes, { .max_decode_work_pixels = work }, error).frame_count() == static_cast<std::size_t>(frames));
+    REQUIRE(luil::decode_image_frame_bytes(bytes, frames - 1, { .max_decode_work_pixels = work }, error).valid());
+    REQUIRE(luil::decode_animated_image_bytes(bytes, { .max_decode_work_pixels = std::numeric_limits<std::uint64_t>::max() }, error).valid());
+    REQUIRE(error.empty());
+
+    REQUIRE(luil::decode_animated_image_bytes(bytes, { .max_decode_work_pixels = work - 1 }, error).valid() == false);
+    REQUIRE(error.kind == luil::image_decode_error_kind::animation_too_large);
+    // 앱이 건 상한이면 그 값을 적는다.
+    REQUIRE(error.message.find(u8"40959") != std::u8string::npos);
+    error = {};
+    REQUIRE(luil::decode_image_frame_bytes(bytes, frames - 1, { .max_decode_work_pixels = work - 1 }, error).valid() == false);
+    REQUIRE(error.kind == luil::image_decode_error_kind::animation_too_large);
+    REQUIRE(error.frame == static_cast<std::size_t>(frames - 1));
+    // 앞 장은 사슬이 짧아 같은 상한에서도 읽는다.
+    error = {};
+    REQUIRE(luil::decode_image_frame_bytes(bytes, frames - 2, { .max_decode_work_pixels = work - 1 }, error).valid());
+    REQUIRE(error.empty());
 }
 
 TEST_CASE("A frame outside the list, a cancelled frame and a smaller frame", "[ui][image][frames][cancel]")

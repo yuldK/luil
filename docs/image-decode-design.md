@@ -80,7 +80,7 @@ if (image.valid() == false) {
 
 상한은 화면에 표시되는 방향의 축에 적용된다. EXIF orientation을 픽셀에 적용하며, 90도 회전되는 방향은 공개 `width`와 `height`도 바꾼다. 따라서 세로 사진은 앱이 지정한 세로형 상한을 그대로 따른다.
 
-`decoded_image_size(width, height, options)`는 순수 크기 계산을 공개한다. 입력은 이미 방향이 반영된 크기다. 어느 원본 축이 양수가 아니면 `{0, 0}`을 돌려준다. 이 함수가 보는 것은 `max_width`와 `max_height`뿐이다. 나머지 셋은 크기가 아니라 무엇을 거절하고 언제 접을지를 정한다.
+`decoded_image_size(width, height, options)`는 순수 크기 계산을 공개한다. 입력은 이미 방향이 반영된 크기다. 어느 원본 축이 양수가 아니면 `{0, 0}`을 돌려준다. 이 함수가 보는 것은 `max_width`와 `max_height`뿐이다. 나머지는 크기가 아니라 무엇을 거절하고 언제 접을지를 정한다.
 
 ## 원본 픽셀 상한
 
@@ -88,7 +88,7 @@ decoder는 픽셀을 펴기 전에 원본 한 장의 픽셀 수 상한도 적용
 
 `image_decode_options::max_source_pixels`가 그 값을 갈아 끼운다. 0이면 기본값이다. 내리는 것도 올리는 것도 된다. 목록의 섬네일을 짓는 자리는 4 million이면 넉넉하고, 사진을 다루는 앱은 64 million을 넘는 원본을 여는 것이 제 일이다. 올리면 그 그림 하나에 대한 책임이 앱으로 넘어온다.
 
-**상한 가운데 이것만 앱이 정한다.** 나머지, 곧 축소 후 전체 frame 픽셀 합(64 million), 합성 작업량(원본 크기 × 장 수, 4 G 픽셀)과 인코딩 byte(256 MiB)는 앱의 쓰임이 아니라 프로세스를 지키는 값이다. 앱이 올려서 얻는 것이 없고, 잘못 올리면 그림 하나가 아니라 프로세스가 죽는다. `max_source_pixels`를 아무리 올려도 그것들은 그대로다. 요청 하나에 붙는 상한이라는 뜻에서 `http_request::max_body_bytes`와 같은 자리다. 기본값은 라이브러리가 대고, 이 한 번에 무엇이 옳은지는 부르는 쪽이 안다.
+**앱이 정하는 상한은 셋이다.** 이것과 합성 작업량(`max_decode_work_pixels`, 아래 애니메이션 절), SVG·Lottie의 요소 수(`max_document_elements`, [SVG와 Lottie](vector-image-design.md))다. 나머지, 곧 축소 후 전체 frame 픽셀 합(64 million)과 인코딩 byte(256 MiB), SVG·Lottie의 깊이는 앱의 쓰임이 아니라 프로세스를 지키는 값이다. 잘못 올리면 그림 하나가 아니라 프로세스가 죽는다. `max_source_pixels`를 아무리 올려도 그것들은 그대로다. 요청 하나에 붙는 상한이라는 뜻에서 `http_request::max_body_bytes`와 같은 자리다. 기본값은 라이브러리가 대고, 이 한 번에 무엇이 옳은지는 부르는 쪽이 안다.
 
 기본값에 걸린 진단은 `The image is larger than the 64 megapixel decode limit.`이고, 앱이 건 상한에 걸리면 그 값을 적는다. 기본값의 문장을 그대로 쓰면 진단이 거짓이 되어 사람을 엉뚱한 데로 보낸다.
 
@@ -115,7 +115,7 @@ Skia의 모든 애니메이션 codec에서 축소 incremental decode가 옳지�
 
 보관 예산을 넘으면 `max_width`나 `max_height`를 낮추라는 진단(`animation_too_large`)을 돌려준다. 시간과 메모리는 frame 수에 비례한다.
 
-시간에도 예산이 있다. 합성은 원본 크기라, 위의 둘을 지키는 파일도 원본 크기에 장 수를 곱한 만큼 디코딩 thread를 붙든다. 그 곱이 4 G 픽셀(Full HD 2천 장)을 넘으면 장 목록을 걷기 전에 같은 `animation_too_large`로 거절한다. 원본에 걸리는 값이라 `max_width`로는 낮아지지 않고, 앱이 바꾸지 못한다. 장 하나를 읽는 문은 그 장까지의 사슬 길이를 곱한다([장 목록과 장 하나](image-frames-scaling-design.md)).
+시간에도 예산이 있다. 합성은 원본 크기라, 위의 둘을 지키는 파일도 원본 크기에 장 수를 곱한 만큼 디코딩 thread를 붙든다. 그 곱이 `max_decode_work_pixels`(기본 4 G 픽셀, Full HD 2천 장)를 넘으면 장 목록을 걷기 전에 같은 `animation_too_large`로 거절한다. 원본에 걸리는 값이라 `max_width`로는 낮아지지 않는다. 긴 고해상도 애니메이션을 여는 앱은 이 값을 올린다. 막는 것이 메모리가 아니라 시간이라 앱에게 연 것이고, 올린 만큼 걸리는 시간은 앱의 책임이다. 장마다 `cancelled`를 물으므로 갈고리를 함께 단다. 장 하나를 읽는 문은 그 장까지의 사슬 길이를 곱한다([장 목록과 장 하나](image-frames-scaling-design.md)).
 
 ## thread 규칙
 
@@ -128,7 +128,7 @@ decoder는 동기 CPU 작업이며 COM, 창, GPU 문맥을 요구하지 않는�
 - 애니메이션이 장을 푸는 도중에 실패하면 `error.frame`이 그 장의 번호다.
 - 접힌 디코딩은 언제나 빈 값과 `cancelled`다. 반쪽이 아니다.
 - 갈래는 값(`kind`)이 든다. 진단 문장은 사람이 읽을 것이고, 갈래를 가리는 데 쓰지 않는다.
-- `max_source_pixels`는 원본 한 장에만 닿는다(SVG·Lottie에서는 품은 그림의 합에도). 애니메이션 합 상한, 작업량 상한, 인코딩 byte 상한은 어떤 옵션으로도 움직이지 않는다.
+- `max_source_pixels`는 원본 한 장에만 닿는다(SVG·Lottie에서는 품은 그림의 합에도). 작업량 상한은 `max_decode_work_pixels`만 움직이고, 애니메이션 합 상한과 인코딩 byte 상한은 어떤 옵션으로도 움직이지 않는다.
 - 상한은 EXIF로 돌려세운 뒤의 축에 걸리고, 원본이 상한 안이면 늘리지 않으며, 유효한 원본을 줄여도 어느 축도 0이 되지 않는다.
 - 애니메이션의 모든 frame은 같은 크기의 합성이 끝난 논리 canvas다. `accept`로 받은 짧은 목록에서도 그렇다.
 

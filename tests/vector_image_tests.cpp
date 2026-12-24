@@ -14,6 +14,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <span>
 #include <string>
@@ -473,6 +474,33 @@ TEST_CASE("An svg that nests or repeats beyond the limit is refused before it is
     require_svg_refused(bytes_of(svg_with("<rect width=\"4\" height=\"4\" clip-path=\"" + references + "\"/>")));
 }
 
+TEST_CASE("The app moves the svg element limit", "[ui][image][svg]")
+{
+    const auto opens = [](const std::string& text, const std::uint64_t limit) {
+        luil::image_decode_error error {};
+        const bool valid { luil::decode_svg_bytes(bytes_of(text), { .max_document_elements = limit }, error).valid() };
+        REQUIRE(error.kind == (valid ? luil::image_decode_error_kind::none : luil::image_decode_error_kind::unsupported_format));
+        return valid;
+    };
+    // 평평한 문서: 뿌리와 사각형 아홉이다.
+    std::string content {};
+    for (int index { 0 }; index < 9; ++index)
+        content += R"(<rect width="4" height="4"/>)";
+    const std::string flat { svg_with(content) };
+    REQUIRE(opens(flat, 10));
+    REQUIRE(opens(flat, 9) == false);
+    // 참조는 펼친 수로 센다. 적힌 요소는 뿌리, `defs`, `g`, 사각형 둘, `use` 둘로 일곱이고 부를 때마다 셋이 더 든다.
+    const std::string repeated { svg_with(R"(<defs><g id="a"><rect width="4" height="4"/><rect width="4" height="4"/></g></defs><use xlink:href="#a"/><use xlink:href="#a"/>)") };
+    REQUIRE(opens(repeated, 13));
+    REQUIRE(opens(repeated, 12) == false);
+
+    // 끝까지 올려도 셈이 넘치지 않는다. 단마다 두 배인 사슬은 그 상한에서도 거절되고, 깊이는 그대로다.
+    constexpr std::uint64_t highest { std::numeric_limits<std::uint64_t>::max() };
+    REQUIRE(opens(flat, highest));
+    REQUIRE(opens(use_chain_svg(60, 2), highest) == false);
+    REQUIRE(opens(nested_svg(300), highest) == false);
+}
+
 TEST_CASE("A feImage href names a picture, not an element to draw", "[ui][image][svg]")
 {
     // 상한은 `feImage`의 `href`를 따라가지 않는다. 모듈이 그것을 요소가 아니라 그림 자원으로 읽기
@@ -675,6 +703,25 @@ TEST_CASE("A Lottie that nests or repeats beyond the limit is refused before it 
     for (int index { 0 }; index <= 1'000'000; ++index)
         repeated += R"("refId":"a",)";
     require_lottie_refused(repeated + R"("ty":0}]})");
+}
+
+TEST_CASE("The app moves the Lottie object limit", "[ui][image][lottie]")
+{
+    const auto opens = [](const std::string& text, const std::uint64_t limit) {
+        luil::image_decode_error error {};
+        const bool valid { luil::decode_lottie_bytes(bytes_of(text), { .max_document_elements = limit }, error).valid() };
+        REQUIRE(error.kind == (valid ? luil::image_decode_error_kind::none : luil::image_decode_error_kind::unsupported_format));
+        return valid;
+    };
+    // 뿌리, 레이어와 그 `ks`로 셋이고, 부르는 precomp마다 asset과 레이어, `ks`로 셋이 더 든다.
+    const std::string chain { precomp_lottie(3, 1) };
+    REQUIRE(opens(chain, 15));
+    REQUIRE(opens(chain, 14) == false);
+
+    constexpr std::uint64_t highest { std::numeric_limits<std::uint64_t>::max() };
+    REQUIRE(opens(chain, highest));
+    REQUIRE(opens(precomp_lottie(60, 2), highest) == false);
+    REQUIRE(opens(grouped_lottie(200), highest) == false);
 }
 #else
 TEST_CASE("A Lottie is refused by name when the build leaves it out", "[ui][image][lottie]")

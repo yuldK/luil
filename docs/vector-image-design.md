@@ -97,6 +97,15 @@ HTTP 응답의 `image/svg+xml`은 image가 아니라 bytes 갈래다 ([HTTP clie
 
 SVG와 Lottie는 받은 파일을 그대로 열 수 있어야 한다. 파일 크기 상한(256 MiB)만으로는 작은 파일 하나가 메모리와 stack을 다 쓰는 것을 막지 못하므로, 아래를 더 건다. 상한을 넘은 문서는 일부를 빼고 그리지 않고 통째로 거절한다. 반쯤 그린 그림은 원래 그런 그림과 구별되지 않는다.
 
+앱이 바꾸는 것은 둘이다. 둘 다 0이 기본값이고, 내리는 것도 올리는 것도 된다.
+
+| `image_decode_options`의 칸 | 기본값 | 무엇의 상한인가 |
+| --- | --- | --- |
+| `max_source_pixels` | 64 million 픽셀 | 품은 그림 한 장과, 문서가 품은 그림을 모두 합한 픽셀 |
+| `max_document_elements` | 100만 | 참조를 펼친 SVG 요소 수와 Lottie 객체 수 |
+
+올리면 그 문서가 쓰는 메모리와 시간은 앱의 책임이다. 메모리와 시간은 요소 수에 비례해 늘고, Skia가 문서를 짓고 그리는 동안에는 취소를 물을 자리가 없다. `max_document_elements`는 40억에서 멈춘다. 훑으며 세는 수의 곱이 64비트를 넘지 않는 값이다. 깊이 상한은 stack을 지키는 값이라 열지 않는다. 넘긴 결과가 느린 그림이 아니라 잡을 수 없는 종료다.
+
 ### 품은 그림
 
 `data:image/...;base64,`로 품은 래스터 그림은 luil의 provider(`src/ui/embedded_images.h`)가 연다. Skia의 `DataURIResourceProviderProxy`에 그림을 맡기면 머리에 적힌 크기 그대로 펴서, 픽셀 상한이 닿지 않는다. 잘 눌린 큰 그림은 작은 문서로도 그만큼의 메모리를 잡는다.
@@ -114,7 +123,7 @@ Skia의 SVG 모듈과 Skottie는 문서를 재귀로 짓고 그린다. 깊이에
 | | SVG | Lottie |
 | --- | --- | --- |
 | 깊이 256 | 겹친 요소에 `<use href>`, `url(#…)`, gradient·pattern·filter의 `href`를 따라간 것을 잇는다 | 겹친 `{`·`[`에 `refId`를 따라간 것을 잇는다 |
-| 100만 | 참조를 펼친 요소 수. `fill`·`stroke`의 pattern은 이어받는 도형마다 센다 | `refId`를 펼친 객체 수 |
+| 100만 (`max_document_elements`) | 참조를 펼친 요소 수. `fill`·`stroke`의 pattern은 이어받는 도형마다 센다 | `refId`를 펼친 객체 수 |
 | 순환 | 자기를 다시 거치는 참조는 거절 | 자기를 다시 부르는 precomp는 거절 |
 
 넘으면 `unsupported_format`이다. 상한은 Skia가 실제로 거치는 것보다 작게 재지 않도록 잡는다.

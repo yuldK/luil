@@ -42,6 +42,7 @@ namespace luil {
         using image_input::borrow_image_bytes;
         using image_input::cancelled_error;
         using image_input::decode_cancelled;
+        using image_input::document_element_limit;
         using image_input::make_error;
         using image_input::read_image_file;
 
@@ -89,9 +90,9 @@ namespace luil {
         // 이어 부른 문서는 작은 파일로도 stack을 넘치게 하고 — 잡을 수 있는 실패가 아니다 —, 서로를 두
         // 번씩 부르는 사슬은 그리는 수가 단마다 두 배가 된다. 그리는 안에서는 접을 자리도 없다.
         //  - 깊이는 요소가 겹친 수이고 참조를 따라간 것까지 잇는다. 요소 수는 참조를 펼쳐, 그릴 때
-        //    거치는 만큼 센다.
+        //    거치는 만큼 세고, 상한은 앱이 바꾼다(`max_document_elements`). 깊이는 stack을 지키는 값이라
+        //    고정이다.
         constexpr std::uint32_t maximum_svg_depth { 256 };
-        constexpr std::uint64_t maximum_svg_elements { 1'000'000 };
         // 훑는 동안 접었는지를 묻는 간격이다 (요소 수).
         constexpr std::size_t svg_scan_cancel_elements { 4096 };
         constexpr std::uint32_t no_svg_index { 0xFFFFFFFFu };
@@ -123,6 +124,8 @@ namespace luil {
 
         struct svg_structure
         {
+            // 요소 수의 상한이다. 참조를 적은 수도 이 값으로 막는다.
+            std::uint64_t element_limit { 0 };
             std::vector<svg_element> elements {};
             std::vector<svg_reference> references {};
             // 이름마다의 번호와, 그 이름을 `id`로 쓴 요소들이다. 같은 이름을 여러 요소가 쓰면 Skia가
@@ -276,7 +279,7 @@ namespace luil {
         void add_reference(svg_structure& structure, const std::uint32_t element, const std::string_view id, const svg_reference_kind kind)
         {
             // 상한을 하나 넘긴 데서 멈춘다. 그만큼 참조를 적은 문서는 훑는 쪽이 거절한다.
-            if (structure.references.size() > maximum_svg_elements)
+            if (structure.references.size() > structure.element_limit)
                 return;
             const std::uint32_t name { name_index(structure, id) };
             if (name == no_svg_index)
@@ -433,7 +436,7 @@ namespace luil {
                 }
                 else
                 {
-                    if (structure.elements.size() >= maximum_svg_elements || open.size() >= maximum_svg_depth)
+                    if (structure.elements.size() >= structure.element_limit || open.size() >= maximum_svg_depth)
                         return false;
                     if (structure.elements.size() % svg_scan_cancel_elements == 0 && decode_cancelled(options))
                         return false;
@@ -493,7 +496,7 @@ namespace luil {
                         add_attribute(structure, index, element_name, name, text.substr(end + 1, close - end - 1));
                         end = close + 1;
                     }
-                    if (structure.references.size() > maximum_svg_elements)
+                    if (structure.references.size() > structure.element_limit)
                         return false;
                     if (has_content)
                         open.push_back({ index, no_svg_index });
@@ -542,8 +545,8 @@ namespace luil {
                 for (std::uint32_t reference { element.first_reference }; reference != no_svg_index; reference = structure.references[reference].next)
                     visit_target(element_count + structure.references[reference].name, structure.references[reference].kind);
             };
-            const auto capped = [](const std::uint64_t value) {
-                return std::min(value, maximum_svg_elements + 1);
+            const auto capped = [limit = structure.element_limit](const std::uint64_t value) {
+                return std::min(value, limit + 1);
             };
 
             while (pending.empty() == false)
@@ -627,7 +630,7 @@ namespace luil {
                     elements = capped(elements + other.elements * times);
                 });
                 depth = std::max(depth + fill_depth + stroke_depth, paint_depth);
-                if (elements > maximum_svg_elements || depth >= maximum_svg_depth)
+                if (elements > structure.element_limit || depth >= maximum_svg_depth)
                     return false;
                 own.elements = elements;
                 own.shapes = capped(capped(shapes * (1 + fill_shapes)) * (1 + stroke_shapes));
@@ -640,7 +643,7 @@ namespace luil {
         [[nodiscard]] bool within_svg_limits(const std::string_view text, const image_decode_options& options)
         {
             const std::string converted { utf8_from_utf16(text) };
-            svg_structure structure {};
+            svg_structure structure { .element_limit = document_element_limit(options) };
             return scan_svg(converted.empty() ? text : std::string_view { converted }, options, structure) && expansion_within_limits(structure);
         }
 
