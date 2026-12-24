@@ -725,6 +725,10 @@ namespace luil::ios {
             width_ = 0;
             height_ = 0;
             visible_ = false;
+            // 열린 선택기는 화면과 함께 사라져 답이 오지 않을 수 있다. 그만둠으로 답해 다음 요청이 열리게 한다.
+            // `pump`는 하지 않는다. 떼는 중에는 새 선택기를 띄울 화면이 없다.
+            if (const std::optional<std::uint64_t> open { std::exchange(open_file_dialog_, std::nullopt) }; open.has_value())
+                answer_file_dialog({ .id = *open, .status = file_dialog_status::cancelled });
         }
 
         // --- 장면 알림 ---
@@ -1162,12 +1166,26 @@ namespace luil::ios {
                 host_->post_app_message(std::move(message));
         }
 
-        void complete_file_dialog(const file_dialog_result& result)
+        void answer_file_dialog(const file_dialog_result& result)
         {
             if (host_ != nullptr && environment_.delegate != nullptr && stopped_ == false)
                 host_->post_file_dialog_message(environment_.delegate->make_file_dialog_message(result));
             file_dialog_gate_.finish();
+        }
+
+        void complete_file_dialog(const file_dialog_result& result)
+        {
+            answer_file_dialog(result);
             pump();
+        }
+
+        // 선택기의 답이다. 이미 답한 요청(화면을 떼며 그만둔 것)의 늦은 답은 버린다.
+        void complete_file_picker(const file_dialog_result& result)
+        {
+            if (open_file_dialog_ != result.id)
+                return;
+            open_file_dialog_.reset();
+            complete_file_dialog(result);
         }
 
         // 클립보드가 바뀌었으면 앱에 알린다 (`clipboard_change`). 내용은 읽지 않는다 (붙여넣음 알림이 뜨지 않는다).
@@ -2514,9 +2532,10 @@ namespace luil::ios {
                 return;
             // 선택기가 뜨면 popup은 초점을 잃어 닫힌다 (`on_active`).
             const std::shared_ptr<wake_state> state { wake_ };
+            open_file_dialog_ = frame->file_dialog->id;
             run_file_dialog(controller_, *frame->file_dialog, [state](file_dialog_result result) {
                 if (state->target != nullptr)
-                    state->target->complete_file_dialog(result);
+                    state->target->complete_file_picker(result);
             });
         }
 
@@ -2984,6 +3003,8 @@ namespace luil::ios {
         std::optional<repeat_state> repeat_key_ {};
         NSTimer* repeat_timer_ { nil };
         file_dialog_gate file_dialog_gate_ {};
+        // 선택기가 열려 답을 기다리는 요청의 id다.
+        std::optional<std::uint64_t> open_file_dialog_ {};
         focus_request_tracker focus_tracker_ {};
         notification_queue notification_events_ {};
         std::unique_ptr<webview_host> webviews_ {};

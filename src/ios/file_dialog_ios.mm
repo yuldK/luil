@@ -21,6 +21,63 @@ namespace luil::ios {
         // delegate를 선택기에 묶는 표식이다. 주소만 쓴다.
         char picker_delegate_key {};
 
+        using finish_function = std::function<void(file_dialog_result)>;
+
+        // 답을 한 번만 낸다. 함수를 꺼내 비우므로 뒤에 온 답은 버려진다.
+        void answer(const std::shared_ptr<finish_function>& finish, file_dialog_result result)
+        {
+            if (finish == nullptr)
+                return;
+            const finish_function done { std::exchange(*finish, nullptr) };
+            if (done != nullptr)
+                done(std::move(result));
+        }
+
+        void answer_failed(const std::shared_ptr<finish_function>& finish, const std::uint64_t identifier, std::u8string error)
+        {
+            file_dialog_result result {};
+            result.id = identifier;
+            result.status = file_dialog_status::failed;
+            result.error = std::move(error);
+            answer(finish, std::move(result));
+        }
+
+        // 선택기를 맨 위의 화면에서 띄운다. 이미 무언가를 띄웠으면(다른 선택기, 공유 시트) 그것에서 띄운다.
+        //  - 올라오거나 닫히는 중인 화면 위에는 UIKit이 띄우지 않는다. 0.1초마다 다시 본다.
+        //  - 끝내 띄우지 못하면 `failed`로 답한다. 답이 없으면 대화 상자 gate가 잠긴 채 남는다.
+        void present_picker(UIViewController* const root, UIDocumentPickerViewController* const picker, const std::shared_ptr<finish_function>& finish
+            , const std::uint64_t identifier, const int attempts
+        )
+        {
+            UIViewController* target { root };
+            while (target.presentedViewController != nil)
+                target = target.presentedViewController;
+            bool moving { false };
+            for (UIViewController* at { target }; at != nil; at = at.presentingViewController)
+                moving = moving || at.isBeingPresented || at.isBeingDismissed;
+            // block은 참조를 참조로 담는다. 값으로 옮겨 담는다.
+            const std::shared_ptr<finish_function> held { finish };
+            if (moving)
+            {
+                if (attempts <= 0)
+                {
+                    answer_failed(held, identifier, u8"The document picker could not be presented.");
+                    return;
+                }
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 100 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+                  present_picker(root, picker, held, identifier, attempts - 1);
+                });
+                return;
+            }
+            [target presentViewController:picker animated:YES completion:nil];
+            // UIKit은 띄우기를 거절해도 알리지 않는다. 1초 뒤에도 서지 않았고 답도 없으면 실패다.
+            //  - block이 선택기를 그때까지 쥔다. 거절된 선택기가 먼저 사라지면 `dealloc`이 그만둠으로 답한다.
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+              if (picker.presentingViewController == nil)
+                  answer_failed(held, identifier, u8"The document picker could not be presented.");
+            });
+        }
+
         class folder_access
         {
         public:
@@ -99,9 +156,22 @@ namespace luil::ios {
 - (void)luilComplete:(luil::file_dialog_result)result
 {
     // 선택기는 고름과 그만둠 가운데 하나만 부르지만, 두 번 불려도 답은 한 번이다.
-    std::shared_ptr<std::function<void(luil::file_dialog_result)>> finish { std::exchange(_finish, nullptr) };
-    if (finish != nullptr && *finish != nullptr)
-        (*finish)(std::move(result));
+    luil::ios::answer(_finish, std::move(result));
+}
+
+- (void)dealloc
+{
+    // 선택기가 고름도 그만둠도 알리지 않고 사라질 수 있다 (띄운 화면이 닫혀 함께 닫힘). 그때는 그만둠으로 답한다.
+    // 해제하는 중이라 답은 run loop의 다음 차례에 낸다.
+    if (_finish == nullptr || *_finish == nullptr)
+        return;
+    const std::shared_ptr<std::function<void(luil::file_dialog_result)>> finish { _finish };
+    luil::file_dialog_result result {};
+    result.id = _id;
+    result.status = luil::file_dialog_status::cancelled;
+    dispatch_async(dispatch_get_main_queue(), ^{
+      luil::ios::answer(finish, result);
+    });
 }
 
 - (void)documentPicker:(UIDocumentPickerViewController*)controller didPickDocumentsAtURLs:(NSArray<NSURL*>*)urls
@@ -162,20 +232,11 @@ namespace luil::ios {
 namespace luil::ios {
     void run_file_dialog(UIViewController* const presenter, const file_dialog_request& request, std::function<void(file_dialog_result)> done)
     {
-        auto finish { std::make_shared<std::function<void(file_dialog_result)>>(std::move(done)) };
+        const auto finish { std::make_shared<finish_function>(std::move(done)) };
         const auto fail = [&finish, &request](std::u8string error) {
-            file_dialog_result result {};
-            result.id = request.id;
-            result.status = file_dialog_status::failed;
-            result.error = std::move(error);
-            if (*finish != nullptr)
-                (*finish)(std::move(result));
+            answer_failed(finish, request.id, std::move(error));
         };
-        UIViewController* target { presenter };
-        // 이미 무언가를 띄웠으면(다른 선택기, 공유 시트) 맨 위의 것에서 띄운다.
-        while (target != nil && target.presentedViewController != nil)
-            target = target.presentedViewController;
-        if (target == nil)
+        if (presenter == nil)
         {
             fail(u8"There is no view controller to present the document picker from.");
             return;
@@ -207,6 +268,7 @@ namespace luil::ios {
         LuilDocumentPickerDelegate* const delegate { [[LuilDocumentPickerDelegate alloc] initWithFinish:finish id:request.id kind:request.kind name:std::move(name)] };
         picker.delegate = delegate;
         objc_setAssociatedObject(picker, &picker_delegate_key, delegate, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        [target presentViewController:picker animated:YES completion:nil];
+        // 화면 전환은 1초 안에 끝난다. 넉넉히 5초까지 기다린다.
+        present_picker(presenter, picker, finish, request.id, 50);
     }
 }
