@@ -371,6 +371,7 @@ namespace luil::win32 {
         // `on_file_dropped`가 본다 (os-dragdrop-design.md).
         //  - 웹뷰 자리의 끌기는 파일이 아닌 것까지 페이지가 받고 drop 대상 element와 `on_file_dropped`에는 오지 않는다
         //    (webview-composition-design.md).
+        //  - 끄면 웹뷰의 페이지도 끌기를 받지 않는다. 파일을 끌어다 올리는 페이지를 쓰는 application은 켠다.
         bool accept_file_drop { false };
         // `ui_cursor`를 실제 커서로 옮긴다.
         // 비어 있으면 라이브러리의 기본 매핑(시스템 커서)을 쓴다.
