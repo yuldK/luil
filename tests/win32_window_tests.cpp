@@ -790,7 +790,7 @@ TEST_CASE("Secondary placement coalesces moves and waits for the drag loop to en
     probe.run(saved_test_placement(monitor), frame);
 }
 
-TEST_CASE("The window runner hands the app interaction preferences to the controller", "[win32][window][interaction-preferences]")
+TEST_CASE("The window runner hands the app interaction preferences to the controller", "[win32][window][interaction-preferences][desktop]")
 {
     // 영역 둘에 초점 자리를 둘씩 둔다. Tab·F6·Tab 뒤의 초점은 F6이 영역을 옮겼으면 둘째 영역의 둘째 자리, 아니면 첫 영역의 둘째 자리다.
     static constexpr auto stop_id = [](const char8_t* const name) { return luil::ui_element_id { luil::application_element_kind(0), name }; };
@@ -1152,7 +1152,7 @@ TEST_CASE("A popup whose dismiss factory throws does not keep the other popups o
     probe.run(saved, frame);
 }
 
-TEST_CASE("A moving window goes where the app puts its corner and keeps its size", "[win32][window][live-placement]")
+TEST_CASE("A moving window goes where the app puts its corner and keeps its size", "[win32][window][live-placement][desktop]")
 {
     const auto saved { saved_test_placement(test_monitor()) };
     live_placement_delegate probe {};
@@ -1183,7 +1183,7 @@ TEST_CASE("A moving window goes where the app puts its corner and keeps its size
     probe.run(saved, std::make_shared<luil::ui_frame>());
 }
 
-TEST_CASE("A placement request off every screen resizes at the restore position", "[win32][window][live-placement]")
+TEST_CASE("A placement request off every screen resizes at the restore position", "[win32][window][live-placement][desktop]")
 {
     const MONITORINFO monitor { test_monitor() };
     const auto saved { saved_test_placement(monitor) };
@@ -1249,7 +1249,7 @@ namespace {
     }
 }
 
-TEST_CASE("Popups can be replaced while their dismiss commands are running", "[win32][window][live-placement][popup]")
+TEST_CASE("Popups can be replaced while their dismiss commands are running", "[win32][window][live-placement][popup][desktop]")
 {
     // 닫힘 동작이 app_ui_command면 delegate가 바로 불린다. 그 안에서 새 frame을 대조하는 것은 delegate가 모달을 돌리는 동안의
     // 중첩 메시지 루프가 하는 일이다.
@@ -1601,7 +1601,7 @@ TEST_CASE("The first window without a saved placement is fitted into the work ar
     CHECK(pushed.before_show.bottom - pushed.before_show.top == MulDiv(corner.initial_height, static_cast<int>(pushed.dpi), 96));
 }
 
-TEST_CASE("A secondary window without a saved placement is fitted into the work area", "[win32][window][first-fit]")
+TEST_CASE("A secondary window without a saved placement is fitted into the work area", "[win32][window][first-fit][desktop]")
 {
     const MONITORINFO monitor { test_monitor() };
     const RECT& work { monitor.rcWork };
