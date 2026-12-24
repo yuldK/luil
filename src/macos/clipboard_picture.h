@@ -5,7 +5,8 @@
 
 #include <cstdint>
 
-// 붙여넣기 판의 그림을 PNG로 옮기기 전에 크기를 본다 (image-clipboard-design.md). macOS·iOS 클립보드가 함께 쓴다.
+// 붙여넣기 판의 그림을 PNG로 옮기는 일이다 (image-clipboard-design.md). 크기 검사는 macOS·iOS 클립보드가 함께 쓰고,
+// 방향을 펴 옮기는 함수는 macOS 클립보드가 쓴다.
 //  - 옮기는 일은 픽셀을 모두 펴고, 창 thread의 붙여넣기 길에서 돈다. 압축 바이트 수는 편 크기를 말해 주지 않는다.
 namespace luil::macos {
     // 옮기는 그림의 픽셀 수 상한이다 (64 M). 디코더의 기본 원본 상한과 같은 값이다. 창 계층은 디코더를 링크하지 않고 앱이 푸는
@@ -36,5 +37,31 @@ namespace luil::macos {
             return picture_extent::unreadable;
         // 곱이 넘치지 않게 나눠 견준다.
         return columns > max_pixels / rows ? picture_extent::over_limit : picture_extent::within_limit;
+    }
+
+    // 원본의 방향 태그를 픽셀에 적용해 PNG로 옮긴다. 못 옮기면 nil이다.
+    //  - 새 PNG에는 방향 정보를 싣지 않아, 저장된 대로 펴면 방향 태그가 있는 그림이 눕는다. `CGImageSourceCreateImageAtIndex`는
+    //    방향을 적용하지 않으므로 thumbnail 길을 쓴다. 최대 크기를 주지 않으면 원본 크기 그대로다.
+    //  - 픽셀을 모두 펴므로 `extent_of_picture`로 상한을 먼저 본다.
+    [[nodiscard]] inline NSData* upright_png_of_picture(NSData* const encoded)
+    {
+        CGImageSourceRef const source { CGImageSourceCreateWithData((__bridge CFDataRef)encoded, nullptr) };
+        if (source == nullptr)
+            return nil;
+        NSDictionary* const options { @{ (__bridge NSString*)kCGImageSourceCreateThumbnailFromImageAlways : @YES, (__bridge NSString*)kCGImageSourceCreateThumbnailWithTransform : @YES } };
+        CGImageRef const picture { CGImageSourceCreateThumbnailAtIndex(source, 0, (__bridge CFDictionaryRef)options) };
+        CFRelease(source);
+        if (picture == nullptr)
+            return nil;
+        NSMutableData* const png { [NSMutableData data] };
+        bool written { false };
+        if (CGImageDestinationRef const destination { CGImageDestinationCreateWithData((__bridge CFMutableDataRef)png, CFSTR("public.png"), 1, nullptr) }; destination != nullptr)
+        {
+            CGImageDestinationAddImage(destination, picture, nullptr);
+            written = CGImageDestinationFinalize(destination);
+            CFRelease(destination);
+        }
+        CGImageRelease(picture);
+        return written ? png : nil;
     }
 }

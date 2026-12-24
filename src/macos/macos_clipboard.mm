@@ -88,13 +88,6 @@ namespace luil::macos {
             return representation != nil ? representation.TIFFRepresentation : nil;
         }
 
-        // TIFF를 PNG로 옮긴다 (Skia 코덱에는 TIFF가 없다).
-        [[nodiscard]] NSData* png_of(NSData* const tiff)
-        {
-            NSBitmapImageRep* const representation { [NSBitmapImageRep imageRepWithData:tiff] };
-            return representation != nil ? [representation representationUsingType:NSBitmapImageFileTypePNG properties:@{}] : nil;
-        }
-
         [[nodiscard]] bool absolute(const std::u8string& path)
         {
             return path.empty() == false && path.front() == u8'/';
@@ -207,7 +200,8 @@ namespace luil::macos {
                 if (tiff.length > max_clipboard_image_bytes)
                     image = tiff;
                 else if (const picture_extent extent { extent_of_picture(tiff) }; extent == picture_extent::within_limit)
-                    image = png_of(tiff);
+                    // Skia 코덱에는 TIFF가 없어 PNG로 옮긴다.
+                    image = upright_png_of_picture(tiff);
                 else
                     too_many_pixels = extent == picture_extent::over_limit;
             }
