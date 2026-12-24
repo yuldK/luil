@@ -1029,10 +1029,14 @@ add_test(NAME luil_ios_settings_notices
     COMMAND "${CMAKE_COMMAND}" "-DSOURCE_DIR=${PROJECT_SOURCE_DIR}"
         "-DBINARY_DIR=${PROJECT_BINARY_DIR}" -P "${CMAKE_CURRENT_SOURCE_DIR}/ios_settings_notices_tests.cmake")
 
-# Android 구성의 GameActivity 핀 대조를 지어낸 폴더로 본다.
+# Android 구성의 GameActivity 핀 대조와 받기 스크립트의 설치 규칙을 지어낸 폴더로 본다.
 add_test(NAME luil_game_activity_pin
     COMMAND "${CMAKE_COMMAND}" "-DSOURCE_DIR=${PROJECT_SOURCE_DIR}"
         "-DBINARY_DIR=${PROJECT_BINARY_DIR}" -P "${CMAKE_CURRENT_SOURCE_DIR}/game_activity_pin_tests.cmake")
+add_test(NAME luil_fetch_scripts
+    COMMAND "${CMAKE_COMMAND}" "-DSOURCE_DIR=${PROJECT_SOURCE_DIR}"
+        "-DBINARY_DIR=${PROJECT_BINARY_DIR}" -P "${CMAKE_CURRENT_SOURCE_DIR}/fetch_scripts_tests.cmake")
+set_tests_properties(luil_fetch_scripts PROPERTIES TIMEOUT 300 LABELS "package")
 
 # `add_subdirectory`로 들인 소비자가 부모 scope에서 만든 고지에 끈 기능의 것이 없는지 본다.
 add_test(NAME luil_subdirectory_notices

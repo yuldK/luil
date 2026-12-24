@@ -17,7 +17,7 @@ function(luil_check_skia_arguments build_directory)
         message(FATAL_ERROR
             "Skia args.gn was not found: ${arguments_file}\n"
             "It is part of the package, so this is not a complete one.\n"
-            "Fetch it again: scripts/fetch_skia.ps1 -Force\n"
+            "Fetch it again: ${luil_skia_refetch}\n"
             "See docs/skia-build.md.")
     endif()
 
@@ -73,7 +73,7 @@ function(luil_check_skia_toolchain flavor build_directory arguments_text)
             "luil needs it for the CPU raster path: SkRasterPipeline only "
             "vectorises under clang or gcc, so a Skia built with anything else "
             "links fine and then rasterises one pixel at a time.\n"
-            "With the pinned package: scripts/fetch_skia.ps1 -Force\n"
+            "With the pinned package: ${luil_skia_refetch}\n"
             "  The package is already compiled - nothing here needs a clang "
             "installation, and your own compiler stays MSVC.\n"
             "With a Skia tree you built by hand: build it with clang-cl and "
@@ -99,7 +99,7 @@ function(luil_check_skia_abi flavor build_directory arguments_text)
             "luil and its consumers compile the same headers with MSVC, "
             "where the attribute does not exist - the two halves would "
             "disagree at run time while linking cleanly.\n"
-            "Fetch the pinned package (scripts/fetch_skia.ps1 -Force), or "
+            "Fetch the pinned package (${luil_skia_refetch}), or "
             "rebuild Skia with the argument file in third_party/skia-args.")
     endif()
 
@@ -148,7 +148,7 @@ function(luil_check_skia_abi flavor build_directory arguments_text)
             "linker's /FAILIFMISMATCH would report later, without the "
             "reason.\n"
             "Fetch the pinned package for this configuration: "
-            "scripts/fetch_skia.ps1 -Configuration ${flavor} -Force")
+            "${luil_skia_refetch}")
     endif()
 endfunction()
 
@@ -160,7 +160,7 @@ function(luil_check_skia_android_api build_directory arguments_text)
         message(FATAL_ERROR
             "Skia's args.gn does not record ndk_api.\n"
             "Build directory: ${build_directory}\n"
-            "Fetch the pinned package: scripts/fetch_skia.ps1 -Target ${LUIL_SKIA_TARGET} -Force")
+            "Fetch the pinned package: ${luil_skia_refetch}")
     endif()
     set(package_api "${CMAKE_MATCH_1}")
     if(ANDROID_PLATFORM_LEVEL LESS package_api)
@@ -189,7 +189,7 @@ function(luil_check_skia_macos_deployment build_directory)
         message(FATAL_ERROR
             "Skia's toolchain.json does not record macos_deployment_target.\n"
             "Build directory: ${build_directory}\n"
-            "Fetch the pinned package: scripts/fetch_skia.ps1 -Target ${LUIL_SKIA_TARGET} -Force")
+            "Fetch the pinned package: ${luil_skia_refetch}")
     endif()
     if(CMAKE_OSX_DEPLOYMENT_TARGET VERSION_LESS package_minimum)
         message(FATAL_ERROR
@@ -223,7 +223,7 @@ function(luil_check_skia_ios_deployment build_directory)
         message(FATAL_ERROR
             "Skia's toolchain.json does not record ios_deployment_target.\n"
             "Build directory: ${build_directory}\n"
-            "Fetch the pinned package: scripts/fetch_skia.ps1 -Target ${LUIL_SKIA_TARGET} -Force")
+            "Fetch the pinned package: ${luil_skia_refetch}")
     endif()
     if(CMAKE_OSX_DEPLOYMENT_TARGET VERSION_LESS package_minimum)
         message(FATAL_ERROR
@@ -247,6 +247,10 @@ endfunction()
 # flavor 하나의 산출물 전체를 검사한다.
 # Skia 빌드는 skia.lib 하나가 아니라 external별 라이브러리를 함께 낸다.
 function(luil_check_skia_build flavor build_directory)
+    # 이 아래의 검사가 안내하는 명령이다. CMake의 변수는 부르는 함수에도 보인다.
+    # 받기 스크립트는 요청하지 않은 구성을 남기므로 걸린 구성만 다시 받게 한다.
+    set(luil_skia_refetch
+        "scripts/fetch_skia.ps1 -Target ${LUIL_SKIA_TARGET} -Configuration ${flavor} -Force")
     foreach(component IN LISTS ARGN)
         if(NOT EXISTS "${build_directory}/${component}")
             message(FATAL_ERROR
@@ -254,7 +258,7 @@ function(luil_check_skia_build flavor build_directory)
                 "${build_directory}/${component}\n"
                 "This configure builds a ${flavor}-flavored configuration, "
                 "so that Skia flavour is required.\n"
-                "Fetch it: scripts/fetch_skia.ps1 -Configuration ${flavor}\n"
+                "Fetch it: scripts/fetch_skia.ps1 -Target ${LUIL_SKIA_TARGET} -Configuration ${flavor}\n"
                 "or point LUIL_SKIA_BUILD_DEBUG/RELEASE at existing builds.")
         endif()
     endforeach()
@@ -362,7 +366,7 @@ function(luil_find_skia)
         OR NOT EXISTS "${LUIL_SKIA_ROOT}/include/core/SkCanvas.h")
         message(FATAL_ERROR
             "The Skia package was not found: ${LUIL_SKIA_ROOT}\n"
-            "Fetch it: scripts/fetch_skia.ps1 -Target ${LUIL_SKIA_TARGET}\n"
+            "Fetch it: scripts/fetch_skia.ps1 -Target ${LUIL_SKIA_TARGET} -Configuration Debug,Release\n"
             "It downloads the package pinned by third_party/skia-prep*.json - "
             "headers, static libraries and notices, nothing else.\n"
             "See docs/skia-build.md. To use a Skia tree you built by hand "

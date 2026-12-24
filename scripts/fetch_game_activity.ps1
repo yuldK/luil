@@ -5,6 +5,8 @@
 # third_party/game-activity-prep.json의 버전과 SHA-256을 검사한다.
 # 캐시된 AAR은 -ArchiveDirectory로 지정한다.
 # -Offline을 주면 AAR이 없어도 받으러 가지 않고 실패한다.
+# 설치 자리는 AAR을 풀어 검사한 뒤에 바꾸며, 비어 있지 않은 폴더는 이 스크립트가 만든
+# 설치본일 때만 바꾼다 (fetch_common.ps1). CMake는 설치본이 핀의 판인지 대조한다.
 
 [CmdletBinding()]
 param(
@@ -21,6 +23,8 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 # 진행 막대는 Invoke-WebRequest를 몇 배 느리게 만든다.
 $ProgressPreference = 'SilentlyContinue'
+
+. (Join-Path $PSScriptRoot 'fetch_common.ps1')
 
 $repository_root = Split-Path -Parent $PSScriptRoot
 if (-not $PinFile) {
@@ -45,19 +49,12 @@ function Get-FileHashText {
 }
 
 # 이미 이 판번이 설치되어 있는지 본다.
-# 판번이 같고 설치 목록이 모두 있으면 아무것도 하지 않는다.
+# 판번과 아카이브 SHA-256이 핀과 같고 설치 목록이 모두 있으면 아무것도 하지 않는다.
 function Test-Installed {
-    $version_file = Join-Path $Destination 'VERSION.json'
-    if (-not (Test-Path -LiteralPath $version_file -PathType Leaf)) {
-        return $false
-    }
-    try {
-        $installed = Get-Content -Raw -LiteralPath $version_file | ConvertFrom-Json
-    }
-    catch {
-        return $false
-    }
-    if ($installed.version -ne $pin.version) {
+    $installed = Read-InstallManifest -destination $Destination
+    if ($null -eq $installed -or
+        (Get-ManifestValue -manifest $installed -path 'version') -ne $pin.version -or
+        (Get-ManifestValue -manifest $installed -path 'sha256') -ne $pin.asset.sha256) {
         return $false
     }
     foreach ($name in $pin.install.PSObject.Properties.Name) {
@@ -74,6 +71,16 @@ if ((Test-Installed) -and -not $Force) {
     Write-Output "  GameActivity   : $($pin.version)"
     Write-Output 'Give -Force to install it again.'
     return
+}
+
+# 받기 전에 본다. 바꿀 수 없는 자리를 받은 뒤에 알리지 않는다.
+# source까지 맞대는 것은 다른 스크립트의 설치본을 덮지 않기 위해서다.
+Assert-InstallDestination -destination $Destination -is_installation {
+    param($manifest)
+
+    $null -ne (Get-ManifestValue -manifest $manifest -path 'version') -and
+    $null -ne (Get-ManifestValue -manifest $manifest -path 'sha256') -and
+    (Get-ManifestValue -manifest $manifest -path 'source') -eq $pin.source
 }
 
 # AAR을 확보한다.
@@ -156,41 +163,48 @@ if (Test-Path -LiteralPath $staging) {
 }
 New-Item -ItemType Directory -Force -Path $staging | Out-Null
 
-# AAR은 zip이다. 확장자를 바꾸지 않아도 -LiteralPath로 그대로 풀린다.
-Expand-Archive -LiteralPath $archive -DestinationPath $staging -Force
+try {
+    # AAR은 zip이다. 확장자를 바꾸지 않아도 -LiteralPath로 그대로 풀린다.
+    Expand-Archive -LiteralPath $archive -DestinationPath $staging -Force
 
-if (Test-Path -LiteralPath $Destination) {
-    Remove-Item -LiteralPath $Destination -Recurse -Force
-}
-New-Item -ItemType Directory -Force -Path $Destination | Out-Null
-
-# AAR 안에는 Java 클래스와 네 ABI의 라이브러리, prefab 메타데이터가 함께 들어 있다.
-# luil이 쓰는 헤더와 arm64-v8a 정적 라이브러리만 옮긴다 — 무엇을 옮길지는 핀이 정한다.
-foreach ($name in $pin.install.PSObject.Properties.Name) {
-    $source = Join-Path $staging ($name -replace '/', '\')
-    if (-not (Test-Path -LiteralPath $source -PathType Leaf)) {
-        throw @"
+    # 핀이 달라는 파일이 모두 있는지 본 뒤에야 설치 자리를 건드린다.
+    foreach ($name in $pin.install.PSObject.Properties.Name) {
+        $source = Join-Path $staging ($name -replace '/', '\')
+        if (-not (Test-Path -LiteralPath $source -PathType Leaf)) {
+            throw @"
 The GameActivity package is missing a file the pin file asks for:
   $name
 The package may not be the one the pin describes: $($pin.asset.file)
 "@
+        }
     }
-    $target = Join-Path $Destination ($pin.install.$name -replace '/', '\')
-    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
-    Copy-Item -LiteralPath $source -Destination $target -Force
-}
 
-Remove-Item -LiteralPath $staging -Recurse -Force
+    # 설치된 판번을 남긴다. 다음 실행과 CMake의 핀 대조가 이것을 본다.
+    $version = [ordered]@{
+        version = $pin.version
+        target  = $pin.target
+        source  = $pin.source
+        sha256  = $pin.asset.sha256
+    }
+    Clear-Installation -destination $Destination -incomplete_manifest ([ordered]@{
+            version = ''
+            target  = $pin.target
+            source  = $pin.source
+            sha256  = ''
+        })
 
-# 설치된 판번을 남긴다. 다음 실행이 이것을 보고 건너뛴다.
-$version = [ordered]@{
-    version = $pin.version
-    target  = $pin.target
-    source  = $pin.source
-    sha256  = $pin.asset.sha256
+    # AAR 안에는 Java 클래스와 네 ABI의 라이브러리, prefab 메타데이터가 함께 들어 있다.
+    # luil이 쓰는 헤더와 arm64-v8a 정적 라이브러리만 옮긴다 — 무엇을 옮길지는 핀이 정한다.
+    foreach ($name in $pin.install.PSObject.Properties.Name) {
+        $target = Join-Path $Destination ($pin.install.$name -replace '/', '\')
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
+        Copy-Item -LiteralPath (Join-Path $staging ($name -replace '/', '\')) -Destination $target -Force
+    }
+    Write-InstallManifest -destination $Destination -manifest $version
 }
-$version_json = $version | ConvertTo-Json -Depth 4
-Set-Content -LiteralPath (Join-Path $Destination 'VERSION.json') -Value $version_json -Encoding utf8NoBOM
+finally {
+    Remove-Item -LiteralPath $staging -Recurse -Force
+}
 
 $installed_bytes = (Get-ChildItem -LiteralPath $Destination -File -Recurse | Measure-Object -Property Length -Sum).Sum
 Write-Output ('Installed      : {0:N1} MB' -f ($installed_bytes / 1MB))
