@@ -6,6 +6,15 @@
 
 namespace luil::net {
     namespace {
+        // 받는 thread와 보내는 thread는 끝날 때까지 JVM에 붙여 둔다. 호출마다 붙였다 떼면 메시지마다 Java `Thread`가
+        // 생기고 버려진다.
+        //  - thread의 첫 호출에서 붙고 thread가 끝날 때 뗀다. `JNIEnv`는 여기서 꺼내 두지 않고 호출마다 묻는다.
+        //  - 앱의 thread도 부르는 `shutdown`과 소멸자는 쓰지 않는다. 앱의 thread를 붙인 채로 남기지 않는다.
+        void keep_thread_attached(const char* const thread_name) noexcept
+        {
+            thread_local const android::jni_thread_scope attachment { thread_name };
+        }
+
         class android_websocket final : public websocket_transport
         {
         public:
@@ -24,7 +33,8 @@ namespace luil::net {
 
             bool open(const websocket_request& request, const std::size_t limit, http_error& error) override
             {
-                android::jni_thread_scope scope { "luil-websocket-read" };
+                keep_thread_attached("luil-websocket-read");
+                android::jni_thread_scope scope {};
                 auto* env { scope.env() };
                 if (env == nullptr)
                     return fail(error);
@@ -122,6 +132,7 @@ namespace luil::net {
 
             bool receive(websocket_packet& packet, const std::size_t limit, http_error& error) override
             {
+                keep_thread_attached("luil-websocket-read");
                 android::jni_thread_scope scope {};
                 auto* env { scope.env() };
                 if (env == nullptr)
@@ -213,6 +224,7 @@ namespace luil::net {
 
             bool write(const std::span<const std::uint8_t> bytes, const int kind, http_error& error)
             {
+                keep_thread_attached("luil-websocket-write");
                 android::jni_thread_scope scope {};
                 auto* env { scope.env() };
                 if (env == nullptr)
