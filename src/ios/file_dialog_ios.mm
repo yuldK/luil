@@ -215,6 +215,12 @@ namespace luil::ios {
         result.status = luil::file_dialog_status::failed;
         result.error = u8"The document picker returned no file path.";
     }
+    else
+    {
+        // 열기는 `asCopy:YES`라 복사본이고, 저장은 폴더만 골라 이름을 붙였으므로 선택기가 교체를 묻지 않았다.
+        result.copied = _kind == luil::file_dialog_kind::open || _kind == luil::file_dialog_kind::open_multiple;
+        result.replace_unconfirmed = _kind == luil::file_dialog_kind::save;
+    }
     [self luilComplete:std::move(result)];
 }
 
