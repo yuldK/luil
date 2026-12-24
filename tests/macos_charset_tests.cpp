@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 // macOS의 기본 변환기는 CoreFoundation의 표를 쓴다. 별칭 셋은 Windows와 같은 문자 집합으로 돌린다
@@ -41,13 +42,29 @@ TEST_CASE("macOS reads IANA names that are not in the alias table", "[macos][net
     REQUIRE(error.empty());
 }
 
-TEST_CASE("macOS charset decoding rejects incomplete input and recovers for the next body", "[macos][net][charset]")
+TEST_CASE("macOS reads every Latin-1 alias as Windows-1252", "[macos][net][charset]")
+{
+    const auto convert { luil::net::codepage_text_transcoder() };
+    const std::vector<std::uint8_t> quote { 0x93 };
+    for (const std::u8string_view name : { std::u8string_view { u8"iso_8859-1" }, std::u8string_view { u8"l1" }, std::u8string_view { u8"cp819" }, std::u8string_view { u8"csisolatin1" }, std::u8string_view { u8"latin-1" } })
+    {
+        std::u8string error {};
+        CHECK(convert(quote, name, error) == u8"\u201C");
+        CHECK(error.empty());
+    }
+}
+
+TEST_CASE("macOS charset decoding replaces broken input, keeps the rest and recovers for the next body", "[macos][net][charset]")
 {
     const auto convert { luil::net::codepage_text_transcoder() };
     std::u8string error {};
-    const std::vector<std::uint8_t> broken { 0x81 };
-    REQUIRE(convert(broken, u8"cp949", error).empty());
+    const std::vector<std::uint8_t> truncated { 0x81 };
+    REQUIRE(convert(truncated, u8"cp949", error) == u8"\uFFFD");
     REQUIRE(error.empty() == false);
+    const std::vector<std::uint8_t> middle { 0xC7, 0xD1, 0x20, 0x41, 0x20, 0x81 };
+    error.clear();
+    REQUIRE(convert(middle, u8"euc-kr", error) == u8"한 A \uFFFD");
+    REQUIRE(error.find(u8"euc-kr") != std::u8string::npos);
     error.clear();
     const std::vector<std::uint8_t> good { 0xE9 };
     REQUIRE(convert(good, u8"windows-1252", error) == u8"é");
