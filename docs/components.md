@@ -24,6 +24,7 @@
 | 폰트 아이콘 표시 | `glyph_element` | [ui/glyph_element.h](../include/luil/ui/glyph_element.h) | [설명](concepts/fonts.md) |
 | 폰트 파일·바이트 로딩 | `load_typeface_file`, `load_typeface_bytes` | [text/fonts.h](../include/luil/text/fonts.h) | [설명](concepts/fonts.md) |
 | 글자 버튼·텍스트 입력 | `text_button_element`, `text_input_element` | [ui/dialog_elements.h](../include/luil/ui/dialog_elements.h) | [설명](concepts/text-input.md) · [숫자 칸](number-input-design.md) · [링크](text-link-design.md) · [단추 치수·꼬리 글](control-detail-design.md#글자-단추의-치수와-꼬리-글) · [입력 칸 꼬리 글·경고](control-detail-design.md#입력-칸의-꼬리-글과-경고-상태) |
+| 숫자 칸의 범위·눈금·거르기와 값 판정 | `number_input_range`, `check_number_input`, `number_input_filter`, `stepped_number_input` | [ui/number_input.h](../include/luil/ui/number_input.h) | [설명](number-input-design.md) |
 | 직접 그리는 글(정렬·줄 바꿈·테두리) | `draw_text_block`, `measure_text_block`, `make_text_font` | [ui/text_block.h](../include/luil/ui/text_block.h) | [설명](text-block-design.md) |
 | 텍스트 배치·caret·선택 질의 | `text_layout` | [ui/text_layout.h](../include/luil/ui/text_layout.h) | [설명](text-layout-design.md) |
 | 여러 줄 텍스트 입력 | `text_area_element` | [ui/text_area_element.h](../include/luil/ui/text_area_element.h) | [설명](concepts/text-input.md) · [링크](text-link-design.md) |
@@ -34,13 +35,14 @@
 | 줄 나눔 자리(UAX #14, 한국어 어절 우선) | `text::line_break_opportunities`, `text::line_break_policy`, `text_layout_request::line_break` | [text/line_break.h](../include/luil/text/line_break.h) | [설명](line-break-design.md) |
 | 앱 전체의 여러 줄 정책(`ui_style`의 칸, config가 비면 따른다) | `text_style::wrap_policy`, `measure_context::line_break_for`, `draw_context::wrap_policy` | [theme/ui_style.h](../include/luil/theme/ui_style.h) | [설명](wrap-policy-key-design.md) |
 | 체크(삼상 포함)·라디오·스위치 | `check_element`, `aggregate_check` | [ui/check_element.h](../include/luil/ui/check_element.h) | [설명](keyboard-focus-design.md) · [상자 크기·모서리](control-detail-design.md#체크-상자의-크기와-모서리) |
-| 불확정 진행 | `spinner_element` | [ui/spinner_element.h](../include/luil/ui/spinner_element.h) | [설명](concepts/ui-element.md) |
+| 불확정 진행(회전 표시) | `spinner_element` | [ui/spinner_element.h](../include/luil/ui/spinner_element.h) | [설명](concepts/ui-element.md) · [그리기](ui-foundation-design.md) |
 | 진행률 | `progress_element` | [ui/progress_element.h](../include/luil/ui/progress_element.h) | [설명](value-step-design.md) · [구간·심각도 색](control-detail-design.md#진행-막대의-구간과-심각도-색) |
 | 상태 배지 | `badge_element` | [ui/badge_element.h](../include/luil/ui/badge_element.h) | [설명](concepts/ui-element.md) · [범주 색](control-detail-design.md#배지의-범주-색) |
 | 값 조절 | `slider_element` | [ui/slider_element.h](../include/luil/ui/slider_element.h) | [설명](value-step-design.md) · [자석](slider-magnet-design.md) |
 | 별점(별 몇 개로 점수 매기기, 같은 모양으로 평균 보이기) | `rating_element`, `rating_config`, `rating_precision` | [ui/rating_element.h](../include/luil/ui/rating_element.h) | [설명](rating-design.md) |
 | 색 고르기(채도·명도 판, 색상·알파 막대, 견본, 16진 칸, 닫힌 색 칸과 popup) | `color_picker_element`, `color_field_element`, `make_color_picker_popup` | [ui/color_picker_element.h](../include/luil/ui/color_picker_element.h) · [app/color_picker_popup.h](../include/luil/app/color_picker_popup.h) | [설명](color-picker-design.md) |
 | 날짜 고르기(달력, 닫힌 날짜 칸과 달력 popup) | `calendar_element`, `date_field_element`, `make_date_picker_popup` | [ui/calendar_element.h](../include/luil/ui/calendar_element.h) · [app/date_picker_popup.h](../include/luil/app/date_picker_popup.h) | [설명](date-picker-design.md) |
+| 시·분 고르기(24·12시간제, 범위 판정) | `time_picker_element`, `time_picker_config` | [ui/time_picker_element.h](../include/luil/ui/time_picker_element.h) | [설명](selected-nodes.md#시분과-합자) |
 | 달력 날짜 계산(42칸 격자, 말일 접기, 범위, ISO 글) | `calendar_month_grid`, `add_months_clamped`, `calendar_moved`, `format_iso_date`, `parse_iso_date` | [ui/calendar_date.h](../include/luil/ui/calendar_date.h) | [설명](calendar-date-design.md) |
 | HSV 색과 16진 색 글(변환·검사·쓰기·거르기) | `hsv_color`, `color_from_hsv`, `hsv_from_color`, `check_hex_color`, `format_hex_color`, `hex_color_filter` | [ui/color_space.h](../include/luil/ui/color_space.h) | [설명](color-space-design.md) |
 | 세로·가로 배치 | `stack_element` | [ui/stack_element.h](../include/luil/ui/stack_element.h) | [설명](stack-expressiveness-design.md) |
@@ -48,12 +50,16 @@
 | 행·열 칸 배치 (폼) | `grid_element` | [ui/grid_element.h](../include/luil/ui/grid_element.h) | [설명](stack-expressiveness-design.md#grid) |
 | 겹침 배치 | `layer_element` | [ui/layer_element.h](../include/luil/ui/layer_element.h) | [설명](stack-expressiveness-design.md#layer) |
 | 가로 스크롤 배치 | `strip_element` | [ui/strip_element.h](../include/luil/ui/strip_element.h) | [설명](stack-expressiveness-design.md) |
+| 터치로 넘기는 가로 페이지 | `pager_element`, `pager_config` | [ui/pager_element.h](../include/luil/ui/pager_element.h) | [설명](selected-nodes.md#도킹과-페이지의-상태) |
 | 최상위 화면 | `root_element` | [ui/root_element.h](../include/luil/ui/root_element.h) | [설명](tree-arrange-design.md) |
 | 배경과 자식 컨테이너 | `panel_element` | [ui/panel_element.h](../include/luil/ui/panel_element.h) | [설명](tree-arrange-design.md) |
+| 자식 구간의 팔레트만 바꿔 그리기 (옅은 판, 위험 구역) | `palette_scope_element`, `palette_scope_config` | [ui/palette_scope_element.h](../include/luil/ui/palette_scope_element.h) | [설명](palette-scope-design.md) |
 | 스크롤 영역·막대 합성 | `scroll_area_element` | [ui/scroll_area_element.h](../include/luil/ui/scroll_area_element.h) | [설명](scroll-area-design.md) |
 | 스크롤 영역 | `scroll_view_element` | [ui/scroll_view_element.h](../include/luil/ui/scroll_view_element.h) | [설명](focus-reveal-design.md) |
 | 스크롤 막대 | `scrollbar_element` | [ui/scrollbar_element.h](../include/luil/ui/scrollbar_element.h) | [설명](value-step-design.md) |
+| 확대·이동 보기와 배율 단추 (지도·도면·큰 그림) | `zoom_view_element`, `zoom_controls_element` | [ui/zoom_view_element.h](../include/luil/ui/zoom_view_element.h) | [설명](zoom-view-design.md) |
 | 두 영역의 폭·높이 조절 | `split_handle_element` | [ui/split_handle_element.h](../include/luil/ui/split_handle_element.h) | [설명](stack-expressiveness-design.md) |
+| 도킹 패널(분할·탭 그룹·떠 있는 패널) | `dock_element`, `dock_config`, `dock_layout` | [ui/dock_element.h](../include/luil/ui/dock_element.h) | [설명](selected-nodes.md#도킹과-페이지의-상태) |
 | 사이드바 | `sidebar_element` | [ui/sidebar_element.h](../include/luil/ui/sidebar_element.h) | [설명](concepts/ui-element.md) |
 | 접이식 섹션 | `group_element` | [ui/group_element.h](../include/luil/ui/group_element.h) | [설명](tree-arrange-design.md) |
 | 선택·계층·재정렬·컨텍스트 메뉴 목록 | `list_element` | [ui/list_element.h](../include/luil/ui/list_element.h) | [설명](list-view-design.md) |
@@ -74,7 +80,6 @@
 | 메뉴 | `menu_element` | [ui/menu_element.h](../include/luil/ui/menu_element.h) | [설명](popup-overlay-design.md) |
 | 메뉴 항목의 표식·아이콘 칸, 일부 켜짐, 설명 줄, 묶음 제목, 오른쪽 글의 뜻 | `menu_config::separate_mark_column`, `menu_item_config::mixed`·`description`·`trailing_kind`, `menu_item_kind::header` | [ui/menu_element.h](../include/luil/ui/menu_element.h) | [설명](menu-item-detail-design.md) |
 | 창 위 메뉴 막대(Alt·F10·접근 키, 이웃 메뉴로 옮기기) | `menu_bar_element`, `menu_bar_config`, `menu_bar_state`, `make_menu_bar_popup`, `menu_item_config::access_key` | [ui/menu_bar_element.h](../include/luil/ui/menu_bar_element.h) · [app/menu_popup.h](../include/luil/app/menu_popup.h) | [설명](menu-bar-design.md) |
-| 회전 진행 표시 | `spinner_element` | [ui/spinner_element.h](../include/luil/ui/spinner_element.h) | [설명](ui-foundation-design.md) |
 | 파일·폴더 선택 | `file_dialog_request` | [app/file_dialog.h](../include/luil/app/file_dialog.h) | [설명](file-dialog-design.md) |
 | 편집형 콤보 | `combo_box_element` | [ui/combo_box_element.h](../include/luil/ui/combo_box_element.h) | [설명](combo-box-design.md) |
 | 드롭다운 | `dropdown_element` | [ui/dropdown_element.h](../include/luil/ui/dropdown_element.h) | [설명](popup-overlay-design.md) |
@@ -86,6 +91,7 @@
 | 값 하나를 목표로 스프링처럼 움직이기 (놓은 속도에서 이어 출발) | `spring`, `spring_to`, `spring_release`, `spring_rest_time` | [ui/spring.h](../include/luil/ui/spring.h) | [설명](spring-design.md) |
 | 화면 전환(밀기·옅어짐·확대, 길이·스프링 곡선, 도는 동안 포인터 막기) | `page_transition_element`, `start_page_transition`, `page_transition_end` | [ui/page_transition_element.h](../include/luil/ui/page_transition_element.h) · [ui/page_transition.h](../include/luil/ui/page_transition.h) | [설명](page-transition-design.md) |
 | 창 캡션 | `caption_element` | [ui/caption_element.h](../include/luil/ui/caption_element.h) | [설명](caption-button-design.md) · [아이콘 색·보조 글](caption-button-design.md#앱-아이콘-색과-제목의-보조-글) |
+| 앱 안 대화 상자의 캡션(제목·닫기·끌어 옮기기) | `dialog_caption_element` | [ui/dialog_elements.h](../include/luil/ui/dialog_elements.h) | [설명](modal-dialog-design.md) |
 | 모바일 앱 바 | `app_bar_element` | [ui/app_bar_element.h](../include/luil/ui/app_bar_element.h) | [설명](app-bar-design.md) |
 | 플랫폼 성질 | `ui_platform`, `current_ui_platform` | [ui/ui_platform.h](../include/luil/ui/ui_platform.h) | [설명](app-bar-design.md) |
 | 알림과 만료 | `toast_stack_element` | [ui/toast_element.h](../include/luil/ui/toast_element.h) | [설명](concepts/ui-element.md) · [닫기·키보드·시계 멈춤](info-bar-design.md#토스트) · [가운데 자리·단추 폭·줄 수](control-detail-design.md#토스트의-가운데-자리-단추-폭-줄-수) |
