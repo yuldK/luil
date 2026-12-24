@@ -500,9 +500,11 @@ namespace luil {
                 draw_background(context, box, hovered, pressed, dragged, drop_here);
                 auto content_context { context };
                 content_context.reduce_motion = motion_still(context.reduce_motion);
-                // hover·눌림 채움이 깔린 탭이다. 고른 탭과 놓을 자리의 탭에는 서지 않고, 밑줄 모양은 끌리는 동안 바탕이 흐리다.
-                const bool faded { (drop_here && gaps_ == false) || (dragged && style_.variant == tab_bar_variant::underline) };
-                const bool filled { place_.selected == false && (hovered || pressed) && faded == false };
+                // 짝 색으로 그릴 채움이 깔린 탭이다. 놓을 자리의 채움은 고른 탭에도 서고 hover·눌림 채움보다 앞선다. hover·눌림
+                // 채움은 고른 탭에 서지 않는다. 밑줄 모양은 끌리는 동안 바탕이 흐려 짝 색을 쓰지 않는다.
+                const bool drop_fill { drop_here && gaps_ == false };
+                const bool faded { dragged && style_.variant == tab_bar_variant::underline };
+                const bool filled { faded == false && (drop_fill ? drop_fill_takes_pair(context, true) : place_.selected == false && (hovered || pressed)) };
                 draw_content(content_context, box, filled, hovered || close_hovered, close_hovered, close_pressed, close_focused, interaction);
 
                 if (previewing && pinned_->focused)
@@ -714,7 +716,7 @@ namespace luil {
                 const float scale { positive_scale(context.scale) };
                 const bool selected { place_.selected };
                 float text_left { box.x + tab_padding * scale };
-                // 고대비의 hover 채움은 highlight다. 그 위에 서는 점·고리 표시와 닫기 단추는 짝 글자색의 팔레트로 그린다.
+                // 고대비의 hover·놓을 자리 채움은 highlight다. 그 위에 서는 점·고리 표시와 닫기 단추는 짝 글자색의 팔레트로 그린다.
                 // 배지 알약은 제 바탕이 있어 그대로 둔다.
                 const bool paired { filled && context.theme == color_theme::high_contrast };
                 ui_color_palette marks { context.palette };
@@ -743,7 +745,7 @@ namespace luil {
                         draw_centered_glyph(context.canvas, item_.icon, icon_box, glyph_font, dim);
                     }
                     if (corner_indicator)
-                        draw_corner_indicator(marked, icon_box, pointer_over);
+                        draw_corner_indicator(marked, icon_box, paired || (pointer_over && selected == false));
                     text_left += tab_icon_advance * scale;
                 }
 
@@ -809,7 +811,7 @@ namespace luil {
 
             // 아이콘 모서리의 표시다. 오른쪽 아래에 작은 점을 찍고 탭 바탕색 테를 둘러 아이콘과 떨어져 보이게 한다.
             // 진행 중이면 아이콘을 감싸는 호다. 아이콘이 없으면 표시가 아이콘 칸 가운데에 그대로 선다.
-            void draw_corner_indicator(draw_context& context, const rect_f& icon_box, const bool pointer_over) const
+            void draw_corner_indicator(draw_context& context, const rect_f& icon_box, const bool over_fill) const
             {
                 const float scale { positive_scale(context.scale) };
                 const tab_indicator& indicator { *item_.indicator };
@@ -829,10 +831,11 @@ namespace luil {
                 const float radius { (indicator.kind == tab_indicator_kind::glyph ? corner_glyph_size / 2.0f : corner_indicator_radius) * scale };
                 const float mark_x { icon_box.x + icon_box.width - radius };
                 const float mark_y { center_y + tab_icon_size * scale / 2.0f - radius };
-                // 테는 탭 바탕과 같은 색이다. hover 바탕은 반투명이라 같은 겹으로 한 번 더 얹는다.
+                // 테는 탭 바탕과 같은 색이다. hover 바탕은 반투명이라 같은 겹으로 한 번 더 얹는다. 고대비의 놓을 자리 채움은
+                // hover 바탕과 같은 highlight다.
                 const float halo { radius + corner_indicator_halo * scale };
                 context.canvas.drawCircle(mark_x, mark_y, halo, solid_paint(base_background(context.palette)));
-                if (pointer_over && place_.selected == false)
+                if (over_fill)
                     context.canvas.drawCircle(mark_x, mark_y, halo, solid_paint(context.palette.button_hover_background));
                 draw_indicator_mark(context, indicator, mark_x, mark_y, radius, corner_glyph_size * scale);
             }

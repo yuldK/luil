@@ -8,6 +8,7 @@
 #include "luil/ui/dropdown_element.h"
 #include "luil/ui/group_element.h"
 #include "luil/ui/grouped_list_element.h"
+#include "luil/ui/label_element.h"
 #include "luil/ui/list_element.h"
 #include "luil/ui/markdown_element.h"
 #include "luil/ui/menu_bar_element.h"
@@ -547,6 +548,176 @@ TEST_CASE("High contrast draws rows, headers and tabs on a hover fill in the hig
         config.overflow = nothing();
         const luil::ui_tree tree { arranged(std::make_unique<luil::tab_bar_element>(std::move(config)), { 0.0f, 0.0f, 400.0f, 70.0f }) };
         require_row_pair(tree, { luil::ui_element_kind::tab_overflow, u8"tabs" });
+    }
+}
+
+namespace {
+    // `target`에 놓으려고 끄는 중이다. 포인터는 그 위에 있고, 따라다니는 상자는 보는 자리와 겹치지 않게 아래로 뺀다.
+    [[nodiscard]] luil::interaction_snapshot dropping_on(const luil::ui_element_id& target)
+    {
+        luil::interaction_snapshot interaction {};
+        interaction.hovered = target;
+        luil::drag_visual drag {};
+        drag.payload.dragged_owner = u8"elsewhere";
+        drag.hovered_drop_target = target;
+        drag.x = 200.0f;
+        drag.y = 130.0f;
+        interaction.drag = drag;
+        return interaction;
+    }
+
+    [[nodiscard]] luil::testing::raster_frame draw_with_glyphs(
+        const luil::ui_tree& tree, const luil::ui_color_palette& palette, const luil::color_theme theme, const luil::interaction_snapshot& interaction)
+    {
+        luil::testing::raster_frame frame { frame_width, frame_height, palette, raster_scale };
+        frame.set_theme(theme);
+        frame.set_typeface(block_typeface());
+        frame.set_codicon_typeface(block_glyph_typeface());
+        frame.draw(tree, interaction);
+        return frame;
+    }
+
+    // 놓을 자리로 선 `id`의 글과 글리프가 고대비에서는 highlight의 짝이고, 그 밖의 테마에서는 짝 색을 쓰지 않는다.
+    void require_drop_pair(const luil::ui_tree& tree, const luil::ui_element_id& id)
+    {
+        const luil::high_contrast_colors colors { system_colors() };
+        const luil::ui_element* const element { tree.find(id) };
+        REQUIRE(element != nullptr);
+        const luil::rect_f area { inner(element->bounds(), 4.0f) };
+        const luil::testing::raster_frame contrast { draw_with_glyphs(tree, luil::high_contrast_palette_for(colors), luil::color_theme::high_contrast, dropping_on(id)) };
+        REQUIRE(contrast.count_color(area, colors.highlight_background) > 0);
+        require_pair_within(tree, contrast, id);
+
+        // 옅은 알파 채움 위에서는 쉼의 색이 그대로 읽힌다.
+        luil::ui_color_palette palette { luil::color_palette_for(luil::color_theme::dark) };
+        palette.button_hover_foreground = marker;
+        const luil::testing::raster_frame dark { draw_with_glyphs(tree, palette, luil::color_theme::dark, dropping_on(id)) };
+        CHECK(dark.count_color(area, marker) == 0);
+    }
+}
+
+TEST_CASE("High contrast draws rows and tabs on a drop target fill in the highlight pair", "[ui][raster][high-contrast][drop-target]")
+{
+    const luil::rect_f slot { 0.0f, 0.0f, 400.0f, 120.0f };
+    const luil::high_contrast_colors colors { system_colors() };
+    const luil::ui_color_palette contrast { luil::high_contrast_palette_for(colors) };
+
+    SECTION("list rows with a gripper, a triangle and an icon")
+    {
+        luil::list_config config {};
+        config.owner = u8"files";
+        config.items = {
+            { .key = u8"src", .label = u8"src", .icon = 0xea83, .expansion = luil::list_expansion::collapsed },
+            { .key = u8"doc", .label = u8"doc", .icon = 0xea83, .expansion = luil::list_expansion::collapsed },
+        };
+        config.selected = u8"doc";
+        config.select = [](const std::u8string&) -> luil::input_action { return luil::make_app_action(0); };
+        config.toggle = [](const std::u8string&) -> luil::input_action { return luil::make_app_action(0); };
+        config.reorder = [](const std::u8string&, const std::u8string&) -> luil::input_action { return luil::make_app_action(0); };
+        const luil::ui_tree tree { arranged(std::make_unique<luil::list_element>(std::move(config)), slot) };
+        // 놓을 자리의 채움은 고른 행에도 선다.
+        for (const char8_t* const key : { u8"src", u8"doc" })
+        {
+            const luil::ui_element_id row { luil::ui_element_kind::list_row, key };
+            require_drop_pair(tree, row);
+            const luil::ui_element* const triangle { tree.find({ luil::ui_element_kind::list_expander, key }) };
+            REQUIRE(triangle != nullptr);
+            const luil::testing::raster_frame frame { draw_with_glyphs(tree, contrast, luil::color_theme::high_contrast, dropping_on(row)) };
+            CHECK(frame.count_color(triangle->bounds(), colors.highlight_foreground) > 0);
+        }
+    }
+
+    SECTION("virtual list rows with a triangle and the cursor")
+    {
+        luil::virtual_list_config config {};
+        config.owner = u8"tree";
+        config.items = {
+            { .key = u8"src", .label = u8"src", .expansion = luil::list_expansion::collapsed },
+            { .key = u8"doc", .label = u8"doc", .expansion = luil::list_expansion::collapsed },
+        };
+        config.selected = u8"doc";
+        config.cursor = u8"src";
+        config.select = [](const std::u8string&) -> luil::input_action { return luil::make_app_action(0); };
+        config.set_expanded = [](const std::u8string&, bool) -> luil::input_action { return luil::make_app_action(0); };
+        const luil::ui_tree tree { arranged(std::make_unique<luil::virtual_list_element>(std::move(config)), slot) };
+        for (const char8_t* const key : { u8"src", u8"doc" })
+        {
+            const luil::ui_element_id row { luil::virtual_list_row_id(u8"tree", key) };
+            require_drop_pair(tree, row);
+            const luil::ui_element* const triangle { tree.find(luil::virtual_list_expander_id(u8"tree", key)) };
+            REQUIRE(triangle != nullptr);
+            const luil::testing::raster_frame frame { draw_with_glyphs(tree, contrast, luil::color_theme::high_contrast, dropping_on(row)) };
+            CHECK(frame.count_color(triangle->bounds(), colors.highlight_foreground) > 0);
+        }
+
+        // 채움이 행 전체라 커서 테도 그 위에 선다. 초점 색은 채움과 같은 highlight다.
+        const luil::ui_element* const row { tree.find(luil::virtual_list_row_id(u8"tree", u8"src")) };
+        REQUIRE(row != nullptr);
+        luil::interaction_snapshot focused { dropping_on(row->id()) };
+        focused.focused = { luil::ui_element_kind::virtual_list, u8"tree" };
+        focused.focus_visible = true;
+        const luil::testing::raster_frame frame { draw_with_glyphs(tree, contrast, luil::color_theme::high_contrast, focused) };
+        const luil::rect_f side { row->bounds().x, row->bounds().y + 8.0f, 4.0f, row->bounds().height - 16.0f };
+        CHECK(frame.count_color(side, colors.highlight_foreground) > 0);
+    }
+
+    SECTION("content the app builds for a row keeps its own colors")
+    {
+        luil::virtual_list_config config {};
+        config.owner = u8"tree";
+        config.items = { { .key = u8"src", .label = u8"src", .expansion = luil::list_expansion::collapsed } };
+        config.select = [](const std::u8string&) -> luil::input_action { return luil::make_app_action(0); };
+        config.set_expanded = [](const std::u8string&, bool) -> luil::input_action { return luil::make_app_action(0); };
+        config.build_row = [](const luil::virtual_list_item& item, std::size_t, bool) -> std::unique_ptr<luil::ui_element> {
+            return std::make_unique<luil::label_element>(luil::ui_element_id { luil::application_element_kind(0), item.key }, luil::label_config { .text = item.label });
+        };
+        const luil::ui_tree tree { arranged(std::make_unique<luil::virtual_list_element>(std::move(config)), slot) };
+        const luil::ui_element* const label { tree.find({ luil::application_element_kind(0), u8"src" }) };
+        const luil::ui_element* const triangle { tree.find(luil::virtual_list_expander_id(u8"tree", u8"src")) };
+        REQUIRE(label != nullptr);
+        REQUIRE(triangle != nullptr);
+        const luil::testing::raster_frame frame { draw_with_glyphs(tree, contrast, luil::color_theme::high_contrast, dropping_on(luil::virtual_list_row_id(u8"tree", u8"src"))) };
+        CHECK(frame.count_color(inner(label->bounds(), 4.0f), colors.window_foreground) > 0);
+        CHECK(frame.count_color(triangle->bounds(), colors.highlight_foreground) > 0);
+    }
+
+    SECTION("tabs of every shape with an icon, a mark and a close button")
+    {
+        for (const luil::tab_bar_variant variant : { luil::tab_bar_variant::underline, luil::tab_bar_variant::connected, luil::tab_bar_variant::flat })
+        {
+            CAPTURE(static_cast<int>(variant));
+            luil::tab_bar_config config {};
+            config.owner = u8"tabs";
+            config.style = luil::tab_bar_style { .variant = variant, .indicator_placement = luil::tab_indicator_placement::icon_corner };
+            config.items = {
+                { .key = u8"a", .label = u8"a", .icon = 0xea83, .closable = true, .indicator = luil::tab_indicator { .kind = luil::tab_indicator_kind::ring } },
+                { .key = u8"b", .label = u8"b", .icon = 0xea83, .closable = true, .indicator = luil::tab_indicator { .kind = luil::tab_indicator_kind::ring } },
+            };
+            config.selected = u8"b";
+            config.tab_width = 100.0f;
+            config.select = [](const std::u8string&) -> luil::input_action { return luil::make_app_action(0); };
+            config.close = [](const std::u8string&) -> luil::input_action { return luil::make_app_action(0); };
+            config.reorder = [](const std::u8string&, const std::u8string&) -> luil::input_action { return luil::make_app_action(0); };
+            const luil::ui_tree tree { arranged(std::make_unique<luil::tab_bar_element>(std::move(config)), { 0.0f, 0.0f, 460.0f, 70.0f }) };
+            for (const char8_t* const key : { u8"a", u8"b" })
+            {
+                const luil::ui_element_id tab { luil::ui_element_kind::tab, key };
+                require_drop_pair(tree, tab);
+                // 아이콘 모서리 표시의 테는 표시를 받치는 채움의 색이다. 탭 바탕색이면 짝 색의 표시가 그 위에서 묻힌다.
+                //  - 포인터의 hover가 다른 요소에 남아 있어도 같다.
+                const luil::rect_f box { tree.find(tab)->bounds() };
+                // 아이콘과 표시만 드는 자리다. 이어진 모양의 채움은 둥근 판이라 그 모서리를 비킨다.
+                const luil::rect_f icon { box.x + 24.0f, box.y + 26.0f, 32.0f, 26.0f };
+                luil::interaction_snapshot elsewhere { dropping_on(tab) };
+                elsewhere.hovered = {};
+                for (const luil::interaction_snapshot& interaction : { dropping_on(tab), elsewhere })
+                {
+                    const luil::testing::raster_frame frame { draw_with_glyphs(tree, contrast, luil::color_theme::high_contrast, interaction) };
+                    CHECK(frame.count_color(icon, colors.highlight_foreground) > 0);
+                    CHECK(frame.count_color(icon, colors.window_background) == 0);
+                }
+            }
+        }
     }
 }
 

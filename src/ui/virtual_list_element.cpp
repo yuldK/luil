@@ -216,6 +216,9 @@ namespace luil {
                         draw_row_fill(context, box, paint, hover_shape_);
                 }
 
+                // 고대비의 놓을 자리 채움은 highlight라 그 위의 글, 테, 삼각형은 짝 색이다.
+                const bool drop_pair { drop_fill_takes_pair(context, drop_here) };
+
                 // 커서는 **초점이 목록에 있을 때만** 보인다.
                 // 초점 테는 `ui_tree`가 목록 전체에 두르므로, 그 안의 어느 행에
                 // 서 있는지는 이 표시가 말한다 — 둘 다 테면 한 화면에서
@@ -224,7 +227,8 @@ namespace luil {
                 {
                     // 초점 표시라 색은 초점 테의 것이다 (바탕과 3:1 이상). 행 전체를 칠한 채움은 테 밑까지 깔리고 고대비의
                     // 채움은 그 색과 같은 highlight라 짝 색이다. 고른 자리 모양의 채움은 테보다 안쪽이라 테가 바탕 위에 남는다.
-                    const bool under { fill && drop_here == false && dragged == false && hover_shape_ == row_fill_shape::full };
+                    //  - 놓을 자리의 채움은 언제나 행 전체다.
+                    const bool under { drop_pair || (fill && drop_here == false && dragged == false && hover_shape_ == row_fill_shape::full) };
                     SkPaint outline { solid_paint(ink_over_hover_fill(context, under, context.palette.focus_ring)) };
                     outline.setStyle(SkPaint::kStroke_Style);
                     outline.setStrokeWidth(scale);
@@ -250,14 +254,27 @@ namespace luil {
                             : entry_                         ? context.palette.primary_foreground
                             : context.palette.secondary_foreground
                         };
-                    // 고대비의 hover 채움은 highlight라 그 위의 글은 짝 색이다. 놓을 자리의 채움과 흐린 끌림 채움은 두고 본다.
-                    const SkPaint foreground { solid_paint(ink_over_hover_fill(context, fill && drop_here == false && dragged == false, rest)) };
+                    // 고대비의 hover 채움은 highlight라 그 위의 글은 짝 색이다. 흐린 끌림 채움은 두고 본다.
+                    const bool filled { drop_pair || (fill && drop_here == false && dragged == false) };
+                    const SkPaint foreground { solid_paint(ink_over_hover_fill(context, filled, rest)) };
                     const float text_left { box.x + (8.0f + indent_) * scale };
                     if (const float text_width { box.x + box.width - 8.0f * scale - text_left }; text_width > 0.0f)
                         static_cast<void>(draw_text_within(context.canvas, label_, text_left, box.y + centered_text_baseline(font, box.height), text_width, font, foreground));
                 }
 
-                draw_children(context, interaction);
+                if (drop_pair == false || expander_ == nullptr)
+                {
+                    draw_children(context, interaction);
+                    return;
+                }
+                // 삼각형만 짝 색의 팔레트를 받는다. 앱이 지은 내용은 앱의 것이라 그대로 그린다.
+                const ui_color_palette paired { paired_glyph_palette(context.palette) };
+                draw_context marked { derive_draw_context(context, paired, context.scale) };
+                for (const std::unique_ptr<ui_element>& child : children())
+                {
+                    if (child->visible())
+                        child->draw(child.get() == expander_ ? marked : context, interaction);
+                }
             }
 
             [[nodiscard]] access_info accessibility() const override

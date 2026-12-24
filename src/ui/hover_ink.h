@@ -22,4 +22,21 @@ namespace luil {
             return context.palette.button_hover_foreground;
         return rest;
     }
+
+    // 놓을 자리 채움(`drop_target_background`) 위에서도 짝 색으로 그리는가다. 고대비에서는 이 채움도 온전한 highlight다.
+    // 그 밖의 테마는 강조색의 옅은 알파라 본문 글자까지 쉼의 색 그대로 둔다. `ink_over_hover_fill`의 `filled`에는
+    // 채움이 섰는지가 아니라 이 답을 넣는다.
+    [[nodiscard]] inline bool drop_fill_takes_pair(const draw_context& context, const bool drop_here) noexcept
+    {
+        return drop_here && context.theme == color_theme::high_contrast;
+    }
+
+    // 놓을 자리로 선 행이 삼각형에게 줄 팔레트다. 삼각형은 끄는 동안 행의 채움을 보지 않고 쉼의 두 글자색으로 그린다.
+    [[nodiscard]] inline ui_color_palette paired_glyph_palette(const ui_color_palette& palette) noexcept
+    {
+        ui_color_palette paired { palette };
+        paired.primary_foreground = palette.button_hover_foreground;
+        paired.secondary_foreground = palette.button_hover_foreground;
+        return paired;
+    }
 }
