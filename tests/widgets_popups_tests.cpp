@@ -69,7 +69,9 @@ TEST_CASE("The popups of the widgets example stay inside the window near its bot
     };
     widgets::widgets_driver driver {};
     const luil::ui_element_id sort { luil::ui_element_kind::dropdown, u8"sort" };
-    const luil::ui_element* dropdown { frame_at(driver)->tree->find(sort) };
+    // 요소는 frame의 tree가 쥔다. 읽는 동안 frame을 들고 있는다.
+    const auto initial { frame_at(driver) };
+    const luil::ui_element* const dropdown { initial->tree->find(sort) };
     REQUIRE(dropdown != nullptr);
     // 드롭다운 칸이 창 아래 끝에 닿게 흘린다. 그 아래에는 목록이 들 자리가 없다.
     driver.handle(luil::app_message { widgets::shell_scroll_intent { dropdown->bounds().y + dropdown->bounds().height - (height - 10.0f) } });
