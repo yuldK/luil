@@ -3,6 +3,7 @@
 #ifndef __APPLE__
 #include "net/mdns_query.h"
 #endif
+#include "net/socket_no_sigpipe.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -20,6 +21,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -395,10 +397,163 @@ namespace {
             return loopback(port_);
         }
 
+        [[nodiscard]] std::uint16_t port() const noexcept
+        {
+            return port_;
+        }
+
     private:
         std::uint16_t port_ { 0 };
         bool signing_ { false };
         pid_t process_ { -1 };
+    };
+
+    // 지나간 바이트에서 읽은 SMB 메시지의 요약이다.
+    struct wire_summary
+    {
+        // 평문으로 지나간 메시지의 명령 번호다 (MS-SMB2 2.2.1).
+        std::vector<std::uint16_t> plain_commands {};
+        // 암호화된 메시지(transform 머리)의 수다.
+        std::size_t sealed { 0 };
+    };
+
+    [[nodiscard]] wire_summary summarize(const std::vector<std::uint8_t>& bytes)
+    {
+        wire_summary summary {};
+        std::size_t at { 0 };
+        while (at + 4 + 64 <= bytes.size())
+        {
+            const std::size_t length { (std::size_t { bytes[at + 1] } << 16u) | (std::size_t { bytes[at + 2] } << 8u) | bytes[at + 3] };
+            if (bytes[at + 4] == 0xfdu)
+                ++summary.sealed;
+            else
+                summary.plain_commands.push_back(static_cast<std::uint16_t>(bytes[at + 16] | (bytes[at + 17] << 8u)));
+            at += 4 + length;
+        }
+        return summary;
+    }
+
+    // client와 서버 사이에서 바이트를 그대로 넘기며 적어 두는 중계다. 답만으로는 보이지 않는 것(무엇이 평문으로 지나갔는가)을 본다.
+    class wire_tap
+    {
+    public:
+        explicit wire_tap(const std::uint16_t target)
+            : target_ { target }
+        {
+            socket_ = ::socket(AF_INET, SOCK_STREAM, 0);
+            sockaddr_in address {};
+            address.sin_family = AF_INET;
+            address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+            socklen_t length { sizeof(address) };
+            if (socket_ >= 0 && ::bind(socket_, reinterpret_cast<sockaddr*>(&address), sizeof(address)) == 0 && ::listen(socket_, 8) == 0
+                && ::getsockname(socket_, reinterpret_cast<sockaddr*>(&address), &length) == 0)
+                port_ = ntohs(address.sin_port);
+            thread_ = std::thread { [this] { serve(); } };
+        }
+
+        wire_tap(const wire_tap&) = delete;
+        wire_tap& operator=(const wire_tap&) = delete;
+
+        ~wire_tap()
+        {
+            stopping_ = true;
+            thread_.join();
+            if (socket_ >= 0)
+                ::close(socket_);
+        }
+
+        [[nodiscard]] std::u8string server() const
+        {
+            return loopback(port_);
+        }
+
+        [[nodiscard]] wire_summary from_client() const
+        {
+            const std::lock_guard lock { mutex_ };
+            return summarize(from_client_);
+        }
+
+        [[nodiscard]] wire_summary from_server() const
+        {
+            const std::lock_guard lock { mutex_ };
+            return summarize(from_server_);
+        }
+
+    private:
+        // 한쪽에서 온 것을 적고 다른 쪽에 넘긴다. 한쪽이 닫았으면 거짓이다.
+        [[nodiscard]] bool forward(const int source, const int target, std::vector<std::uint8_t>& log)
+        {
+            std::array<std::uint8_t, 16384> buffer {};
+            const ssize_t count { ::recv(source, buffer.data(), buffer.size(), 0) };
+            if (count <= 0)
+                return false;
+            {
+                const std::lock_guard lock { mutex_ };
+                log.insert(log.end(), buffer.begin(), buffer.begin() + count);
+            }
+#ifdef __APPLE__
+            constexpr int flags { 0 };
+#else
+            constexpr int flags { MSG_NOSIGNAL };
+#endif
+            ssize_t sent { 0 };
+            while (sent < count)
+            {
+                const ssize_t written { ::send(target, buffer.data() + sent, static_cast<std::size_t>(count - sent), flags) };
+                if (written <= 0)
+                    return false;
+                sent += written;
+            }
+            return true;
+        }
+
+        void relay(const int client)
+        {
+            const int upstream { ::socket(AF_INET, SOCK_STREAM, 0) };
+            sockaddr_in address {};
+            address.sin_family = AF_INET;
+            address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+            address.sin_port = htons(target_);
+            static_cast<void>(luil::net::suppress_sigpipe(client));
+            static_cast<void>(luil::net::suppress_sigpipe(upstream));
+            bool open { ::connect(upstream, reinterpret_cast<sockaddr*>(&address), sizeof(address)) == 0 };
+            while (open && stopping_ == false)
+            {
+                pollfd probes[] { { client, POLLIN, 0 }, { upstream, POLLIN, 0 } };
+                if (::poll(probes, 2, 20) <= 0)
+                    continue;
+                if (probes[0].revents != 0)
+                    open = forward(client, upstream, from_client_);
+                if (open && probes[1].revents != 0)
+                    open = forward(upstream, client, from_server_);
+            }
+            ::close(upstream);
+        }
+
+        // 연결을 하나씩 차례로 중계한다.
+        void serve()
+        {
+            while (stopping_ == false)
+            {
+                pollfd probe { socket_, POLLIN, 0 };
+                if (::poll(&probe, 1, 20) <= 0)
+                    continue;
+                const int accepted { ::accept(socket_, nullptr, nullptr) };
+                if (accepted < 0)
+                    continue;
+                relay(accepted);
+                ::close(accepted);
+            }
+        }
+
+        std::uint16_t target_ { 0 };
+        int socket_ { -1 };
+        std::uint16_t port_ { 0 };
+        std::atomic<bool> stopping_ { false };
+        mutable std::mutex mutex_ {};
+        std::vector<std::uint8_t> from_client_ {};
+        std::vector<std::uint8_t> from_server_ {};
+        std::thread thread_ {};
     };
 
     // 실패한 답을 test 출력에 적는다.
@@ -770,6 +925,67 @@ TEST_CASE("A share list on a server without srvsvc fails cleanly and leaves the 
     INFO(describe(listed));
     CHECK(listed.ok());
     CHECK(listed.connection == smb_connection_use::opened);
+}
+
+TEST_CASE("A share that requires encryption is sealed without the request asking for it", "[net][smb][android][server]")
+{
+    // 공유가 연결의 답에서 암호화를 요구한다. 요청은 `encrypt`를 켜지 않았다. 협상·로그온·공유 연결 뒤로는 양쪽 다 암호화한 것만
+    // 보내야 한다. 시험 서버는 평문도 받으므로 답만으로는 가릴 수 없어 지나간 바이트를 본다.
+    test_server server {};
+    const wire_tap tap { server.port() };
+    collector sink {};
+    const auto client { make_client(sink) };
+    smb_request request { list_on(tap.server(), 10s) };
+    request.location.share = u8"sealed";
+    REQUIRE(request.location.encrypt == false);
+    const smb_response listed { exchange(*client, sink, request, 0) };
+    INFO(describe(listed));
+    REQUIRE(listed.ok());
+    CHECK(listed.entries.size() == 5u);
+
+    constexpr std::uint16_t last_plain_command { 3 };
+    for (const wire_summary& side : { tap.from_client(), tap.from_server() })
+    {
+        CHECK(side.sealed > 0u);
+        CHECK(std::ranges::all_of(side.plain_commands, [](const std::uint16_t command) { return command <= last_plain_command; }));
+    }
+}
+
+TEST_CASE("A request that requires encryption sends nothing plain after the logon", "[net][smb][android][server]")
+{
+    // 공유는 암호화를 요구하지 않는다. 요청이 요구하면 공유 연결부터 암호화한다. 평문은 협상(0)과 로그온(1)뿐이다.
+    test_server server {};
+    const wire_tap tap { server.port() };
+    collector sink {};
+    const auto client { make_client(sink) };
+    smb_request request { list_on(tap.server(), 10s) };
+    request.location.encrypt = true;
+    const smb_response listed { exchange(*client, sink, request, 0) };
+    INFO(describe(listed));
+    REQUIRE(listed.ok());
+    CHECK(listed.entries.size() == 5u);
+
+    constexpr std::uint16_t session_setup { 1 };
+    for (const wire_summary& side : { tap.from_client(), tap.from_server() })
+    {
+        CHECK(side.sealed > 0u);
+        CHECK(std::ranges::all_of(side.plain_commands, [](const std::uint16_t command) { return command <= session_setup; }));
+    }
+}
+
+TEST_CASE("A server that answers with an SMB 2 dialect is refused when encryption is required", "[net][smb][android][server]")
+{
+    // 제안은 3.x뿐인데 서버가 2.1을 골랐다. 계정의 로그온도 보내지 않고 그만둔다.
+    const negotiate_server server { 0x0210, 1 };
+    collector sink {};
+    const auto client { make_client(sink) };
+    smb_request request { list_on(server.server(), 10s) };
+    request.location.encrypt = true;
+    const smb_response refused { exchange(*client, sink, request, 0) };
+    INFO(describe(refused));
+    CHECK(refused.error.kind == smb_error_kind::cannot_connect);
+    REQUIRE(server.wait_closed(5s));
+    CHECK(server.received_after_reply() == 0u);
 }
 
 TEST_CASE("Discovery answers once at the end of its window", "[net][smb][android][mdns]")

@@ -536,16 +536,20 @@ namespace luil::net {
                 return nullptr;
             }
             // 서명을 요구하면 둘 다 건다. security mode는 서버에 알리는 값이고, 이쪽이 요청에 서명할지는 `smb2_set_sign`이
-            // 정한다. 요구하지 않으면 서버가 요구할 때 따른다. 암호화는 앱이 켰을 때만 요구한다.
+            // 정한다. 요구하지 않으면 서버가 요구할 때 따른다.
             const bool sign { smb_signing_required(location) };
             const int security_mode { sign ? SMB2_NEGOTIATE_SIGNING_ENABLED | SMB2_NEGOTIATE_SIGNING_REQUIRED : SMB2_NEGOTIATE_SIGNING_ENABLED };
             smb2_set_security_mode(context, static_cast<std::uint16_t>(security_mode));
             if (sign)
                 smb2_set_sign(context, 1);
-            smb2_set_seal(context, location.encrypt ? 1 : 0);
-            // 2.x에는 암호화가 없어 3.x만 제안한다.
+            // `smb2_set_seal`은 암호화를 요구할 때만 부른다. 부르지 않은 문맥은 암호화를 할 수 있다고 알리고 서버나 공유가 요구하면
+            // 따르지만, 0을 넘긴 문맥은 알리지도 따르지도 않아 그런 서버와 공유를 쓰지 못한다. 2.x에는 암호화가 없어 요구한
+            // 연결은 3.x만 제안한다.
             if (location.encrypt)
+            {
+                smb2_set_seal(context, 1);
                 smb2_set_version(context, SMB2_VERSION_ANY3);
+            }
             const std::string domain { to_c(location.domain) };
             std::string password { to_c(location.password) };
             if (domain.empty() == false)
