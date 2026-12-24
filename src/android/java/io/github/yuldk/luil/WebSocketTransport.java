@@ -59,6 +59,8 @@ public final class WebSocketTransport {
             socket = raw;
         }
         raw.connect(new InetSocketAddress(target, port), timeout);
+        // frame은 한 write로 나가 Nagle이 모을 것이 없다. 켜 두면 앞 frame의 ACK를 기다리게만 한다.
+        raw.setTcpNoDelay(true);
         raw.setSoTimeout(timeout);
         if (secure) {
             SSLSocket tls = (SSLSocket) ((SSLSocketFactory) SSLSocketFactory.getDefault())
@@ -203,23 +205,29 @@ public final class WebSocketTransport {
         synchronized (sendLock) {
             byte[] mask = new byte[4];
             random.nextBytes(mask);
-            output.write(128 | opcode);
             int length = bytes.length;
-            if (length < 126) output.write(128 | length);
+            // 머리와 mask를 payload와 한 번에 쓴다. 나눠 쓰면 wss에서 write마다 TLS record가 갈라진다.
+            byte[] chunk = new byte[(int) Math.min(16384, 14L + length)];
+            int used = 0;
+            chunk[used++] = (byte) (128 | opcode);
+            if (length < 126) chunk[used++] = (byte) (128 | length);
             else if (length <= 65535) {
-                output.write(128 | 126); output.write(length >>> 8); output.write(length & 255);
+                chunk[used++] = (byte) (128 | 126);
+                chunk[used++] = (byte) (length >>> 8);
+                chunk[used++] = (byte) length;
             } else {
-                output.write(128 | 127);
-                for (int shift = 56; shift >= 0; shift -= 8) output.write((int) (((long) length >>> shift) & 255));
+                chunk[used++] = (byte) (128 | 127);
+                for (int shift = 56; shift >= 0; shift -= 8) chunk[used++] = (byte) ((long) length >>> shift);
             }
-            output.write(mask);
-            byte[] chunk = new byte[Math.min(16384, length)];
-            for (int at = 0; at < length;) {
-                int count = Math.min(chunk.length, length - at);
-                for (int i = 0; i < count; ++i) chunk[i] = (byte) (bytes[at + i] ^ mask[(at + i) & 3]);
-                output.write(chunk, 0, count);
+            for (byte octet : mask) chunk[used++] = octet;
+            int at = 0;
+            do {
+                int count = Math.min(chunk.length - used, length - at);
+                for (int i = 0; i < count; ++i) chunk[used + i] = (byte) (bytes[at + i] ^ mask[(at + i) & 3]);
+                output.write(chunk, 0, used + count);
                 at += count;
-            }
+                used = 0;
+            } while (at < length);
             output.flush();
         }
     }
