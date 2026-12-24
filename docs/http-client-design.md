@@ -96,6 +96,8 @@ Total deadline은 단일 processing thread가 검사하므로 긴 parsing이나 
 
 Body 없는 request는 기본적으로 `max_redirects`까지 redirect를 따른다. HTTPS에서 HTTP로의 downgrade는 따르지 않는다. 계약은 그 한 걸음을 `none`과 같이 다루는 것이다. 3xx가 답이고 `Location`에 `http` 주소가 남으며 `error`가 아니다. 서버의 답은 온전히 왔고 무엇을 할지는 앱이 정한다. Android와 macOS·iOS backend는 직접 판정하고, Windows backend는 이 판정을 WinHTTP의 `WINHTTP_OPTION_REDIRECT_POLICY_DISALLOW_HTTPS_TO_HTTP`에 맡긴다. WinHTTP는 그 3xx를 재지정 알림이나 오류 없이 보통의 답으로 넘긴다. `http`·`https`가 아닌 곳으로 가는 재지정도 따라가지 않으며 그 3xx가 답이다. Windows에서는 WinHTTP가 이 걸음을 `ERROR_WINHTTP_REDIRECT_FAILED`로 끝내므로 받은 상태 줄과 헤더를 답으로 잡고, 몸은 읽을 수 없어 비어 있다. 같은 오류라도 따라갈 수 있는 곳에서 난 것은 오류로 남는다 (`refused_redirect_is_answer`). `http_redirect_policy::none`은 `Location` header를 포함한 3xx response를 반환한다.
 
+Android와 macOS·iOS backend는 authority에 `\`가 든 URL을 `invalid_url`로 거절하고, 플랫폼의 해석기가 `\`를 남긴 `Location`은 따라가지 않는다. 해석기마다 호스트를 다르게 읽을 수 있기 때문이다 ([Android 백엔드](#android-백엔드)의 출처 판정). Windows backend는 WinHTTP의 해석을 따른다.
+
 Upload body가 하나라도 있으면 policy와 관계없이 redirect를 따르지 않는다. WinHTTP가 redirect request에 body를 신뢰성 있게 재전송하지 못하므로 application이 3xx와 `Location`을 확인해 새 request 여부를 결정해야 한다.
 
 따라간 재지정의 동사는 다음과 같다 (`redirected_method`, 두 백엔드가 같다).
