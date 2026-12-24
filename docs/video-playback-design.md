@@ -39,6 +39,10 @@ $player = '.\build\vs2026-examples-release\examples\Release\luil_video.exe'
 
 데모의 `--smoke-test`는 창을 세워 한 frame을 그리고 끝난다. 영상은 열지 않는다. ctest의 `luil_smoke_video`가 이것을 보며, 데모 실행 파일이 Media Foundation DLL을 직접 부르므로 그것이 없는 Windows에서는 시험을 끈다.
 
+## Windows의 재생 사건
+
+`media_player`는 MFPlay다. MFPlay는 사건을 자기 thread의 큐로 나르므로 새 원본을 연 뒤에도 앞 원본의 사건이 늦게 온다. 사건의 매체 항목으로 지금 `open`의 것인지 가려 앞 원본의 것은 버리고, 항목 없는 재생·끝 사건은 여는 중이면 앞 원본의 것으로 본다. 매체 항목을 싣지 않는 오류 사건은 가릴 수 없어 지금 원본의 것으로 본다. 버리면 앱이 실패를 모르기 때문이다. 그래서 `open` 직후에 앞 원본의 오류가 새 원본의 실패로 나갈 수 있다 ([`media_player_events.h`](../src/win32/media_player_events.h)).
+
 ## macOS
 
 같은 공개 헤더(`luil::win32` 이름 공간의 `media_player`·`video_frame_player`)를 macOS에서 AVFoundation으로 세운다. 앱 코드와 예제의 화면·driver는 고치지 않는다. 몸은 [`media_player_macos.mm`](../src/macos/media_player_macos.mm)·[`video_frame_player_macos.mm`](../src/macos/video_frame_player_macos.mm)이고, 상태 짝·시각 변환·장 크기·URL 판별은 AppKit을 모르는 [`media_rules`](../src/macos/media_rules.h)다.
