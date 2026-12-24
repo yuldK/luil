@@ -876,14 +876,14 @@ namespace luil {
         const SkRect body { SkRect::MakeXYWH(box.x, box.y, box.width, box.height) };
         const float radius { context.metrics.control_corner_radius * scale };
         context.canvas.drawRRect(SkRRect::MakeRectXY(body, radius, radius), solid_paint(context.palette.input_background));
-        // 초점을 받은 칸은 테두리를 강조해 입력이 이곳으로 간다는 것을 보인다.
+        // 초점을 받은 칸은 테두리를 초점 색으로 그려 입력이 이곳으로 간다는 것을 보인다. 채움용 강조색은 바탕과 3:1이 되지 않는 값이 있다.
         // 오류 상태는 초점을 받아도 오류색을 지키고 두께만 늘린다 — 고치는 동안 오류 표시가 사라지지 않는다.
         // 경고는 오류와 같은 규칙에 경고색이다. 둘이 함께면 `warned`가 거짓이라 오류가 이긴다.
         const bool invalid { this->invalid() };
         const bool warned { this->warned() };
         // 테는 상자 안으로 든다 (`draw_inset_border`) — 모든 배율에서 한 줄이고 이웃에 번지지 않는다.
         const ui_color border { invalid ? context.palette.error_accent : warned ? context.palette.warning_accent
-            : (focused ? context.palette.accent : context.palette.input_border)
+            : (focused ? context.palette.focus_ring : context.palette.input_border)
         };
         draw_inset_border(context.canvas, box, radius, ((invalid || warned) && focused ? 2.0f : 1.0f) * scale, border);
 

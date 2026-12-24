@@ -1489,6 +1489,53 @@ TEST_CASE("An invalid text field keeps the error colour on its border even while
     REQUIRE(frame.pixel_at(100, 1) == palette.error_accent);
 }
 
+TEST_CASE("Focused text fields draw their border in the focus ring color", "[ui][raster][text-field][text-area][focus]")
+{
+    // 강조색과 초점 색이 갈리는 팔레트다. 테두리가 어느 역할로 섰는지 안다.
+    luil::ui_color_palette marked { luil::color_palette_for(luil::color_theme::dark) };
+    marked.accent = 0xFF00FF00u;
+    marked.focus_ring = 0xFFFF00FFu;
+    const luil::high_contrast_colors system {
+        .window_background = 0xFF000000u,
+        .window_foreground = 0xFFFFFFFFu,
+        .highlight_background = 0xFF1AEBFFu,
+        .highlight_foreground = 0xFF000000u,
+        .emphasis = 0xFFFFFF00u,
+        .button_background = 0xFF000000u,
+        .button_foreground = 0xFFFFFFFFu,
+        .disabled_foreground = 0xFF3FF23Fu,
+    };
+
+    const luil::ui_element_id field { luil::application_element_kind(3), u8"memo" };
+    const luil::rect_f slot { 0.0f, 0.0f, 200.0f, 56.0f };
+    luil::interaction_snapshot focused {};
+    focused.focused_input = field;
+    // 위 테의 화소다. 글과 caret은 테에 닿지 않는다.
+    const auto border = [&](std::unique_ptr<luil::ui_element> element, const luil::ui_color_palette& palette, const luil::interaction_snapshot& interaction) {
+        luil::testing::raster_frame frame { 240, 120, palette, raster_scale };
+        frame.draw(luil::make_arranged_tree(std::move(element), slot, raster_scale), interaction);
+        return frame.pixel_at(100, 0);
+    };
+    const auto input = [&](luil::text_input_config config) { return std::make_unique<luil::text_input_element>(field, luil::text_input_view {}, std::move(config)); };
+    const auto area = [&] { return std::make_unique<luil::text_area_element>(field, luil::text_input_view {}, luil::text_area_config {}); };
+
+    for (const luil::ui_color_palette& palette : { marked, luil::high_contrast_palette_for(system) })
+    {
+        CHECK(border(input({}), palette, focused) == palette.focus_ring);
+        CHECK(border(area(), palette, focused) == palette.focus_ring);
+        CHECK(border(input({}), palette, {}) != palette.focus_ring);
+        CHECK(border(area(), palette, {}) != palette.focus_ring);
+    }
+
+    // 오류와 경고는 초점을 받아도 제 색이다.
+    luil::text_input_config invalid {};
+    invalid.invalid = true;
+    CHECK(border(input(std::move(invalid)), marked, focused) == marked.error_accent);
+    luil::text_input_config warned {};
+    warned.warning = true;
+    CHECK(border(input(std::move(warned)), marked, focused) == marked.warning_accent);
+}
+
 namespace {
     // 정보 막대 raster 축의 도우미다. 화면은 840x200이고 배율은 2다 (자리는 물리 픽셀).
     //  - 글은 비워 둔다. 글꼴을 싣지 않으면 글리프도 그려지지 않으므로 이 축이 보는 것은 바탕·테·단추의 색이다.

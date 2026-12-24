@@ -936,8 +936,8 @@ namespace luil {
         const SkRect body { SkRect::MakeXYWH(box.x, box.y, box.width, box.height) };
         const float radius { context.metrics.control_corner_radius * scale };
         context.canvas.drawRRect(SkRRect::MakeRectXY(body, radius, radius), solid_paint(context.palette.input_background));
-        // 초점을 받은 칸은 테두리를 강조한다 (한 줄 칸과 같은 표시).
-        draw_inset_border(context.canvas, box, radius, scale, focused ? context.palette.accent : context.palette.input_border);
+        // 초점을 받은 칸은 테두리가 초점 색이다 (한 줄 칸과 같은 표시).
+        draw_inset_border(context.canvas, box, radius, scale, focused ? context.palette.focus_ring : context.palette.input_border);
 
         // 줄은 배치가 접은 그대로다. 접을 때 잰 글꼴과 여기서 그리는 글꼴은 같은 UI 글꼴이다.
         const SkFont font { sk_ref_sp(config_.face == text_face::code ? context.code_typeface : context.ui_typeface), font_size() };
