@@ -1,6 +1,7 @@
 #include "luil/net/http_client.h"
 
 #include "luil/messaging/channel.h"
+#include "net/http_engine_rules.h"
 #include "net/http_request_rules.h"
 #include "net/winhttp/http_request_context.h"
 #include "net/winhttp/http_url.h"
@@ -242,10 +243,7 @@ namespace luil::net {
                     finish_and_close(current, failure);
                     return;
                 }
-                // 몸이 오지 않는 답이다 — HEAD와 1xx·204·304는 `Content-Length`가 무엇이라
-                // 적혀 있든 그것은 오지 않을 몸의 크기라 상한을 볼 자리가 아니다.
-                const bool informational { current.status_code >= 100 && current.status_code < 200 };
-                const bool bodiless { current.request.method == http_method::head || current.status_code == 204 || current.status_code == 304 || informational };
+                const bool bodiless { response_has_body(current.request.method, current.status_code) == false };
                 // 압축되지 않은 답의 길이가 상한을 넘으면 한 바이트도 읽지 않는다.
                 // 압축된 답에서는 헤더의 길이와 우리가 받을 몸의 길이가 다르다.
                 const bool content_encoded { current.request.decompress && find_header(current.headers, u8"content-encoding").empty() == false };
@@ -1035,8 +1033,7 @@ namespace luil::net {
                 {
                     schedule_record& record { entry->second };
                     record.in_flight_id = 0;
-                    const bool exhausted { record.schedule.max_rounds != 0 && record.rounds >= record.schedule.max_rounds };
-                    last = exhausted || failure_is_permanent(completion.error.kind);
+                    last = heartbeat_round_is_last(record.schedule, record.rounds, completion.error.kind);
                     if (last)
                         schedules_.erase(entry);
                 }

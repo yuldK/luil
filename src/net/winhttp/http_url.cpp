@@ -32,7 +32,7 @@ namespace luil::net {
 
     bool refused_redirect_is_answer(const std::u8string_view from, const int status, const std::u8string_view location) noexcept
     {
-        if (status != 301 && status != 302 && status != 303 && status != 307 && status != 308)
+        if (is_redirect_status(status) == false)
             return false;
 
         const std::u8string_view next { url_scheme(location) };
