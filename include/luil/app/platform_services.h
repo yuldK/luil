@@ -50,6 +50,8 @@ namespace luil {
     //    310 ms 안에서 여섯 번까지 시도한다. 읽기 전용 대상은 `failed`다.
     //  - macOS·iOS: 대상이 심볼릭 링크면 따라가 그 끝의 파일을 바꾼다. 대상이 있으면 그 권한·그룹·확장 속성·ACL을 새 파일에
     //    옮기고, 새 문서는 umask를 따른다. 만든 시각과 하드 링크의 다른 이름은 옮기지 않는다.
+    //  - Android: 심볼릭 링크는 macOS·iOS처럼 따라간다. 대상이 있으면 그 권한·그룹을 새 파일에 옮기고, 새 문서는 0600이다.
+    //    확장 속성과 하드 링크의 다른 이름은 옮기지 않는다.
     //  - 폴더가 없으면 `failed`다 (만들지 않는다).
     [[nodiscard]] platform_result replace_file_atomically(std::u8string_view path, std::span<const std::uint8_t> contents);
     [[nodiscard]] platform_result replace_file_atomically(std::u8string_view path, std::span<const std::uint8_t> contents, file_save_options options);

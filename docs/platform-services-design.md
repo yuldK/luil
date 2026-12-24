@@ -11,7 +11,7 @@
 
 | 일 | Windows | macOS | iOS | Android |
 | --- | --- | --- | --- | --- |
-| 원자적 파일 교체 | 같은 폴더의 임시 파일에 write-through로 쓰고 대상의 속성·접근 규칙을 옮긴 뒤 `MoveFileExW(REPLACE_EXISTING \| WRITE_THROUGH)` | 같은 폴더의 임시 파일에 쓰고 `F_FULLFSYNC`(안 되면 `fsync`) 뒤 `rename` | macOS와 같다 | 같은 폴더의 임시 파일에 쓰고 `fsync` 뒤 `rename`, 폴더도 `fsync` |
+| 원자적 파일 교체 | 같은 폴더의 임시 파일에 write-through로 쓰고 대상의 속성·접근 규칙을 옮긴 뒤 `MoveFileExW(REPLACE_EXISTING \| WRITE_THROUGH)` | 같은 폴더의 임시 파일에 쓰고 `F_FULLFSYNC`(안 되면 `fsync`) 뒤 `rename` | macOS와 같다 | 같은 폴더의 임시 파일에 쓰고 대상의 권한을 옮긴 뒤 `fsync`와 `rename`, 폴더도 `fsync` |
 | 단일 인스턴스 | 이름 있는 뮤텍스 `Local\luil-instance:<이름>`. 둘째는 `send_to_primary`로 첫째의 주 창(창 속성 표식)에 인자와 작업 폴더를 `WM_COPYDATA`로 보낸다 | 사용자 임시 폴더의 잠금 파일에 `flock`. 둘째는 `send_to_primary`로 그 옆의 Unix 소켓에 보낸다 | 지원 안 함. `primary()`는 참이고 `send_to_primary`는 `unsupported`다 | 지원 안 함. OS가 앱 하나에 프로세스 하나를 둔다. `primary()`는 참이고 `send_to_primary`는 `unsupported`다 |
 | 파일 잠금 | `LockFileEx`(배타, 기다리지 않음) | `flock(LOCK_EX \| LOCK_NB)` | macOS와 같다 | `flock(LOCK_EX \| LOCK_NB)` |
 | 파일 관리자에서 보이기 | `SHOpenFolderAndSelectItems`(그 파일을 고른 채로) | `NSWorkspace`의 `activateFileViewerSelectingURLs:`(Finder에서 고른 채로) | 지원 안 함 | 지원 안 함 |
@@ -31,6 +31,11 @@
   - 바꾸기 전에 대상의 확장 속성과 ACL, 권한(0777), 그룹, 숨김 표시(`UF_HIDDEN`)를 옮긴다. 옮기지 못해도 저장은 한다. 소유자는 바꿀 권한이 없으면 지금 사용자가 되고, 그룹을 옮기지 못하면 그룹 권한을 다른 사용자의 권한까지로 좁힌다.
   - 옮기기 전의 임시 파일은 0600이라, 좁혀 둔 파일의 새 내용이 읽히는 틈이 없다. 새 문서는 0666으로 열어 umask를 따른다.
   - 만든 시각, setuid·setgid·sticky 비트, 하드 링크의 다른 이름은 옮기지 않는다.
+- Android: 심볼릭 링크와 권한을 macOS·iOS와 같은 까닭으로 지킨다.
+  - 링크를 따라가는 규칙(끝의 파일을 바꾸고, 끊긴 링크는 가리키는 자리에 만들고, 고리는 `failed`다)이 같다. 임시 파일을 만들고 `fsync`하는 폴더도 끝의 파일이 든 폴더다.
+  - 다 쓴 뒤에 대상의 그룹과 권한(0777)을 옮긴다. 그 앞의 임시 파일은 0600이다. 옮기지 못해도 저장은 하고, 그룹을 옮기지 못하면 그룹 권한을 다른 사용자의 권한까지로 좁힌다.
+  - 새 문서는 0600이다. 앱 전용 저장소의 파일은 그 앱만 읽으면 되므로 umask로 넓히지 않는다.
+  - 확장 속성, setuid·setgid·sticky 비트, 하드 링크의 다른 이름은 옮기지 않는다.
 - 한 프로세스에서 같은 문서의 쓰기는 순서대로 끝난다. 두 인자 호출은 도착 순서다. 여러 작업자가 저장하면 `file_save_options`에 문서마다 증가하는 `revision`을 넣는다. 더 최신인 판본이 대기 중이거나 이미 저장됐다면 이전 판본은 실패한다.
 - `automatic = true`인 연속 저장은 아직 쓰기 전인 마지막 요청과 합치고 결과를 함께 받는다. 수동 저장과 이미 쓰고 있는 내용은 바꾸지 않는다. 번호를 쓰는 앱은 문서를 닫을 때 남은 작업이 끝난 뒤 `reset_file_save_revision(path)`으로 기록을 지운다. 다른 프로세스의 쓰기 순서는 조정하지 않는다.
 - write-through는 디스크 캐시를 지나 쓰는 것까지다. 장치 자체의 쓰기 캐시는 OS의 정책을 따른다.

@@ -949,6 +949,7 @@ if(LUIL_PLATFORM STREQUAL "android")
         "${public_headers}/app/secret_store.h"
         android/secret_store_android.cpp
         "${public_headers}/app/platform_services.h"
+        android/atomic_file_rules.h
         android/errno_text.h
         android/platform_services_android.cpp
         android/file_watcher_android.cpp
