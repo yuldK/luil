@@ -155,6 +155,8 @@ namespace luil::net {
         //    곧바로 넘어가 `receive_timeout`이 잰다.
         //  - 진척은 소켓이 몸의 조각을 받는 것이다. 송신 버퍼에 다 들어가는 작은 몸은 상대가 읽지 않아도 이 구간이
         //    곧 끝나고, 그 뒤의 침묵은 `receive_timeout`이 잰다.
+        //  - Windows는 몸을 다 보낸 뒤에 답을 읽는다. 서버가 큰 몸을 다 읽지 않고 먼저 답하면(413 등) 그 답 대신
+        //    `connection_lost`나 `timed_out`이 올 수 있다. 서버가 몸의 나머지를 읽어 버리면 답이 그대로 온다.
         std::chrono::milliseconds send_timeout { 30000 };
         // 몸을 다 넘긴 뒤 답이 오기까지와, 받는 조각 **사이**의 상한이다.
         std::chrono::milliseconds receive_timeout { 30000 };

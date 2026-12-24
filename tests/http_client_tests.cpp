@@ -876,6 +876,72 @@ TEST_CASE("http client measures the wait after a buffered upload with the receiv
     CHECK(sink.at(0).elapsed > 1500ms);
 }
 
+// 413처럼 몸을 기다리지 않는 답이다. 나머지를 읽어 버리는 서버의 답은 몸을 다 보낸 뒤에 읽어도 그대로 온다.
+TEST_CASE("http client delivers an answer sent before the request body was read when the server drains the rest", "[net][client]")
+{
+    const std::size_t size { GENERATE(std::size_t { 1000u }, std::size_t { 300u * 1024u }, std::size_t { 12u * 1024u * 1024u }) };
+    CAPTURE(size);
+    loopback_http_server server {};
+    REQUIRE(server.port() != 0);
+    loopback_response refusal { canned("text/plain", "too large") };
+    refusal.status = 413;
+    server.answer_before_request_bodies(std::move(refusal), luil::testing::loopback_after_early_answer::drain);
+
+    collector sink {};
+    const std::unique_ptr<http_client> client { make_client(sink) };
+
+    http_request request {};
+    request.method = http_method::post;
+    request.url = server.url("/upload");
+    request.body.assign(size, std::uint8_t { 0x42 });
+    std::u8string error {};
+    REQUIRE(static_cast<bool>(client->send(std::move(request), error)));
+    REQUIRE(sink.wait_for(1, 30s));
+
+    CHECK(sink.at(0).error.kind == http_error_kind::none);
+    CHECK(sink.at(0).status_code == 413);
+    REQUIRE(sink.at(0).body.bytes != nullptr);
+    CHECK(*sink.at(0).body.bytes == loopback_bytes("too large"));
+}
+
+#if defined(_WIN32)
+// 몸을 다 읽지 않는 서버의 이른 답은 놓칠 수 있다. 그때도 답은 하나이고, 반쪽 답이 아니라 전송의 오류다.
+TEST_CASE("WinHTTP ends a large upload once with the early answer or a transport error", "[net][client]")
+{
+    using luil::testing::loopback_after_early_answer;
+    const loopback_after_early_answer after { GENERATE(loopback_after_early_answer::close, loopback_after_early_answer::stop_reading) };
+    const std::size_t size { GENERATE(std::size_t { 300u * 1024u }, std::size_t { 12u * 1024u * 1024u }) };
+    loopback_http_server server {};
+    REQUIRE(server.port() != 0);
+    loopback_response refusal { canned("text/plain", "too large") };
+    refusal.status = 413;
+    server.answer_before_request_bodies(std::move(refusal), after);
+
+    collector sink {};
+    const std::unique_ptr<http_client> client { make_client(sink) };
+
+    http_request request {};
+    request.method = http_method::post;
+    request.url = server.url("/upload");
+    request.body.assign(size, std::uint8_t { 0x42 });
+    request.send_timeout = 1s;
+    request.total_timeout = 0ms;
+    std::u8string error {};
+    REQUIRE(static_cast<bool>(client->send(std::move(request), error)));
+    REQUIRE(sink.wait_for(1, 30s));
+
+    const http_response response { sink.at(0) };
+    CAPTURE(static_cast<int>(after), size, response.status_code, static_cast<int>(response.error.kind), response.error.native_error);
+    const http_error_kind missed { after == loopback_after_early_answer::close ? http_error_kind::connection_lost : http_error_kind::timed_out };
+    if (response.error.empty())
+        CHECK(response.status_code == 413);
+    else
+        CHECK(response.error.kind == missed);
+    client->stop();
+    CHECK(sink.size() == 1);
+}
+#endif
+
 TEST_CASE("http client cancels an upload whose body is stuck", "[net][client]")
 {
     loopback_http_server server {};

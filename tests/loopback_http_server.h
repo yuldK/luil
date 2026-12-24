@@ -75,6 +75,17 @@ namespace luil::testing {
         bool hang_forever { false };
     };
 
+    // 몸통을 읽기 전에 답한 서버가 그다음에 하는 일이다.
+    enum class loopback_after_early_answer
+    {
+        // 읽지 않은 몸통을 둔 채 닫는다.
+        close,
+        // 연결을 열어 둔 채 아무것도 읽지 않는다. stop()이 이 연결을 끝낸다.
+        stop_reading,
+        // 몸통의 나머지를 읽어 버리고 닫는다.
+        drain,
+    };
+
     // 글을 몸통 바이트로 옮긴다. canned 응답이 대개 글이라 이 한 줄이 반복된다.
     [[nodiscard]] std::vector<std::uint8_t> loopback_bytes(std::string_view text);
 
@@ -121,6 +132,9 @@ namespace luil::testing {
         void stall_request_bodies() noexcept;
         // 몸통을 `bytes`만큼 읽을 때마다 `pause`만큼 쉰다 (느리지만 멈추지 않는 upload 축). stop()이 이 잠을 깨운다.
         void throttle_request_bodies(std::size_t bytes, std::chrono::milliseconds pause) noexcept;
+        // 몸통 있는 요청에 머리만 읽고 `response`로 답한다 (413처럼 몸통을 기다리지 않는 답의 축). 그런 요청은 handler에
+        // 가지 않고 요청 목록에도 남지 않는다.
+        void answer_before_request_bodies(loopback_response response, loopback_after_early_answer after);
         // 지금까지 받은 요청 전부의 복사본이다.
         [[nodiscard]] std::vector<loopback_request> requests() const;
         [[nodiscard]] std::size_t request_count() const noexcept;
@@ -155,6 +169,8 @@ namespace luil::testing {
         // stop()이 오면 참으로, 시간이 다하면 거짓으로 돌아온다.
         [[nodiscard]] bool wait_for_stop(std::chrono::milliseconds delay);
         void wait_until_stop();
+        // 몸통을 `size`바이트 읽어 버린다. 상대가 끊거나 stop()이 오면 그만둔다.
+        void discard_body(std::uintptr_t client, std::size_t size);
 
         std::uintptr_t listen_socket_ { loopback_no_socket };
         std::uint16_t port_ { 0 };
@@ -171,6 +187,7 @@ namespace luil::testing {
         std::condition_variable stop_signal_ {};
         mutable std::mutex handler_mutex_ {};
         std::function<loopback_response(const loopback_request&)> handler_ {};
+        std::optional<std::pair<loopback_response, loopback_after_early_answer>> early_answer_ {};
         mutable std::mutex requests_mutex_ {};
         std::vector<loopback_request> requests_ {};
         mutable std::mutex connections_mutex_ {};

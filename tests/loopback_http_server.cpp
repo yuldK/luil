@@ -244,6 +244,12 @@ namespace luil::testing {
         throttle_bytes_.store(bytes, std::memory_order_release);
     }
 
+    void loopback_http_server::answer_before_request_bodies(loopback_response response, const loopback_after_early_answer after)
+    {
+        std::lock_guard<std::mutex> lock { handler_mutex_ };
+        early_answer_.emplace(std::move(response), after);
+    }
+
     std::vector<loopback_request> loopback_http_server::requests() const
     {
         std::lock_guard<std::mutex> lock { requests_mutex_ };
@@ -471,6 +477,21 @@ namespace luil::testing {
             return false;
         }
 
+        std::optional<std::pair<loopback_response, loopback_after_early_answer>> early_answer {};
+        {
+            std::lock_guard<std::mutex> lock { handler_mutex_ };
+            early_answer = early_answer_;
+        }
+        if (content_length > 0 && early_answer.has_value())
+        {
+            static_cast<void>(write_response(client, early_answer->first));
+            if (early_answer->second == loopback_after_early_answer::stop_reading)
+                wait_until_stop();
+            else if (early_answer->second == loopback_after_early_answer::drain)
+                discard_body(client, content_length - std::min(content_length, buffer.size() - header_end - 4));
+            return false;
+        }
+
         // WinHTTP는 몸통이 커지면 머리만 먼저 보내고 이 답을 기다린다. 답하지
         // 않으면 몸통이 오지 않아 요청 전체가 시간 초과로 끝난다.
         if (const std::optional<std::string> expectation { request.header("expect") }; expectation.has_value() && contains_token(*expectation, "100-continue"))
@@ -651,6 +672,19 @@ namespace luil::testing {
     {
         std::unique_lock<std::mutex> lock { stop_mutex_ };
         stop_signal_.wait(lock, [this] { return stopping_.load(std::memory_order_acquire); });
+    }
+
+    void loopback_http_server::discard_body(const std::uintptr_t client, std::size_t size)
+    {
+        std::array<char, 4096> block {};
+        while (size > 0 && stopping() == false)
+        {
+            const loopback_socket::receive_result received { loopback_socket::receive(client, block.data(), std::min(block.size(), size)) };
+            if (received.status == loopback_socket::receive_status::data)
+                size -= received.size;
+            else if (received.status != loopback_socket::receive_status::timed_out)
+                return;
+        }
     }
 
     loopback_dead_port::loopback_dead_port()
