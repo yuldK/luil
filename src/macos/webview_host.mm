@@ -2,6 +2,7 @@
 
 #include "host/webview_message_gate.h"
 #include "host/webview_origin.h"
+#include "host/webview_rules.h"
 #include "macos/macos_text.h"
 #include "macos/webview_post.h"
 
@@ -176,17 +177,6 @@ namespace {
         report(target, deliver, std::move(event), 0, gated, source);
     }
 
-    // 정책의 스킴 목록이 그 주소를 여는가. 비어 있으면 https만이다. `javascript`는 언제나 막는다.
-    [[nodiscard]] bool scheme_allowed(const luil::webview_policy& policy, NSURL* const url)
-    {
-        const std::u8string scheme { lowercase(luil::macos::from_ns_string(url.scheme)) };
-        if (scheme.empty() || scheme == u8"javascript")
-            return false;
-        if (policy.allowed_schemes.empty())
-            return scheme == u8"https";
-        return std::ranges::any_of(policy.allowed_schemes, [&scheme](const std::u8string& allowed) { return lowercase(allowed) == scheme; });
-    }
-
     // 사용자가 취소한 것이나 정책이 끊은 것은 실패가 아니다 (그 사건은 따로 알렸다).
     [[nodiscard]] bool quiet_failure(NSError* const error)
     {
@@ -234,18 +224,17 @@ namespace {
     preferences.allowsContentJavaScript = policy.script_enabled;
     NSURL* const url { action.request.URL };
     // 새 창 요청이다 (`window.open`·`target=_blank`). 두 번째 창은 띄우지 않는다.
-    //  - 정책이 열면 주 문서가 사용자 손짓(링크 누름)으로 낸 요청만 이 웹뷰에서 연다. 스킴 검사는 그대로다.
+    //  - 정책이 열면 주 문서가 사용자 손짓(링크 누름)으로 낸 요청만 이 웹뷰에서 연다. 판정은 모든 host가 같다 (host/webview_rules.h).
     if (action.targetFrame == nil)
     {
         decisionHandler(WKNavigationActionPolicyCancel, preferences);
         const bool from_main { action.sourceFrame != nil && action.sourceFrame.isMainFrame };
         const bool gesture { action.navigationType == WKNavigationTypeLinkActivated };
-        if (policy.open_new_windows_here && from_main && gesture && scheme_allowed(policy, url))
+        const luil::webview_new_window_verdict verdict { luil::judge_webview_new_window(policy, url_text(url), from_main, gesture) };
+        if (verdict == luil::webview_new_window_verdict::open_here)
             [webView loadRequest:action.request];
         else
-            report_simple(target, self.deliver, webview_event_kind::navigation_blocked, url_text(url),
-                policy.open_new_windows_here ? u8"new window: not a user gesture from the main document, or its scheme is not allowed" : u8"new window: not allowed", true,
-                u8"navigation");
+            report_simple(target, self.deliver, webview_event_kind::navigation_blocked, url_text(url), std::u8string { luil::webview_new_window_block_reason(verdict) }, true, u8"navigation");
         return;
     }
     if (@available(macOS 11.3, *))
@@ -258,7 +247,7 @@ namespace {
         }
     }
     // 주 문서의 항해만 스킴을 본다. iframe 안의 항해는 그물 밖이다 (Windows와 같다).
-    if (action.targetFrame.isMainFrame && scheme_allowed(policy, url) == false)
+    if (action.targetFrame.isMainFrame && luil::webview_scheme_allowed(luil::macos::from_ns_string(url.scheme), policy.allowed_schemes) == false)
     {
         decisionHandler(WKNavigationActionPolicyCancel, preferences);
         report_simple(target, self.deliver, webview_event_kind::navigation_blocked, url_text(url), u8"scheme: " + lowercase(luil::macos::from_ns_string(url.scheme)), true, u8"navigation");
@@ -648,7 +637,7 @@ namespace luil::macos {
             NSURL* const url { text != nil ? [NSURL URLWithString:text] : nil };
             if (url == nil)
                 report_simple(&target, &deliver_, webview_event_kind::navigation_failed, target.want.navigate_url, u8"The URL is not valid.", false, {});
-            else if (scheme_allowed(target.want.policy, url) == false)
+            else if (webview_scheme_allowed(from_ns_string(url.scheme), target.want.policy.allowed_schemes) == false)
                 report_simple(&target, &deliver_, webview_event_kind::navigation_blocked, target.want.navigate_url, u8"scheme: " + lowercase(from_ns_string(url.scheme)), false, {});
             else
             {

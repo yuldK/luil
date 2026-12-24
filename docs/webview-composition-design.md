@@ -168,7 +168,7 @@ Environment 생성이 동기적으로 실패하면 실패 원인을 environment�
 
 `webview_policy` 기본값은 script 활성화, developer tool 비활성화, 기본 context menu 비활성화, script dialog 활성화, browser accelerator key 비활성화, pinch zoom 비활성화, swipe navigation 비활성화다. Policy는 frame마다 갱신한다. Event filter 값은 즉시 적용되며 WebView2 setting은 runtime의 next-navigation 의미에 따라 적용된다.
 
-`allowed_schemes` 기본값은 HTTPS뿐이다. 주소의 스킴은 대소문자를 가리지 않고 견주며 목록은 소문자로 적는다. host-requested navigation, top-level link와 redirect, 허용된 new-window request에 적용한다. `javascript:`는 항상 거부한다. Windows host가 쓰는 스킴 허용과 새 창 판정은 [`src/host/webview_rules.h`](../src/host/webview_rules.h) 한 곳이다. Main-document scheme filter는 현재 iframe navigation을 다루지 않는다.
+`allowed_schemes` 기본값은 HTTPS뿐이다. 주소의 스킴은 대소문자를 가리지 않고 견주며 목록은 소문자로 적는다. host-requested navigation, top-level link와 redirect, 허용된 new-window request에 적용한다. `javascript:`는 항상 거부한다. 스킴 허용과 새 창 판정은 [`src/host/webview_rules.h`](../src/host/webview_rules.h) 한 곳이고 Windows·macOS·iOS host가 함께 쓴다. Main-document scheme filter는 현재 iframe navigation을 다루지 않는다.
 
 바깥 프로그램을 띄우는 주소는 예외다. Windows host는 `LaunchingExternalUriScheme`에서 같은 목록을 본다. 목록에 없는 스킴은 대화상자 없이 취소하고 `navigation_blocked`로 알리므로, 끼워 넣은 문서도 application이 허락하지 않은 프로그램을 띄우자고 묻지 못한다. 목록에 있는 스킴은 browser의 확인 대화상자를 그대로 둔다 — application이 그 스킴을 열겠다고 적은 것이지 사용자 대신 승낙한 것은 아니다.
 
@@ -250,8 +250,8 @@ macOS host는 같은 공개 계약(`ui_webview`, `webview_element`, `webview_pol
 
 | 정책 | macOS |
 | --- | --- |
-| 스킴·`javascript:` | 주 문서 항해를 `decidePolicyForNavigationAction`에서 거른다. 앱이 여는 주소도 같다 |
-| 새 창 | `targetFrame`이 없는 항해다. 두 번째 창은 만들지 않는다. 정책이 열면 주 문서의 링크 누름(`WKNavigationTypeLinkActivated`)만 이 웹뷰에서 연다 |
+| 스킴·`javascript:` | 주 문서 항해를 `decidePolicyForNavigationAction`에서 Windows와 같은 규칙으로 거른다. 앱이 여는 주소도 같다 |
+| 새 창 | `targetFrame`이 없는 항해다. 두 번째 창은 만들지 않는다. 정책이 열면 주 문서가 사용자 손짓으로 낸 요청만 이 웹뷰에서 연다. 손짓은 링크 누름(`WKNavigationTypeLinkActivated`)으로 읽는다. 판정과 막은 까닭의 글은 Windows와 같다 |
 | 내려받기 | `shouldPerformDownload`(11.3), `Content-Disposition: attachment`, 보일 수 없는 MIME을 취소하고 알린다 |
 | 권한 | 카메라·마이크(`requestMediaCapturePermission`, 12.0)는 거절하고 알린다. 위치는 공개 API가 없어 WebKit이 스스로 거절한다(페이지는 거부를 받는다). 이 거절은 `permission_denied`로 알리지 못한다 |
 | 스크립트 | 항해마다 `WKWebpagePreferences.allowsContentJavaScript`로 싣는다 (다음 항해부터 든다) |
