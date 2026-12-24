@@ -46,7 +46,7 @@ macOS는 Command+화살표를 Home·End로 옮기므로(`src/macos/macos_input.h
 
 옮길 수 있는 항목은 `access_info::move`로 지금 옮길 수 있는 쪽을 알리고, `access_command::move_previous`·`move_next`를 받는다. 키와 같은 이웃, 같은 메시지다. 옮길 쪽이 없으면 `plan_access_request`가 nullopt이고, 어느 경우에도 클릭으로 대신하지 않는다. `reorder_keys`를 꺼도 남는다.
 
-이 명령도 키처럼 **발행본 하나에 한 번만** 낸다. 항목의 element가 옮김을 낸 뒤의 요청에는 빈 목록을 답한다. 그 element의 이웃은 옛 순서라 다시 내면 앞의 옮김을 되돌릴 수 있다. 새 tree가 오면 element가 새로 서서 다시 받는다. 순서가 그대로여도 그렇다. 빗장이 element에 있어, `plan_access_request`에 이 두 명령을 묻는 것은 실행할 때뿐이다. 할 수 있는지는 `access_info::move`로 읽는다.
+이 명령도 키처럼 **발행본 하나에 한 번만** 낸다. 항목의 element가 옮김을 낸 뒤의 요청에는 빈 목록을 답한다. 그 element의 이웃은 옛 순서라 다시 내면 앞의 옮김을 되돌릴 수 있다. 새 tree가 오면 element가 새로 서서 다시 받는다. 순서가 그대로여도 그렇다. 키의 빗장은 게시를 보고 풀리지만 이 빗장은 element에 있어, 앱이 같은 tree 객체를 다시 실으면 그대로다. 빗장이 element에 있어, `plan_access_request`에 이 두 명령을 묻는 것은 실행할 때뿐이다. 할 수 있는지는 `access_info::move`로 읽는다.
 
 표의 열에는 이 명령이 없다. 머리글 칸 아래의 순서 값을 정해 옮긴다 ([표](table-design.md#접근성)).
 

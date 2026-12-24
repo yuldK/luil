@@ -442,6 +442,7 @@ namespace luil {
             }
 
             // 보조 기술의 옮기기를 낸 적이 있는가다. element는 발행본마다 새로 서므로 새 발행본에서는 다시 받는다.
+            //  - 게시한 element는 바뀌지 않는다는 규칙의 예외다. 여러 thread가 물어도 되게 atomic이다.
             mutable std::atomic<bool> access_moved_ { false };
 
             // 삼각형이 서는 자리의 왼쪽이다 (행 원점 기준, 물리 픽셀).
