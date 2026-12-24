@@ -28,7 +28,7 @@ Windows의 modal 실행, 보조 창 소유권,
 
 `NSOpenPanel`·`NSSavePanel`을 소유 창(popup이면 그 사슬의 뿌리 창)의 sheet로 연다 ([`file_dialog_macos.mm`](../src/macos/file_dialog_macos.mm)). 비동기라 답은 run loop가 나중에 돌려주고, 그동안 gate가 다음 요청을 막는다. 패널에는 거르개를 고르는 칸이 없어 모든 거르개의 확장자를 합쳐 거르고, `*`가 있으면 거르지 않는다. 제목은 패널의 안내 글이다.
 
-저장 패널은 `allowedContentTypes`가 비면 확장자를 붙이지 않는다. 그래서 `*`가 함께 있어도 첫 거르개에 구체 확장자가 있으면 형식들을 걸어(첫 거르개의 첫 확장자가 맨 앞) "확장자 없이 쓴 이름에는 첫 필터의 첫 확장자를 붙인다"를 지키고, `allowsOtherFileTypes`로 다른 확장자도 받는다. 거르개를 이 값으로 옮기는 규칙은 [`file_dialog_filters.h`](../src/macos/file_dialog_filters.h)다.
+저장 패널은 `allowedContentTypes`가 비면 확장자를 붙이지 않는다. 그래서 `*`가 함께 있어도 첫 거르개에 구체 확장자가 있으면 형식들을 걸어(첫 거르개의 첫 확장자가 맨 앞) "확장자 없이 쓴 이름에는 첫 필터의 첫 확장자를 붙인다"를 지키고, `allowsOtherFileTypes`로 다른 확장자도 받는다. 이때 시스템이 아는 확장자가 목록에 없으면 패널이 대화상자로 묻고, 쓴 확장자를 그대로 쓰는 선택지를 함께 보인다. 거르개가 `txt`와 `*`일 때 `note.md`로 저장하면 확인이 한 번 더 있는 것은 이 때문이다. 묻지 않게 하려면 형식을 걸지 않아야 하는데, 그러면 확장자가 붙지 않는다. 거르개를 이 값으로 옮기는 규칙은 [`file_dialog_filters.h`](../src/macos/file_dialog_filters.h)다.
 
 ## iOS
 
