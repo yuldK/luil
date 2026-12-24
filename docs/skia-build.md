@@ -368,16 +368,19 @@ configure가 멈춘다. `NOTICE.json`이 없는 앞 판번은 전처럼 `NOTICE.
      repeater의 사본과 별의 꼭짓점에 Skottie가 거는 끝값도 견준다
      ([불어나는 일](vector-image-design.md#불어나는-일)).
 6. Debug와 Release를 모두 빌드하고 테스트를 돌린다. 이미지 디코딩, 래스터 그리기,
-   Direct3D를 포함한 렌더러 스모크, 설치본 소비자 테스트가 관문이다.
+   Direct3D를 포함한 렌더러 스모크, 설치본 소비자 테스트가 관문이다. Direct3D 표면 시험은
+   창을 띄우므로 test preset에서 빠진다. `-L desktop` 줄로 따로 돌린다.
 
 ```powershell
 pwsh -Command "& ./scripts/fetch_skia.ps1 -Configuration Debug,Release"
 cmake --preset vs2026-tests-debug
 cmake --build --preset vs2026-tests-debug
 ctest --preset vs2026-tests-debug
+ctest --test-dir build/vs2026-tests-debug -C Debug -L desktop
 cmake --preset vs2026-tests-release
 cmake --build --preset vs2026-tests-release
 ctest --preset vs2026-tests-release
+ctest --test-dir build/vs2026-tests-release -C Release -L desktop
 ```
 
 네트워크를 쓰지 않는 환경에서는 자산을 `third_party/skia-prep-archives`에 두고

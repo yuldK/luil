@@ -557,7 +557,7 @@ namespace {
     }
 }
 
-TEST_CASE("Frame fullscreen waits for first display and reconciles repeated requests", "[win32][window][live-placement]")
+TEST_CASE("Frame fullscreen waits for first display and reconciles repeated requests", "[win32][window][live-placement][desktop]")
 {
     const MONITORINFO monitor { test_monitor() };
     const auto saved { saved_test_placement(monitor) };
@@ -587,7 +587,7 @@ TEST_CASE("Frame fullscreen waits for first display and reconciles repeated requ
     probe.run(saved, frame);
 }
 
-TEST_CASE("Frame fullscreen waits while the window is minimized and applies after it is restored", "[win32][window][live-placement]")
+TEST_CASE("Frame fullscreen waits while the window is minimized and applies after it is restored", "[win32][window][live-placement][desktop]")
 {
     const MONITORINFO monitor { test_monitor() };
     const auto saved { saved_test_placement(monitor) };
@@ -656,7 +656,7 @@ TEST_CASE("Frame fullscreen waits while the window is minimized and applies afte
     probe.run(saved, std::make_shared<luil::ui_frame>());
 }
 
-TEST_CASE("A Windows host says which window and surface features it has", "[win32][window][platform]")
+TEST_CASE("A Windows host says which window and surface features it has", "[win32][window][platform][desktop]")
 {
     const MONITORINFO monitor { test_monitor() };
     live_placement_delegate probe {};
@@ -675,7 +675,7 @@ TEST_CASE("A Windows host says which window and surface features it has", "[win3
     luil::set_ui_platform({});
 }
 
-TEST_CASE("Frame topmost moves the main window and the windows it owns", "[win32][window][live-placement][topmost]")
+TEST_CASE("Frame topmost moves the main window and the windows it owns", "[win32][window][live-placement][topmost][desktop]")
 {
     const MONITORINFO monitor { test_monitor() };
     const auto saved { saved_test_placement(monitor) };
@@ -725,7 +725,7 @@ TEST_CASE("Frame topmost moves the main window and the windows it owns", "[win32
     probe.run(saved, frame_with(std::nullopt));
 }
 
-TEST_CASE("Leaving fullscreen keeps the topmost value the frame set while it was fullscreen", "[win32][window][live-placement][topmost]")
+TEST_CASE("Leaving fullscreen keeps the topmost value the frame set while it was fullscreen", "[win32][window][live-placement][topmost][desktop]")
 {
     const MONITORINFO monitor { test_monitor() };
     const auto saved { saved_test_placement(monitor) };
@@ -751,7 +751,7 @@ TEST_CASE("Leaving fullscreen keeps the topmost value the frame set while it was
     probe.run(saved, std::make_shared<luil::ui_frame>());
 }
 
-TEST_CASE("Secondary placement coalesces moves and waits for the drag loop to end", "[win32][window][live-placement]")
+TEST_CASE("Secondary placement coalesces moves and waits for the drag loop to end", "[win32][window][live-placement][desktop]")
 {
     const MONITORINFO monitor { test_monitor() };
     std::vector<luil::window_placement> reports {};
@@ -928,7 +928,7 @@ TEST_CASE("A UI Automation client reads the keys that move a row", "[win32][uia]
     REQUIRE(keys == std::vector<std::wstring> { L"Ctrl+Shift+Down", L"Ctrl+Shift+Up Ctrl+Shift+Down", L"Ctrl+Shift+Up" });
 }
 
-TEST_CASE("Secondary and minimum sizes are client sizes without frame padding", "[win32][window][client-size]")
+TEST_CASE("Secondary and minimum sizes are client sizes without frame padding", "[win32][window][client-size][desktop]")
 {
     const MONITORINFO monitor { test_monitor() };
     auto frame { std::make_shared<luil::ui_frame>() };
@@ -980,7 +980,7 @@ TEST_CASE("Secondary and minimum sizes are client sizes without frame padding", 
     probe.run(saved_test_placement(monitor), frame);
 }
 
-TEST_CASE("Moved windows cover their current monitor through all fullscreen entry points", "[win32][window][live-placement]")
+TEST_CASE("Moved windows cover their current monitor through all fullscreen entry points", "[win32][window][live-placement][desktop]")
 {
     luil::win32::enable_per_monitor_dpi_awareness();
     std::vector<HMONITOR> monitors {};
@@ -1066,7 +1066,7 @@ TEST_CASE("Moved windows cover their current monitor through all fullscreen entr
     }
 }
 
-TEST_CASE("Opening a popup focuses its input even with the same field on the main surface", "[win32][window][popup-focus]")
+TEST_CASE("Opening a popup focuses its input even with the same field on the main surface", "[win32][window][popup-focus][desktop]")
 {
     const luil::ui_element_id field { luil::application_element_kind(0), u8"query" };
     auto input { std::make_unique<luil::text_input_element>(field, luil::text_input_view {}, luil::text_input_config {}) };
@@ -1121,7 +1121,7 @@ TEST_CASE("Opening a popup focuses its input even with the same field on the mai
     REQUIRE(std::abs(placements.front().height - 30) <= 1);
 }
 
-TEST_CASE("A popup whose dismiss factory throws does not keep the other popups open", "[win32][window][live-placement][exception-barrier]")
+TEST_CASE("A popup whose dismiss factory throws does not keep the other popups open", "[win32][window][live-placement][exception-barrier][desktop]")
 {
     const auto saved { saved_test_placement(test_monitor()) };
     int asked { 0 };
@@ -1297,7 +1297,7 @@ TEST_CASE("Popups can be replaced while their dismiss commands are running", "[w
     }
 }
 
-TEST_CASE("App close requests bypass the latch without enabling another user close", "[win32][window][close]")
+TEST_CASE("App close requests bypass the latch without enabling another user close", "[win32][window][close][desktop]")
 {
     const luil::win32::com_sta_scope com {};
     for (const bool user_first : { false, true })
@@ -1318,7 +1318,7 @@ TEST_CASE("App close requests bypass the latch without enabling another user clo
     }
 }
 
-TEST_CASE("An app close request without a close hook destroys the window and ends the loop", "[win32][window][close]")
+TEST_CASE("An app close request without a close hook destroys the window and ends the loop", "[win32][window][close][desktop]")
 {
     struct close_request_delegate final : luil::win32::window_delegate
     {
@@ -1367,7 +1367,7 @@ TEST_CASE("An app close request without a close hook destroys the window and end
     REQUIRE(windows_of_class(config.class_name.c_str()) == 0);
 }
 
-TEST_CASE("Initial placement is physical and precedes first layout and display", "[win32][window]")
+TEST_CASE("Initial placement is physical and precedes first layout and display", "[win32][window][desktop]")
 {
     const MONITORINFO monitor { test_monitor() };
     const luil::window_placement saved { saved_test_placement(monitor) };
@@ -1386,7 +1386,7 @@ TEST_CASE("Initial placement is physical and precedes first layout and display",
     REQUIRE(EqualRect(&probe.before_show, &probe.first_show));
 }
 
-TEST_CASE("Initial maximization keeps the restore rectangle before layout", "[win32][window]")
+TEST_CASE("Initial maximization keeps the restore rectangle before layout", "[win32][window][desktop]")
 {
     const MONITORINFO monitor { test_monitor() };
     luil::window_placement saved { saved_test_placement(monitor) };
@@ -1406,7 +1406,7 @@ TEST_CASE("Initial maximization keeps the restore rectangle before layout", "[wi
     REQUIRE(EqualRect(&probe.before_show, &probe.first_show));
 }
 
-TEST_CASE("Initial placement uses the target monitor DPI and its minimum size", "[win32][window]")
+TEST_CASE("Initial placement uses the target monitor DPI and its minimum size", "[win32][window][desktop]")
 {
     luil::win32::enable_per_monitor_dpi_awareness();
     std::vector<HMONITOR> monitors {};
@@ -1451,7 +1451,7 @@ TEST_CASE("Initial placement uses the target monitor DPI and its minimum size", 
     }
 }
 
-TEST_CASE("Initial fullscreen keeps its normal placement before first display", "[win32][window]")
+TEST_CASE("Initial fullscreen keeps its normal placement before first display", "[win32][window][desktop]")
 {
     const MONITORINFO monitor { test_monitor() };
     for (const bool maximized : { false, true })
@@ -1467,7 +1467,7 @@ TEST_CASE("Initial fullscreen keeps its normal placement before first display", 
     }
 }
 
-TEST_CASE("Invalid initial placements use the complete default placement", "[win32][window]")
+TEST_CASE("Invalid initial placements use the complete default placement", "[win32][window][desktop]")
 {
     const MONITORINFO monitor { test_monitor() };
     const std::vector<luil::window_placement> invalid {
@@ -1493,7 +1493,7 @@ TEST_CASE("Invalid initial placements use the complete default placement", "[win
     }
 }
 
-TEST_CASE("A window with a scale override draws at that scale whatever the monitor says", "[win32][window][scale-override]")
+TEST_CASE("A window with a scale override draws at that scale whatever the monitor says", "[win32][window][scale-override][desktop]")
 {
     // 시스템 배율을 바꾸지 않고 재정의한 배율로 본다. 첫 metrics의 scale이 그 값이고 논리 크기 400x300이 그 배율의 물리 픽셀이다
     // (1.5면 600x450).
@@ -1522,7 +1522,7 @@ TEST_CASE("A window with a scale override draws at that scale whatever the monit
     REQUIRE(*probe.scale_after_dpi_change == static_cast<float>(choice.dpi) / 96.0f);
 }
 
-TEST_CASE("Restoring physical bounds checks logical minimums at the overridden scale", "[win32][window][scale-override]")
+TEST_CASE("Restoring physical bounds checks logical minimums at the overridden scale", "[win32][window][scale-override][desktop]")
 {
     const MONITORINFO monitor { test_monitor() };
     const scale_override_choice choice { choose_scale_override() };
@@ -1555,7 +1555,7 @@ TEST_CASE("Restoring physical bounds checks logical minimums at the overridden s
     REQUIRE(restored.before_show.bottom - restored.before_show.top == saved.height);
 }
 
-TEST_CASE("A first run without a saved placement reports where the window landed", "[win32][window]")
+TEST_CASE("A first run without a saved placement reports where the window landed", "[win32][window][desktop]")
 {
     // 저장한 배치가 없어도 첫 표시 직후 실제 배치를 한 번 알린다. 닫힘이 알리는 것을 기다리지 않는다.
     const MONITORINFO monitor { test_monitor() };
@@ -1570,7 +1570,7 @@ TEST_CASE("A first run without a saved placement reports where the window landed
     REQUIRE(probe.reported_before_close->maximized == false);
 }
 
-TEST_CASE("The first window without a saved placement is fitted into the work area", "[win32][window][first-fit]")
+TEST_CASE("The first window without a saved placement is fitted into the work area", "[win32][window][first-fit][desktop]")
 {
     const MONITORINFO monitor { test_monitor() };
     const RECT& work { monitor.rcWork };
@@ -1665,7 +1665,7 @@ TEST_CASE("A secondary window without a saved placement is fitted into the work 
     probe.run(saved_test_placement(monitor), frame);
 }
 
-TEST_CASE("A minimum size beyond the work area wins over the first fit", "[win32][window][first-fit]")
+TEST_CASE("A minimum size beyond the work area wins over the first fit", "[win32][window][first-fit][desktop]")
 {
     const MONITORINFO monitor { test_monitor() };
     const RECT& work { monitor.rcWork };
@@ -1684,7 +1684,7 @@ TEST_CASE("A minimum size beyond the work area wins over the first fit", "[win32
     CHECK(probe.before_show.bottom - probe.before_show.top == MulDiv(cramped.minimum_client_height, static_cast<int>(probe.dpi), 96));
 }
 
-TEST_CASE("Initial placement respects inactive startup policies", "[win32][window]")
+TEST_CASE("Initial placement respects inactive startup policies", "[win32][window][desktop]")
 {
     wchar_t executable[32768] {};
     REQUIRE(GetModuleFileNameW(nullptr, executable, 32768) > 0);
@@ -1839,7 +1839,7 @@ namespace {
     }
 }
 
-TEST_CASE("The window sets up its own COM apartment and releases it", "[win32][window][com]")
+TEST_CASE("The window sets up its own COM apartment and releases it", "[win32][window][com][desktop]")
 {
     const apartment_run seen { run_in_new_thread([] {}) };
     REQUIRE(seen.code == 0);
@@ -1849,7 +1849,7 @@ TEST_CASE("The window sets up its own COM apartment and releases it", "[win32][w
     REQUIRE(seen.box.empty());
 }
 
-TEST_CASE("The window leaves an apartment that the app set up standing", "[win32][window][com]")
+TEST_CASE("The window leaves an apartment that the app set up standing", "[win32][window][com][desktop]")
 {
     std::optional<luil::win32::com_sta_scope> held {};
     std::optional<APTTYPE> after_release {};
@@ -1954,7 +1954,7 @@ TEST_CASE("A window can be created again after a failed attempt", "[win32][windo
     REQUIRE(windows_of_class(test_class_name) == 0);
 }
 
-TEST_CASE("The first metrics carry the system setting for reduced motion", "[win32][window][motion]")
+TEST_CASE("The first metrics carry the system setting for reduced motion", "[win32][window][motion][desktop]")
 {
     // 설정 앱의 "애니메이션 효과"를 끄면 클라이언트 영역 애니메이션이 꺼진다. 읽지 못하면 움직임을 둔다.
     BOOL animation { TRUE };
@@ -1965,7 +1965,7 @@ TEST_CASE("The first metrics carry the system setting for reduced motion", "[win
     REQUIRE(probe.first_metrics->reduce_motion == expected);
 }
 
-TEST_CASE("A settings change that leaves reduced motion alone sends no new metrics", "[win32][window][motion]")
+TEST_CASE("A settings change that leaves reduced motion alone sends no new metrics", "[win32][window][motion][desktop]")
 {
     luil::win32::window_config config {};
     const placement_probe probe { run_placement_probe(config, true) };
@@ -2122,7 +2122,7 @@ namespace {
     }
 }
 
-TEST_CASE("A second instance reaches the delegate on the window thread and the mark goes with the window", "[win32][window][instance]")
+TEST_CASE("A second instance reaches the delegate on the window thread and the mark goes with the window", "[win32][window][instance][desktop]")
 {
     const std::u8string name { instance_test_name("deliver") };
     const luil::single_instance first { name };
@@ -2149,7 +2149,7 @@ TEST_CASE("A second instance reaches the delegate on the window thread and the m
     REQUIRE(second.send_to_primary(std::vector<std::u8string> { u8"late" }, luil::instance_send_options { std::chrono::milliseconds { 50 }, false }).status == luil::platform_status::not_found);
 }
 
-TEST_CASE("The delegate's answer decides what the second instance sees", "[win32][window][instance]")
+TEST_CASE("The delegate's answer decides what the second instance sees", "[win32][window][instance][desktop]")
 {
     for (const instance_delegate::reply answer : { instance_delegate::reply::reject, instance_delegate::reply::throw_exception })
     {
@@ -2169,7 +2169,7 @@ TEST_CASE("The delegate's answer decides what the second instance sees", "[win32
     }
 }
 
-TEST_CASE("A window whose environment names no first instance carries no mark", "[win32][window][instance]")
+TEST_CASE("A window whose environment names no first instance carries no mark", "[win32][window][instance][desktop]")
 {
     const std::u8string name { instance_test_name("nomark") };
     const luil::single_instance first { name };
@@ -2199,7 +2199,7 @@ TEST_CASE("A window whose environment names no first instance carries no mark", 
     }
 }
 
-TEST_CASE("A hidden main window stays hidden after a second instance asks to bring it forward", "[win32][window][instance]")
+TEST_CASE("A hidden main window stays hidden after a second instance asks to bring it forward", "[win32][window][instance][desktop]")
 {
     const std::u8string name { instance_test_name("hidden") };
     const luil::single_instance first { name };
@@ -2336,7 +2336,7 @@ namespace {
     }
 }
 
-TEST_CASE("A notification event from another thread reaches the delegate on the window thread", "[win32][window][notification]")
+TEST_CASE("A notification event from another thread reaches the delegate on the window thread", "[win32][window][notification][desktop]")
 {
     notification_probe probe {};
     placement_driver driver {};
@@ -2354,7 +2354,7 @@ TEST_CASE("A notification event from another thread reaches the delegate on the 
     REQUIRE(luil::win32::notification_events().empty());
 }
 
-TEST_CASE("A hidden main window stays hidden after a notification is pressed", "[win32][window][notification]")
+TEST_CASE("A hidden main window stays hidden after a notification is pressed", "[win32][window][notification][desktop]")
 {
     notification_probe probe {};
     placement_driver driver {};

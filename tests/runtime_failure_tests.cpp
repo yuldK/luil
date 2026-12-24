@@ -259,7 +259,7 @@ namespace {
     }
 }
 
-TEST_CASE("A stopped logic thread reaches the app before the window closes by itself", "[win32][window][runtime-failure]")
+TEST_CASE("A stopped logic thread reaches the app before the window closes by itself", "[win32][window][runtime-failure][desktop]")
 {
     failure_probe probe {};
     probe.on_failure = [](luil::app_host& host, const luil::runtime_failure&) { return host.faulted(); };
@@ -278,7 +278,7 @@ TEST_CASE("A stopped logic thread reaches the app before the window closes by it
     REQUIRE(probe.close_calls == 0);
 }
 
-TEST_CASE("A stopped input thread is reported the same way", "[win32][window][runtime-failure]")
+TEST_CASE("A stopped input thread is reported the same way", "[win32][window][runtime-failure][desktop]")
 {
     throwing_policy policy {};
     failure_probe probe {};
@@ -292,7 +292,7 @@ TEST_CASE("A stopped input thread is reported the same way", "[win32][window][ru
     REQUIRE(probe.failures[0].message == u8"The input thread stopped on an exception: on_key");
 }
 
-TEST_CASE("A fatal failure that the app does not take is shown to the user once", "[win32][window][runtime-failure]")
+TEST_CASE("A fatal failure that the app does not take is shown to the user once", "[win32][window][runtime-failure][desktop]")
 {
     failure_probe probe {};
     SECTION("the hook answers no")
@@ -313,7 +313,7 @@ TEST_CASE("A fatal failure that the app does not take is shown to the user once"
     REQUIRE_FALSE(probe.quit_pending_at_box);
 }
 
-TEST_CASE("Closing a window whose logic thread stopped still tells the app first", "[win32][window][runtime-failure]")
+TEST_CASE("Closing a window whose logic thread stopped still tells the app first", "[win32][window][runtime-failure][desktop]")
 {
     luil::ui_command command { luil::ui_command::window_close };
     SECTION("the user closes it")
@@ -342,7 +342,7 @@ TEST_CASE("Closing a window whose logic thread stopped still tells the app first
     REQUIRE(probe.close_calls == 0);
 }
 
-TEST_CASE("A modal dialog over the window holds the failure back until it closes", "[win32][window][runtime-failure]")
+TEST_CASE("A modal dialog over the window holds the failure back until it closes", "[win32][window][runtime-failure][desktop]")
 {
     failure_probe probe {};
     probe.on_failure = [](luil::app_host&, const luil::runtime_failure&) { return true; };
@@ -455,7 +455,7 @@ TEST_CASE("A file dialog owned by a secondary window holds the failure back unti
     REQUIRE(probe.failures.size() == 1);
 }
 
-TEST_CASE("An open menu holds the failure back until it closes", "[win32][window][runtime-failure]")
+TEST_CASE("An open menu holds the failure back until it closes", "[win32][window][runtime-failure][desktop]")
 {
     failure_probe probe {};
     probe.on_failure = [](luil::app_host&, const luil::runtime_failure&) { return true; };
@@ -481,7 +481,7 @@ TEST_CASE("An open menu holds the failure back until it closes", "[win32][window
         SKIP("The menu could not open here");
 }
 
-TEST_CASE("A capture that cannot be written tells the app which request failed", "[win32][window][runtime-failure][capture]")
+TEST_CASE("A capture that cannot be written tells the app which request failed", "[win32][window][runtime-failure][capture][desktop]")
 {
     const std::u8string first { unwritable_path(u8"첫째.webp") };
     const std::u8string second { unwritable_path(u8"second.webp") };
@@ -511,7 +511,7 @@ TEST_CASE("A capture that cannot be written tells the app which request failed",
     REQUIRE(std::find(probe.order.begin(), probe.order.end(), "box") == probe.order.end());
 }
 
-TEST_CASE("A recording that cannot be written carries the path it was started with", "[win32][window][runtime-failure][capture]")
+TEST_CASE("A recording that cannot be written carries the path it was started with", "[win32][window][runtime-failure][capture][desktop]")
 {
     const std::u8string path { unwritable_path(u8"recording.webp") };
     failure_probe probe {};
@@ -535,7 +535,7 @@ TEST_CASE("A recording that cannot be written carries the path it was started wi
     REQUIRE(probe.failures[1].path.empty());
 }
 
-TEST_CASE("A failure hook that runs its own message loop is not entered again", "[win32][window][runtime-failure]")
+TEST_CASE("A failure hook that runs its own message loop is not entered again", "[win32][window][runtime-failure][desktop]")
 {
     failure_probe probe {};
     int depth { 0 };
@@ -566,7 +566,7 @@ TEST_CASE("A failure hook that runs its own message loop is not entered again", 
     REQUIRE(probe.close_calls == 1);
 }
 
-TEST_CASE("The host stays usable for the hook when the session or the window ends under it", "[win32][window][runtime-failure]")
+TEST_CASE("The host stays usable for the hook when the session or the window ends under it", "[win32][window][runtime-failure][desktop]")
 {
     failure_probe probe {};
     bool session { false };
@@ -597,7 +597,7 @@ TEST_CASE("The host stays usable for the hook when the session or the window end
     REQUIRE(std::find(probe.order.begin(), probe.order.end(), "box") == probe.order.end());
 }
 
-TEST_CASE("The host stays usable for an app command when the window or the session ends under it", "[win32][window][runtime-failure]")
+TEST_CASE("The host stays usable for an app command when the window or the session ends under it", "[win32][window][runtime-failure][desktop]")
 {
     enum class ending
     {
@@ -670,7 +670,7 @@ TEST_CASE("A window that ends inside the start hook still ends the app", "[win32
     REQUIRE(probe.run() == 0);
 }
 
-TEST_CASE("An app command that runs its own message loop holds the failure back until it returns", "[win32][window][runtime-failure]")
+TEST_CASE("An app command that runs its own message loop holds the failure back until it returns", "[win32][window][runtime-failure][desktop]")
 {
     failure_probe probe {};
     bool held_back { false };
@@ -734,7 +734,7 @@ TEST_CASE("A webview that keeps talking after the session ended reaches no stopp
 }
 #endif
 
-TEST_CASE("Losing a required GPU while running tells the app before the window closes", "[win32][window][runtime-failure][direct3d]")
+TEST_CASE("Losing a required GPU while running tells the app before the window closes", "[win32][window][runtime-failure][direct3d][desktop]")
 {
     // GPU를 세울 수 없는 환경에서는 창이 뜨기 전에 실패한다. 그때는 이 시험이 물을 것이 없다.
     luil::win32::window_config probe_config {};

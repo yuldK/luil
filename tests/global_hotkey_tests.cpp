@@ -543,7 +543,7 @@ namespace {
     }
 }
 
-TEST_CASE("WM_HOTKEY on the main window reaches the pressed function of the frame's hotkey", "[win32][window][hotkey]")
+TEST_CASE("WM_HOTKEY on the main window reaches the pressed function of the frame's hotkey", "[win32][window][hotkey][desktop]")
 {
     fake_os os {};
     // 개발자 PC의 키를 쥐지 않는다. 새 주 창이 이 대역을 쓴다.
@@ -592,7 +592,7 @@ TEST_CASE("WM_HOTKEY on the main window reaches the pressed function of the fram
     REQUIRE(luil::current_ui_platform().capabilities.global_hotkeys);
 }
 
-TEST_CASE("A conflicting hotkey is retried once when the main window is activated and closing releases it", "[win32][window][hotkey]")
+TEST_CASE("A conflicting hotkey is retried once when the main window is activated and closing releases it", "[win32][window][hotkey][desktop]")
 {
     fake_os os {};
     // 다른 프로그램이 먼저 쥐고 있다.
