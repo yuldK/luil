@@ -8,7 +8,7 @@ Windows 쪽은 앱 식별(AUMID)도 이 기능이 세운다.
 
 - 알림을 올리는 코드가 없다. `src/`·`include/`에 WinRT(`Windows.UI.Notifications`), `RoGetActivationFactory`, AUMID 설정이 없고, Android 쪽에도 `NotificationManager` 호출이 없다.
 - 앱이 직접 짜기 어렵다. Windows는 패키지 없는 앱이 토스트를 올리려면 앱 식별을 OS에 등록해야 하고, 클릭을 받으려면 이벤트가 오는 thread 풀에서 UI thread로 넘겨야 한다. 주 창 프로시저는 공개 헤더에 없다([win32_window.h](../include/luil/win32/win32_window.h)). Android는 `PendingIntent`가 Activity를 둘 세우지 않게 짓는 법과, Java 없이 누른 알림을 알아내는 법을 앱마다 푼다.
-- 권한 틀은 있으나 값이 없다. `app_permission`은 `local_network` 하나뿐이다([app_host.h](../include/luil/app/app_host.h) 296줄). Android 13부터 알림에는 `POST_NOTIFICATIONS`가 든다.
+- 권한 틀은 있으나 값이 없다. `app_permission`은 `local_network` 하나뿐이다([device_request.h](../include/luil/app/device_request.h)). Android 13부터 알림에는 `POST_NOTIFICATIONS`가 든다.
 - 창 앞세우기만으로는 안 된다. `focus_request::activate`는 앞 창이 아니면 OS가 막는다(app_host.h 328줄). 알림 클릭은 OS가 주는 별도 활성화 길이다.
 
 ## 공개 형식
