@@ -33,7 +33,8 @@
 
 // 파일 감시를 실제 폴더와 OS 알림으로 본다 (file-watch-design.md의 "확인").
 // Windows는 luil_tests에서, Android는 luil_core_tests에 감시자 소스를 묶어 기기 셸에서, macOS는 luil_macos_platform_tests에서 돈다.
-// 한 파일이 세 플랫폼을 맡으므로 OS 헤더는 폴더 이름과 test 손잡이에만 쓴다.
+// iOS의 감시자(kqueue)는 Mac에서 luil_kqueue_watcher_tests가 그 소스를 묶어 돌린다.
+// 한 파일이 여러 감시자를 맡으므로 OS 헤더는 폴더 이름과 test 손잡이에만 쓴다.
 
 namespace {
     using namespace std::chrono_literals;
@@ -382,7 +383,7 @@ TEST_CASE("A file watch receives a temporary-file save as one change", "[file_wa
 }
 
 // `replace_file_atomically`는 플랫폼 층(luil)의 것이라 그것을 링크하는 Windows와 macOS에서만 본다.
-#if defined(_WIN32) || defined(__APPLE__)
+#if defined(_WIN32) || (defined(__APPLE__) && !defined(LUIL_KQUEUE_WATCHER_TEST))
 TEST_CASE("A file watch receives a replace_file_atomically save as one change", "[file_watch][platform]")
 {
     const scratch_folder folder {};

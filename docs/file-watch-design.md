@@ -222,6 +222,10 @@ namespace luil {
 - `stop`은 thread를 join한 뒤 stream을 queue에서 멈추고(`Stop`·`Invalidate`·`Release`) queue가 그 일을 마치기를 `stop_budget` 안에서 기다린다. 콜백이 닿는 몫은 stream의 `info`가 함께 쥐어, 넘겨도 늦은 콜백이 부서진 감시자를 만지지 않는다.
 - 한계: 넘침을 일으킬 test 손잡이가 없다. fseventsd가 사용자 공간에서 쌓아 test 크기의 폭주로는 넘치지 않는다. 네트워크 볼륨은 다른 기계의 변경이 오지 않는다.
 
+### iOS
+
+FSEvents가 iOS SDK에 없어 kqueue(`EVFILT_VNODE`)다. 폴더마다 이름 → 파일 번호 표를 두고 알림이 오면 다시 읽어 견준다. 폴더의 알림에는 안의 파일 내용이 실리지 않으므로 내용을 볼 파일은 따로 열어 걸고, 연 파일의 상한을 넘은 것은 주기마다 견준다. 소스와 자세한 규칙은 [file_watcher_ios.cpp](../src/ios/file_watcher_ios.cpp)다.
+
 ### 비공개 helper
 
 - `src/win32/owned_handle.h`의 `owned_handle`은 `CloseHandle`로 닫는 핸들을 쥔다. 감시자는 폴더 핸들, 완료 포트, 여는 thread의 핸들에, `platform_services_win32.cpp`는 파일·잠금·프로세스에 쓴다.
@@ -243,6 +247,7 @@ namespace luil {
 - [file_watcher_tests.cpp](../tests/file_watcher_tests.cpp): 실제 폴더와 OS 알림으로 세 범위의 변경, 임시 파일 저장이 한 항목인 것, `lost`, `remove`의 끝 묶음, `stop`이 예산 안에 끝나고 그 뒤 `deliver`가 없는 것을 잠근다.
   - Windows(`luil_tests`)는 버퍼를 줄이는 test 손잡이로 넘침을 일으킨다. 응답 없는 경로는 여는 thread를 막는 손잡이(`set_file_watch_open_hook_for_tests`)로 흉내 낸다. 막힌 열기가 있어도 다른 감시와 `add`가 이어지고, 시한과 `stop`이 그것을 끊고, 끊기지 않는 열기가 남아도 `stop`이 예산 안에 돌아오는지 본다.
   - macOS(`luil_macos_platform_tests`)는 넘침 손잡이가 없어 그 test가 빠지고, 쌓인 표지 아래에서도 고침이 modified로 오는지 본다.
+  - iOS의 감시자는 kqueue가 Mac에도 있어 `luil_kqueue_watcher_tests`가 그 소스를 묶어 Mac에서 돌린다. `replace_file_atomically`는 여기서도 보지 않는다.
   - Android는 `file_watcher_android.cpp`가 JVM이 필요 없어 `luil_core_tests`에 묶여 기기 셸에서 돈다. 감시 thread를 `deliver`에 묶어 둔 채 `max_queued_events`보다 많은 이벤트를 쌓아 넘침을 일으킨다. `replace_file_atomically`는 `luil` 쪽이라 여기서는 보지 않는다.
 - 데모의 files 페이지([데스크톱](../examples/demo/files_page.cpp), [모바일](../examples/mobile_demo/files_page.cpp))는 `files-watch-state`와 `files-watch-batch` label로 감시 상태와 마지막 묶음을 그린다. [mobile_demo_page_tests.cpp](../tests/mobile_demo_page_tests.cpp)가 묶음 글을 읽는다.
   - 모바일 페이지가 쥔 것은 감시자가 아니라 감시자를 멈추는 함수 하나다. 페이지 소스는 감시자 구현 없이 `luil_core_tests`에 묶이므로, 페이지가 `file_watcher`의 멤버를 직접 부르면 Windows의 core test가 링크되지 않는다. `start_files_watch`가 `files_page.h`의 inline인 것도 같은 이유다.

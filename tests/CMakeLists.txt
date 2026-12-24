@@ -672,6 +672,24 @@ if(LUIL_PLATFORM STREQUAL "macos")
             luil_options
             Catch2::Catch2WithMain)
     catch_discover_tests(luil_macos_platform_tests PROPERTIES TIMEOUT 120)
+    # iOS의 파일 감시(kqueue)를 같은 test로 본다. kqueue는 BSD 그대로라 Mac에서 돈다.
+    #  - 감시자 소스를 직접 넣고 core만 링크한다. 플랫폼 층(luil)은 FSEvents 감시자를 담고 있어 함께 링크할 수 없다.
+    #  - `replace_file_atomically`는 플랫폼 층의 것이라 그 test는 뺀다.
+    add_executable(luil_kqueue_watcher_tests
+        core_platform_stub.cpp
+        "${LUIL_SOURCE_DIRECTORY}/ios/file_watcher_ios.cpp"
+        file_watcher_tests.cpp)
+    target_include_directories(luil_kqueue_watcher_tests
+        PRIVATE
+            "${LUIL_SOURCE_DIRECTORY}")
+    target_compile_definitions(luil_kqueue_watcher_tests PRIVATE LUIL_KQUEUE_WATCHER_TEST)
+    target_link_libraries(luil_kqueue_watcher_tests
+        PRIVATE
+            luil::luil_core
+            luil_options
+            Catch2::Catch2WithMain)
+    # test 이름이 luil_macos_platform_tests와 같아 앞에 표지를 붙인다.
+    catch_discover_tests(luil_kqueue_watcher_tests TEST_PREFIX "kqueue." PROPERTIES TIMEOUT 120)
     # AppKit host가 창을 보이지 않은 채 첫 frame을 그리고 끝나는지 본다 (예제를 켠 구성에서만).
     if(TARGET luil_hello)
         add_test(NAME luil_macos_hello_smoke COMMAND "$<TARGET_FILE:luil_hello>" --smoke-test)
@@ -970,7 +988,7 @@ if(LUIL_PLATFORM STREQUAL "macos")
         add_test(NAME luil_macos_video_smoke COMMAND "$<TARGET_FILE:luil_video>" --smoke-test)
         set_tests_properties(luil_macos_video_smoke PROPERTIES LABELS smoke TIMEOUT 60)
     endif()
-    luil_set_ide_folder("Tests" luil_core_tests luil_net_tests luil_macos_platform_tests)
+    luil_set_ide_folder("Tests" luil_core_tests luil_net_tests luil_macos_platform_tests luil_kqueue_watcher_tests)
     if(LUIL_ENABLE_TEXT_SHAPING)
         catch_discover_tests(luil_text_shaping_tests PROPERTIES TIMEOUT 120)
     endif()

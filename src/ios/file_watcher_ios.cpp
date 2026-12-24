@@ -35,7 +35,8 @@
 #include <unistd.h>
 
 // 파일 감시의 iOS 쪽이다 (file-watch-design.md). kqueue의 `EVFILT_VNODE`와 정지용 `EVFILT_USER`를 `kevent` 하나로 기다린다.
-//  - FSEvents(CoreServices)는 iOS SDK에 없다. kqueue는 BSD 그대로라 Mac에서도 돌고, 이 파일을 Mac에서 같은 test로 확인한다.
+//  - FSEvents(CoreServices)는 iOS SDK에 없다. kqueue는 BSD 그대로라 Mac에서도 돌고, 이 파일을 Mac에서 같은 test로 확인한다
+//    (luil_kqueue_watcher_tests).
 //  - 폴더의 알림은 "안의 이름이 바뀌었다"뿐이다. 폴더마다 이름 → 파일 번호(inode)·종류 표를 쥐고, 알림이 오면 다시 읽어 견준다.
 //    사라진 번호가 같은 감시 안의 다른 이름으로 서 있으면 이름 바꿈이다. 다른 번호가 같은 이름에 섰으면 고침이다.
 //  - 안의 파일 내용이 바뀌어도 폴더에는 알림이 없다. 내용을 볼 파일(`folder`는 바로 아래, `subtree`는 그 아래 전부,
