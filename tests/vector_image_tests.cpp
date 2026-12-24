@@ -473,6 +473,22 @@ TEST_CASE("An svg that nests or repeats beyond the limit is refused before it is
     require_svg_refused(bytes_of(svg_with("<rect width=\"4\" height=\"4\" clip-path=\"" + references + "\"/>")));
 }
 
+TEST_CASE("A feImage href names a picture, not an element to draw", "[ui][image][svg]")
+{
+    // 상한은 `feImage`의 `href`를 따라가지 않는다. 모듈이 그것을 요소가 아니라 그림 자원으로 읽기
+    // 때문이다 — 요소로 읽게 되면 이 사슬이 stack을 넘친다.
+    std::string content { R"(<defs><rect id="r0" width="4" height="4"/>)" };
+    for (int index { 1 }; index <= 5000; ++index)
+    {
+        content += "<filter id=\"f" + std::to_string(index) + "\"><feImage xlink:href=\"#r" + std::to_string(index - 1) + "\"/></filter>";
+        content += "<rect id=\"r" + std::to_string(index) + "\" width=\"4\" height=\"4\" filter=\"url(#f" + std::to_string(index) + ")\"/>";
+    }
+    content += "</defs><rect width=\"4\" height=\"4\" filter=\"url(#f5000)\"/>";
+    luil::image_decode_error error {};
+    REQUIRE(luil::decode_svg_bytes(bytes_of(svg_with(content)), error).valid());
+    REQUIRE(error.empty());
+}
+
 TEST_CASE("The svg structure limit counts only elements that are read", "[ui][image][svg]")
 {
     std::string content { "<!-- " };
