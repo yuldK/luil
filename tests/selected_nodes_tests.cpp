@@ -120,10 +120,37 @@ namespace {
         return count;
     }
 
+    // 떠 있는 패널의 머리 자리에 세우는 시험용 손잡이다. 끈 만큼(tree의 물리 픽셀)을 받은 함수로 메시지로 만든다.
+    class drag_strip final : public luil::ui_element
+    {
+    public:
+        drag_strip(luil::ui_element_id id, std::function<luil::input_action(float, float)> emit)
+            : ui_element { std::move(id) }
+        {
+            luil::pointer_drag_target target {};
+            target.follows_pointer = true;
+            target.on_move = [emit = std::move(emit)](const luil::ui_action_context& previous, const luil::ui_action_context& current) -> std::vector<luil::input_action> {
+                return { emit(current.x - previous.x, current.y - previous.y) };
+            };
+            set_pointer_drag_target(std::move(target));
+        }
+
+        void arrange(const luil::arrange_context& context) override
+        {
+            set_bounds(context.slot);
+        }
+
+        void draw(luil::draw_context&, const luil::interaction_snapshot&) const override
+        {
+        }
+    };
+
     struct dock_fixture
     {
         luil::dock_layout layout {};
         std::shared_ptr<luil::ui_tree> tree {};
+        std::function<std::unique_ptr<luil::ui_element>(const luil::dock_floating_context&)> floating_header {};
+        float floating_header_height { 0.0f };
 
         std::shared_ptr<luil::ui_tree> build(const float scale = 1.0f)
         {
@@ -135,7 +162,9 @@ namespace {
             config.content = [](const std::u8string& panel) {
                 return std::make_unique<luil::label_element>(luil::ui_element_id { luil::application_element_kind(900), panel }, luil::label_config { .text = panel });
             };
-            tree = std::make_shared<luil::ui_tree>(luil::make_arranged_tree(std::make_unique<luil::dock_element>(std::move(config)), { 0.0f, 0.0f, 1000.0f * scale, 600.0f * scale }, scale));
+            config.floating_header = floating_header;
+            config.floating_header_height = floating_header_height;
+            tree =std::make_shared<luil::ui_tree>(luil::make_arranged_tree(std::make_unique<luil::dock_element>(std::move(config)), { 0.0f, 0.0f, 1000.0f * scale, 600.0f * scale }, scale));
             return tree;
         }
     };
@@ -680,9 +709,389 @@ TEST_CASE("dock: the drop preview stroke and inset follow the scale", "[selected
     }
 }
 
-// =====================================================================
-// 넘기는 페이지
-// =====================================================================
+namespace {
+    // 속성 패널을 (100, 100)에 200×150으로 띄운 배치다.
+    luil::dock_layout floating_layout()
+    {
+        auto layout { three_groups() };
+        REQUIRE(luil::apply_dock_command(layout, { .operation = luil::dock_operation::detach, .panel = u8"inspector", .bounds = { 100.0f, 100.0f, 200.0f, 150.0f } }));
+        return layout;
+    }
+
+    constexpr auto kind_header { luil::application_element_kind(903) };
+
+    luil::ui_element_id header_id(const std::u8string& key)
+    {
+        return { kind_header, key };
+    }
+
+    luil::ui_element_id floating_id(const std::u8string& key)
+    {
+        return { luil::ui_element_kind::dock, u8"d/" + key + u8"/floating" };
+    }
+
+    // 머리 전체가 옮기기 손잡이다.
+    std::unique_ptr<luil::ui_element> move_header(const luil::dock_floating_context& context)
+    {
+        return std::make_unique<drag_strip>(header_id(context.group.key), context.move);
+    }
+
+    // 머리 전체가 오른쪽 위 크기 손잡이다.
+    std::unique_ptr<luil::ui_element> resize_header(const luil::dock_floating_context& context)
+    {
+        return std::make_unique<drag_strip>(header_id(context.group.key), [resize = context.resize](const float dx, const float dy) {
+            return resize({ 0.0f, dy, dx, -dy });
+        });
+    }
+
+    // 누른 채 끄는 손을 흉내 낸다. 메시지마다 배치에 적용하고 tree를 새로 지어 넘긴다.
+    struct drag_session
+    {
+        dock_fixture& fixture;
+        float scale { 1.0f };
+        luil::interaction_controller controller {};
+        std::chrono::steady_clock::time_point now { std::chrono::steady_clock::now() };
+        float x { 0.0f };
+        float y { 0.0f };
+
+        void apply(const std::vector<luil::input_action>& actions)
+        {
+            const auto commands { messages_of<luil::dock_command>(actions) };
+            for (const auto& command : commands)
+                REQUIRE(luil::apply_dock_command(fixture.layout, command));
+            if (commands.empty() == false)
+                controller.set_tree(fixture.build(scale));
+        }
+
+        void press(const luil::ui_element_id& id)
+        {
+            controller.set_tree(fixture.build(scale));
+            const auto* element { fixture.tree->find(id) };
+            REQUIRE(element != nullptr);
+            x = element->bounds().x + element->bounds().width / 2.0f;
+            y = element->bounds().y + element->bounds().height / 2.0f;
+            apply(controller.process(luil::pointer_moved_event { x, y, now }));
+            apply(controller.process(luil::pointer_pressed_event { x, y, luil::pointer_button::left, now }));
+        }
+
+        // 인자는 논리 픽셀이다.
+        void move(const float dx, const float dy)
+        {
+            x += dx * scale;
+            y += dy * scale;
+            now += 16ms;
+            apply(controller.process(luil::pointer_moved_event { x, y, now }));
+        }
+
+        void release()
+        {
+            now += 400ms;
+            apply(controller.process(luil::pointer_released_event { x, y, luil::pointer_button::left, now }));
+        }
+    };
+
+    // 저장한 자리가 보이는 자리와 같은가다. dock은 원점에 선다.
+    void check_shown_as_stored(const dock_fixture& fixture, const float scale)
+    {
+        const auto& item { fixture.layout.floating.back() };
+        const auto* shown { fixture.tree->find(floating_id(item.group.key)) };
+        REQUIRE(shown != nullptr);
+        CHECK(shown->bounds().x == Catch::Approx(item.bounds.x * scale).margin(0.01));
+        CHECK(shown->bounds().y == Catch::Approx(item.bounds.y * scale).margin(0.01));
+        CHECK(shown->bounds().width == Catch::Approx(item.bounds.width * scale).margin(0.01));
+        CHECK(shown->bounds().height == Catch::Approx(item.bounds.height * scale).margin(0.01));
+    }
+
+    void check_box(const luil::rect_f& box, const float x, const float y, const float width, const float height)
+    {
+        CHECK(box.x == Catch::Approx(x));
+        CHECK(box.y == Catch::Approx(y));
+        CHECK(box.width == Catch::Approx(width));
+        CHECK(box.height == Catch::Approx(height));
+    }
+}
+
+TEST_CASE("dock: resizing a floating panel moves the dragged edges and stops at the minimum", "[selected][dock]")
+{
+    auto layout { floating_layout() };
+    const auto key { layout.floating[0].group.key };
+    const auto resize = [&](const luil::rect_f& change, const luil::size_f area = {}, const float minimum = 0.0f) {
+        return luil::apply_dock_command(layout, { .operation = luil::dock_operation::resize_floating, .target = key, .bounds = change, .area = area, .minimum = minimum });
+    };
+
+    SECTION("오른쪽·아래 가장자리")
+    {
+        REQUIRE(resize({ 0.0f, 0.0f, 50.0f, 30.0f }));
+        check_box(layout.floating[0].bounds, 100.0f, 100.0f, 250.0f, 180.0f);
+    }
+    SECTION("왼쪽·위 가장자리")
+    {
+        REQUIRE(resize({ -5.0f, -7.0f, 5.0f, 7.0f }));
+        check_box(layout.floating[0].bounds, 95.0f, 93.0f, 205.0f, 157.0f);
+    }
+    SECTION("하한에 닿으면 끄는 쪽이 멈춘다")
+    {
+        REQUIRE(resize({ 0.0f, 0.0f, -1000.0f, -1000.0f }));
+        check_box(layout.floating[0].bounds, 100.0f, 100.0f, luil::dock_floating_minimum, luil::dock_floating_minimum);
+        REQUIRE(resize({ 1000.0f, 1000.0f, -1000.0f, -1000.0f }));
+        // 반대쪽 가장자리(180, 180)는 제자리다.
+        check_box(layout.floating[0].bounds, 100.0f, 100.0f, 80.0f, 80.0f);
+        REQUIRE(resize({ 0.0f, 0.0f, 100.0f, 100.0f }));
+        REQUIRE(resize({ 1000.0f, 0.0f, -1000.0f, 0.0f }, {}, 40.0f));
+        check_box(layout.floating[0].bounds, 240.0f, 100.0f, 40.0f, 180.0f);
+    }
+    SECTION("dock의 크기를 받으면 그 안에 머문다")
+    {
+        const luil::size_f area { 1000.0f, 600.0f };
+        REQUIRE(resize({ 0.0f, 0.0f, 5000.0f, 5000.0f }, area));
+        check_box(layout.floating[0].bounds, 100.0f, 100.0f, 900.0f, 500.0f);
+        REQUIRE(resize({ -5000.0f, -5000.0f, 5000.0f, 5000.0f }, area));
+        check_box(layout.floating[0].bounds, 0.0f, 0.0f, 1000.0f, 600.0f);
+        // 넘긴 만큼이 남지 않아 곧바로 줄어든다.
+        REQUIRE(resize({ 0.0f, 0.0f, -10.0f, -10.0f }, area));
+        check_box(layout.floating[0].bounds, 0.0f, 0.0f, 990.0f, 590.0f);
+    }
+    SECTION("dock 밖에 저장한 자리는 보이는 자리에서 셈한다")
+    {
+        layout.floating[0].bounds = { 5000.0f, 100.0f, 2000.0f, 150.0f };
+        REQUIRE(resize({ 0.0f, 0.0f, -10.0f, 0.0f }, { 1000.0f, 600.0f }));
+        check_box(layout.floating[0].bounds, 0.0f, 100.0f, 990.0f, 150.0f);
+    }
+    SECTION("dock이 하한보다 좁으면 dock에 맞춘다")
+    {
+        REQUIRE(resize({ 0.0f, 0.0f, -10.0f, -10.0f }, { 50.0f, 60.0f }));
+        check_box(layout.floating[0].bounds, 0.0f, 0.0f, 50.0f, 60.0f);
+    }
+    SECTION("앞으로 올라온다")
+    {
+        REQUIRE(luil::apply_dock_command(layout, { .operation = luil::dock_operation::detach, .panel = u8"console" }));
+        REQUIRE(layout.floating.back().group.key != key);
+        REQUIRE(resize({ 0.0f, 0.0f, 1.0f, 1.0f }));
+        CHECK(layout.floating.back().group.key == key);
+    }
+    SECTION("안을 다시 나눈 떠 있는 묶음은 크기와 비율이 같은 key를 가리킨다")
+    {
+        REQUIRE(luil::apply_dock_command(layout, { .panel = u8"console", .target = key, .placement = luil::dock_placement::right }));
+        const auto split { layout.floating[0].group.key };
+        REQUIRE(layout.floating[0].group.children.size() == 2);
+        REQUIRE(luil::apply_dock_command(layout, { .operation = luil::dock_operation::resize_floating, .target = split, .bounds = { 0.0f, 0.0f, 20.0f, 0.0f } }));
+        CHECK(layout.floating[0].bounds.width == Catch::Approx(220.0f));
+        CHECK(layout.floating[0].group.ratio == Catch::Approx(0.5f));
+        REQUIRE(luil::apply_dock_command(layout, { .operation = luil::dock_operation::resize, .target = split, .delta = 0.1f }));
+        CHECK(layout.floating[0].bounds.width == Catch::Approx(220.0f));
+        CHECK(layout.floating[0].group.ratio == Catch::Approx(0.6f));
+    }
+    SECTION("잘못된 명령은 거절하고 원본을 지킨다")
+    {
+        const auto before { layout.floating[0].bounds };
+        constexpr float nan { std::numeric_limits<float>::quiet_NaN() };
+        constexpr float infinity { std::numeric_limits<float>::infinity() };
+        CHECK_FALSE(resize({ nan, 0.0f, 0.0f, 0.0f }));
+        CHECK_FALSE(resize({ 0.0f, 0.0f, infinity, 0.0f }));
+        CHECK_FALSE(resize({ 0.0f, 0.0f, 0.0f, nan }));
+        CHECK_FALSE(resize({ 0.0f, 0.0f, 1.0f, 0.0f }, { infinity, 600.0f }));
+        CHECK_FALSE(resize({ 0.0f, 0.0f, 1.0f, 0.0f }, {}, nan));
+        CHECK_FALSE(luil::apply_dock_command(layout, { .operation = luil::dock_operation::resize_floating, .target = u8"root", .bounds = { 0.0f, 0.0f, 1.0f, 1.0f } }));
+        CHECK_FALSE(luil::apply_dock_command(layout, { .operation = luil::dock_operation::resize_floating, .target = u8"missing", .bounds = { 0.0f, 0.0f, 1.0f, 1.0f } }));
+        CHECK(layout.floating[0].bounds == before);
+    }
+}
+
+TEST_CASE("dock: reposition stays inside the dock area only when the command carries it", "[selected][dock]")
+{
+    auto layout { floating_layout() };
+    const auto key { layout.floating[0].group.key };
+    const auto move = [&](const float dx, const float dy, const luil::size_f area) {
+        return luil::apply_dock_command(layout, { .operation = luil::dock_operation::reposition, .target = key, .bounds = { dx, dy }, .area = area });
+    };
+    const luil::size_f area { 1000.0f, 600.0f };
+
+    REQUIRE(move(-500.0f, -500.0f, area));
+    check_box(layout.floating[0].bounds, 0.0f, 0.0f, 200.0f, 150.0f);
+    REQUIRE(move(30.0f, 40.0f, area));
+    check_box(layout.floating[0].bounds, 30.0f, 40.0f, 200.0f, 150.0f);
+    REQUIRE(move(5000.0f, 5000.0f, area));
+    check_box(layout.floating[0].bounds, 800.0f, 450.0f, 200.0f, 150.0f);
+    // dock보다 큰 묶음은 처음에 서고, 저장한 크기는 옮기기가 줄이지 않는다.
+    REQUIRE(move(10.0f, 10.0f, { 100.0f, 100.0f }));
+    check_box(layout.floating[0].bounds, 0.0f, 0.0f, 200.0f, 150.0f);
+    // dock의 크기가 없는 명령은 더하기만 한다.
+    REQUIRE(move(-500.0f, -500.0f, {}));
+    check_box(layout.floating[0].bounds, -500.0f, -500.0f, 200.0f, 150.0f);
+}
+
+TEST_CASE("dock: the floating header slot sits above each floating group and only when a factory is set", "[selected][dock]")
+{
+    for (const float scale : { 1.0f, 2.0f })
+    {
+        dock_fixture fixture {};
+        fixture.layout = floating_layout();
+        const auto key { fixture.layout.floating[0].group.key };
+        const luil::ui_element_id group { luil::ui_element_kind::dock_group, u8"d/" + key };
+        INFO("scale " << scale);
+
+        auto tree { fixture.build(scale) };
+        CHECK(tree->find(floating_id(key)) == nullptr);
+        REQUIRE(tree->find(group) != nullptr);
+        check_box(tree->find(group)->bounds(), 100.0f * scale, 100.0f * scale, 200.0f * scale, 150.0f * scale);
+
+        std::vector<std::u8string> asked {};
+        fixture.floating_header = [&asked](const luil::dock_floating_context& context) {
+            asked.push_back(context.group.key);
+            CHECK(context.group.selected == u8"inspector");
+            CHECK(context.move != nullptr);
+            CHECK(context.resize != nullptr);
+            return move_header(context);
+        };
+        for (const float height : { 0.0f, 40.0f })
+        {
+            fixture.floating_header_height = height;
+            tree = fixture.build(scale);
+            const float header { height > 0.0f ? height : luil::default_control_sizes().header_height };
+            REQUIRE(tree->find(header_id(key)) != nullptr);
+            REQUIRE(tree->find(floating_id(key)) != nullptr);
+            check_box(tree->find(floating_id(key))->bounds(), 100.0f * scale, 100.0f * scale, 200.0f * scale, 150.0f * scale);
+            check_box(tree->find(header_id(key))->bounds(), 100.0f * scale, 100.0f * scale, 200.0f * scale, header * scale);
+            check_box(tree->find(group)->bounds(), 100.0f * scale, (100.0f + header) * scale, 200.0f * scale, (150.0f - header) * scale);
+        }
+        // 떠 있는 묶음마다 한 번이고 dock 안의 분할에는 묻지 않는다.
+        CHECK(asked == std::vector<std::u8string> { key, key });
+
+        fixture.floating_header = [](const luil::dock_floating_context&) { return std::unique_ptr<luil::ui_element> {}; };
+        tree = fixture.build(scale);
+        CHECK(tree->find(floating_id(key)) == nullptr);
+        check_box(tree->find(group)->bounds(), 100.0f * scale, 100.0f * scale, 200.0f * scale, 150.0f * scale);
+    }
+}
+
+TEST_CASE("dock: dragging a floating header moves and resizes the panel without drifting past the dock", "[selected][dock][interaction]")
+{
+    for (const float scale : { 1.0f, 2.0f })
+    {
+        INFO("scale " << scale);
+        dock_fixture fixture {};
+        fixture.layout = floating_layout();
+        const auto key { fixture.layout.floating[0].group.key };
+
+        fixture.floating_header = move_header;
+        drag_session session { .fixture = fixture, .scale = scale };
+        session.press(header_id(key));
+        session.move(30.0f, 40.0f);
+        check_box(fixture.layout.floating[0].bounds, 130.0f, 140.0f, 200.0f, 150.0f);
+        check_shown_as_stored(fixture, scale);
+        // dock 밖으로 넘겨도 저장한 자리는 가장자리에 머문다.
+        session.move(-600.0f, -600.0f);
+        check_box(fixture.layout.floating[0].bounds, 0.0f, 0.0f, 200.0f, 150.0f);
+        check_shown_as_stored(fixture, scale);
+        session.release();
+        session.press(header_id(key));
+        session.move(25.0f, 15.0f);
+        session.release();
+        check_box(fixture.layout.floating[0].bounds, 25.0f, 15.0f, 200.0f, 150.0f);
+        check_shown_as_stored(fixture, scale);
+
+        fixture.floating_header = resize_header;
+        session.press(header_id(key));
+        session.move(50.0f, 0.0f);
+        check_box(fixture.layout.floating[0].bounds, 25.0f, 15.0f, 250.0f, 150.0f);
+        check_shown_as_stored(fixture, scale);
+        session.move(2000.0f, -500.0f);
+        check_box(fixture.layout.floating[0].bounds, 25.0f, 0.0f, 975.0f, 165.0f);
+        check_shown_as_stored(fixture, scale);
+        session.move(-75.0f, 20.0f);
+        check_box(fixture.layout.floating[0].bounds, 25.0f, 20.0f, 900.0f, 145.0f);
+        check_shown_as_stored(fixture, scale);
+        session.release();
+    }
+}
+
+TEST_CASE("dock: moves that arrive before the next tree still add up", "[selected][dock][interaction]")
+{
+    dock_fixture fixture {};
+    fixture.layout = floating_layout();
+    const auto key { fixture.layout.floating[0].group.key };
+    fixture.floating_header = move_header;
+    auto tree { fixture.build() };
+    luil::interaction_controller controller {};
+    controller.set_tree(tree);
+    const auto box { tree->find(header_id(key))->bounds() };
+    const float x { box.x + box.width / 2.0f };
+    const float y { box.y + box.height / 2.0f };
+    const auto now { std::chrono::steady_clock::now() };
+    static_cast<void>(controller.process(luil::pointer_moved_event { x, y, now }));
+    static_cast<void>(controller.process(luil::pointer_pressed_event { x, y, luil::pointer_button::left, now }));
+    std::vector<luil::dock_command> commands {};
+    for (int step { 1 }; step <= 5; ++step)
+    {
+        const auto made { messages_of<luil::dock_command>(controller.process(luil::pointer_moved_event { x + 10.0f * static_cast<float>(step), y, now + step * 16ms })) };
+        commands.insert(commands.end(), made.begin(), made.end());
+    }
+    REQUIRE(commands.size() == 5);
+    for (const auto& command : commands)
+        REQUIRE(luil::apply_dock_command(fixture.layout, command));
+    check_box(fixture.layout.floating[0].bounds, 150.0f, 100.0f, 200.0f, 150.0f);
+}
+
+TEST_CASE("dock: the floating header keeps presses and drops from the groups underneath", "[selected][dock][interaction]")
+{
+    dock_fixture fixture {};
+    fixture.layout = floating_layout();
+    const auto key { fixture.layout.floating[0].group.key };
+    fixture.floating_header = [](const luil::dock_floating_context& context) {
+        return std::make_unique<luil::label_element>(header_id(context.group.key), luil::label_config { .text = u8"title" });
+    };
+    auto tree { fixture.build() };
+    const auto header { tree->find(header_id(key))->bounds() };
+    const float x { header.x + header.width / 2.0f };
+    const float y { header.y + header.height / 2.0f };
+    const auto* hit { tree->hit_test(x, y) };
+    REQUIRE(hit != nullptr);
+    CHECK(hit->id() == floating_id(key));
+
+    // 머리 위에 놓은 탭은 아래 묶음에 붙지도, 새로 뜨지도 않는다.
+    const auto* console_tab { find_id(*tree->root(), { luil::ui_element_kind::tab, u8"console" }) };
+    REQUIRE(console_tab != nullptr);
+    luil::interaction_controller controller {};
+    controller.set_tree(tree);
+    const float start_x { console_tab->bounds().x + 10.0f };
+    const float start_y { console_tab->bounds().y + 10.0f };
+    const auto now { std::chrono::steady_clock::now() };
+    std::vector<luil::input_action> all {};
+    const auto take = [&](std::vector<luil::input_action> actions) { all.insert(all.end(), actions.begin(), actions.end()); };
+    take(controller.process(luil::pointer_moved_event { start_x, start_y, now }));
+    take(controller.process(luil::pointer_pressed_event { start_x, start_y, luil::pointer_button::left, now }));
+    take(controller.process(luil::pointer_moved_event { x, y, now + 16ms }));
+    REQUIRE(controller.snapshot().drag.has_value());
+    CHECK(controller.snapshot().drag->hovered_drop_target == luil::ui_element_id {});
+    take(controller.process(luil::pointer_released_event { x, y, luil::pointer_button::left, now + 400ms }));
+    CHECK(messages_of<luil::dock_command>(all).empty());
+}
+
+TEST_CASE("dock: a detached tab lands where it was dropped even with a floating header", "[selected][dock]")
+{
+    for (const float scale : { 1.0f, 2.0f })
+    {
+        dock_fixture fixture {};
+        fixture.layout = three_groups();
+        fixture.floating_header = move_header;
+        auto tree { fixture.build(scale) };
+        const auto* console_tab { find_id(*tree->root(), { luil::ui_element_kind::tab, u8"console" }) };
+        REQUIRE(console_tab != nullptr);
+        const auto payload { console_tab->drag()->make_payload({ console_tab->id(), console_tab->bounds().x + 5.0f, console_tab->bounds().y + 5.0f }) };
+        luil::drag_release release {};
+        release.x = 300.0f * scale;
+        release.y = 200.0f * scale;
+        const auto commands { messages_of<luil::dock_command>(console_tab->drag()->on_unclaimed_drop(payload, release)) };
+        REQUIRE(commands.size() == 1);
+        REQUIRE(luil::apply_dock_command(fixture.layout, commands[0]));
+        tree = fixture.build(scale);
+        const auto* moved { find_id(*tree->root(), { luil::ui_element_kind::tab, u8"console" }) };
+        REQUIRE(moved != nullptr);
+        INFO("scale " << scale);
+        CHECK(moved->bounds().x == Catch::Approx(release.x - payload.grab_offset_x));
+        CHECK(moved->bounds().y == Catch::Approx(release.y - payload.grab_offset_y));
+    }
+}
 
 TEST_CASE("pager: commands clamp, step from the settled page, and settle by projected velocity", "[selected][pager]")
 {
