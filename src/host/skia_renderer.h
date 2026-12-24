@@ -31,6 +31,12 @@ namespace luil {
         virtual void abandon_context_in_next_frame() noexcept
         {
         }
+        // 다시 지을 수 있는 GPU 자원(텍스처·글리프 캐시)을 돌려준다. 다음 `render`가 필요한 것을 다시 만든다.
+        //  - 앱이 뒤로 가거나 메모리가 모자랄 때 플랫폼이 UI thread에서, 그리는 도중이 아닐 때 부른다.
+        //  - Metal 렌더러가 받는다. 그 밖의 렌더러는 아무 일도 하지 않는다 (Android host는 Vulkan 장치에서 직접 돌려준다).
+        virtual void release_gpu_resources() noexcept
+        {
+        }
     };
 
     struct renderer_factory_result
