@@ -51,11 +51,15 @@ cmake --build --preset vs2026-examples-debug
 build\vs2026-examples-debug\examples\Debug\luil_hello.exe
 ```
 
-| 예제 | 실행 파일 | 내용 |
-| --- | --- | --- |
-| [hello](examples/hello) | `luil_hello` | 창과 버튼으로 구성한 최소 앱 |
-| [widgets](examples/widgets) | `luil_widgets` | 컨트롤과 입력 요소 사용법 |
-| [demo](examples/demo) ([사용 안내](docs/demo-guide.md)) | `luil_demo` | UI·창·이미지·HTTP·웹뷰 통합 예제 |
+| 예제 | 실행 파일 | 플랫폼 | 내용 |
+| --- | --- | --- | --- |
+| [hello](examples/hello) | `luil_hello` | Windows, macOS, Android, iOS | 창과 버튼으로 구성한 최소 앱 |
+| [widgets](examples/widgets) | `luil_widgets` | Windows, Android | 컨트롤과 입력 요소 사용법 |
+| [demo](examples/demo) ([사용 안내](docs/demo-guide.md)) | `luil_demo` | Windows, macOS | UI·창·이미지·HTTP·웹뷰 통합 예제 |
+| [mobile_demo](examples/mobile_demo) | `luil_mobile_demo` | Windows, Android, iOS | 휴대폰·태블릿 꼴의 데모. Windows에서는 창 폭을 바꿔 두 꼴을 본다 |
+| [video](examples/video) | `luil_video` | Windows, macOS | OS 동영상 재생기의 화면을 luil 트리에서 자막·단추와 함께 그리는 예제 |
+| [tool_window](examples/tool_window) | `luil_tool_window` | macOS | 테두리 없는 작은 도구 창을 주 창으로 쓰는 앱 |
+| [selected_nodes](examples/selected_nodes) ([연결 방법](docs/selected-nodes.md)) | `luil_selected_nodes` | Windows | 앱이 상태를 쥐는 부품 여섯(동영상·소리 등)을 함께 조립한 예제 |
 
 첫 앱의 구성은 [시작 가이드](docs/how-to-start.md)에 설명되어 있다.
 
