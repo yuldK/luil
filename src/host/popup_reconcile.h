@@ -1,10 +1,12 @@
 #pragma once
 
+#include "luil/app/webview.h"
 #include "luil/theme/ui_style.h"
 
 #include <cstddef>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -140,6 +142,21 @@ namespace luil {
     //  - 페이지 상태가 날아가는 것이 그 대가다. 둘 다 앱이 목록의 값을 바꿔 적었을 때뿐이라
     //    드물고, 조용히 옮기거나 옛 프로필로 도는 것보다 낫다.
     [[nodiscard]] webview_reconcile_result reconcile_webviews(std::span<const webview_placement> alive, std::span<const webview_placement> wanted);
+
+    // 웹뷰 host가 없는 실행 파일(웹뷰를 뺀 build, Android)에 실린 웹뷰 하나다.
+    struct unhosted_webview
+    {
+        const ui_webview* source { nullptr };
+        // 앵커 표면이 있는가다. 없으면 이번에는 알리지 않고 표면이 선 frame에서 알린다.
+        bool anchored { true };
+    };
+
+    // 세우지 못하는 웹뷰 가운데 이번에 새로 알릴 것과 그 `creation_failed` 사건이다. 갈래는 `not_built`이고 `error`가 설명이다.
+    //  - 실제 host가 만들기를 시작하는 것(`id`와 `user_data_folder`가 있는 것)마다 한 번이다. 목록에서 빠졌다가 다시
+    //    실리거나 `anchor`·`user_data_folder`를 바꾸어 실으면 다시 알린다 (webview.h).
+    //  - `told`는 이미 알린 것이고 이 함수가 고친다. 웹뷰가 없는 frame에서도 불러야 빠진 것을 잊는다.
+    [[nodiscard]] std::vector<std::pair<const ui_webview*, webview_event>> report_unhosted_webviews(
+        std::vector<webview_placement>& told, std::span<const unhosted_webview> wanted, std::u8string_view error);
 
     // 화면의 한 영역이다 (물리 픽셀, 반열림).
     struct screen_area

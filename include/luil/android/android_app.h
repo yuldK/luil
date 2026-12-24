@@ -71,6 +71,8 @@ namespace luil::android {
     //    매니페스트에 INTERNET 권한이 있어야 한다 (http-client-design.md).
     //  - frame의 popup은 주 표면 위에 겹쳐 그린다 (popup-overlay-design.md). popup이 떠 있는
     //    동안 뒤로 가기는 Esc처럼 popup을 닫는다. 보조 창(`ui_frame::windows`)은 무시한다.
+    //  - 웹뷰(`ui_frame::webviews`)는 없다. 실은 웹뷰마다 `creation_failed`(`not_built`)를 한 번 알린다. `ui_frame::fullscreen`과
+    //    `ui_frame::topmost`는 읽지 않는다. 무엇이 없는지는 `ui_platform::capabilities`가 말한다.
     //  - 뒤로 가기는 열린 popup을 먼저 닫고, frame이 `ui_frame::back`을 실었으면 그 동작을 낸다.
     //    둘 다 없으면 Activity가 처리해 앱을 끝낸다. 끝날 때 `app_host::shutdown()`이 종료 신호와
     //    종료 저장을 돌린다. Android 16의 targetSdk 36 이상에서 뒤로 가기 키를 받으려면 매니페스트에

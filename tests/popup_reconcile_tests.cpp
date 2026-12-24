@@ -394,6 +394,65 @@ TEST_CASE("Webview reconciliation rebuilds a webview whose user-data folder chan
     REQUIRE(plan.destroy == std::vector<std::u8string> { u8"docs" });
 }
 
+TEST_CASE("A host without web views reports each one as not built once", "[host][webview][platform]")
+{
+    const std::vector<luil::ui_webview> webviews {
+        { .id = u8"docs", .user_data_folder = u8"profile-a" },
+        { .id = u8"help", .anchor = u8"tool", .user_data_folder = u8"profile-b" },
+        // 실제 host가 만들지 않는 것은 알리지도 않는다.
+        { .id = u8"no-profile" },
+        { .user_data_folder = u8"profile-c" },
+    };
+    const auto rows_of = [](const std::vector<luil::ui_webview>& list) {
+        std::vector<luil::unhosted_webview> rows {};
+        for (const luil::ui_webview& want : list)
+            rows.push_back(luil::unhosted_webview { &want });
+        return rows;
+    };
+    std::vector<luil::webview_placement> told {};
+
+    const auto first { luil::report_unhosted_webviews(told, rows_of(webviews), u8"no host") };
+    REQUIRE(first.size() == 2);
+    CHECK(first[0].first == &webviews[0]);
+    CHECK(first[0].second.id == u8"docs");
+    CHECK(first[0].second.kind == luil::webview_event_kind::creation_failed);
+    CHECK(first[0].second.failure == luil::webview_creation_failure::not_built);
+    CHECK(first[0].second.error == u8"no host");
+    CHECK(first[0].second.hresult == 0);
+    CHECK(first[1].second.id == u8"help");
+
+    // 같은 목록이 다시 오면 알리지 않는다.
+    CHECK(luil::report_unhosted_webviews(told, rows_of(webviews), u8"no host").empty());
+
+    // 앵커나 프로필 자리를 바꾸어 실으면 그것만 다시 알린다.
+    std::vector<luil::ui_webview> changed { webviews };
+    changed[0].user_data_folder = u8"profile-d";
+    changed[1].anchor = {};
+    const auto again { luil::report_unhosted_webviews(told, rows_of(changed), u8"no host") };
+    REQUIRE(again.size() == 2);
+    CHECK(again[0].second.id == u8"docs");
+    CHECK(again[1].second.id == u8"help");
+
+    // 목록에서 뺐다가 다시 실어도 다시 알린다.
+    CHECK(luil::report_unhosted_webviews(told, {}, u8"no host").empty());
+    CHECK(told.empty());
+    CHECK(luil::report_unhosted_webviews(told, rows_of(changed), u8"no host").size() == 2);
+}
+
+TEST_CASE("A web view waiting for its surface is reported when the surface stands", "[host][webview][platform]")
+{
+    const luil::ui_webview webview { .id = u8"docs", .user_data_folder = u8"profile-a" };
+    std::vector<luil::webview_placement> told {};
+    const std::vector<luil::unhosted_webview> waiting { { &webview, false } };
+    const std::vector<luil::unhosted_webview> standing { { &webview, true } };
+
+    CHECK(luil::report_unhosted_webviews(told, waiting, u8"no host").empty());
+    CHECK(luil::report_unhosted_webviews(told, standing, u8"no host").size() == 1);
+    // 알린 뒤에 표면이 잠깐 없어져도 기록은 남는다.
+    CHECK(luil::report_unhosted_webviews(told, waiting, u8"no host").empty());
+    CHECK(luil::report_unhosted_webviews(told, standing, u8"no host").empty());
+}
+
 TEST_CASE("Popup chains are ordered before their children and reject broken topology", "[host][popup]")
 {
     const std::vector<std::u8string> roots { u8"", u8"window" };

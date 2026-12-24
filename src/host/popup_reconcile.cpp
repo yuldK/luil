@@ -208,6 +208,38 @@ namespace luil {
         return result;
     }
 
+    std::vector<std::pair<const ui_webview*, webview_event>> report_unhosted_webviews(
+        std::vector<webview_placement>& told, const std::span<const unhosted_webview> wanted, const std::u8string_view error)
+    {
+        // 앱이 목록에서 뺐다가 다시 싣거나 `anchor`·`user_data_folder`를 바꾸면 다시 알린다.
+        std::erase_if(told, [&wanted](const webview_placement& entry) {
+            for (const unhosted_webview& want : wanted)
+                if (want.source != nullptr && want.source->id == entry.id && want.source->anchor == entry.anchor && want.source->user_data_folder == entry.user_data_folder)
+                    return false;
+            return true;
+        });
+
+        std::vector<std::pair<const ui_webview*, webview_event>> result {};
+        for (const unhosted_webview& want : wanted)
+        {
+            if (want.source == nullptr || want.anchored == false)
+                continue;
+            const ui_webview& source { *want.source };
+            if (source.id.empty() || source.user_data_folder.empty())
+                continue;
+            if (std::any_of(told.begin(), told.end(), [&source](const webview_placement& entry) { return entry.id == source.id; }))
+                continue;
+            told.push_back(webview_placement { source.id, source.anchor, source.user_data_folder });
+            webview_event event {};
+            event.id = source.id;
+            event.kind = webview_event_kind::creation_failed;
+            event.error = error;
+            event.failure = webview_creation_failure::not_built;
+            result.emplace_back(&source, std::move(event));
+        }
+        return result;
+    }
+
     std::pair<int, int> clamp_popup_position(int x, int y, const int width, const int height, const screen_area& area) noexcept
     {
         if (x + width > area.right)
