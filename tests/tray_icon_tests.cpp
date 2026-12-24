@@ -634,7 +634,7 @@ namespace {
     };
 }
 
-TEST_CASE("A tray callback on the main window reaches the frame's activate and the icon goes with the window", "[win32][window][tray]")
+TEST_CASE("A tray callback on the main window reaches the frame's activate and the icon goes with the window", "[win32][window][tray][desktop]")
 {
     tray_probe probe {};
     // 실제 알림 영역을 만지지 않는다. 새 주 창이 이 대역을 쓴다.

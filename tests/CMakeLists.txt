@@ -1290,7 +1290,10 @@ catch_discover_tests(luil_core_tests PROPERTIES TIMEOUT 120)
 if(LUIL_ENABLE_TEXT_SHAPING)
     catch_discover_tests(luil_text_shaping_tests PROPERTIES TIMEOUT 120)
 endif()
-catch_discover_tests(luil_tests PROPERTIES TIMEOUT 120)
+# 사람의 화면에 창을 띄우는 test는 `[desktop]` 태그를 달고 `desktop` 레이블로 등록한다. Windows의 test preset은 그 레이블을
+# 빼서, 일하는 중에 돌려도 창이 뜨거나 초점을 가져가지 않는다. 창 배치의 회귀는 따로 돌려야 잡힌다 (README의 "테스트").
+catch_discover_tests(luil_tests TEST_SPEC "~[desktop]~[.]" PROPERTIES TIMEOUT 120)
+catch_discover_tests(luil_tests TEST_SPEC "[desktop]~[.]" PROPERTIES TIMEOUT 120 LABELS "desktop")
 
 add_test(NAME luil_assets_checksum
     COMMAND "${CMAKE_COMMAND}"

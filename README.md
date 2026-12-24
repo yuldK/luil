@@ -104,8 +104,17 @@ Windows에서는 구성·빌드·테스트에 같은 이름을 쓴다. Debug와 
 실행 파일 목록이 섞이지 않도록 각각 `build/vs2026-tests-debug`와
 `build/vs2026-tests-release`에 구성한다. 이전 `build/vs2026-tests` 캐시의
 옵션은 새 폴더에서 다시 지정한다. Release에는 messaging의 AddressSanitizer 검증이 포함된다.
-`smoke` 레이블은 실제 창에서 CPU·Direct3D·fallback 경로를 확인하며,
+`smoke` 레이블은 보이지 않는 창에서 CPU·Direct3D·fallback 경로를 확인하며,
 `package` 레이블은 설치 위치를 옮긴 뒤 외부 소비자 프로젝트를 빌드한다.
+
+화면에 창을 띄우는 시험에는 `desktop` 레이블이 붙고 위의 test preset은 그것을 뺀다.
+창이 뜨고 초점을 가져가며 일부는 모니터를 덮는다. 창·렌더러·실행 중 실패를 고쳤으면 손을 뗄 수 있을 때
+따로 돌린다. 레이블을 거르지 않는 `ctest --test-dir`는 `desktop`까지 돈다.
+
+```powershell
+ctest --test-dir build/vs2026-tests-debug -C Debug -L desktop
+```
+
 소스 형식은 `pwsh -File scripts/check_source_style.ps1`로 검사한다. 줄 배치는 formatter가 아니라
 손으로 맞춘다 ([코드 컨벤션](docs/code-style.md)). 문서의 저장소 상대 링크는
 `pwsh -File scripts/check_doc_links.ps1`로 검사한다.

@@ -146,4 +146,6 @@ config.initial_placement = saved_placement;
 
 `[live-placement]` 실제 창 테스트는 주·보조 창 보고 횟수, frame 상태의 반복 게시, 세 전체 화면 진입 경로와 명시적 타 모니터 복원을 검사한다. 모니터 사이를 옮기는 경우만 모니터가 하나면 건너뛴다.
 
+화면에 창을 띄우는 test는 `[desktop]` 태그를 달고 기본 test preset에서 빠진다 (README의 [테스트](../../README.md#테스트)). 창을 띄우는 test를 더하면 이 태그를 단다. 화면 밖 좌표에만 창을 두는 test는 달지 않는다.
+
 [`tests/window_mode_tests.cpp`](../../tests/window_mode_tests.cpp)는 모드별 스타일과 hit 결과, 모니터 목표 사각형, 보고할 배치의 왕복을 창 없이 검증한다. 전체 화면에서 나올 때의 스타일도 여기서 못 박는다 — 전체 화면인 동안 버튼 집합이 바뀐 경우와, 그 계산이 `WS_MAXIMIZE`를 만들지 않는다는 것까지다. [`tests/win32_window_tests.cpp`](../../tests/win32_window_tests.cpp)는 실제 창에서 전체 화면의 hit이 전부 `HTCLIENT`인지와 창 수명을 검증하고, [`tests/caption_layout_tests.cpp`](../../tests/caption_layout_tests.cpp)는 caption 자리 계산이 두 판정에서 하나임을 검증한다.

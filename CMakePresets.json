@@ -527,6 +527,11 @@
             },
             "execution": {
                 "noTestsAction": "error"
+            },
+            "filter": {
+                "exclude": {
+                    "label": "^desktop$"
+                }
             }
         },
         {
@@ -538,6 +543,11 @@
             },
             "execution": {
                 "noTestsAction": "error"
+            },
+            "filter": {
+                "exclude": {
+                    "label": "^desktop$"
+                }
             }
         },
         {
@@ -549,6 +559,11 @@
             },
             "execution": {
                 "noTestsAction": "error"
+            },
+            "filter": {
+                "exclude": {
+                    "label": "^desktop$"
+                }
             }
         },
         {
@@ -560,6 +575,11 @@
             },
             "execution": {
                 "noTestsAction": "error"
+            },
+            "filter": {
+                "exclude": {
+                    "label": "^desktop$"
+                }
             }
         },
         {
@@ -571,6 +591,11 @@
             },
             "execution": {
                 "noTestsAction": "error"
+            },
+            "filter": {
+                "exclude": {
+                    "label": "^desktop$"
+                }
             }
         },
         {
@@ -582,6 +607,11 @@
             },
             "execution": {
                 "noTestsAction": "error"
+            },
+            "filter": {
+                "exclude": {
+                    "label": "^desktop$"
+                }
             }
         },
         {

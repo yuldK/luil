@@ -490,7 +490,7 @@ TEST_CASE("A secondary window adopts the caption and size limits of every frame"
     REQUIRE(surface.adopt(redrawn));
 }
 
-TEST_CASE("Caption activation is carried into the frame and repaints the window", "[win32][window][caption]")
+TEST_CASE("Caption activation is carried into the frame and repaints the window", "[win32][window][caption][desktop]")
 {
     // OS의 활성 전환은 앞 창을 바꿀 수 있어야 서므로 `WM_NCACTIVATE`를 직접 주어 창의 처리만 본다.
     for (const bool secondary : { false, true })
@@ -1218,7 +1218,7 @@ namespace {
     };
 }
 
-TEST_CASE("A secondary window reports its placement when moving ends and when it maximizes", "[win32][window]")
+TEST_CASE("A secondary window reports its placement when moving ends and when it maximizes", "[win32][window][desktop]")
 {
     placement_driver driver {};
     luil::app_host host { {}, driver, nullptr };

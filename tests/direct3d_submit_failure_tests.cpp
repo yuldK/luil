@@ -90,7 +90,7 @@ namespace {
     }
 }
 
-TEST_CASE("A Direct3D frame that Skia could not submit is an error and is not presented", "[win32][renderer][direct3d]")
+TEST_CASE("A Direct3D frame that Skia could not submit is an error and is not presented", "[win32][renderer][direct3d][desktop]")
 {
     if (hardware_direct3d_works() == false)
         SKIP("There is no hardware Direct3D 12 adapter.");
@@ -127,7 +127,7 @@ TEST_CASE("A Direct3D frame that Skia could not submit is an error and is not pr
     REQUIRE_FALSE(host->used_fallback());
 }
 
-TEST_CASE("A healthy Direct3D surface keeps presenting through resizes and text pixel geometry changes", "[win32][renderer][direct3d]")
+TEST_CASE("A healthy Direct3D surface keeps presenting through resizes and text pixel geometry changes", "[win32][renderer][direct3d][desktop]")
 {
     if (hardware_direct3d_works() == false)
         SKIP("There is no hardware Direct3D 12 adapter.");
@@ -164,7 +164,7 @@ TEST_CASE("A healthy Direct3D surface keeps presenting through resizes and text 
     REQUIRE_FALSE(host->used_fallback());
 }
 
-TEST_CASE("A Direct3D surface that failed to resize reports errors until it is rebuilt", "[win32][renderer][direct3d][resize-failure]")
+TEST_CASE("A Direct3D surface that failed to resize reports errors until it is rebuilt", "[win32][renderer][direct3d][resize-failure][desktop]")
 {
     if (hardware_direct3d_works() == false)
         SKIP("There is no hardware Direct3D 12 adapter.");
@@ -206,7 +206,7 @@ TEST_CASE("A Direct3D surface that failed to resize reports errors until it is r
     REQUIRE(host->backend() == luil::renderer_backend::direct3d);
 }
 
-TEST_CASE("Only the surface whose Direct3D frame failed falls back and shows the CPU frame", "[win32][renderer][direct3d]")
+TEST_CASE("Only the surface whose Direct3D frame failed falls back and shows the CPU frame", "[win32][renderer][direct3d][desktop]")
 {
     if (hardware_direct3d_works() == false)
         SKIP("There is no hardware Direct3D 12 adapter.");
