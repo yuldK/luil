@@ -184,7 +184,7 @@ Page event는 application의 bounded message 경로를 공유한다. `maximum_me
 
 Rate window는 첫 event부터 1초간이다. Limit 0은 모든 gated event를 버린다. Window에서 처음 버린 event만 size 또는 rate 원인을 담은 `events_dropped` 알림 하나를 만들고, 이후 drop은 inbox flood를 막기 위해 조용히 처리한다. Process-failure event와 drop notice는 일반 gate를 우회한다. Host-to-page message는 trusted application이 만들므로 제한하지 않는다. `post_message_dropped`도 gate를 우회한다. application이 올린 revision마다 한 번이라 page가 쏟을 수 없다.
 
-건수와 message 크기를 묶어도 event의 주소가 남는다. 주소는 page가 정하고(`history.replaceState`, `data:`) 수 MiB일 수 있다. Windows host는 event의 `url`을 UTF-8 8 KiB까지만 싣고 글자 경계에서 자른다. macOS·iOS host는 주소를 자르지 않는다. 자른 자리가 authority 안이면 주소를 비운다 — 잘린 authority는 다른 host로 읽힐 수 있고 application은 이 값으로 origin을 가린다. 자르는 규칙은 `bound_webview_url`([`webview_message_gate.h`](../src/host/webview_message_gate.h)) 한 곳이고, Win32 host는 `report`에서 걸어 `events_dropped`가 옮겨 싣는 주소도 같은 상한을 지난다.
+건수와 message 크기를 묶어도 event의 주소가 남는다. 주소는 page가 정하고(`history.replaceState`, `data:`) 수 MiB일 수 있다. Windows·macOS·iOS host는 event의 `url`을 UTF-8 8 KiB까지만 싣고 글자 경계에서 자른다. 자른 자리가 authority 안이면 주소를 비운다 — 잘린 authority는 다른 host로 읽힐 수 있고 application은 이 값으로 origin을 가린다. 자르는 규칙은 `bound_webview_url`([`webview_message_gate.h`](../src/host/webview_message_gate.h)) 한 곳이고, host마다 `report`에서 건다. Win32의 `events_dropped`가 옮겨 싣는 주소도 그래서 같은 상한을 지난다. macOS·iOS의 `events_dropped`에는 주소가 없다.
 
 ## Process failure
 
@@ -268,7 +268,7 @@ iOS host는 macOS host를 UIKit으로 옮긴 것이다 ([`src/ios/webview_host_i
 
 **첫 응답자.** Skia view는 하드웨어 키를 받으려고 늘 첫 응답자로 선다. 앱이 다시 활성화될 때도 되찾지만, 웹뷰의 안쪽 view가 첫 응답자면 그대로 둔다. 제어 센터를 여닫거나 다른 앱에 다녀온 뒤에도 페이지의 입력 칸과 키보드가 이어진다.
 
-**권한.** 모두 거절하고 `permission_denied`로 알린다. 카메라·마이크와 방향·동작 센서는 delegate가 답한다. 답하지 않으면 WebKit이 사용자에게 묻는다. 위치의 delegate는 iOS 27부터라 그 아래에서는 앱이 위치 권한을 가졌으면 WebKit이 페이지 몫을 사용자에게 묻는다. 그래서 문서 시작 script를 모든 frame에 넣어 `navigator.geolocation`의 `getCurrentPosition`·`watchPosition`을 거절로 바꾼다. 두 함수는 다시 정의할 수 없어 페이지가 되돌리지 못한다. 다만 script로 막는 것이라 WebKit이 script를 넣지 않는 문서가 있으면 27 아래에서는 거기까지 막지 못한다.
+**권한.** 모두 거절하고 `permission_denied`로 알린다. 카메라·마이크와 방향·동작 센서는 delegate가 답한다. 답하지 않으면 WebKit이 사용자에게 묻는다. 위치의 delegate는 iOS 27부터라 그 아래에서는 앱이 위치 권한을 가졌으면 WebKit이 페이지 몫을 사용자에게 묻는다. 그래서 문서 시작 script를 모든 frame에 넣어 `navigator.geolocation`의 `getCurrentPosition`·`watchPosition`을 거절로 바꾼다. 두 함수는 다시 정의할 수 없어 페이지가 되돌리지 못한다. 다만 script로 막는 것이라 WebKit이 script를 넣지 않는 문서가 있으면 27 아래에서는 거기까지 막지 못한다. script가 거절한 것은 message handler로 알리므로, 페이지가 그 handler를 직접 불러 위치를 청하지 않고도 `permission_denied`를 낼 수 있다. 이 사건도 초당 상한을 지난다.
 
 ## 검증
 
