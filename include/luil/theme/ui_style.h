@@ -438,6 +438,10 @@ namespace luil {
         placeholder_text,
         error_text,
         success_text,
+        // 창 제목과 캡션 단추의 글리프(`caption.foreground`)다. 자리는 `color_rule_surface::caption`이다.
+        caption_text,
+        // 비활성 창의 같은 글(`caption.inactive_foreground`)이다. 흐린 글이라 기준이 활성보다 낮다.
+        inactive_caption_text,
     };
 
     // 규칙을 잰 자리다. 단추나 입력 칸의 채움은 이 바탕 위에 얹는다.
@@ -446,6 +450,7 @@ namespace luil {
         window,
         surface,
         raised,
+        caption,
     };
 
     // 규칙을 어긴 자리 하나다.

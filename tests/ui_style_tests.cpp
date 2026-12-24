@@ -289,9 +289,11 @@ TEST_CASE("compose_palette folds neutral colors, the accent and the tones into o
         // 중립 역할은 그대로 지나간다.
         REQUIRE(palette.control_border == neutral.control_border);
         REQUIRE(palette.group_border == neutral.group_border);
-        // 내장 색은 비활성 caption 색을 적지 않아 합성이 비활성 글자색으로 채운다.
+        // 내장 색은 비활성 caption 색을 적지 않아 합성이 그 칸만 채운다.
+        REQUIRE(neutral.caption.inactive_foreground == 0u);
+        REQUIRE(palette.caption.inactive_foreground != 0u);
         luil::caption_color_palette expected_caption { neutral.caption };
-        expected_caption.inactive_foreground = neutral.disabled_foreground;
+        expected_caption.inactive_foreground = palette.caption.inactive_foreground;
         REQUIRE(palette.caption == expected_caption);
         REQUIRE(palette.notice_background == neutral.notice_background);
         REQUIRE(palette.raised_background == neutral.raised_background);

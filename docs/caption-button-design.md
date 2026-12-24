@@ -83,7 +83,7 @@ Custom caption의 비클라이언트 hit test는 다음 우선순위를 사용�
 
 ## 비활성 창의 caption
 
-창이 비활성이면 caption의 글과 글리프만 `caption.inactive_foreground`로 흐려진다. 바탕, 단추의 hover·눌림 색, 비클라이언트 판정은 그대로다. 무엇이 흐려지는지와 그 까닭은 [비활성 창의 캡션](theme-preset-design.md#비활성-창의-캡션)에 있다.
+창이 비활성이면 caption의 글과 글리프만 `caption.inactive_foreground`로 흐려진다. 스타일이 그 색을 적지 않으면 합성이 캡션의 글자색과 바탕을 섞어, 흐리지만 읽히는 색을 고른다. 바탕, 단추의 hover·눌림 색, 비클라이언트 판정은 그대로다. 무엇이 흐려지는지, 얼마나 흐려지는지와 그 까닭은 [비활성 창의 캡션](theme-preset-design.md#비활성-창의-캡션)에 있다.
 
 Win32는 `WM_NCACTIVATE`의 `wParam`을 그 창의 활성 상태로 삼는다. 기본 비클라이언트 그리기를 막은 창에서 OS가 제목 표시줄의 모양을 알리는 길이 이것이다. 값이 바뀌면 그 창만 다시 그리고, 주 창과 보조 창은 저마다 자기 값을 든다. 새 창은 활성이 아닌 데서 시작한다. 활성화 없이 보인 창에는 `WM_NCACTIVATE`가 오지 않는다. popup은 활성화되지 않으므로 메뉴를 열어도 창의 caption은 활성 그대로다.
 

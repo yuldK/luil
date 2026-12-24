@@ -407,6 +407,31 @@ TEST_CASE("Color issues name the rule, the surface and the measured contrast", "
         CHECK(issues.front().contrast == ratio(scheme.light.error_accent, scheme.light.window_background));
     }
 
+    SECTION("캡션의 글은 캡션 바탕에서 한 번만 잰다")
+    {
+        const luil::ui_color_scheme readable { scheme };
+        scheme.dark.caption.inactive_foreground = luil::make_ui_color(70, 70, 70);
+        std::vector<luil::color_scheme_issue> issues { luil::color_scheme_issues(scheme) };
+        REQUIRE(issues.size() == 1u);
+        CHECK(issues.front().rule == luil::color_rule::inactive_caption_text);
+        CHECK(issues.front().surface == luil::color_rule_surface::caption);
+        CHECK(issues.front().theme == luil::color_theme::dark);
+        CHECK(issues.front().accent_id.empty());
+        CHECK(issues.front().foreground == scheme.dark.caption.inactive_foreground);
+        CHECK(issues.front().background == scheme.dark.caption.background);
+        CHECK(issues.front().minimum == 3.0f);
+
+        // 활성 글자가 모자라면 그것만 적힌다. 합성이 고른 비활성 글자는 3:1을 지킨다.
+        scheme = readable;
+        scheme.light.caption.foreground = luil::make_ui_color(120, 120, 120);
+        issues = luil::color_scheme_issues(scheme);
+        REQUIRE(issues.size() == 1u);
+        CHECK(issues.front().rule == luil::color_rule::caption_text);
+        CHECK(issues.front().surface == luil::color_rule_surface::caption);
+        CHECK(issues.front().theme == luil::color_theme::light);
+        CHECK(issues.front().minimum == 4.5f);
+    }
+
     SECTION("강조색이 어긴 규칙은 그 색의 id를 든다")
     {
         const luil::accent_color_set dim { luil::make_ui_color(40, 40, 60), luil::make_ui_color(45, 45, 65), luil::make_ui_color(40, 40, 60), luil::make_ui_color(50, 50, 70) };

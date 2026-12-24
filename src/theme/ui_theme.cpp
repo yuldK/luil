@@ -76,6 +76,31 @@ namespace luil {
             return candidate;
         }
 
+        // 비활성 창의 캡션 글자색이다. 활성 글자를 캡션 바탕 쪽으로 섞은 색 가운데 `target`에 닿는 가장 흐린 색이다.
+        //  - 비활성 창의 제목은 꺼진 컨트롤이 아니라 창을 고를 때 읽는 글이다. 그래서 비활성 글자색을 쓰지 않는다.
+        //  - 목표는 4.5:1이다. 활성 글자의 대비가 낮아 흐려진 것이 보이지 않으면 활성의 4분의 3까지 낮추되 3:1은 지킨다.
+        //    활성 글자가 3:1에 못 미치면 더 흐리지 않고 그대로 쓴다.
+        [[nodiscard]] ui_color inactive_caption_foreground_for(const neutral_color_palette& neutral) noexcept
+        {
+            const ui_color background { composite(neutral.caption.background, neutral.window_background) };
+            const ui_color active { composite(neutral.caption.foreground, background) };
+            const float active_contrast { contrast_between(active, background) };
+            const float target { std::clamp(active_contrast * 0.75f, 3.0f, 4.5f) };
+            if (active_contrast <= target)
+                return neutral.caption.foreground;
+
+            const auto mixed = [active, background](const std::uint32_t amount) { return composite((active & 0x00ffffffU) | (amount << 24U), background); };
+            // `faint`는 모자라고 `readable`은 넘는 양이다. 둘이 이웃할 때까지 좁힌다.
+            std::uint32_t faint { 0 };
+            std::uint32_t readable { 255 };
+            while (readable - faint > 1U)
+            {
+                const std::uint32_t middle { (faint + readable) / 2U };
+                (contrast_between(mixed(middle), background) >= target ? readable : faint) = middle;
+            }
+            return mixed(readable);
+        }
+
         // 초점 테의 색이다. 강조색, hover, 강조 글자 차례로 세 바탕 모두와 3:1 이상인 첫 색이고, 없으면 마지막이다.
         //  - 테마 이름으로 고르지 않는다. 합성은 자기가 어두운 쪽인지 모르고, 앱은 `dark`에 밝은 바탕을 둘 수 있다.
         [[nodiscard]] ui_color focus_ring_for(const neutral_color_palette& neutral, const accent_color_set& accent) noexcept
@@ -118,7 +143,7 @@ namespace luil {
         const ui_color placeholder { neutral.placeholder_foreground != 0 ? neutral.placeholder_foreground : with_alpha(neutral.primary_foreground, 0.5f) };
         caption_color_palette caption { neutral.caption };
         if (caption.inactive_foreground == 0)
-            caption.inactive_foreground = neutral.disabled_foreground;
+            caption.inactive_foreground = inactive_caption_foreground_for(neutral);
 
         const ui_color danger { with_alpha(neutral.error_accent, tones.danger_button) };
         const ui_color danger_hover { with_alpha(neutral.error_accent, tones.danger_button_hover) };

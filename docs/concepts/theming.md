@@ -66,7 +66,7 @@ accent 카탈로그는 `assets/accents.json`에서 빌드 시 생성된다. `sys
 | `focus_ring` | `accent`, `hover`, `emphasis_foreground` 차례로 창·표면·올라온 바탕에서 3:1 이상인 첫 색 (없으면 마지막) | highlight 바탕색 | 키보드 초점 테, 가상 목록의 커서 테와 표의 셀 커서 테 |
 | `placeholder_foreground` | `neutral_color_palette::placeholder_foreground` | 비활성 글자색 | 한 줄·여러 줄 입력 칸의 자리 표시 글 |
 | `success_accent` | `neutral_color_palette::success_accent` | 링크 색 | 성공 알림, 추가된 줄의 바탕 |
-| `caption.inactive_foreground` | `neutral_color_palette::caption.inactive_foreground` (비면 비활성 글자색) | 비활성 글자색 | 비활성 창의 캡션 글과 글리프 |
+| `caption.inactive_foreground` | `neutral_color_palette::caption.inactive_foreground` (비면 캡션 글자색을 캡션 바탕 쪽으로 섞은, 대비 4.5:1에 닿는 가장 흐린 색) | 비활성 글자색 | 비활성 창의 캡션 글과 글리프 |
 | `danger_button_foreground`·`_hover_`·`_pressed_` | `error_accent`에서 본문색 쪽으로 8분의 1씩 옮겨, 그 상태의 위험 채움을 창·표면·올라온 바탕에 얹은 색 모두와 4.5:1 이상인 첫 색 (없으면 본문색) | 쉼은 단추 글자색, hover·눌림은 highlight 글자색 | 옅은 위험 단추의 글자. 0이면 `error_accent` |
 
 고대비의 채움 위에서도 앱이 가상 목록의 행에 지어 넣은 내용은 앱의 것이라 쉼의 색 그대로이고, 탭의 배지 알약은 제 바탕이 있어 그대로 그린다. 고대비의 강조·위험 글자 단추는 쉼의 채움부터 보조 글자색이 묻히므로 꼬리 글도 라벨 색이다.
