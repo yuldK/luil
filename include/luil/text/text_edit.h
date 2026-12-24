@@ -51,6 +51,24 @@ namespace luil::text {
     //  - 바로 앞뒤 한 걸음씩은 남긴다. 상한보다 큰 문서도 한 번은 되돌리고 다시 실행한다.
     inline constexpr std::size_t text_edit_history_byte_limit { std::size_t { 32 } * 1024 * 1024 };
 
+    // 필터가 달리 담은 한 조각이다. `offset`과 `sent`는 받은 글의 자리와 길이, `kept`는 초안에 담은 길이다 (UTF-8 byte).
+    struct text_edit_filtered_piece
+    {
+        std::size_t offset { 0 };
+        std::size_t sent { 0 };
+        std::size_t kept { 0 };
+    };
+
+    // 전체 교체를 필터가 다듬은 때의 두 글이다. 답을 받기 전의 IME는 다듬기 전의 글(`sent`)을 바탕으로 이어 친다.
+    //  - 초안이 `draft` 그대로일 때만 `sent`가 그 초안의 바탕이다.
+    //  - `pieces`는 앞에서부터 차례로 놓이고 겹치지 않는다. 그 밖의 글은 두 글에서 같다.
+    struct text_edit_filtered_replacement
+    {
+        std::u8string sent {};
+        std::u8string draft {};
+        std::vector<text_edit_filtered_piece> pieces {};
+    };
+
     struct text_edit_state
     {
         std::u8string text {};
@@ -83,6 +101,9 @@ namespace luil::text {
         // 같은 입력 대상의 글과 선택을 바꿀 때는 상태를 새로 대입하지 말고 text_edit_* 함수를 쓴다.
         //  - 1부터 센다. 0은 판본을 싣지 않은 뷰의 값이라 초안의 판본과 겹치지 않아야 한다 (`text_cut_snapshot::revision`).
         std::uint64_t edit_revision { 1 };
+        // IME의 직전 전체 교체를 필터가 다듬었으면 그 두 글이다. `apply_text_edit`이 세우고 다음 전체 교체에서 읽는다.
+        // 다듬지 않았으면 비어 있다. undo 대상은 아니다.
+        std::shared_ptr<const text_edit_filtered_replacement> filtered_replacement {};
     };
 
     enum class text_edit_motion
