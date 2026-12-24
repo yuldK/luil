@@ -6,6 +6,7 @@
 #include "luil/ui/dialog_elements.h"
 #include "luil/ui/draw_primitives.h"
 #include "luil/ui/font_scale.h"
+#include "luil/ui/info_bar_element.h"
 #include "luil/ui/markdown_element.h"
 #include "luil/ui/panel_element.h"
 #include "luil/ui/text_area_element.h"
@@ -1179,4 +1180,61 @@ TEST_CASE("The text tooltip box grows with the small font so the text stays insi
         static_cast<void>(luil::set_system_font_sizes({}));
         inside(large);
     }
+}
+
+TEST_CASE("A palette filled by hand without the text and line roles still draws the focus ring and links", "[ui][theme][native][raster]")
+{
+    constexpr float scale { 2.0f };
+    constexpr luil::ui_color accent { 0xFFFF00FFu };
+    luil::ui_color_palette palette { luil::color_palette_for(luil::color_theme::dark) };
+    palette.accent = accent;
+    palette.primary_foreground = 0xFFFFFFFFu;
+    palette.input_background = 0xFF000000u;
+    palette.link_foreground = 0;
+    palette.focus_ring = 0;
+    palette.placeholder_foreground = 0;
+    palette.success_accent = 0;
+
+    const luil::ui_element_id id { luil::application_element_kind(1), u8"field" };
+    const luil::rect_f slot { 20.0f * scale, 20.0f * scale, 200.0f * scale, 32.0f * scale };
+    const auto draw = [&](std::unique_ptr<luil::ui_element> element, const luil::interaction_snapshot& interaction) {
+        element->arrange({ slot, scale });
+        const luil::ui_tree tree { std::move(element) };
+        luil::testing::raster_frame frame { static_cast<int>(260.0f * scale), static_cast<int>(80.0f * scale), palette, scale };
+        frame.set_typeface(luil::configured_ui_typeface());
+        frame.draw(tree, interaction);
+        return frame;
+    };
+
+    // 키보드 초점 테. 테는 요소의 바깥에 선다.
+    luil::interaction_snapshot ring {};
+    ring.focused = id;
+    ring.focus_visible = true;
+    const luil::rect_f around { slot.x - 10.0f, slot.y - 10.0f, slot.width + 20.0f, slot.height + 20.0f };
+    CHECK(draw(std::make_unique<luil::text_button_element>(id, luil::text_button_config { .text = u8"단추" }), ring).count_color(around, accent) > 0);
+
+    // 초점을 받은 입력 칸의 테두리
+    luil::interaction_snapshot editing {};
+    editing.focused = id;
+    editing.focused_input = id;
+    CHECK(draw(std::make_unique<luil::text_input_element>(id, luil::text_input_view {}, luil::text_input_config {}), editing).count_color(slot, accent) > 0);
+
+    // 자리 표시 글. 칸의 테두리 안쪽에 바탕이 아닌 화소가 있으면 글이 보이는 것이다.
+    luil::text_input_config hinted {};
+    hinted.placeholder = u8"자리 표시";
+    const auto placeholder { draw(std::make_unique<luil::text_input_element>(id, luil::text_input_view {}, hinted), luil::interaction_snapshot {}) };
+    const luil::rect_f inside { slot.x + 6.0f, slot.y + 6.0f, slot.width - 12.0f, slot.height - 12.0f };
+    const int inner_pixels { static_cast<int>(inside.width) * static_cast<int>(inside.height) };
+    CHECK(placeholder.count_color(inside, palette.input_background) < inner_pixels);
+
+    // 링크 글자
+    const luil::text_button_config link { .text = u8"링크 ■■■", .visual = luil::text_button_visual::link };
+    CHECK(draw(std::make_unique<luil::text_button_element>(id, link), luil::interaction_snapshot {}).count_color(slot, accent) > 0);
+
+    // 성공 알림 막대의 테
+    luil::info_bar_config done {};
+    done.owner = u8"done";
+    done.title = u8"저장했다";
+    done.severity = luil::ui_severity::success;
+    CHECK(draw(std::make_unique<luil::info_bar_element>(std::move(done)), luil::interaction_snapshot {}).count_color(slot, accent) > 0);
 }

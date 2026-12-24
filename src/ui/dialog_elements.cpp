@@ -10,6 +10,7 @@
 #include "luil/ui/text_block.h"
 #include "ui/control_fit.h"
 #include "ui/hover_ink.h"
+#include "ui/palette_fallback.h"
 #include "ui/severity_paint.h"
 #include "ui/text_button_paint.h"
 #include "ui/text_layout_internal.h"
@@ -285,7 +286,7 @@ namespace luil {
         }
         else if (config.visual == text_button_visual::link)
             // 바탕이 없으니 hover를 글자 색이 말한다. 채움용 `accent_hover`는 글로 읽히지 않아 본문색으로 바꾼다.
-            label_color = hot ? palette.primary_foreground : palette.link_foreground;
+            label_color = hot ? palette.primary_foreground : link_color_of(palette);
         else if (on_hover_fill && fill == text_button_fill::plain)
             label_color = palette.button_hover_foreground;
         if (config.label_color)
@@ -883,7 +884,7 @@ namespace luil {
         const bool warned { this->warned() };
         // 테는 상자 안으로 든다 (`draw_inset_border`) — 모든 배율에서 한 줄이고 이웃에 번지지 않는다.
         const ui_color border { invalid ? context.palette.error_accent : warned ? context.palette.warning_accent
-            : (focused ? context.palette.focus_ring : context.palette.input_border)
+            : (focused ? focus_ring_color_of(context.palette) : context.palette.input_border)
         };
         draw_inset_border(context.canvas, box, radius, ((invalid || warned) && focused ? 2.0f : 1.0f) * scale, border);
 
@@ -908,7 +909,7 @@ namespace luil {
             // 초점이 없을 때만 흐리게 그린다.
             if (focused == false && config_.placeholder.empty() == false)
             {
-                const SkPaint placeholder { solid_paint(enabled() ? context.palette.placeholder_foreground : context.palette.disabled_foreground) };
+                const SkPaint placeholder { solid_paint(enabled() ? placeholder_color_of(context.palette) : context.palette.disabled_foreground) };
                 static_cast<void>(draw_text_within(context.canvas, config_.placeholder, left, baseline, visible, font, placeholder));
             }
         }
@@ -980,13 +981,13 @@ namespace luil {
                                 context.canvas.clipRect(piece, SkClipOp::kDifference);
                         }
                         if (layout.valid())
-                            draw_text_layout(context.canvas, layout, { left - scroll, box.y }, solid_paint(context.palette.link_foreground));
+                            draw_text_layout(context.canvas, layout, { left - scroll, box.y }, solid_paint(link_color_of(context.palette)));
                         else
-                            draw_text(context.canvas, text, left - scroll, baseline, font, solid_paint(context.palette.link_foreground));
+                            draw_text(context.canvas, text, left - scroll, baseline, font, solid_paint(link_color_of(context.palette)));
                         context.canvas.restore();
                     }
                     context.canvas.drawRect(SkRect::MakeXYWH(part.x, baseline + 1.0f * scale, part.width, (element->emphasized(interaction) ? 2.0f : 1.0f) * scale),
-                        solid_paint(enabled() ? context.palette.link_foreground : context.palette.disabled_foreground));
+                        solid_paint(enabled() ? link_color_of(context.palette) : context.palette.disabled_foreground));
                 }
             }
             // 고른 구간의 글자는 그 바탕의 짝이다. 링크가 없는 칸은 옅은 바탕에서 본문 글자와 같은 값이라 덧그리지 않고,

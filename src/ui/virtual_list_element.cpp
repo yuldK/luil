@@ -5,6 +5,7 @@
 #include "luil/ui/draw_primitives.h"
 #include "luil/ui/text_block.h"
 #include "ui/hover_ink.h"
+#include "ui/palette_fallback.h"
 #include "ui/tree_expander.h"
 #include "ui/virtual_list_probe.h"
 
@@ -255,7 +256,7 @@ namespace luil {
                     // 채움은 그 색과 같은 highlight라 짝 색이다. 고른 자리 모양의 채움은 테보다 안쪽이라 테가 바탕 위에 남는다.
                     //  - 놓을 자리의 채움은 언제나 행 전체다.
                     const bool under { drop_pair || (fill && drop_here == false && dragged == false && hover_shape_ == row_fill_shape::full) };
-                    SkPaint outline { solid_paint(ink_over_hover_fill(context, under, context.palette.focus_ring)) };
+                    SkPaint outline { solid_paint(ink_over_hover_fill(context, under, focus_ring_color_of(context.palette))) };
                     outline.setStyle(SkPaint::kStroke_Style);
                     outline.setStrokeWidth(scale);
                     const float inset { scale * 0.5f };

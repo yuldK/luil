@@ -448,15 +448,18 @@ namespace luil {
         ui_color syntax_function { 0 };
         // --- 글자와 선을 위한 역할이다 ---
         // 아래 넷은 합성(`compose_palette`·`high_contrast_palette_for`)이 값을 정한다.
-        // 팔레트를 합성 없이 손으로 채우는 코드는 이 넷도 채워야 한다 (0은 투명이다).
-        // 링크 글자와 밑줄, 강조 글 구간(`text_color_role::accent`)이다. 고대비는 시스템의 링크 색이다.
+        // 팔레트를 합성 없이 손으로 채우는 코드가 비워 두면(0) 그리는 쪽이 그 역할이 생기기 전의 색으로 물러선다
+        // (칸마다 아래에 적었다). 비운 칸의 색은 대비를 보장하지 않으므로, 읽히는 색을 정하려면 채운다.
+        // 링크 글자와 밑줄, 강조 글 구간(`text_color_role::accent`)이다. 고대비는 시스템의 링크 색이다. 0이면 `accent`다.
         ui_color link_foreground { 0 };
         // 키보드 초점 테다. 창·표면·올라온 바탕 모두와 3:1 이상이 되는 강조색이고, 고대비는 highlight 바탕색이다.
         //  - 초점을 받은 입력 칸(한 줄, 여러 줄)의 테두리도 이 색으로 그린다.
+        //  - 0이면 `accent`다.
         ui_color focus_ring { 0 };
         // 입력 칸의 자리 표시 글이다. 알파를 이미 실었으므로 그리는 쪽이 더 낮추지 않는다. 고대비는 비활성 글자색이다.
+        //  - 0이면 `primary_foreground`를 절반 알파로 쓴다.
         ui_color placeholder_foreground { 0 };
-        // 성공 알림과 추가된 줄의 색이다. 고대비는 시스템의 링크 색이다.
+        // 성공 알림과 추가된 줄의 색이다. 고대비는 시스템의 링크 색이다. 0이면 `accent`다.
         ui_color success_accent { 0 };
         // --- 옅은 위험 단추의 글자다 ---
         // 쉼·hover·눌림의 바탕(`danger_button_*_background`)마다 따로 선다. 합성은 오류색을 본문색 쪽으로 필요한 만큼만

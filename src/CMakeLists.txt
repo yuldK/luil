@@ -215,6 +215,7 @@ luil_add_source_filter(luil_core_files "ui/drawing"
     ui/hover_ink.h
     ui/font_synthesis.cpp
     ui/font_synthesis.h
+    ui/palette_fallback.h
     ui/text_block.cpp
     "${public_headers}/ui/text_block.h"
     "${public_headers}/ui/layout_metrics.h"

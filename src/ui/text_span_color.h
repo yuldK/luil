@@ -3,6 +3,8 @@
 #include "luil/theme/ui_theme.h"
 #include "luil/ui/text_document.h"
 
+#include "ui/palette_fallback.h"
+
 namespace luil {
     // 구간의 색 역할을 팔레트 칸으로 잇는다 (`text_area_element`가 그린다).
     // 비공개 헤더인 이유는 시험이 여섯 구문 역할이 각자 제 칸으로 가는지 직접 부르기 위해서다.
@@ -14,7 +16,7 @@ namespace luil {
         case text_color_role::secondary:
             return palette.secondary_foreground;
         case text_color_role::accent:
-            return palette.link_foreground;
+            return link_color_of(palette);
         case text_color_role::warning:
             return palette.warning_accent;
         case text_color_role::error:

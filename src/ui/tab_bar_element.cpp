@@ -4,6 +4,7 @@
 #include "ui/control_fit.h"
 #include "ui/default_text.h"
 #include "ui/hover_ink.h"
+#include "ui/palette_fallback.h"
 #include "ui/reorder_drop.h"
 
 #include "luil/generated/codicons.h"
@@ -846,7 +847,7 @@ namespace luil {
                 const float scale { positive_scale(context.scale) };
                 const float stroke { 2.0f * scale };
                 const float outset { 1.0f * scale + stroke / 2.0f };
-                SkPaint ring { solid_paint(context.palette.focus_ring) };
+                SkPaint ring { solid_paint(focus_ring_color_of(context.palette)) };
                 ring.setStyle(SkPaint::kStroke_Style);
                 ring.setStrokeWidth(stroke);
                 // 견본은 막대가 잘라 내므로 테를 탭 안쪽으로 접는다 — 밖에 두르면 위아래가 잘린다.
