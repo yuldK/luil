@@ -1313,6 +1313,20 @@ TEST_CASE("Holding a finger on a mobile toast stops its clock until the finger l
     CHECK(*resumed >= *due + std::chrono::milliseconds { 300 });
 }
 
+TEST_CASE("A toast of the mobile demo let go near its end keeps a second to be read", "[ui][toast][mobile-demo]")
+{
+    mobile_demo::toasts_page page {};
+    deliver(page, mobile_demo::toast_request_intent { u8"저장했다.", luil::toast_severity::success, std::chrono::milliseconds { 1010 } });
+    // 남은 시간이 바닥보다 짧아진 뒤에 다룬다.
+    std::this_thread::sleep_for(std::chrono::milliseconds { 60 });
+    deliver(page, mobile_demo::toast_attention_intent { u8"toast-1", true });
+    const auto let_go { std::chrono::steady_clock::now() };
+    deliver(page, mobile_demo::toast_attention_intent { u8"toast-1", false });
+    const auto due { page.next_expiry() };
+    REQUIRE(due.has_value());
+    CHECK(*due >= let_go + std::chrono::milliseconds { 1000 });
+}
+
 TEST_CASE("The close button of a mobile toast removes it and a late attention report is taken", "[ui][toast][mobile-demo]")
 {
     mobile_demo::toasts_page page {};
