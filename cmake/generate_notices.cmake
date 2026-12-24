@@ -19,11 +19,14 @@ include_guard(GLOBAL)
 # Catch2는 test 실행 파일에만 링크되므로 제외한다.
 
 # 생성 함수는 `add_subdirectory`로 luil을 들인 부모 scope에서도 부른다. luil 디렉터리의 일반
-# 변수는 거기서 보이지 않으므로, 이 파일을 들이는 시점의 기능 목록을 전역 속성에 남긴다.
-# 루트 CMakeLists.txt와 luil-config.cmake는 목록을 다 세운 뒤에 이 파일을 들인다.
+# 변수는 거기서 보이지 않으므로, 이 파일을 들이는 시점의 기능 목록과 Skia 대상을 전역 속성에 남긴다.
+# 루트 CMakeLists.txt와 luil-config.cmake는 둘을 다 세운 뒤에 이 파일을 들인다.
 # 빈 목록(기능을 모두 끔)도 "모름"과 다른 값이라 그대로 남긴다.
 if(DEFINED LUIL_SKIA_FEATURES)
     set_property(GLOBAL PROPERTY luil_skia_features "${LUIL_SKIA_FEATURES}")
+endif()
+if(DEFINED LUIL_SKIA_TARGET)
+    set_property(GLOBAL PROPERTY luil_skia_target "${LUIL_SKIA_TARGET}")
 endif()
 
 # 패키지의 `NOTICE.md`에서 켠 기능의 고지만 골라 `output_variable`에 담는다.
@@ -130,11 +133,20 @@ ${json_error}")
         endif()
         if(NOT title IN_LIST found_titles)
             string(REPLACE "<semicolon>" ";" title "${title}")
+            # 받기 스크립트의 기본 대상은 win-x64라 이 구성의 대상을 적는다. 고지는 구성마다 갈리지 않으므로
+            # 걸린 구성이 따로 없어 둘을 다 적는다.
+            set(refetch_target "${LUIL_SKIA_TARGET}")
+            if(NOT refetch_target)
+                get_property(refetch_target GLOBAL PROPERTY luil_skia_target)
+            endif()
+            if(NOT refetch_target)
+                set(refetch_target "<target>")
+            endif()
             message(FATAL_ERROR
                 "The Skia package's NOTICE.md has no section for \"${title}\": "
                 "${notice_markdown}\n"
-                "NOTICE.json names it, so the package is incomplete. Fetch it again: "
-                "scripts/fetch_skia.ps1 -Force")
+                "NOTICE.json names it, so the package is incomplete. Fetch it again:\n"
+                "  scripts/fetch_skia.ps1 -Target ${refetch_target} -Configuration Debug,Release -Force")
         endif()
     endforeach()
     set(${output_variable} "${selected}" PARENT_SCOPE)
