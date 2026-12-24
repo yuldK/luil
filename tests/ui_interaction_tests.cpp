@@ -5097,3 +5097,17 @@ TEST_CASE("Losing the pointer ends every button it held", "[ui][interaction]")
     REQUIRE(controller.snapshot().pressed == luil::ui_element_id {});
     REQUIRE(controller.process(luil::pointer_released_event { 20.0f, 20.0f, luil::pointer_button::middle, at(30) }).empty());
 }
+
+TEST_CASE("Dropped input forgets a held middle press", "[ui][interaction]")
+{
+    // 유실분에 뗌이나 끌기 문턱을 넘은 이동이 있었을 수 있다. 남겨 두면 뒤에 온 뗌이 유령 클릭이 된다.
+    luil::interaction_controller controller {};
+    controller.set_tree(two_click_tree());
+    static_cast<void>(controller.process(luil::pointer_pressed_event { 20.0f, 20.0f, luil::pointer_button::middle, at(0) }));
+    REQUIRE(controller.cancel_dropped_gestures().empty());
+    REQUIRE(controller.process(luil::pointer_released_event { 20.0f, 20.0f, luil::pointer_button::middle, at(20) }).empty());
+
+    // 다음 누름은 새 누름이다.
+    static_cast<void>(controller.process(luil::pointer_pressed_event { 20.0f, 20.0f, luil::pointer_button::middle, at(40) }));
+    REQUIRE(controller.process(luil::pointer_released_event { 20.0f, 20.0f, luil::pointer_button::middle, at(50) }).size() == 1u);
+}
