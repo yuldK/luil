@@ -124,7 +124,7 @@ namespace {
                 luil::notification value {};
                 value.id = std::u8string { mobile_demo::device_notification_id };
                 value.title = u8"luil 모바일 데모";
-                value.body = u8"알림 창에 올린 알림입니다. 앱을 끈 뒤 누르면 이 id로 앱이 뜹니다.";
+                value.body = u8"알림 창에 올린 알림이다. 앱을 끈 뒤 누르면 이 id로 앱이 뜬다.";
                 host.post_app_message(luil::app_message { mobile_demo::notification_send_intent { luil::show_notification(value) } });
             }
         }
