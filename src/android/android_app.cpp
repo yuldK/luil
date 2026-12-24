@@ -2150,8 +2150,15 @@ namespace luil::android {
                         return;
                     clipboard_data data { jni_ != nullptr ? read_clipboard_data(*jni_, app_->activity->javaGameActivity, read->max_units) : clipboard_data {} };
                     data.tag = read->tag;
-                    if (app_message message { environment_.delegate->make_clipboard_data_message(data) }; message.empty() == false)
-                        host_->post_app_message(std::move(message));
+                    try
+                    {
+                        if (app_message message { environment_.delegate->make_clipboard_data_message(data) }; message.empty() == false)
+                            host_->post_app_message(std::move(message));
+                    }
+                    catch (...)
+                    {
+                        log_error(u8"The clipboard data delegate threw an exception.");
+                    }
                     return;
                 }
                 if (jni_ == nullptr)
@@ -2160,9 +2167,19 @@ namespace luil::android {
                 if (const auto* const copy { std::get_if<clipboard_copy_request>(&request) }; copy != nullptr)
                 {
                     if (copy_text_to_clipboard(*jni_, context, copy->text) == false)
+                    {
                         log_error(u8"Failed to copy the text to the clipboard.");
-                    else if (const auto edit { complete_text_copy(*copy, true) }; edit && environment_.policy != nullptr)
-                        dispatch(environment_.policy->make_text_edit_action(*edit));
+                        return;
+                    }
+                    try
+                    {
+                        if (const auto edit { complete_text_copy(*copy, true) }; edit && environment_.policy != nullptr)
+                            dispatch(environment_.policy->make_text_edit_action(*edit));
+                    }
+                    catch (...)
+                    {
+                        log_error(u8"The cut policy threw an exception.");
+                    }
                     return;
                 }
                 // 그림은 넣지 못한다 (결정 7, Java 0줄). 글과 HTML 칸만 넣고 그림은 버린다 — `clipboard_image_copy`가 거짓이라 앱이 그림
@@ -2200,7 +2217,15 @@ namespace luil::android {
                 edit.target = paste->target;
                 edit.command = text::text_edit_command::insert;
                 edit.text = std::move(*text);
-                dispatch(environment_.policy->make_text_edit_action(edit));
+                // 앱의 policy가 던질 수 있다. 붙여넣기 하나가 실패했다고 프로세스를 끝내지 않는다.
+                try
+                {
+                    dispatch(environment_.policy->make_text_edit_action(edit));
+                }
+                catch (...)
+                {
+                    log_error(u8"The text edit policy threw an exception.");
+                }
             }
 
             // 상한을 넘은 글은 일부만 넣지 않는다. 넣지 않은 까닭은 앱이 알린다.
