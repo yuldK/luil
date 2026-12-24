@@ -102,7 +102,8 @@ player.reset();
 버튼의 액션은 `app_ui_command`를 반환하고 delegate의 `execute_app_ui_command`에서
 `play`, `pause`, `rewind`, `seek`, `volume`을 호출한다. `snapshot`으로 진행 위치를 읽을 수 있다.
 `deliver`는 MF worker에서 오므로 UI/logic 상태를 직접 고치거나 여기서 player를 없애지 않는다.
-같은 UI thread에서 stop한 뒤에는 배달하지 않는다. 원본을 연달아 열면 이전 열기 완료는 버린다.
+같은 UI thread에서 stop한 뒤에는 배달하지 않는다. 원본을 연달아 열면 이전 원본의 열기 완료와
+늦게 온 재생·일시정지·정지·끝 사건은 버린다. 매체 항목이 자기를 연 번호를 들고 있어 사건마다 마지막 `open`의 번호와 견준다.
 
 영상은 Skia 합성 텍스처가 아닌 네이티브 자식 창이다. 회전·둥근 clip·부분 scroll clip을 지원하지 않는다.
 팝업·인앱 modal에 가려져야 할 때 앱이 `set_video_bounds(..., false)`로 감춘다.

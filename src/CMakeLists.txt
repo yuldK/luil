@@ -756,6 +756,7 @@ luil_add_source_filter(luil_files "win32/media"
     win32/video_frame_player.cpp
     "${public_headers}/win32/video_frame_player.h"
     win32/media_player.cpp
+    win32/media_player_events.h
     "${public_headers}/win32/media_player.h")
 
 # 플랫폼을 모르는 층이다 (messaging → text → theme → ui).

@@ -6,6 +6,7 @@
 #include "luil/win32/media_player.h"
 #include "host/font_registry.h"
 #include "ui/ligature_carets.h"
+#include "win32/media_player_events.h"
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -1500,6 +1501,129 @@ TEST_CASE("media: opening twice keeps only the latest source", "[selected][media
     INFO("ready duration ms " << shot.duration.count());
     CHECK(shot.duration.count() < 5000);
     player->stop();
+}
+
+TEST_CASE("media: replacing a source at its end never reports the old source on the new one", "[selected][media][.live]")
+{
+    const luil::win32::com_sta_scope com {};
+    media_log log {};
+    std::u8string error {};
+    auto player { luil::win32::media_player::create({ .deliver = [&](luil::win32::media_event event) { log.push(std::move(event)); } }, error) };
+    REQUIRE(player != nullptr);
+    const auto source { media_path("LUIL_MEDIA_AUDIO", "C:\\Windows\\Media\\Windows Notify System Generic.wav") };
+    REQUIRE(player->volume(0.0f, true, error));
+    for (int round { 0 }; round < 10; ++round)
+    {
+        const auto ready_count = [&] { return std::ranges::count_if(log.snapshot(), [](const auto& e) { return e.state == luil::win32::media_state::ready; }); };
+        const auto readied { ready_count() };
+        REQUIRE(player->open(source, error));
+        const auto opened { log.snapshot().size() };
+        REQUIRE(pump_until([&] { return ready_count() > readied; }));
+        // 앞 원본이 끝나던 참이어도 새 원본의 첫 사건은 준비됨이다.
+        REQUIRE(log.snapshot()[opened].state == luil::win32::media_state::ready);
+        const auto duration { player->snapshot().duration };
+        REQUIRE(player->seek(duration - std::min(duration, std::chrono::milliseconds { 60 }), error));
+        REQUIRE(player->play(error));
+        // 끝을 걸쳐 조금씩 다른 때에 갈아 끼운다.
+        pump_until([] { return false; }, std::chrono::milliseconds { 40 + round * 15 });
+    }
+    player->stop();
+}
+
+namespace {
+    // 자기를 연 번호만 답하는 매체 항목이다.
+    class numbered_item final : public IMFPMediaItem
+    {
+    public:
+        explicit numbered_item(const DWORD_PTR number) noexcept
+            : number_ { number }
+        {
+        }
+
+        HRESULT STDMETHODCALLTYPE QueryInterface(REFIID, void**) override { return E_NOINTERFACE; }
+        ULONG STDMETHODCALLTYPE AddRef() override { return 1; }
+        ULONG STDMETHODCALLTYPE Release() override { return 1; }
+        HRESULT STDMETHODCALLTYPE GetMediaPlayer(IMFPMediaPlayer**) override { return E_NOTIMPL; }
+        HRESULT STDMETHODCALLTYPE GetURL(LPWSTR*) override { return E_NOTIMPL; }
+        HRESULT STDMETHODCALLTYPE GetObject(IUnknown**) override { return E_NOTIMPL; }
+        HRESULT STDMETHODCALLTYPE GetUserData(DWORD_PTR* const number) override
+        {
+            *number = number_;
+            return S_OK;
+        }
+        HRESULT STDMETHODCALLTYPE SetUserData(DWORD_PTR) override { return E_NOTIMPL; }
+        HRESULT STDMETHODCALLTYPE GetStartStopPosition(GUID*, PROPVARIANT*, GUID*, PROPVARIANT*) override { return E_NOTIMPL; }
+        HRESULT STDMETHODCALLTYPE SetStartStopPosition(const GUID*, const PROPVARIANT*, const GUID*, const PROPVARIANT*) override { return E_NOTIMPL; }
+        HRESULT STDMETHODCALLTYPE HasVideo(BOOL*, BOOL*) override { return E_NOTIMPL; }
+        HRESULT STDMETHODCALLTYPE HasAudio(BOOL*, BOOL*) override { return E_NOTIMPL; }
+        HRESULT STDMETHODCALLTYPE IsProtected(BOOL*) override { return E_NOTIMPL; }
+        HRESULT STDMETHODCALLTYPE GetDuration(REFGUID, PROPVARIANT*) override { return E_NOTIMPL; }
+        HRESULT STDMETHODCALLTYPE GetNumberOfStreams(DWORD*) override { return E_NOTIMPL; }
+        HRESULT STDMETHODCALLTYPE GetStreamSelection(DWORD, BOOL*) override { return E_NOTIMPL; }
+        HRESULT STDMETHODCALLTYPE SetStreamSelection(DWORD, BOOL) override { return E_NOTIMPL; }
+        HRESULT STDMETHODCALLTYPE GetStreamAttribute(DWORD, REFGUID, PROPVARIANT*) override { return E_NOTIMPL; }
+        HRESULT STDMETHODCALLTYPE GetPresentationAttribute(REFGUID, PROPVARIANT*) override { return E_NOTIMPL; }
+        HRESULT STDMETHODCALLTYPE GetCharacteristics(MFP_MEDIAITEM_CHARACTERISTICS*) override { return E_NOTIMPL; }
+        HRESULT STDMETHODCALLTYPE SetStreamSink(DWORD, IUnknown*) override { return E_NOTIMPL; }
+        HRESULT STDMETHODCALLTYPE GetMetadata(IPropertyStore**) override { return E_NOTIMPL; }
+
+    private:
+        DWORD_PTR number_ { 0 };
+    };
+
+    template <typename event_type>
+    [[nodiscard]] bool outdated(const MFP_EVENT_TYPE type, IMFPMediaItem* const item, const bool opening, const HRESULT status = S_OK)
+    {
+        event_type event {};
+        event.header.eEventType = type;
+        event.header.hrEvent = status;
+        event.pMediaItem = item;
+        return luil::win32::media_event_outdated(event.header, 2, opening);
+    }
+}
+
+TEST_CASE("media: events of the source before the latest open are dropped", "[selected][media]")
+{
+    numbered_item before { 1 };
+    numbered_item latest { 2 };
+    // 실패로 온 사건도 같다. 앞 원본의 실패가 새 원본의 실패로 보이지 않는다.
+    for (const HRESULT status : { S_OK, E_FAIL })
+    {
+        for (const bool opening : { true, false })
+        {
+            CHECK(outdated<MFP_PLAY_EVENT>(MFP_EVENT_TYPE_PLAY, &before, opening, status));
+            CHECK(outdated<MFP_PAUSE_EVENT>(MFP_EVENT_TYPE_PAUSE, &before, opening, status));
+            CHECK(outdated<MFP_STOP_EVENT>(MFP_EVENT_TYPE_STOP, &before, opening, status));
+            CHECK(outdated<MFP_PLAYBACK_ENDED_EVENT>(MFP_EVENT_TYPE_PLAYBACK_ENDED, &before, opening, status));
+            CHECK(outdated<MFP_MEDIAITEM_SET_EVENT>(MFP_EVENT_TYPE_MEDIAITEM_SET, &before, opening, status));
+
+            CHECK_FALSE(outdated<MFP_PLAY_EVENT>(MFP_EVENT_TYPE_PLAY, &latest, opening, status));
+            CHECK_FALSE(outdated<MFP_PAUSE_EVENT>(MFP_EVENT_TYPE_PAUSE, &latest, opening, status));
+            CHECK_FALSE(outdated<MFP_STOP_EVENT>(MFP_EVENT_TYPE_STOP, &latest, opening, status));
+            CHECK_FALSE(outdated<MFP_PLAYBACK_ENDED_EVENT>(MFP_EVENT_TYPE_PLAYBACK_ENDED, &latest, opening, status));
+            CHECK_FALSE(outdated<MFP_MEDIAITEM_SET_EVENT>(MFP_EVENT_TYPE_MEDIAITEM_SET, &latest, opening, status));
+        }
+    }
+}
+
+TEST_CASE("media: an event without an item is judged by the opening state", "[selected][media]")
+{
+    CHECK(outdated<MFP_PLAYBACK_ENDED_EVENT>(MFP_EVENT_TYPE_PLAYBACK_ENDED, nullptr, true));
+    CHECK_FALSE(outdated<MFP_PLAYBACK_ENDED_EVENT>(MFP_EVENT_TYPE_PLAYBACK_ENDED, nullptr, false));
+    // 매체를 걸지 못한 실패는 항목이 없어도 알린다.
+    CHECK_FALSE(outdated<MFP_MEDIAITEM_SET_EVENT>(MFP_EVENT_TYPE_MEDIAITEM_SET, nullptr, true, E_FAIL));
+    CHECK(outdated<MFP_MEDIAITEM_SET_EVENT>(MFP_EVENT_TYPE_MEDIAITEM_SET, nullptr, true));
+
+    MFP_MEDIAITEM_CREATED_EVENT created {};
+    created.header.eEventType = MFP_EVENT_TYPE_MEDIAITEM_CREATED;
+    created.dwUserData = 1;
+    CHECK(luil::win32::media_event_outdated(created.header, 2, true));
+    created.dwUserData = 2;
+    CHECK_FALSE(luil::win32::media_event_outdated(created.header, 2, true));
+
+    MFP_ERROR_EVENT failed {};
+    failed.header.eEventType = MFP_EVENT_TYPE_ERROR;
+    CHECK_FALSE(luil::win32::media_event_outdated(failed.header, 2, true));
 }
 
 TEST_CASE("media: a video child surface follows set_video_bounds and is destroyed by stop", "[selected][media][.live][video]")
