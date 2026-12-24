@@ -8,7 +8,7 @@
 | `luil::interaction_policy` | 주로 input | 텍스트 대상 식별, 편집·조합 메시지 변환, 휠·키·초점 이동 라우팅 |
 | `luil::win32::window_delegate` | UI | 앱 UI 명령, 창 배치·크기 통지, 파일 드롭 |
 
-`app_host`가 input·logic 스레드와 채널을 조립하고, `run_application_window()`의 호출자가 UI 스레드를 맡는다. driver와 policy는 사용 중에 살아 있어야 한다. driver의 `cancel()`, `make_close_message()`, `shutdown_completed()`는 UI에서도 호출되므로 스레드 안전해야 한다. policy의 TSF·클립보드 변환 경로와 게시된 tree의 액션도 UI에서 실행될 수 있다. 메시지 변환은 앱의 mutable 상태를 직접 수정하지 않도록 작성한다.
+`app_host`가 input·logic 스레드와 채널을 조립하고, `run_application_window()`의 호출자가 UI 스레드를 맡는다. driver와 policy는 사용 중에 살아 있어야 한다. driver의 `cancel()`, `make_close_message()`, `shutdown_completed()`, `stop_workers()`는 종료할 때 UI에서 logic 스레드가 도는 동안 호출되므로 스레드 안전해야 한다. 특히 `stop_workers()`가 worker를 멈추는 사이에도 `handle`·`tick`·`make_frame`이 돌 수 있다. policy의 TSF·클립보드 변환 경로와 게시된 tree의 액션도 UI에서 실행될 수 있다. 메시지 변환은 앱의 mutable 상태를 직접 수정하지 않도록 작성한다.
 
 host API(`app_host`, `logic_driver`, `ui_frame`, `ui_popup`, `ui_window`, `window_placement`, 웹뷰 값)는 플랫폼을 가리지 않으므로 [`luil/app/`](../../include/luil/app/)에 있고 네임스페이스는 `luil`이다. 옛 경로 `luil/win32/app_host.h`·`webview.h`·`renderer_policy.h`와 옛 이름 `luil::win32::logic_driver` 등은 한 판 동안 별칭으로 남는다. 별칭은 새 타입 자체를 가리키므로 기존 코드는 고치지 않고 빌드된다. 깨지는 것은 `namespace luil::win32 { class logic_driver; }` 같은 전방 선언뿐이다. 새 코드는 새 경로와 이름을 쓴다.
 
