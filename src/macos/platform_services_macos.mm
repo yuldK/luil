@@ -14,6 +14,7 @@
 #include <cerrno>
 #include <chrono>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <string>
 #include <utility>
@@ -301,7 +302,7 @@ namespace luil {
     platform_result open_url(const std::u8string_view url, const open_url_options& options)
     {
         if (url_scheme_allowed(url, options.schemes) == false)
-            return { platform_status::failed, u8"The URL has no scheme or its scheme is not allowed.", std::nullopt };
+            return { platform_status::failed, u8"The URL has no allowed scheme or holds a character that a URL cannot carry.", std::nullopt };
         @autoreleasepool
         {
             NSString* const text { macos::make_ns_string(url) };
@@ -310,9 +311,15 @@ namespace luil {
                 return { platform_status::failed, u8"The URL is not valid.", std::nullopt };
 #if TARGET_OS_IPHONE
             // UIApplication은 메인 thread에서만 부른다. 열 앱이 있는지는 묻지 않는다 (Info.plist에 scheme을 적은 앱만 물을 수 있다).
-            //  - 열지 못한 결과는 비동기로 와서 돌려주지 못한다. 주소 모양이 맞으면 `ok`다.
+            //  - 열지 못한 결과는 비동기로 와서 돌려주지 못한다. 시스템에 넘겼으면 `ok`이고, 열지 못한 것은 표준 오류에 남긴다.
+            //  - 주소에는 사용자의 값이 담길 수 있어 scheme만 적는다.
             dispatch_async(dispatch_get_main_queue(), ^{
-              [[UIApplication sharedApplication] openURL:value options:@{} completionHandler:nil];
+              [[UIApplication sharedApplication] openURL:value
+                                                 options:@{}
+                                       completionHandler:^(BOOL opened) {
+                                         if (opened == NO)
+                                             std::fprintf(stderr, "luil: the system did not open a URL of the scheme %s\n", value.scheme.UTF8String ?: "(none)");
+                                       }];
             });
 #else
             if ([[NSWorkspace sharedWorkspace] openURL:value] == NO)
