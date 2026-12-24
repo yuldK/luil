@@ -1,11 +1,13 @@
 // 선택 노드 여섯(dock·pager·time_picker·합자 caret·media·websocket)의 실제 시험이다.
-// 외부 자원이 드는 시험은 숨은 태그 `[.live]`다. WebSocket은 `LUIL_WS_PORT`의 시험 서버가 있어야 하고,
-// 미디어는 Windows 기본 파일(`LUIL_MEDIA_AUDIO`·`LUIL_MEDIA_VIDEO`로 바꿀 수 있다)을 소리 없이 재생한다.
+// WebSocket은 test 안의 되돌이 서버와 주고받는다. 미디어 시험은 숨은 태그 `[.live]`이고
+// Windows 기본 파일(`LUIL_MEDIA_AUDIO`·`LUIL_MEDIA_VIDEO`로 바꿀 수 있다)을 소리 없이 재생한다.
 #include "luil/luil.h"
 #include "luil/net/websocket_client.h"
 #include "luil/win32/media_player.h"
 #include "host/font_registry.h"
+#include "loopback_http_server.h"
 #include "ui/ligature_carets.h"
+#include "websocket_test_server.h"
 #include "win32/media_player_events.h"
 
 #include "include/core/SkBitmap.h"
@@ -226,16 +228,13 @@ namespace {
         return { text.begin(), text.end() };
     }
 
-    std::u8string ws_url(const std::string& path)
-    {
-        return u8(std::string { "ws://127.0.0.1:" } + env("LUIL_WS_PORT").value_or("0") + path);
-    }
-
-    std::unique_ptr<luil::net::websocket_client> connect(ws_log& log, const std::string& path, luil::net::websocket_client_config config = {})
+    std::unique_ptr<luil::net::websocket_client> connect(ws_log& log, const luil::testing::websocket_test_server& server, const std::string_view path
+        , luil::net::websocket_client_config config = {}, const std::chrono::milliseconds connect_timeout = 3000ms
+    )
     {
         config.deliver = [&log](luil::net::websocket_event event) { log.push(std::move(event)); };
         std::u8string error {};
-        auto client { luil::net::websocket_client::create({ .url = ws_url(path), .connect_timeout = 3000ms }, std::move(config), error) };
+        auto client { luil::net::websocket_client::create({ .url = server.url(path), .connect_timeout = connect_timeout }, std::move(config), error) };
         REQUIRE(client != nullptr);
         return client;
     }
@@ -1572,7 +1571,7 @@ TEST_CASE("lig_caret: a ligature in the middle of a longer line keeps its caret 
 }
 
 // =====================================================================
-// WebSocket (Windows WinHTTP) — LUIL_WS_PORT에 시험 서버가 있어야 한다
+// WebSocket (Windows WinHTTP) — test 안의 되돌이 서버(websocket_test_server.h)와 주고받는다
 // =====================================================================
 
 TEST_CASE("websocket: create refuses bad URLs and configurations", "[selected][websocket]")
@@ -1599,12 +1598,12 @@ TEST_CASE("websocket: create refuses bad URLs and configurations", "[selected][w
         ok->stop();
 }
 
-TEST_CASE("websocket: echo of text, binary, empty, Korean, and large messages", "[selected][websocket][.live]")
+TEST_CASE("websocket: echo of text, binary, empty, Korean, and large messages", "[selected][websocket]")
 {
-    if (env("LUIL_WS_PORT").has_value() == false)
-        SKIP("LUIL_WS_PORT is not set");
+    const luil::testing::websocket_test_server server {};
+    REQUIRE(server.port() != 0);
     ws_log log {};
-    auto client { connect(log, "/echo") };
+    auto client { connect(log, server, "/echo") };
     REQUIRE(log.wait([](const auto& e) { return has_kind(e, luil::net::websocket_event_kind::opened) || has_kind(e, luil::net::websocket_event_kind::closed); }));
     REQUIRE(has_kind(log.snapshot(), luil::net::websocket_event_kind::opened));
     REQUIRE(client->send_text(u8"hello"));
@@ -1634,6 +1633,7 @@ TEST_CASE("websocket: echo of text, binary, empty, Korean, and large messages", 
     CHECK(data[4].data->empty());
     CHECK(*data[5].data == big);
     // sequence는 1부터 늘기만 한다.
+    CHECK(events.front().sequence == 1);
     for (std::size_t i { 1 }; i < events.size(); ++i)
         CHECK(events[i].sequence == events[i - 1].sequence + 1);
     // 정상 닫기
@@ -1643,17 +1643,18 @@ TEST_CASE("websocket: echo of text, binary, empty, Korean, and large messages", 
     const auto closed { log.snapshot().back() };
     CHECK(closed.kind == luil::net::websocket_event_kind::closed);
     CHECK(closed.close_code == 1000);
+    CHECK(closed.close_reason == u8"done");
     CHECK(closed.error.empty());
     client->stop();
     client->stop();
 }
 
-TEST_CASE("websocket: fragments with an interleaved ping are reassembled", "[selected][websocket][.live]")
+TEST_CASE("websocket: fragments with an interleaved ping are reassembled", "[selected][websocket]")
 {
-    if (env("LUIL_WS_PORT").has_value() == false)
-        SKIP("LUIL_WS_PORT is not set");
+    const luil::testing::websocket_test_server server {};
+    REQUIRE(server.port() != 0);
     ws_log log {};
-    auto client { connect(log, "/fragment") };
+    auto client { connect(log, server, "/fragment") };
     REQUIRE(log.wait([](const auto& e) { return count_kind(e, luil::net::websocket_event_kind::text) + count_kind(e, luil::net::websocket_event_kind::binary) >= 4 || has_kind(e, luil::net::websocket_event_kind::closed); }));
     const auto events { log.snapshot() };
     std::vector<luil::net::websocket_event> data {};
@@ -1670,13 +1671,13 @@ TEST_CASE("websocket: fragments with an interleaved ping are reassembled", "[sel
     client->stop();
 }
 
-TEST_CASE("websocket: protocol errors, limits, and remote endings close with the right code", "[selected][websocket][.live]")
+TEST_CASE("websocket: protocol errors, limits, and remote endings close with the right code", "[selected][websocket]")
 {
-    if (env("LUIL_WS_PORT").has_value() == false)
-        SKIP("LUIL_WS_PORT is not set");
-    const auto run = [](const std::string& path, luil::net::websocket_client_config config = {}) {
+    const luil::testing::websocket_test_server server {};
+    REQUIRE(server.port() != 0);
+    const auto run = [&server](const std::string& path, luil::net::websocket_client_config config = {}) {
         ws_log log {};
-        auto client { connect(log, path, std::move(config)) };
+        auto client { connect(log, server, path, std::move(config)) };
         const bool ended { log.wait([](const auto& e) { return has_kind(e, luil::net::websocket_event_kind::closed); }, 8000ms) };
         client->stop();
         auto events { log.snapshot() };
@@ -1691,6 +1692,7 @@ TEST_CASE("websocket: protocol errors, limits, and remote endings close with the
     {
         const auto events { run("/badutf8") };
         INFO("code " << events.back().close_code << " error " << s8(events.back().error.message));
+        CHECK(has_kind(events, luil::net::websocket_event_kind::opened));
         CHECK(count_kind(events, luil::net::websocket_event_kind::text) == 0);
         CHECK(events.back().error.empty() == false);
     }
@@ -1698,6 +1700,7 @@ TEST_CASE("websocket: protocol errors, limits, and remote endings close with the
     {
         const auto events { run("/badframe") };
         INFO("code " << events.back().close_code << " error " << s8(events.back().error.message) << " native " << events.back().error.native_error);
+        CHECK(has_kind(events, luil::net::websocket_event_kind::opened));
         CHECK(count_kind(events, luil::net::websocket_event_kind::text) == 0);
         CHECK(events.back().error.empty() == false);
     }
@@ -1716,7 +1719,7 @@ TEST_CASE("websocket: protocol errors, limits, and remote endings close with the
         ws_log log {};
         luil::net::websocket_client_config config {};
         config.max_message_bytes = 50000;
-        auto client { connect(log, "/big?n=50000", std::move(config)) };
+        auto client { connect(log, server, "/big?n=50000", std::move(config)) };
         REQUIRE(log.wait([](const auto& e) { return has_kind(e, luil::net::websocket_event_kind::binary) || has_kind(e, luil::net::websocket_event_kind::closed); }));
         const auto events { log.snapshot() };
         REQUIRE(has_kind(events, luil::net::websocket_event_kind::binary));
@@ -1733,7 +1736,7 @@ TEST_CASE("websocket: protocol errors, limits, and remote endings close with the
     SECTION("서버가 요청한 닫기 코드")
     {
         ws_log log {};
-        auto client { connect(log, "/echo") };
+        auto client { connect(log, server, "/echo") };
         REQUIRE(log.wait([](const auto& e) { return has_kind(e, luil::net::websocket_event_kind::opened); }));
         REQUIRE(client->send_text(u8"close:3005"));
         REQUIRE(log.wait([](const auto& e) { return has_kind(e, luil::net::websocket_event_kind::closed); }));
@@ -1744,6 +1747,7 @@ TEST_CASE("websocket: protocol errors, limits, and remote endings close with the
     SECTION("TCP가 그냥 끊기면 1006과 오류")
     {
         const auto events { run("/drop") };
+        CHECK(has_kind(events, luil::net::websocket_event_kind::opened));
         CHECK(events.back().close_code == 1006);
         CHECK(events.back().error.empty() == false);
     }
@@ -1756,27 +1760,24 @@ TEST_CASE("websocket: protocol errors, limits, and remote endings close with the
     SECTION("서버 ping에 응답하고 연결이 이어진다")
     {
         ws_log log {};
-        auto client { connect(log, "/echo") };
+        auto client { connect(log, server, "/echo") };
         REQUIRE(log.wait([](const auto& e) { return has_kind(e, luil::net::websocket_event_kind::opened); }));
         REQUIRE(client->send_text(u8"ping-me"));
         REQUIRE(client->send_text(u8"still here"));
         REQUIRE(log.wait([](const auto& e) { return has_kind(e, luil::net::websocket_event_kind::text); }));
         const auto ping_events { log.snapshot() };
         CHECK(text_of(*std::ranges::find_if(ping_events, [](const auto& e) { return e.kind == luil::net::websocket_event_kind::text; })) == "still here");
+        CHECK(pump_until([&] { return server.pongs() > 0; }, 5000ms));
         client->stop();
     }
 }
 
-TEST_CASE("websocket: an idle connection outlives connect_timeout", "[selected][websocket][.live]")
+TEST_CASE("websocket: an idle connection outlives connect_timeout", "[selected][websocket]")
 {
-    if (env("LUIL_WS_PORT").has_value() == false)
-        SKIP("LUIL_WS_PORT is not set");
+    const luil::testing::websocket_test_server server {};
+    REQUIRE(server.port() != 0);
     ws_log log {};
-    luil::net::websocket_client_config config {};
-    config.deliver = [&log](luil::net::websocket_event event) { log.push(std::move(event)); };
-    std::u8string error {};
-    auto client { luil::net::websocket_client::create({ .url = ws_url("/echo"), .connect_timeout = 1500ms }, std::move(config), error) };
-    REQUIRE(client != nullptr);
+    auto client { connect(log, server, "/echo", {}, 1500ms) };
     REQUIRE(log.wait([](const auto& e) { return has_kind(e, luil::net::websocket_event_kind::opened) || has_kind(e, luil::net::websocket_event_kind::closed); }));
     REQUIRE(has_kind(log.snapshot(), luil::net::websocket_event_kind::opened));
     std::this_thread::sleep_for(4000ms);
@@ -1787,34 +1788,56 @@ TEST_CASE("websocket: an idle connection outlives connect_timeout", "[selected][
     client->stop();
 }
 
-TEST_CASE("websocket: close waits for the reply only up to close_timeout", "[selected][websocket][.live]")
+TEST_CASE("websocket: close waits for the reply only up to close_timeout", "[selected][websocket]")
 {
-    if (env("LUIL_WS_PORT").has_value() == false)
-        SKIP("LUIL_WS_PORT is not set");
+    const luil::testing::websocket_test_server server {};
+    REQUIRE(server.port() != 0);
     ws_log log {};
     luil::net::websocket_client_config config {};
     config.close_timeout = 700ms;
-    auto client { connect(log, "/silent", std::move(config)) };
+    auto client { connect(log, server, "/silent", std::move(config)) };
     REQUIRE(log.wait([](const auto& e) { return has_kind(e, luil::net::websocket_event_kind::opened); }));
     const auto start { std::chrono::steady_clock::now() };
     REQUIRE(client->close());
     REQUIRE(log.wait([](const auto& e) { return has_kind(e, luil::net::websocket_event_kind::closed); }, 5000ms));
     const auto elapsed { std::chrono::steady_clock::now() - start };
     INFO("elapsed ms " << std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count());
+    CHECK(elapsed >= 600ms);
     CHECK(elapsed < 2500ms);
+    CHECK(log.snapshot().back().error.kind == luil::net::http_error_kind::timed_out);
     client->stop();
 }
 
-TEST_CASE("websocket: stop during connect, during receive, and from many senders returns promptly with no later callbacks", "[selected][websocket][.live]")
+TEST_CASE("websocket: stop during connect, during receive, and from many senders returns promptly with no later callbacks", "[selected][websocket]")
 {
-    if (env("LUIL_WS_PORT").has_value() == false)
-        SKIP("LUIL_WS_PORT is not set");
-    SECTION("응답 없는 주소로 연결 중 stop")
+    const luil::testing::websocket_test_server server {};
+    REQUIRE(server.port() != 0);
+    SECTION("upgrade 답을 기다리는 중 stop")
     {
         ws_log log {};
+        auto client { connect(log, server, "/mute", {}, 10000ms) };
+        REQUIRE(pump_until([&] { return server.upgrades() == 1; }, 5000ms));
+        const auto start { std::chrono::steady_clock::now() };
+        client->stop();
+        const auto elapsed { std::chrono::steady_clock::now() - start };
+        INFO("stop took ms " << std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count());
+        CHECK(elapsed < 2000ms);
+        const auto events { log.snapshot() };
+        REQUIRE(events.size() == 1);
+        CHECK(events.back().kind == luil::net::websocket_event_kind::closed);
+        CHECK(events.back().error.kind == luil::net::http_error_kind::stopped);
+        std::this_thread::sleep_for(300ms);
+        CHECK(log.snapshot().size() == 1);
+    }
+    SECTION("TCP를 잇는 중 stop")
+    {
+        // 듣지 않는 port다. Windows는 되돌이 연결이 거절돼도 SYN을 몇 번 다시 보내 잠시 잇는 중에 머문다.
+        const luil::testing::loopback_dead_port dead {};
+        REQUIRE(dead.port() != 0);
+        const std::string url { "ws://127.0.0.1:" + std::to_string(dead.port()) + "/" };
+        ws_log log {};
         std::u8string error {};
-        // 10.255.255.1은 라우팅되지 않아 SYN이 답 없이 걸린다.
-        auto client { luil::net::websocket_client::create({ .url = u8"ws://10.255.255.1:9/", .connect_timeout = 10000ms }, { .deliver = [&](auto e) { log.push(std::move(e)); } }, error) };
+        auto client { luil::net::websocket_client::create({ .url = { url.begin(), url.end() }, .connect_timeout = 10000ms }, { .deliver = [&](auto e) { log.push(std::move(e)); } }, error) };
         REQUIRE(client != nullptr);
         std::this_thread::sleep_for(200ms);
         const auto start { std::chrono::steady_clock::now() };
@@ -1833,7 +1856,7 @@ TEST_CASE("websocket: stop during connect, during receive, and from many senders
         for (int round { 0 }; round < 20; ++round)
         {
             ws_log log {};
-            auto client { connect(log, "/echo") };
+            auto client { connect(log, server, "/echo") };
             REQUIRE(log.wait([](const auto& e) { return has_kind(e, luil::net::websocket_event_kind::opened) || has_kind(e, luil::net::websocket_event_kind::closed); }));
             std::atomic<bool> go { true };
             std::vector<std::thread> senders {};
@@ -1861,7 +1884,7 @@ TEST_CASE("websocket: stop during connect, during receive, and from many senders
         ws_log log {};
         luil::net::websocket_client_config config {};
         config.max_pending_messages = 3;
-        auto client { connect(log, "/echo", std::move(config)) };
+        auto client { connect(log, server, "/echo", std::move(config)) };
         // create 직후에는 아직 열리지 않았을 수 있다.
         const bool early { client->send_text(u8"too early") };
         REQUIRE(log.wait([](const auto& e) { return has_kind(e, luil::net::websocket_event_kind::opened); }));
