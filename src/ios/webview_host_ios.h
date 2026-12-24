@@ -56,7 +56,10 @@ namespace luil::ios {
         //  - 앵커가 이 host의 표면 id인 웹뷰만 선다 (창마다 host 하나다).
         void synchronize(std::span<const ui_webview> wanted);
         // 자리를 앉힌다 (Skia view의 물리 픽셀). `surface_scale`은 Skia view의 배율이라 점(point)으로 옮기는 데 쓴다.
-        void apply_layout(const std::u8string& id, const webview_layout& layout, float surface_scale);
+        //  - `accessible`은 자리표가 접근 tree에 섰는가다 (`ui_tree::access_contains`). 거짓이면 페이지를 화면 읽기에서만 감춘다.
+        //    아래층 웹뷰는 modal의 덮개 밑에서도 그려지는데, 형제 view라 공용 tree가 뒤의 내용을 빼도 페이지는 따로 읽힌다.
+        //    자리의 가림으로 대신하지 않는다. 귀퉁이만 덮는 토스트에도 페이지가 사라진다.
+        void apply_layout(const std::u8string& id, const webview_layout& layout, float surface_scale, bool accessible = true);
         // 그 웹뷰가 아래층 구멍을 열어도 되는가 (섰고 첫 문서를 다 읽었다). 열지 않으면 자리표의 placeholder가 보인다.
         [[nodiscard]] bool opens_hole(const std::u8string& id) const noexcept;
         // Skia view의 점(물리 픽셀)이 보이는 아래층 웹뷰의 구멍 안인가. 참이면 손가락이 Skia view를 지나 웹뷰로 간다.
