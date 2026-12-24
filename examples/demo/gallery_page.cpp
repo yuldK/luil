@@ -163,6 +163,11 @@ namespace demo {
         replace_text(color_hex_, luil::format_hex_color(luil::color_from_hsv(color_), true), target_gallery_color_hex);
     }
 
+    void gallery_page::set_app_style(std::shared_ptr<const luil::ui_style> style) noexcept
+    {
+        app_style_ = std::move(style);
+    }
+
     bool gallery_page::handle(const luil::app_message& message)
     {
         if (const auto* const color { message.get<gallery_color_intent>() }; color != nullptr)
@@ -669,7 +674,7 @@ namespace demo {
         markdown.text = u8"### 마크다운 hover\n**굵게**, *기울임*, 인라인 코드와 링크를 지원합니다.\n\n- 팝업 위에서도 열린 상태 유지\n- 긴 내용은 휠로 스크롤\n\n[테마 설정](app:theme) · [탭 "
                         u8"예제](app:tabs) · [링크 실행](app:sample)";
         markdown.activate_link = follow_link;
-        hover->set_tooltip_content(luil::make_markdown_tooltip(std::move(markdown), 340.0f));
+        hover->set_tooltip_content(luil::make_markdown_tooltip(std::move(markdown), 340.0f, {}, app_style_));
         auto hover_row { row(u8"gallery/hover-row") };
         hover_row->add_fit(std::move(hover));
         page.add(std::move(hover_row), luil::text_button_height);
