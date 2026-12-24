@@ -1124,6 +1124,7 @@ add_executable(luil_tests
     tray_icon_tests.cpp
     tsf_input_tests.cpp
     uia_provider_tests.cpp
+    update_schedule_tests.cpp
     utf8_tests.cpp
     webview_drop_tests.cpp
     webview_failure_tests.cpp

@@ -658,7 +658,7 @@ namespace luil::win32 {
                 // 이 시각을 답한 표면만 깨운다.
                 // 보조 창 하나의 caret 깜빡임이나 회전 표시가 모든 창을
                 // 같은 주기로 끌고 가던 자리다 (rendering.md).
-                invalidate_surfaces(timer_wake_);
+                invalidate_surfaces(update_schedule_.wake());
                 // 다음 예고는 **여기서** 다시 건다. 깨운 표면이 실제로
                 // 그려지는지에 기대지 않는다 — 최소화된 창은
                 // `InvalidateRect`에도 `WM_PAINT`가 오지 않고 popup은 자기
