@@ -244,4 +244,16 @@ namespace luil::win32 {
             area.bottom = std::min(area.bottom, monitor.bottom - autohide_reveal_pixels);
         return area;
     }
+
+    // 저장 배치 없이 처음 여는 창의 사각형이다 (화면 좌표, 물리 픽셀). 주 창과 보조 창이 같은 규칙을 쓴다.
+    //  - 청한 크기가 작업 영역을 넘으면 작업 영역으로 줄이고, 작업 영역 밖으로 나가면 안으로 민다.
+    //  - 최소 크기 아래로는 줄이지 않는다. 최소 크기가 작업 영역보다 크면 넘치되 왼쪽 위가 작업 영역에 맞아 제목 표시줄이
+    //    화면에 남는다. 청한 크기가 최소 크기보다 작아도 여기서 늘리지 않는다.
+    [[nodiscard]] inline screen_area first_window_area(const screen_area& requested, const int minimum_width, const int minimum_height, const screen_area& work) noexcept
+    {
+        const int width { std::min(requested.right - requested.left, std::max(work.right - work.left, minimum_width)) };
+        const int height { std::min(requested.bottom - requested.top, std::max(work.bottom - work.top, minimum_height)) };
+        const auto [x, y] { clamp_popup_position(requested.left, requested.top, width, height, work) };
+        return { x, y, x + width, y + height };
+    }
 }

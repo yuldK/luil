@@ -1528,6 +1528,70 @@ TEST_CASE("The first window without a saved placement is fitted into the work ar
     CHECK(pushed.before_show.bottom - pushed.before_show.top == MulDiv(corner.initial_height, static_cast<int>(pushed.dpi), 96));
 }
 
+TEST_CASE("A secondary window without a saved placement is fitted into the work area", "[win32][window][first-fit]")
+{
+    const MONITORINFO monitor { test_monitor() };
+    const RECT& work { monitor.rcWork };
+    const auto tree { std::make_shared<const luil::ui_tree>(std::make_unique<luil::root_element>()) };
+    auto frame { std::make_shared<luil::ui_frame>() };
+    // 어느 모니터에서도 작업 영역을 넘는 크기다.
+    luil::ui_window oversized { .id = u8"oversized", .width = 20000, .height = 20000 };
+    oversized.caption.title = u8"oversized window";
+    oversized.tree = tree;
+    luil::ui_window anchored { .id = u8"anchored", .width = 20000, .height = 200 };
+    anchored.caption.title = u8"wide anchored window";
+    anchored.screen_anchor = luil::window_screen_anchor { .screen = { work.left + 300, work.top + 200 } };
+    anchored.tree = tree;
+    // 최소 폭이 작업 영역보다 크면 그 폭을 지킨다.
+    //  - OS가 허락하는 창의 가장 큰 폭은 화면보다 조금 넓을 뿐이라 조금만 넘긴다.
+    const int system_dpi { static_cast<int>(choose_scale_override().system_dpi) };
+    const int rigid_width { MulDiv(static_cast<int>(work.right - work.left) + 8, 96, system_dpi) };
+    luil::ui_window rigid { .id = u8"rigid", .width = 20000, .height = 20000, .minimum_width = static_cast<float>(rigid_width), .minimum_height = 120 };
+    rigid.caption.title = u8"rigid window";
+    rigid.tree = tree;
+    // 저장 배치는 다듬지 않는다.
+    luil::ui_window saved { .id = u8"saved", .width = 300, .height = 200 };
+    saved.caption.title = u8"saved window";
+    saved.initial_placement = luil::window_placement { work.left + 200, work.top + 100, work.right - work.left, work.bottom - work.top };
+    saved.tree = tree;
+    frame->windows = { oversized, anchored, rigid, saved };
+
+    live_placement_delegate probe {};
+    probe.exercise = [&](luil::app_host&) {
+        const auto bounds_of = [](const wchar_t* const title) {
+            const HWND window { FindWindowW(L"Luil.Test.LivePlacement.Secondary", title) };
+            REQUIRE(window != nullptr);
+            return std::pair { window, actual_bounds(window) };
+        };
+        const auto [filled, filled_bounds] { bounds_of(L"oversized window") };
+        MONITORINFO shown_on {};
+        shown_on.cbSize = sizeof(shown_on);
+        REQUIRE(GetMonitorInfoW(MonitorFromWindow(filled, MONITOR_DEFAULTTONEAREST), &shown_on));
+        const RECT expected { luil::win32::maximized_window_bounds(shown_on) };
+        CHECK(EqualRect(&filled_bounds, &expected) != FALSE);
+
+        const auto [wide, wide_bounds] { bounds_of(L"wide anchored window") };
+        const RECT available { luil::win32::maximized_window_bounds(monitor) };
+        CHECK(wide_bounds.left == available.left);
+        CHECK(wide_bounds.right == available.right);
+        CHECK(wide_bounds.top == work.top + 200);
+        CHECK(wide_bounds.bottom - wide_bounds.top == MulDiv(200, static_cast<int>(GetDpiForWindow(wide)), 96));
+
+        const auto [stiff, stiff_bounds] { bounds_of(L"rigid window") };
+        CHECK(stiff_bounds.left == expected.left);
+        CHECK(stiff_bounds.top == expected.top);
+        CHECK(stiff_bounds.right - stiff_bounds.left == MulDiv(rigid_width, static_cast<int>(GetDpiForWindow(stiff)), 96));
+        CHECK(stiff_bounds.right > expected.right);
+        CHECK(stiff_bounds.bottom == expected.bottom);
+
+        const RECT kept { bounds_of(L"saved window").second };
+        CHECK(kept.right - kept.left == work.right - work.left);
+        CHECK(kept.bottom - kept.top == work.bottom - work.top);
+        CHECK(kept.left > work.left);
+    };
+    probe.run(saved_test_placement(monitor), frame);
+}
+
 TEST_CASE("Initial placement respects inactive startup policies", "[win32][window]")
 {
     wchar_t executable[32768] {};

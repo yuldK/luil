@@ -57,7 +57,7 @@ Id가 계속 publish되는 동안 creation failure를 기억해 frame마다 다�
 
 `x`, `y`는 main window client origin 기준 logical offset이며, `width`, `height`는 요청한 logical client size다. 이 값들은 생성할 때만 사용한다. 이후 배치는 사용자 이동과 resize가 소유하며 같은 id를 다시 publish해도 원래 위치로 돌아가지 않는다.
 
-초기 rectangle은 main window의 현재 scale로 변환한 뒤 가장 가까운 monitor work area에 제한한다. Win32 창은 비클라이언트가 0이라 client 사각형이 곧 창 사각형이고 프레임 두께를 더하지 않는다. 생성 뒤에는 해당 window가 위치한 monitor의 DPI를 따른다. `minimum_width`, `minimum_height`는 live policy이며 이후 Win32 minimum-size query에 최신 값이 쓰인다.
+초기 rectangle은 main window의 현재 scale로 변환한 뒤 가장 가까운 monitor work area에 제한한다. 규칙은 주 창과 같다([창](concepts/window.md)). 청한 크기가 work area보다 크면 work area로 줄이고, 밖으로 나가면 안으로 민다. 최소 크기 아래로는 줄이지 않는다. 최소 크기가 work area보다 크면 왼쪽 위를 work area에 맞춘다. 실제 크기는 `metrics`로 받는다. Win32 창은 비클라이언트가 0이라 client 사각형이 곧 창 사각형이고 프레임 두께를 더하지 않는다. 생성 뒤에는 해당 window가 위치한 monitor의 DPI를 따른다. `minimum_width`, `minimum_height`는 live policy이며 이후 Win32 minimum-size query에 최신 값이 쓰인다.
 
 자리를 정하는 길이 둘 더 있다. 우선순위는 `initial_placement` → `screen_anchor` → `x`·`y`다.
 
