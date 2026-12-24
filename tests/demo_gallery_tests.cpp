@@ -160,6 +160,38 @@ TEST_CASE("Theme demo uses shared visual pickers and publishes the selected appe
     REQUIRE(tree.find({ luil::ui_element_kind::choice_group, u8"accent" })->accessibility().role == luil::access_role::radio_group);
 }
 
+TEST_CASE("The theme settings come back from the text the theme page saved", "[demo][gallery][settings]")
+{
+    demo::theme_page saved {};
+    send(saved, demo::theme_intent { luil::theme_preference::dark });
+    send(saved, demo::app_accent_intent { true });
+    send(saved, demo::accent_intent { std::u8string { demo::app_accent_id } });
+    const std::u8string text { saved.settings_text() };
+
+    demo::theme_page restored {};
+    restored.restore_settings(text);
+    REQUIRE(restored.appearance() == saved.appearance());
+    REQUIRE(restored.settings_text() == text);
+    // 앱 강조색까지 스타일에 다시 실린다.
+    const std::span<const luil::accent_definition> accents { luil::accents_of(*restored.style()) };
+    REQUIRE(std::ranges::any_of(accents, [](const luil::accent_definition& accent) { return accent.id == demo::app_accent_id; }));
+}
+
+TEST_CASE("A broken settings file leaves the theme page at its current values", "[demo][gallery][settings]")
+{
+    demo::theme_page page {};
+    const std::u8string before { page.settings_text() };
+
+    page.restore_settings(u8"");
+    page.restore_settings(u8"\x01\x02 garbage without a separator");
+    page.restore_settings(u8"theme=dar\ncolor_scheme=no-such-scheme\nshape_style=\napp_accent=yes\nunknown=1\n");
+    REQUIRE(page.settings_text() == before);
+
+    // 망가진 줄 옆의 온전한 줄은 읽는다. CRLF로 저장한 파일도 같다.
+    page.restore_settings(u8"theme=light\r\n??\r\ncolor_scheme=no-such-scheme\r\n");
+    REQUIRE(page.appearance().theme == luil::theme_preference::light);
+}
+
 TEST_CASE("Re-pressing the sample menu button of the theme page leaves the menu closed", "[demo][gallery][reopen]")
 {
     demo::theme_page page {};
