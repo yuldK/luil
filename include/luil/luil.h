@@ -143,6 +143,7 @@
 #include "luil/app/ui_window.h"
 #include "luil/app/docked_surface.h"
 #include "luil/app/device_request.h"
+#include "luil/app/background_work.h"
 #include "luil/app/color_picker_popup.h"
 #include "luil/app/date_picker_popup.h"
 #include "luil/app/file_dialog.h"
