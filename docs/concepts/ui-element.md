@@ -23,9 +23,9 @@ kind의 수는 두 대역으로 나뉜다.
 | 라이브러리 | 0 ~ 1023 | 프레임워크 kind (`end_of_library_kinds` 앞까지) |
 | 앱 | 1024 ~ | `application_element_kind(index)` = 1024 + index |
 
-예약 대역은 처음에 64였다. 프레임워크 kind가 그것을 넘어 표·목록의 펼침 단추와 탭 막대의 새 kind가 앱의 첫 kind들(`application_element_kind(0)`~`(5)`)과 같은 수가 되었고, kind로 찾는 코드(`ids_of_kind`, 정책의 kind 판정)가 서로를 집을 수 있는 상태였다. 예약 대역을 지금 쓰는 것의 열 배가 넘는 1024로 넓혔다. 새 프레임워크 kind는 `end_of_library_kinds` 바로 위에 더하고, 그 값이 앱 대역에 닿으면 `static_assert`가 막는다. `is_application_element_kind`는 앱 대역인지 답한다.
+라이브러리 대역이 프레임워크 kind 수보다 넉넉한 것은 두 대역이 겹치면 kind로 찾는 코드(`ids_of_kind`, 정책의 kind 판정)가 서로를 집기 때문이다. 새 프레임워크 kind는 `end_of_library_kinds` 바로 위에 더하고, 그 값이 앱 대역에 닿으면 `static_assert`가 막는다. `is_application_element_kind`는 앱 대역인지 답한다.
 
-이 변경으로 앱 kind의 수가 한 번 바뀌었다(64 + index → 1024 + index). `application_element_kind(index)`로 상수를 만든 앱은 다시 빌드하면 그대로 맞는다. kind 수를 직접 적었거나 저장해 둔 곳(설정 파일, 자동화 script의 AutomationId `kind:owner`)은 앱마다 고쳐야 한다. 자동화 script는 kind 수를 코드에 박지 않는다.
+앱 kind의 상수는 `application_element_kind(index)`로 만든다. kind 수를 직접 적거나 저장하지 않으며, 자동화 script도 AutomationId `kind:owner`의 kind 수를 코드에 박지 않는다.
 
 액션은 `std::function<std::vector<input_action>(const ui_action_context&)>`이며 상태를 직접 바꾸지 않는다. 액션은 메시지만 반환하고 logic 또는 UI가 해당 메시지를 실행한다.
 
@@ -55,10 +55,23 @@ struct draw_context
     bool maximized;
     bool fullscreen;
     ui_metrics metrics;
+    text::line_break_policy wrap_policy;
+    bool reduce_motion;
+    color_theme theme;
+    bool backdrop;
+    bool window_active;
 };
 ```
 
 element는 테마·DPI·폰트 선택을 소유하지 않고 draw context로 받는다. `now`는 tooltip delay와 caret blink의 순수 계산에 사용한다. `metrics`는 앱 스타일의 치수(본문·작은 글자 크기, 컨트롤·행 모서리)로, 기본값이 내장 스타일과 같아 채우지 않은 context도 같은 그림이다 ([테마와 글꼴](theming.md)).
+
+- `wrap_policy`는 배치한 줄 없이 그리면서 접는 글(`draw_text_block`)이 config가 비었을 때 쓰는 여러 줄 정책이다.
+- `reduce_motion`이 참이면 도는 표시는 멈춘 그림을 그리고 다음 frame을 청하지 않는다. `update_context::reduce_motion`과 같은 값이다.
+- `theme`이 `color_theme::high_contrast`면 팔레트가 사용자가 OS에서 고른 색이라 덮지 않는다.
+- `backdrop`은 배경 효과가 실제로 선 popup에서만 참이다. 창 바탕을 대신하는 판(메뉴 몸통)은 이때 바탕을 칠하지 않는다.
+- `window_active`가 거짓이면 caption이 제목과 글리프를 흐리게 그린다. 창이 하나인 모바일은 늘 참이다.
+
+자식에게 팔레트나 배율을 바꾼 문맥을 줄 때는 `derive_draw_context(context, palette, scale)`를 쓴다. 문맥을 필드마다 옮겨 적으면 새 필드가 조용히 빠진다.
 
 `interaction_snapshot`에는 hover, press, focus, menu highlight, drag 표시가 값으로 들어 있다. element는 자신의 id와 비교하기만 하며 표면 선택은 window 계층이 한다. `ui_tree::cursor_at()`은 현재 잡고 있는 element 또는 hit 대상의 cursor를 조회하고, 결과가 `inherit`이면 창 기본값을 사용한다. drag 중에는 시작 element가 cursor를 계속 결정한다.
 
