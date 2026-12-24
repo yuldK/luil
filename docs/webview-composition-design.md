@@ -138,6 +138,8 @@ Frame은 반복 publish되므로 navigation과 host-to-page message는 revision 
 
 `navigate_revision`과 `post_revision`을 한 frame에 함께 올려도 글은 버려진다. `Navigate`를 부른 직후에는 `NavigationStarting`이 아직 오지 않아 그 호출 안에서만 따로 센다. 이 표식을 host에 남기지 않는 까닭은 조각만 바뀌는 `Navigate`처럼 거두어 줄 사건이 오지 않는 호출이 있기 때문이다. application은 `navigation_completed`를 받거나 페이지의 message를 받은 뒤에 `post_revision`을 올린다. 견주기와 전달은 한 동작이 아니므로, 페이지가 막 시작해 host에 아직 알려지지 않은 이동은 이 판정이 보지 못한다.
 
+Windows host에서는 항해가 실패하면 주 문서의 주소가 가려던 주소로 남을 수 있다. 그때 그 출처를 적은 글은 브라우저의 오류 페이지로 가고 `post_message_dropped`가 오지 않을 수 있다. 다른 출처로 새지는 않는다. application은 `navigation_failed`를 받으면 `post_revision`을 올리지 않는다.
+
 보내지 않은 글은 `post_message_dropped`로 알린다. `url`이 그때의 주 문서이고 `error`가 까닭(`no target origin`, `invalid target origin`, `navigation in progress`, `origin mismatch`)이다. 버려도 그 revision은 쓴 것이다. 남겨 두면 다시 게시되는 frame마다 같은 알림이 난다.
 
 Page-to-host message는 `window.chrome.webview.postMessage`에서 JSON으로 온다. `web_message_received`는 serialize된 JSON과 source document URL을 포함한다. Trusted state를 바꾸기 전에 application이 message shape와 origin을 모두 검사해야 한다.
