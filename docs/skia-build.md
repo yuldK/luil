@@ -381,4 +381,4 @@ ctest --test-dir build/vs2026-tests-release -C Release -L desktop
 ```
 
 네트워크를 쓰지 않는 환경에서는 자산을 `third_party/skia-prep-archives`에 두고
-`-Offline`을 함께 준다. CI의 캐시 키가 핀 파일이므로 핀을 갱신하면 새로 받는다.
+`-Offline`을 함께 준다.
