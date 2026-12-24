@@ -1068,6 +1068,7 @@ if(LUIL_PLATFORM STREQUAL "macos")
         macos/metal_skia_renderer.mm
         macos/desktop_compat.cpp
         "${public_headers}/win32/drop_data.h"
+        macos/drag_format_rules.h
         macos/drop_data_macos.mm
         macos/input_script.h
         "${public_headers}/app/webview.h"
