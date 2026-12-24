@@ -1665,6 +1665,25 @@ TEST_CASE("A secondary window without a saved placement is fitted into the work 
     probe.run(saved_test_placement(monitor), frame);
 }
 
+TEST_CASE("A minimum size beyond the work area wins over the first fit", "[win32][window][first-fit]")
+{
+    const MONITORINFO monitor { test_monitor() };
+    const RECT& work { monitor.rcWork };
+
+    // 논리 픽셀로 작업 영역의 물리 픽셀보다 크게 적어 어느 배율에서도 넘친다. 시작 크기는 최소 크기와 같다.
+    luil::win32::window_config cramped {};
+    cramped.minimum_client_width = work.right - work.left + 100;
+    cramped.minimum_client_height = work.bottom - work.top + 100;
+    cramped.initial_width = cramped.minimum_client_width;
+    cramped.initial_height = cramped.minimum_client_height;
+    const placement_probe probe { run_placement_probe(cramped) };
+    // 최소 크기가 남고 넘치는 쪽은 오른쪽·아래다. 캡션이 있는 왼쪽 위는 작업 영역에 맞는다.
+    CHECK(probe.before_show.left == work.left);
+    CHECK(probe.before_show.top == work.top);
+    CHECK(probe.before_show.right - probe.before_show.left == MulDiv(cramped.minimum_client_width, static_cast<int>(probe.dpi), 96));
+    CHECK(probe.before_show.bottom - probe.before_show.top == MulDiv(cramped.minimum_client_height, static_cast<int>(probe.dpi), 96));
+}
+
 TEST_CASE("Initial placement respects inactive startup policies", "[win32][window]")
 {
     wchar_t executable[32768] {};
