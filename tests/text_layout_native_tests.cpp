@@ -7,6 +7,7 @@
 #include "luil/ui/draw_primitives.h"
 #include "luil/ui/font_scale.h"
 #include "luil/ui/markdown_element.h"
+#include "luil/ui/panel_element.h"
 #include "luil/ui/text_area_element.h"
 #include "luil/ui/ui_tree.h"
 #include "raster_probe.h"
@@ -1084,4 +1085,98 @@ TEST_CASE("A markdown tooltip wraps with the wrap policy of the given style", "[
     const luil::tooltip_config syllables { luil::make_markdown_tooltip(config, width, {}, style) };
     CAPTURE(width);
     REQUIRE(syllables.content->root()->bounds().height < words.content->root()->bounds().height);
+}
+
+namespace {
+    // 배율 2로 그린 글 tooltip의 상자와 그 안의 글이 차지하는 줄이다 (물리 픽셀).
+    struct drawn_text_tooltip
+    {
+        int top { -1 };
+        int bottom { -1 };
+        int ink_top { -1 };
+        int ink_bottom { -1 };
+    };
+
+    [[nodiscard]] drawn_text_tooltip draw_text_tooltip(const float small_font_size)
+    {
+        constexpr float scale { 2.0f };
+        const luil::ui_element_id id { luil::application_element_kind(1), u8"tip" };
+        auto target { std::make_unique<luil::panel_element>(id, luil::panel_config {}) };
+        target->set_tooltip(u8"설명 Agj");
+        target->arrange({ { 20.0f * scale, 20.0f * scale, 40.0f * scale, 10.0f * scale }, scale });
+        auto root { std::make_unique<luil::panel_element>(luil::ui_element_id { luil::ui_element_kind::root }, luil::panel_config {}) };
+        root->arrange({ { 0.0f, 0.0f, 400.0f * scale, 300.0f * scale }, scale });
+        root->set_content(std::move(target));
+        const luil::ui_tree tree { std::move(root) };
+
+        luil::ui_color_palette palette { luil::color_palette_for(luil::color_theme::dark) };
+        palette.window_background = 0xFF000000u;
+        palette.tooltip_background = 0xFF202080u;
+        palette.tooltip_border = 0xFF808020u;
+        luil::ui_metrics metrics {};
+        metrics.small_font_size = small_font_size;
+        luil::testing::raster_frame frame { static_cast<int>(400.0f * scale), static_cast<int>(300.0f * scale), palette, scale };
+        frame.set_metrics(metrics);
+        frame.set_typeface(luil::configured_ui_typeface());
+        const std::chrono::steady_clock::time_point started {};
+        frame.draw(tree, { .hovered = id, .hover_started_at = started }, started + luil::tooltip_delay);
+
+        // 상자는 대상 왼쪽 끝에 맞고 3 논리 픽셀 아래에 선다. 왼쪽 여백 안의 열로 높이를 잰다.
+        drawn_text_tooltip result {};
+        const int left { static_cast<int>(20.0f * scale) };
+        const int probe { left + 4 };
+        // root panel이 창 전체를 칠하므로 바탕은 그려진 모서리에서 읽는다.
+        const luil::ui_color background { frame.pixel_at(0, 0) };
+        for (int y { 0 }; y < static_cast<int>(300.0f * scale); ++y)
+            if (frame.pixel_at(probe, y) != background)
+            {
+                if (result.top < 0)
+                    result.top = y;
+                result.bottom = y + 1;
+            }
+        REQUIRE(result.top >= 0);
+        int right { probe };
+        while (right < static_cast<int>(400.0f * scale) && frame.pixel_at(right, result.top + 4) != background)
+            ++right;
+        // 테두리(배율 2에서 2픽셀) 안쪽에서 바탕이 아닌 화소가 글이다.
+        for (int y { result.top + 2 }; y < result.bottom - 2; ++y)
+            for (int x { left + 4 }; x < right - 4; ++x)
+                if (frame.pixel_at(x, y) != palette.tooltip_background)
+                {
+                    if (result.ink_top < 0)
+                        result.ink_top = y;
+                    result.ink_bottom = y + 1;
+                    break;
+                }
+        return result;
+    }
+}
+
+TEST_CASE("The text tooltip box grows with the small font so the text stays inside it", "[ui][text-layout][native][tooltip][raster]")
+{
+    // 내장 글꼴 크기에서는 상자가 22 논리 픽셀 그대로다.
+    const drawn_text_tooltip plain { draw_text_tooltip(luil::ui_metrics {}.small_font_size) };
+    CHECK(plain.bottom - plain.top == 44);
+
+    const auto inside = [](const drawn_text_tooltip& tip) {
+        CAPTURE(tip.top, tip.ink_top, tip.ink_bottom, tip.bottom);
+        CHECK(tip.bottom - tip.top > 44);
+        // 글의 위아래 끝이 상자의 가장자리에 닿지 않는다 (닿으면 잘린 것이다).
+        CHECK(tip.ink_top > tip.top + 2);
+        CHECK(tip.ink_bottom < tip.bottom - 2);
+    };
+    SECTION("큰 small_font_size")
+    {
+        inside(draw_text_tooltip(28.0f));
+    }
+    SECTION("시스템 글자 배율")
+    {
+        std::vector<float> sizes {};
+        for (int size { 0 }; size <= 64; ++size)
+            sizes.push_back(static_cast<float>(size) * 2.0f);
+        REQUIRE(luil::set_system_font_sizes(std::move(sizes)));
+        const drawn_text_tooltip large { draw_text_tooltip(luil::ui_metrics {}.small_font_size) };
+        static_cast<void>(luil::set_system_font_sizes({}));
+        inside(large);
+    }
 }
