@@ -279,7 +279,7 @@ namespace luil::win32 {
         void handle_hotkey(WPARAM number);
         void post_hotkey_reports(const std::vector<hotkey_report>& reports);
 
-        // --- 클립보드, 화면 남기기, 파일 대화상자 ---
+        // --- 클립보드, 화면 남기기, 파일 대화상자: application_window_requests.cpp ---
         void execute_clipboard_request(const clipboard_request& request) noexcept;
         void post_clipboard_change() noexcept;
         void execute_capture(const capture_request& request);

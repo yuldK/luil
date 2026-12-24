@@ -585,6 +585,7 @@ luil_add_source_filter(luil_files "win32/host"
     win32/application_window_placement.cpp
     win32/application_window_popups.cpp
     win32/application_window_repaint.cpp
+    win32/application_window_requests.cpp
     win32/application_window_secondary.cpp
     win32/application_window_shell.cpp
     win32/application_window_webviews.cpp
