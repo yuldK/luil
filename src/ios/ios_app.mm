@@ -3705,9 +3705,17 @@ namespace luil::ios {
     return [LuilTextPosition positionWithIndex:std::clamp<NSUInteger>([self luilIndexAtPoint:point], bounds.location, NSMaxRange(bounds))];
 }
 
+// 점이 든 글자의 구간이다.
 - (UITextRange*)characterRangeAtPoint:(CGPoint)point
 {
     const NSUInteger index { [self luilIndexAtPoint:point] };
+    // 가장 가까운 경계가 글자의 뒤쪽이면(글자의 뒤쪽 절반, 접은 줄의 끝) 점은 그 앞 글자 안이다. 쓰는 방향과 상관없이 자리로 가린다.
+    if (index > 0 && self.owner != nullptr)
+    {
+        const NSRange previous { [_text rangeOfComposedCharacterSequenceAtIndex:index - 1] };
+        if (CGRectContainsPoint(self.owner->text_range_rect(previous), point))
+            return [LuilTextRange rangeWithRange:previous];
+    }
     if (index >= _text.length)
         return [LuilTextRange rangeWithRange:NSMakeRange(_text.length, 0)];
     return [LuilTextRange rangeWithRange:[_text rangeOfComposedCharacterSequenceAtIndex:index]];
