@@ -2267,3 +2267,27 @@ TEST_CASE("Leaving the toasts page closes the teaching tip before the departing 
     REQUIRE(page.next_expiry().has_value() == false);
     REQUIRE(page.make_focus_request()->id == opened->id);
 }
+
+TEST_CASE("The toasts page stops a toast's clock while it is attended and removes it on close", "[demo][toasts]")
+{
+    demo::toasts_page page {};
+    const auto page_tree { toasts_tree(page) };
+    press(page, page_tree, { demo::kind_toast_trigger, u8"expiring" });
+    REQUIRE(page.next_expiry().has_value());
+
+    // 다루는 동안에는 만료를 예고하지 않고, 토스트는 멈춘 모양으로 선다.
+    REQUIRE(page.handle(luil::app_message { demo::toast_attention_intent { u8"toast-1", true } }));
+    REQUIRE(page.next_expiry().has_value() == false);
+    REQUIRE(tip_overlay(page).find({ luil::ui_element_kind::toast_action, u8"toast-1" }) != nullptr);
+    REQUIRE(page.handle(luil::app_message { demo::toast_attention_intent { u8"toast-1", false } }));
+    REQUIRE(page.next_expiry().has_value());
+
+    const luil::ui_element_id close { luil::ui_element_kind::toast_close, u8"toast-1" };
+    const luil::ui_tree shown { tip_overlay(page) };
+    const luil::ui_element* const button { shown.find(close) };
+    REQUIRE(button != nullptr);
+    run(page, button->action(luil::ui_trigger::left_click), close);
+    REQUIRE(page.make_overlay() == nullptr);
+    // 지운 토스트의 늦은 알림은 흘려보낸다.
+    REQUIRE(page.handle(luil::app_message { demo::toast_attention_intent { u8"toast-1", false } }));
+}

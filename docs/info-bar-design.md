@@ -1,6 +1,6 @@
 # 정보 막대
 
-화면 안에 남아 있는 상태 알림을 라이브러리가 짓는다. 토스트는 시간이 지나면 사라지고 정보 막대는 사용자가 닫거나 앱이 지울 때까지 남는다. 심각도 글리프, 제목, 줄이 바뀌는 본문, 동작 단추 하나, 닫기 단추를 담는다. 공개 형식은 [info_bar_element.h](../include/luil/ui/info_bar_element.h)의 `info_bar_config`·`info_bar_element`와 [severity.h](../include/luil/ui/severity.h)의 `ui_severity`다.
+화면 안에 남아 있는 상태 알림을 라이브러리가 짓는다. [토스트](#토스트)는 모서리에 잠깐 떠 시간이 지나면 사라지고 정보 막대는 사용자가 닫거나 앱이 지울 때까지 배치 안에 남는다. 심각도 글리프, 제목, 줄이 바뀌는 본문, 동작 단추 하나, 닫기 단추를 담는다. 공개 형식은 [info_bar_element.h](../include/luil/ui/info_bar_element.h)의 `info_bar_config`·`info_bar_element`와 [severity.h](../include/luil/ui/severity.h)의 `ui_severity`다.
 
 이 기능은 심각도 표현의 소유자이기도 하다. 심각도 색과 글리프는 공용이고, 토스트와 [확인 대화 상자](message-box-design.md)도 그것을 쓴다. 공통 부분은 비공개 [severity_paint.h](../src/ui/severity_paint.h)의 `severity_color`·`severity_glyph`다.
 
@@ -8,7 +8,7 @@
 
 앱이 화면 안에 남는 알림을 만들려면 토스트를 흉내 내거나 전부 직접 짓는다.
 
-- `toast_element`는 상주형으로 쓸 수 없다. `toast_stack_element`가 높이를 `toast_height`(40)로 고정하고 본문은 한 줄로 줄인다(`draw_text_within`). 닫기 단추가 없고, 동작 단추는 `set_tab_stop(false)`라 키보드로 누를 수 없다([toast_element.cpp](../src/ui/toast_element.cpp)). 스스로 사라지는 알림에 초점이 얹혀 증발하지 않게 한 선택이다. (여러 줄 토스트는 `toast_config::max_lines`를 정한 때만이다 — [컨트롤의 작은 표현 칸](control-detail-design.md#토스트의-가운데-자리-단추-폭-줄-수).)
+- `toast_element`는 상주 알림의 자리가 아니다. 모서리에 떠 내용을 덮고, 제목이 없으며, `toast_config::max_lines`를 정하지 않으면 본문이 높이 40의 한 줄이다([컨트롤의 작은 표현 칸](control-detail-design.md#토스트의-가운데-자리-단추-폭-줄-수)).
 - 심각도 색·글리프가 `toast_element.cpp`의 익명 namespace 함수 `severity_color`·`severity_glyph`에 갇혀 있다. 배지는 두 심각도의 글리프를 `badge_paint.cpp`의 `tone_glyph`에 따로 적었다. 같은 경고가 자리마다 달라지고, 고대비 규칙을 한쪽만 지킬 수 있다.
 - 줄이 바뀌는 본문의 높이를 행 stack이 답하지 못한다. 가로 stack은 자식에게 폭 제한 없이 크기를 묻는다([stack_element.cpp](../src/ui/stack_element.cpp)의 `preferred_size`). 글리프·`wrap` label·단추를 행으로 묶으면 label은 한 줄 높이를 답하고, 담는 쪽의 `add_fit`이 그 높이로 자리를 잡아 줄 바뀐 글이 넘친다. 앱은 `measure_text_block`으로 폭을 빼 가며 높이를 직접 센다.
 - 접근 이름에 심각도가 없다. 토스트의 이름은 본문뿐이라 화면을 보지 않는 사용자는 경고와 정보를 가를 수 없다.
@@ -105,7 +105,7 @@ column.add_fit(std::make_unique<luil::info_bar_element>(std::move(bar)));  // �
 
 - `info_bar_action`: `text_button_element`(normal). `action_label`과 `action`이 둘 다 있을 때만 만든다. 하나만 있으면 눌러도 아무 일 없는 단추라 만들지 않는다.
 - `info_bar_close`: `button_element(codicons::icon_close, button_visual_role::toolbar)`. `close`가 있을 때만 만든다.
-- 둘 다 손 모양 커서이고 **Tab 자리다.** 토스트가 비운 까닭(곧 사라지는 알림)이 상주 알림에는 없다.
+- 둘 다 손 모양 커서이고 **Tab 자리다.** 만료가 있는 토스트가 비운 까닭(곧 사라지는 알림)이 상주 알림에는 없다.
 - kind 셋은 `ui_element_id.h`의 `end_of_library_kinds` 바로 위에 더한다.
 
 **그리기.** 치수는 논리 픽셀이고 그릴 때 배율을 곱한다.
@@ -143,6 +143,33 @@ success가 키 컬러를 쓰지 않는 까닭은 앱의 강조색이 붉을 때 
 - 단추 둘은 `button`이다. 이름은 `action_label`과 `close_tooltip`(`close_access_name`이 있으면 그것)이고 Invoke를 낸다. UIA에서는 Text 아래에 Button이 선다(토스트와 같은 모양).
 - 닫으면 앱이 막대를 짓지 않고, 막대 안에 있던 초점은 거둬진다([keyboard-focus-design.md](keyboard-focus-design.md)). 다음 Tab은 처음부터다. 어디로 옮길지는 앱이 `ui_frame::focus`로 정한다([deferred-focus-design.md](deferred-focus-design.md)).
 - Esc는 처리하지 않는다. 막대는 초점 밖에서도 남는 글이다.
+
+## 토스트
+
+모서리에 쌓이는 잠깐의 알림이다. 형식은 [toast_element.h](../include/luil/ui/toast_element.h)의 `toast_config`·`toast_stack_config`다. 목록, 순서, 만료, 지우기는 앱 상태이고 라이브러리는 그리기와 알림만 맡는다. 앱은 만료 시각에 목록에서 빼고 frame을 다시 게시한다.
+
+**단추.** `action_label`과 `action`이 있으면 동작 단추(`toast_action`)가, `dismiss`가 있으면 오른쪽 끝에 닫기 단추(`toast_close`)가 선다. 닫기의 이름은 `close_tooltip`이고 비면 정보 막대와 같은 "닫기"다. 단추를 눌러도 토스트는 스스로 사라지지 않는다.
+
+**Tab 자리.** `duration`이 0인 토스트의 단추만 Tab 자리다. 만료가 있는 토스트의 단추에 Tab이 서면, 토스트가 사라질 때 초점이 갈 곳을 잃고 평소의 Tab 순서가 알림이 뜰 때마다 바뀐다.
+
+**명령으로 들어가기.** `ui_command::focus_toasts`를 액션으로 낸다. 키는 라이브러리가 정하지 않으므로 앱이 단축키(`app_command`)나 단추에 건다. `interaction_controller`가 받아 처리하고 플랫폼에는 넘기지 않는다. `app_host::post_ui_command`로 낸 것은 controller를 거치지 않아 아무 일도 하지 않는다.
+
+- 활성 창의 첫 토스트 단추에 초점 테를 세운다. 그 창에 단추가 없으면 주 창의 것이다. 만료가 있는 토스트의 단추도 선다. 누를 단추가 없거나 가둠(modal)이 그것을 막으면 아무 일도 하지 않는다. 명령으로 이미 들어와 있어도 같다.
+- Tab이나 누름으로 토스트 단추에 선 채 명령을 내면 초점은 그대로 두고 그 자리에서 들어간다. 그때의 온 자리는 그 단추다.
+- 들어온 동안 Tab·Shift+Tab은 그 창의 토스트 단추 사이를 돈다. 앱의 `order_focus`는 묻지 않는다. Space·Enter가 단추를 누른다.
+- Esc는 들어오기 전 자리로 돌아간다. 토스트는 닫지 않는다.
+- 초점 단추가 사라지면(닫기, 동작 뒤 지우기, 만료) 온 자리로 돌아간다. `focus_on_removal`보다 앞선다. 온 자리가 없었거나 그 사이 사라졌으면 초점을 거둔다.
+- 누름, 보조 기술, 창 전환처럼 다른 길로 토스트를 떠나면 온 자리를 잊는다. 명령 없이 Tab으로 들어온 남는 토스트에는 온 자리가 없다.
+
+**시계 멈춤.** `attention`은 사용자가 그 토스트를 읽거나 다루는 중인가가 바뀔 때 나온다. 마우스·펜 포인터가 위에 있거나, 토스트를 누르고 있거나(터치 포함), 초점이 그 단추에 있으면 "중"이다. 겹치면 한 번만 알리고 모두 끝나야 거짓이다. 앱의 몫은 이렇다.
+
+1. 참이면 그 토스트의 만료 판정과 다음 만료 예고를 멈추고 `toast_config::paused`를 세워 게시한다.
+2. 거짓이면 `shown_at`을 멈춘 만큼 뒤로 밀고 `paused`를 내린다.
+3. 모르는 id의 알림은 흘려보낸다. 다루는 중인 토스트를 앱이 지우면 거짓이 그 뒤에 온다.
+
+`paused`를 따로 두는 까닭은 흐려짐, 다음 갱신 예고, 만료 뒤 누름 버리기를 라이브러리가 `shown_at + duration`으로 하기 때문이다. 알림만 받고 이 칸을 세우지 않으면 멈춘 토스트가 계속 흐려지고 누름이 버려진다. 멈춘 토스트는 불투명하게 서고 갱신을 예고하지 않으며 누름을 받는다. Tab 자리는 `duration`만 본다. `attention`을 주지 않은 토스트는 멈추지 않는다. 명령으로 들어간 뒤 만료되면 초점은 온 자리로 돌아간다.
+
+**접근성.** 토스트는 `alert`이고 이름은 본문이다. 새로 서면 아래 결정 6의 길로 한 번 알린다. 단추 둘은 그 아래의 `button`이고 Invoke를 낸다. Tab 자리가 아닌 단추는 보조 기술의 초점 요청을 받지 않는다. 명령으로 옮긴 초점은 보통의 초점 알림이 된다.
 
 ## 결정
 
@@ -183,6 +210,8 @@ success가 키 컬러를 쓰지 않는 까닭은 앱의 강조색이 붉을 때 
 - [info_bar_inline_tests.cpp](../tests/info_bar_inline_tests.cpp): 한 줄 배치가 본문부터 줄이는지, `minimum_height`가 다듬어지는 경계.
 - [severity_paint_tests.cpp](../tests/severity_paint_tests.cpp): 네 심각도의 색과 글리프, 고대비에서 색이 같아져도 글리프는 모두 다른지.
 - [raster_draw_tests.cpp](../tests/raster_draw_tests.cpp): 네 심각도의 테 색(info의 보조 글자색은 알파가 있어 바탕과 섞인 값이다), 바탕, 단추의 자리. raster 시험은 글꼴을 싣지 않아 글리프 픽셀은 볼 수 없다.
+- [toast_element_tests.cpp](../tests/toast_element_tests.cpp)·[toast_layout_tests.cpp](../tests/toast_layout_tests.cpp): 토스트의 자리, 흐려짐, 만료 뒤 누름.
+- [toast_interaction_tests.cpp](../tests/toast_interaction_tests.cpp): 토스트의 Tab 자리, 닫기 단추의 자리와 접근 tree, 명령으로 들어가고 돌아오는 규칙, `attention`과 `paused`.
 - [accessibility_tests.cpp](../tests/accessibility_tests.cpp): 접근 tree에서 막대 아래 단추 둘이 서는지, 새로 선 live region의 알림. [uia_provider_tests.cpp](../tests/uia_provider_tests.cpp): 막대가 Text로 이름을 내고 단추 Invoke가 메시지를 나르는지.
 - [demo_gallery_tests.cpp](../tests/demo_gallery_tests.cpp)·[mobile_demo_page_tests.cpp](../tests/mobile_demo_page_tests.cpp): 데모 페이지에서 닫은 막대가 다시 열 때까지 사라지고, 폭이 바뀌면 다시 재는지.
 

@@ -1,8 +1,10 @@
 #pragma once
 
-// 토스트 페이지다: 심각도별 토스트와 액션 버튼이 있는 계속 남는 토스트, 그리고 닫기 전까지 남는 정보 막대.
+// 토스트 페이지다: 심각도별 토스트, "실행 취소"가 있는 계속 남는 토스트와 사라지는 토스트, 그리고 닫기 전까지 남는 정보 막대.
 // 토스트 목록과 만료 판정은 여기(앱)가 소유하고, 다른 페이지도
 // toast_request_intent로 토스트를 띄울 수 있다.
+// 토스트는 모두 닫기 단추가 있다. 라이브러리가 다루는 중이라고 알리면 페이지가 그 토스트의 시계를 멈춘다.
+// "토스트로 초점 옮기기" 단추와 셸의 F8이 `ui_command::focus_toasts`를 낸다.
 // 정보 막대가 열려 있는지는 앱 상태다. 막대는 닫기를 누르면 스스로 사라지지 않고, 이 페이지가 다음 frame에 막대를 짓지 않는다.
 // OS 알림 구역은 앱 창 밖 Windows 알림 센터에 올리고 바꾸고 거두는 예다 (os-notification-design.md).
 //  - 페이지는 요청(`os_notification_request_intent`)만 던진다. 셸(demo_main)이 `show_notification`·`close_notification`을 부르고
@@ -27,10 +29,23 @@
 
 namespace demo {
     // --- 이 페이지의 메시지 ---
-    // 계속 남는 토스트의 실행 취소·닫기다.
+    // 토스트의 "실행 취소"다. 그 토스트를 지운다.
     struct toast_undo_intent
     {
         std::u8string id {};
+    };
+
+    // 토스트의 닫기 단추다.
+    struct toast_close_intent
+    {
+        std::u8string id {};
+    };
+
+    // 사용자가 토스트를 다루기 시작했거나 끝냈다 (`toast_config::attention`).
+    struct toast_attention_intent
+    {
+        std::u8string id {};
+        bool attended { false };
     };
 
     // 페이지 본문의 휠 스크롤이다.
@@ -163,9 +178,16 @@ namespace demo {
             luil::toast_severity severity { luil::toast_severity::info };
             std::chrono::steady_clock::time_point shown_at {};
             std::chrono::milliseconds duration { 0 };
+            bool undoable { false };
+            // 시계를 멈춘 시각이다. 비면 흐른다. 다시 흘릴 때 멈춘 만큼 `shown_at`을 뒤로 민다.
+            std::optional<std::chrono::steady_clock::time_point> paused_at {};
         };
 
-        void push(std::u8string text, luil::toast_severity severity, std::chrono::milliseconds duration);
+        void push(const toast_request_intent& request);
+        // 목록에서 그 토스트를 지운다. 없으면 아무것도 하지 않는다.
+        void remove(std::u8string_view id);
+        // 다루는 중이면 시계를 멈추고, 끝났으면 다시 흘린다.
+        void attend(std::u8string_view id, bool attended);
         // OS 알림 구역을 페이지에 더한다.
         void add_os_notification_card(page_layout& page) const;
         // 안내 풍선 구역(대상 단추, 여는 단추 둘, 상태 label)을 페이지에 더한다.

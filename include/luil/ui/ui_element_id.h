@@ -229,6 +229,8 @@ namespace luil {
         table_cell,
         // 메뉴 안의 누르지 않는 묶음 제목 줄이다 (`menu_item_kind::header`).
         menu_header,
+        // 토스트의 닫기 단추다 (`toast_config::dismiss`). owner는 토스트 설정의 id다.
+        toast_close,
         end_of_library_kinds,
         // 앱이 정의하는 kind는 이 값부터다 (`application_element_kind`).
         // 라이브러리 kind가 늘어도 앱 상수가 밀리지 않도록 예약 대역을 넉넉히 둔다 (지금 쓰는 것의 열 배 넘게).

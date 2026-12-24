@@ -1,8 +1,11 @@
 #include "luil/ui/toast_element.h"
 
+#include "luil/generated/codicons.h"
+#include "luil/ui/button_element.h"
 #include "luil/ui/dialog_elements.h"
 #include "luil/ui/draw_primitives.h"
 #include "luil/ui/text_block.h"
+#include "ui/default_text.h"
 #include "ui/severity_paint.h"
 #include "ui/text_button_paint.h"
 
@@ -26,6 +29,9 @@ namespace luil {
         constexpr float toast_glyph_size { 16.0f };
         constexpr float toast_glyph_gap { 8.0f };
         constexpr float toast_action_reserve { 16.0f };
+        // 동작 단추와 닫기 단추 사이, 단추와 토스트 오른쪽 가장자리 사이다.
+        constexpr float toast_button_gap { 4.0f };
+        constexpr float toast_button_inset { 8.0f };
         // 여러 줄 토스트의 위아래 여백이다.
         constexpr float toast_vertical_padding { 10.0f };
 
@@ -47,7 +53,11 @@ namespace luil {
         // 글을 뺀 나머지 폭이다. 맞춤 폭을 잴 때 더하고 높이를 재거나 그릴 때 뺀다.
         [[nodiscard]] float reserved_width(const toast_config& config) noexcept
         {
-            const float trailing { has_action(config) ? action_width_of(config) + toast_action_reserve : toast_inset };
+            const float action { has_action(config) ? action_width_of(config) : 0.0f };
+            const float close { config.dismiss != nullptr ? toast_close_size : 0.0f };
+            const float between { action > 0.0f && close > 0.0f ? toast_button_gap : 0.0f };
+            const float buttons { action + between + close };
+            const float trailing { buttons > 0.0f ? buttons + toast_action_reserve : toast_inset };
             return toast_inset + toast_glyph_size + toast_glyph_gap + trailing;
         }
 
@@ -68,30 +78,49 @@ namespace luil {
         // 토스트는 내용 위에 뜨는 표면이다.
         // 액션 버튼이 없어도 몸통 클릭이 아래 element로 새지 않는다.
         set_hit_opaque(true);
-        if (config_.action_label.empty() || config_.action == nullptr)
-            return;
+        // 포인터가 위에 있는지는 hover 영역으로 센다. 초점·누름과 합쳐 `attention`을 내는 것은 controller다.
+        if (config_.attention != nullptr)
+            set_hover_region(hover_region_target {});
 
-        auto action { std::make_unique<text_button_element>(ui_element_id { ui_element_kind::toast_action, config_.id }, text_button_config { .text = config_.action_label }) };
-        // 스스로 사라지는 알림이다. 초점이 얹히면 그 초점이 증발한다 —
-        // Tab이 여기 서면 다음 Tab이 갈 곳을 잃는다.
-        action->set_tab_stop(false);
-        action->set_cursor(ui_cursor::hand);
-        if (config_.action_tooltip.empty() == false)
-            action->set_tooltip(config_.action_tooltip);
-        // 다 흐려진 토스트는 앱이 목록에서 지울 때까지 tree에 남는다. 그동안 보이지 않는 단추가 눌려 동작을 내면 유령이므로,
-        // 만료 시각이 지난 누름은 아무것도 내지 않는다.
-        //  - 누름에는 시각이 실리지 않아(`ui_action_context`) 누름을 처리하는 순간의 시계로 견준다.
-        //  - 몸통은 그 자리의 누름을 여전히 흡수한다 (`hit_opaque`). 그 틈은 앱이 만료 시각에 지우는 것으로 닫힌다.
-        ui_action pressed { config_.action };
-        if (config_.duration.count() > 0)
-            pressed = [action = std::move(pressed), expires = config_.shown_at + config_.duration](const ui_action_context& context) -> std::vector<input_action> {
-                if (std::chrono::steady_clock::now() >= expires)
-                    return {};
-                return action(context);
-            };
-        action->set_action(ui_trigger::left_click, std::move(pressed));
-        action_ = action.get();
-        add_child(std::move(action));
+        // 만료가 있는 알림의 단추는 Tab 자리가 아니다. 초점이 얹힌 채 사라지면 다음 Tab이 갈 곳을 잃는다.
+        // 그 단추에는 `ui_command::focus_toasts`로 들어간다.
+        const bool expiring { config_.duration.count() > 0 };
+        if (has_action(config_))
+        {
+            auto action { std::make_unique<text_button_element>(ui_element_id { ui_element_kind::toast_action, config_.id }, text_button_config { .text = config_.action_label }) };
+            if (expiring)
+                action->set_tab_stop(false);
+            action->set_cursor(ui_cursor::hand);
+            if (config_.action_tooltip.empty() == false)
+                action->set_tooltip(config_.action_tooltip);
+            // 다 흐려진 토스트는 앱이 목록에서 지울 때까지 tree에 남는다. 그동안 보이지 않는 단추가 눌려 동작을 내면 유령이므로,
+            // 만료 시각이 지난 누름은 아무것도 내지 않는다. 시계를 멈춘 토스트는 보이므로 받는다.
+            //  - 누름에는 시각이 실리지 않아(`ui_action_context`) 누름을 처리하는 순간의 시계로 견준다.
+            //  - 몸통은 그 자리의 누름을 여전히 흡수한다 (`hit_opaque`). 그 틈은 앱이 만료 시각에 지우는 것으로 닫힌다.
+            ui_action pressed { config_.action };
+            if (expiring && config_.paused == false)
+                pressed = [action = std::move(pressed), expires = config_.shown_at + config_.duration](const ui_action_context& context) -> std::vector<input_action> {
+                    if (std::chrono::steady_clock::now() >= expires)
+                        return {};
+                    return action(context);
+                };
+            action->set_action(ui_trigger::left_click, std::move(pressed));
+            action_ = action.get();
+            add_child(std::move(action));
+        }
+        if (config_.dismiss != nullptr)
+        {
+            auto close { std::make_unique<button_element>(ui_element_id { ui_element_kind::toast_close, config_.id }, button_config { .glyph = codicons::icon_close, .role = button_visual_role::toolbar }) };
+            const std::u8string name { default_text::text_or_default(config_.close_tooltip, default_text::info_bar_close()) };
+            close->set_tooltip(name);
+            close->set_access_name(name);
+            if (expiring)
+                close->set_tab_stop(false);
+            close->set_cursor(ui_cursor::hand);
+            close->set_action(ui_trigger::left_click, config_.dismiss);
+            close_ = close.get();
+            add_child(std::move(close));
+        }
     }
 
     float toast_element::action_width_for(const measure_context& context, const std::u8string_view label)
@@ -128,7 +157,7 @@ namespace luil {
 
     float toast_element::opacity_at(const std::chrono::steady_clock::time_point now) const noexcept
     {
-        if (config_.duration.count() <= 0)
+        if (config_.duration.count() <= 0 || config_.paused)
             return 1.0f;
         const auto remaining { config_.shown_at + config_.duration - now };
         if (remaining <= std::chrono::steady_clock::duration::zero())
@@ -138,19 +167,32 @@ namespace luil {
         return std::chrono::duration<float, std::milli>(remaining).count() / std::chrono::duration<float, std::milli>(toast_fade).count();
     }
 
+    const std::function<input_action(bool attended)>& toast_element::attention() const noexcept
+    {
+        return config_.attention;
+    }
+
     void toast_element::arrange(const arrange_context& context)
     {
         set_bounds(context.slot);
-        if (action_ == nullptr)
-            return;
-
-        // 동작 단추는 토스트의 부품이라 토스트가 꺼지면 함께 꺼진다.
-        action_->set_parent_enabled(enabled());
         const float scale { context.scale > 0.0f ? context.scale : 1.0f };
-        const float button_width { action_width_of(config_) * scale };
         const float button_height { 24.0f * scale };
-        const float inset { 8.0f * scale };
-        action_->arrange(context.for_child({ context.slot.x + context.slot.width - inset - button_width, context.slot.y + (context.slot.height - button_height) / 2.0f, button_width, button_height }));
+        const float top { context.slot.y + (context.slot.height - button_height) / 2.0f };
+        float right { context.slot.x + context.slot.width - toast_button_inset * scale };
+        // 단추는 토스트의 부품이라 토스트가 꺼지면 함께 꺼진다. 닫기가 오른쪽 끝이고 동작 단추가 그 왼쪽이다.
+        if (close_ != nullptr)
+        {
+            const float size { toast_close_size * scale };
+            close_->set_parent_enabled(enabled());
+            close_->arrange(context.for_child({ right - size, top, size, button_height }));
+            right -= size + toast_button_gap * scale;
+        }
+        if (action_ != nullptr)
+        {
+            const float width { action_width_of(config_) * scale };
+            action_->set_parent_enabled(enabled());
+            action_->arrange(context.for_child({ right - width, top, width, button_height }));
+        }
     }
 
     void toast_element::draw(draw_context& context, const interaction_snapshot& interaction) const
@@ -203,7 +245,7 @@ namespace luil {
     std::optional<std::chrono::steady_clock::time_point> toast_element::next_update(const update_context& context, const interaction_snapshot& interaction) const
     {
         static_cast<void>(interaction);
-        if (config_.duration.count() <= 0)
+        if (config_.duration.count() <= 0 || config_.paused)
             return std::nullopt;
 
         // 흐려지기 전에는 그 시작 시각까지 그대로다.
