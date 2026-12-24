@@ -3,6 +3,7 @@
 #include "luil/ui/clipboard_image.h"
 #include "macos/clipboard_picture.h"
 #include "macos/macos_text.h"
+#include "macos/paste_text.h"
 #include "ui/image_pixels.h"
 
 #include "include/core/SkImageInfo.h"
@@ -126,11 +127,17 @@ namespace luil::ios {
         return pasteboard.changeCount != before && [pasteboard.string isEqualToString:value];
     }
 
-    std::u8string read_clipboard_text(const std::size_t max_units, std::size_t& rejected_units)
+    std::u8string read_clipboard_text(const bool multiline, const std::size_t max_units, std::size_t& rejected_units)
     {
         NSString* const text { board().string };
-        rejected_units = text.length > max_units ? text.length : 0;
-        return rejected_units == 0 ? macos::from_ns_string(text) : std::u8string {};
+        const std::size_t units { multiline ? text.length : macos::single_line_paste_units<unichar>(text.length, [text](unichar* const buffer, const std::size_t begin, const std::size_t count) {
+            [text getCharacters:buffer range:NSMakeRange(begin, count)];
+        }) };
+
+        rejected_units = units > max_units ? units : 0;
+        if (rejected_units != 0)
+            return {};
+        return macos::from_ns_string(units < text.length ? [text substringToIndex:units] : text);
     }
 
     bool write_clipboard_data(const clipboard_data_copy_request& request, std::u8string& error)

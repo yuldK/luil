@@ -1983,9 +1983,9 @@ namespace luil::ios {
                 log_error(u8"The text edit policy threw an exception.");
                 return;
             }
-            // 한 줄 칸에도 글 전체를 넣으므로 전체 길이를 잰다.
+            // 한 줄 칸은 첫 줄만 넣고 그 길이를 잰다.
             std::size_t rejected_units { 0 };
-            std::u8string text { read_clipboard_text(max_units, rejected_units) };
+            std::u8string text { read_clipboard_text(paste->multiline, max_units, rejected_units) };
             if (rejected_units != 0)
             {
                 reject_paste({ paste->target, paste->multiline, rejected_units, max_units });
@@ -1993,9 +1993,6 @@ namespace luil::ios {
             }
             if (text.empty())
                 return;
-            // 한 줄 칸에는 줄 바꿈을 넣지 않는다 (Win32 붙여넣기와 같다).
-            if (paste->multiline == false)
-                std::ranges::replace_if(text, [](const char8_t character) { return character == u8'\r' || character == u8'\n'; }, u8' ');
             text_edit_request edit {};
             edit.target = paste->target;
             edit.command = text::text_edit_command::insert;
