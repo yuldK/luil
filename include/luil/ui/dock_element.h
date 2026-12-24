@@ -105,6 +105,9 @@ namespace luil {
         //    끌기가 이어지는 근거다.
         //  - 끌기 손잡이는 `pointer_drag_target::follows_pointer`를 켠다. 손잡이가 끄는 대로 자리를 옮긴다.
         //  - 닫기는 앱이 자기 배치 상태에서 `dock_layout::floating`의 항목을 지운다.
+        //  - 이 factory를 준 dock에서 탭을 떼어 내면 `detach` 명령의 `bounds.y`는 머리 높이만큼 위에서 시작한다
+        //    (머리 아래의 탭이 놓은 자리에 서게). 새 묶음은 그때까지 없어 factory에 물을 수 없으므로, 그 묶음에
+        //    nullptr를 돌려주어도 올림은 같다.
         std::function<std::unique_ptr<ui_element>(const dock_floating_context& context)> floating_header {};
         // 머리의 높이(논리 픽셀)다. 0 이하면 스타일의 `controls.header_height`다.
         float floating_header_height { 0.0f };
