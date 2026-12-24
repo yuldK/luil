@@ -143,7 +143,7 @@ namespace widgets {
         std::u8string value {};
     };
 
-    // popups: 카드를 우클릭했다 (터치는 길게 눌렀다). 자리는 주 tree 좌표의 물리 픽셀이다.
+    // popups: 카드의 메뉴를 열어 달라. 누름·우클릭·길게 누르기·키보드가 같은 메시지를 낸다. 자리는 주 tree 좌표의 물리 픽셀이다.
     struct card_menu_intent
     {
         float x { 0.0f };

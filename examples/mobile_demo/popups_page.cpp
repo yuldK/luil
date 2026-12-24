@@ -275,9 +275,10 @@ namespace mobile_demo {
         column.add(std::move(field), pressable_height(luil::default_ui_style().metrics.controls.control_height), std::min(width - 2.0f * page_padding, dropdown_width));
         column.gap(24.0f);
 
-        // 길게 누르면(마우스는 오른쪽 클릭) 컨텍스트 메뉴를 여는 카드다. 길게 누르기는 라이브러리가
-        // 오른쪽 클릭으로 옮겨 주므로 앱은 한 계기만 듣는다.
-        column.note(u8"card-label", u8"길게 누르면 메뉴가 뜬다");
+        // 컨텍스트 메뉴를 여는 카드다. 누르거나 길게 누르면(마우스는 오른쪽 클릭) 메뉴가 뜬다. 길게 누르기는 라이브러리가
+        // 오른쪽 클릭으로 옮겨 준다. 이름과 왼쪽 누름이 있어야 Tab으로 닿고 보조 기술에 단추로 읽히며, 초점이 선 카드의
+        // Shift+F10·메뉴 키는 오른쪽 클릭의 액션을 낸다.
+        column.wrapped_note(u8"card-label", u8"누르거나 길게 누르면 메뉴가 뜬다. 키보드는 Shift+F10이다.", width, scale);
         column.gap(4.0f);
         luil::panel_config surface_panel {};
         surface_panel.background = [](const luil::ui_color_palette& palette) { return palette.surface_background; };
@@ -285,8 +286,10 @@ namespace mobile_demo {
         surface_panel.hover_fill = true;
         auto card { std::make_unique<luil::panel_element>(luil::ui_element_id { kind_card }, std::move(surface_panel)) };
         card->set_cursor(luil::ui_cursor::hand);
-        card->set_action(luil::ui_trigger::right_click,
-            [](const luil::ui_action_context& context) -> std::vector<luil::input_action> { return { luil::make_app_action(card_menu_intent { context.x, context.y }) }; });
+        card->set_access_name(u8"보고서.md");
+        const luil::ui_action open_menu { [](const luil::ui_action_context& context) -> std::vector<luil::input_action> { return { luil::make_app_action(card_menu_intent { context.x, context.y }) }; } };
+        card->set_action(luil::ui_trigger::left_click, open_menu);
+        card->set_action(luil::ui_trigger::right_click, open_menu);
         luil::stack_config card_config {};
         card_config.padding = luil::edge_insets::all(16.0f);
         auto card_content { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"card" }, card_config) };

@@ -938,6 +938,41 @@ TEST_CASE("SMB rejected and replaced requests cannot revive an old listing", "[s
     REQUIRE(fixture.requests.size() == 4u);
 }
 
+TEST_CASE("The card menu of the mobile popups page opens from the keyboard and assistive technology", "[mobile-demo][popups][accessibility]")
+{
+    mobile_demo::popups_page page {};
+    auto content { page.build(400.0f, 1.0f) };
+    const float height { content.height };
+    const auto tree { std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(content.element), { 0.0f, 0.0f, 400.0f, height }, 1.0f)) };
+    const luil::ui_element* const card { tree->find({ mobile_demo::kind_card }) };
+    REQUIRE(card != nullptr);
+    REQUIRE(card->tab_stop());
+    REQUIRE(card->accessibility().role == luil::access_role::button);
+    REQUIRE(card->accessibility().name == u8"보고서.md");
+
+    // 보조 기술의 실행과 메뉴 열기, 키보드의 Enter와 Shift+F10이 모두 카드 메뉴를 연다.
+    for (const luil::access_command command : { luil::access_command::invoke, luil::access_command::show_context_menu })
+    {
+        const auto actions { card->access_actions(luil::access_request { command }) };
+        REQUIRE(actions.has_value());
+        REQUIRE(actions->size() == 1u);
+        REQUIRE(std::get<luil::app_message>(actions->front()).get<mobile_demo::card_menu_intent>() != nullptr);
+    }
+    luil::interaction_controller controller {};
+    controller.set_tree(tree);
+    for (int count { 0 }; count < 30 && controller.snapshot().focused != card->id(); ++count)
+        static_cast<void>(controller.process(luil::key_pressed_event { luil::key_code::tab }));
+    REQUIRE(controller.snapshot().focused == card->id());
+    const auto opens_menu = [&controller](const luil::key_pressed_event& event) {
+        for (const luil::input_action& action : controller.process(event))
+            if (const auto* const message { std::get_if<luil::app_message>(&action) }; message != nullptr && message->get<mobile_demo::card_menu_intent>() != nullptr)
+                return true;
+        return false;
+    };
+    REQUIRE(opens_menu(luil::key_pressed_event { luil::key_code::f10, false, true }));
+    REQUIRE(opens_menu(luil::key_pressed_event { luil::key_code::enter }));
+}
+
 TEST_CASE("The mobile split button is sized for a finger and reads its state back", "[ui][split-button][mobile-demo]")
 {
     mobile_demo::popups_page page {};
