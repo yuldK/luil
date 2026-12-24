@@ -69,7 +69,7 @@ namespace {
     class mobile_delegate final : public luil::app_delegate
     {
     public:
-        // 파일 감시 페이지와 테마 페이지의 파일 감시 묶음이 볼 앱 전용 폴더다 (앱 컨테이너의 `Library/Application Support`).
+        // 파일 감시 페이지가 볼 앱 전용 폴더다 (앱 컨테이너의 `Library/Application Support`).
         explicit mobile_delegate(std::filesystem::path files_directory)
             : files_directory_ { std::move(files_directory) }
         {
