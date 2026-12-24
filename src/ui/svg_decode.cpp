@@ -103,6 +103,14 @@ namespace luil {
         constexpr std::uint32_t svg_text_depth { 2 };
         // filter의 primitive는 앞 primitive의 결과를 입력으로 들어, 이어진 만큼 재귀해 그려진다.
         constexpr std::uint32_t svg_filter_primitive_depth { 8 };
+        // filter를 그릴 때 그리기 하나가 읽는 텍스처의 상한이다.
+        //
+        // Skia는 색을 바꾸는 primitive를 바로 그리지 않고 뒤로 미뤄 합친다. `feComponentTransfer`는 하나마다
+        // 색 표를 텍스처로 더하므로, 이어 적은 수만큼이 그리기 하나에 모인다. Skia의 Direct3D 12 백엔드는
+        // 그리기 하나에 텍스처 여덟까지만 다루고 넘으면 배열 밖을 읽는다 — 잡을 수 있는 실패가 아니다.
+        //  - 여덟에서 둘을 뺀 값이다. 결과를 자리에 놓는 그리기에 가위의 mask와, 섞을 때 읽는 바탕이 더 들 수 있다.
+        //  - 도구가 지키는 값이라 앱이 바꾸지 못한다.
+        constexpr std::uint32_t maximum_filter_textures { 6 };
         // 훑는 동안 접었는지를 묻는 간격이다 (요소 수).
         constexpr std::size_t svg_scan_cancel_elements { 4096 };
         constexpr std::uint32_t no_svg_index { 0xFFFFFFFFu };
@@ -127,8 +135,9 @@ namespace luil {
             clip,
             text,
             filter,
-            // 입력이 하나인 primitive와 둘인 primitive다.
+            // 입력이 하나인 primitive, 그 가운데 색 표를 쓰는 것, 둘인 primitive다.
             primitive,
+            transfer,
             primitive_of_two,
             merge,
             merge_node,
@@ -210,6 +219,8 @@ namespace luil {
                 return svg_element_kind::filter;
             if (name == "feBlend" || name == "feComposite" || name == "feDisplacementMap")
                 return svg_element_kind::primitive_of_two;
+            if (name == "feComponentTransfer")
+                return svg_element_kind::transfer;
             if (name == "feMerge")
                 return svg_element_kind::merge;
             if (name == "feMergeNode")
@@ -572,20 +583,41 @@ namespace luil {
             return true;
         }
 
-        // filter 안에서 primitive가 가장 길게 이어진 깊이다.
+        // filter 안에서 결과 하나를 얻는 데 드는 것이다. 첫값은 그리는 요소 자신(`SourceGraphic`)의 것이다.
+        struct svg_filter_cost
+        {
+            // 이어받은 깊이다.
+            std::uint32_t depth { 0 };
+            // 이 결과를 읽는 그리기에 드는 텍스처다. 그림 하나에 뒤로 미룬 색 표를 더한다.
+            std::uint32_t textures { 1 };
+        };
+
+        // filter의 primitive를 따라가 가장 큰 값을 잰다.
         //
         // 요소는 나란히 적히지만 입력을 적지 않은 primitive는 바로 앞의 결과를 받으므로, 겹치지 않은 문서도
         // 이어진 만큼 재귀한다. 그림자를 여럿 더한 filter처럼 갈래가 나란한 것은 가장 긴 갈래만 센다.
-        //  - 이름을 모르는 입력은 바로 앞의 결과를 받는 것으로 본다. 같은 이름을 거듭 쓰면 긴 쪽이다.
-        [[nodiscard]] std::uint32_t filter_chain_depth(const svg_structure& structure, const svg_element& filter)
+        //  - 이름을 모르는 입력은 바로 앞의 결과를 받는 것으로 본다. 같은 이름을 거듭 쓰면 큰 쪽이다.
+        //  - 색 표는 어느 primitive를 지나도 남는 것으로 본다. 새로 그려 비우는 primitive도 값에 따라(흐림의
+        //    크기가 0일 때 따위) 입력을 그대로 넘긴다.
+        [[nodiscard]] svg_filter_cost measure_filter(const svg_structure& structure, const svg_element& filter)
         {
-            std::unordered_map<std::uint32_t, std::uint32_t> results {};
-            std::uint32_t previous { 0 };
-            std::uint32_t longest { 0 };
+            const auto widen = [](svg_filter_cost& cost, const svg_filter_cost& other) {
+                cost.depth = std::max(cost.depth, other.depth);
+                cost.textures = std::max(cost.textures, other.textures);
+            };
+            std::unordered_map<std::uint32_t, svg_filter_cost> results {};
+            svg_filter_cost previous {};
+            svg_filter_cost largest {};
             for (std::uint32_t child { filter.first_child }; child != no_svg_index; child = structure.elements[child].next_sibling)
             {
                 const svg_element& primitive { structure.elements[child] };
-                std::uint32_t before { 0 };
+                svg_filter_cost before {};
+                // 두 입력을 받는 primitive는 둘을 그리기 하나에서 함께 읽는다.
+                std::uint32_t read_together { 0 };
+                const auto receive = [&](const svg_filter_cost& input) {
+                    widen(before, input);
+                    read_together = std::min(read_together, maximum_filter_textures) + input.textures;
+                };
                 const auto follow = [&](const svg_element& element, const int needed) {
                     int inputs { 0 };
                     for (std::uint32_t index { element.first_reference }; index != no_svg_index; index = structure.references[index].next)
@@ -595,12 +627,15 @@ namespace luil {
                             continue;
                         ++inputs;
                         if (reference.name == no_svg_index)
+                        {
+                            receive({});
                             continue;
+                        }
                         const auto found { results.find(reference.name) };
-                        before = std::max(before, found == results.end() ? previous : found->second);
+                        receive(found == results.end() ? previous : found->second);
                     }
-                    if (inputs < needed)
-                        before = std::max(before, previous);
+                    for (; inputs < needed; ++inputs)
+                        receive(previous);
                 };
                 if (primitive.kind == svg_element_kind::merge)
                 {
@@ -612,15 +647,15 @@ namespace luil {
                     follow(primitive, primitive.kind == svg_element_kind::primitive_of_two ? 2 : 1);
                 }
 
-                previous = std::min(before, maximum_svg_depth) + svg_filter_primitive_depth;
-                longest = std::max(longest, previous);
+                previous.depth = std::min(before.depth, maximum_svg_depth) + svg_filter_primitive_depth;
+                previous.textures = std::min(before.textures, maximum_filter_textures) + (primitive.kind == svg_element_kind::transfer ? 1 : 0);
+                widen(largest, previous);
+                if (primitive.kind == svg_element_kind::primitive_of_two)
+                    largest.textures = std::max(largest.textures, read_together);
                 if (primitive.result != no_svg_index)
-                {
-                    std::uint32_t& result { results[primitive.result] };
-                    result = std::max(result, previous);
-                }
+                    widen(results[primitive.result], previous);
             }
-            return longest;
+            return largest;
         }
 
         // 참조를 펼친 요소 수와 깊이가 상한 안인가. 자기를 다시 거치는 참조는 거짓이다.
@@ -750,7 +785,12 @@ namespace luil {
                 depth = std::max(depth + fill_depth + stroke_depth, paint_depth);
                 const svg_element_kind own_kind { structure.elements[index].kind };
                 if (own_kind == svg_element_kind::filter)
-                    depth += filter_chain_depth(structure, structure.elements[index]);
+                {
+                    const svg_filter_cost cost { measure_filter(structure, structure.elements[index]) };
+                    if (cost.textures > maximum_filter_textures)
+                        return false;
+                    depth += cost.depth;
+                }
                 depth += depth_cost(own_kind);
                 if (elements > structure.element_limit || depth > maximum_svg_depth)
                     return false;
