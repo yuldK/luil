@@ -224,6 +224,7 @@ if(NOT LUIL_PLATFORM STREQUAL "android")
             dock_plan_tests.cpp
             ios_input_tests.cpp
             macos_accessibility_tests.cpp
+            macos_drag_format_rules_tests.cpp
             macos_file_dialog_filters_tests.cpp
             macos_ime_document_tests.cpp
             macos_input_tests.cpp
