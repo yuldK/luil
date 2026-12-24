@@ -68,7 +68,7 @@ Skia commit만으로는 판정하지 않는다. **같은 소스 commit을 다시
 | 옵션 | 용도 |
 | --- | --- |
 | `-Configuration` | 설치할 Debug·Release 구성 |
-| `-Target` | 패키지 대상 (`win-x64` 기본, `android-arm64`, `mac-arm64`) |
+| `-Target` | 패키지 대상 (`win-x64` 기본, `android-arm64`, `mac-arm64`, `ios-arm64`, `ios-arm64-simulator`) |
 | `-Destination` | 패키지를 풀 디렉터리 |
 | `-ArchiveDirectory` | 아카이브 캐시 디렉터리 |
 | `-PinFile` | 버전과 다운로드 정보를 담은 설정 파일 |
