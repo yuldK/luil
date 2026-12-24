@@ -150,16 +150,17 @@ namespace luil::net {
         return smb_error { smb_error_kind::cannot_connect, u8"Encryption is required but the server chose an SMB 2 dialect without encryption.", 0 };
     }
 
-    smb_error smb_unchallenged_refusal(const smb_location& location, const std::uint64_t requests)
+    smb_error smb_unchallenged_refusal(const smb_location& location, const std::uint64_t requests, const bool break_received)
     {
         const bool sign { smb_signing_required(location) };
-        if ((sign == false && location.encrypt == false) || requests >= smb_challenged_requests)
+        if (sign == false && location.encrypt == false)
             return {};
-        return smb_error {
-            sign ? smb_error_kind::signing_failed : smb_error_kind::cannot_connect,
-            u8"The server accepted the logon without a challenge, so the session has no secret key.",
-            0
-        };
+        const smb_error_kind kind { sign ? smb_error_kind::signing_failed : smb_error_kind::cannot_connect };
+        if (requests < smb_challenged_requests)
+            return smb_error { kind, u8"The server accepted the logon without a challenge, so the session has no secret key.", 0 };
+        if (break_received)
+            return smb_error { kind, u8"The server sent an oplock or lease break that was not asked for while connecting, so the session key cannot be trusted.", 0 };
+        return {};
     }
 
     bool smb_signing_refused(const std::u8string_view message) noexcept

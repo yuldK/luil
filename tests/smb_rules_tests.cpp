@@ -366,21 +366,26 @@ TEST_CASE("A logon accepted without a challenge is refused when signing or encry
         for (const smb_signing signing : { smb_signing::automatic, smb_signing::required })
         {
             location.signing = signing;
-            const luil::net::smb_error refusal { smb_unchallenged_refusal(location, unchallenged) };
+            const luil::net::smb_error refusal { smb_unchallenged_refusal(location, unchallenged, false) };
             CHECK(refusal.kind == smb_error_kind::signing_failed);
             CHECK(refusal.message.empty() == false);
-            CHECK(smb_unchallenged_refusal(location, luil::net::smb_challenged_requests).empty());
+            CHECK(smb_unchallenged_refusal(location, luil::net::smb_challenged_requests, false).empty());
             // 로그온이 두 걸음보다 길어도 된다.
-            CHECK(smb_unchallenged_refusal(location, luil::net::smb_challenged_requests + 1u).empty());
+            CHECK(smb_unchallenged_refusal(location, luil::net::smb_challenged_requests + 1u, false).empty());
+            // break 통지의 ack가 수를 올렸을 수 있다. 수가 차도 믿지 않는다.
+            CHECK(smb_unchallenged_refusal(location, luil::net::smb_challenged_requests, true).kind == smb_error_kind::signing_failed);
+            CHECK(smb_unchallenged_refusal(location, luil::net::smb_challenged_requests + 1u, true).kind == smb_error_kind::signing_failed);
         }
     }
     location.signing = smb_signing::follow_server;
     location.encrypt = true;
-    CHECK(smb_unchallenged_refusal(location, unchallenged).kind == smb_error_kind::cannot_connect);
-    CHECK(smb_unchallenged_refusal(location, luil::net::smb_challenged_requests).empty());
+    CHECK(smb_unchallenged_refusal(location, unchallenged, false).kind == smb_error_kind::cannot_connect);
+    CHECK(smb_unchallenged_refusal(location, luil::net::smb_challenged_requests, false).empty());
+    CHECK(smb_unchallenged_refusal(location, luil::net::smb_challenged_requests, true).kind == smb_error_kind::cannot_connect);
     // 아무것도 요구하지 않으면 서버를 따른다.
     location.encrypt = false;
-    CHECK(smb_unchallenged_refusal(location, unchallenged).empty());
+    CHECK(smb_unchallenged_refusal(location, unchallenged, false).empty());
+    CHECK(smb_unchallenged_refusal(location, unchallenged, true).empty());
 }
 
 TEST_CASE("A password with a NUL is refused before the wire", "[net][smb]")

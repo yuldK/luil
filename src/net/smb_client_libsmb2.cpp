@@ -93,6 +93,17 @@ namespace luil::net {
             state.done = true;
         }
 
+        // 서버가 oplock이나 lease를 거둔다는 통지다. libsmb2가 ack를 짓기 전에 부른다. 문맥에 건 칸에 왔다는 것만 적는다.
+        void on_break(smb2_context* const context, const int status, smb2_oplock_or_lease_break_reply* const notice, std::uint8_t* const oplock_level, std::uint32_t* const lease_state)
+        {
+            static_cast<void>(status);
+            static_cast<void>(notice);
+            static_cast<void>(oplock_level);
+            static_cast<void>(lease_state);
+            if (auto* const received { static_cast<bool*>(smb2_get_opaque(context)) }; received != nullptr)
+                *received = true;
+        }
+
         [[nodiscard]] std::u8string from_c(const char* const text)
         {
             if (text == nullptr)
@@ -531,12 +542,16 @@ namespace luil::net {
         [[nodiscard]] static smb2_context* open(
             const smb_location& location, const std::u8string_view share, const job& work, const std::optional<std::chrono::steady_clock::time_point> deadline, call_state& call, smb_error& failure)
         {
+            // 연결하는 동안 break 통지가 왔는가다. 문맥은 이 틀보다 오래 살므로, 돌려주기 전에 콜백과 함께 뗀다.
+            bool break_received { false };
             smb2_context* const context { create_context() };
             if (context == nullptr)
             {
                 failure = smb_error { smb_error_kind::failed, u8"Could not create an SMB context.", -ENOMEM };
                 return nullptr;
             }
+            smb2_set_opaque(context, &break_received);
+            smb2_set_oplock_or_lease_break_callback(context, on_break);
             // 서명을 요구하면 둘 다 건다. security mode는 서버에 알리는 값이고, 이쪽이 요청에 서명할지는 `smb2_set_sign`이
             // 정한다. 요구하지 않으면 서버가 요구할 때 따른다.
             const bool sign { smb_signing_required(location) };
@@ -579,13 +594,15 @@ namespace luil::net {
             }
             // 서버가 챌린지 없이 로그온을 받아들였으면 서명도 암호화도 누구나 지을 수 있는 열쇠로 한다. libsmb2는 로그온에 이어 공유
             // 연결까지 스스로 보내므로 막을 수 있는 첫 자리가 여기다. 경로와 내용은 아직 나가지 않았다.
-            if (smb_error unchallenged { smb_unchallenged_refusal(location, smb2_get_last_request_message_id(context)) }; unchallenged.empty() == false)
+            if (smb_error unchallenged { smb_unchallenged_refusal(location, smb2_get_last_request_message_id(context), break_received) }; unchallenged.empty() == false)
             {
                 failure = std::move(unchallenged);
                 destroy_context(context);
                 call = {};
                 return nullptr;
             }
+            smb2_set_oplock_or_lease_break_callback(context, nullptr);
+            smb2_set_opaque(context, nullptr);
             return context;
         }
 
