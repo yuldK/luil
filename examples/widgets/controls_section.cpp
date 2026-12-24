@@ -95,30 +95,34 @@ namespace widgets {
         link->set_action(luil::ui_trigger::left_click, luil::make_message_action(increment_intent {}));
         row->add(std::move(link), { .length = 104.0f });
 
-        // 화면 남기기: 라이브러리가 지금 frame을 그대로 파일로 낸다.
-        // 앱은 경로만 말하고 그리는 일은 하지 않는다 — 화면 캡처 도구도,
-        // 창이 앞에 있어야 한다는 조건도 필요 없다.
-        auto shot { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_capture_button }, luil::text_button_config { .text = u8"화면 남기기" }) };
-        shot->set_cursor(luil::ui_cursor::hand);
-        shot->set_tooltip(u8"지금 화면을 widgets-capture.webp로 남긴다");
-        shot->set_action(
-            luil::ui_trigger::left_click, [](const luil::ui_action_context&) -> std::vector<luil::input_action> { return { luil::capture_request { .path = u8"widgets-capture.webp" } }; });
-        row->add(std::move(shot), { .length = 120.0f });
+        // 남기기와 녹화를 하지 못하는 플랫폼에는 단추를 두지 않는다. 눌러도 파일이 남지 않는다.
+        if (luil::current_ui_platform().capabilities.screen_capture)
+        {
+            // 화면 남기기: 라이브러리가 지금 frame을 그대로 파일로 낸다.
+            // 앱은 경로만 말하고 그리는 일은 하지 않는다 — 화면 캡처 도구도,
+            // 창이 앞에 있어야 한다는 조건도 필요 없다.
+            auto shot { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_capture_button }, luil::text_button_config { .text = u8"화면 남기기" }) };
+            shot->set_cursor(luil::ui_cursor::hand);
+            shot->set_tooltip(u8"지금 화면을 widgets-capture.webp로 남긴다");
+            shot->set_action(
+                luil::ui_trigger::left_click, [](const luil::ui_action_context&) -> std::vector<luil::input_action> { return { luil::capture_request { .path = u8"widgets-capture.webp" } }; });
+            row->add(std::move(shot), { .length = 120.0f });
 
-        // 녹화: 같은 길의 여러 장짜리다. 액션 하나가 **둘을 함께** 낸다 —
-        // 라이브러리에 시작·정지를 말하고, 앱 상태도 그에 맞춰 뒤집는다.
-        // 상한은 두지 않는다. 멈추는 것은 사람이 이 단추를 다시 누르는 것이다.
-        const bool recording { state.recording };
-        auto record { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_record_button }, luil::text_button_config { .text = recording ? u8"녹화 멈춤" : u8"녹화 시작" }) };
-        record->set_cursor(luil::ui_cursor::hand);
-        record->set_tooltip(recording ? u8"멈추고 widgets-recording.webp로 남긴다" : u8"지금부터 그리는 frame을 모은다");
-        record->set_action(luil::ui_trigger::left_click, [recording](const luil::ui_action_context&) -> std::vector<luil::input_action> {
-            return {
-                luil::input_action { luil::record_request { recording ? luil::record_command::stop : luil::record_command::start, u8"widgets-recording.webp" } },
-                luil::input_action { luil::app_message { toggle_record_intent {} } },
-            };
-        });
-        row->add(std::move(record), { .length = 108.0f });
+            // 녹화: 같은 길의 여러 장짜리다. 액션 하나가 **둘을 함께** 낸다 —
+            // 앱 상태를 뒤집고, 라이브러리에 시작·정지를 말한다. 상태를 앞에 두는 것은 실패 알림이 늘 그 뒤에 닿게 하려는 것이다.
+            // 상한은 두지 않는다. 멈추는 것은 사람이 이 단추를 다시 누르는 것이다.
+            const bool recording { state.recording };
+            auto record { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_record_button }, luil::text_button_config { .text = recording ? u8"녹화 멈춤" : u8"녹화 시작" }) };
+            record->set_cursor(luil::ui_cursor::hand);
+            record->set_tooltip(recording ? u8"멈추고 widgets-recording.webp로 남긴다" : u8"지금부터 그리는 frame을 모은다");
+            record->set_action(luil::ui_trigger::left_click, [recording](const luil::ui_action_context&) -> std::vector<luil::input_action> {
+                return {
+                    luil::input_action { luil::app_message { toggle_record_intent {} } },
+                    luil::input_action { luil::record_request { recording ? luil::record_command::stop : luil::record_command::start, std::u8string { record_path } } },
+                };
+            });
+            row->add(std::move(record), { .length = 108.0f });
+        }
 
         // 상태를 보여 주는 라벨. 상태는 언제나 앱(app_state)이 소유한다.
         luil::label_config count {};

@@ -47,6 +47,15 @@ namespace widgets {
             state_.recording = state_.recording == false;
             return;
         }
+        if (const auto* const failed { message.get<capture_failed_intent>() }; failed != nullptr)
+        {
+            // 시작하지 못했거나 남기지 못한 녹화는 돌고 있지 않다. 흘린 frame이 있다는 알림도 멈춘 뒤에 온다.
+            const bool record { failed->path == record_path };
+            if (record)
+                state_.recording = false;
+            handle(luil::app_message { toast_intent { record ? u8"녹화를 온전히 남기지 못했습니다" : u8"화면을 남기지 못했습니다", luil::toast_severity::error } });
+            return;
+        }
         if (const auto* const edit { message.get<edit_intent>() }; edit != nullptr)
         {
             // 편집 적용은 라이브러리 도우미가 한다.
@@ -308,5 +317,20 @@ namespace widgets {
     luil::app_message widgets_delegate::make_window_metrics_message(const float width, const float height, const float scale)
     {
         return luil::app_message { metrics_intent { width, height, scale } };
+    }
+
+    luil::app_message capture_failure_message(const luil::runtime_failure& failure)
+    {
+        if (failure.kind != luil::runtime_failure_kind::capture_failed)
+            return {};
+        return luil::app_message { capture_failed_intent { failure.path } };
+    }
+
+    bool widgets_delegate::on_runtime_failure(luil::app_host& host, const luil::runtime_failure& failure)
+    {
+        if (luil::app_message message { capture_failure_message(failure) }; message.empty() == false)
+            host.post_app_message(std::move(message));
+        // 진단을 남기고 치명적인 실패를 알리는 일은 라이브러리에 맡긴다.
+        return false;
     }
 }
