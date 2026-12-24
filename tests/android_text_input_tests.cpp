@@ -107,6 +107,47 @@ namespace {
         std::vector<bool> secret_keyboard {};
         std::vector<luil::text_input_options> configured {};
     };
+
+    // logic 노릇을 한다. 편집은 `host.edits`에 온 차례로 쌓이고 시험이 시킬 때만 처리한다.
+    class slow_app
+    {
+    public:
+        slow_app(fake_host& host, luil::android::ime_session& session) noexcept
+            : host_ { &host }
+            , session_ { &session }
+        {
+        }
+
+        // 밀린 편집을 앞에서부터 처리한다.
+        void handle(const std::size_t count = std::numeric_limits<std::size_t>::max())
+        {
+            for (std::size_t done { 0 }; done < count && handled_ < host_->edits.size(); ++done)
+                luil::apply_text_edit(draft, host_->edits[handled_++], filter);
+        }
+
+        // 지금 초안을 실은 tree를 낸다. `later`는 앞 tree에서 지난 시간이다.
+        void frame(const std::chrono::steady_clock::duration later = {})
+        {
+            elapsed_ += later;
+            const auto view { luil::make_text_input_view(draft, std::nullopt, note) };
+            host_->committed = { view.text, view.caret, view.anchor, numbered ? view.applied_sequence : std::uint64_t { 0 } };
+            session_->synchronize(std::chrono::steady_clock::now() + elapsed_);
+        }
+
+        luil::text::text_edit_state draft {};
+        luil::text_insert_filter filter {};
+        // 거짓이면 처리 번호를 돌려주지 않는 앱이다.
+        bool numbered { true };
+
+    private:
+        fake_host* host_ { nullptr };
+        luil::android::ime_session* session_ { nullptr };
+        std::size_t handled_ { 0 };
+        std::chrono::steady_clock::duration elapsed_ {};
+    };
+
+    // 편집의 답을 기다리는 한도를 넘긴 간격이다.
+    constexpr std::chrono::milliseconds past_the_wait { 530 };
 }
 
 TEST_CASE("Keyboard options change without replacing the focused document or its composition", "[android][ime]")
@@ -451,6 +492,282 @@ TEST_CASE("An acknowledged rejected edit restores the unchanged app document", "
     session.synchronize();
     REQUIRE(platform.sent.size() == 2u);
     REQUIRE(platform.sent.back().text == u8"ab");
+}
+
+// 보내고 비우는 칸은 초안을 새로 짓기도 한다. 그러면 처리 번호도 0부터라 보낸 편집의 번호가 돌아오지 않는다.
+TEST_CASE("A draft the app assigns anew replaces the text the IME sent", "[android][ime]")
+{
+    fake_host host {};
+    fake_platform platform {};
+    luil::android::ime_session session { host, platform.hooks() };
+    host.target = note;
+    session.synchronize();
+    slow_app app { host, session };
+
+    SECTION("A smaller number is a new draft and is loaded at once")
+    {
+        session.accept({ u8"안", { 1, 1 }, {} });
+        app.handle();
+        app.frame();
+        session.accept({ u8"안녕", { 2, 2 }, {} });
+        app.handle();
+        app.draft = {};
+        app.frame();
+    }
+
+    SECTION("A smaller number ends a composition that stands on the sent text")
+    {
+        session.accept({ u8"안", { 1, 1 }, {} });
+        app.handle();
+        app.frame();
+        session.accept({ u8"안녕", { 2, 2 }, {} });
+        session.accept({ u8"안녕하", { 3, 3 }, { 2, 3 } });
+        app.handle();
+        app.draft = {};
+        app.frame();
+        REQUIRE(session.composing() == false);
+        REQUIRE(platform.restarted_after == std::vector<std::size_t> { platform.sent.size() });
+    }
+
+    // 답을 받은 뒤에 비운 것이다. 기다리는 편집이 없다.
+    SECTION("A draft assigned after the answer is loaded at once")
+    {
+        session.accept({ u8"안", { 1, 1 }, {} });
+        session.accept({ u8"안녕", { 2, 2 }, { 1, 2 } });
+        app.handle();
+        app.frame();
+        REQUIRE(session.composing());
+        app.draft = {};
+        app.frame();
+        REQUIRE(session.composing() == false);
+    }
+
+    // 새 초안이 뒤이은 편집을 물리치며 번호를 옮겼다.
+    SECTION("A larger number is the answer of the new draft")
+    {
+        session.accept({ u8"안", { 1, 1 }, {} });
+        app.handle();
+        app.draft = {};
+        session.accept({ u8"안녕", { 2, 2 }, {} });
+        app.handle();
+        REQUIRE(app.draft.text.empty());
+        app.frame();
+    }
+
+    // 다른 초안이 같은 칸에 섰다. 그 번호는 이 연결이 보낸 편집의 것이 아니다.
+    SECTION("A larger number that was never sent is another draft")
+    {
+        session.accept({ u8"안녕", { 2, 2 }, {} });
+        app.handle();
+        app.draft = {};
+        app.draft.applied_sequence = std::numeric_limits<std::uint64_t>::max();
+        app.frame();
+    }
+
+    // 처음 친 글을 한 묶음에서 처리하고 비웠다. 처리하지 않은 초안과 똑같이 보이므로 한도까지만 기다린다.
+    SECTION("The same number is believed after the wait")
+    {
+        session.accept({ u8"네", { 1, 1 }, { 0, 1 } });
+        session.accept({ u8"네\n", { 2, 2 }, {} });
+        const std::size_t sent { platform.sent.size() };
+        app.handle();
+        app.draft = {};
+        app.frame();
+        REQUIRE(platform.sent.size() == sent);
+        // 그 뒤에 새 tree가 오지 않아도 host가 깨어 다시 묻는다.
+        REQUIRE(session.focus_wait_deadline().has_value());
+        app.frame(past_the_wait);
+        REQUIRE(session.focus_wait_deadline().has_value() == false);
+    }
+
+    // 비운 것을 알기 전에 다음 글을 조합하기 시작했다. 그 조합은 보낸 글 위에 서 있어 살릴 수 없지만, 한도에서 끊어야
+    // 뒤이어 친 글이 빈 글 위에 선다.
+    SECTION("The same number ends a composition that starts within the wait")
+    {
+        session.accept({ u8"네", { 1, 1 }, { 0, 1 } });
+        session.accept({ u8"네\n", { 2, 2 }, {} });
+        app.handle();
+        app.draft = {};
+        app.frame();
+        session.accept({ u8"네가", { 2, 2 }, { 1, 2 } });
+        app.frame();
+        REQUIRE(session.composing());
+        REQUIRE(session.focus_wait_deadline().has_value());
+        app.frame(past_the_wait);
+        REQUIRE(session.composing() == false);
+        REQUIRE(platform.restarted_after == std::vector<std::size_t> { platform.sent.size() });
+    }
+
+    REQUIRE(platform.sent.back().text.empty());
+    const std::size_t sent { platform.sent.size() };
+    app.frame();
+    REQUIRE(platform.sent.size() == sent);
+
+    // 이어서 친 글은 빈 글 위에 선다.
+    app.draft.applied_sequence = 0;
+    app.frame();
+    session.accept({ u8"다", { 1, 1 }, {} });
+    REQUIRE(*host.edits.back().base == u8"");
+    app.handle();
+    REQUIRE(app.draft.text == u8"다");
+}
+
+// logic이 오래 멈춰도 앱의 글은 옛것 그대로일 뿐이다. 그것을 앱이 바꾼 글로 읽으면 이어 친 음절이 모두 사라진다.
+TEST_CASE("Syllables typed while the app stalls past the wait all land", "[android][ime]")
+{
+    fake_host host {};
+    fake_platform platform {};
+    luil::android::ime_session session { host, platform.hooks() };
+    host.target = note;
+    session.synchronize();
+    slow_app app { host, session };
+    session.accept({ u8"하", { 1, 1 }, {} });
+    app.handle();
+    app.frame();
+
+    session.accept({ u8"하가", { 2, 2 }, {} });
+    session.accept({ u8"하가나", { 3, 3 }, { 2, 3 } });
+    app.frame(past_the_wait);
+    app.frame(past_the_wait);
+    REQUIRE(session.composing());
+    // 시간으로 끝나지 않는 기다림은 host를 깨우지 않는다.
+    REQUIRE(session.focus_wait_deadline().has_value() == false);
+    session.accept({ u8"하가나", { 3, 3 }, {} });
+    session.accept({ u8"하가나다", { 4, 4 }, { 3, 4 } });
+    app.frame(past_the_wait);
+    REQUIRE(session.composing());
+
+    // 밀린 편집을 하나씩 처리하고 그 사이마다 다시 멈춘다.
+    app.handle(1);
+    app.frame(past_the_wait);
+    app.frame(past_the_wait);
+    REQUIRE(session.composing());
+    app.handle(1);
+    app.frame(past_the_wait);
+    REQUIRE(session.composing());
+    session.accept({ u8"하가나다", { 4, 4 }, {} });
+    app.frame(past_the_wait);
+    app.handle();
+    app.frame();
+    REQUIRE(app.draft.text == u8"하가나다");
+    REQUIRE(platform.sent.size() == 1u);
+    REQUIRE(platform.restarted_after.empty());
+}
+
+// 번호가 0인 초안에서는 멈춘 앱과 처리하고 새로 지은 초안이 똑같이 보인다. 한도 안의 답은 조합을 건드리지 않는다.
+TEST_CASE("The first syllables of a draft land when the app answers within the wait", "[android][ime]")
+{
+    fake_host host {};
+    fake_platform platform {};
+    luil::android::ime_session session { host, platform.hooks() };
+    host.target = note;
+    session.synchronize();
+    slow_app app { host, session };
+    session.accept({ u8"가", { 1, 1 }, {} });
+    session.accept({ u8"가나", { 2, 2 }, { 1, 2 } });
+    app.frame(std::chrono::milliseconds { 300 });
+    REQUIRE(session.composing());
+    app.handle();
+    app.frame(past_the_wait);
+    REQUIRE(session.composing());
+    session.accept({ u8"가나", { 2, 2 }, {} });
+    app.handle();
+    app.frame();
+    REQUIRE(app.draft.text == u8"가나");
+    REQUIRE(platform.sent.size() == 1u);
+}
+
+TEST_CASE("An edit the app drops without a number holds the IME only while the draft looks untouched", "[android][ime]")
+{
+    fake_host host {};
+    fake_platform platform {};
+    luil::android::ime_session session { host, platform.hooks() };
+    host.target = note;
+    session.synchronize();
+    slow_app app { host, session };
+    session.accept({ u8"가", { 1, 1 }, {} });
+    app.handle();
+    app.frame();
+    const std::uint64_t answered { app.draft.applied_sequence };
+    REQUIRE(answered != 0u);
+
+    // 앱이 이 편집을 버렸다. 글과 번호가 그대로라 아직 처리하지 않은 것과 같다.
+    session.accept({ u8"가x", { 2, 2 }, {} });
+    app.frame(past_the_wait);
+    REQUIRE(platform.sent.size() == 1u);
+    REQUIRE(session.focus_wait_deadline().has_value() == false);
+
+    SECTION("The answer of the next edit brings the app text back")
+    {
+        session.accept({ u8"가xy", { 3, 3 }, {} });
+        luil::apply_text_edit(app.draft, host.edits.back());
+        app.frame();
+        REQUIRE(platform.sent.back().text == u8"가");
+    }
+
+    SECTION("Another text without an answer is believed after the wait")
+    {
+        session.accept({ u8"가xy", { 3, 3 }, { 2, 3 } });
+        luil::text::text_edit_set_text(app.draft, u8"앱", true);
+        REQUIRE(app.draft.applied_sequence == answered);
+        // 번호가 그대로인 다른 글이다. 편집의 답이 뒤따라올 수 있어 한도까지 기다린다.
+        host.committed = { app.draft.text, app.draft.caret, app.draft.anchor, answered };
+        session.synchronize();
+        REQUIRE(session.composing());
+        REQUIRE(session.focus_wait_deadline().has_value());
+        app.frame(past_the_wait);
+        REQUIRE(session.composing() == false);
+        REQUIRE(platform.sent.back().text == u8"앱");
+        REQUIRE(session.focus_wait_deadline().has_value() == false);
+    }
+
+    SECTION("Detaching drops the wait")
+    {
+        luil::text::text_edit_set_text(app.draft, u8"앱", true);
+        host.committed = { app.draft.text, app.draft.caret, app.draft.anchor, answered };
+        session.synchronize();
+        session.detach();
+        REQUIRE(session.focus_wait_deadline().has_value() == false);
+        app.frame();
+        REQUIRE(platform.sent.back().text == u8"앱");
+    }
+}
+
+TEST_CASE("A view without edit numbers is matched by its text", "[android][ime]")
+{
+    fake_host host {};
+    fake_platform platform {};
+    luil::android::ime_session session { host, platform.hooks() };
+    host.target = note;
+    session.synchronize();
+    slow_app app { host, session };
+    app.numbered = false;
+    session.accept({ u8"가", { 1, 1 }, {} });
+    // 앱이 아직 옛 글이다. 되돌리지 않는다.
+    app.frame();
+    REQUIRE(platform.sent.size() == 1u);
+
+    SECTION("The echo is the answer")
+    {
+        app.handle();
+        app.frame();
+        REQUIRE(platform.sent.size() == 1u);
+        // 그 뒤의 변경은 기다리지 않고 곧바로 본다.
+        luil::text::text_edit_set_text(app.draft, u8"", true);
+        app.frame();
+        REQUIRE(platform.sent.back().text.empty());
+        REQUIRE(platform.sent.size() == 2u);
+    }
+
+    SECTION("An edit the app changed is loaded after the wait")
+    {
+        app.filter = [](std::u8string_view) { return std::u8string { u8"나" }; };
+        app.handle();
+        app.frame();
+        REQUIRE(platform.sent.size() == 1u);
+        app.frame(past_the_wait);
+        REQUIRE(platform.sent.back().text == u8"나");
+    }
 }
 
 TEST_CASE("Moving the focus mid composition commits it to the old box", "[android][ime]")

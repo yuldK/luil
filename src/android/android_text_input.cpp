@@ -243,6 +243,8 @@ namespace luil::android {
 
     void ime_session::synchronize(const std::chrono::steady_clock::time_point now)
     {
+        // 아래에서 시간이 끝낼 기다림으로 판정될 때만 다시 건다. 남겨 두면 host가 지난 시각으로 쉬지 않고 깬다.
+        edit_wake_.reset();
         const std::optional<text_input_target> target { host_->focused_text_target() };
         if ((target != target_ || focus_ticket_ != 0) && prepare_focus_change(now) == false)
             return;
@@ -263,13 +265,14 @@ namespace luil::android {
         {
             // 초점이 옮겨 간다. 조합 중이었으면 옛 칸에 확정한다.
             target_ = target;
-            pending_sequence_ = 0;
+            pending_sequences_.clear();
             over_limit_ = false;
             over_limit_reported_ = false;
             if (target_.has_value())
             {
                 host_->retain_ime_target();
                 observed_ = host_->committed_document();
+                seen_sequence_ = observed_.applied_sequence;
                 document_ = observed_;
                 send(document_);
             }
@@ -288,7 +291,8 @@ namespace luil::android {
             const bool changed { was_composing || document_ != committed };
             observed_ = committed;
             document_ = committed;
-            pending_sequence_ = 0;
+            pending_sequences_.clear();
+            seen_sequence_ = committed.applied_sequence;
             if (changed)
                 send(document_);
             update_keyboard(false);
@@ -306,7 +310,8 @@ namespace luil::android {
         //  - 돌아온 글이 IME의 것과 같으면 넘길 것이 없다. 다르면 앱이 따로 바꾼 것이다
         //    (하드웨어 키, 붙여넣기, 앱의 입력 거르기).
         const text_input_document committed { host_->committed_document() };
-        if (pending_sequence_ != 0 && committed.applied_sequence < pending_sequence_)
+        const bool sent_edits { pending_sequences_.empty() == false };
+        if (awaiting_answer(committed, now))
             return;
         if (composing_)
         {
@@ -318,7 +323,6 @@ namespace luil::android {
             text_composition_event clear {};
             clear.target = *target_;
             host_->post_composition(std::move(clear));
-            pending_sequence_ = 0;
             observed_ = committed;
             document_ = committed;
             send(document_);
@@ -326,15 +330,56 @@ namespace luil::android {
                 platform_.restart();
             return;
         }
-        const bool acknowledged { pending_sequence_ != 0 };
-        pending_sequence_ = 0;
-        if (committed == observed_ && acknowledged == false)
+        // 보낸 편집의 기다림이 끝났으면 앱의 글이 그대로여도 IME의 글과 견준다. 거절된 편집은 앱의 글을 바꾸지 않는다.
+        if (committed == observed_ && sent_edits == false)
             return;
         observed_ = committed;
         if (committed == document_)
             return;
         document_ = committed;
         send(document_);
+    }
+
+    bool ime_session::awaiting_answer(const text_input_document& committed, const std::chrono::steady_clock::time_point now)
+    {
+        const std::uint64_t before { std::exchange(seen_sequence_, committed.applied_sequence) };
+        if (pending_sequences_.empty())
+            return false;
+        if (committed.applied_sequence != before)
+        {
+            const auto answered { std::ranges::find(pending_sequences_, committed.applied_sequence) };
+            if (answered == pending_sequences_.end())
+            {
+                // 보낸 편집의 답이 아니다. 앱이 초안을 새로 지어 번호가 0으로 돌아갔거나 다른 초안을 보인다. 앞서 보낸
+                // 편집의 번호는 이 초안에 오지 않을 수 있으므로 기다리지 않는다.
+                pending_sequences_.clear();
+                return false;
+            }
+            // 앱이 앞에서부터 하나씩 답하는 중이다. 글이 보낸 것과 달라도(거르개) 남은 편집의 답을 기다린다.
+            pending_sequences_.erase(pending_sequences_.begin(), answered + 1);
+            seen_text_ = committed.text;
+            answer_deadline_ = now + answer_wait;
+        }
+        const bool untouched { committed.text == seen_text_ };
+        // 뷰를 손으로 짓는 앱은 번호를 돌려주지 않는다. 글이 바뀌어 보낸 글과 같아진 것을 답으로 본다.
+        if (committed.applied_sequence == 0 && untouched == false && committed.text == document_.text)
+            pending_sequences_.clear();
+        if (pending_sequences_.empty())
+            return false;
+
+        // 마지막으로 본 글과 번호 그대로면 앱이 아직 처리하지 않은 것이다. 앱이 오래 멈춰도 이어 친 글을 지킨다.
+        //  - 번호가 0이면 처리하고 새로 지은 초안도 똑같이 보인다. 새 초안이면 지금 조합은 이미 보낸 글 위에 서 있어 확정해도
+        //    거절되므로, 아래의 한도까지만 기다린다.
+        if (untouched && committed.applied_sequence != 0)
+            return true;
+        // 답 없이 글이 바뀌었으면 편집의 답이 뒤따라올 수 있다. 한도가 지나면 앱의 글을 믿는다.
+        if (now < answer_deadline_)
+        {
+            edit_wake_ = answer_deadline_;
+            return true;
+        }
+        pending_sequences_.clear();
+        return false;
     }
 
     void ime_session::accept(const ime_state& original)
@@ -465,6 +510,8 @@ namespace luil::android {
         focus_ticket_ = 0;
         finish_composition();
         target_.reset();
+        pending_sequences_.clear();
+        edit_wake_.reset();
         update_keyboard(false);
     }
 
@@ -534,8 +581,12 @@ namespace luil::android {
         edit.offset = document.caret;
         edit.anchor = document.anchor;
         edit.sequence = edit_sequence.fetch_add(1, std::memory_order_relaxed) + 1;
+        // 기다리는 편집이 없으면 IME의 바탕이 곧 마지막으로 본 앱의 글이다.
+        if (pending_sequences_.empty())
+            seen_text_ = base.text;
         edit.base = std::make_shared<const std::u8string>(base.text);
-        pending_sequence_ = edit.sequence;
+        pending_sequences_.push_back(edit.sequence);
+        answer_deadline_ = std::chrono::steady_clock::now() + answer_wait;
         host_->post_edit(std::move(edit));
     }
 

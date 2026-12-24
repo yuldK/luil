@@ -9,6 +9,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace luil::android {
     // IME가 보는 글의 한 구간이다. 단위는 **UTF-16 코드 단위**다 (Java `Editable`의 index).
@@ -92,12 +93,16 @@ namespace luil::android {
         // 초점을 옮기기 전에 이전 칸의 확정 편집이 처리되기를 기다리는 한도다. 넘으면 그대로 옮긴다.
         //  - 앱이 그 편집을 처리한 tree를 내지 않아도 새 칸의 입력이 끝없이 막히지 않는다.
         static constexpr std::chrono::milliseconds focus_commit_wait { 500 };
+        // 보낸 편집의 답(`text_input_document::applied_sequence`)이 오지 않을 때, 앱의 글을 믿기 전에 기다리는 한도다.
+        //  - 글과 번호가 편집을 보낼 때 그대로면 한도를 넘겨도 기다린다. 다만 번호가 0이면 새로 지은 초안일 수 있어 한도를 지킨다.
+        static constexpr std::chrono::milliseconds answer_wait { 500 };
 
         ime_session(text_input_host& host, platform platform);
 
         // 초점과 확정 글이 바뀌었을 수 있다. 바뀌었으면 IME에 넘긴다.
         //  - 조합 중에 앱의 글이 조합의 바탕과 달라졌으면 조합 글을 확정하지 않고 버린 뒤 앱의 글을 넘긴다. IME가 앞서
         //    보낸 편집을 앱이 아직 처리하지 않았으면 기다린다. 그 중간의 글은 앱이 바꾼 것이 아니다.
+        //  - 처리 번호가 보낸 편집의 것도 마지막으로 본 것도 아니면 앱이 초안을 새로 지은 것이다. 기다리지 않고 넘긴다.
         //  - 초점이 텍스트 칸에 서면 키보드를 띄우고, 떠나면 내린다.
         void synchronize(std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now());
         // 앱이 지정한 다음 칸에 실제로 초점을 보내기 직전에 묻는다.
@@ -105,9 +110,11 @@ namespace luil::android {
         //    거짓을 답하고, 사라졌으면 한 번 보내고 기다리지 않는다. 그 사이 읽기 전용이 된 칸에는 보내지 않는다.
         [[nodiscard]] bool prepare_focus_change(std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now());
         // 확정 편집의 처리를 기다리는 끝이다. 기다리지 않으면 값이 없다. host는 늦어도 이때 깨어 `synchronize`를 다시 부른다.
+        //  - 초점을 옮기기 전의 기다림과, 같은 칸에서 한도(`answer_wait`)까지만 하는 기다림이 함께 쓴다. 앱이 새 tree를 내지
+        //    않으면 host를 깨울 것이 이 시각뿐이다. 시간으로 끝나지 않는 기다림에는 값이 없다.
         [[nodiscard]] std::optional<std::chrono::steady_clock::time_point> focus_wait_deadline() const noexcept
         {
-            return focus_ticket_ != 0 ? std::optional { focus_deadline_ } : std::nullopt;
+            return focus_ticket_ != 0 ? std::optional { focus_deadline_ } : edit_wake_;
         }
         // IME가 고친 상태다.
         void accept(const ime_state& state);
@@ -142,6 +149,9 @@ namespace luil::android {
         };
 
         void accept_clean(const ime_state& state);
+        // 보낸 편집을 앱이 아직 처리하지 않았는가다. 그동안의 `committed`는 앞선 편집까지만 실린 글이다. 거짓을 답하면
+        // 기다리는 편집을 모두 놓은 뒤다.
+        [[nodiscard]] bool awaiting_answer(const text_input_document& committed, std::chrono::steady_clock::time_point now);
         // 키보드를 이 상태로 둔다. 이미 그 상태면(띄운 것이면 종류까지 같으면) 부르지 않는다.
         void update_keyboard(bool show);
         // IME의 앞 글(`before`)에 견주어 새로 들어온 구간에 붙여넣기와 같은 규칙(`single_line_paste_text`)을 걸고 범위를
@@ -163,8 +173,14 @@ namespace luil::android {
         text_input_document observed_ {};
         // 조합 중인 글 전체다. 초점이 옮겨 가면 이것으로 확정한다.
         text_input_document composed_ {};
-        // 이 번호가 돌아오기 전의 snapshot은 이전 편집의 중간 결과다.
-        std::uint64_t pending_sequence_ { 0 };
+        // 보내고 답을 받지 못한 편집의 번호다 (보낸 차례). 마지막 번호가 돌아오기 전의 snapshot은 앞선 편집의 중간 결과다.
+        std::vector<std::uint64_t> pending_sequences_ {};
+        // 앱에서 마지막으로 본 처리 번호와, 답을 기다리는 동안 그 번호에 실려 온 글이다. 둘 다 그대로면 앱은 아직 처리하지 않았다.
+        std::uint64_t seen_sequence_ { 0 };
+        std::u8string seen_text_ {};
+        // 답을 기다리는 한도와, 그 한도에 host를 깨울 시각이다 (한도로 끝나는 기다림일 때만).
+        std::chrono::steady_clock::time_point answer_deadline_ {};
+        std::optional<std::chrono::steady_clock::time_point> edit_wake_ {};
         std::uint64_t focus_ticket_ {};
         // `focus_ticket_`을 기다리는 끝이다.
         std::chrono::steady_clock::time_point focus_deadline_ {};
