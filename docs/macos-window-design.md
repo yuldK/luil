@@ -1,6 +1,6 @@
 # macOS 창 정책
 
-macOS host([`macos_app.mm`](../src/macos/macos_app.mm))가 Windows host와 같은 동작을 내는 자리를 모은다. 기준으로 삼은 앱은 테두리 없는 작은 도구 창을 주 창으로 쓰는 데스크톱 앱이다. 그런 앱은 늘 위에 뜨고, 바탕이 비치고, 머릿줄을 직접 그리며, 창 곁에 세부 정보 카드를 띄운다. 그런 앱은 `window_delegate::on_native_window_created`로 받은 `NSWindow`를 직접 고치지 않고 설정(`macos::application_config`), frame(`ui_frame`), 훅(`win32::window_delegate`)으로 같은 일을 한다.
+macOS host([`macos_app.mm`](../src/macos/macos_app.mm))가 Windows host와 같은 동작을 내는 자리를 모은다. 기준으로 삼은 앱은 테두리 없는 작은 도구 창을 주 창으로 쓰는 데스크톱 앱이다. 그런 앱은 늘 위에 뜨고, 바탕이 비치고, 머릿줄을 직접 그리며, 창 곁에 세부 정보 카드를 띄운다. 그런 앱은 `window_delegate::on_native_window_created`로 받은 `NSWindow`를 직접 고치지 않고 설정(`macos::application_config`), frame(`ui_frame`), 훅(`window_delegate`)으로 같은 일을 한다.
 
 예제 [`examples/tool_window`](../examples/tool_window/main.cpp)(`luil_tool_window`)가 이 앱의 모양이다. 아래 항목은 모두 그 예제를 띄우는 창 test로 확인한다 ([검증](#검증)).
 
@@ -69,7 +69,7 @@ popup마다 테두리 없는 판(`NSPanel`) 하나가 선다. Windows의 popup �
 
 포인터 이동은 그대로 tree에 가므로 창 단추의 hover와 tooltip은 tree가 그린다. 띠를 누르는 것도 popup 밖의 누름이다.
 
-**끌기.** 창 끌기는 host가 포인터를 따라 직접 옮긴다 (`performWindowDrag`가 아니다). 걸음마다 주 창이면 `win32::window_delegate::on_window_moving(host, bounds)`가 불린다. 이것이 Win32 `WM_MOVING`의 자리다. `bounds`는 창 바깥 사각형이 갈 자리이고, 앱이 고친 왼쪽 위로 간다 (크기는 그대로다). 화면 작업 영역 안으로 맞추기, 머릿줄 위치를 기준으로 맞추기에 쓴다. 배치는 끌기 끝에 한 번 알린다 (Windows와 같다). 확대된 창은 시스템 끌기 문턱(3점)만큼 움직인 뒤 돌아갈 크기로 돌아와 포인터 밑에 선다. 잡은 자리의 가로 비율을 지킨다. 누르기만 한 것(두 번 누르기의 첫 누름)은 끌기가 아니다.
+**끌기.** 창 끌기는 host가 포인터를 따라 직접 옮긴다 (`performWindowDrag`가 아니다). 걸음마다 주 창이면 `window_delegate::on_window_moving(host, bounds)`가 불린다. 이것이 Win32 `WM_MOVING`의 자리다. `bounds`는 창 바깥 사각형이 갈 자리이고, 앱이 고친 왼쪽 위로 간다 (크기는 그대로다). 화면 작업 영역 안으로 맞추기, 머릿줄 위치를 기준으로 맞추기에 쓴다. 배치는 끌기 끝에 한 번 알린다 (Windows와 같다). 확대된 창은 시스템 끌기 문턱(3점)만큼 움직인 뒤 돌아갈 크기로 돌아와 포인터 밑에 선다. 잡은 자리의 가로 비율을 지킨다. 누르기만 한 것(두 번 누르기의 첫 누름)은 끌기가 아니다.
 
 ## 4. 비활성 앱의 hover
 

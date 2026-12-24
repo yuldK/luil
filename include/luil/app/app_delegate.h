@@ -88,7 +88,7 @@ namespace luil {
 
     // 앱이 UI thread에 꽂는 훅이다. 플랫폼을 가리지 않는 부분이다.
     // 모든 메서드는 UI thread에서 불리고 기본 구현은 "아무 일도 하지 않음"이다.
-    // 플랫폼은 이것을 넓혀 자기 일을 더한다 (Win32는 `win32::window_delegate`).
+    // 데스크톱 창만 갖는 일은 이것을 넓힌 `window_delegate`가 더한다 (luil/app/window_delegate.h).
     class app_delegate
     {
     public:

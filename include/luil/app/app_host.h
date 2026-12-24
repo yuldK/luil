@@ -217,7 +217,7 @@ namespace luil {
         //    칠이 효과를 덮는다 — 메뉴(`menu_element`)는 효과가 선 표면에서 몸통을 칠하지 않는다
         //    (`draw_context::backdrop`).
         //  - popup은 활성화되지 않는 표면이라 `acrylic`만 선다. `mica`·`mica_alt`는 서지 않는다.
-        //  - 상태를 알리지 않는다 (`win32::backdrop_report`). 서지 않는 OS 사정은 주 창 보고와 같다.
+        //  - 상태를 알리지 않는다 (`backdrop_report`). 서지 않는 OS 사정은 주 창 보고와 같다.
         //  - 같은 id에서 이 값만 바뀌면 창을 다시 만들지 않고 효과만 다시 건다.
         window_backdrop backdrop { window_backdrop::none };
         // Win32에서 tree의 픽셀 알파로 창 모양과 입력 영역을 정한다.
@@ -321,13 +321,13 @@ namespace luil {
         std::function<app_message(const window_placement&)> placement {};
         // 이 창 뒤의 배경 효과다. 주 창(`ui_frame::backdrop`)과 같은 규칙으로 서고, 기본값이면 지금까지의 창이다.
         //  - 효과가 선 창은 바탕과 캡션이 `backdrop_background`다. 비활성 창에서는 OS가 효과를 단색으로 깐다 (주 창과 같다).
-        //  - 상태는 주 창처럼 알린다 (`win32::backdrop_report::surface`가 이 창의 id다).
+        //  - 상태는 주 창처럼 알린다 (`backdrop_report::surface`가 이 창의 id다).
         //  - 같은 id에서 이 값만 바뀌면 창을 다시 만들지 않고 효과만 다시 건다.
         window_backdrop backdrop { window_backdrop::none };
         // 이 창의 작업 표시줄 단추에 바라는 진행률과 오버레이다 (`independent`인 창만 읽는다).
         //  - 소유된 창은 단추가 없어 읽지 않는다. 독립 창은 주 창(`ui_frame::taskbar`)과 따로 단추가 서므로 요청도 따로 건다.
         //  - 창이 사라지면 그 창의 기록과 아이콘도 함께 사라진다. 상태는 주 창처럼 알린다
-        //    (`win32::taskbar_report::surface`가 이 창의 id다).
+        //    (`taskbar_report::surface`가 이 창의 id다).
         //  - 점프 목록(`taskbar_request::jump_list`)은 앱마다 하나라 이 창의 것은 읽지 않는다. 주 창의 것이 이 창 단추에도 보인다.
         taskbar_request taskbar {};
     };

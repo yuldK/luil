@@ -2,7 +2,7 @@
 
 top-level 표면(주 창·보조 창·popup) 뒤에 mica나 acrylic 같은 배경 효과를 깐다. 앱은 효과를 **뜻으로** 고르고, 어떤 길로 세울지는 luil이 표면의 표시 방식(표준·레이어드)·활성화 여부와 OS 사정에 맞춰 고른다. 효과가 실제로 선 표면에서만 바탕이 옅어지고, 서지 않으면 표면은 지금처럼 불투명하며 그 까닭을 앱에 알린다.
 
-공개 형식은 [app_host.h](../include/luil/app/app_host.h)의 `window_backdrop`·`ui_frame::backdrop`·`ui_window::backdrop`·`ui_popup::backdrop`과 [win32_window.h](../include/luil/win32/win32_window.h)의 `backdrop_status`·`backdrop_report`·`window_delegate::make_backdrop_message`다.
+공개 형식은 [app_host.h](../include/luil/app/app_host.h)의 `window_backdrop`·`ui_frame::backdrop`·`ui_window::backdrop`·`ui_popup::backdrop`과 [window_delegate.h](../include/luil/app/window_delegate.h)의 `backdrop_status`·`backdrop_report`·`window_delegate::make_backdrop_message`다.
 
 ```cpp
 // make_frame
@@ -12,7 +12,7 @@ popup.backdrop = luil::window_backdrop::acrylic;        // popup (ui_popup)
 menu_config.backdrop = luil::window_backdrop::acrylic;  // make_menu_popup (menu_popup_config)
 
 // window_delegate
-luil::app_message make_backdrop_message(const luil::win32::backdrop_report& report) override
+luil::app_message make_backdrop_message(const luil::backdrop_report& report) override
 {
     // report.surface가 비어 있으면 주 창, 아니면 보조 창 id다.
     return luil::app_message { backdrop_state_intent { report } };
@@ -145,4 +145,4 @@ flag와 색 막은 앱이 고른다(`window_config::acrylic_accent`, `win32::acr
 
 ## macOS
 
-창 내용 맨 아래에 `NSVisualEffectView`(창 뒤 섞기)를 깔고 Skia 바탕을 `backdrop_background`로 칠한다. mica는 창 바탕 재질, mica_alt는 창 아래 바탕 재질, acrylic은 HUD 재질이다. 투명도 줄이기는 `transparency_disabled`, 대비 늘리기는 `high_contrast`로 세우지 않는다. 둘 다 켜져 있으면 Win32처럼 `high_contrast`를 알린다. popup 판은 활성화되지 않는 표면이라 acrylic만 서고(늘 켠 상태의 재질), 상태를 알리지 않는다 (Win32와 같다). 비치는 주 창(`layered`·`corner_radius`)은 효과 view도 같은 모서리로 자른다. 보고는 delegate가 `win32::window_delegate`를 구현했을 때 `make_backdrop_message`로 간다.
+창 내용 맨 아래에 `NSVisualEffectView`(창 뒤 섞기)를 깔고 Skia 바탕을 `backdrop_background`로 칠한다. mica는 창 바탕 재질, mica_alt는 창 아래 바탕 재질, acrylic은 HUD 재질이다. 투명도 줄이기는 `transparency_disabled`, 대비 늘리기는 `high_contrast`로 세우지 않는다. 둘 다 켜져 있으면 Win32처럼 `high_contrast`를 알린다. popup 판은 활성화되지 않는 표면이라 acrylic만 서고(늘 켠 상태의 재질), 상태를 알리지 않는다 (Win32와 같다). 비치는 주 창(`layered`·`corner_radius`)은 효과 view도 같은 모서리로 자른다. 보고는 delegate가 `window_delegate`를 구현했을 때 `make_backdrop_message`로 간다.

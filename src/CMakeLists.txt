@@ -480,6 +480,7 @@ luil_add_source_filter(luil_core_files "app"
     "${public_headers}/app/tray_icon.h"
     "${public_headers}/app/global_hotkey.h"
     "${public_headers}/app/webview.h"
+    "${public_headers}/app/window_delegate.h"
     )
 
 # host: 플랫폼 host가 함께 쓰는 순수 계산이다.

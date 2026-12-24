@@ -1,6 +1,6 @@
 # 알림 영역(트레이) 아이콘
 
-작업 표시줄 알림 영역에 앱 아이콘 하나를 세우고, 그림과 툴팁을 바꾸고, 누름·두 번 누름·오른쪽 클릭을 앱에 돌려주는 길이다. 앱은 `ui_frame::tray`에 지금 바라는 아이콘을 싣고, UI thread가 바뀐 것만 `Shell_NotifyIconW`로 옮긴다. 오른쪽 클릭 메뉴는 앱이 준 `menu_config`로 라이브러리가 시스템 메뉴를 띄운다. Win32와 macOS가 하고 Android·iOS는 unsupported다(받고 무시한다. 알림은 [OS 알림](os-notification-design.md)이 맡는다). 공개 형식은 `include/luil/app/tray_icon.h`의 `tray_icon`·`tray_icon_event`·`tray_icon_action`, `ui_frame::tray`, `ui_platform_capabilities::tray`, Win32의 `tray_status`·`tray_report`·`window_delegate::make_tray_message`다.
+작업 표시줄 알림 영역에 앱 아이콘 하나를 세우고, 그림과 툴팁을 바꾸고, 누름·두 번 누름·오른쪽 클릭을 앱에 돌려주는 길이다. 앱은 `ui_frame::tray`에 지금 바라는 아이콘을 싣고, UI thread가 바뀐 것만 `Shell_NotifyIconW`로 옮긴다. 오른쪽 클릭 메뉴는 앱이 준 `menu_config`로 라이브러리가 시스템 메뉴를 띄운다. Win32와 macOS가 하고 Android·iOS는 unsupported다(받고 무시한다. 알림은 [OS 알림](os-notification-design.md)이 맡는다). 공개 형식은 `include/luil/app/tray_icon.h`의 `tray_icon`·`tray_icon_event`·`tray_icon_action`, `ui_frame::tray`, `ui_platform_capabilities::tray`, [window_delegate.h](../include/luil/app/window_delegate.h)의 `tray_status`·`tray_report`·`window_delegate::make_tray_message`다.
 
 [작업 표시줄](taskbar-design.md)과 `TaskbarCreated` 방송(`shell_event::taskbar_created`)을 받는 길, 그림 변환(`icon_from_image`)을 함께 쓴다. 그 문서 결정 6의 숨은 주 창을 대신하는 표시도 이 아이콘이 맡는다.
 
@@ -63,10 +63,10 @@ namespace luil {
 }
 ```
 
-Win32 보고는 [win32_window.h](../include/luil/win32/win32_window.h)의 `jump_list_report` 옆에 둔다.
+보고 형은 [window_delegate.h](../include/luil/app/window_delegate.h)의 `jump_list_report` 옆에 둔다.
 
 ```cpp
-namespace luil::win32 {
+namespace luil {
     enum class tray_status
     {
         off,     // 요청이 없다. 셸에 걸린 것이 없다
@@ -187,7 +187,7 @@ namespace luil::win32 {
 ### macOS
 
 - 메뉴 막대의 상태 항목(`NSStatusItem`)으로 세운다 ([tray_icon_macos.h](../src/macos/tray_icon_macos.h)). 어떤 호출을 할지는 Win32와 같은 core의 `tray_sync`가 고른다.
-- 탐색기 재시작도 셸 시간 초과도 없어 보고는 `off`·`shown`·`failed`만 낸다(`waiting`이 없다). 보고는 앱 delegate가 `win32::window_delegate`를 구현했을 때만 닿는다.
+- 탐색기 재시작도 셸 시간 초과도 없어 보고는 `off`·`shown`·`failed`만 낸다(`waiting`이 없다). 보고는 앱 delegate가 `window_delegate`를 구현했을 때만 닿는다.
 - 사건 규칙은 Win32와 같다. 메뉴가 있으면 오른쪽 클릭은 메뉴를 띄우고 `context`를 내지 않는다.
 - 글(`text`)과 따로 선 보조 기술 이름을 한다(`tray_text`가 참, 결정 11). 단추 꼴은 `tray_layout_of`, 이름의 물러섬은 `tray_accessibility_source`가 순수 함수로 고른다.
 

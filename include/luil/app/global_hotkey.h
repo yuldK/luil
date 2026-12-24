@@ -11,7 +11,7 @@ namespace luil {
     // `ui_frame::hotkeys`에 실으면 걸리고 빼면 풀린다.
     //  - 앱 상태다. 매 frame 지금 바라는 목록을 싣고, UI thread가 바뀐 것만 OS에 옮긴다 (`taskbar_request`·`tray_icon`과 같다).
     //    견주는 값은 `id`와 `chord`이고 `pressed`는 견주지 않는다. 눌림이 올 때 그 순간의 frame에서 읽는다.
-    //  - 못 거는 것이 정상 경로다. 다른 프로그램이 쓰는 조합은 걸리지 않는다. 걸렸는지는 `win32::hotkey_report`(Win32·macOS)가 항목마다 말한다.
+    //  - 못 거는 것이 정상 경로다. 다른 프로그램이 쓰는 조합은 걸리지 않는다. 걸렸는지는 `hotkey_report`(Win32·macOS)가 항목마다 말한다.
     //  - 하지 못하는 플랫폼(Android·iOS)은 받고 무시한다. 무엇을 하는지는 `ui_platform::capabilities::global_hotkeys`가 말한다.
     //  - 라이브러리는 거는 키가 시스템 전체 입력을 해치지 않게 거른다. 수정자 없는 글자·이동·편집 키와 OS가 예약한 조합은
     //    OS를 부르지 않고 `hotkey_status::needs_modifier`·`reserved`로 알린다. 키를 시스템 전체에서 가져가는 기능이라

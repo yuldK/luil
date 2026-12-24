@@ -1,6 +1,6 @@
 # 둘째 인스턴스의 인자 넘기기
 
-같은 이름의 두 번째 실행이 첫 실행에 명령 줄 인자와 작업 폴더를 넘기는 길이다. 둘째는 첫째의 주 창에 `WM_COPYDATA`로 보내고, 첫째는 파일 드롭처럼 `window_delegate` 콜백으로 앱에 건넨다. 첫 창을 앞으로 세울 권한도 둘째가 미리 넘긴다. macOS는 잠금 파일과 Unix 소켓으로 같은 일을 하고 Android·iOS는 `unsupported`다. 공개 형식은 [platform_services.h](../include/luil/app/platform_services.h)의 `instance_arguments`·`instance_send_options`·`single_instance::send_to_primary`와 [win32_window.h](../include/luil/win32/win32_window.h)의 `window_delegate::on_instance_arguments`·`window_environment::instance`다.
+같은 이름의 두 번째 실행이 첫 실행에 명령 줄 인자와 작업 폴더를 넘기는 길이다. 둘째는 첫째의 주 창에 `WM_COPYDATA`로 보내고, 첫째는 파일 드롭처럼 `window_delegate` 콜백으로 앱에 건넨다. 첫 창을 앞으로 세울 권한도 둘째가 미리 넘긴다. macOS는 잠금 파일과 Unix 소켓으로 같은 일을 하고 Android·iOS는 `unsupported`다. 공개 형식은 [platform_services.h](../include/luil/app/platform_services.h)의 `instance_arguments`·`instance_send_options`·`single_instance::send_to_primary`와 [window_delegate.h](../include/luil/app/window_delegate.h)의 `window_delegate::on_instance_arguments`, [win32_window.h](../include/luil/win32/win32_window.h)의 `window_environment::instance`다.
 
 ## 문제
 
@@ -41,7 +41,7 @@ namespace luil {
     };
 }
 
-namespace luil::win32 {
+namespace luil {
     class window_delegate
     {
         // 같은 이름의 둘째가 보낸 인자다. UI thread의 주 창 프로시저 안에서 불린다. true면 앱이 받았다는 뜻이다.
@@ -50,7 +50,9 @@ namespace luil::win32 {
             return false;
         }
     };
+}
 
+namespace luil::win32 {
     struct window_environment
     {
         // ... driver, policy, delegate
@@ -138,7 +140,7 @@ if (instance.primary() == false)
 
 ### Android
 
-`send_to_primary`는 `unsupported`를 답하고 `name()`은 받은 이름을 돌려준다. `primary()`가 늘 참이어도 `not_found`보다 `unsupported`가 먼저다. `window_delegate`는 Win32 헤더에만 있어 Android의 `app_delegate`에 훅이 없다. 받을 길이 없는 까닭은 셋이다.
+`send_to_primary`는 `unsupported`를 답하고 `name()`은 받은 이름을 돌려준다. `primary()`가 늘 참이어도 `not_found`보다 `unsupported`가 먼저다. `window_delegate`의 훅은 데스크톱 host만 부른다. Android의 `app_delegate`에는 이 훅이 없다. 받을 길이 없는 까닭은 셋이다.
 
 - OS가 앱마다 프로세스를 하나로 묶는다([platform-services-design.md](platform-services-design.md)). 둘째 프로세스가 생기지 않고, 앱을 다시 여는 요청은 Activity의 Intent로 온다.
 - 살아 있는 Activity가 새 Intent를 받으려면 `onNewIntent`가 필요하다. `GameActivityCallbacks`([GameActivity.h](../third_party/game-activity-prep/include/game-activity/GameActivity.h) 162~298줄)에 새 Intent 콜백이 없다. 4.4.2 AAR의 `GameActivity.class`도 `getIntent`만 있고 `onNewIntent`가 없다.

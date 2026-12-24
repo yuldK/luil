@@ -56,10 +56,10 @@ namespace luil {
 
 - `ui_frame::taskbar`는 주 창, `ui_window::taskbar`는 독립 창(`independent`)의 것이다. 소유된 창은 단추가 없어 읽지 않는다 (결정 1).
 - `ui_platform_capabilities`는 끝에 `bool taskbar { false }`를 더한다. 참은 이 프로세스가 요청을 셸에 낼 수 있다는 뜻이다. 단추가 실제로 섰는지는 보고가 말한다.
-- Win32 보고는 [win32_window.h](../include/luil/win32/win32_window.h)의 `backdrop_report` 옆에 둔다.
+- 보고 형은 [window_delegate.h](../include/luil/app/window_delegate.h)의 `backdrop_report` 옆에 둔다.
 
 ```cpp
-namespace luil::win32 {
+namespace luil {
     enum class taskbar_status
     {
         off,         // 요청이 기본값이다. 셸에 걸린 것이 없다
