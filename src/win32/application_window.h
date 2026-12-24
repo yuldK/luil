@@ -175,7 +175,7 @@ namespace luil::win32 {
         [[nodiscard]] std::optional<screen_bounds> take_layered_placement(std::uint64_t tree_ticket) override;
         void layered_placement_presented(const screen_bounds& previous, const screen_bounds& bounds) override;
 
-        // --- 다시 그리기 ---
+        // --- 다시 그리기: application_window_repaint.cpp ---
         void invalidate_surfaces(const std::vector<std::u8string>& surfaces) noexcept;
         void invalidate_all_surfaces() const noexcept;
         void invalidate_popups() const noexcept;
