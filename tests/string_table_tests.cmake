@@ -106,6 +106,26 @@ write_language(key_reference en [=[{ "language": "en", "strings": { "save": "Sav
 file(WRITE "${work}/key_reference.reference.json" [=[{ "language": "en", "strings": { "save": "Save", "open": "Open" } }]=])
 expect_rejected(key_reference en "is missing key open of" "-DREFERENCE_FILE=${work}/key_reference.reference.json")
 
+# 막는 원본: 기준 표와 어긋난 자리 값과 꼴. 언어가 하나뿐이면 표 안에서는 견줄 것이 없다.
+set(label_reference "${work}/label.reference.json")
+file(WRITE "${label_reference}"
+    [=[{ "language": "ko", "plural": "other", "arguments": { "date": [ "day", "month_name" ] }, "strings": { "arrow": "{label} 옵션", "date": "{day}일", "strokes": { "other": "획 {count}개" } } }]=])
+
+write_language(reference_typo ko [=[{ "language": "ko", "strings": { "arrow": "{labell} 옵션", "date": "{day}일", "strokes": { "other": "획 {count}개" } } }]=])
+expect_rejected(reference_typo ko "Language ko key arrow uses the undeclared placeholder {labell}" "-DREFERENCE_FILE=${label_reference}")
+
+# 이 표가 밝힌 목록은 기준 표가 넘기지 않는 이름을 더하지 못한다.
+write_language(reference_widened ko
+    [=[{ "language": "ko", "arguments": { "arrow": [ "labell" ] }, "strings": { "arrow": "{labell}", "date": "{day}일", "strokes": { "other": "{count}" } } }]=])
+expect_rejected(reference_widened ko "Language ko key arrow uses the undeclared placeholder {labell}" "-DREFERENCE_FILE=${label_reference}")
+
+write_language(reference_kind ko [=[{ "language": "ko", "strings": { "arrow": "{label}", "date": "{day}", "strokes": "획 {count}개" } }]=])
+expect_rejected(reference_kind ko "Language ko key strokes is text but" "-DREFERENCE_FILE=${label_reference}")
+
+# 받는 원본: 기준 표가 밝힌 이름은 이 표가 `arguments`를 빼도 쓸 수 있고, 기준이 넘기는 이름은 다 쓰지 않아도 된다.
+write_language(reference_undeclared ko [=[{ "language": "ko", "strings": { "arrow": "옵션", "date": "{month_name} {day}일", "strokes": { "other": "{count}" } } }]=])
+expect_accepted(reference_undeclared ko "-DREFERENCE_FILE=${label_reference}")
+
 # 막는 원본: 키 이름.
 write_language(reserved_key en [=[{ "language": "en", "strings": { "delete": "Delete" } }]=])
 expect_rejected(reserved_key en "C++ reserved word as a key: delete")

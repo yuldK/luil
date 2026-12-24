@@ -8,7 +8,9 @@
 #   BASE            기본 언어 태그다. 표의 첫 언어이고 키 집합과 자리 값 이름의 기준이다.
 #   NAMESPACE       생성 헤더의 이름 공간이다 (`app_strings`, `luil::library_text`).
 #   OUTPUT_FILE     생성 헤더다.
-#   REFERENCE_FILE  (선택) 기본 언어의 키 집합이 이 파일과 같아야 한다. 라이브러리 표를 소비자가 바꿔칠 때 쓴다.
+#   REFERENCE_FILE  (선택) 라이브러리 표를 소비자가 바꿔칠 때 쓰는 기준 표다. 기본 언어의 키 집합이 같아야 하고,
+#                   키마다 모든 언어의 꼴(글·복수형)이 기준과 같고 기준이 넘기는 자리 값 이름만 써야 한다.
+#                   라이브러리 코드는 기준 표를 보고 값을 넘기므로 그 밖의 이름은 화면에 글자 그대로 남는다.
 #
 # 설치본에도 실린다 (find_package로 쓰는 소비자). 그래서 설치 소비자의 최소 판에서도 돌아야 한다.
 cmake_minimum_required(VERSION 3.25)
@@ -268,12 +270,55 @@ if(DEFINED REFERENCE_FILE)
             list(APPEND problems "Language ${BASE} has key ${key} that ${REFERENCE_FILE} does not have.")
         endif()
     endforeach()
+
+    # 키마다 기준 표의 꼴과 자리 값 이름을 읽는다. 이름은 밝힌 목록, 없으면 그 글이 쓴 이름이다.
+    string(JSON reference_arguments ERROR_VARIABLE no_arguments GET "${reference_json}" "arguments")
+    foreach(key IN LISTS reference_keys)
+        set(reference_names)
+        string(JSON reference_type TYPE "${reference_strings}" "${key}")
+        if(reference_type STREQUAL "OBJECT")
+            set("reference_kind.${key}" "plural")
+            luil_strings_members(categories "${reference_strings}" "${key}")
+            foreach(category IN LISTS categories)
+                string(JSON form_text GET "${reference_strings}" "${key}" "${category}")
+                luil_strings_placeholder_names(form_names "${form_text}" "Reference file key ${key} category ${category}")
+                list(APPEND reference_names ${form_names})
+            endforeach()
+        else()
+            set("reference_kind.${key}" "text")
+            string(JSON form_text GET "${reference_strings}" "${key}")
+            luil_strings_placeholder_names(reference_names "${form_text}" "Reference file key ${key}")
+        endif()
+        if(NOT no_arguments)
+            string(JSON declared_count ERROR_VARIABLE not_declared LENGTH "${reference_arguments}" "${key}")
+            if(NOT not_declared)
+                set(reference_names)
+                if(declared_count GREATER 0)
+                    math(EXPR last_declared "${declared_count} - 1")
+                    foreach(declared_index RANGE 0 ${last_declared})
+                        string(JSON declared_name GET "${reference_arguments}" "${key}" ${declared_index})
+                        list(APPEND reference_names "${declared_name}")
+                    endforeach()
+                endif()
+            endif()
+        endif()
+        set("reference_names.${key}" "${reference_names}")
+    endforeach()
 endif()
 
 # 꼴과 자리 값 이름을 키마다 본다. 쓸 수 있는 이름은 밝힌 목록, 없으면 기본 언어가 쓴 이름이다.
+# 기준 표가 있는 키는 기준 표의 것만 쓸 수 있다. 값을 넘기는 코드가 기준 표를 보므로 이 표가 밝힌
+# 목록으로 늘리거나 줄일 수 없다.
 #  - 꼴 하나는 그 일부만 써도 된다 (영어 one 꼴 "a file").
 foreach(key IN LISTS base_keys)
-    if(DEFINED has_declared.${key})
+    set(names_origin "")
+    if(DEFINED reference_kind.${key})
+        set(allowed_names "${reference_names.${key}}")
+        set(names_origin " (${REFERENCE_FILE} does not pass it)")
+        if(NOT kind.${BASE}.${key} STREQUAL reference_kind.${key})
+            list(APPEND problems "Language ${BASE} key ${key} is ${kind.${BASE}.${key}} but ${REFERENCE_FILE} has it as ${reference_kind.${key}}.")
+        endif()
+    elseif(DEFINED has_declared.${key})
         set(allowed_names "${declared.${key}}")
     else()
         set(allowed_names "${names.${BASE}.${key}}")
@@ -290,7 +335,7 @@ foreach(key IN LISTS base_keys)
         endif()
         foreach(used_name IN LISTS names.${tag}.${key})
             if(NOT used_name IN_LIST allowed_names)
-                list(APPEND problems "Language ${tag} key ${key} uses the undeclared placeholder {${used_name}}.")
+                list(APPEND problems "Language ${tag} key ${key} uses the undeclared placeholder {${used_name}}${names_origin}.")
             endif()
         endforeach()
     endforeach()
