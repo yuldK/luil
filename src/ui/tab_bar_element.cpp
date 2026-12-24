@@ -3,6 +3,7 @@
 #include "ui/badge_paint.h"
 #include "ui/control_fit.h"
 #include "ui/default_text.h"
+#include "ui/hover_ink.h"
 #include "ui/reorder_drop.h"
 
 #include "luil/generated/codicons.h"
@@ -499,7 +500,10 @@ namespace luil {
                 draw_background(context, box, hovered, pressed, dragged, drop_here);
                 auto content_context { context };
                 content_context.reduce_motion = motion_still(context.reduce_motion);
-                draw_content(content_context, box, hovered || close_hovered, close_hovered, close_pressed, close_focused, interaction);
+                // hover·눌림 채움이 깔린 탭이다. 고른 탭과 놓을 자리의 탭에는 서지 않고, 밑줄 모양은 끌리는 동안 바탕이 흐리다.
+                const bool faded { (drop_here && gaps_ == false) || (dragged && style_.variant == tab_bar_variant::underline) };
+                const bool filled { place_.selected == false && (hovered || pressed) && faded == false };
+                draw_content(content_context, box, filled, hovered || close_hovered, close_hovered, close_pressed, close_focused, interaction);
 
                 if (previewing && pinned_->focused)
                     draw_pinned_focus(context, box);
@@ -704,12 +708,28 @@ namespace luil {
                 return place_.selected ? selected_background(style_, palette) : bar_background(style_, palette);
             }
 
-            void draw_content(draw_context& context, const rect_f& box, const bool pointer_over, const bool close_hovered, const bool close_pressed, const bool close_focused,
-                const interaction_snapshot& interaction) const
+            void draw_content(draw_context& context, const rect_f& box, const bool filled, const bool pointer_over, const bool close_hovered, const bool close_pressed,
+                const bool close_focused, const interaction_snapshot& interaction) const
             {
                 const float scale { positive_scale(context.scale) };
                 const bool selected { place_.selected };
                 float text_left { box.x + tab_padding * scale };
+                // 고대비의 hover 채움은 highlight다. 그 위에 서는 점·고리 표시와 닫기 단추는 짝 글자색의 팔레트로 그린다.
+                // 배지 알약은 제 바탕이 있어 그대로 둔다.
+                const bool paired { filled && context.theme == color_theme::high_contrast };
+                ui_color_palette marks { context.palette };
+                if (paired)
+                {
+                    const ui_color ink { marks.button_hover_foreground };
+                    marks.primary_foreground = ink;
+                    marks.secondary_foreground = ink;
+                    marks.divider = ink;
+                    marks.accent = ink;
+                    marks.warning_accent = ink;
+                    marks.error_accent = ink;
+                    marks.success_accent = ink;
+                }
+                draw_context marked { derive_draw_context(context, marks, context.scale) };
 
                 // 아이콘 모서리 자리다. 아이콘이 없으면 표시가 아이콘 칸에 선다.
                 const bool corner_indicator { item_.indicator.has_value() && style_.indicator_placement == tab_indicator_placement::icon_corner };
@@ -719,11 +739,11 @@ namespace luil {
                     if (item_.icon != 0 && context.codicon_typeface != nullptr)
                     {
                         const SkFont glyph_font { sk_ref_sp(context.codicon_typeface), tab_icon_size * scale };
-                        const SkPaint dim { solid_paint(context.palette.secondary_foreground) };
+                        const SkPaint dim { solid_paint(ink_over_hover_fill(context, filled, context.palette.secondary_foreground)) };
                         draw_centered_glyph(context.canvas, item_.icon, icon_box, glyph_font, dim);
                     }
                     if (corner_indicator)
-                        draw_corner_indicator(context, icon_box, pointer_over);
+                        draw_corner_indicator(marked, icon_box, pointer_over);
                     text_left += tab_icon_advance * scale;
                 }
 
@@ -746,7 +766,7 @@ namespace luil {
                         if (wanted <= text_right)
                             fitted_label = name;
                     }
-                    text_right = draw_badge(context, text_left, badge_right, box, scale) - tab_badge_gap * scale;
+                    text_right = draw_badge(badge_is_dot() ? marked : context, text_left, badge_right, box, scale) - tab_badge_gap * scale;
                 }
                 // 이름 끝에 맞춰 선 배지에서 되돌린 폭은 float 오차로 잰 폭보다 한 끗 좁을 수 있다. 그러면 자리가 남는데도
                 // 이름이 말줄임된다. 이름 폭대로 선 배지라면 잰 폭을 그대로 쓴다.
@@ -754,8 +774,9 @@ namespace luil {
                 if (text_width > 0.0f)
                 {
                     const SkFont& font { label_font };
-                    SkPaint foreground { solid_paint(context.palette.primary_foreground) };
-                    if (selected == false)
+                    SkPaint foreground { solid_paint(ink_over_hover_fill(context, filled, context.palette.primary_foreground)) };
+                    // 고대비의 채움 위에서는 알파를 섞지 않는다.
+                    if (selected == false && paired == false)
                         foreground.setAlphaf(0.75f);
                     static_cast<void>(draw_text_within(context.canvas, item_.label, text_left, box.y + centered_text_baseline(font, box.height), text_width, font, foreground));
                 }
@@ -774,15 +795,15 @@ namespace luil {
                 if (show_button)
                 {
                     if (close_ != nullptr)
-                        draw_children(context, interaction);
+                        draw_children(marked, interaction);
                     else
-                        draw_close_glyph(context, close_box(box, scale), close_hovered, false);
+                        draw_close_glyph(marked, close_box(box, scale), close_hovered, false);
                 }
                 else if (indicator_in_close_slot())
                 {
                     const rect_f slot { close_box(box, scale) };
                     const float radius { (item_.indicator->kind == tab_indicator_kind::busy ? slot_busy_radius : slot_indicator_radius) * scale };
-                    draw_indicator_mark(context, *item_.indicator, slot.x + slot.width / 2.0f, slot.y + slot.height / 2.0f, radius, slot_glyph_size * scale);
+                    draw_indicator_mark(marked, *item_.indicator, slot.x + slot.width / 2.0f, slot.y + slot.height / 2.0f, radius, slot_glyph_size * scale);
                 }
             }
 
@@ -1073,7 +1094,8 @@ namespace luil {
                 return;
             const SkFont glyph_font { sk_ref_sp(context.codicon_typeface), 14.0f * scale };
             // 끝에 닿은 쪽 단추는 비활성 글자색이다 — 더 넘길 것이 없다.
-            const SkPaint paint { solid_paint(enabled ? context.palette.secondary_foreground : context.palette.disabled_foreground) };
+            const ui_color rest { enabled ? context.palette.secondary_foreground : context.palette.disabled_foreground };
+            const SkPaint paint { solid_paint(ink_over_hover_fill(context, hover_fill_shown(interaction, button.id(), enabled), rest)) };
             draw_centered_glyph(context.canvas, glyph, box, glyph_font, paint);
         }
 

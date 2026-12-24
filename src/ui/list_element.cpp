@@ -1,5 +1,6 @@
 #include "luil/ui/list_element.h"
 
+#include "ui/hover_ink.h"
 #include "ui/lateral_focus.h"
 #include "ui/reorder_drop.h"
 
@@ -52,6 +53,12 @@ namespace luil {
                 }
             }
 
+            // hover·눌림 채움을 까는 행의 자리표다. 그 채움 위에서는 삼각형도 짝 색이다.
+            void set_fill_row(ui_element_id row)
+            {
+                fill_row_ = std::move(row);
+            }
+
             // 펼치기·접기는 절대 메시지만 탄다 — 토글 클릭으로 흘리면 오래된
             // 발행본을 본 같은 명령 둘이 두 번 뒤집는다 (그룹과 같은 갈래다).
             [[nodiscard]] std::optional<std::vector<input_action>> access_actions(const access_request& request) const override
@@ -74,10 +81,12 @@ namespace luil {
                 const SkFont glyph_font { sk_ref_sp(context.codicon_typeface), 13.0f * scale };
                 const ui_color color { interaction.hovered == id() ? context.palette.primary_foreground : context.palette.secondary_foreground };
                 const char32_t glyph { expanded_ ? codicons::icon_chevron_down : codicons::icon_chevron_right };
-                draw_centered_glyph(context.canvas, glyph, bounds(), glyph_font, solid_paint(color));
+                const bool filled { fill_row_.has_value() && interaction.drag.has_value() == false && hover_fill_shown(interaction, *fill_row_, true) };
+                draw_centered_glyph(context.canvas, glyph, bounds(), glyph_font, solid_paint(ink_over_hover_fill(context, filled, color)));
             }
 
         private:
+            std::optional<ui_element_id> fill_row_ {};
             bool expanded_ { false };
             // 펼침의 절대 메시지다 (없으면 빈 함수).
             // 목록의 config는 부모 element가 들고 있어 참조로도 안전하지만, 접근
@@ -190,6 +199,9 @@ namespace luil {
                     // 삼각형 위의 우클릭도 그 행의 메뉴가 되도록 같은 동작을 단다 (탭의 닫기 버튼과 같다).
                     if (open_menu != nullptr)
                         expander->set_action(ui_trigger::right_click, std::move(open_menu));
+                    // 고른 행에는 hover 채움이 서지 않는다.
+                    if (selected_ == false)
+                        expander->set_fill_row(id());
                     expander_ = expander.get();
                     add_child(std::move(expander));
                 }
@@ -341,20 +353,23 @@ namespace luil {
                         draw_row_fill(context, box, paint, hover_shape_);
                 }
 
+                // 고대비의 hover 채움은 highlight라 그 위의 글과 글리프는 짝 색이다. 놓을 자리의 채움과 흐린 끌림 채움은 두고 본다.
+                const bool filled { fill && drop_here == false && dragged == false };
+
                 // 잡는 손잡이는 깊이 밖의 칸이다 — 행의 것이지 tree 계층의 것이 아니다.
                 if (handle_)
                 {
                     const SkFont glyph_font { sk_ref_sp(context.codicon_typeface), 13.0f * scale };
-                    const SkPaint dim { solid_paint(context.palette.secondary_foreground) };
+                    const SkPaint dim { solid_paint(ink_over_hover_fill(context, filled, context.palette.secondary_foreground)) };
                     draw_centered_glyph(context.canvas, codicons::icon_gripper, { box.x + 8.0f * scale, box.y, 16.0f * scale, box.height }, glyph_font, dim);
                 }
 
                 float text_left { box.x + text_offset(scale) };
-                const SkPaint foreground { solid_paint(item_.enabled ? context.palette.primary_foreground : context.palette.disabled_foreground) };
+                const SkPaint foreground { solid_paint(ink_over_hover_fill(context, filled, item_.enabled ? context.palette.primary_foreground : context.palette.disabled_foreground)) };
                 if (item_.icon != 0)
                 {
                     const SkFont glyph_font { sk_ref_sp(context.codicon_typeface), 13.0f * scale };
-                    const SkPaint glyph { solid_paint(item_.enabled ? context.palette.secondary_foreground : context.palette.disabled_foreground) };
+                    const SkPaint glyph { solid_paint(ink_over_hover_fill(context, filled, item_.enabled ? context.palette.secondary_foreground : context.palette.disabled_foreground)) };
                     draw_centered_glyph(context.canvas, item_.icon, { text_left, box.y, 16.0f * scale, box.height }, glyph_font, glyph);
                     text_left += 22.0f * scale;
                 }

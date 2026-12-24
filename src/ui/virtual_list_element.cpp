@@ -4,6 +4,7 @@
 #include "luil/theme/ui_style.h"
 #include "luil/ui/draw_primitives.h"
 #include "luil/ui/text_block.h"
+#include "ui/hover_ink.h"
 #include "ui/tree_expander.h"
 
 #include "include/core/SkCanvas.h"
@@ -242,10 +243,12 @@ namespace luil {
                 else if (content_ == nullptr)
                 {
                     const SkFont font { make_text_font(context, { .size = context.metrics.body_font_size, .weight = context.metrics.font_weights.body_text }) };
-                    const SkPaint foreground { solid_paint(enabled() == false ? context.palette.disabled_foreground
-                            : entry_                                          ? context.palette.primary_foreground
-                            : context.palette.secondary_foreground)
+                    const ui_color rest { enabled() == false ? context.palette.disabled_foreground
+                            : entry_                         ? context.palette.primary_foreground
+                            : context.palette.secondary_foreground
                         };
+                    // 고대비의 hover 채움은 highlight라 그 위의 글은 짝 색이다. 놓을 자리의 채움과 흐린 끌림 채움은 두고 본다.
+                    const SkPaint foreground { solid_paint(ink_over_hover_fill(context, fill && drop_here == false && dragged == false, rest)) };
                     const float text_left { box.x + (8.0f + indent_) * scale };
                     if (const float text_width { box.x + box.width - 8.0f * scale - text_left }; text_width > 0.0f)
                         static_cast<void>(draw_text_within(context.canvas, label_, text_left, box.y + centered_text_baseline(font, box.height), text_width, font, foreground));
@@ -1150,9 +1153,13 @@ namespace luil {
             std::unique_ptr<ui_element> expander {};
             if (with_content && item.expansion != list_expansion::none)
             {
-                expander = std::make_unique<tree_expander_element>(
-                    virtual_list_expander_id(config_.owner, item.key), item.key, item.expansion == list_expansion::expanded, config_.set_expanded, id());
-                expander->set_parent_enabled(enabled());
+                const ui_element_id expander_id { virtual_list_expander_id(config_.owner, item.key) };
+                auto built { std::make_unique<tree_expander_element>(expander_id, item.key, item.expansion == list_expansion::expanded, config_.set_expanded, id()) };
+                // 고른 행과 고를 수 없는 행에는 hover 채움이 서지 않는다.
+                if (selected == false && virtual_list_item_selectable(item))
+                    built->set_fill_row(virtual_list_row_id(config_.owner, item.key));
+                built->set_parent_enabled(enabled());
+                expander = std::move(built);
             }
             row->set_tree(true, item.depth, item.expansion, std::move(expander));
         }

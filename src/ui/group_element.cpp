@@ -6,6 +6,7 @@
 #include "luil/ui/font_scale.h"
 #include "luil/ui/text_block.h"
 #include "ui/control_fit.h"
+#include "ui/hover_ink.h"
 
 #include "include/core/SkCanvas.h"
 #include "include/core/SkFont.h"
@@ -53,7 +54,8 @@ namespace luil {
 
                 const float inset { 8.0f * scale };
                 const SkFont glyph_font { sk_ref_sp(context.codicon_typeface), 12.0f * scale };
-                const SkPaint dim { solid_paint(context.palette.secondary_foreground) };
+                const bool filled { hover_fill_shown(interaction, id(), enabled()) };
+                const SkPaint dim { solid_paint(ink_over_hover_fill(context, filled, context.palette.secondary_foreground)) };
                 draw_centered_glyph(context.canvas, collapsed_ ? codicons::icon_chevron_right : codicons::icon_chevron_down, { box.x + inset, box.y, 14.0f * scale, box.height }, glyph_font, dim);
 
                 const float text_left { box.x + inset + 20.0f * scale };
@@ -61,7 +63,7 @@ namespace luil {
                 if (text_width > 0.0f && title_.empty() == false)
                 {
                     const SkFont font { make_text_font(context, { .size = context.metrics.body_font_size, .weight = context.metrics.font_weights.title }) };
-                    const SkPaint foreground { solid_paint(context.palette.primary_foreground) };
+                    const SkPaint foreground { solid_paint(ink_over_hover_fill(context, filled, context.palette.primary_foreground)) };
                     static_cast<void>(draw_text_within(context.canvas, title_, text_left, box.y + centered_text_baseline(font, box.height), text_width, font, foreground));
                 }
             }
