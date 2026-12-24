@@ -533,16 +533,6 @@ namespace luil {
         std::optional<std::size_t> position {};
     };
 
-    // 흘리는 컨테이너가 자기 스크롤을 청하는 메시지다.
-    //
-    // **자리표가 아니라 element가 든다.** 지금까지 휠과 초점 되살리기는 "어느
-    // 것을 어떤 메시지로 흘리는가"를 앱이 지은 표(`scroll_route`)에서 찾았다.
-    // 표는 계기마다 한 벌씩 필요했고 — 휠은 좌표가 **덮는** 것을, 되살리기는
-    // 초점을 **품는** 것을 묻는다 — 두 표의 줄이 어긋나면 마지막 행이 막대 밑에
-    // 남거나 초점이 화면 밖에 선다. 컨테이너가 자기 메시지를 들고 있으면 두
-    // 질문이 같은 답을 본다 (`route_wheel`·`route_reveal`의 표 없는 짝).
-    //  - `drag_source`·`drop_target`·`key_step_target`과 같은 자리·같은 규약이다.
-    //    비어 있으면 그 역할이 없는 것이라 아무도 이 컨테이너를 흘리지 않는다.
     // 흘리는 컨테이너의 축이다.
     // 터치 끌기는 손가락이 움직인 축과 같은 컨테이너만 흘린다.
     enum class scroll_axis
@@ -672,6 +662,16 @@ namespace luil {
         bool eraser { true };
     };
 
+    // 흘리는 컨테이너가 자기 스크롤을 청하는 메시지다.
+    //
+    // **자리표가 아니라 element가 든다.** 지금까지 휠과 초점 되살리기는 "어느
+    // 것을 어떤 메시지로 흘리는가"를 앱이 지은 표(`scroll_route`)에서 찾았다.
+    // 표는 계기마다 한 벌씩 필요했고 — 휠은 좌표가 **덮는** 것을, 되살리기는
+    // 초점을 **품는** 것을 묻는다 — 두 표의 줄이 어긋나면 마지막 행이 막대 밑에
+    // 남거나 초점이 화면 밖에 선다. 컨테이너가 자기 메시지를 들고 있으면 두
+    // 질문이 같은 답을 본다 (`route_wheel`·`route_reveal`의 표 없는 짝).
+    //  - `drag_source`·`drop_target`·`key_step_target`과 같은 자리·같은 규약이다.
+    //    비어 있으면 그 역할이 없는 것이라 아무도 이 컨테이너를 흘리지 않는다.
     struct scroll_source
     {
         // 스크롤 위치를 이만큼 옮기자는 메시지다 (delta는 논리 픽셀).
@@ -913,9 +913,6 @@ namespace luil {
         }
     };
 
-    // 그리기 문맥이다.
-    // draw 호출 동안만 유효하다.
-    // now는 tooltip 지연 판정용이고 maximized는 view snapshot에 없는 창 상태라 UI thread가 채운다.
     // 가족 이름을 typeface로 옮긴다.
     // 글꼴 목록을 각 행의 글꼴로 그려 미리 보기를 만들 때 쓴다.
     // 해석은 platform이 하고 presentation은 이 interface만 안다.
@@ -933,6 +930,9 @@ namespace luil {
         [[nodiscard]] virtual SkTypeface* family(std::u8string_view name) const = 0;
     };
 
+    // 그리기 문맥이다.
+    // draw 호출 동안만 유효하다.
+    // now는 tooltip 지연 판정용이고 maximized는 view snapshot에 없는 창 상태라 UI thread가 채운다.
     struct draw_context
     {
         SkCanvas& canvas;
@@ -1037,8 +1037,7 @@ namespace luil {
         [[nodiscard]] bool operator==(const drag_visual&) const = default;
     };
 
-    // input thread가 게시하고 UI thread가 그리기에 쓰는 상호작용 발행본이다.
-    // 앱 상태가 아니라 순수한 "입력 정규화 상태"다.
+    // tooltip 상자 안의 hover·눌림과 흘린 자리다 (`interaction_snapshot::tooltip`).
     struct tooltip_interaction
     {
         ui_element_id owner {};
@@ -1076,6 +1075,8 @@ namespace luil {
         [[nodiscard]] bool operator==(const ui_region&) const = default;
     };
 
+    // input thread가 게시하고 UI thread가 그리기에 쓰는 상호작용 발행본이다.
+    // 앱 상태가 아니라 순수한 "입력 정규화 상태"다.
     struct interaction_snapshot
     {
         ui_element_id hovered {};

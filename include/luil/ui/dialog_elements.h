@@ -250,10 +250,6 @@ namespace luil {
         text_button_config config_ {};
     };
 
-    // 한 줄 텍스트 박스의 설정이다.
-    //
-    // 값(`text_input_view`)은 따로 받는다 — 그것은 설정이 아니라 **매 frame 바뀌는
-    // 초안**이고, 설정에 섞으면 "바뀌는 것"과 "정하는 것"이 한 자리에 눕는다.
     // 숫자 칸의 증감이다 (number-input-design.md).
     struct text_input_number
     {
@@ -267,6 +263,10 @@ namespace luil {
         std::u8string decrease_tooltip {};
     };
 
+    // 한 줄 텍스트 박스의 설정이다.
+    //
+    // 값(`text_input_view`)은 따로 받는다 — 그것은 설정이 아니라 **매 frame 바뀌는
+    // 초안**이고, 설정에 섞으면 "바뀌는 것"과 "정하는 것"이 한 자리에 눕는다.
     struct text_input_config
     {
         // 비어 있고 초점이 없을 때만 그리는 흐린 안내 글이다.
