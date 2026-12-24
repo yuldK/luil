@@ -16,9 +16,9 @@
 #include <system_error>
 
 // 전송을 직접 모는 백엔드(Android·macOS·iOS)가 함께 쓰는 순수 규칙이다. OS 호출이 없어 어느 플랫폼에서나 시험한다
-// (http_engine_rules_tests.cpp). WinHTTP 백엔드는 `stall_watch`(큰 몸을 나눠 쓸 때 보내기 시한을 직접 잰다)와 글자·
-// charset 이름 도우미만 쓴다. 출처 판정과 별칭표는 제 것이 있다 — 주소는 WinHTTP가 읽는 규칙으로 갈라야 하고, 이름은 코드
-// 페이지 번호로 옮긴다.
+// (http_engine_rules_tests.cpp). WinHTTP 백엔드는 `stall_watch`(큰 몸을 나눠 쓸 때 보내기 시한을 직접 잰다), 글자·
+// charset 이름 도우미, 답과 되풀이의 판정을 함께 쓴다. 출처 판정과 별칭표, 길이 헤더의 해석은 제 것이 있다 — 주소는
+// WinHTTP가 읽는 규칙으로 갈라야 하고, 이름은 코드 페이지 번호로 옮긴다.
 namespace luil::net {
     [[nodiscard]] inline char8_t lower_ascii(const char8_t byte) noexcept
     {
@@ -221,6 +221,37 @@ namespace luil::net {
         if (left <= std::chrono::milliseconds::zero() || right <= std::chrono::milliseconds::zero())
             return std::chrono::milliseconds::zero();
         return left > std::chrono::milliseconds::max() - right ? std::chrono::milliseconds::max() : left + right;
+    }
+
+    // `Location`을 따라갈 수 있는 상태인가. 따라갈지는 정책과 동사가 더 정한다 (`redirected_method`).
+    [[nodiscard]] inline bool is_redirect_status(const int status) noexcept
+    {
+        return status == 301 || status == 302 || status == 303 || status == 307 || status == 308;
+    }
+
+    // 몸이 오는 답인가. HEAD와 1xx·204·304의 답에는 몸이 없다 — 그 `Content-Length`는 오지 않을 몸의 크기라 상한과
+    // 견주지 않는다.
+    [[nodiscard]] inline bool response_has_body(const http_method method, const int status) noexcept
+    {
+        const bool informational { status >= 100 && status < 200 };
+        return method != http_method::head && status != 204 && status != 304 && informational == false;
+    }
+
+    // 답의 `Content-Length`다. 없거나 숫자가 아니거나 넘치면 0이다. 길이를 모르는 답으로 다루고, 몸의 상한은 받는
+    // 동안 잰다. WinHTTP 백엔드는 못 읽은 길이를 상한 초과로 본다 (net/winhttp/http_request_context.cpp).
+    [[nodiscard]] inline std::size_t content_length_or_zero(const std::u8string_view text) noexcept
+    {
+        std::size_t value { 0 };
+        const auto* const first { reinterpret_cast<const char*>(text.data()) };
+        const auto [end, error] { std::from_chars(first, first + text.size(), value) };
+        return error == std::errc {} && end == first + text.size() ? value : 0u;
+    }
+
+    // 방금 끝난 회차가 되풀이의 마지막인가. `rounds`는 그 회차까지 띄운 수다. 정한 횟수를 채웠거나 되풀이해도 같은
+    // 실패면 마지막이다.
+    [[nodiscard]] inline bool heartbeat_round_is_last(const http_heartbeat& schedule, const std::uint64_t rounds, const http_error_kind failure) noexcept
+    {
+        return (schedule.max_rounds != 0 && rounds >= schedule.max_rounds) || failure_is_permanent(failure);
     }
 
     [[nodiscard]] inline bool is_scheme_character(const char8_t byte) noexcept

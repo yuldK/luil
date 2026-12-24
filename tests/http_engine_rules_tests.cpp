@@ -195,6 +195,62 @@ TEST_CASE("Broken bytes are replaced one at a time and the rest is kept", "[net]
     CHECK(calls < 6000u);
 }
 
+TEST_CASE("The status and the method say whether a body follows and a redirect can be taken", "[net][message]")
+{
+    using luil::net::http_method;
+    using luil::net::is_redirect_status;
+    using luil::net::response_has_body;
+
+    for (const int status : { 200, 206, 301, 404, 500 })
+    {
+        CHECK(response_has_body(http_method::get, status));
+        CHECK(response_has_body(http_method::extension, status));
+        CHECK_FALSE(response_has_body(http_method::head, status));
+    }
+    for (const int status : { 100, 103, 199, 204, 304 })
+        CHECK_FALSE(response_has_body(http_method::get, status));
+
+    for (const int status : { 301, 302, 303, 307, 308 })
+        CHECK(is_redirect_status(status));
+    for (const int status : { 200, 300, 304, 305, 306, 309, 400 })
+        CHECK_FALSE(is_redirect_status(status));
+}
+
+TEST_CASE("A Content-Length that cannot be read is an unknown length", "[net][message]")
+{
+    using luil::net::content_length_or_zero;
+
+    CHECK(content_length_or_zero(u8"0") == 0u);
+    CHECK(content_length_or_zero(u8"4096") == 4096u);
+    for (const std::u8string_view text : {
+             std::u8string_view { u8"" },
+             std::u8string_view { u8"-1" },
+             std::u8string_view { u8"+1" },
+             std::u8string_view { u8" 12" },
+             std::u8string_view { u8"12 " },
+             std::u8string_view { u8"12, 12" },
+             std::u8string_view { u8"0x10" },
+             std::u8string_view { u8"99999999999999999999999" },
+         })
+        CHECK(content_length_or_zero(text) == 0u);
+}
+
+TEST_CASE("A heartbeat ends at its last round or at a failure that cannot change", "[net][client]")
+{
+    using luil::net::heartbeat_round_is_last;
+
+    luil::net::http_heartbeat endless {};
+    CHECK_FALSE(heartbeat_round_is_last(endless, 1000u, http_error_kind::none));
+    CHECK_FALSE(heartbeat_round_is_last(endless, 1u, http_error_kind::timed_out));
+    CHECK(heartbeat_round_is_last(endless, 1u, http_error_kind::invalid_url));
+
+    luil::net::http_heartbeat twice {};
+    twice.max_rounds = 2;
+    CHECK_FALSE(heartbeat_round_is_last(twice, 1u, http_error_kind::none));
+    CHECK(heartbeat_round_is_last(twice, 2u, http_error_kind::none));
+    CHECK(heartbeat_round_is_last(twice, 2u, http_error_kind::timed_out));
+}
+
 TEST_CASE("A stall watch measures the idle time since the last progress", "[net][client]")
 {
     using namespace std::chrono_literals;
