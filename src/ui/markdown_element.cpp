@@ -479,10 +479,38 @@ namespace luil {
         return std::move(builder.blocks);
     }
 
+    std::size_t markdown_cache::parse_count() const
+    {
+        const std::lock_guard lock { mutex_ };
+        return parse_count_;
+    }
+
+    std::size_t markdown_cache::block_layout_count() const
+    {
+        const std::lock_guard lock { mutex_ };
+        return block_layout_count_;
+    }
+
+    std::shared_ptr<const std::vector<markdown_block>> markdown_element::parsed(const markdown_config& config)
+    {
+        if (config.cache == nullptr)
+            return std::make_shared<const std::vector<markdown_block>>(parse_markdown(config.text));
+
+        markdown_cache& cache { *config.cache };
+        const std::lock_guard lock { cache.mutex_ };
+        if (cache.parsed_ == nullptr || cache.text_ != config.text)
+        {
+            cache.parsed_ = std::make_shared<const std::vector<markdown_block>>(parse_markdown(config.text));
+            cache.text_ = config.text;
+            ++cache.parse_count_;
+        }
+        return cache.parsed_;
+    }
+
     markdown_element::markdown_element(ui_element_id id, markdown_config config)
         : ui_element { std::move(id) }
         , config_ { std::move(config) }
-        , blocks_ { parse_markdown(config_.text) }
+        , blocks_ { parsed(config_) }
     {
         config_.font_size = positive(config_.font_size, 12.0f);
         config_.line_height = positive(config_.line_height, 18.0f);
@@ -497,10 +525,10 @@ namespace luil {
         };
         std::vector<link_source> sources {};
         std::size_t link_count { 0 };
-        parts_.reserve(blocks_.size());
-        for (std::size_t index { 0 }; index < blocks_.size(); ++index)
+        parts_.reserve(blocks_->size());
+        for (std::size_t index { 0 }; index < blocks_->size(); ++index)
         {
-            const auto& block { blocks_[index] };
+            const auto& block { (*blocks_)[index] };
             const auto block_number { std::to_string(index) };
             parts_.push_back(children().size());
             add_child(std::make_unique<markdown_block_part>(
@@ -529,10 +557,50 @@ namespace luil {
 
     std::vector<markdown_element::block_layout> markdown_element::layout(const measure_context& context, const float width) const
     {
+        if (config_.cache == nullptr)
+            return layout_blocks(context, width);
+
+        const float scale { positive(context.scale, 1.0f) };
+        const bool measured { context.measurer != nullptr };
+        // 주입한 측정기는 주소가 같아도 재는 값이 바뀔 수 있어 표본 글의 폭으로 가른다.
+        const markdown_cache::layout_key key {
+            .blocks = blocks_,
+            .width = width,
+            .scale = scale,
+            .font_size = config_.font_size,
+            .line_height = config_.line_height,
+            .block_spacing = config_.block_spacing,
+            .line_break = context.line_break_for(config_.line_break),
+            .revision = text_layout_revision(),
+            .measured = measured,
+            .sample_width = measured ? (*context.measurer)(u8"Wg 0가", config_.font_size * scale) : 0.0f,
+        };
+
+        markdown_cache& cache { *config_.cache };
+        const std::lock_guard lock { cache.mutex_ };
+        std::optional<markdown_cache::layout_set>* oldest { &cache.layouts_.front() };
+        for (std::optional<markdown_cache::layout_set>& slot : cache.layouts_)
+        {
+            if (slot.has_value() && slot->key == key)
+            {
+                slot->used = ++cache.clock_;
+                return slot->blocks;
+            }
+            if (oldest->has_value() && (slot.has_value() == false || slot->used < (*oldest)->used))
+                oldest = &slot;
+        }
+        std::vector<block_layout> blocks { layout_blocks(context, width) };
+        cache.block_layout_count_ += blocks.size();
+        oldest->emplace(markdown_cache::layout_set { key, blocks, ++cache.clock_ });
+        return blocks;
+    }
+
+    std::vector<markdown_element::block_layout> markdown_element::layout_blocks(const measure_context& context, const float width) const
+    {
         const float scale { positive(context.scale, 1.0f) };
         std::vector<block_layout> result {};
         float top { 0.0f };
-        for (const auto& block : blocks_)
+        for (const auto& block : *blocks_)
         {
             const float indent { (static_cast<float>(block.indent) * 14.0f + (block.quote ? 10.0f : 0.0f)) * scale };
             const float padding { block.code ? 8.0f * scale : 0.0f };
@@ -569,11 +637,11 @@ namespace luil {
         set_bounds(context.slot);
         layouts_ = layout(context.measure(), context.slot.width);
         std::vector<std::vector<rect_f>> fragments(children().size());
-        for (std::size_t index { 0 }; index < blocks_.size(); ++index)
+        for (std::size_t index { 0 }; index < blocks_->size(); ++index)
         {
             const rect_f& box { layouts_[index].box };
             static_cast<markdown_block_part*>(children()[parts_[index]].get())->place({ context.slot.x + box.x, context.slot.y + box.y, box.width, box.height });
-            for (const auto& span : blocks_[index].spans)
+            for (const auto& span : (*blocks_)[index].spans)
                 if (span.link.empty() == false)
                 {
                     const std::size_t link { links_.at(span.link_id) };
@@ -604,7 +672,7 @@ namespace luil {
         const float scale { positive(context.scale, 1.0f) };
         for (std::size_t index { 0 }; index < layouts_.size(); ++index)
         {
-            const auto& block { blocks_[index] };
+            const auto& block { (*blocks_)[index] };
             const auto& placed { layouts_[index] };
             const zoom_point origin { bounds().x + placed.origin.x, bounds().y + placed.origin.y };
             const rect_f box { bounds().x + placed.box.x, bounds().y + placed.box.y, placed.box.width, placed.box.height };
@@ -650,7 +718,7 @@ namespace luil {
         if (explicit_access_name().empty() == false)
             return { .role = access_role::static_text, .name = explicit_access_name() };
         std::u8string text {};
-        for (const auto& block : blocks_)
+        for (const auto& block : *blocks_)
         {
             if (text.empty() == false)
                 text += u8"\n";

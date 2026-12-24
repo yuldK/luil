@@ -46,7 +46,9 @@ set(hangul_char "${hangul_lead}[${byte_80}-${byte_bf}]")
 
 # 파일 이름마다 허용하는 리터럴이다. 리터럴을 그대로 적으므로 둘째 리터럴이 늘면 위반으로 남는다.
 #  - `text_area_element.cpp`: 글자 높이를 재는 견본이다. 화면에 나오는 글이 아니라 한글 글자 높이를 재는 용도다.
+#  - `markdown_element.cpp`: 배치를 다시 쓸지 가르려고 측정기의 값을 재는 같은 견본이다 (`markdown_cache`).
 set(allowed_text_area_element.cpp "u8\"Wg 0${hangul_char}\"")
+set(allowed_markdown_element.cpp "${allowed_text_area_element.cpp}")
 
 set(violations "")
 set(checked_count 0)

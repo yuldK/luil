@@ -3,8 +3,16 @@
 #include "luil/ui/text_layout.h"
 #include "luil/ui/ui_tree.h"
 
+#include <array>
 #include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <string_view>
 #include <unordered_map>
+#include <vector>
 
 namespace luil {
     struct markdown_span
@@ -49,6 +57,62 @@ namespace luil {
     //  - `open_url`이 열지 않는 글자(빈칸·따옴표·`<`·`>`·백틱·제어 문자)가 든 주소는 링크가 아니라 글만 남는다.
     [[nodiscard]] std::vector<markdown_block> parse_markdown(std::u8string_view text, const markdown_limits& limits = {});
 
+    // 긴 본문을 frame마다 다시 해석하고 다시 배치하지 않게 하는 자리다. 앱이 하나 쥐고 같은 본문의 `markdown_config::cache`에
+    // frame마다 넘긴다. 넘기지 않으면 tree를 지을 때마다 글을 해석하고, 블록이 전역 배치 cache(512항목)보다 많은 글은
+    // 블록을 모두 다시 shape한다.
+    //  - 글이 같으면 해석한 블록을 다시 쓴다. 블록 배치는 폭, 배율, `font_size`, `line_height`, `block_spacing`, 줄 나눔 정책,
+    //    글꼴 판(`text_layout_revision`), 주입한 측정기의 표본 폭이 모두 같을 때 다시 쓴다.
+    //  - 배치는 두 벌까지 쥔다. `preferred_size`와 `arrange`가 다른 폭으로 묻는 자리를 위해서다.
+    //  - 본문 하나에 하나다. 본문 둘이 나눠 쓰면 서로의 것을 밀어낸다.
+    //  - 배치(logic thread)에서만 쓴다. 안의 잠금이 한 번에 배치 하나만 들인다.
+    class markdown_cache
+    {
+    public:
+        // 지금까지 글을 해석한 횟수와 블록 하나를 배치한 횟수다 (test·진단용).
+        [[nodiscard]] std::size_t parse_count() const;
+        [[nodiscard]] std::size_t block_layout_count() const;
+
+    private:
+        friend class markdown_element;
+
+        struct block_layout
+        {
+            text_layout text {};
+            rect_f box {};
+            zoom_point origin {};
+        };
+        // 블록 배치를 정하는 값이다. `blocks`는 배치한 블록들이고, 그것을 쥐고 있어 주소가 다른 글에 다시 쓰이지 않는다.
+        struct layout_key
+        {
+            std::shared_ptr<const std::vector<markdown_block>> blocks {};
+            float width { 0.0f };
+            float scale { 0.0f };
+            float font_size { 0.0f };
+            float line_height { 0.0f };
+            float block_spacing { 0.0f };
+            text::line_break_policy line_break {};
+            std::uint64_t revision { 0 };
+            bool measured { false };
+            float sample_width { 0.0f };
+
+            [[nodiscard]] bool operator==(const layout_key&) const = default;
+        };
+        struct layout_set
+        {
+            layout_key key {};
+            std::vector<block_layout> blocks {};
+            std::uint64_t used { 0 };
+        };
+
+        mutable std::mutex mutex_ {};
+        std::u8string text_ {};
+        std::shared_ptr<const std::vector<markdown_block>> parsed_ {};
+        std::array<std::optional<layout_set>, 2> layouts_ {};
+        std::uint64_t clock_ { 0 };
+        std::size_t parse_count_ { 0 };
+        std::size_t block_layout_count_ { 0 };
+    };
+
     struct markdown_config
     {
         std::u8string text {};
@@ -70,6 +134,8 @@ namespace luil {
         //    보이는 글이다.
         //  - 툴팁이 있는 링크는 표시만 하더라도 hit 자리다 (누름이 아래 요소로 가지 않는다).
         std::function<std::u8string(std::u8string_view destination)> link_tooltip {};
+        // 해석한 블록과 블록 배치를 frame 사이에 쥐는 곳이다 (`markdown_cache`). 긴 본문만 넘긴다.
+        std::shared_ptr<markdown_cache> cache {};
     };
 
     // 선택·편집 상태가 없는 마크다운 본문이다. 링크는 자식 접근 요소이자 클릭 대상이다.
@@ -92,19 +158,19 @@ namespace luil {
         [[nodiscard]] std::optional<size_f> preferred_size(const measure_context& context, float available_width) const override;
         [[nodiscard]] const std::vector<markdown_block>& blocks() const noexcept
         {
-            return blocks_;
+            return *blocks_;
         }
 
     private:
-        struct block_layout
-        {
-            text_layout text {};
-            rect_f box {};
-            zoom_point origin {};
-        };
+        using block_layout = markdown_cache::block_layout;
+        // `config_.cache`가 있으면 같은 글의 해석을 다시 쓴다.
+        [[nodiscard]] static std::shared_ptr<const std::vector<markdown_block>> parsed(const markdown_config& config);
+        // `config_.cache`가 있으면 같은 조건의 배치를 다시 쓴다.
         [[nodiscard]] std::vector<block_layout> layout(const measure_context& context, float width) const;
+        [[nodiscard]] std::vector<block_layout> layout_blocks(const measure_context& context, float width) const;
         markdown_config config_ {};
-        std::vector<markdown_block> blocks_ {};
+        // cache와 나눠 쥐는 블록이다. 접근 조각이 이 안의 블록을 가리킨다.
+        std::shared_ptr<const std::vector<markdown_block>> blocks_ {};
         std::vector<block_layout> layouts_ {};
         // 블록마다 그 접근 조각의 자식 자리다.
         std::vector<std::size_t> parts_ {};
