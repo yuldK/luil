@@ -43,6 +43,26 @@ namespace {
                                      "},configurable:false});"
                                      "})();" };
 
+    // 위치 거절을 알리는 처리기의 이름이다.
+    NSString* const geolocation_name { @"luilWebViewGeolocation" };
+
+    // 페이지의 위치 요청을 문서 안에서 거절한다.
+    //  - 위치 물음의 delegate는 iOS 27부터다. 그 아래에서는 앱이 위치 권한을 가졌으면 WebKit이 페이지 몫을 사용자에게 묻는다.
+    //  - 모든 frame에 문서 시작에 넣고, 페이지가 되돌리지 못하게 prototype의 두 함수를 다시 정의할 수 없는 값으로 바꾼다.
+    NSString* const geolocation_script { @"(function(){"
+                                          "var geolocation=window.navigator&&window.navigator.geolocation;"
+                                          "if(!geolocation)return;"
+                                          "var handlers=window.webkit&&window.webkit.messageHandlers;"
+                                          "var handler=handlers&&handlers.luilWebViewGeolocation;"
+                                          "var deny=function(failure){"
+                                          "if(handler)handler.postMessage('geolocation');"
+                                          "if(typeof failure==='function')setTimeout(function(){failure({code:1,message:'User denied Geolocation',PERMISSION_DENIED:1,POSITION_UNAVAILABLE:2,TIMEOUT:3});},0);"
+                                          "};"
+                                          "var prototype=Object.getPrototypeOf(geolocation);"
+                                          "Object.defineProperty(prototype,'getCurrentPosition',{value:function(success,failure){deny(failure);},writable:false,configurable:false});"
+                                          "Object.defineProperty(prototype,'watchPosition',{value:function(success,failure){deny(failure);return 0;},writable:false,configurable:false});"
+                                          "})();" };
+
     // UTF-8이 아니면 nil이다.
     [[nodiscard]] NSString* make_ns_string(const std::u8string_view text)
     {
@@ -598,9 +618,37 @@ namespace {
     report_simple(self.entry, self.deliver, webview_event_kind::permission_denied, url_text(frame.request.URL != nil ? frame.request.URL : webView.URL), name, true, u8"permission request");
 }
 
+// 기기 방향·동작 센서다. 답하지 않으면 WebKit이 사용자에게 묻는다. 거절하고 알린다.
+- (void)webView:(WKWebView*)webView
+    requestDeviceOrientationAndMotionPermissionForOrigin:(WKSecurityOrigin*)origin
+                                        initiatedByFrame:(WKFrameInfo*)frame
+                                         decisionHandler:(void (^)(WKPermissionDecision))decisionHandler
+{
+    static_cast<void>(origin);
+    decisionHandler(WKPermissionDecisionDeny);
+    report_simple(self.entry, self.deliver, webview_event_kind::permission_denied, url_text(frame.request.URL != nil ? frame.request.URL : webView.URL), u8"other sensors", true, u8"permission request");
+}
+
+// 위치다. iOS 27부터 WebKit이 묻는다. `geolocation_script`가 닿지 않은 문서가 물어도 여기서 거절한다.
+- (void)webView:(WKWebView*)webView
+    requestGeolocationPermissionForOrigin:(WKSecurityOrigin*)origin
+                         initiatedByFrame:(WKFrameInfo*)frame
+                          decisionHandler:(void (^)(WKPermissionDecision))decisionHandler
+{
+    static_cast<void>(origin);
+    decisionHandler(WKPermissionDecisionDeny);
+    report_simple(self.entry, self.deliver, webview_event_kind::permission_denied, url_text(frame.request.URL != nil ? frame.request.URL : webView.URL), u8"geolocation", true, u8"permission request");
+}
+
 - (void)userContentController:(WKUserContentController*)controller didReceiveScriptMessage:(WKScriptMessage*)message
 {
     static_cast<void>(controller);
+    // 위치를 거절한 script의 알림이다. 어느 frame의 것이든 받는다. 본문은 보지 않는다.
+    if ([message.name isEqualToString:geolocation_name])
+    {
+        report_simple(self.entry, self.deliver, webview_event_kind::permission_denied, url_text(message.frameInfo.request.URL), u8"geolocation", true, u8"permission request");
+        return;
+    }
     // 처리기는 iframe을 포함한 모든 frame에 보이므로 받는 쪽에서 주 frame만 받는다 (WebView2의 WebMessageReceived와 같다).
     if (message.frameInfo.isMainFrame == NO)
         return;
@@ -725,6 +773,8 @@ namespace luil::ios {
         delegate.deliver = &deliver_;
         delegate.redrawRequester = &redraw_requester_;
         [content addScriptMessageHandler:delegate name:bridge_name];
+        [content addUserScript:[[WKUserScript alloc] initWithSource:geolocation_script injectionTime:WKUserScriptInjectionTimeAtDocumentStart forMainFrameOnly:NO]];
+        [content addScriptMessageHandler:delegate name:geolocation_name];
         configuration.userContentController = content;
 
         LuilIosWebView* const view { [[LuilIosWebView alloc] initWithFrame:CGRectZero configuration:configuration] };
@@ -949,6 +999,7 @@ namespace luil::ios {
         view.entry = nullptr;
         view.focusReporter = nullptr;
         [view.configuration.userContentController removeScriptMessageHandlerForName:bridge_name];
+        [view.configuration.userContentController removeScriptMessageHandlerForName:geolocation_name];
         [view stopLoading];
         view.navigationDelegate = nil;
         view.UIDelegate = nil;
