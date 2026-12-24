@@ -36,6 +36,7 @@ namespace luil::default_text {
     [[nodiscard]] std::u8string_view theme_picker_label(theme_preference preference) noexcept;  // 밝게·시스템·어둡게
     [[nodiscard]] std::u8string_view accent_picker_name() noexcept;  // 강조색
     [[nodiscard]] std::u8string_view combo_box_loading() noexcept;  // 추천 항목을 불러오는 중 (새 글이다)
+    [[nodiscard]] std::u8string_view combo_box_empty() noexcept;  // 결과 없음
     // 앱이 준 글이 비어 있으면 기본 문구다. 돌려준 view는 두 인자보다 오래 살지 않는다.
     [[nodiscard]] std::u8string_view text_or_default(std::u8string_view configured, std::u8string_view fallback) noexcept;
 }
@@ -53,6 +54,8 @@ std::u8string fit_label {};
 // include/luil/ui/combo_box_element.h, combo_box_config 끝
 // 후보를 받는 동안 popup에 서는 진행 표시의 접근 이름이다. 화면에는 그리지 않는다. 비면 기본 문구다.
 std::u8string loading_name {};
+// 다 받았는데 후보가 없을 때의 줄이다. 비면 후보를 받은 뒤에 기본 문구다. show_empty_row를 끄면 줄이 없다.
+std::u8string empty_label {};
 
 // include/luil/ui/theme_picker_element.h. 기본값만 비운다.
 std::u8string name {};  // theme_picker_config. 비면 기본 문구("테마")

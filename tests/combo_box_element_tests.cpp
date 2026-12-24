@@ -288,19 +288,33 @@ TEST_CASE("The suggestion popup is as tall as its rows and says when there are n
     config.suggestions.items = suggestions(10);
     REQUIRE(popup_of(config).height == 100.0f);
 
-    // 다 받았는데 없고 알릴 글도 없으면 popup이 서지 않는다.
+    // 다 받았는데 없으면 고를 수 없는 줄이 그것을 알린다. 글을 주지 않았으면 기본 문구다.
     config.suggestions.items = suggestions(0);
+    const auto require_row = [&popup_of, &empty_row](const luil::combo_box_config& shown, const std::u8string_view name) {
+        const luil::ui_popup popup { popup_of(shown) };
+        REQUIRE(popup.height == 24.0f);
+        REQUIRE(popup.tree != nullptr);
+        const luil::ui_element* const row { popup.tree->find(empty_row) };
+        REQUIRE(row != nullptr);
+        REQUIRE(row->enabled() == false);
+        REQUIRE(row->accessibility().name == name);
+    };
+    require_row(config, u8"결과 없음");
+    config.empty_label = u8"저장소 없음";
+    require_row(config, u8"저장소 없음");
+
+    // 줄을 끄면 popup이 서지 않는다.
+    config.show_empty_row = false;
     REQUIRE(popup_of(config).height == 0.0f);
     REQUIRE(popup_of(config).tree == nullptr);
+    config.show_empty_row = true;
 
-    config.empty_label = u8"결과 없음";
-    const luil::ui_popup none { popup_of(config) };
-    REQUIRE(none.height == 24.0f);
-    REQUIRE(none.tree != nullptr);
-    const luil::ui_element* const row { none.tree->find(empty_row) };
-    REQUIRE(row != nullptr);
-    REQUIRE(row->enabled() == false);
-    REQUIRE(row->accessibility().name == u8"결과 없음");
+    // 후보를 한 번도 받지 않았으면 기본 문구로 없다고 말하지 않는다. 앱이 준 글은 선다.
+    config.suggestions.items = nullptr;
+    require_row(config, u8"저장소 없음");
+    config.empty_label.clear();
+    REQUIRE(popup_of(config).height == 0.0f);
+    config.suggestions.items = suggestions(0);
 
     // 받는 중에는 진행 표시만 서고 없다고 말하지 않는다.
     config.suggestions.loading = true;

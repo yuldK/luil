@@ -201,6 +201,11 @@ namespace luil::default_text {
         return word(key::combo_box_loading);
     }
 
+    std::u8string_view combo_box_empty() noexcept
+    {
+        return word(key::combo_box_empty);
+    }
+
     std::u8string_view message_box_ok_label() noexcept
     {
         return word(key::message_box_ok_label);

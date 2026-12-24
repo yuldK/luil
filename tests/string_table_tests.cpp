@@ -378,7 +378,7 @@ TEST_CASE("The Korean library table is byte for byte the text the default text f
     const luil::string_lookup korean { luil::library_text::table, 0u };
     REQUIRE(korean.tag() == u8"ko");
 
-    const std::array<std::pair<key, std::u8string_view>, 50> words {
+    const std::array<std::pair<key, std::u8string_view>, 51> words {
         {
             { key::info_bar_close, default_text::info_bar_close() },
             { key::severity_name_info, default_text::severity_name(luil::ui_severity::info) },
@@ -394,6 +394,7 @@ TEST_CASE("The Korean library table is byte for byte the text the default text f
             { key::theme_picker_label_dark, default_text::theme_picker_label(luil::theme_preference::dark) },
             { key::accent_picker_name, default_text::accent_picker_name() },
             { key::combo_box_loading, default_text::combo_box_loading() },
+            { key::combo_box_empty, default_text::combo_box_empty() },
             { key::message_box_ok_label, default_text::message_box_ok_label() },
             { key::message_box_cancel_label, default_text::message_box_cancel_label() },
             { key::message_box_yes_label, default_text::message_box_yes_label() },
