@@ -1397,13 +1397,17 @@ namespace luil {
                 return run_row(context);
             });
         // 행 메뉴가 없거나 행이 없는 본문의 메뉴 키다. 목록은 누름의 답이 아니라(`hit_test`) 포인터는 여기 오지 않는다.
+        //  - 행 메뉴가 없는 표의 칸 안 단추에서 온 키는 본문을 지나 표를 감싼 요소의 메뉴로 간다.
         if (config_.column_menu != nullptr)
+        {
+            body_->set_context_menu_key_needs_focus(true);
             body_->set_action(ui_trigger::right_click, [this](const ui_action_context& context) -> std::vector<input_action> {
                 // 칸 안 단추에서 연 메뉴는 머리글의 것이 아니다.
                 if (context.origin == action_origin::keyboard_context_menu && context.focused != body_->id())
                     return {};
                 return { open_header_menu(context) };
             });
+        }
         // 글자 탐색은 행의 것이라 쉰다. 글자가 앱 단축키로 새지 않게 자리는 그대로 둔다.
         if (const key_search_target* const row_search { body_->key_search() }; row_search != nullptr)
         {

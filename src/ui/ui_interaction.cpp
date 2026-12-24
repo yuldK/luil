@@ -4117,6 +4117,9 @@ namespace luil {
                     }
                     if (element->enabled() == false || element->action(ui_trigger::right_click) == nullptr)
                         continue;
+                    // 자손의 초점에서 온 키를 받지 않는 임자는 지나 위를 본다.
+                    if (element->context_menu_key_needs_focus() && element->id() != snapshot_.focused)
+                        continue;
                     const rect_f box { element->bounds() };
                     return run_trigger(*element, ui_trigger::right_click, box.x + box.width / 2.0f, box.y + box.height / 2.0f, modifiers_of(event),
                         action_origin::keyboard_context_menu);

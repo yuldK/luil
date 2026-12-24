@@ -1282,6 +1282,8 @@ namespace luil {
         [[nodiscard]] const key_handler* key_handler_of() const noexcept;
         // 초점이 자신에 있을 때만 받는 처리기다 (`set_focused_key_handler`). 없으면 nullptr다.
         [[nodiscard]] const key_handler* focused_key_handler() const noexcept;
+        // 자손의 초점에서 온 메뉴 키가 이 element를 지나가는가다 (`set_context_menu_key_needs_focus`).
+        [[nodiscard]] bool context_menu_key_needs_focus() const noexcept;
         // 앱이 지정한 포인터 모양이다.
         // `inherit`이면 지정하지 않았다는 뜻이라 `cursor_at`이 역할에서 고른다.
         [[nodiscard]] ui_cursor cursor() const noexcept;
@@ -1545,6 +1547,13 @@ namespace luil {
         //  - 초점을 쥔 채 자기 안에 보이지 않는 커서를 두는 element의 자리다 (표 본문의 머리글 커서). 자손의 단추에 초점이
         //    있을 때 그 커서가 키를 먹으면 안 된다.
         void set_focused_key_handler(key_handler handler);
+        // 키보드의 컨텍스트 메뉴(Shift+F10·메뉴 키)가 이 element의 `right_click`을 초점이 **이 element 자신에** 있을 때만
+        // 쓰게 한다. 자손에 초점이 있으면 이 element를 지나 위의 임자를 찾는다. 포인터의 오른쪽 클릭은 그대로다.
+        // 기본은 거짓이다.
+        //  - 초점을 쥔 채 안에 따로 커서를 두고 그 커서의 메뉴를 여는 element의 자리다 (표 본문의 머리글 커서). 답을 비워
+        //    돌려주면 메뉴 키가 거기서 끝나 바깥의 메뉴가 열리지 않는다.
+        //  - `keyboard_context_menu_target`이 고른 대상에는 걸리지 않는다.
+        void set_context_menu_key_needs_focus(bool value);
         // 포인터로 누르면 초점이 갈 곳을 다른 element로 정한다 (`pointer_focus_target`).
         //  - 합성 컨트롤이 **이미 있는 컨트롤**을 부품으로 담을 때 쓴다. 표의 체크 칸을 눌러도 초점은 표 본문에 남는다 —
         //    체크박스가 초점을 가져가면 그 뒤의 ↓가 표가 아니라 체크박스의 것이 된다.
@@ -1790,6 +1799,7 @@ namespace luil {
         access_handler access_handler_ {};
         key_handler key_handler_ {};
         key_handler focused_key_handler_ {};
+        bool context_menu_key_needs_focus_ { false };
         ui_element_id pointer_focus_target_ {};
         bool clip_children_ { false };
         bool hit_opaque_ { false };
