@@ -150,7 +150,7 @@ TEST_CASE("A disabled accent picker draws its swatches dimmed", "[ui][theme-pick
         frame.draw(tree, {});
         const luil::ui_element* const swatch { tree.find({ luil::ui_element_kind::choice, u8"accent/" + std::u8string { accent.id } }) };
         REQUIRE(swatch != nullptr);
-        CHECK(frame.contains_color(swatch->bounds(), accent.swatch) == enabled);
+        CHECK(frame.contains_color(swatch->bounds(), accent.for_theme(luil::color_theme::dark).accent) == enabled);
     }
 }
 

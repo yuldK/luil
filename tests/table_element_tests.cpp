@@ -2384,12 +2384,12 @@ TEST_CASE("The header cursor ring replaces the row cursor ring", "[ui][table][ra
     luil::testing::raster_frame header_frame { 400, 600, palette, 2.0f };
     draw(header_config(u8"name"), header_frame);
     REQUIRE(header_frame.count_color(cell, palette.focus_ring) > 0);
-    REQUIRE(header_frame.count_color(row, palette.accent) == 0);
+    REQUIRE(header_frame.count_color(row, palette.focus_ring) == 0);
 
     luil::testing::raster_frame row_frame { 400, 600, palette, 2.0f };
     draw(header_config({}), row_frame);
     REQUIRE(row_frame.count_color(cell, palette.focus_ring) == 0);
-    REQUIRE(row_frame.count_color(row, palette.accent) > 0);
+    REQUIRE(row_frame.count_color(row, palette.focus_ring) > 0);
 }
 
 TEST_CASE("Assistive technology reads a column position and sets it to reorder", "[ui][table][accessibility][table-access][table-header-keys]")
