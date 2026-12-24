@@ -180,6 +180,25 @@ namespace luil {
             if ((existing.st_flags & UF_HIDDEN) != 0)
                 static_cast<void>(::fchflags(file, UF_HIDDEN));
         }
+
+        // 놓지 못한 임시 파일을 지운다.
+        //  - 대상에서 옮긴 ACL이 삭제를 막으면 이름 바꾸기와 함께 `unlink`도 거절된다. ACL을 걷고 다시 지운다 (`chmod -N`과
+        //    같은 길). 그러지 않으면 저장할 때마다 임시 파일이 하나씩 남는다.
+        //  - ACL을 걷는 호출은 macOS에서만 쓴다. iOS SDK가 내놓는지 문서에 없다.
+        void discard_temporary(const std::string& temporary) noexcept
+        {
+            if (::unlink(temporary.c_str()) == 0)
+                return;
+#if TARGET_OS_IPHONE == 0
+            const filesec_t security { ::filesec_init() };
+            if (security == nullptr)
+                return;
+            const bool cleared { ::filesec_set_property(security, FILESEC_ACL, _FILESEC_REMOVE_ACL) == 0 && ::chmodx_np(temporary.c_str(), security) == 0 };
+            ::filesec_free(security);
+            if (cleared)
+                static_cast<void>(::unlink(temporary.c_str()));
+#endif
+        }
     }
 
     bool reset_file_save_revision(const std::u8string_view path)
@@ -224,18 +243,18 @@ namespace luil {
         if (closed != 0 && written)
         {
             const auto failure { errno_failure(u8"Failed to close the temporary file") };
-            ::unlink(temporary.c_str());
+            discard_temporary(temporary);
             return failure;
         }
         if (written == false)
         {
-            ::unlink(temporary.c_str());
+            discard_temporary(temporary);
             return failed_write;
         }
         if (::rename(temporary.c_str(), target.c_str()) != 0)
         {
             const platform_result result { errno_failure(u8"Failed to replace the file") };
-            ::unlink(temporary.c_str());
+            discard_temporary(temporary);
             return result;
         }
         return success();
@@ -433,7 +452,7 @@ namespace luil {
 
     platform_result blocking_io_canceller::cancel() const
     {
-        return unsupported(u8"macOS has no call that cancels another thread's blocking I/O.");
+        return unsupported(u8"This platform has no call that cancels another thread's blocking I/O.");
     }
 
     std::optional<std::chrono::weekday> user_first_weekday()

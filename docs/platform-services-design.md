@@ -31,6 +31,7 @@
   - 바꾸기 전에 대상의 확장 속성과 ACL, 권한(0777), 그룹, 숨김 표시(`UF_HIDDEN`)를 옮긴다. 옮기지 못해도 저장은 한다. 소유자는 바꿀 권한이 없으면 지금 사용자가 되고, 그룹을 옮기지 못하면 그룹 권한을 다른 사용자의 권한까지로 좁힌다.
   - 옮기기 전의 임시 파일은 0600이라, 좁혀 둔 파일의 새 내용이 읽히는 틈이 없다. 새 문서는 0666으로 열어 umask를 따른다.
   - 만든 시각, setuid·setgid·sticky 비트, 하드 링크의 다른 이름은 옮기지 않는다.
+  - 대상의 ACL이 삭제를 막으면 이름을 바꾸지 못해 `failed`이고 옛 파일이 그대로 남는다. 옮긴 ACL은 임시 파일의 삭제도 막으므로, macOS에서는 임시 파일의 ACL을 걷고 지운다.
 - Android: 심볼릭 링크와 권한을 macOS·iOS와 같은 까닭으로 지킨다.
   - 링크를 따라가는 규칙(끝의 파일을 바꾸고, 끊긴 링크는 가리키는 자리에 만들고, 고리는 `failed`다)이 같다. 임시 파일을 만들고 `fsync`하는 폴더도 끝의 파일이 든 폴더다.
   - 다 쓴 뒤에 대상의 그룹과 권한(0777)을 옮긴다. 그 앞의 임시 파일은 0600이다. 옮기지 못해도 저장은 하고, 그룹을 옮기지 못하면 그룹 권한을 다른 사용자의 권한까지로 좁힌다.
@@ -172,7 +173,7 @@ JNI로 `new Intent(Intent.ACTION_VIEW, Uri.parse(url))`을 짓고 `FLAG_ACTIVITY
   - 없는 경로의 보이기(탐색기를 열지 않는 갈래만);
   - `url_scheme_allowed` 표(허용·대소문자·`javascript:`·`file:`·경로·scheme 없음·빈칸·따옴표·제어 문자·사용자 지정 목록·빈 목록), 막힌 주소의 `open_url`이 열지 않고 `failed`인 것(허용된 주소를 실제로 여는 갈래는 브라우저가 떠서 보지 않는다);
   - 배경 우선순위 왕복, 파이프 읽기에 막힌 thread의 취소와 막힌 것이 없을 때의 `not_found`.
-- `tests/macos_atomic_file_tests.cpp`(macOS, `luil_macos_platform_tests`): 원자적 교체가 권한과 확장 속성을 지키는 것, 새 문서가 umask를 따르는 것, 심볼릭 링크(끊긴 것 포함)를 따라가 링크가 남는 것. ACL·그룹·숨김 표시는 보지 않는다.
+- `tests/macos_atomic_file_tests.cpp`(macOS, `luil_macos_platform_tests`): 원자적 교체가 권한과 확장 속성을 지키는 것, 새 문서가 umask를 따르는 것, 심볼릭 링크(끊긴 것 포함)를 따라가 링크가 남는 것. 삭제를 막는 ACL이 걸린 대상의 저장이 임시 파일을 남기지 않는 것. ACL·그룹·숨김 표시가 옮겨지는지는 보지 않는다.
 - `tests/android_jni_order_tests.cpp`(Android 기기 test): `open_url`의 JNI 호출이 어느 지점에서 실패해도 예외가 남지 않는 것, 여는 앱이 없으면 `not_found`인 것. 나머지 Android 구현을 보는 test는 없다.
 - 데모:
   - 창 배치 저장이 `replace_file_atomically`를 쓴다;
