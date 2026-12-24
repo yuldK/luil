@@ -5084,3 +5084,16 @@ TEST_CASE("Dropped input clears the feedback of a file drag that may have left",
     REQUIRE(controller.cancel_dropped_gestures().empty());
     REQUIRE(controller.snapshot().drag.has_value() == false);
 }
+
+TEST_CASE("Losing the pointer ends every button it held", "[ui][interaction]")
+{
+    luil::interaction_controller controller {};
+    controller.set_tree(two_click_tree());
+    static_cast<void>(controller.process(luil::pointer_pressed_event { 20.0f, 20.0f, luil::pointer_button::left, at(0) }));
+    static_cast<void>(controller.process(luil::pointer_pressed_event { 20.0f, 20.0f, luil::pointer_button::middle, at(10) }));
+    luil::pointer_released_event lost { -10000.0f, -10000.0f, luil::pointer_button::left, at(20) };
+    lost.cancelled = true;
+    REQUIRE(controller.process(lost).empty());
+    REQUIRE(controller.snapshot().pressed == luil::ui_element_id {});
+    REQUIRE(controller.process(luil::pointer_released_event { 20.0f, 20.0f, luil::pointer_button::middle, at(30) }).empty());
+}

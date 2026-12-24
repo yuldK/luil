@@ -499,6 +499,22 @@ namespace {
     }
 }
 
+TEST_CASE("Losing the pointer ends a view drag where it was", "[zoom][edge]")
+{
+    // 포인터를 잃은 뗌의 좌표는 화면 밖의 지어낸 값이다. 이동으로 읽으면 보기가 그리로 튄다.
+    for (const auto device : { luil::pointer_device::mouse, luil::pointer_device::pen })
+    {
+        CAPTURE(device);
+        luil::interaction_controller controller {};
+        controller.set_tree(page_tree(page_config()));
+        static_cast<void>(controller.process(luil::pointer_pressed_event { .x = 260.0f, .y = 200.0f, .time = at(0), .device = device, .pointer_id = 1 }));
+        REQUIRE(controller.process(luil::pointer_moved_event { .x = 240.0f, .y = 200.0f, .time = at(20), .device = device, .pointer_id = 1, .in_contact = true }).size() == 1u);
+        REQUIRE(controller.process(luil::pointer_released_event { .x = -10000.0f, .y = -10000.0f, .time = at(40), .device = device, .pointer_id = 1, .cancelled = true }).empty());
+        // 끌기는 끝났다.
+        REQUIRE(controller.process(luil::pointer_moved_event { .x = 200.0f, .y = 200.0f, .time = at(60), .device = device, .pointer_id = 1 }).empty());
+    }
+}
+
 TEST_CASE("Contain bounds center a small page and hide empty space around a large one", "[zoom][edge]")
 {
     const luil::zoom_point viewport { 400.0f, 400.0f };

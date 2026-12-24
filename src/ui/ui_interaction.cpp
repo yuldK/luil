@@ -1811,6 +1811,9 @@ namespace luil {
                 cancel_pointer_gesture();
             return {};
         }
+        // 포인터를 잃은 뗌에는 뗀 자리도 수식 키도 없다. 무엇을 하던 중이든 시스템 취소와 같은 길로 끝난다.
+        if (event.cancelled)
+            return process_cancel(pointer_cancelled_event { event.device, event.pointer_id, event.surface, event.time });
         pointer_contact_.reset();
         if (view_drag_.has_value())
         {
