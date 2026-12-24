@@ -1,5 +1,6 @@
 #include "host/overlay_input.h"
 
+#include "host/frame_state.h"
 #include "luil/theme/ui_style.h"
 #include "luil/ui/layout_metrics.h"
 #include "luil/ui/menu_element.h"
@@ -270,8 +271,11 @@ namespace luil {
             if (area != nullptr && area->max_scroll_y > 0.0f && wheel->horizontal == false && wheel->control == false && wheel->delta != 0.0f
                 && (area->tree == nullptr || wheel_taken_inside(*area->tree, wheel->x, wheel->y, wheel->delta > 0.0f) == false))
             {
-                // 한 칸은 그 popup을 배치한 스타일의 메뉴 줄이다.
-                const ui_metrics& metrics { (area->tree != nullptr && area->tree->style() != nullptr ? *area->tree->style() : default_ui_style()).metrics };
+                // 한 칸은 이 popup을 그리는 스타일의 메뉴 줄 몇 개다. 읽는 차례도 그리기와 같다 (`frame_style`).
+                frame_state appearance {};
+                appearance.tree = area->tree;
+                appearance.style = area->style;
+                const ui_metrics& metrics { frame_style(appearance).metrics };
                 const float offset { std::clamp(area->scroll_y - wheel->delta / wheel_units_per_notch * wheel_rows * menu_row_height(metrics) * area->scale, 0.0f, area->max_scroll_y) };
                 if (offset != area->scroll_y)
                 {
