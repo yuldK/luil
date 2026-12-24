@@ -11,6 +11,8 @@
 | 끌기 손잡이 (`pointer_drag_target`) | 손잡이마다 `auto_scroll = true` | 그 손잡이를 감싼 흘리는 창 |
 | drag & drop (`drag_source`) | `interaction_config::auto_scroll.drag_and_drop` (기본 켬) | 포인터 밑의 흘리는 창. 창 밖이거나 직전 창을 감싼 바깥 창(목록을 품은 판) 위면 직전 창, 처음에는 끌기를 시작한 자리를 감싼 창 |
 
+`auto_scroll`의 값(띠의 폭, 속도, 간격, drag & drop에서 켤지)은 앱이 창 runner의 설정에서 고른다 ([앱이 고르는 입력 설정](concepts/interaction.md#앱이-고르는-입력-설정)).
+
 흘리는 창은 `scroll_source`를 세운 컨테이너다 — `scroll_area_element`, `virtual_list_element`, `list_element`, `strip_element`와 그것을 세운 앱의 컨테이너가 모두 해당한다. 휠과 초점 되살리기가 찾는 임자와 같다. 손잡이는 기본이 끔이다. 스크롤 막대·나눔 손잡이처럼 변화량만 쓰는 손잡이에 같은 자리의 이동이 다시 오면 안 되기 때문이다. OS 파일 끌기는 OLE가 포인터를 쥐므로 대상이 아니다.
 
 drag & drop의 기준은 포인터가 직전 창과 **남남인** 창(옆 목록)에 들어갈 때만 옮겨 간다. 판 안에 든 목록 위로 끌고 나가면 포인터 밑은 판이지만 기준은 목록 그대로다. 판으로 갈아타면 그 순간 목록이 멈추고, 포인터가 판의 띠 밖이면 아무것도 흐르지 않는다 — 판이 없을 때 목록 위로 끌고 나가면 목록이 흐르는 것과 어긋난다.

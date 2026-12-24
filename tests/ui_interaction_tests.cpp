@@ -4994,3 +4994,53 @@ TEST_CASE("Nested focus regions count the innermost region holding focus", "[ui]
     REQUIRE(tree.next_focus_region(button(u8"i1"), false) == button(u8"o1"));
     REQUIRE(tree.next_focus_region(button(u8"l1"), true) == button(u8"o1"));
 }
+
+TEST_CASE("App interaction preferences reach the controller settings and keep the platform values", "[ui][interaction][interaction-preferences]")
+{
+    // 아무것도 고르지 않은 앱의 동작이 controller의 기본값과 갈리지 않는다.
+    const luil::interaction_config defaults {};
+    luil::interaction_config untouched {};
+    // 옮기지 않으면 남는 값을 먼저 넣어 모든 칸이 덮이는지 본다.
+    untouched.double_click_distance = 91.0f;
+    untouched.drag_start_distance = 92.0f;
+    untouched.typeahead_reset_time = 93ms;
+    untouched.auto_scroll.edge_band = 94.0f;
+    untouched.double_click_with_modifiers = false;
+    untouched.region_cycle_keys = true;
+    untouched.focus_on_removal = luil::focus_removal::nearest;
+    luil::apply_interaction_preferences(untouched, {});
+    CHECK(untouched.double_click_distance == defaults.double_click_distance);
+    CHECK(untouched.drag_start_distance == defaults.drag_start_distance);
+    CHECK(untouched.typeahead_reset_time == defaults.typeahead_reset_time);
+    CHECK(untouched.auto_scroll == defaults.auto_scroll);
+    CHECK(untouched.double_click_with_modifiers == defaults.double_click_with_modifiers);
+    CHECK(untouched.region_cycle_keys == defaults.region_cycle_keys);
+    CHECK(untouched.focus_on_removal == defaults.focus_on_removal);
+
+    luil::interaction_preferences chosen {};
+    chosen.double_click_distance = 7.0f;
+    chosen.drag_start_distance = 11.0f;
+    chosen.typeahead_reset_time = 250ms;
+    chosen.auto_scroll = { .edge_band = 20.0f, .maximum_speed = 900.0f, .interval = 32ms, .drag_and_drop = false };
+    chosen.double_click_with_modifiers = false;
+    chosen.region_cycle_keys = true;
+    chosen.focus_on_removal = luil::focus_removal::nearest;
+    luil::interaction_config config {};
+    config.double_click_time = 321ms;
+    config.touch.pan_enabled = false;
+    config.text_edit_menu = true;
+    config.measure_text = [](std::u8string_view, float) { return 5.0f; };
+    luil::apply_interaction_preferences(config, chosen);
+    CHECK(config.double_click_distance == 7.0f);
+    CHECK(config.drag_start_distance == 11.0f);
+    CHECK(config.typeahead_reset_time == 250ms);
+    CHECK(config.auto_scroll == chosen.auto_scroll);
+    CHECK(config.double_click_with_modifiers == false);
+    CHECK(config.region_cycle_keys);
+    CHECK(config.focus_on_removal == luil::focus_removal::nearest);
+    // 플랫폼이 채운 칸은 그대로다.
+    CHECK(config.double_click_time == 321ms);
+    CHECK(config.touch.pan_enabled == false);
+    CHECK(config.text_edit_menu);
+    CHECK(static_cast<bool>(config.measure_text));
+}

@@ -747,6 +747,7 @@ namespace luil::android {
                 host_config.wake.clipboard = [signal] { static_cast<void>(signal()); };
                 // 화면을 남기지는 못한다. 요청을 받아 실패로 답한다 (`refuse_capture`).
                 host_config.wake.capture = [signal] { static_cast<void>(signal()); };
+                apply_interaction_preferences(host_config.interaction, config_.interaction);
                 host_config.interaction.double_click_time = system_input_.double_tap_time;
                 host_config.interaction.touch = config_.use_system_touch_settings ? apply_system_input_settings(config_.touch, system_input_) : config_.touch;
                 router_.set_touch_config(host_config.interaction.touch);

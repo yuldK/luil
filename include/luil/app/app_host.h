@@ -833,9 +833,10 @@ namespace luil {
         {
             wake_signals wake {};
             // input thread의 controller 설정이다.
-            //  - 플랫폼의 창 runner는 `double_click_time`·`touch`와, 플랫폼에 따라 `measure_text`·`text_edit_menu`만 채운다.
-            //    나머지(`region_cycle_keys`·`focus_on_removal`·`double_click_with_modifiers`·`auto_scroll` 등)는 기본값이고 runner의
-            //    설정에는 받는 칸이 없다. 바꾸려면 `app_host`를 직접 조립한다.
+            //  - 플랫폼의 창 runner는 `double_click_time`·`touch`와, 플랫폼에 따라 `measure_text`·`text_edit_menu`를 스스로 채운다.
+            //  - 나머지(`region_cycle_keys`·`focus_on_removal`·`double_click_with_modifiers`·`auto_scroll` 등)는 앱이 고른다.
+            //    Windows와 Android의 runner는 설정의 `interaction`(`interaction_preferences`)으로 받아 옮긴다. macOS와 iOS의 runner
+            //    설정에는 아직 받는 칸이 없어 기본값이다.
             interaction_config interaction {};
             // 플랫폼의 햅틱 출력이다 (device-request-design.md). 비어 있으면 햅틱이 없는 플랫폼이다.
             // input thread(길게 누르기, element 액션)와 `perform_haptic`을 부른 아무 thread에서 불리므로

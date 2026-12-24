@@ -7,8 +7,8 @@
 ## 켜고 끄기
 
 ```cpp
-luil::interaction_config config {};
-config.region_cycle_keys = true;
+luil::win32::window_config config {};
+config.interaction.region_cycle_keys = true;
 
 navigation->set_focus_region(true);
 file_list->set_focus_region(true);
@@ -18,7 +18,7 @@ details->set_focus_region(true);
 
 - 기본값은 거짓이다. 그때 F6은 지금처럼 앱 정책의 키 라우팅으로 흐른다. luil은 탈출 키·순환 키를 라이브러리가 예약하지 않는다는 규약을 지킨다 ([focus-group-design.md](focus-group-design.md)).
 - 영역 표시만으로는 아무것도 바뀌지 않는다. 키를 켠 앱에서만 돈다.
-- 이 설정은 `app_host::config::interaction`으로 controller에 간다. 플랫폼의 창 runner는 이 값을 받지 않아, 켜려면 `app_host`를 직접 조립한다.
+- 앱은 창 runner의 설정에서 켠다. Windows는 `window_config::interaction`, Android는 `application_config::interaction`이고, runner가 그 값을 `app_host::config::interaction`으로 옮긴다 ([앱이 고르는 입력 설정](concepts/interaction.md#앱이-고르는-입력-설정)). macOS와 iOS의 runner는 아직 받지 않는다.
 - Ctrl·Alt가 함께 눌린 F6은 돌지 않고 앱으로 흐른다. Ctrl+F6은 흔히 문서 창 순환이다.
 - 돌 영역이 하나도 없으면 F6을 삼키지 않고 앱으로 흘린다 (Tab과 같은 규칙).
 - Tab처럼 텍스트 박스보다 먼저 본다. 칸 안에서도 "다음 영역으로 나간다"는 뜻이다.

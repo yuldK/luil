@@ -868,6 +868,7 @@ namespace luil::win32 {
                     host_config.wake.key_report = [wake_window](const std::uint64_t ticket, const bool handled) {
                         PostMessageW(wake_window, key_report_message, static_cast<WPARAM>(ticket), handled ? 1 : 0);
                     };
+                    apply_interaction_preferences(host_config.interaction, config_.interaction);
                     // 더블 클릭 임계는 사용자의 시스템 설정을 따른다.
                     host_config.interaction.double_click_time = std::chrono::milliseconds { GetDoubleClickTime() };
                     host_config.interaction.touch = config_.touch;
