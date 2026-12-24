@@ -109,9 +109,9 @@ namespace luil {
         // 그 사건의 주소다 — navigation 계열은 가려던 주소, `permission_denied`는 청한
         // 문서, `download_blocked`는 그 파일, web message는 보낸 문서, `post_message_dropped`는
         // 보내지 않은 때의 주 문서다. 프로세스 실패에는 없다.
-        //  - **Windows는 8 KiB(UTF-8)를 넘는 주소의 앞부분만 싣는다** (macOS·iOS는 주소를 자르지 않는다).
-        //    `events_dropped`가 옮겨 싣는 주소도 같다. 주소는
-        //    페이지가 정해 수 MiB일 수 있어, 자르지 않으면 건수 상한만으로는 inbox에 쌓이는 크기가 묶이지 않는다.
+        //  - **8 KiB(UTF-8)를 넘는 주소는 앞부분만 싣는다.** Windows의 `events_dropped`가 옮겨 싣는 주소도 같고,
+        //    macOS·iOS의 `events_dropped`에는 주소가 없다. 주소는 페이지가 정해 수 MiB일 수 있어, 자르지 않으면 건수
+        //    상한만으로는 inbox에 쌓이는 크기가 묶이지 않는다.
         //  - 자른 자리가 authority 안이면 **비어 있다** — 잘린 authority는 다른 host로 읽힐 수 있다.
         std::u8string url {};
         // 페이지가 보낸 JSON이다 (`web_message_received`). 그 밖에는 비어 있다.
