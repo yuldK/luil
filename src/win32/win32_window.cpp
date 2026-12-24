@@ -1290,6 +1290,15 @@ namespace luil::win32 {
                         post_window_placement();
                         stop_host();
                     }
+                    // 앱이 낸 닫기도 창을 없앤다. `WM_CLOSE`는 기본 처리가 파괴하지만 앱이 정한 번호에는 그런 처리가 없어,
+                    // 넘기면 host가 멈춘 창이 남는다.
+                    if (message == app_close_message)
+                    {
+                        // 정리 훅의 모달 중에 창이 먼저 사라졌을 수 있다.
+                        if (window_ != nullptr)
+                            DestroyWindow(window_);
+                        return 0;
+                    }
                     break;
                 case WM_QUERYENDSESSION:
                     // 로그오프·재시작·업데이트 재부팅은 WM_CLOSE 없이 창을 거둔다.
