@@ -869,6 +869,15 @@ namespace luil::ios {
             // 사용자가 키보드를 내려 첫 응답자를 놓았으면 되찾는다. 하드웨어 키가 다시 온다.
             if (phase == pointer_phase::down && view_.isFirstResponder == NO)
                 [view_ becomeFirstResponder];
+            // 표본의 시각은 터치가 난 때다. 처리하는 때를 적으면 한 번에 옮기는 coalesced 표본들의 간격이 사라져 속도가 틀어진다.
+            //  - `UITouch.timestamp`는 `systemUptime`과 같은 축이다. 지금부터 지난 시간을 빼 steady_clock의 시각으로 옮긴다.
+            //  - 두 시계는 한 번만 읽는다. 표본마다 읽으면 그 사이의 시간이 간격에 섞인다.
+            const std::chrono::steady_clock::time_point arrived { now() };
+            const NSTimeInterval uptime { NSProcessInfo.processInfo.systemUptime };
+            const auto time_of = [arrived, uptime](UITouch* const touch) {
+                const std::chrono::duration<double> age { std::max(0.0, uptime - touch.timestamp) };
+                return arrived - std::chrono::duration_cast<std::chrono::steady_clock::duration>(age);
+            };
             for (UITouch* const touch in set)
             {
                 if (touch.type == UITouchTypeIndirectPointer)
@@ -885,7 +894,7 @@ namespace luil::ios {
                 const contact current { found->second };
                 if (phase == pointer_phase::up && touch.phase == UITouchPhaseCancelled)
                 {
-                    post_events(tracker_.cancel(current.pointer_id, now(), {}));
+                    post_events(tracker_.cancel(current.pointer_id, time_of(touch), {}));
                     contacts_.erase(found);
                     continue;
                 }
@@ -893,9 +902,9 @@ namespace luil::ios {
                 NSArray<UITouch*>* const samples { current.device == pointer_device::pen && phase == pointer_phase::update ? [event coalescedTouchesForTouch:touch] : nil };
                 if (samples.count > 0)
                     for (UITouch* const sample : samples)
-                        post_events(tracker_.accept(sample_of(sample, event, current, phase)));
+                        post_events(tracker_.accept(sample_of(sample, event, current, phase, time_of(sample))));
                 else
-                    post_events(tracker_.accept(sample_of(touch, event, current, phase)));
+                    post_events(tracker_.accept(sample_of(touch, event, current, phase, time_of(touch))));
                 if (phase == pointer_phase::up)
                     contacts_.erase(found);
             }
@@ -1983,7 +1992,9 @@ namespace luil::ios {
         }
 
         // 터치 하나를 추적기의 표본으로 옮긴다. 좌표는 안전 영역 원점을 뺀 tree의 물리 픽셀이다.
-        [[nodiscard]] pointer_sample sample_of(UITouch* const touch, UIEvent* const event, const contact& current, const pointer_phase phase) const
+        [[nodiscard]] pointer_sample sample_of(UITouch* const touch, UIEvent* const event, const contact& current, const pointer_phase phase
+            , const std::chrono::steady_clock::time_point time
+        ) const
         {
             const CGPoint point { [touch preciseLocationInView:view_] };
             pointer_sample sample {};
@@ -1994,7 +2005,7 @@ namespace luil::ios {
             sample.x = static_cast<float>(point.x * scale_) - static_cast<float>(insets_.left);
             sample.y = static_cast<float>(point.y * scale_) - static_cast<float>(insets_.top);
             sample.scale = scale_;
-            sample.time = now();
+            sample.time = time;
             const UIKeyModifierFlags flags { event.modifierFlags };
             sample.shift = (flags & UIKeyModifierShift) != 0;
             sample.control = (flags & UIKeyModifierCommand) != 0 || (flags & UIKeyModifierControl) != 0;
