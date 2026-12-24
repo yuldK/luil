@@ -1965,6 +1965,14 @@ namespace luil {
             return static_cast<std::size_t>(found - siblings.begin());
         }
 
+        // 키로 옮기는 것이 지금 선 차례다. 요소 안의 부품을 옮기면 요소가 답한 차례이고, 아니면 형제 사이의 자리다.
+        [[nodiscard]] std::size_t reorder_position(const ui_tree& tree, const ui_element_id& id)
+        {
+            const ui_element* const element { tree.find(id) };
+            const key_reorder_target* const target { element != nullptr ? element->key_reorder() : nullptr };
+            return target != nullptr && target->position.has_value() ? *target->position : sibling_position(tree, id);
+        }
+
         // 그 요소나 조상이 누른 채 둔 실행 키의 반복을 삼키는가다 (`ui_element::set_ignores_key_repeat`).
         [[nodiscard]] bool key_repeat_ignored(const ui_tree& tree, const ui_element_id& id)
         {
@@ -5085,16 +5093,16 @@ namespace luil {
 
         // 옛 tree에서 같은 이웃을 다시 셈해 보내면 두 번째 메시지가 첫 번째를 되돌린다.
         //  - 새 tree가 오기 전의 키는 모두 삼킨다 (키 반복·빠른 두 번 누름).
-        //  - 새 tree가 와도 형제 차례가 낼 때 그대로면 옮기기 전에 지은 것일 수 있다. 누르고 있는 키의 반복은 더 기다린다.
+        //  - 새 tree가 와도 차례가 낼 때 그대로면 옮기기 전에 지은 것일 수 있다. 누르고 있는 키의 반복은 더 기다린다.
         //    새로 누른 키는 보낸다. 앱이 거절한 옮김을 다시 청할 길이 남아야 한다.
         if (moved_item_.has_value() && moved_item_->id == element->id()
-            && (moved_item_->published == false || (event.repeat && sibling_position(*tree, element->id()) == moved_item_->position)))
+            && (moved_item_->published == false || (event.repeat && reorder_position(*tree, element->id()) == moved_item_->position)))
             return std::vector<input_action> {};
         std::vector<input_action> actions { target->on_move(next) };
         // 어느 항목이 움직이는지 보이게 초점 테를 켠다.
         snapshot_.focus_visible = true;
         if (actions.empty() == false)
-            moved_item_ = moved_item { element->id(), snapshot_.focused_surface, sibling_position(*tree, element->id()), false };
+            moved_item_ = moved_item { element->id(), snapshot_.focused_surface, reorder_position(*tree, element->id()), false, target->position.has_value() };
         return actions;
     }
 
@@ -5109,10 +5117,11 @@ namespace luil {
             return {};
         }
         // 앱이 아직 옮기지 않은 tree면 더 기다린다.
-        if (sibling_position(*tree, moved_item_->id) == moved_item_->position)
+        if (reorder_position(*tree, moved_item_->id) == moved_item_->position)
             return {};
+        const bool part { moved_item_->part };
         moved_item_.reset();
-        if (policy_ == nullptr)
+        if (policy_ == nullptr || part)
             return {};
         return policy_->on_focus_moved(*tree, snapshot_.focused);
     }

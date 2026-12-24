@@ -1225,10 +1225,12 @@ namespace luil {
         {
             ui_element_id id {};
             std::u8string surface {};
-            // 낼 때의 형제 차례다.
+            // 낼 때의 차례다 (형제 사이의 자리, 또는 `key_reorder_target::position`).
             std::size_t position { 0 };
             // 낸 뒤에 그 표면의 tree가 새로 왔는가다. 오기 전의 키는 삼킨다.
             bool published { false };
+            // 초점 요소 안의 부품을 옮겼는가다. 그 부품은 요소가 스스로 들인다.
+            bool part { false };
         };
         std::optional<moved_item> moved_item_ {};
 

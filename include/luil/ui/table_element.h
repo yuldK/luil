@@ -263,6 +263,8 @@ namespace luil {
         //    `scroll_horizontal`로 들인다. 키보드 컨텍스트 메뉴는 그 열의 `column_menu`다.
         //  - 폭은 `resizable`이고 `resize_column`이 있는 열만 바뀐다. `resize_column_to`가 있으면 그 값으로, 없으면
         //    변화량으로 내고 `resize_column_end`가 뒤따른다. 순서는 끌어 놓기처럼 고정 구역 경계를 넘지 않는다.
+        //  - 열 순서 키는 목록 행·탭의 순서 키와 같은 규칙이다 (keyboard-reorder-design.md). 앱이 같은 조합을 쓰면 앱의
+        //    것이고, 발행본 하나에 한 번만 낸다. 누르고 있는 키는 옮긴 순서가 실린 tree가 온 뒤에 다시 낸다.
         //  - 초점은 본문에 남는다. Tab의 자리가 늘지 않고, 본문이 Tab의 자리일 때(`rows.move`·`move_with`·`activate`)
         //    닿는다.
         //  - **앱은 행 커서를 옮기거나 행을 고르는 메시지(`rows.move`·`move_with`·`select`·`pick`)를 받으면
@@ -380,7 +382,7 @@ namespace luil {
         //  - 한계: 왼쪽 밖이나 고정 구역 아래에 일부 숨은 칸은 이 길로 들이지 못한다. 셀 커서와 F2 길은 들인다.
         [[nodiscard]] float scroll_delta_to_reveal(const rect_f& target) const override;
         // 머리글 커서가 서 있을 때만 Alt+←·→(`u8"resize-column"`, `resize_column`이 있을 때)와
-        // Ctrl+Shift+←·→(`u8"move-column"`, `reorder_column`이 있을 때)를 답한다.
+        // Ctrl+Shift+←·→(`u8"move-column"`, `reorder_column`이 있을 때)를 답한다. 뒤의 것은 앱이 쓰지 않은 키만 받는다.
         [[nodiscard]] std::vector<key_hint> key_hints() const override;
 
         // 행 칸과 머리글이 배치에서 읽는다 (같은 tree 안의 부품이라 표가 먼저 배치된다).

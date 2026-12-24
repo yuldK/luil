@@ -518,6 +518,7 @@ namespace luil {
     };
 
     // 초점을 가진 채 키로 자기 자리를 옮기는 element다 (순서를 바꿀 수 있는 목록 행·탭).
+    // 자기 안의 한 부품을 옮기는 element도 쓴다 (표 본문이 머리글 커서의 열을 옮긴다).
     //  - controller는 **앱이 쓰지 않은** Ctrl+Shift+화살표(macOS는 Control+Shift+화살표)를 여기에 준다.
     //    앱의 키 처리기와 `interaction_policy::on_key`가 먼저다 (keyboard-reorder-design.md).
     struct key_reorder_target
@@ -526,6 +527,10 @@ namespace luil {
         focus_axis axis { focus_axis::vertical };
         // 앞(↑·←)이나 뒤(↓·→)로 한 자리 옮기자는 액션이다. 끝이라 옮길 자리가 없으면 빈 목록이다.
         std::function<std::vector<input_action>(bool next)> on_move {};
+        // 옮기는 부품이 지금 선 차례다. 비면 옮기는 것은 이 element 자신이고, 차례는 형제 사이의 자리다.
+        //  - controller는 이 값이 바뀐 tree를 옮긴 결과가 실린 tree로 본다 (키 반복이 그 뒤에만 다시 나간다).
+        //  - 부품을 화면에 들이는 메시지는 `on_move`가 함께 낸다. controller는 초점 element를 들이지 않는다.
+        std::optional<std::size_t> position {};
     };
 
     // 흘리는 컨테이너가 자기 스크롤을 청하는 메시지다.
@@ -1444,7 +1449,8 @@ namespace luil {
         [[nodiscard]] virtual std::optional<context_menu_target> keyboard_context_menu_target() const;
         // 이 element가 지금 config로 스스로 쓰는 수정자 키 조합이다. 기본은 빈 목록이다.
         //  - 앱 단축키와 겹치는지 보거나(겹치면 초점이 그 안에 있는 동안 element가 먼저 받는다) 도움말에 보이려는 것이다.
-        //    순서 바꾸기(`u8"move-item"`, `key_reorder_target`)만 거꾸로다 — 앱이 쓰지 않은 키를 받는다.
+        //    순서 바꾸기(`u8"move-item"`, 표의 열은 `u8"move-column"`, `key_reorder_target`)만 거꾸로다 — 앱이 쓰지 않은
+        //    키를 받는다.
         //  - 키는 초점에서 조상으로 올라가므로, 초점이 있는 자리에서 쓰이는 키는 `ui_tree::ancestry_of`의 각 element가
         //    답한 목록을 합친 것이다.
         //  - 화살표·Home·End·Enter·Space처럼 컨트롤이면 늘 쓰는 수정자 없는 키는 싣지 않는다.

@@ -1312,6 +1312,14 @@ namespace luil {
             body_->set_key_search_target(std::move(search));
         }
         set_focus_leave_action([move = config_.move_header_column](const ui_action_context&) -> std::vector<input_action> { return { move(std::u8string {}) }; });
+        // 열 순서 키는 행·탭의 순서 바꾸기와 같은 길로 받는다. 앱이 쓰지 않은 키만 오고, 발행본 하나에 한 번만 낸다
+        // (keyboard-reorder-design.md).
+        if (config_.reorder_column != nullptr)
+            body_->set_key_reorder_target(key_reorder_target {
+                .axis = focus_axis::horizontal,
+                .on_move = [this](const bool next) { return reorder_header_column(next); },
+                .position = header_cursor_,
+            });
     }
 
     std::optional<std::vector<input_action>> table_element::handle_key(const key_pressed_event& event) const
@@ -1407,9 +1415,8 @@ namespace luil {
         {
             if (horizontal && event.alt && event.control == false && event.shift == false && event.meta == false && event.primary_shortcut_down() == false)
                 return resize_header_column(forward);
-            if (horizontal && event.shift && event.alt == false && event.non_primary_meta_down() == false && (event.control || event.primary_shortcut_down()))
-                return reorder_header_column(forward);
             // Ctrl+Space는 보이지 않는 행 커서를 고르게 두지 않는다. 나머지 조합은 앱 단축키로 흐른다.
+            // Ctrl+Shift+←·→도 흘린다. 앱이 쓰지 않으면 본문의 `key_reorder_target`이 받는다.
             if (event.key == key_code::space && event.control)
                 return std::vector<input_action> {};
             return std::nullopt;
@@ -1480,7 +1487,7 @@ namespace luil {
     std::vector<input_action> table_element::reorder_header_column(const bool forward) const
     {
         const std::size_t index { *header_cursor_ };
-        if (config_.reorder_column == nullptr || index >= spans_.size() || (forward ? index + 1u >= config_.columns.size() : index == 0u))
+        if (index >= spans_.size() || (forward ? index + 1u >= config_.columns.size() : index == 0u))
             return {};
         const std::size_t target { forward ? index + 1u : index - 1u };
         // 끌어 놓기처럼 고정 열과 흐르는 열은 서로 자리를 바꾸지 않는다 (`drop_zone`).
@@ -1517,7 +1524,7 @@ namespace luil {
 
     std::vector<key_hint> table_element::key_hints() const
     {
-        // `handle_header_key`와 같은 조건이다. 처리기가 받는 키만 답한다.
+        // `handle_header_key`와 순서 바꾸기 역할(`install_header_keys`)이 서는 조건과 같다. 표가 받는 키만 답한다.
         std::vector<key_hint> hints {};
         if (header_cursor_.has_value() == false)
             return hints;
