@@ -13,7 +13,6 @@
 #include <algorithm>
 #include <atomic>
 #include <cassert>
-#include <charconv>
 #include <chrono>
 #include <condition_variable>
 #include <cstddef>
@@ -90,14 +89,6 @@ namespace luil::net {
             http_body_parse_options parse {};
             std::chrono::milliseconds elapsed { 0 };
         };
-
-        [[nodiscard]] std::size_t parse_content_length(const std::u8string_view text) noexcept
-        {
-            std::size_t value { 0 };
-            const auto* const first { reinterpret_cast<const char*>(text.data()) };
-            const auto [end, error] { std::from_chars(first, first + text.size(), value) };
-            return error == std::errc {} && end == first + text.size() ? value : 0u;
-        }
 
         // NSURLSession이 스스로 푸는 부호화인가. 이런 답의 바이트는 이미 풀려 온다.
         [[nodiscard]] bool system_decoded(const std::u8string_view encoding) noexcept
@@ -761,16 +752,13 @@ namespace luil::net {
                         result.headers.push_back(http_header { macos::from_ns_string(key), macos::from_ns_string(value) });
                 }];
 
-                // 몸이 오지 않는 답이다. HEAD와 1xx·204·304의 `Content-Length`는 오지 않을 몸의 크기다.
-                const int status { result.status_code };
-                const bool informational { status >= 100 && status < 200 };
-                if (state->method == http_method::head || status == 204 || status == 304 || informational)
+                if (response_has_body(state->method, result.status_code) == false)
                     return NSURLSessionResponseAllow;
 
                 // 압축되지 않은 답의 길이가 상한을 넘으면 한 바이트도 받지 않는다. 시스템이 푸는 답의 길이는 푼
                 // 크기가 아니라 여기서 견주지 않고, 받는 동안 푼 바이트로 잰다.
                 const bool decoded { system_decoded(find_header(result.headers, u8"content-encoding")) };
-                const std::size_t content_length { parse_content_length(find_header(result.headers, u8"content-length")) };
+                const std::size_t content_length { content_length_or_zero(find_header(result.headers, u8"content-length")) };
                 if (decoded == false && content_length > state->request.max_body_bytes)
                 {
                     static_cast<void>(latch(*state, make_http_error(http_error_kind::body_too_large, u8"The response Content-Length exceeds max_body_bytes.")));
@@ -1223,8 +1211,7 @@ namespace luil::net {
                 {
                     schedule_record& record { entry->second };
                     record.in_flight_id = 0;
-                    const bool exhausted { record.schedule.max_rounds != 0 && record.rounds >= record.schedule.max_rounds };
-                    last = exhausted || failure_is_permanent(finished.error.kind);
+                    last = heartbeat_round_is_last(record.schedule, record.rounds, finished.error.kind);
                     if (last)
                         schedules_.erase(entry);
                 }
