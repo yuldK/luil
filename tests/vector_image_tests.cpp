@@ -1087,6 +1087,20 @@ namespace {
         });
     }
 
+    // 단색 레이어 하나에 그림자 스타일을 `count`개 나란히 건 문서다.
+    [[nodiscard]] std::string styled_lottie(const int count)
+    {
+        return layered_lottie(1, [count](int) {
+            std::string text { R"(,"sy":[)" };
+            for (int index { 0 }; index < count; ++index)
+            {
+                text += index == 0 ? "" : ",";
+                text += R"({"ty":1,"c":{"a":0,"k":[0,0,0,1]},"o":{"a":0,"k":50},"a":{"a":0,"k":120},"s":{"a":0,"k":1},"d":{"a":0,"k":1},"ch":{"a":0,"k":0},"bm":{"a":0,"k":1},"no":{"a":0,"k":0},"lc":{"a":0,"k":0}})";
+            }
+            return text + "]";
+        });
+    }
+
     // 레이어를 무늬로 깔아 다시 그리는 효과와, 표현식이 읽을 뿐 그리는 것이 없는 조절 값이다.
     constexpr std::string_view tile_effect {
         R"({"ty":5,"mn":"ADBE Tile","ef":[{"ty":3,"v":{"a":0,"k":[2,2]}},{"ty":0,"v":{"a":0,"k":50}},{"ty":0,"v":{"a":0,"k":50}},{"ty":0,"v":{"a":0,"k":100}},)"
@@ -1119,7 +1133,7 @@ namespace {
 
 TEST_CASE("A Lottie at the depth limit decodes and draws on the promised stack", "[ui][image][lottie][raster]")
 {
-    // 상한이 통과시키는 가장 깊은 문서와, 한 단 더 이어 거절되는 문서다. 뒤의 셋은 나란히 적었지만 재귀로 이어진다.
+    // 상한이 통과시키는 가장 깊은 문서와, 한 단 더 이어 거절되는 문서다. 뒤의 넷은 나란히 적었지만 재귀로 이어진다.
     constexpr std::string_view merge { R"({"ty":"mm","mm":1})" };
     const std::vector<std::pair<std::string, std::string>> documents {
         { grouped_lottie(124), grouped_lottie(125) },
@@ -1127,6 +1141,7 @@ TEST_CASE("A Lottie at the depth limit decodes and draws on the promised stack",
         { parented_lottie(254), parented_lottie(255) },
         { shaped_lottie(249, merge), shaped_lottie(250, merge) },
         { affected_lottie(30, tile_effect), affected_lottie(31, tile_effect) },
+        { styled_lottie(31), styled_lottie(32) },
         { displaced_lottie(28), displaced_lottie(29) },
     };
     for (const auto& [deepest, beyond] : documents)
