@@ -1,4 +1,5 @@
 #include "net/http_engine_rules.h"
+#include "net/http_utf16_text.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -8,6 +9,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 // 전송을 직접 모는 백엔드(Android·macOS·iOS)가 함께 쓰는 순수 규칙이다. 실제 전송은 http_client_tests.cpp가 본다.
@@ -77,6 +79,67 @@ TEST_CASE("Charset aliases are found whatever their case and padding", "[net][bo
     CHECK(find_charset_family(u8"") == charset_family::other);
     CHECK(luil::net::lossy_charset_note(u8"euc-kr") == u8"Some bytes are not valid euc-kr; they were replaced.");
     CHECK(luil::net::lossy_charset_note(u8"x\n\u00E9") == u8"Some bytes are not valid x???; they were replaced.");
+}
+
+TEST_CASE("UTF-16 names are found whatever their case and padding", "[net][body]")
+{
+    using luil::net::find_utf16_order;
+    using luil::net::utf16_order;
+
+    CHECK(find_utf16_order(u8"utf-16") == utf16_order::little);
+    CHECK(find_utf16_order(u8" UTF-16LE\t") == utf16_order::little);
+    CHECK(find_utf16_order(u8"UCS-2") == utf16_order::little);
+    CHECK(find_utf16_order(u8"unicode") == utf16_order::little);
+    CHECK(find_utf16_order(u8"Utf-16BE") == utf16_order::big);
+    CHECK(find_utf16_order(u8"unicodeFFFE") == utf16_order::big);
+    CHECK(find_utf16_order(u8"utf-8") == utf16_order::none);
+    CHECK(find_utf16_order(u8"utf-16x") == utf16_order::none);
+    CHECK(find_utf16_order(u8"") == utf16_order::none);
+}
+
+TEST_CASE("UTF-16 bytes follow the byte order mark before the name", "[net][body]")
+{
+    using luil::net::transcode_utf16;
+    using luil::net::utf16_order;
+
+    const auto convert = [](const std::vector<std::uint8_t>& bytes, const utf16_order order) {
+        std::u8string error {};
+        const std::u8string text { transcode_utf16(bytes, order, u8"utf-16", error) };
+        CHECK(error.empty());
+        return text;
+    };
+
+    CHECK(convert({ 0x5Cu, 0xD5u, 0x41u, 0x00u }, utf16_order::little) == u8"한A");
+    CHECK(convert({ 0xD5u, 0x5Cu, 0x00u, 0x41u }, utf16_order::big) == u8"한A");
+    // BOM은 이름이 말한 차례를 뒤집고 글에 남지 않는다. 뒤에 다시 오는 것은 글자다.
+    CHECK(convert({ 0xFFu, 0xFEu, 0x5Cu, 0xD5u }, utf16_order::big) == u8"한");
+    CHECK(convert({ 0xFEu, 0xFFu, 0xD5u, 0x5Cu }, utf16_order::little) == u8"한");
+    CHECK(convert({ 0xFFu, 0xFEu, 0xFFu, 0xFEu }, utf16_order::little) == u8"\uFEFF");
+    CHECK(convert({ 0xFFu, 0xFEu }, utf16_order::little).empty());
+    CHECK(convert({}, utf16_order::little).empty());
+    CHECK(convert({ 0x3Du, 0xD8u, 0x00u, 0xDEu }, utf16_order::little) == u8"\U0001F600");
+    CHECK(convert({ 0xD8u, 0x3Du, 0xDEu, 0x00u }, utf16_order::big) == u8"\U0001F600");
+    CHECK(convert({ 0x41u, 0x00u, 0x00u, 0x00u, 0x42u, 0x00u }, utf16_order::little) == std::u8string { u8"A\0B", 3 });
+}
+
+TEST_CASE("Cut or unpaired UTF-16 is refused with the reason", "[net][body]")
+{
+    using luil::net::transcode_utf16;
+    using luil::net::utf16_order;
+
+    const auto refuse = [](const std::vector<std::uint8_t>& bytes, const std::u8string_view charset) {
+        std::u8string error {};
+        CHECK(transcode_utf16(bytes, utf16_order::little, charset, error).empty());
+        return error;
+    };
+
+    CHECK(refuse({ 0x41u, 0x00u, 0x42u }, u8"utf-16le") == u8"The body has an odd byte count for utf-16le.");
+    CHECK(refuse({ 0x41u }, u8"utf\n\u00E9") == u8"The body has an odd byte count for utf???.");
+    const std::u8string_view unpaired { u8"Failed to convert the body from utf-16: an unpaired surrogate." };
+    // 앞 짝만, 앞 짝 뒤의 다른 글자, 뒤 짝만이다.
+    CHECK(refuse({ 0x41u, 0x00u, 0x3Du, 0xD8u }, u8"utf-16") == unpaired);
+    CHECK(refuse({ 0x3Du, 0xD8u, 0x41u, 0x00u }, u8"utf-16") == unpaired);
+    CHECK(refuse({ 0x00u, 0xDEu, 0x41u, 0x00u }, u8"utf-16") == unpaired);
 }
 
 TEST_CASE("Broken bytes are replaced one at a time and the rest is kept", "[net][body]")

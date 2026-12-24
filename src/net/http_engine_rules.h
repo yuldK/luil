@@ -101,13 +101,19 @@ namespace luil::net {
         return charset_family::other;
     }
 
-    // 깨진 바이트를 대체 문자로 바꿔 옮긴 글과 함께 남기는 말이다 (Windows 변환기와 같은 글이다).
-    //  - 헤더는 밖에서 오는 값이라 ASCII만 옮기고 나머지는 `?`다.
+    // 오류 글에 charset 이름을 싣는 자리다. **ASCII만 옮기고 나머지는 `?`다** — 이 글이 `parse_error`를 거쳐 그리기까지
+    // 가므로 올바른 UTF-8이어야 하는데, 헤더는 밖에서 오는 값이라 무엇이 들었는지 알 수 없다 (text/utf8_text.h).
+    inline void append_charset(std::u8string& output, const std::u8string_view charset)
+    {
+        for (const char8_t byte : charset)
+            output.push_back(byte >= 0x20u && byte < 0x7Fu ? byte : u8'?');
+    }
+
+    // 깨진 바이트를 대체 문자로 바꿔 옮긴 글과 함께 남기는 말이다.
     [[nodiscard]] inline std::u8string lossy_charset_note(const std::u8string_view charset)
     {
         std::u8string message { u8"Some bytes are not valid " };
-        for (const char8_t byte : charset)
-            message.push_back(byte >= 0x20u && byte < 0x7Fu ? byte : u8'?');
+        append_charset(message, charset);
         message += u8"; they were replaced.";
         return message;
     }
