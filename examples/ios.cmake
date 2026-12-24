@@ -68,11 +68,13 @@ function(luil_add_ios_bundle target)
     if(LUIL_IOS_SIMULATOR)
         set(identity "-")
     endif()
-    # 서명 전에 iOS 설정 앱에서 읽는 안내를 앱 번들에 넣는다.
+    # 서명 전에 iOS 설정 앱에서 읽는 안내와, 앱이 쓰는 신고 대상 API의 까닭(PrivacyInfo.xcprivacy)을 앱 번들에 넣는다.
+    set(privacy_manifest "${luil_examples_directory}/ios/PrivacyInfo.xcprivacy")
     set_property(TARGET "${target}" APPEND PROPERTY LINK_DEPENDS
         "${luil_preferences}"
         "${luil_notice_preferences}"
-        "${luil_ios_notices}")
+        "${luil_ios_notices}"
+        "${privacy_manifest}")
     add_custom_command(TARGET "${target}" POST_BUILD
         COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_BUNDLE_DIR:${target}>/Settings.bundle"
         COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${luil_preferences}"
@@ -81,6 +83,8 @@ function(luil_add_ios_bundle target)
             "$<TARGET_BUNDLE_DIR:${target}>/Settings.bundle/ThirdPartyNotices.plist"
         COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${luil_ios_notices}"
             "$<TARGET_BUNDLE_DIR:${target}>/third_party_notices.txt"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${privacy_manifest}"
+            "$<TARGET_BUNDLE_DIR:${target}>/PrivacyInfo.xcprivacy"
         VERBATIM)
     if(NOT TARGET luil_smb2)
         # 같은 예제를 ON에서 OFF로 바꾸면 이전 서명 때 넣은 프레임워크가 남아 있을 수 있다.

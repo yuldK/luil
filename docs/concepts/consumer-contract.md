@@ -118,6 +118,19 @@ luil_ios_sign_bundle(my_app
 - **순서.** 같은 대상의 빌드 뒤 단계는 건 순서대로 돌고, 서명은 그때까지 번들에 들어온 파일을 봉인한다. 그래서 `luil_ios_embed_smb`와 앱 자신의 번들 복사 단계를 **먼저** 걸고 `luil_ios_sign_bundle`을 **마지막에** 부른다. 서명 뒤에 바뀐 파일이 있으면 기기가 설치를 거절한다. 시뮬레이터의 권한 구역은 링크 옵션이라 순서와 상관없다. 보관·배포 때 Xcode 등 다른 도구가 번들을 다시 서명하는 것은 상관없다.
 - 앱이 자기 권한(App Groups, iCloud 등)을 더 실어야 하면 이 함수 대신 자기 서명 단계를 둔다. 그때도 시뮬레이터에는 앱 id·Keychain 묶음 구역이 있어야 비밀 저장소가 돈다.
 
+### API 사용 신고
+
+iOS·iPadOS 앱은 Apple이 까닭을 요구하는 API의 쓰임을 번들 뿌리의 `PrivacyInfo.xcprivacy`에 적는다. App Store Connect는 신고가 빠진 앱을 받지 않는다. luil은 앱 실행 파일에 정적으로 묶이고 정적 라이브러리는 자원을 싣지 못하므로, luil이 쓰는 것도 **앱이 자기 파일에** 적는다. iOS 예제가 [`examples/ios/PrivacyInfo.xcprivacy`](../../examples/ios/PrivacyInfo.xcprivacy)를 싣는다. 서명보다 먼저 복사한다.
+
+| 갈래 (`NSPrivacyAccessedAPIType`) | luil의 쓰임 | 까닭 (`NSPrivacyAccessedAPITypeReasons`) |
+| --- | --- | --- |
+| `NSPrivacyAccessedAPICategorySystemBootTime` | 터치가 난 시각을 옮기는 `systemUptime` | `8FFB.1` (앱 안에서 난 사건의 절대 시각을 계산한다) |
+| `NSPrivacyAccessedAPICategoryFileTimestamp` | 파일 감시와 원자적 교체의 `stat`·`fstat`·`lstat`·`fstatat` | `C617.1` (앱·앱 묶음·CloudKit 컨테이너 안의 파일). 문서 선택기로 받은 파일이나 폴더에도 쓰면 `3B52.1`을 더한다 |
+
+- luil의 iOS 코드는 저장 공간, 사용자 기본값, 켜진 키보드의 API를 쓰지 않는다. 앱이나 앱이 묶은 다른 라이브러리가 쓰는 것은 앱이 더한다.
+- 신고한 까닭 밖으로 쓰지 않는다. 가동 시간에서 얻은 켠 시각은 기기 밖으로 보낼 수 없다.
+- 까닭의 뜻과 대상 API의 목록은 Apple의 [`NSPrivacyAccessedAPIType`](https://developer.apple.com/documentation/bundleresources/app-privacy-configuration/nsprivacyaccessedapitypes/nsprivacyaccessedapitype)과 [`NSPrivacyAccessedAPITypeReasons`](https://developer.apple.com/documentation/bundleresources/app-privacy-configuration/nsprivacyaccessedapitypes/nsprivacyaccessedapitypereasons)가 정한다.
+
 ## 뒤로 갈 때의 저장
 
 모바일 OS는 앱이 뒤로 간 뒤 종료 알림 없이 프로세스를 멈추거나 거둔다. 앱은 `app_lifecycle::background` 메시지(`app_delegate::make_lifecycle_message`)를 받을 때 저장한다.
