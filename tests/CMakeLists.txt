@@ -204,6 +204,7 @@ target_sources(luil_core_tests PRIVATE
     "${LUIL_SOURCE_DIRECTORY}/android/runtime_failure_queue.cpp"
     android_atomic_file_tests.cpp
     android_runtime_failure_tests.cpp
+    android_secret_name_tests.cpp
     android_text_input_tests.cpp
     device_request_tests.cpp)
 # macOS·iOS host의 순수 층도 AppKit·UIKit 헤더를 쓰지 않아 Windows에서도 회귀를 실행할 수 있다.

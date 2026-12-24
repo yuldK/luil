@@ -1494,6 +1494,32 @@ TEST_CASE("Storing a secret that creates its key leaves no pending exception whe
     check_secret_failure_points(run, success);
 }
 
+TEST_CASE("A secret with names too long for a file name is stored, loaded and erased", "[android][secret]")
+{
+    const fake_vm_scope vm {};
+    const secret_folder folder {};
+    const std::u8string service(200, u8's');
+    const std::u8string name(200, u8'n');
+    const auto store = [&service, &name](JNIEnv&)
+    {
+        return static_cast<int>(luil::store_secret(service, name, sample_secret).status);
+    };
+    REQUIRE(run_once(store).answer == static_cast<int>(luil::secret_store_status::ok));
+    CHECK(folder.stored_files() == 1);
+    const auto load = [&service, &name](JNIEnv&)
+    {
+        std::vector<std::uint8_t> secret {};
+        return static_cast<int>(luil::load_secret(service, name, secret).status);
+    };
+    CHECK(run_once(load).answer == static_cast<int>(luil::secret_store_status::ok));
+    const auto erase = [&service, &name](JNIEnv&)
+    {
+        return static_cast<int>(luil::erase_secret(service, name).status);
+    };
+    CHECK(run_once(erase).answer == static_cast<int>(luil::secret_store_status::ok));
+    CHECK(folder.stored_files() == 0);
+}
+
 TEST_CASE("Loading a secret leaves no pending exception and keeps the file when any JNI call fails", "[android][jni_order]")
 {
     const fake_vm_scope vm {};

@@ -1,6 +1,7 @@
 #include "luil/app/secret_store.h"
 
 #include "android/java_vm.h"
+#include "android/secret_name_rules.h"
 
 #include <jni.h>
 
@@ -44,22 +45,9 @@ namespace luil {
             return { secret_store_status::failed, std::move(message) };
         }
 
-        // 바이트를 16진 글로 옮긴다. 파일 이름과 키 별칭이 ASCII라 JNI의 modified UTF-8과 파일 시스템을 가리지 않는다.
-        [[nodiscard]] std::string hex(const std::u8string_view text)
-        {
-            constexpr char digits[] { "0123456789abcdef" };
-            std::string result {};
-            for (const char8_t byte : text)
-            {
-                result.push_back(digits[(static_cast<unsigned>(byte) >> 4u) & 0x0Fu]);
-                result.push_back(digits[static_cast<unsigned>(byte) & 0x0Fu]);
-            }
-            return result;
-        }
-
         [[nodiscard]] std::filesystem::path secret_path(const std::filesystem::path& directory, const std::u8string_view service, const std::u8string_view name)
         {
-            return directory / (hex(service) + "-" + hex(name));
+            return directory / android::secret_file_name(service, name);
         }
 
         // Keystore 한 번의 일이다. 단계마다 Java 예외를 보고, 걸리면 그 이유를 글로 들고 멈춘다.
@@ -375,11 +363,6 @@ namespace luil {
         {
             return service.empty() == false && name.empty() == false;
         }
-
-        [[nodiscard]] std::string alias_of(const std::u8string_view service)
-        {
-            return "luil-secret:" + hex(service);
-        }
     }
 
     secret_store_result store_secret(const std::u8string_view service, const std::u8string_view name, const std::span<const std::uint8_t> secret)
@@ -396,7 +379,7 @@ namespace luil {
         JNIEnv* const env { context.scope.env() };
         const jni_local_frame frame { *env, 64 };
         keystore_session session { env };
-        const jobject key { session.key(alias_of(service), true) };
+        const jobject key { session.key(android::secret_key_alias(service), true) };
         if (key == nullptr)
             return failure(session.error().empty() ? std::u8string { u8"Failed to create the secret key." } : session.error());
         std::vector<std::uint8_t> iv {};
@@ -455,7 +438,7 @@ namespace luil {
         JNIEnv* const env { context.scope.env() };
         const jni_local_frame frame { *env, 64 };
         keystore_session session { env };
-        const jobject key { session.key(alias_of(service), false) };
+        const jobject key { session.key(android::secret_key_alias(service), false) };
         if (key == nullptr)
         {
             if (session.error().empty() == false)
