@@ -41,7 +41,8 @@ namespace selected_nodes {
                 const float scale { metrics_.scale > 0.0f ? metrics_.scale : 1.0f };
                 const float width { metrics_.width > 0.0f ? metrics_.width : 1200.0f };
                 const float height { metrics_.height > 0.0f ? metrics_.height : 820.0f };
-                auto root { std::make_unique<luil::stack_element>(luil::ui_element_id {}, luil::stack_config {}) };
+                // 빈 id는 장면의 다른 빈 id와 겹치므로(`ui_tree::duplicate_ids`) 뿌리에도 이름을 준다.
+                auto root { std::make_unique<luil::stack_element>(luil::ui_element_id { luil::application_element_kind(510), u8"root" }, luil::stack_config {}) };
                 luil::caption_config caption { .title = u8"luil selected nodes" };
                 root->add(std::make_unique<luil::caption_element>(caption), luil::caption_element::height_for(caption));
                 root->add_flexible(make_scene(state_));
