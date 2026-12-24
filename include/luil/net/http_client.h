@@ -74,11 +74,11 @@ namespace luil::net {
         // 서버와 proxy의 NTLM·Negotiate 요구에 지금 로그온한 사용자의 OS 자격 증명으로 자동 응답한다.
         // **기본은 거짓이다** — 앱이 적은 헤더가 나가는 전부이고 401·407이 그대로 답이 된다. 통합 인증에 기대는
         // 앱만 켠다.
-        //  - Windows 구현만 읽는다. 켜면 WinHTTP의 기본 등급을 따른다. 그 등급의 로컬 인트라넷 판정은
-        //    WinHTTP의 것(proxy 우회 대상)이라, 바깥 서버에는 답하지 않는다고 기대하지 말고 **믿는 서버만 부르는
+        //  - Windows와 macOS·iOS 구현이 읽는다. Windows에서 켜면 WinHTTP의 기본 등급을 따른다. 그 등급의 로컬 인트라넷
+        //    판정은 WinHTTP의 것(proxy 우회 대상)이라, 바깥 서버에는 답하지 않는다고 기대하지 말고 **믿는 서버만 부르는
         //    client에서 켠다.** 재지정을 따라간 서버에도 적용된다.
-        //  - macOS·iOS와 Android 구현은 이 칸을 읽지 않는다. 켜도 그쪽의 통합 인증이 켜지지 않는다 — macOS·iOS는
-        //    자격 증명 저장소를 끄고, Android는 `Authenticator`를 세우지 않는다.
+        //  - macOS·iOS는 거짓이면 두 요구를 거절하고 참이면 시스템의 기본 처리에 맡긴다.
+        //  - Android 구현은 이 칸을 읽지 않는다. 켜도 통합 인증이 켜지지 않는다 (`Authenticator`를 세우지 않는다).
         bool use_integrated_authentication { false };
     };
 
