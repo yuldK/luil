@@ -149,6 +149,42 @@ TEST_CASE("Text edit selects the word under an offset", "[domain][text-edit]")
     REQUIRE_FALSE(luil::text::text_edit_has_selection(empty));
 }
 
+TEST_CASE("Word commands stop at Unicode punctuation and spaces", "[domain][text-edit]")
+{
+    // 띄어 쓰지 않는 글은 문장 부호 사이가 한 덩어리다.
+    luil::text::text_edit_state state { at_end(u8"これは本です。次の文。") };
+    luil::text::text_edit_select_word(state, 0u);
+    REQUIRE(luil::text::text_edit_selected_text(state) == u8"これは本です");
+    luil::text::text_edit_select_word(state, 18u);
+    REQUIRE(luil::text::text_edit_selected_text(state) == u8"。");
+    luil::text::text_edit_select_word(state, 21u);
+    REQUIRE(luil::text::text_edit_selected_text(state) == u8"次の文");
+
+    // Ctrl+Backspace는 마지막 부호와 그 앞의 덩어리까지만 지운다.
+    luil::text::text_edit_move(state, luil::text::text_edit_motion::line_end, false);
+    luil::text::text_edit_delete_word_left(state);
+    REQUIRE(state.text == u8"これは本です。");
+
+    // 전각 공백(U+3000)·전각 쉼표(U+FF0C)·줄지 않는 공백(U+00A0)·둥근 따옴표도 끊는다.
+    luil::text::text_edit_state spaced { at_end(u8"ab\u3000cd\uFF0Cef\u00A0\u201Cgh\u201D") };
+    const auto word_left = [&spaced] {
+        luil::text::text_edit_move(spaced, luil::text::text_edit_motion::word_left, false);
+        return spaced.caret;
+    };
+    REQUIRE(word_left() == 17u);
+    REQUIRE(word_left() == 10u);
+    REQUIRE(word_left() == 5u);
+    REQUIRE(word_left() == 0u);
+    luil::text::text_edit_move(spaced, luil::text::text_edit_motion::word_right, false);
+    REQUIRE(spaced.caret == 5u);
+
+    // 부호처럼 보여도 글자인 々·〇·ー와, 부호가 아닌 기호·이모지는 낱말에 남는다.
+    const std::u8string joined { u8"人々\u3007コーヒー\uFF1D\U0001F600한글é" };
+    luil::text::text_edit_state whole { at_end(joined) };
+    luil::text::text_edit_select_word(whole, 0u);
+    REQUIRE(luil::text::text_edit_selected_text(whole) == joined);
+}
+
 TEST_CASE("Text edit drag selection keeps the anchor", "[domain][text-edit]")
 {
     luil::text::text_edit_state state { at_end(u8"origin/main") };

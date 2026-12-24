@@ -33,7 +33,7 @@ struct text_edit_state
 
 `text_edit_command`는 insert, backspace, 단어 이동·선택, undo, redo, caret 배치 등의 동작을 표현한다. input 스레드는 `text_edit_request`를 만들고 policy가 이를 앱 메시지로 변환한다. 앱 logic은 [`ui_interaction.h`](../../include/luil/ui/ui_interaction.h)의 `luil::apply_text_edit(state, request, filter)`로 초안을 갱신한다. 선택적인 `text_insert_filter`는 insert·replace 전에 숫자 제한이나 길이 제한처럼 앱별 입력 규칙을 적용한다.
 
-이 편집 모델의 문자 이동은 아래의 글자소 경계를 따른다. 단어 이동에서 ASCII 영숫자와 비ASCII 바이트는 단어로, 나머지는 구분자로 취급한다. 경로의 `/`와 식별자의 `-` 등에서 멈춘다. 외부 값으로 글을 교체할 때는 `text_edit_set_text()`가 caret·anchor를 유효 범위로 맞추고 undo·redo를 비운다.
+이 편집 모델의 문자 이동은 아래의 글자소 경계를 따른다. 단어 이동·단어 지우기·더블 클릭 선택에서 ASCII는 영숫자만, ASCII 밖은 문장 부호(Unicode 일반 범주 P*)와 공백(Z*, NEL)이 아닌 글자가 단어다. 나머지는 구분자다. 경로의 `/`와 식별자의 `-`, CJK 글의 `。`·`、`·전각 공백에서 멈춘다. UAX #29의 낱말 경계는 두지 않는다. 사전이 필요한 분할은 플랫폼과 구성마다 결과가 갈리기 때문이고, 그래서 띄어 쓰지 않는 한자·가나는 부호 사이가 한 덩어리다. 구분자 표 `src/text/word_delimiter_data.h`는 `scripts/generate_word_delimiter_data.py`가 판이 16.0.0인 Python `unicodedata`로 쓴다. 외부 값으로 글을 교체할 때는 `text_edit_set_text()`가 caret·anchor를 유효 범위로 맞추고 undo·redo를 비운다.
 
 ## 글자소 편집 경계
 
