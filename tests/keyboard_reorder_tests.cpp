@@ -585,6 +585,16 @@ TEST_CASE("Assistive technology moves rows and tabs through the same messages", 
     auto moved { luil::plan_access_request(first, { luil::access_command::move_next }) };
     REQUIRE(moved.has_value());
     require_reorder(std::move(*moved), u8"a", u8"b");
+    // 같은 발행본의 두 번째 옮김은 아무것도 내지 않는다. 옛 순서로 셈해 앞의 옮김을 되돌리기 때문이다.
+    const auto again { luil::plan_access_request(first, { luil::access_command::move_next }) };
+    REQUIRE(again.has_value());
+    CHECK(again->empty());
+    // 새 발행본의 같은 행은 다시 옮긴다.
+    luil::list_config republished { make_list({ u8"a", u8"b", u8"c" }) };
+    const std::shared_ptr<const luil::ui_tree> next_tree { list_tree(std::move(republished)) };
+    auto moved_again { luil::plan_access_request(*next_tree->find(row_id(u8"a")), { luil::access_command::move_next }) };
+    REQUIRE(moved_again.has_value());
+    require_reorder(std::move(*moved_again), u8"a", u8"b");
 
     const std::shared_ptr<const luil::ui_tree> tabs { tab_tree(make_tabs({ u8"a", u8"b" })) };
     const luil::ui_element& last { *tabs->find(tab_id(u8"b")) };
@@ -596,6 +606,9 @@ TEST_CASE("Assistive technology moves rows and tabs through the same messages", 
     auto moved_tab { luil::plan_access_request(last, { luil::access_command::move_previous }) };
     REQUIRE(moved_tab.has_value());
     require_reorder(std::move(*moved_tab), u8"b", u8"a");
+    const auto tab_again { luil::plan_access_request(last, { luil::access_command::move_previous }) };
+    REQUIRE(tab_again.has_value());
+    CHECK(tab_again->empty());
 
     // 순서를 바꾸지 않는 목록의 행은 옮기기를 말하지 않는다.
     luil::list_config plain { make_list({ u8"a", u8"b" }) };

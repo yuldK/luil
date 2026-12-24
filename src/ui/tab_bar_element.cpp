@@ -23,6 +23,7 @@
 #include "include/core/SkTypeface.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <memory>
 #include <utility>
@@ -555,6 +556,9 @@ namespace luil {
                 std::vector<input_action> moved { move_tab(request.command == access_command::move_next) };
                 if (moved.empty())
                     return std::nullopt;
+                // 이 발행본에서 이미 옮긴 탭이다. 두 번째 옮김은 옛 순서로 셈한 것이라 앞의 옮김을 되돌릴 수 있다.
+                if (access_moved_.exchange(true))
+                    return std::vector<input_action> {};
                 return moved;
             }
 
@@ -926,6 +930,8 @@ namespace luil {
             // 키와 보조 기술로 한 자리 옮길 때의 대상 탭 키다.
             std::optional<std::u8string> previous_ {};
             std::optional<std::u8string> next_ {};
+            // 보조 기술의 옮기기를 낸 적이 있는가다. element는 발행본마다 새로 서므로 새 발행본에서는 다시 받는다.
+            mutable std::atomic<bool> access_moved_ { false };
             std::optional<tab_bar_style> style_override_ {};
             // 배치가 고른 스타일이다. 그리기는 이것을 본다 — 한 tree가 한 스타일로 자리를 잡고 그린다.
             tab_bar_style style_ {};
