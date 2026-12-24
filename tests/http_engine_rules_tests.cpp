@@ -2,7 +2,12 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
 #include <string>
+#include <vector>
 
 // 전송을 직접 모는 백엔드(Android·macOS·iOS)가 함께 쓰는 순수 규칙이다. 실제 전송은 http_client_tests.cpp가 본다.
 namespace {
@@ -71,6 +76,59 @@ TEST_CASE("Charset aliases are found whatever their case and padding", "[net][bo
     CHECK(find_charset_family(u8"") == charset_family::other);
     CHECK(luil::net::lossy_charset_note(u8"euc-kr") == u8"Some bytes are not valid euc-kr; they were replaced.");
     CHECK(luil::net::lossy_charset_note(u8"x\n\u00E9") == u8"Some bytes are not valid x???; they were replaced.");
+}
+
+TEST_CASE("Broken bytes are replaced one at a time and the rest is kept", "[net][body]")
+{
+    // 지어낸 두 바이트 부호화다: 0x80 위는 첫 바이트이고 뒤에 0x40..0x7E가 온다. 0xFF는 표에 없다.
+    std::size_t calls { 0 };
+    const auto decode = [&calls](const std::span<const std::uint8_t> bytes) -> std::optional<std::u8string> {
+        ++calls;
+        std::u8string text {};
+        for (std::size_t at { 0 }; at < bytes.size(); ++at)
+        {
+            if (bytes[at] < 0x80u)
+            {
+                text.push_back(static_cast<char8_t>(bytes[at]));
+                continue;
+            }
+            if (bytes[at] == 0xFFu || at + 1u >= bytes.size() || bytes[at + 1u] < 0x40u || bytes[at + 1u] > 0x7Eu)
+                return std::nullopt;
+            text += u8"한";
+            ++at;
+        }
+        return text;
+    };
+    const auto convert = [&decode](const std::vector<std::uint8_t>& bytes, bool& replaced) {
+        replaced = false;
+        return luil::net::decode_replacing_invalid(bytes, decode, replaced);
+    };
+
+    bool replaced { false };
+    CHECK(convert({ 'A', 0x81u, 0x41u, 'B' }, replaced) == u8"A한B");
+    CHECK_FALSE(replaced);
+    CHECK(convert({ 'A', 0xFFu, 'B' }, replaced) == u8"A\uFFFDB");
+    CHECK(replaced);
+    CHECK(convert({ 'A', 0x81u }, replaced) == u8"A\uFFFD");
+    CHECK(replaced);
+    CHECK(convert({ 0x81u }, replaced) == u8"\uFFFD");
+    CHECK(convert({}, replaced).empty());
+    CHECK_FALSE(replaced);
+
+    // 조각 경계에 걸친 글자는 온전히 남고, 깨진 바이트가 든 조각만 글자마다 걷는다.
+    std::vector<std::uint8_t> large(4095u, 'a');
+    large.insert(large.end(), { 0x81u, 0x41u });
+    large.insert(large.end(), 40000u, 'b');
+    large.push_back(0xFFu);
+    large.push_back('c');
+    std::u8string expected(4095u, u8'a');
+    expected += u8"한";
+    expected.append(40000u, u8'b');
+    expected += u8"\uFFFDc";
+    calls = 0;
+    CHECK(convert(large, replaced) == expected);
+    CHECK(replaced);
+    CHECK(calls < 6000u);
 }
 
 TEST_CASE("A URL the backends cannot send is refused before the wire", "[net][message]")

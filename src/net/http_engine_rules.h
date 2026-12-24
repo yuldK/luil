@@ -7,6 +7,9 @@
 #include <array>
 #include <charconv>
 #include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -105,6 +108,58 @@ namespace luil::net {
             message.push_back(byte >= 0x20u && byte < 0x7Fu ? byte : u8'?');
         message += u8"; they were replaced.";
         return message;
+    }
+
+    // 표에 없는 바이트에서 통째로 실패하는 변환기(CoreFoundation)로 깨진 글을 살린다.
+    //  - `decode(span)`은 조각 전체를 옮긴 UTF-8이고, 못 옮기면 빈 optional이다.
+    //  - 옮기지 못한 자리는 바이트 하나를 U+FFFD로 바꾸고 `replaced`를 켠다.
+    //  - 큰 조각으로 옮기고 실패한 조각 안에서만 한 글자씩 걷는다. 글 전체를 글자마다 옮기면 큰 본문에서 변환기를
+    //    바이트 수만큼 부른다.
+    //  - **앞 바이트를 기억해야 읽는 부호화(ISO-2022 따위)에는 쓰지 않는다.** 중간에서 끊어 옮긴 글이 달라진다.
+    template <typename Decode>
+    [[nodiscard]] std::u8string decode_replacing_invalid(const std::span<const std::uint8_t> bytes, Decode&& decode, bool& replaced)
+    {
+        constexpr std::size_t block_bytes { 4096u };
+        // 가장 긴 글자의 바이트 수다 (GB 18030).
+        constexpr std::size_t character_bytes { 4u };
+
+        std::u8string text {};
+        std::size_t at { 0 };
+        // 여기 앞까지는 한 글자씩 옮긴다.
+        std::size_t stepping_end { 0 };
+        const auto take = [&](const std::size_t length) {
+            const std::optional<std::u8string> part { decode(bytes.subspan(at, length)) };
+            if (part.has_value() == false || part->empty())
+                return false;
+            text += *part;
+            at += length;
+            return true;
+        };
+        while (at < bytes.size())
+        {
+            if (at >= stepping_end)
+            {
+                const std::size_t block { std::min(block_bytes, bytes.size() - at) };
+                // 조각 끝에서 잘린 글자가 있으면 그만큼 물려 다시 옮긴다.
+                bool taken { false };
+                for (std::size_t back { 0 }; taken == false && back < character_bytes && back < block; ++back)
+                    taken = take(block - back);
+                if (taken == false)
+                    stepping_end = at + block;
+                continue;
+            }
+
+            bool taken { false };
+            for (std::size_t length { 1 }; taken == false && length <= character_bytes && length <= bytes.size() - at; ++length)
+                taken = take(length);
+            if (taken == false)
+            {
+                text += u8"\uFFFD";
+                replaced = true;
+                ++at;
+            }
+        }
+        return text;
     }
 
     [[nodiscard]] inline bool is_scheme_character(const char8_t byte) noexcept

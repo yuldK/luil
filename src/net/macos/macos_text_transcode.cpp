@@ -1,6 +1,7 @@
 #include "luil/net/http_body.h"
 
 #include "luil/text/utf8_text.h"
+#include "net/http_engine_rules.h"
 
 #include <CoreFoundation/CoreFoundation.h>
 
@@ -8,14 +9,18 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 
 // macOS의 기본 charset 변환기다. utf-16은 손으로, 나머지는 CoreFoundation의 표(`CFStringCreateWithBytes`)가 옮긴다.
 //  - 이름은 IANA 이름이라 CoreFoundation이 그대로 안다. 다만 서버가 흔히 쓰는 별칭 셋은 Windows의 변환 계약과
-//    같은 문자 집합으로 돌린다: EUC-KR은 확장 한글(CP949), Shift-JIS는 CP932, Latin-1은 CP1252다 (Android와 같다).
-//  - CoreFoundation은 표에 없는 바이트에서 NULL을 돌려준다. 잘린 바이트를 대체 문자로 숨기지 않는다.
+//    같은 문자 집합으로 돌린다: EUC-KR은 확장 한글(CP949), Shift-JIS는 CP932, Latin-1은 CP1252다 (Android와 같은
+//    표를 본다 — net/http_engine_rules.h).
+//  - CoreFoundation은 표에 없는 바이트에서 NULL을 돌려준다. 그때는 끊어 옮기며 그 바이트를 대체 문자로 바꾸고
+//    그 사실을 `error`에 적는다. 앞 바이트를 기억해야 읽는 부호화는 끊을 수 없어 빈 글과 이유를 준다.
 namespace luil::net {
     namespace {
         enum class utf16_order
@@ -42,69 +47,9 @@ namespace luil::net {
             utf16_name { u8"unicodefffe", utf16_order::big },
         };
 
-        struct charset_alias
-        {
-            std::u8string_view name {};
-            CFStringEncoding encoding { kCFStringEncodingInvalidId };
-        };
-
-        // CoreFoundation의 `euc-kr`은 KS X 1001의 2350자만 읽어 확장 한글에서 실패한다. 서버가 euc-kr이라
-        // 적고 보내는 바이트는 대개 CP949라 Windows(949)와 같은 표로 읽는다. 나머지 둘도 같은 이유다.
-        constexpr std::array<charset_alias, 24> charset_aliases {
-            charset_alias { u8"euc-kr", kCFStringEncodingDOSKorean },
-            charset_alias { u8"ks_c_5601-1987", kCFStringEncodingDOSKorean },
-            charset_alias { u8"ks_c_5601-1989", kCFStringEncodingDOSKorean },
-            charset_alias { u8"ksc5601", kCFStringEncodingDOSKorean },
-            charset_alias { u8"ksc_5601", kCFStringEncodingDOSKorean },
-            charset_alias { u8"korean", kCFStringEncodingDOSKorean },
-            charset_alias { u8"cp949", kCFStringEncodingDOSKorean },
-            charset_alias { u8"windows-949", kCFStringEncodingDOSKorean },
-            charset_alias { u8"uhc", kCFStringEncodingDOSKorean },
-            charset_alias { u8"shift_jis", kCFStringEncodingDOSJapanese },
-            charset_alias { u8"shift-jis", kCFStringEncodingDOSJapanese },
-            charset_alias { u8"sjis", kCFStringEncodingDOSJapanese },
-            charset_alias { u8"x-sjis", kCFStringEncodingDOSJapanese },
-            charset_alias { u8"ms_kanji", kCFStringEncodingDOSJapanese },
-            charset_alias { u8"cp932", kCFStringEncodingDOSJapanese },
-            charset_alias { u8"windows-31j", kCFStringEncodingDOSJapanese },
-            // 이름은 ISO지만 실제로 오는 바이트는 windows-1252다 (0x80~0x9F에 따옴표가 든다).
-            charset_alias { u8"iso-8859-1", kCFStringEncodingWindowsLatin1 },
-            charset_alias { u8"iso8859-1", kCFStringEncodingWindowsLatin1 },
-            charset_alias { u8"iso_8859-1", kCFStringEncodingWindowsLatin1 },
-            charset_alias { u8"latin1", kCFStringEncodingWindowsLatin1 },
-            charset_alias { u8"latin-1", kCFStringEncodingWindowsLatin1 },
-            charset_alias { u8"l1", kCFStringEncodingWindowsLatin1 },
-            charset_alias { u8"cp819", kCFStringEncodingWindowsLatin1 },
-            charset_alias { u8"csisolatin1", kCFStringEncodingWindowsLatin1 },
-        };
-
-        [[nodiscard]] char8_t lower_ascii(const char8_t byte) noexcept
-        {
-            return byte >= u8'A' && byte <= u8'Z' ? static_cast<char8_t>(byte - u8'A' + u8'a') : byte;
-        }
-
-        [[nodiscard]] std::u8string_view trimmed(std::u8string_view charset) noexcept
-        {
-            while (charset.empty() == false && (charset.front() == u8' ' || charset.front() == u8'\t'))
-                charset.remove_prefix(1);
-            while (charset.empty() == false && (charset.back() == u8' ' || charset.back() == u8'\t'))
-                charset.remove_suffix(1);
-            return charset;
-        }
-
-        [[nodiscard]] bool same_ascii_ci(const std::u8string_view left, const std::u8string_view right) noexcept
-        {
-            if (left.size() != right.size())
-                return false;
-            for (std::size_t index { 0 }; index < left.size(); ++index)
-                if (lower_ascii(left[index]) != lower_ascii(right[index]))
-                    return false;
-            return true;
-        }
-
         [[nodiscard]] utf16_order find_utf16_order(const std::u8string_view charset) noexcept
         {
-            const std::u8string_view name { trimmed(charset) };
+            const std::u8string_view name { trimmed_charset(charset) };
             for (const utf16_name& entry : utf16_names)
                 if (same_ascii_ci(name, entry.name))
                     return entry.order;
@@ -125,12 +70,22 @@ namespace luil::net {
         // 이름을 CoreFoundation의 부호화로 옮긴다. 모르는 이름은 `kCFStringEncodingInvalidId`다.
         [[nodiscard]] CFStringEncoding find_encoding(const std::u8string_view charset)
         {
-            const std::u8string_view name { trimmed(charset) };
+            const std::u8string_view name { trimmed_charset(charset) };
             if (name.empty())
                 return kCFStringEncodingInvalidId;
-            for (const charset_alias& entry : charset_aliases)
-                if (same_ascii_ci(name, entry.name))
-                    return entry.encoding;
+            // CoreFoundation의 `euc-kr`은 KS X 1001의 2350자만 읽어 확장 한글에서 실패한다. 서버가 euc-kr이라 적고
+            // 보내는 바이트는 대개 CP949라 Windows(949)와 같은 표로 읽는다. 나머지 둘도 같은 이유다.
+            switch (find_charset_family(name))
+            {
+            case charset_family::korean:
+                return kCFStringEncodingDOSKorean;
+            case charset_family::japanese:
+                return kCFStringEncodingDOSJapanese;
+            case charset_family::latin1:
+                return kCFStringEncodingWindowsLatin1;
+            case charset_family::other:
+                break;
+            }
             // IANA 이름은 인쇄 가능한 ASCII다. 그 밖의 바이트가 든 이름은 묻지 않는다.
             std::string ascii {};
             for (const char8_t byte : name)
@@ -147,20 +102,12 @@ namespace luil::net {
             return encoding;
         }
 
-        // CoreFoundation의 표로 옮긴다. 표에 없는 바이트는 실패다.
-        [[nodiscard]] std::u8string transcode_table(const std::span<const std::uint8_t> bytes, const CFStringEncoding encoding, const std::u8string_view charset, std::u8string& error)
+        // 조각 하나를 CoreFoundation의 표로 옮긴다. 표에 없는 바이트나 짝 없는 surrogate가 있으면 빈 optional이다.
+        [[nodiscard]] std::optional<std::u8string> decode_table(const std::span<const std::uint8_t> bytes, const CFStringEncoding encoding)
         {
-            if (bytes.size() > static_cast<std::size_t>(std::numeric_limits<CFIndex>::max()))
-            {
-                error = charset_error(u8"The body is too large to convert from ", charset, u8".");
-                return {};
-            }
             const CFStringRef text { CFStringCreateWithBytes(nullptr, bytes.data(), static_cast<CFIndex>(bytes.size()), encoding, false) };
             if (text == nullptr)
-            {
-                error = charset_error(u8"Failed to convert the body from ", charset, u8": an invalid byte sequence.");
-                return {};
-            }
+                return std::nullopt;
             // `CFStringGetCString`은 NUL에서 멈춘다. 길이를 재고 바이트로 꺼낸다.
             const CFRange range { 0, CFStringGetLength(text) };
             CFIndex needed { 0 };
@@ -170,10 +117,49 @@ namespace luil::net {
             CFRelease(text);
             // 짝 없는 surrogate는 UTF-8로 옮기지 못한다 (`lossByte`가 0이라 거기서 멈춘다).
             if (converted != range.length || text::utf8_is_valid(output) == false)
+                return std::nullopt;
+            return output;
+        }
+
+        // 아무 데서나 끊어 옮겨도 뜻이 같은 부호화인가. 앞 바이트를 기억하는 것(ISO-2022·UTF-7·HZ)과 여러 바이트
+        // 단위(UTF-16·32)는 아니다. 별칭이 여럿이라 CoreFoundation이 말하는 IANA 이름으로 가른다.
+        [[nodiscard]] bool can_resume_decoding(const CFStringEncoding encoding)
+        {
+            const CFStringRef label { CFStringConvertEncodingToIANACharSetName(encoding) };
+            if (label == nullptr)
+                return true;
+            std::array<char, 64> buffer {};
+            if (CFStringGetCString(label, buffer.data(), static_cast<CFIndex>(buffer.size()), kCFStringEncodingASCII) == false)
+                return true;
+            std::string name { buffer.data() };
+            for (char& byte : name)
+                byte = static_cast<char>(lower_ascii(static_cast<char8_t>(byte)));
+            return name.starts_with("iso-2022") == false && name.starts_with("utf-") == false && name.starts_with("hz") == false;
+        }
+
+        // CoreFoundation의 표로 옮긴다. 표에 없는 바이트는 대체 문자로 바꾸고 `error`에 적는다.
+        [[nodiscard]] std::u8string transcode_table(const std::span<const std::uint8_t> bytes, const CFStringEncoding encoding, const std::u8string_view charset, std::u8string& error)
+        {
+            if (bytes.size() > static_cast<std::size_t>(std::numeric_limits<CFIndex>::max()))
             {
-                error = charset_error(u8"Failed to convert the body from ", charset, u8": the text is not valid Unicode.");
+                error = charset_error(u8"The body is too large to convert from ", charset, u8".");
                 return {};
             }
+            if (std::optional<std::u8string> whole { decode_table(bytes, encoding) }; whole.has_value())
+                return std::move(*whole);
+            if (can_resume_decoding(encoding) == false)
+            {
+                error = charset_error(u8"Failed to convert the body from ", charset, u8": an invalid byte sequence.");
+                return {};
+            }
+
+            bool replaced { false };
+            const auto decode_part = [encoding](const std::span<const std::uint8_t> part) {
+                return decode_table(part, encoding);
+            };
+            std::u8string output { decode_replacing_invalid(bytes, decode_part, replaced) };
+            if (replaced)
+                error = lossy_charset_note(charset);
             return output;
         }
 
