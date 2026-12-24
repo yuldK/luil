@@ -131,7 +131,7 @@ namespace mobile_demo {
         // 떠 있는 드롭다운·컨텍스트 메뉴·필드 메뉴를 popup으로 만든다.
         // 같은 frame에서 build가 만든 element의 자리(bounds)를 쓰므로 build 뒤에 불러야 한다.
         // `surface`는 popup이 들어갈 내용 영역이다 (물리 픽셀, tree 좌표). 필드 메뉴가 이 안에서 위아래를 고른다.
-        [[nodiscard]] std::vector<luil::ui_popup> make_popups(float scale, const luil::rect_f& surface) const;
+        [[nodiscard]] std::vector<luil::ui_popup> make_popups(float scale, const luil::rect_f& surface, const std::shared_ptr<const luil::ui_style>& style = {}) const;
 
         // 떠 있는 popup을 닫는다 (페이지 이동·Esc·바깥 클릭).
         void close_popups() noexcept

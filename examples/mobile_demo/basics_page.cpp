@@ -734,7 +734,8 @@ namespace mobile_demo {
         return luil::message_box_dismiss_message(make_dialog_config()).value_or(luil::make_app_action(dialog_intent {}));
     }
 
-    void basics_page::add_overlay(luil::root_element& root, const float width, const float height, const float scale, const luil::rect_f& surface)
+    void basics_page::add_overlay(luil::root_element& root, const float width, const float height, const float scale, const luil::rect_f& surface,
+        const std::shared_ptr<const luil::ui_style>& style)
     {
         if (dialog_open() == false)
             return;
@@ -742,7 +743,7 @@ namespace mobile_demo {
         // 크기는 내용에서 나온다. 앱은 높이도 폭을 줄이는 식도 넘기지 않고 배치만 한다.
         // 좁은 휴대폰에서는 host가 폭을 자리 - 32로 줄이고 단추가 넘치면 쌓는다.
         auto host { luil::make_message_box(make_dialog_config()) };
-        host->arrange({ .slot = { 0.0f, 0.0f, width, height }, .scale = scale, .surface = surface });
+        host->arrange({ .slot = { 0.0f, 0.0f, width, height }, .scale = scale, .surface = surface, .style = style.get() });
         root.add(std::move(host));
     }
 }
