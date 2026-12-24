@@ -2,7 +2,9 @@
 
 #include "luil/ui/text_layout.h"
 
+#include <algorithm>
 #include <functional>
+#include <vector>
 
 namespace luil {
     // Skia 객체는 native 구현에만 둔다. 기하 시험은 이 불변 payload를 요구하지 않는다.
@@ -62,4 +64,36 @@ namespace luil {
     // 측정기로 접은 줄의 범위와 폭만 구한다. 글자소마다의 caret 자리를 재지 않으므로 줄만 쓰는 글(`text_block`)이 부른다.
     //  - 줄의 범위와 폭은 같은 요청의 `make_text_layout(request, measurer)`와 같다.
     [[nodiscard]] std::vector<text_layout_line> measure_text_lines(text_layout_request request, const text_measurer& measurer);
+
+    // 화면 줄 하나에서 구간이 차지하는 가로 조각이다 (그 줄의 왼쪽 끝 기준 픽셀).
+    struct text_row_piece
+    {
+        float left { 0.0f };
+        float right { 0.0f };
+    };
+
+    // 줄의 caret이 원문 순서대로 오른쪽으로만 나아가는가다. 배치가 없는 줄(측정기 길)도 그렇다.
+    //  - 거짓이면 오른쪽에서 왼쪽으로 쓰는 글자가 든 줄이다. 구간의 두 caret 사이가 구간의 자리가 아니거나 뒤집혀 있다.
+    [[nodiscard]] inline bool text_row_advances_right(const text_layout& layout) noexcept
+    {
+        return std::ranges::all_of(layout.lines(), &text_layout_line::increasing);
+    }
+
+    // 화면 줄의 구간 [from, to)이 선 조각이다 (줄 안의 offset). 입력 칸의 바탕, 글자색의 자름, 밑줄, 링크의 누름 자리가 함께 쓴다.
+    //  - 오른쪽에서 왼쪽으로 쓰는 글자가 든 줄은 선택 바탕과 같은 `selection_rects`가 나눈다. 두 방향이 섞였으면 한 구간이 여러
+    //    조각으로 갈라지고, 한 방향뿐이어도 조각이 바로 서서 줄의 오른쪽 끝에 닿았는지 알 수 있다. 빈 구간은 조각이 없다.
+    //  - 그 밖의 줄은 두 caret 사이의 조각 하나다. 빈 구간도 폭이 0인 조각을 내어 줄 바꿈 칸이 붙을 자리를 준다.
+    template<typename position_function>
+    [[nodiscard]] std::vector<text_row_piece> text_row_pieces(const text_layout& layout, const std::size_t from, const std::size_t to, const position_function& position)
+    {
+        if (text_row_advances_right(layout))
+            return { { position(from), position(to) } };
+        std::vector<text_row_piece> pieces {};
+        if (from < to)
+        {
+            for (const auto& part : layout.selection_rects(from, to))
+                pieces.push_back({ part.x, part.x + part.width });
+        }
+        return pieces;
+    }
 }
