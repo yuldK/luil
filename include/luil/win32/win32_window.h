@@ -366,7 +366,7 @@ namespace luil::win32 {
         bool smoke_test { false };
         // 시작 실패 메시지 상자의 제목과 앞글이다.
         startup_error_config startup_error {};
-        // 주 창·보조 창이 OS 파일 끌기를 받는다 (표면마다 IDropTarget 하나).
+        // 주 창·보조 창·도킹 표면이 OS 파일 끌기를 받는다 (표면마다 IDropTarget 하나). popup은 받지 않는다.
         // 놓인 자리의 drop 대상 element가 받고, 없으면 delegate의
         // `on_file_dropped`가 본다 (os-dragdrop-design.md).
         //  - 웹뷰 자리의 끌기는 파일이 아닌 것까지 페이지가 받고 drop 대상 element와 `on_file_dropped`에는 오지 않는다
