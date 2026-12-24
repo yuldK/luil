@@ -207,6 +207,7 @@ target_sources(luil_core_tests PRIVATE
 #  - 실행 중 실패를 앱에 알리는 차례(macos_runtime_failures_tests는 헤더만 쓴다)도 두 host가 함께 쓰는 값 규칙이다.
 #  - 둘째 인스턴스가 보내는 글의 운반 형식, 동영상 재생기의 상태 짝과 시각 변환도 OS 호출이 없는 순수 변환이다.
 #  - VoiceOver 다리의 역할 표·값·실행 번역·좌표·UTF-16 offset·알림 대조도 같다.
+#  - 화면 남기기와 녹화는 core의 그리기를 파일로 옮길 뿐이라 AppKit이 없다.
 #  - iOS 하드웨어 키보드의 HID 자리 변환은 키 이름을 macOS 변환에 그대로 넘긴다.
 # Android 기기 test에는 넣지 않는다. NDK로 컴파일해 본 적이 없고 기기에서 돌릴 까닭도 없다.
 if(NOT LUIL_PLATFORM STREQUAL "android")
@@ -220,6 +221,7 @@ if(NOT LUIL_PLATFORM STREQUAL "android")
             "${LUIL_SOURCE_DIRECTORY}/macos/media_rules.cpp"
             "${LUIL_SOURCE_DIRECTORY}/macos/menu_rules.cpp"
             "${LUIL_SOURCE_DIRECTORY}/macos/notification_rules.cpp"
+            "${LUIL_SOURCE_DIRECTORY}/macos/surface_capture.cpp"
             "${LUIL_SOURCE_DIRECTORY}/macos/webview_post.cpp"
             "${LUIL_SOURCE_DIRECTORY}/macos/window_rules.cpp"
             "${LUIL_SOURCE_DIRECTORY}/ios/ios_input.cpp"
@@ -235,9 +237,12 @@ if(NOT LUIL_PLATFORM STREQUAL "android")
             macos_menu_rules_tests.cpp
             macos_notification_tests.cpp
             macos_runtime_failures_tests.cpp
+            macos_surface_capture_tests.cpp
             macos_tray_tests.cpp
             macos_webview_post_tests.cpp
             macos_window_rules_tests.cpp)
+    # 표준 fopen을 쓴다. MSVC의 권고(C4996)는 이 파일이 도는 플랫폼에 없는 함수를 가리킨다.
+    set_source_files_properties("${LUIL_SOURCE_DIRECTORY}/macos/surface_capture.cpp" PROPERTIES COMPILE_DEFINITIONS _CRT_SECURE_NO_WARNINGS)
 endif()
 # WebSocket 닫기 경쟁을 전송 대역으로 고정 순서에서 재현하고, upgrade 헤더·subprotocol 규칙과 협상 결과의 판정을 본다.
 target_sources(luil_core_tests PRIVATE
