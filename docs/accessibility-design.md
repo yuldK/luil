@@ -225,6 +225,7 @@ iOS의 짝은 [`src/ios/accessibility_ios.h`](../src/ios/accessibility_ios.h)의
 - **물리기**(두 손가락 Z): 펼친 것이면 접는다. popup이나 대화 상자 안이면 하드웨어 Esc와 같은 차례로 host의 popup 닫힘(`popup.dismiss`)을 먼저 묻고, 닫을 것이 없을 때만 Esc 키를 보낸다. Esc 키만 보내면 controller는 메뉴와 가둠만 닫는다.
 - **상태**: 켬·골라짐은 Selected trait이 말하고 꺼짐은 trait이 없는 것이다. trait이 말하지 못하는 것은 값의 글에 잇는다(`ax_spoken_value`): 일부만 켜진 체크("일부 선택")와 펼침("펼쳐짐"·"접힘"). UIKit에는 일부 상태의 trait가 없고 펼침 상태의 속성은 iOS 18부터다. 낱말은 라이브러리 문자열 표의 것이다.
 - **계층 줄**: 행의 두 번 탭은 고르기라, 펼침 상태가 있는 행은 "펼치기"·"접기" 사용자 지정 동작을 따로 낸다(`ax_row_disclosure`). 펼침 삼각형은 이름이 없어 접근 요소가 아니다.
+- **제목**: `heading`은 Header trait를 단 글이라 VoiceOver의 로터가 제목 단위로 건너뛴다. 수준을 말하는 trait는 없어 `accessibilityAttributedLabel`의 `UIAccessibilityTextAttributeHeadingLevel`로 싣는다. 그 속성은 6까지만 받으므로 7~9는 6이다.
 - **글 칸**: 두 번 탭은 논리 초점과 키보드를 함께 청한다. 이미 초점인 칸은 초점이 바뀌지 않아 IME 연결이 스스로 띄우지 않으므로, 청이 없으면 내려 둔 키보드가 다시 뜨지 않는다.
 
 ## 검증

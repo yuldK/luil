@@ -293,6 +293,10 @@ namespace luil::ios {
             case access_role::header_item:
                 traits |= UIAccessibilityTraitButton | UIAccessibilityTraitHeader;
                 break;
+            // 글의 제목이다. VoiceOver가 제목 단위로 건너뛴다. 수준은 label의 속성이 말한다 (`accessibilityAttributedLabel`).
+            case access_role::heading:
+                traits |= UIAccessibilityTraitHeader;
+                break;
             case access_role::link:
                 traits |= UIAccessibilityTraitLink;
                 break;
@@ -775,6 +779,21 @@ namespace luil::ios {
     if (found.element == nullptr)
         return nil;
     return luil::ios::ns_text_or_nil(luil::ios::label_of(found.tree(), *found.element, luil::access_info_of(*found.element)));
+}
+
+// 제목이면 label에 수준을 단다. UIKit에는 수준을 말하는 trait가 없고, 이 속성은 6까지만 받아 더 안쪽의 제목은 6으로 읽힌다.
+- (NSAttributedString*)accessibilityAttributedLabel
+{
+    const auto found { [self luilResolve] };
+    if (found.element == nullptr)
+        return [super accessibilityAttributedLabel];
+    const int level { luil::access_heading_level(luil::access_info_of(*found.element)) };
+    if (level == 0)
+        return [super accessibilityAttributedLabel];
+    NSString* const label { [self accessibilityLabel] };
+    if (label == nil)
+        return nil;
+    return [[NSAttributedString alloc] initWithString:label attributes:@{ UIAccessibilityTextAttributeHeadingLevel : @(std::min(level, 6)) }];
 }
 
 - (NSString*)accessibilityHint
