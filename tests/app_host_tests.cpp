@@ -231,6 +231,8 @@ namespace {
         {
             if (message.get<close_intent>() != nullptr)
                 closed.store(true);
+            else
+                handled.fetch_add(1);
         }
 
         [[nodiscard]] std::shared_ptr<const luil::win32::ui_frame> make_frame() override
@@ -252,6 +254,7 @@ namespace {
 
         [[nodiscard]] std::optional<std::chrono::steady_clock::time_point> next_tick() override
         {
+            handled_at_ask.store(handled.load());
             // 세 번까지만 예고한다.
             // 그 뒤에는 시간 경로가 완전히 잠잔다.
             if (ticks.load() >= 3)
@@ -266,6 +269,9 @@ namespace {
 
         std::atomic<bool> closed { false };
         std::atomic<int> ticks { 0 };
+        std::atomic<int> handled { 0 };
+        // 마지막으로 다음 예고를 물을 때까지 처리한 메시지 수다.
+        std::atomic<int> handled_at_ask { 0 };
     };
 }
 
@@ -282,8 +288,10 @@ TEST_CASE("The logic thread ticks on schedule without any messages", "[win32][ho
             const std::shared_ptr<const luil::win32::ui_frame> frame { host.acquire_frame() };
             return frame != nullptr && frame->window_placement_revision >= 3u;
         }));
-        // 예고가 끝나면 더 돌지 않는다.
-        std::this_thread::sleep_for(30ms);
+        // 예고가 끝나면 더 돌지 않는다. logic 고리는 메시지를 처리하고 tick을 판정한 뒤에 다음 예고를 묻는다.
+        // 표식 메시지까지 처리한 예고 물음이 왔으면 지난 시각을 다시 볼 바퀴가 한 번 지났다.
+        host.post_app_message(luil::app_message { ping_intent { u8"marker" } });
+        REQUIRE(wait_until([&] { return driver.handled_at_ask.load() >= 1; }));
         REQUIRE(driver.ticks.load() == 3);
     }
 }
@@ -352,6 +360,7 @@ namespace {
                 closed.store(true);
                 return;
             }
+            holding.store(true);
             while (gate.load() == false)
                 std::this_thread::sleep_for(1ms);
             if (const auto* result { message.get<luil::file_dialog_result>() }; result != nullptr)
@@ -380,12 +389,26 @@ namespace {
         }
 
         std::atomic<bool> gate { false };
+        // gate 앞에서 메시지를 붙잡았다.
+        std::atomic<bool> holding { false };
         std::atomic<bool> closed { false };
         std::atomic<int> handled { 0 };
         std::atomic<int> dialogs { 0 };
         int empty_messages { 0 };
         std::vector<luil::file_dialog_result> dialog_results {};
     };
+
+    // 소비를 첫 메시지에 붙잡은 뒤에 app inbox 용량(1024)의 두 배까지 밀어 넣는다.
+    // 붙잡기 전에 모두 밀어 넣으면 logic thread가 늦게 첫 메시지를 꺼낸 만큼 자리가 하나 남는다.
+    // 첫 메시지를 붙잡았으면 참이다.
+    [[nodiscard]] bool saturate(luil::app_host& host, const blocking_driver& driver)
+    {
+        host.post_app_message(luil::app_message { ping_intent { u8"flood" } });
+        const bool held { wait_until([&driver] { return driver.holding.load(); }) };
+        for (int index { 1 }; index < 2048; ++index)
+            host.post_app_message(luil::app_message { ping_intent { u8"flood" } });
+        return held;
+    }
 }
 
 TEST_CASE("The close message survives a saturated app inbox", "[win32][host][shutdown]")
@@ -397,21 +420,23 @@ TEST_CASE("The close message survives a saturated app inbox", "[win32][host][shu
         // gate를 닫은 채 app inbox 용량(1024)의 두 배를 밀어 넣는다.
         // 넘친 것은 reject_newest가 버린다 — 여기서 중요한 것은 넘친 쪽이 아니라
         // 이 상태에서 종료 신호가 들어갈 자리가 남아 있지 않다는 사실이다.
-        for (int index { 0 }; index < 2048; ++index)
-            host.post_app_message(luil::app_message { ping_intent { u8"flood" } });
+        REQUIRE(saturate(host, driver));
 
         // 넘친 게시는 조용히 버려진다 (reject_newest의 의도된 한계).
         // 유실이 있었다는 사실은 통계로만 관찰된다.
-        REQUIRE(host.app_inbox_statistics().rejected > 0);
+        const auto rejected { host.app_inbox_statistics().rejected };
+        REQUIRE(rejected > 0);
 
         const std::chrono::steady_clock::time_point started { std::chrono::steady_clock::now() };
         std::thread closer { [&host] { host.shutdown(); } };
-        // 게시가 마감시각까지 다시 시도하는 동안 소비가 풀리고 자리가 난다.
-        std::this_thread::sleep_for(50ms);
+        // 종료 신호의 게시가 거절될 때마다 이 값이 오른다. 올랐으면 closer가 포화를 만나 다시 넣는 중이다.
+        // 그것을 본 뒤에 소비를 풀어 자리를 낸다. 단언은 closer를 거둔 뒤에 한다.
+        const bool retried { wait_until([&] { return host.app_inbox_statistics().rejected > rejected; }) };
         driver.gate.store(true);
         closer.join();
         const std::chrono::milliseconds elapsed { std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started) };
 
+        REQUIRE(retried);
         // 종료 신호가 포화에 삼켜지면 이 둘이 함께 무너진다:
         // 종료 저장이 돌지 않고, 대기 상한 3초를 통째로 헛태운다.
         REQUIRE(driver.closed.load());
@@ -425,8 +450,7 @@ TEST_CASE("File dialog messages reach the app in order after a saturated inbox d
 {
     blocking_driver driver {};
     luil::app_host host { luil::app_host::config {}, driver, nullptr };
-    for (int index { 0 }; index < 2048; ++index)
-        host.post_app_message(luil::app_message { ping_intent { u8"flood" } });
+    REQUIRE(saturate(host, driver));
 
     const auto rejected { host.app_inbox_statistics().rejected };
     CHECK(rejected > 0);
@@ -458,8 +482,7 @@ TEST_CASE("Worker answers posted holding an empty grant survive a saturated app 
 {
     blocking_driver driver {};
     luil::app_host host { luil::app_host::config {}, driver, nullptr };
-    for (int index { 0 }; index < 2048; ++index)
-        host.post_app_message(luil::app_message { ping_intent { u8"flood" } });
+    REQUIRE(saturate(host, driver));
 
     const auto rejected { host.app_inbox_statistics().rejected };
     CHECK(rejected > 0);
@@ -1173,7 +1196,6 @@ TEST_CASE("A key carrying a report ticket comes back with whether anyone took it
 namespace {
     struct slow_intent
     {
-        std::chrono::milliseconds duration {};
     };
 
     // 배경 작업 시간을 센다. 놓으면 그때까지 driver가 처리한 수를 적는다.
@@ -1212,7 +1234,7 @@ namespace {
         std::atomic<bool> released_ { false };
     };
 
-    // 느린 메시지를 받으면 그만큼 잠자는 driver다 (뒤로 갈 때의 저장 자리).
+    // 느린 메시지를 받으면 gate가 열릴 때까지 붙잡는 driver다 (뒤로 갈 때의 저장 자리).
     class slow_driver final : public luil::logic_driver
     {
     public:
@@ -1223,8 +1245,12 @@ namespace {
                 closed.store(true);
                 return;
             }
-            if (const auto* const slow { message.get<slow_intent>() }; slow != nullptr)
-                std::this_thread::sleep_for(slow->duration);
+            if (message.get<slow_intent>() != nullptr)
+            {
+                holding.store(true);
+                while (gate.load() == false)
+                    std::this_thread::sleep_for(1ms);
+            }
             handled.fetch_add(1);
         }
 
@@ -1243,6 +1269,8 @@ namespace {
             return closed.load();
         }
 
+        std::atomic<bool> gate { false };
+        std::atomic<bool> holding { false };
         std::atomic<int> handled { 0 };
         std::atomic<bool> closed { false };
     };
@@ -1307,11 +1335,15 @@ TEST_CASE("A message posted holding background work keeps it until the driver ha
     REQUIRE(work.held());
     REQUIRE(grants.load() == 1);
 
-    // 저장에 200ms 걸리는 메시지다. 처리가 끝나기 전에는 놓지 않고, 끝나면 곧바로 놓는다 (다음 메시지를 기다리지 않는다).
+    // 저장이 오래 걸리는 메시지다. 처리가 끝나기 전에는 놓지 않고, 끝나면 곧바로 놓는다 (다음 메시지를 기다리지 않는다).
     host.post_app_message(luil::app_message { ping_intent {} });
-    host.post_app_message_holding(luil::app_message { slow_intent { 200ms } }, std::move(work));
-    std::this_thread::sleep_for(100ms);
-    REQUIRE(state->releases.load() == 0);
+    host.post_app_message_holding(luil::app_message { slow_intent {} }, std::move(work));
+    // driver가 처리 안에 있는 동안 놓은 수를 읽고, gate를 연 뒤에 단언한다.
+    const bool holding { wait_until([&] { return driver.holding.load(); }) };
+    const int released_while_handling { state->releases.load() };
+    driver.gate.store(true);
+    REQUIRE(holding);
+    REQUIRE(released_while_handling == 0);
     REQUIRE(wait_until([&] { return state->releases.load() == 1; }));
     REQUIRE(state->handled_at_release.load() == 2);
 
@@ -1352,8 +1384,7 @@ TEST_CASE("Lifecycle grants survive saturation in order through expiry and shutd
 {
     blocking_driver driver {};
     luil::app_host host { luil::app_host::config {}, driver, nullptr };
-    for (int index { 0 }; index < 2048; ++index)
-        host.post_app_message(luil::app_message { ping_intent { u8"flood" } });
+    REQUIRE(saturate(host, driver));
 
     const auto first { std::make_shared<counting_grant_state>() };
     const auto second { std::make_shared<counting_grant_state>() };
