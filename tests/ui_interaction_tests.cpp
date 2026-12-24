@@ -5044,3 +5044,43 @@ TEST_CASE("App interaction preferences reach the controller settings and keep th
     CHECK(config.text_edit_menu);
     CHECK(static_cast<bool>(config.measure_text));
 }
+
+namespace {
+    // 왼쪽 클릭과 가운데 클릭을 함께 듣는 단추 하나다 (탭의 고르기와 닫기).
+    [[nodiscard]] std::shared_ptr<const luil::ui_tree> two_click_tree()
+    {
+        auto root { std::make_unique<test_panel>(luil::ui_element_id { luil::ui_element_kind::root }) };
+        root->arrange({ { 0.0f, 0.0f, 200.0f, 200.0f }, 1.0f });
+        auto button { std::make_unique<test_panel>(luil::ui_element_id { kind_button, u8"tab" }) };
+        button->arrange({ { 10.0f, 10.0f, 40.0f, 20.0f }, 1.0f });
+        button->set_action(luil::ui_trigger::left_click, [](const luil::ui_action_context&) -> std::vector<luil::input_action> { return { luil::make_app_action(fake_intent { u8"select" }) }; });
+        button->set_action(luil::ui_trigger::middle_click, [](const luil::ui_action_context&) -> std::vector<luil::input_action> { return { luil::make_app_action(fake_intent { u8"close" }) }; });
+        root->add(std::move(button));
+        return std::make_shared<const luil::ui_tree>(std::move(root));
+    }
+}
+
+TEST_CASE("Releasing the left button leaves a held middle press alone", "[ui][interaction]")
+{
+    luil::interaction_controller controller {};
+    controller.set_tree(two_click_tree());
+    static_cast<void>(controller.process(luil::pointer_pressed_event { 20.0f, 20.0f, luil::pointer_button::left, at(0) }));
+    static_cast<void>(controller.process(luil::pointer_pressed_event { 20.0f, 20.0f, luil::pointer_button::middle, at(10) }));
+    const auto left { controller.process(luil::pointer_released_event { 20.0f, 20.0f, luil::pointer_button::left, at(20) }) };
+    REQUIRE(left.size() == 1u);
+    REQUIRE(intent_of(left[0])->name == u8"select");
+    const auto middle { controller.process(luil::pointer_released_event { 20.0f, 20.0f, luil::pointer_button::middle, at(30) }) };
+    REQUIRE(middle.size() == 1u);
+    REQUIRE(intent_of(middle[0])->name == u8"close");
+}
+
+TEST_CASE("Dropped input clears the feedback of a file drag that may have left", "[ui][interaction][drag]")
+{
+    // 유실분에 떠남이 있었으면 아무도 강조를 거두지 않는다.
+    luil::interaction_controller controller {};
+    controller.set_tree(two_click_tree());
+    static_cast<void>(controller.process(luil::file_drag_entered_event { 10.0f, 10.0f, { u8"C:\\a.txt" }, {} }));
+    REQUIRE(controller.snapshot().drag.has_value());
+    REQUIRE(controller.cancel_dropped_gestures().empty());
+    REQUIRE(controller.snapshot().drag.has_value() == false);
+}
