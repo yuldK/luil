@@ -79,8 +79,7 @@ Skia commit만으로는 판정하지 않는다. **같은 소스 commit을 다시
 `-Symbols`의 자산은 같은 코드를 `/Z7`로 세운 Release 아카이브다. 앱을 `/DEBUG`로
 링크하면 Skia의 심볼이 앱의 PDB에 들어가고, `/DEBUG` 없이 링크한 실행 파일은 기본
 자산과 같다 (skia-prep `docs/skia-build.md` 6.7). 설치 자리와 구성 이름은 같고 아카이브만
-달라, 켜고 끄면 설치 생략 판정이 어긋나 다시 설치한다. 현재 Windows Release 자산은 약
-22 MB, 심볼 자산은 약 89 MB다.
+달라, 켜고 끄면 설치 생략 판정이 어긋나 다시 설치한다.
 
 네트워크를 사용할 수 없는 환경에서는 설정 파일에 지정된 아카이브를
 캐시 디렉터리에 준비한다. 캐시 파일에도 같은 체크섬 검사가 적용된다.
@@ -130,7 +129,7 @@ Skia 152의 win-x64 r3·android-arm64 r2부터 SVG·텍스트·Lottie·AVIF가 �
 
 - 켠 기능의 아카이브를 `LUIL_SKIA_COMPONENTS`에 더하고 요구 인자를
   `LUIL_SKIA_REQUIRED_ARGUMENTS`에 더한다. 함께 쓰는 `skshaper`·`skresources`는 한 번만
-  넣는다. 자리는 157 r1에서 실측한 순서인 rust 아카이브 둘 앞이고, Windows는 순서를
+  넣는다. 자리는 rust 아카이브 둘 앞이고, Windows는 순서를
   보지 않는다.
 - 기능별 아카이브가 없는 앞 판번에서 기능을 켜면 configure가 그 아카이브가 없다고
   멈춘다. 핀을 올리고 다시 받는다.
@@ -167,14 +166,13 @@ configure는 패키지가 적어 둔 파일을 읽을 뿐 컴파일러를 찾지
 
 | 계약 | 값 | 어긋나면 |
 | --- | --- | --- |
-| 컴파일러 | `clang-cl` | 링크는 되고 CPU 래스터가 수십 배 느리다 |
+| 컴파일러 | `clang-cl` | 링크는 되고 CPU 래스터가 크게 느려진다 |
 | ABI | `is_trivial_abi = false` | `sk_sp`의 호출 규약이 갈려 런타임에 깨진다 |
 | CRT | Debug `/MTd`, 그 밖 `/MT` | 링커의 `/FAILIFMISMATCH`가 원인 없이 실패한다 |
 
 `is_trivial_abi`가 참이면 clang에서만 `sk_sp` 같은 형이 `[[clang::trivial_abi]]`를 달아
 전달 방식이 바뀐다. 같은 헤더를 MSVC로 컴파일하는 luil과 소비자에게는 그 속성이 없어
-같은 형이 서로 다른 ABI가 되고, 링크가 성립한 채 런타임에 깨진다. MSVC로 세우던
-동안에는 값이 무엇이든 무해했으므로 계약이 아니었다.
+같은 형이 서로 다른 ABI가 되고, 링크가 성립한 채 런타임에 깨진다.
 
 ## 전역 초기화 순서
 
@@ -234,9 +232,9 @@ Apple의 링커는 아카이브를 순서와 무관하게 풀므로 Android의 �
 
 - 157 r1은 rust 아카이브에 겹쳐 들었던 Skia 오브젝트를 패키징할 때 걷는다. `--allow-multiple-definition`은 사용하지 않으며 중복 정의가 생기면 링크가 실패한다. 아카이브끼리 서로 부르는 기호는 `$<LINK_GROUP:RESCAN,...>`의 재검색 묶음으로 푼다.
 - `-landroid -llog`를 링크한다. 그 밖의 시스템 라이브러리는 libc·libm·libdl뿐이다.
-- 최저 API 수준은 26이다 (8.4). C++ 런타임은 NDK의 `c++_static`이다. skia-prep의 기기 검증(`tools/android_probe.cpp`)이 그 조합이었다.
+- 최저 API 수준은 26이다 (8.4). C++ 런타임은 NDK의 `c++_static`이다.
 - FreeType은 FTL로 고른다. 앱 문서에 FreeType을 밝힌다 (8.5).
-- Vulkan 메모리 할당기는 소비자가 넘긴다 (8.5). 만드는 함수 `skgpu::VulkanMemoryAllocators::Make`가 Skia 내부 헤더에만 있어, luil은 같은 서명을 비공개 헤더 [`vulkan_memory_allocator.h`](../src/android/vulkan_memory_allocator.h)에 선언해 쓴다. 내부 API이므로 Skia milestone을 올릴 때마다 두 구성의 `libskia.a`에 그 기호가 있는지 다시 확인한다 (M160 r1의 Debug·Release에서 확인했다).
+- Vulkan 메모리 할당기는 소비자가 넘긴다 (8.5). 만드는 함수 `skgpu::VulkanMemoryAllocators::Make`가 Skia 내부 헤더에만 있어, luil은 같은 서명을 비공개 헤더 [`vulkan_memory_allocator.h`](../src/android/vulkan_memory_allocator.h)에 선언해 쓴다. 내부 API이므로 Skia milestone을 올릴 때마다 두 구성의 `libskia.a`에 그 기호가 있는지 다시 확인한다.
 
 ## iOS 패키지와 링크 계약
 
