@@ -16,8 +16,9 @@
 #include <system_error>
 
 // 전송을 직접 모는 백엔드(Android·macOS·iOS)가 함께 쓰는 순수 규칙이다. OS 호출이 없어 어느 플랫폼에서나 시험한다
-// (http_engine_rules_tests.cpp). WinHTTP 백엔드는 이 가운데 `stall_watch`만 쓴다 — 큰 몸을 나눠 쓸 때 보내기
-// 시한을 직접 잰다.
+// (http_engine_rules_tests.cpp). WinHTTP 백엔드는 `stall_watch`(큰 몸을 나눠 쓸 때 보내기 시한을 직접 잰다)와 글자·
+// charset 이름 도우미만 쓴다. 출처 판정과 별칭표는 제 것이 있다 — 주소는 WinHTTP가 읽는 규칙으로 갈라야 하고, 이름은 코드
+// 페이지 번호로 옮긴다.
 namespace luil::net {
     [[nodiscard]] inline char8_t lower_ascii(const char8_t byte) noexcept
     {

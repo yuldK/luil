@@ -1,6 +1,7 @@
 #include "net/winhttp/http_text_transcode.h"
 
 #include "luil/net/http_body.h"
+#include "net/http_engine_rules.h"
 #include "win32/utf8.h"
 
 #include <windows.h>
@@ -103,44 +104,9 @@ namespace luil::net {
             code_page_range { u8"cp125", 0u, 8u, 1250u },
         };
 
-        [[nodiscard]] char8_t lower_ascii(const char8_t byte) noexcept
-        {
-            return byte >= u8'A' && byte <= u8'Z' ? static_cast<char8_t>(byte - u8'A' + u8'a') : byte;
-        }
-
-        // 표를 볼 때 이름을 눕힌 사본을 짓지 않는다 — `charset_code_page`가
-        // `noexcept`라 그 안에서 할당하면 실패가 갈 곳이 없다.
-        [[nodiscard]] std::u8string_view trimmed(std::u8string_view charset) noexcept
-        {
-            while (charset.empty() == false && (charset.front() == u8' ' || charset.front() == u8'\t'))
-                charset.remove_prefix(1);
-            while (charset.empty() == false && (charset.back() == u8' ' || charset.back() == u8'\t'))
-                charset.remove_suffix(1);
-            return charset;
-        }
-
-        [[nodiscard]] bool same_ascii_ci(const std::u8string_view left, const std::u8string_view right) noexcept
-        {
-            if (left.size() != right.size())
-                return false;
-            for (std::size_t index { 0 }; index < left.size(); ++index)
-                if (lower_ascii(left[index]) != lower_ascii(right[index]))
-                    return false;
-            return true;
-        }
-
         [[nodiscard]] bool starts_with_ascii_ci(const std::u8string_view text, const std::u8string_view prefix) noexcept
         {
             return text.size() >= prefix.size() && same_ascii_ci(text.substr(0, prefix.size()), prefix);
-        }
-
-        // 오류 글에 charset 이름을 싣는 자리다. **ASCII만 옮기고 나머지는 `?`다** —
-        // 이 글이 `parse_error`를 거쳐 그리기까지 가므로 올바른 UTF-8이어야 하는데,
-        // 헤더는 밖에서 오는 값이라 무엇이 들었는지 알 수 없다 (text/utf8_text.h).
-        void append_charset(std::u8string& output, const std::u8string_view charset)
-        {
-            for (const char8_t byte : charset)
-                output.push_back(byte >= 0x20u && byte < 0x7Fu ? byte : u8'?');
         }
 
         [[nodiscard]] std::u8string unsupported_charset_error(const std::u8string_view charset)
@@ -148,14 +114,6 @@ namespace luil::net {
             std::u8string message { u8"Unsupported charset '" };
             append_charset(message, charset);
             message += u8"'.";
-            return message;
-        }
-
-        [[nodiscard]] std::u8string lossy_charset_note(const std::u8string_view charset)
-        {
-            std::u8string message { u8"Some bytes are not valid " };
-            append_charset(message, charset);
-            message += u8"; they were replaced.";
             return message;
         }
 
@@ -291,7 +249,8 @@ namespace luil::net {
 
     unsigned int charset_code_page(const std::u8string_view charset) noexcept
     {
-        const std::u8string_view name { trimmed(charset) };
+        // 표를 볼 때 이름을 눕힌 사본을 짓지 않는다 — 이 함수가 `noexcept`라 그 안에서 할당하면 실패가 갈 곳이 없다.
+        const std::u8string_view name { trimmed_charset(charset) };
         if (name.empty())
             return 0u;
 
