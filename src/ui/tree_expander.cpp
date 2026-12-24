@@ -50,7 +50,10 @@ namespace luil {
         const float scale { context.scale > 0.0f ? context.scale : 1.0f };
         const SkFont glyph_font { sk_ref_sp(context.codicon_typeface), 13.0f * scale };
         const ui_color color { interaction.hovered == id() ? context.palette.primary_foreground : context.palette.secondary_foreground };
-        const bool filled { fill_row_.has_value() && interaction.drag.has_value() == false && hover_fill_shown(interaction, *fill_row_, true) };
+        // 끌려 나간 행의 채움은 흐려 쉼의 색이 읽힌다. 그 밖의 행은 끄는 동안에도 hover 채움이 온전하다. 초점을 받는
+        // 자리가 행을 담은 목록이다.
+        const bool dragged { interaction.drag.has_value() && interaction.drag->payload.carries(pointer_focus_target(), key_) };
+        const bool filled { fill_row_.has_value() && dragged == false && hover_fill_shown(interaction, *fill_row_, true) };
         draw_centered_glyph(context.canvas, expanded_ ? codicons::icon_chevron_down : codicons::icon_chevron_right, bounds(), glyph_font, solid_paint(ink_over_hover_fill(context, filled, color)));
     }
 }

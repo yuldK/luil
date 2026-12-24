@@ -267,16 +267,17 @@ namespace luil {
                 , table_ { &table }
                 , key_ { item.key }
                 , depth_ { item.depth }
+                , body_ { ui_element_kind::virtual_list, table.config().owner }
+                , row_id_ { virtual_list_row_id(table.config().owner, item.key) }
             {
                 set_clip_children(true);
                 const table_config& config { table.config() };
                 texts_.resize(config.columns.size());
                 leads_.resize(config.columns.size(), 0.0f);
                 lead_parts_.resize(config.columns.size());
-                const ui_element_id body { ui_element_kind::virtual_list, config.owner };
                 // 고른 행과 고를 수 없는 행에는 hover 채움이 서지 않는다.
                 if (selected == false && virtual_list_item_selectable(item))
-                    fill_row_ = virtual_list_row_id(config.owner, item.key);
+                    fill_row_ = row_id_;
                 // 고정 열이 있으면 흐르는 열의 부품은 레인에 담긴다. 자식 순서는 고정 부품, 레인이라 Tab 순서가 열 순서와 맞는다.
                 const std::size_t split { lane_split(config) };
                 std::unique_ptr<table_lane_element> lane {};
@@ -299,7 +300,7 @@ namespace luil {
                         if (item.expansion != list_expansion::none && table.expand_message() != nullptr)
                         {
                             const ui_element_id expander_id { ui_element_kind::table_expander, part_owner(config.owner, item.key) };
-                            auto expander { std::make_unique<tree_expander_element>(expander_id, item.key, item.expansion == list_expansion::expanded, table.expand_message(), body) };
+                            auto expander { std::make_unique<tree_expander_element>(expander_id, item.key, item.expansion == list_expansion::expanded, table.expand_message(), body_) };
                             expander->set_fill_row(fill_row_);
                             add_part(std::move(expander), column, part_kind::expander);
                         }
@@ -324,7 +325,7 @@ namespace luil {
                             auto box { std::make_unique<check_element>(std::move(check)) };
                             box->set_enabled(item.enabled);
                             box->set_tab_stop(false);
-                            box->set_pointer_focus_target(body);
+                            box->set_pointer_focus_target(body_);
                             add_part(std::move(box), column, part_kind::check);
                         }
                     }
@@ -333,7 +334,7 @@ namespace luil {
                         if (std::unique_ptr<ui_element> editor { config.build_editor(item, index, info) }; editor != nullptr)
                         {
                             add_part(std::make_unique<table_editor_host_element>(ui_element_id { ui_element_kind::table_editor, part_owner(config.owner, item.key) }, std::move(editor),
-                                         *config.editing, config.commit_edit, config.cancel_edit, body),
+                                         *config.editing, config.commit_edit, config.cancel_edit, body_),
                                 column, part_kind::cell);
                             continue;
                         }
@@ -413,7 +414,8 @@ namespace luil {
                 const std::vector<table_column_span>& spans { table_->spans() };
                 const std::vector<table_column>& columns { table_->config().columns };
                 const SkFont font { make_text_font(context, { .size = context.metrics.body_font_size, .weight = context.metrics.font_weights.body_text }) };
-                const ui_color ink { ink_over_hover_fill(context, row_filled(interaction), context.palette.primary_foreground) };
+                const bool filled { row_filled(context, interaction) };
+                const ui_color ink { ink_over_hover_fill(context, filled, context.palette.primary_foreground) };
                 const SkPaint foreground { solid_paint(enabled() ? ink : context.palette.disabled_foreground) };
                 // 글은 구역마다 따로 자른다. 레인이 없으면 행 전체 한 번이다.
                 const auto draw_columns = [&](const std::size_t first, const std::size_t last, const rect_f& zone) {
@@ -433,7 +435,10 @@ namespace luil {
                 if (split > 0u)
                     draw_columns(0u, split, zone_of(0u, box, scale));
                 draw_columns(split, texts_.size(), zone_of(split, box, scale));
-                draw_children(context, interaction);
+                if (filled && context.theme == color_theme::high_contrast)
+                    draw_parts_on_fill(context, interaction);
+                else
+                    draw_children(context, interaction);
                 draw_cell_cursor(context, interaction, scale);
             }
 
@@ -461,11 +466,38 @@ namespace luil {
                 float inset { 0.0f };
             };
 
-            // 이 행에 hover·눌림 채움이 깔렸는가다. 채움은 가상 목록의 행이 깐다. 끄는 동안의 채움은 흐리거나 다른 색이라
-            // 두고 본다.
-            [[nodiscard]] bool row_filled(const interaction_snapshot& interaction) const noexcept
+            // 이 행의 글, 커서 테, 부품이 채움의 짝 색이어야 하는가다. 채움은 가상 목록의 행이 깔며 판정 차례도 그것과 같다.
+            //  - 놓을 자리의 채움은 고른 행에도 서고 고대비에서만 highlight다.
+            //  - 끌려 나간 행의 hover·눌림 채움은 흐려 쉼의 색이 읽힌다. 끄는 동안에도 hover는 포인터를 따라가므로
+            //    다른 행의 채움은 온전하다.
+            [[nodiscard]] bool row_filled(const draw_context& context, const interaction_snapshot& interaction) const noexcept
             {
-                return fill_row_.has_value() && interaction.drag.has_value() == false && hover_fill_shown(interaction, *fill_row_, enabled());
+                const std::optional<drag_visual>& drag { interaction.drag };
+                if (drag.has_value() && drag->payload.suppress_drop_highlight == false && drag->hovered_drop_target == row_id_)
+                    return drop_fill_takes_pair(context, true);
+                if (drag.has_value() && drag->payload.carries(body_, key_))
+                    return false;
+                return fill_row_.has_value() && hover_fill_shown(interaction, *fill_row_, enabled());
+            }
+
+            // 고대비의 채움 위에서 자식을 그린다. 삼각형은 표의 부품이라 짝 색의 팔레트를 받고, 앱이 지은 칸과 편집기는
+            // 앱의 것이라 그대로다.
+            //  - 흐르는 열의 부품은 레인의 자식이라, 행이 부품을 하나씩 그리며 레인이 자르는 자리를 함께 좁힌다.
+            void draw_parts_on_fill(draw_context& context, const interaction_snapshot& interaction) const
+            {
+                const ui_color_palette paired { paired_glyph_palette(context.palette) };
+                draw_context marked { derive_draw_context(context, paired, context.scale) };
+                const std::size_t split { lane_ != nullptr ? lane_split(table_->config()) : 0u };
+                for (const part_place& place : places_)
+                {
+                    if (place.part->visible() == false)
+                        continue;
+                    const rect_f zone { split > 0u && place.column >= split ? lane_->bounds() : bounds() };
+                    context.canvas.save();
+                    context.canvas.clipRect(SkRect::MakeXYWH(zone.x, zone.y, zone.width, zone.height));
+                    place.part->draw(place.kind == part_kind::cell ? context : marked, interaction);
+                    context.canvas.restore();
+                }
             }
 
             // 열이 앉는 구역의 물리 사각형이다. 레인이 없으면 행 전체다.
@@ -497,7 +529,7 @@ namespace luil {
                     const rect_f cell { column_rect(bounds(), spans[column], column_scroll(*table_, column), scale) };
                     // 초점 표시라 색은 초점 테의 것이다 (바탕과 3:1 이상). 고대비의 hover 채움은 그 색과 같은 highlight라
                     // 채움 위에서는 짝 색이다.
-                    SkPaint outline { solid_paint(ink_over_hover_fill(context, row_filled(interaction), context.palette.focus_ring)) };
+                    SkPaint outline { solid_paint(ink_over_hover_fill(context, row_filled(context, interaction), context.palette.focus_ring)) };
                     outline.setStyle(SkPaint::kStroke_Style);
                     outline.setStrokeWidth(2.0f * scale);
                     context.canvas.save();
@@ -537,6 +569,9 @@ namespace luil {
             const table_element* table_ { nullptr };
             std::u8string key_ {};
             int depth_ { 0 };
+            // 행을 담은 본문 목록과, 이 행을 그리는 가상 목록 행의 자리표다.
+            ui_element_id body_ {};
+            ui_element_id row_id_ {};
             // hover·눌림 채움을 깔 수 있는 행이면 그 가상 목록 행의 자리표다.
             std::optional<ui_element_id> fill_row_ {};
             std::vector<std::u8string> texts_ {};
