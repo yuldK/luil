@@ -1058,6 +1058,7 @@ if(LUIL_PLATFORM STREQUAL "macos")
         macos/dock_macos.mm
         macos/dock_plan.cpp
         macos/dock_plan.h
+        macos/file_dialog_filters.h
         macos/file_dialog_macos.h
         macos/file_dialog_macos.mm
         macos/frame_capture.h
