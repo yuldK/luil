@@ -106,7 +106,7 @@ column.add(std::make_unique<luil::rating_element>(std::move(rating)), { .length 
 
 터치 앱은 한 변을 44(모바일 데모의 `touch_height`)로 올린다. 별 다섯이 220이다. 반 별은 칸 폭이 별의 절반(28이면 14, 44면 22)이라 터치에서는 더 올려야 한다.
 
-**값.** 걸음 `s`는 정수 별 1, 반 별 0.5다. 격자점은 `s`의 정수배다. 증가 걸음은 현재 값보다 큰 가장 가까운 격자점, 감소 걸음은 작은 가장 가까운 격자점이고 `[minimum_for, count]`로 자른다(← →는 `value_step`의 decrease·increase로, PageUp·PageDown은 decrease_page·increase_page로 온다). 부동소수 오차는 걸음의 1/1000 안에서 같다고 본다. 메시지는 절대 값만이다. 값이 이산이라 델타(`change`)를 두지 않는다. 다음 frame 전에 같은 키가 겹쳐도 같은 목표라 한 걸음만 가는 것은 받아들인다(slider의 `change_to`와 같은 이유, [slider_element.h](../include/luil/ui/slider_element.h) 28~34행).
+**값.** 걸음 `s`는 정수 별 1, 반 별 0.5다. 격자점은 `s`의 정수배다. 증가 걸음은 현재 값보다 큰 가장 가까운 격자점, 감소 걸음은 작은 가장 가까운 격자점이고 `[minimum_for, count]`로 자른다(← →는 `value_step`의 decrease·increase로, PageUp·PageDown은 decrease_page·increase_page로 온다). 부동소수 오차는 걸음의 1/1000 안에서 같다고 본다. 메시지는 절대 값만이다. 값이 이산이라 델타(`change`)를 두지 않는다. 다음 frame 전에 같은 키가 겹쳐도 같은 목표라 한 걸음만 가는 것은 받아들인다(slider의 `change_to`와 같은 이유, [slider_element.h](../include/luil/ui/slider_element.h)).
 
 **그리기.** 별 `i`(0부터)의 채움 비율은 `clamp(값 - i, 0, 1)`이다. 0이면 빈 별(선), 1이면 채운 별(면), 그 사이는 별 가로의 그 비율 지점에서 clip을 둘로 나눠 왼쪽은 채움, 오른쪽은 빈 별로 그린다. 4.3이면 별 넷과 다섯째의 30%다.
 
@@ -116,7 +116,7 @@ column.add(std::make_unique<luil::rating_element>(std::move(rating)), { .length 
 | 미리 보기 | `accent_hover` | 같음 |
 | 비활성 | `disabled_foreground` | `disabled_foreground` |
 
-미리 보기는 활성이고 `change_to`가 있으며 `interaction.hovered`가 이 root의 칸이고 `interaction.pressed`가 이 root의 칸이 아닐 때 선다. 값을 그 칸의 값으로 바꿔 그린다. 칸의 값이 현재 값보다 작으면 사이의 별이 빈 별로 돌아간다. 누른 동안은 미리 보기를 끄고 값을 그린다. 끌기가 서면 controller가 hover를 갱신하지 않아(`ui_interaction.cpp` 547~570행의 끌기 분기는 `update_hover`를 부르지 않고 돌아간다) `hovered`가 누른 칸에 머무는데, 값은 절대 메시지가 이동마다 나가 포인터의 칸을 따르기 때문이다. 대가는 클릭 하나다. 시작 거리를 둔 손잡이라 누름과 뗌 사이에 메시지가 없어, 그 짧은 구간 동안 그림이 현재 값으로 돌아갔다가 뗀 뒤 새 값으로 간다. 이것은 받아들인다. 움직임이 없어 움직임 줄이기와 무관하다.
+미리 보기는 활성이고 `change_to`가 있으며 `interaction.hovered`가 이 root의 칸이고 `interaction.pressed`가 이 root의 칸이 아닐 때 선다. 값을 그 칸의 값으로 바꿔 그린다. 칸의 값이 현재 값보다 작으면 사이의 별이 빈 별로 돌아간다. 누른 동안은 미리 보기를 끄고 값을 그린다. 끌기가 서면 controller가 hover를 갱신하지 않아(`ui_interaction.cpp`의 끌기 분기는 `update_hover`를 부르지 않고 돌아간다) `hovered`가 누른 칸에 머무는데, 값은 절대 메시지가 이동마다 나가 포인터의 칸을 따르기 때문이다. 대가는 클릭 하나다. 시작 거리를 둔 손잡이라 누름과 뗌 사이에 메시지가 없어, 그 짧은 구간 동안 그림이 현재 값으로 돌아갔다가 뗀 뒤 새 값으로 간다. 이것은 받아들인다. 움직임이 없어 움직임 줄이기와 무관하다.
 
 **입력.** 칸의 값은 칸 번호 곱하기 걸음이다.
 
@@ -135,8 +135,8 @@ column.add(std::make_unique<luil::rating_element>(std::move(rating)), { .length 
 **접근성.** root는 역할 slider다(UIA Slider).
 
 - 이름은 `name`, 비면 기본 문구다. 범위는 `{ minimum_for, count, 값, step, page }`다. `step`은 걸음이고 `page`는 한 별이다. 최소는 값을 품도록 `minimum_for`와 값 중 작은 쪽이다 (결정 15). 값 글(`access_info::value`)은 `value_name`, 비면 기본 문구다. 값 글이 비지 않아 UIA Value 패턴도 함께 선다(결정 8).
-- `minimum_for`가 지우기 규칙을 범위로 말한다. 지울 수 없고 값이 있으면 최소가 한 걸음이라 UIA `SetValue(0)`은 provider가 먼저 `E_INVALIDARG`로 거절한다. 값이 0이면 최소가 0이다. 최소가 값에 따라 바뀌어도 UIA는 경계 변화를 알리지 않으므로(`uia_provider.cpp` 500행) 클라이언트가 쥔 최소가 낡을 수 있다. 거절은 호출 때 현재 범위로 하니 값은 어긋나지 않는다.
-- `access_actions`의 `set_value`는 요청을 가장 가까운(같은 거리면 큰 쪽) 격자점으로 반올림하고 `[minimum_for, count]`로 자른다. 현재 값과 같으면 빈 목록, 아니면 `change_to(값)`이다. `change_to`가 없으면 nullopt라 읽기 전용이다. `get_IsReadOnly`가 현재 값으로 이 계획을 묻기 때문에 표시 전용만 읽기 전용으로 읽힌다([uia_provider.cpp](../src/win32/uia_provider.cpp) 1362행).
+- `minimum_for`가 지우기 규칙을 범위로 말한다. 지울 수 없고 값이 있으면 최소가 한 걸음이라 UIA `SetValue(0)`은 provider가 먼저 `E_INVALIDARG`로 거절한다. 값이 0이면 최소가 0이다. 최소가 값에 따라 바뀌어도 UIA는 경계 변화를 알리지 않으므로(`uia_provider.cpp`) 클라이언트가 쥔 최소가 낡을 수 있다. 거절은 호출 때 현재 범위로 하니 값은 어긋나지 않는다.
+- `access_actions`의 `set_value`는 요청을 가장 가까운(같은 거리면 큰 쪽) 격자점으로 반올림하고 `[minimum_for, count]`로 자른다. 현재 값과 같으면 빈 목록, 아니면 `change_to(값)`이다. `change_to`가 없으면 nullopt라 읽기 전용이다. `get_IsReadOnly`가 현재 값으로 이 계획을 묻기 때문에 표시 전용만 읽기 전용으로 읽힌다([uia_provider.cpp](../src/win32/uia_provider.cpp)).
 - 칸은 역할이 none이라 접근 tree에서 접히고, 별 위의 좌표 질의(`access_element_at`)는 root를 돌려준다.
 
 **테마와 배율.** 색은 팔레트 역할뿐이고 글꼴 크기 설정은 보지 않는다. 별은 글이 아니다. 큰 글꼴 앱은 `control_size`를 올린다. 고대비에서는 채운 별이 면이고 빈 별이 선이라 색을 접어도 모양이 남는다. 미리 보기와 확정은 색만 다르다. 미리 보기는 포인터가 그 칸 위에 있는 동안만 서므로 받아들인다.
@@ -183,7 +183,7 @@ column.add(std::make_unique<luil::rating_element>(std::move(rating)), { .length 
 
 **Android.** Java 소스는 0줄이다. 코어 element라 JNI도 unsupported도 없다.
 
-- 별은 Skia 경로라 글꼴 없이 CPU와 Vulkan이 같다. 터치에는 hover가 없어 미리 보기는 마우스·펜이 연결된 때뿐이다. 터치는 탭이 칸의 값이고 끌기는 결정 6의 규칙이다. 스크롤과 가르는 허용치는 Android 설정의 `touch_slop`이 정한다([android_settings.cpp](../src/android/android_settings.cpp) 148행).
+- 별은 Skia 경로라 글꼴 없이 CPU와 Vulkan이 같다. 터치에는 hover가 없어 미리 보기는 마우스·펜이 연결된 때뿐이다. 터치는 탭이 칸의 값이고 끌기는 결정 6의 규칙이다. 스크롤과 가르는 허용치는 Android 설정의 `touch_slop`이 정한다([android_settings.cpp](../src/android/android_settings.cpp)).
 - 터치 앱은 `control_size`에 44를 준다. 별 다섯이 220이라 폭 360의 화면에서 양쪽 여백 16을 두고도 들어간다. 별이 10개인 앱은 폭에 맞춰 칸이 줄므로 목표가 작아진다.
 - 접근성은 Android에서 소비되지 않는다([number-input-design.md](number-input-design.md)와 같은 까닭). 이름과 값 글은 Windows UIA만 읽는다.
 

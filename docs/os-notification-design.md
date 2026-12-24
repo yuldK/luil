@@ -66,7 +66,7 @@ namespace luil {
 }
 ```
 
-- `app_delegate`(app_delegate.h 132줄 `make_permission_message` 뒤)에 `[[nodiscard]] virtual app_message make_notification_message(const notification_event& event)`를 더한다. 기본은 빈 메시지다. UI thread에서 불린다.
+- `app_delegate`(app_delegate.h의 `make_permission_message` 뒤)에 `[[nodiscard]] virtual app_message make_notification_message(const notification_event& event)`를 더한다. 기본은 빈 메시지다. UI thread에서 불린다.
 - `app_permission`은 끝에 `notifications`, `ui_platform_capabilities`는 끝에 `bool notifications { false }`를 더한다.
 - Win32는 `window_config` 끝에 `app_identity identity {}`를 더한다.
 
@@ -117,9 +117,9 @@ namespace luil::win32 {
 
 **COM 활성화기.** `run()`이 `on_started` 뒤, 사건 받는 창을 단 다음에 `CoRegisterClassObject(clsid, CLSCTX_LOCAL_SERVER, REGCLS_MULTIPLEUSE)`로 `INotificationActivationCallback`을 짓는 클래스 개체를 건다(`register_notification_activator`). `window_environment::instance`가 있고 첫째가 아니면 걸지 않는다. 둘째가 걸면 COM이 어느 쪽으로 보낼지 모른다. host를 거두기 전에 `CoRevokeClassObject`로 푼다. 푸는 자리는 사건 받는 창을 떼는 `detach_notification_window` 안이라 host를 멈추는 세 자리의 줄이 하나씩이다. 걸지 못하면 떠 있는 동안의 눌림은 `Activated`로 받는다. UI thread STA(`run_application_window`가 세운다)에서 건 개체라 `Activate`가 UI thread의 메시지 펌프로 온다. `Activate`는 `invokedArgs`의 `luil:<id>`를 읽어 큐에 넣고 곧 돌아온다. 활성화기를 걸면 `Activated`는 잇지 않는다. 같은 눌림이 두 길로 오지 않게 하려는 것이다. 명령 줄에 `-luil-notification`이나 COM이 덧붙이는 `-Embedding`(`/Embedding`도, 대소문자 무시)이 있으면 `notification_launch`가 참이고, 그 실행의 첫 눌림은 `launched`다. `run_application_window`가 식별을 세울 때 명령 줄을 읽어 둔다.
 
-**그림.** Windows는 `encode_png`([image_encode.h](../include/luil/ui/image_encode.h) 30줄)로 `%TEMP%\luil-notifications\<AUMID>\<id>-<번호>.png`에 쓴다. 같은 id를 바꾸거나 거두면 옛 파일을 지운다. 시작할 때 `ToastNotificationHistory::GetHistory`에 없는 id의 파일을 지운다. 알림 센터에 남은 알림이 그림을 잃지 않게 종료 때는 지우지 않는다. Android는 `Bitmap.createBitmap(int[], w, h, ARGB_8888)`로 `setLargeIcon`에 싣는다. 256 px 상한은 바인더 거래 크기를 넘지 않게 하려는 것이다.
+**그림.** Windows는 `encode_png`([image_encode.h](../include/luil/ui/image_encode.h))로 `%TEMP%\luil-notifications\<AUMID>\<id>-<번호>.png`에 쓴다. 같은 id를 바꾸거나 거두면 옛 파일을 지운다. 시작할 때 `ToastNotificationHistory::GetHistory`에 없는 id의 파일을 지운다. 알림 센터에 남은 알림이 그림을 잃지 않게 종료 때는 지우지 않는다. Android는 `Bitmap.createBitmap(int[], w, h, ARGB_8888)`로 `setLargeIcon`에 싣는다. 256 px 상한은 바인더 거래 크기를 넘지 않게 하려는 것이다.
 
-**Android.** `application_context()`([java_vm.h](../src/android/java_vm.h) 27줄)로 부르므로 Activity 없이 어느 thread에서나 된다.
+**Android.** `application_context()`([java_vm.h](../src/android/java_vm.h))로 부르므로 Activity 없이 어느 thread에서나 된다.
 
 - 채널은 하나(`luil.default`, `IMPORTANCE_DEFAULT`)이고 첫 `show`에서 만든다. 이름은 앱 이름(`PackageManager.getApplicationLabel`)이다. `silent`는 API 31부터 `setSilent(true)`이고 그 아래는 채널 소리를 따른다.
 - 작은 아이콘은 `ApplicationInfo.icon`이다. 단색 실루엣으로 그려져 모양이 뭉개질 수 있다. 앱 자원을 모르는 라이브러리가 고를 수 있는 유일한 값이다. 매니페스트에 `android:icon`이 없어 그 값이 0이면 framework 자원 `android.R.drawable.ic_dialog_info`를 쓴다([notification_icon.cpp](../src/android/notification_icon.cpp)). `setSmallIcon(0)`은 아이콘을 null로 두고, targetSdk가 22를 넘는 앱에서 `notify`가 그 알림을 `IllegalArgumentException`으로 거절하기 때문이다. 번호는 판마다 같다는 보장이 없어 박지 않고 `android/R$drawable`의 정적 필드를 JNI로 읽는다. `ic_dialog_info`는 API 1부터 공개 자원이고 꽉 찬 원판에서 "i"를 투명하게 뚫은 그림이라, 알파만 남기는 그리기에서도 원 안의 빈 "i"로 모양이 선다. 시스템의 기본 앱 아이콘 `sym_def_app_icon`은 뚫린 데가 없어 덩어리가 되고, `stat_notify_chat`·`stat_sys_warning`은 대화·경고라는 뜻이 실려 고르지 않았다. 그 값도 못 얻으면 `show_notification`은 `failed`이고 진단 글이 앱 아이콘과 framework 아이콘이 함께 없다고 말한다. 앱 정보를 읽지 못한 실패는 따로 `Failed to read the app icon for the notification.`이다. 앱 아이콘이 있으면 framework는 읽지 않는다.
@@ -130,7 +130,7 @@ namespace luil::win32 {
 - 콜드 스타트는 첫 `APP_CMD_GAINED_FOCUS`에서 한 번(`start()` 밖, 한 번 플래그) `Activity.getIntent()`의 extra를 JNI로 읽어 `launched` 눌림으로 낸다. 초점이 오기 전에는 사건이 앱에 가지 않는다. `FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`가 있으면(최근 앱에서 다시 연 것) 읽지 않는다. 읽은 뒤 `removeExtra`로 지워 Activity가 다시 서도 같은 프로세스에서 두 번 내지 않는다. 시스템이 프로세스만 거두고 task를 남겼으면 Activity가 처음의 intent로 다시 서므로, 알림을 눌러도 앱만 앞으로 오고 `launched`는 없다.
 - `notification_status()`는 `areNotificationsEnabled()`와 채널 importance가 `NONE`인지를 본다. 꺼져 있고 `POST_NOTIFICATIONS`가 필요한데 없으면 `permission_needed`, 아니면 `blocked`다. 방해 금지 중에도 알림 창에는 들어가므로 `available`이다.
 
-**권한.** `android_permission_name`([device_request.cpp](../src/android/device_request.cpp) 46줄)에 `notifications` case를 더한다. 기기와 targetSdk가 둘 다 33 이상이면 `android.permission.POST_NOTIFICATIONS`, 아니면 `nullptr`(`not_required`)이다. 묻기와 답은 `local_network`와 같은 길이다([기기 요청](device-request-design.md)의 권한 절). targetSdk 33 미만 앱이 33 이상 기기에서 돌면 시스템이 첫 채널을 만들 때 스스로 묻는다. 이때 `permission`은 `not_required`이고 답 전까지 `notification_status()`가 `blocked`다. Windows는 늘 `not_required`이고 끈 설정은 `notification_status()`가 말한다.
+**권한.** `android_permission_name`([device_request.cpp](../src/android/device_request.cpp))에 `notifications` case를 더한다. 기기와 targetSdk가 둘 다 33 이상이면 `android.permission.POST_NOTIFICATIONS`, 아니면 `nullptr`(`not_required`)이다. 묻기와 답은 `local_network`와 같은 길이다([기기 요청](device-request-design.md)의 권한 절). targetSdk 33 미만 앱이 33 이상 기기에서 돌면 시스템이 첫 채널을 만들 때 스스로 묻는다. 이때 `permission`은 `not_required`이고 답 전까지 `notification_status()`가 `blocked`다. Windows는 늘 `not_required`이고 끈 설정은 `notification_status()`가 말한다.
 
 **접근성·배율·테마·움직임 줄이기.** 알림은 OS가 그리고 읽는다. luil은 글과 그림만 준다. Windows의 고대비·배율은 셸이 따른다. 움직임 줄이기도 셸 몫이다.
 
@@ -144,7 +144,7 @@ namespace luil::win32 {
 
 **4. 클릭 활성화(Windows).** 앱이 꺼진 뒤의 클릭도 COM 활성화기로 받는다. 앱이 떠 있으면 COM이 첫째의 등록 개체로 바로 보내고, 꺼져 있으면 `LocalServer32`로 새 프로세스를 띄워 그 프로세스가 `run()`의 등록 뒤 `Activate`를 받는다. 프로세스 안 이벤트(`Activated`)만으로는 앱이 꺼진 뒤의 클릭을 받을 곳이 없고, URL scheme을 등록하면 웹 페이지의 링크도 앱을 띄울 수 있다. 첫째가 등록에 실패했거나 끝나는 중이면 COM이 띄운 둘째가 앱의 [인자 넘기기](single-instance-args-design.md)로 표식 인자를 첫째에 넘기고 눌림은 잃는다.
 
-**5. Android 클릭 payload.** 누르면 앱을 앞으로 세우고, 꺼진 앱이면 시작 intent의 extra에서 id를 읽는다(규칙). 살아 있는 앱을 누르면 앞으로 오지만 사건이 없다. 새 intent를 받으려면 `onNewIntent`가 드는데 `GameActivityCallbacks`([GameActivity.h](../third_party/game-activity-prep/include/game-activity/GameActivity.h) 162~298줄)에 그 콜백이 없고 하위 클래스는 Java다. `getActiveNotifications`로 사라진 알림을 보는 것으로는 사용자가 밀어 지운 것과 가를 수 없다.
+**5. Android 클릭 payload.** 누르면 앱을 앞으로 세우고, 꺼진 앱이면 시작 intent의 extra에서 id를 읽는다(규칙). 살아 있는 앱을 누르면 앞으로 오지만 사건이 없다. 새 intent를 받으려면 `onNewIntent`가 드는데 `GameActivityCallbacks`([GameActivity.h](../third_party/game-activity-prep/include/game-activity/GameActivity.h))에 그 콜백이 없고 하위 클래스는 Java다. `getActiveNotifications`로 사라진 알림을 보는 것으로는 사용자가 밀어 지운 것과 가를 수 없다.
 
 **6. 기능 범위.** 올리기·같은 id 바꾸기·거두기·무음·그림까지다. Android의 단추·답장·삭제 감지·예약은 `BroadcastReceiver` 하위 클래스(Java)가 들어 unsupported다. 진행률은 두 플랫폼 모두 Java 없이 되지만(`setProgress`, 토스트 데이터 바인딩) 바뀌는 상태라 갱신 규약이 따로 필요해 두지 않았다.
 
@@ -162,14 +162,14 @@ namespace luil::win32 {
 
 ### Win32
 
-- `notification_win32.cpp`가 공개 함수를 정의한다. `IToastNotificationManagerStatics`로 `CreateToastNotifierWithId(aumid)`, `IToastNotificationFactory`로 토스트를 짓고 `put_Tag`·`put_Group` 뒤 `Show`다. 거두기는 `IToastNotificationManagerStatics2::get_History`의 `Remove(tag, group, aumid)`·`Clear(aumid)`다. 링크에 `runtimeobject`를 더한다([src/CMakeLists.txt](../src/CMakeLists.txt) 646~667줄 목록).
+- `notification_win32.cpp`가 공개 함수를 정의한다. `IToastNotificationManagerStatics`로 `CreateToastNotifierWithId(aumid)`, `IToastNotificationFactory`로 토스트를 짓고 `put_Tag`·`put_Group` 뒤 `Show`다. 거두기는 `IToastNotificationManagerStatics2::get_History`의 `Remove(tag, group, aumid)`·`Clear(aumid)`다. 링크에 `runtimeobject`를 더한다([src/CMakeLists.txt](../src/CMakeLists.txt)의 링크 목록).
 - [win32_window.cpp](../src/win32/win32_window.cpp)에서 잇는 자리는 `run_application_window`의 식별 적용, `run()`의 `on_started` 뒤 사건 받는 곳(주 창 `HWND`) 등록과 활성화기 등록, `handle_window_message`의 `notification_event_message` case와 `snapshot_wake_message`의 다시 내기, host를 멈추는 세 자리 앞의 해제다. 능력은 [application_window_appearance.cpp](../src/win32/application_window_appearance.cpp)의 `publish_platform()`이 `notifications` 한 줄로 알린다. 그 값은 식별이 서고 팩토리를 얻었을 때 참이다.
 - 레이어드 표시와 Direct3D 합성 창은 같다. 창을 그리지 않는다.
 
 ### Android
 
-- 모두 기존 framework 클래스 호출이라 Java 소스는 0줄이다([Android 플랫폼 구조](android-design.md)의 Java 소스 방침). `NotificationChannel`은 API 26이라 minSdk 26(examples/android/app/build.gradle.kts 40줄)과 맞는다.
-- [android_app.cpp](../src/android/android_app.cpp)에서 잇는 자리: `refresh_permissions`의 고정 목록(1024줄), `permission_book`의 칸과 `state` switch(1800~1815줄), `APP_CMD_GAINED_FOCUS` 분기(760줄 이후)의 콜드 스타트 읽기와 큐 비우기, 함수 `take_launch_notification`이다. `start()` 안은 `set_ui_platform`의 `.notifications = true` 한 줄뿐이다.
+- 모두 기존 framework 클래스 호출이라 Java 소스는 0줄이다([Android 플랫폼 구조](android-design.md)의 Java 소스 방침). `NotificationChannel`은 API 26이라 minSdk 26(examples/android/app/build.gradle.kts)과 맞는다.
+- [android_app.cpp](../src/android/android_app.cpp)에서 잇는 자리: `refresh_permissions`의 고정 목록, `permission_book`의 칸과 `state` switch, `APP_CMD_GAINED_FOCUS` 분기의 콜드 스타트 읽기와 큐 비우기, 함수 `take_launch_notification`이다. `start()` 안은 `set_ui_platform`의 `.notifications = true` 한 줄뿐이다.
 - 알림을 위해 main 매니페스트를 고치지 않는다. Activity의 `launchMode`는 알림이 아니라 Activity 하나 계약이 정한다([Android 플랫폼 구조](android-design.md)). mobile demo flavor 매니페스트에만 `POST_NOTIFICATIONS`를 더한다.
 - 살아 있는 앱의 눌림 사건, `dismissed`, `failed`, 단추·답장·예약은 unsupported다(결정 5·6).
 

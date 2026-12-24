@@ -97,9 +97,9 @@ calendar, calendar_nav, calendar_grid, calendar_day, date_field,
 
 - 보이는 달은 커서의 달이다. 상태가 하나라 이전·다음 단추도 커서를 옮긴다. 열 때 앱은 커서를 `calendar_start_cursor(value, today, bounds)`로 둔다(값, 없으면 오늘, 범위로 접음).
 - `move_to(날)`은 키와 커서가 아닌 날의 클릭이 낸다. 목표는 `calendar_moved`로 정하고 범위로 접는다. build 때의 커서(`ok()`·범위로 다듬은 `cursor()`)에서 센 절대 값이고 커서와 같으면 빈 목록이다. 한 frame 안에 키 둘이 오면 둘째가 같은 목표를 내 한 걸음을 잃는다(가상 목록 `move_cursor`와 같다). 이전·다음 단추는 `turn_month`(비면 `move_to`)를 낸다(결정 8).
-- `select(날)`은 날 칸 클릭·탭, Enter·Space(초점 날의 클릭, `process_activation_key` 4201행), UIA Select가 낸다. 커서가 아닌 날의 클릭은 `move_to(날)` 다음 `select(날)`이다(결정 9). 고를 수 없는 날과 범위 밖의 날에는 클릭 액션이 없다. 다른 달의 날도 칸이고 고를 수 있다. 커서가 그 날로 가면 보이는 달이 바뀐다.
+- `select(날)`은 날 칸 클릭·탭, Enter·Space(초점 날의 클릭, `process_activation_key`), UIA Select가 낸다. 커서가 아닌 날의 클릭은 `move_to(날)` 다음 `select(날)`이다(결정 9). 고를 수 없는 날과 범위 밖의 날에는 클릭 액션이 없다. 다른 달의 날도 칸이고 고를 수 있다. 커서가 그 날로 가면 보이는 달이 바뀐다.
 
-**키.** 격자의 `set_key_handler`가 받는다. 초점 날에는 처리기가 없어 조상 전파(`process_handler_key`, 3610행)의 첫 자리가 격자다.
+**키.** 격자의 `set_key_handler`가 받는다. 초점 날에는 처리기가 없어 조상 전파(`process_handler_key`)의 첫 자리가 격자다.
 
 | 키 | 커서 |
 | --- | --- |
@@ -110,17 +110,17 @@ calendar, calendar_nav, calendar_grid, calendar_day, date_field,
 | Home·End | 그 달 첫날·끝날 (결정 5) |
 | Enter·Space | 고르기(초점 날의 클릭) |
 
-- 날 칸은 `key_step_target`을 쓰지 않는다. 값 단계(`process_step_key`, 4382행)는 초점 element의 것만 보고 묶음 단계도 날 칸에는 없어 화살표가 처리기까지 온다. 색 판의 두 축 조합을 쓰지 않는 까닭은 초점이 판(값 하나)이 아니라 날 칸마다 서기 때문이다(결정 2).
+- 날 칸은 `key_step_target`을 쓰지 않는다. 값 단계(`process_step_key`)는 초점 element의 것만 보고 묶음 단계도 날 칸에는 없어 화살표가 처리기까지 온다. 색 판의 두 축 조합을 쓰지 않는 까닭은 초점이 판(값 하나)이 아니라 날 칸마다 서기 때문이다(결정 2).
 - Ctrl·Alt·Meta를 든 키는 `std::nullopt`라 앱 단축키로 흐른다. Shift는 PageUp·PageDown에서만 뜻이 있다. 범위 끝에서 더 갈 곳이 없으면 빈 목록으로 삼킨다. 고를 수 없는 날의 Enter도 빈 목록이라 기본 단추로 가지 않는다.
 - 이전·다음 단추는 `turn_month(커서 ± 한 달)`이고 그 달 전체가 범위 밖이면 비활성이다. 앱이 초점 요청을 싣지 않아 누른 뒤 초점은 단추에 남는다(결정 8). 단추가 비활성이 되면 초점은 지워진다.
-- Tab 자리는 이전 달, 다음 달, 커서 날 순(그리기 순서)이다. 커서 날만 `set_tab_stop(true)`이고 나머지 날은 거짓이다. popup에서는 Tab이 popup tree 안에서 끝에서 처음으로 돈다(`move_focus`, 4245행). 자리가 아닌 날은 `set_pointer_focus_target(커서 날)`이라 누르면 초점이 커서 날에 선다. 고를 수 없는 날도 화살표 커서로 누름을 받아 뒤의 판까지 가 초점을 지우지 않는다.
+- Tab 자리는 이전 달, 다음 달, 커서 날 순(그리기 순서)이다. 커서 날만 `set_tab_stop(true)`이고 나머지 날은 거짓이다. popup에서는 Tab이 popup tree 안에서 끝에서 처음으로 돈다(`move_focus`). 자리가 아닌 날은 `set_pointer_focus_target(커서 날)`이라 누르면 초점이 커서 날에 선다. 고를 수 없는 날도 화살표 커서로 누름을 받아 뒤의 판까지 가 초점을 지우지 않는다.
 
-**초점(결정 2).** 앱은 `move_to`를 처리할 때 커서를 옮기고 `focus_request { surface = 달력이 선 표면, target = day_id(owner, 새 커서) }`를 싣는다. 새 tree에서 그 날이 Tab 자리라 `focus_target_ready`([focus_request_tracker.cpp](../src/host/focus_request_tracker.cpp) 4~15행, 초점 가능·보임)가 선다. 커서가 다른 달로 넘어 옛 날 칸이 tree에서 빠지면 초점은 잠깐 지워졌다가 요청이 다시 세운다. 테는 `ui_tree::draw_focus_ring`이 초점 날에 두른다.
+**초점(결정 2).** 앱은 `move_to`를 처리할 때 커서를 옮기고 `focus_request { surface = 달력이 선 표면, target = day_id(owner, 새 커서) }`를 싣는다. 새 tree에서 그 날이 Tab 자리라 `focus_target_ready`([focus_request_tracker.cpp](../src/host/focus_request_tracker.cpp), 초점 가능·보임)가 선다. 커서가 다른 달로 넘어 옛 날 칸이 tree에서 빠지면 초점은 잠깐 지워졌다가 요청이 다시 세운다. 테는 `ui_tree::draw_focus_ring`이 초점 날에 두른다.
 
 **접근성.**
 
-- root는 `group`이고 이름은 `text.name`, 비면 기본 문구(달력)다. 격자는 `list`(선택 container, [accessibility.cpp](../src/ui/accessibility.cpp) 179~182행)이고 이름은 달 제목이다. 날 칸은 `list_item`이고 `selected = (날 == value)`, 이름은 `day_name`(비면 "2026년 11월 3일 화요일")에 오늘이면 ", 오늘", 고를 수 없으면 ", 고를 수 없음"을 잇는다(결정 4).
-- UIA Select는 `plan_access_request`(78~86행)가 이미 고른 날이면 빈 목록, 아니면 클릭(`select`)이다. "42개 중 몇 번째"는 형제 차례다. 이전·다음 단추는 `button`, 이름과 툴팁은 기본 문구(이전 달·다음 달)다. 날짜 칸은 `combo_box`, 이름 기본(날짜), `expanded = open`, 값은 표시 글이다. expand·collapse는 `set_open(목표)`다.
+- root는 `group`이고 이름은 `text.name`, 비면 기본 문구(달력)다. 격자는 `list`(선택 container, [accessibility.cpp](../src/ui/accessibility.cpp))이고 이름은 달 제목이다. 날 칸은 `list_item`이고 `selected = (날 == value)`, 이름은 `day_name`(비면 "2026년 11월 3일 화요일")에 오늘이면 ", 오늘", 고를 수 없으면 ", 고를 수 없음"을 잇는다(결정 4).
+- UIA Select는 `plan_access_request`가 이미 고른 날이면 빈 목록, 아니면 클릭(`select`)이다. "42개 중 몇 번째"는 형제 차례다. 이전·다음 단추는 `button`, 이름과 툴팁은 기본 문구(이전 달·다음 달)다. 날짜 칸은 `combo_box`, 이름 기본(날짜), `expanded = open`, 값은 표시 글이다. expand·collapse는 `set_open(목표)`다.
 
 **그리기·테마·고대비·배율.**
 
@@ -131,14 +131,14 @@ calendar, calendar_nav, calendar_grid, calendar_day, date_field,
 
 - `date_field_element`는 `dropdown_element` 모양이다. 표시 글(값이 없으면 placeholder를 흐리게)과 `icon_calendar`를 그린다. 클릭은 `set_open(!open)`, 키는 `field_popup_key_handler(open, set_open, true)`, 열린 동안 root에 `set_focus_leave_action`을 단다. 글을 받지 않는다.
 - `make_date_picker_popup`이 `size_for`에 여백을 더해 크기를 정하고, tree를 `scale`로 배치하고, `place_field_popup`으로 놓는다. 바탕 판이 여백의 누름을 흡수한다.
-- 열 때 앱은 커서를 시작 커서로 두고 `focus_request { surface = popup id, target = day_id(owner, 커서) }`를 싣는다. 칸이 스스로 닫히지 않는다(4708~4712행).
+- 열 때 앱은 커서를 시작 커서로 두고 `focus_request { surface = popup id, target = day_id(owner, 커서) }`를 싣는다. 칸이 스스로 닫히지 않는다.
 - 닫는 계기는 분할 버튼 표 그대로이고 모든 계기에 닫는다. 글 칸이 없어 이동·활성 전환에 남기지 않는다. 날 고르기는 앱이 `select`를 처리하며 값을 바꾸고 닫는다(메뉴 `after_select`의 자리).
-- Esc(`escape_key`)와 날 고르기로 닫을 때 앱이 칸으로 돌아오는 초점 요청을 한 번 더 싣는다. 다른 계기에서는 돌리지 않고 누른 자리가 초점을 가진다. Android host는 뒤로 가기도 `escape_key`로 넘기므로([android_app.cpp](../src/android/android_app.cpp) 1200행) 뒤로 가기로 닫아도 초점이 칸으로 돌아와 초점 테가 선다. host가 둘을 가르지 않아 터치에서 테를 감추지 못하는 한계로 둔다. 초안이 없다. 커서는 값이 아니어서 Esc·바깥 누름으로 닫으면 값은 그대로다. 색 고르기의 "닫을 때 16진 초안 확정"에 해당하는 일이 없다.
+- Esc(`escape_key`)와 날 고르기로 닫을 때 앱이 칸으로 돌아오는 초점 요청을 한 번 더 싣는다. 다른 계기에서는 돌리지 않고 누른 자리가 초점을 가진다. Android host는 뒤로 가기도 `escape_key`로 넘기므로([android_app.cpp](../src/android/android_app.cpp)) 뒤로 가기로 닫아도 초점이 칸으로 돌아와 초점 테가 선다. host가 둘을 가르지 않아 터치에서 테를 감추지 못하는 한계로 둔다. 초안이 없다. 커서는 값이 아니어서 Esc·바깥 누름으로 닫으면 값은 그대로다. 색 고르기의 "닫을 때 16진 초안 확정"에 해당하는 일이 없다.
 - 한 번에 하나만은 앱의 열린 필드 owner 하나(`open_popup_`)로 지킨다. 열린 동안 칸을 다시 누르면 [열린 popup 다시 누르기](menu-focus-fixes-design.md)의 X-4(`pointer_pressed_event::closed_popup`)가 닫는다. 칸이 `expanded`를 알리므로 따로 할 일은 없다.
 
 ## 결정
 
-**N1-input.** 읽기 전용 칸이고 날짜는 달력으로만 고른다. 근거는 [색 고르기 결정 2](color-picker-design.md)와 [dropdown_element.h](../include/luil/ui/dropdown_element.h) 34~36행이다.
+**N1-input.** 읽기 전용 칸이고 날짜는 달력으로만 고른다. 근거는 [색 고르기 결정 2](color-picker-design.md)와 [dropdown_element.h](../include/luil/ui/dropdown_element.h)다.
 
 **N1-focus.** 열 때 초점을 달력 popup으로 옮기고 Esc·날 고르기로 닫을 때 칸으로 되돌리는 요청을 앱이 싣는다. controller를 고치지 않는다. 근거는 [색 고르기 결정 3](color-picker-design.md)과 [분할 버튼](split-button-design.md)의 popup 초점 규약이다.
 
@@ -162,9 +162,9 @@ calendar, calendar_nav, calendar_grid, calendar_day, date_field,
 
 ## 플랫폼
 
-**Win32.** `win32_window.cpp`·`window_surface.cpp`·`uia_provider.cpp`·`accessibility.h`를 고치지 않는다. UIA는 날짜 칸에 ExpandCollapse와 Value, 격자에 Selection, 날에 SelectionItem, 단추에 Invoke를 낸다. 초점은 논리 초점이고(`GetFocus`, uia_provider.cpp 862~880행) popup 안 날의 FocusChanged도 같은 길이다. popup은 활성화를 받지 않는 창이라 키는 앵커 창에서 오고 논리 초점이 popup tree로 보낸다.
+**Win32.** `win32_window.cpp`·`window_surface.cpp`·`uia_provider.cpp`·`accessibility.h`를 고치지 않는다. UIA는 날짜 칸에 ExpandCollapse와 Value, 격자에 Selection, 날에 SelectionItem, 단추에 Invoke를 낸다. 초점은 논리 초점이고(`GetFocus`, uia_provider.cpp) popup 안 날의 FocusChanged도 같은 길이다. popup은 활성화를 받지 않는 창이라 키는 앵커 창에서 오고 논리 초점이 popup tree로 보낸다.
 
-**Android.** Java 소스는 0줄이다. 코어 요소와 overlay라 JNI도 unsupported도 없다. 시스템 날짜 대화는 Java 콜백 구현이 필요해 쓰지 않고 같은 요소를 그린다. 초점 요청은 overlay tree에서 이행한다([android_app.cpp](../src/android/android_app.cpp) 1426~1442행). 탭은 클릭이고 터치 앱은 `cell_size`를 44 안팎으로 올린다(7칸과 여백이 좁은 폰 폭에 들어간다). 글 칸이 없어 소프트 키보드가 뜨지 않는다. Android의 luil에는 접근성 계층이 없다. 접근성 규칙은 Win32 UIA 기준이다.
+**Android.** Java 소스는 0줄이다. 코어 요소와 overlay라 JNI도 unsupported도 없다. 시스템 날짜 대화는 Java 콜백 구현이 필요해 쓰지 않고 같은 요소를 그린다. 초점 요청은 overlay tree에서 이행한다([android_app.cpp](../src/android/android_app.cpp)). 탭은 클릭이고 터치 앱은 `cell_size`를 44 안팎으로 올린다(7칸과 여백이 좁은 폰 폭에 들어간다). 글 칸이 없어 소프트 키보드가 뜨지 않는다. Android의 luil에는 접근성 계층이 없다. 접근성 규칙은 Win32 UIA 기준이다.
 
 ## 확인
 

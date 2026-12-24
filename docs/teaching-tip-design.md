@@ -96,7 +96,7 @@ public:
     [[nodiscard]] std::optional<std::chrono::steady_clock::time_point> next_update(const update_context& context, const interaction_snapshot& interaction) const override;
 };
 // 배치가 끝난 가지 `root`에서 id의 보이는 자리를 찾는다 (결정 1). 숨은 가지는 건너뛰고 자르는 조상(`clip_children`)과
-// 겹친 자리만 남긴다. 없거나 다 잘렸으면 nullopt다. 자르기 규칙은 ui_tree.cpp의 `visible_bounds_of`(596~613행)와 같다.
+// 겹친 자리만 남긴다. 없거나 다 잘렸으면 nullopt다. 자르기 규칙은 ui_tree.cpp의 `visible_bounds_of`와 같다.
 [[nodiscard]] std::optional<rect_f> teaching_tip_target(const ui_element& root, const ui_element_id& id);
 
 // include/luil/ui/ui_element_id.h, end_of_library_kinds 바로 위 (date_field 뒤)
@@ -105,7 +105,7 @@ teaching_tip, teaching_tip_scrim, teaching_tip_body, teaching_tip_image, teachin
 
 ## 규칙
 
-**구성.** root(`teaching_tip`)는 앱이 준 자리 전체를 bounds로 받는다. 앱은 modal host처럼 창 전체로 배치해 root 끝에 담는다. 자식은 차례로 덮개(`teaching_tip_scrim`, modal일 때만)와 몸(`teaching_tip_body`)이다. 몸이 풍선과 꼬리, 제목, 본문을 직접 그리고(msg_box 내용과 같은 꼴) 자식으로 그림(`image_element`), 닫기, 행동 단추를 둔다. 위에서 아래로 그림, 머리 줄(제목과 닫기), 본문, 단추 줄이고 안쪽 여백은 12다(결정 8). 몸은 `hit_opaque`라 빈 자리 누름이 덮개나 뒤로 새지 않는다(modal_host_element.cpp 57행). 단추의 owner는 `owner`, U+001F, `close`·`primary`·`secondary`다.
+**구성.** root(`teaching_tip`)는 앱이 준 자리 전체를 bounds로 받는다. 앱은 modal host처럼 창 전체로 배치해 root 끝에 담는다. 자식은 차례로 덮개(`teaching_tip_scrim`, modal일 때만)와 몸(`teaching_tip_body`)이다. 몸이 풍선과 꼬리, 제목, 본문을 직접 그리고(msg_box 내용과 같은 꼴) 자식으로 그림(`image_element`), 닫기, 행동 단추를 둔다. 위에서 아래로 그림, 머리 줄(제목과 닫기), 본문, 단추 줄이고 안쪽 여백은 12다(결정 8). 몸은 `hit_opaque`라 빈 자리 누름이 덮개나 뒤로 새지 않는다(modal_host_element.cpp). 단추의 owner는 `owner`, U+001F, `close`·`primary`·`secondary`다.
 
 **자리.**
 
@@ -116,15 +116,15 @@ teaching_tip, teaching_tip_scrim, teaching_tip_body, teaching_tip_image, teachin
 
 **덮개(modal 참, 기본).**
 
-- root에 `set_focus_trap(true)`, `dismiss`가 있으면 `set_dismiss_action`(Esc는 `escape`), `set_focus_entry`, `set_focus_return`을 건다. [sheet_host_element.cpp](../src/ui/sheet_host_element.cpp) 271~278행과 같은 셋이다. 진입은 `primary`, 없으면 `secondary`, 없으면 닫기다. 진입이 비면 자동 초점이 없다(ui_element.h 1130~1137행, [ui_interaction.cpp](../src/ui/ui_interaction.cpp) 4570~4575행).
-- 덮개는 투명 panel이고(panel의 빈 바탕 선택자는 `surface_background`라 알파 0 색을 고른다) root 자리 전체를 덮는다. `hit_opaque`라 누름과 휠을 흡수하고([ui_element.cpp](../src/ui/ui_element.cpp) 586행, ui_interaction.cpp 993~996행) 누르면 `dismiss(outside)`다. 대상 위를 눌러도 대상은 눌리지 않는다.
-- Esc는 가둠의 것이다. 처리기 키 뒤에 와서(ui_interaction.cpp 3590~3597행) tree의 가둠을 찾는다(3654~3671행). 풍선에는 글 칸이 없어 Esc를 먼저 쓰는 처리기가 없다.
-- 가둠은 pre-order의 마지막 보이는 것이다(ui_tree.cpp 363~374행). 한 번에 하나만 띄우고 다른 modal과 겹치지 않게 하는 것은 앱 몫이다.
+- root에 `set_focus_trap(true)`, `dismiss`가 있으면 `set_dismiss_action`(Esc는 `escape`), `set_focus_entry`, `set_focus_return`을 건다. [sheet_host_element.cpp](../src/ui/sheet_host_element.cpp)와 같은 셋이다. 진입은 `primary`, 없으면 `secondary`, 없으면 닫기다. 진입이 비면 자동 초점이 없다(ui_element.h, [ui_interaction.cpp](../src/ui/ui_interaction.cpp)).
+- 덮개는 투명 panel이고(panel의 빈 바탕 선택자는 `surface_background`라 알파 0 색을 고른다) root 자리 전체를 덮는다. `hit_opaque`라 누름과 휠을 흡수하고([ui_element.cpp](../src/ui/ui_element.cpp), ui_interaction.cpp) 누르면 `dismiss(outside)`다. 대상 위를 눌러도 대상은 눌리지 않는다.
+- Esc는 가둠의 것이다. 처리기 키 뒤에 와서(ui_interaction.cpp) tree의 가둠을 찾는다. 풍선에는 글 칸이 없어 Esc를 먼저 쓰는 처리기가 없다.
+- 가둠은 pre-order의 마지막 보이는 것이다(ui_tree.cpp). 한 번에 하나만 띄우고 다른 modal과 겹치지 않게 하는 것은 앱 몫이다.
 
 **비modal(modal 거짓).**
 
 - 덮개와 가둠이 없다. 뒤 화면을 그대로 쓰고 풍선 밖 누름은 뒤 요소의 것이다. 사용자가 닫는 길은 닫기 단추다. `focus_return`은 쓰이지 않는다.
-- 초점을 옮기지 않는다. 풍선은 root 끝에 담겨 그 단추가 Tab 순서의 끝이다. 요소는 Esc를 받지 않는다. 초점이 풍선 안이든 밖이든 Esc는 앱의 `interaction_policy::on_key`로 흐르고(ui_interaction.cpp 3607행), Esc로도 닫고 싶은 앱은 거기서 닫는다(결정 4).
+- 초점을 옮기지 않는다. 풍선은 root 끝에 담겨 그 단추가 Tab 순서의 끝이다. 요소는 Esc를 받지 않는다. 초점이 풍선 안이든 밖이든 Esc는 앱의 `interaction_policy::on_key`로 흐르고(ui_interaction.cpp), Esc로도 닫고 싶은 앱은 거기서 닫는다(결정 4).
 - 사용자의 명령으로 열었으면 앱이 열 때 `focus_request { target = primary_id(owner) }`(없으면 `close_id`)를, 닫을 때 연 자리로 요청을 싣는다. [색 고르기](color-picker-design.md) 결정 3의 두 줄이다. 스스로 뜬 안내에는 싣지 않는다.
 
 **단추.**
@@ -135,12 +135,12 @@ teaching_tip, teaching_tip_scrim, teaching_tip_body, teaching_tip_image, teachin
 
 **그리기·테마·고대비·배율.** 몸통(모서리 8)과 꼬리를 한 path로 묶어 `raised_background`로 칠하고 같은 path에 `control_border` 1px 테를 긋는다. 그림자는 `draw_surface_shadow`다. 제목은 `primary_foreground` 굵게, 본문은 `secondary_foreground`다. 고대비 팔레트도 같은 역할을 채우고, 테가 꼬리까지 이어져 바탕이 창 배경으로 접혀도 풍선과 꼬리가 남는다. 치수는 논리 픽셀이고 배율을 곱한다. 글을 배치 측정기로 재므로 큰 글자에서 높이가 늘 뿐 잘리지 않는다.
 
-**움직임(결정 5).** `opened_at`이 있으면 `motion_duration(transition_duration, context.reduce_motion)` 동안 불투명도가 0에서 1로 오르고 풍선이 꼬리 반대쪽에서 4px 다가온다(`ease_in_out`). 몸 전체를 `saveLayerAlphaf`로 그린다([toast_element.cpp](../src/ui/toast_element.cpp) 76행). 도는 동안 `next_update`가 `transition_frame` 뒤를 청한다. 움직임 줄이기면 길이가 0이라 처음부터 끝 모습이다. 나타나는 동안에도 입력을 받는다. 사라짐은 즉시다. [transition.h](../include/luil/ui/transition.h)는 읽기만 한다.
+**움직임(결정 5).** `opened_at`이 있으면 `motion_duration(transition_duration, context.reduce_motion)` 동안 불투명도가 0에서 1로 오르고 풍선이 꼬리 반대쪽에서 4px 다가온다(`ease_in_out`). 몸 전체를 `saveLayerAlphaf`로 그린다([toast_element.cpp](../src/ui/toast_element.cpp)). 도는 동안 `next_update`가 `transition_frame` 뒤를 청한다. 움직임 줄이기면 길이가 0이라 처음부터 끝 모습이다. 나타나는 동안에도 입력을 받는다. 사라짐은 즉시다. [transition.h](../include/luil/ui/transition.h)는 읽기만 한다.
 
 **접근성.**
 
-- root는 modal이면 `dialog`(UIA Window), 아니면 `pane`(sheet_host_element.cpp 360행)이다. 이름은 `name`, 비면 `title`, 둘 다 비면 기본 문구(안내)다.
-- 몸은 본문이 있으면 `static_text`(이름은 전체 본문), 없으면 구조다([message_box_element.cpp](../src/ui/message_box_element.cpp) 354~358행). 그림은 `image_config::description`이 있을 때만 읽힌다. 단추는 `button`(Invoke)이다. 나타남 알림은 없다(결정 6). modal은 진입 초점의 FocusChanged에서 화면 읽기가 창 이름을 함께 읽기를 기대한다. 대상과의 관계(UIA DescribedBy·ControllerFor)는 provider에 없어 범위 밖이다.
+- root는 modal이면 `dialog`(UIA Window), 아니면 `pane`(sheet_host_element.cpp)이다. 이름은 `name`, 비면 `title`, 둘 다 비면 기본 문구(안내)다.
+- 몸은 본문이 있으면 `static_text`(이름은 전체 본문), 없으면 구조다([message_box_element.cpp](../src/ui/message_box_element.cpp)). 그림은 `image_config::description`이 있을 때만 읽힌다. 단추는 `button`(Invoke)이다. 나타남 알림은 없다(결정 6). modal은 진입 초점의 FocusChanged에서 화면 읽기가 창 이름을 함께 읽기를 기대한다. 대상과의 관계(UIA DescribedBy·ControllerFor)는 provider에 없어 범위 밖이다.
 
 **기본 문구.** [default_text.h](../src/ui/default_text.h)·`.cpp` 끝에 `teaching_tip_name()`(안내)과 `teaching_tip_close()`(닫기)를 더한다. 정보 막대의 `info_bar_close()`와 같은 낱말이지만 요소마다 함수를 둔다([default-text-design.md](default-text-design.md)). 한글은 `default_text.cpp`에만 둔다.
 

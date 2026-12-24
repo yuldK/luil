@@ -104,7 +104,7 @@ namespace luil {
 - `reserved`: `system_reserved_chord`가 참인 조합(Alt+F4·Alt+Tab·Alt+Esc·Ctrl+Esc·Alt+Space·Ctrl+Alt+Delete)과 F12다. Alt+F4를 전역으로 가로채면 어느 앱도 못 닫는다. 키 잡기 칸이 같은 목록을 예약 키로 보인다. `RegisterHotKey` 문서가 F12를 디버거 몫으로 예약한다고 알려져 있어 수정자와 상관없이 막는다.
 - `needs_modifier`: 글자를 만들거나 이동·편집에 쓰는 키(영문자·숫자·구두점·키패드·방향·Home·End·PageUp·PageDown·Insert·Delete·Backspace·Enter·Tab·Space·Esc)는 Ctrl이나 Alt가 있어야 한다. Shift만이거나 수정자가 없으면 시스템 전체에서 그 키가 앱으로만 가 타자가 막힌다. F1~F11과 플랫폼 대역의 F13~F24·Pause·PrintScreen·ScrollLock·브라우저·미디어·실행 키(0xA6~0xB7)는 수정자 없이도 된다. 그 밖의 플랫폼 대역 키는 `OEM_102`처럼 글자를 만드는 것이 있어 Ctrl이나 Alt가 필요하다(결정 7).
 
-**키 잡기 중.** `interaction_snapshot::key_capture`([ui_element.h](../include/luil/ui/ui_element.h) 985줄)가 참인 동안 `synchronize_hotkeys()`는 걸린 것을 모두 풀고(알리지 않는다) 거짓이 되면 다시 건다. 키 잡기 칸은 다음 키를 모두 받는다고 약속하는데([키보드 단축키](keyboard-shortcut-design.md)) 걸린 조합은 OS가 먼저 가져가 칸에 오지 않아서다. 앱이 할 일은 없다. 풀린 사이 다른 프로그램이 조합을 잡으면 되걸 때 `conflict`로 알린다. 잡는 동안 새로 실은 항목은 걸지 않고 끝난 뒤의 처음 시도로 알린다(결정 11). 걸지 못해 `conflict`·`failed`로 남은 항목은 잡기가 끝나도 되걸지 않고 활성화를 기다린다. 목록이 비어 있으면 발행본을 읽지 않는다(풀 것만 푼다). 인터랙션 발행도 wake를 깨우므로([application_window_repaint.cpp](../src/win32/application_window_repaint.cpp)의 `posting_changes_every_surface`가 같은 발행본을 본다) 별도 신호가 없다.
+**키 잡기 중.** `interaction_snapshot::key_capture`([ui_element.h](../include/luil/ui/ui_element.h))가 참인 동안 `synchronize_hotkeys()`는 걸린 것을 모두 풀고(알리지 않는다) 거짓이 되면 다시 건다. 키 잡기 칸은 다음 키를 모두 받는다고 약속하는데([키보드 단축키](keyboard-shortcut-design.md)) 걸린 조합은 OS가 먼저 가져가 칸에 오지 않아서다. 앱이 할 일은 없다. 풀린 사이 다른 프로그램이 조합을 잡으면 되걸 때 `conflict`로 알린다. 잡는 동안 새로 실은 항목은 걸지 않고 끝난 뒤의 처음 시도로 알린다(결정 11). 걸지 못해 `conflict`·`failed`로 남은 항목은 잡기가 끝나도 되걸지 않고 활성화를 기다린다. 목록이 비어 있으면 발행본을 읽지 않는다(풀 것만 푼다). 인터랙션 발행도 wake를 깨우므로([application_window_repaint.cpp](../src/win32/application_window_repaint.cpp)의 `posting_changes_every_surface`가 같은 발행본을 본다) 별도 신호가 없다.
 
 **다시 걸기와 보고.** `conflict`·`failed` 항목은 요청이 같으면 frame마다 다시 걸지 않는다. 주 창이 활성화될 때(`WM_ACTIVATE`가 `WA_INACTIVE`가 아닐 때) 그런 항목을 한 번씩 다시 건다(결정 6). 보고는 항목마다 시도 결과가 바뀔 때 한 번이다. 처음 시도, chord를 바꾼 시도, 다시 걸어 결과가 달라진 때가 그렇다. 항목을 빼면 알리지 않는다. 훅은 데스크톱 창의 `window_delegate`에 있다.
 
@@ -155,7 +155,7 @@ namespace luil {
 ### Android
 
 - unsupported다. 앱이 뒤에 있을 때 키를 받는 길은 `AccessibilityService`의 키 필터나 입력기 서비스뿐이고 둘 다 `Service` 하위 클래스를 요구해 Java 클래스를 써야 한다(Java 소스 0줄 방침, [android-design.md](android-design.md)). 앞에 있는 동안의 하드웨어 키보드 단축키는 기존 키 이벤트 길이 처리한다.
-- host는 `ui_frame::hotkeys`를 읽지 않는다. 받고 무시하고 로그도 없다(`taskbar`·`tray`와 같다). [android_app.cpp](../src/android/android_app.cpp) 550줄의 `set_ui_platform`은 필드를 이름으로 적으므로 `global_hotkeys`는 손대지 않아도 거짓이다. 보고 훅이 Win32 헤더에만 있어 Android는 `unsupported` 보고를 따로 내지 않는다. 앱은 능력으로 가른다. JNI도 Java도 쓰지 않는다.
+- host는 `ui_frame::hotkeys`를 읽지 않는다. 받고 무시하고 로그도 없다(`taskbar`·`tray`와 같다). [android_app.cpp](../src/android/android_app.cpp)의 `set_ui_platform`은 필드를 이름으로 적으므로 `global_hotkeys`는 손대지 않아도 거짓이다. 보고 훅이 Win32 헤더에만 있어 Android는 `unsupported` 보고를 따로 내지 않는다. 앱은 능력으로 가른다. JNI도 Java도 쓰지 않는다.
 
 ## 다른 기능과의 관계
 

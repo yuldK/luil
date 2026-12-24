@@ -1,6 +1,6 @@
 # 달력 날짜 계산과 문구
 
-[날짜 고르기](date-picker-design.md)가 쓰는 순수 날짜 함수와 기본 문구를 둔다. 값 형은 C++20 `std::chrono::year_month_day`·`year_month`·`weekday`이고 시간대가 없는 그레고리력 날짜다. 공개 형식은 [calendar_date.h](../include/luil/ui/calendar_date.h)의 `calendar_bounds`·`calendar_move`·`calendar_month_grid`·`add_months_clamped`·`clamp_date`·`calendar_contains`·`calendar_start_cursor`·`calendar_moved`·`format_iso_date`·`parse_iso_date`이고 정의는 `src/ui/calendar_date.cpp`다. 요소 문서가 250줄을 넘어 나눴다.
+[날짜 고르기](date-picker-design.md)가 쓰는 순수 날짜 함수와 기본 문구를 둔다. 값 형은 C++20 `std::chrono::year_month_day`·`year_month`·`weekday`이고 시간대가 없는 그레고리력 날짜다. 공개 형식은 [calendar_date.h](../include/luil/ui/calendar_date.h)의 `calendar_bounds`·`calendar_move`·`calendar_month_grid`·`add_months_clamped`·`clamp_date`·`calendar_contains`·`calendar_start_cursor`·`calendar_moved`·`format_iso_date`·`parse_iso_date`이고 정의는 `src/ui/calendar_date.cpp`다.
 
 ## 문제
 
@@ -60,7 +60,7 @@ enum class calendar_move
 
 **ISO 글.** `format_iso_date`는 네 자리 해, 두 자리 달·날을 숫자 글자로 직접 짓는다. 날 칸의 owner와 test, 앱 저장에 쓰는 글이고 화면 글이 아니다. `parse_iso_date`는 정확히 그 꼴만 읽고 `ok()`와 1~9999년을 검사한다. 공백·한 자리 달·2월 30일은 `std::nullopt`다.
 
-**기본 문구.** 한국어이고 낱말마다 함수 하나다(기본 문구 규칙). 숫자는 별점 값 글처럼 숫자 글자를 직접 지어 로케일과 서식 함수에 달리지 않는다(default_text.h 41~44행). 달·날 앞에 0을 붙이지 않는다("11월 3일"). 요일 이름은 한 글자이고 날 이름에는 "화요일"처럼 온 이름을 쓴다. 앱은 `calendar_text`와 `date_field_config::format`으로 덮는다. 날 이름 뒤 꼬리(", 오늘"·", 고를 수 없음")의 순서는 요소가 정하고 낱말은 `calendar_text::today`·`unavailable`로 덮는다.
+**기본 문구.** 한국어이고 낱말마다 함수 하나다(기본 문구 규칙). 숫자는 별점 값 글처럼 숫자 글자를 직접 지어 로케일과 서식 함수에 달리지 않는다([default_text.h](../src/ui/default_text.h)). 달·날 앞에 0을 붙이지 않는다("11월 3일"). 요일 이름은 한 글자이고 날 이름에는 "화요일"처럼 온 이름을 쓴다. 앱은 `calendar_text`와 `date_field_config::format`으로 덮는다. 날 이름 뒤 꼬리(", 오늘"·", 고를 수 없음")의 순서는 요소가 정하고 낱말은 `calendar_text::today`·`unavailable`로 덮는다.
 
 ## 결정
 
