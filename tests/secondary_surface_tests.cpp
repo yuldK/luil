@@ -181,6 +181,7 @@ namespace {
     {
     public:
         using caption_surface::caption_surface;
+        using caption_surface::prepare_frame;
 
     private:
         [[nodiscard]] bool execute_caption_button(WPARAM) override
@@ -485,6 +486,51 @@ TEST_CASE("A secondary window adopts the caption and size limits of every frame"
     luil::win32::ui_window redrawn { next };
     redrawn.tree = tool_tree(u8"second");
     REQUIRE(surface.adopt(redrawn));
+}
+
+TEST_CASE("Caption activation is carried into the frame and repaints the window", "[win32][window][caption]")
+{
+    // OS의 활성 전환은 앞 창을 바꿀 수 있어야 서므로 `WM_NCACTIVATE`를 직접 주어 창의 처리만 본다.
+    for (const bool secondary : { false, true })
+    {
+        DYNAMIC_SECTION("secondary=" << secondary)
+        {
+            fake_surface_context context {};
+            test_caption_surface common { context };
+            luil::win32::secondary_surface tool { context, u8"tool" };
+            luil::win32::caption_surface& surface { secondary ? static_cast<luil::win32::caption_surface&>(tool) : common };
+            const test_window window { surface, secondary };
+            REQUIRE(window.handle() != nullptr);
+            // 활성화 없이 보인 창에는 `WM_NCACTIVATE`가 오지 않는다. 그 창은 활성이 아니다.
+            ShowWindow(window.handle(), SW_SHOWNOACTIVATE);
+            REQUIRE(surface.window_active() == false);
+
+            const auto activate = [&](const bool active) {
+                const WPARAM word { active ? WPARAM { TRUE } : WPARAM { FALSE } };
+                if (secondary)
+                    SendMessageW(window.handle(), WM_NCACTIVATE, word, 0);
+                else
+                    static_cast<void>(surface.handle_caption_message(WM_NCACTIVATE, word, 0));
+            };
+            for (const bool active : { true, false, true })
+            {
+                ValidateRect(window.handle(), nullptr);
+                activate(active);
+                REQUIRE(surface.window_active() == active);
+                REQUIRE(GetUpdateRect(window.handle(), nullptr, FALSE) != FALSE);
+                // 같은 상태가 다시 와도 다시 그리지 않는다.
+                ValidateRect(window.handle(), nullptr);
+                activate(active);
+                REQUIRE(GetUpdateRect(window.handle(), nullptr, FALSE) == FALSE);
+                if (secondary == false)
+                {
+                    luil::frame_state state {};
+                    common.prepare_frame(state);
+                    REQUIRE(state.window_active == active);
+                }
+            }
+        }
+    }
 }
 
 TEST_CASE("Caption activation permits both transitions and preserves window metadata", "[win32][window][caption]")

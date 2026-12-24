@@ -758,6 +758,7 @@ namespace luil {
             { u8"caption.button_hover_foreground", palette.caption.button_hover_foreground },
             { u8"caption.close_button_hover_background", palette.caption.close_button_hover_background },
             { u8"caption.close_button_hover_foreground", palette.caption.close_button_hover_foreground },
+            { u8"caption.inactive_foreground", palette.caption.inactive_foreground },
             { u8"document_added_background", palette.document_added_background },
             { u8"document_removed_background", palette.document_removed_background },
             { u8"document_changed_background", palette.document_changed_background },

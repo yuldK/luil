@@ -497,8 +497,8 @@ TEST_CASE("The palette shows every role in two columns in front of its name", "[
 {
     const luil::ui_color_palette palette { luil::color_palette_for(luil::color_theme::dark) };
     const std::vector<luil::inspector_swatch> swatches { luil::inspector_palette_swatches(palette) };
-    REQUIRE(swatches.size() == 60u);
-    // 배율 2에서 논리 1000x500이다. 60개가 30줄씩 두 열로 다 든다.
+    REQUIRE(swatches.size() == 61u);
+    // 배율 2에서 논리 1000x500이다. 61개가 31줄씩 두 열로 다 든다.
     const luil::rect_f wide_root { 0.0f, 0.0f, 2000.0f, 1000.0f };
     const luil::ui_tree tree { make_scene(wide_root, { 100.0f, 150.0f, 300.0f, 200.0f }, default_target) };
     frame_options options {};
@@ -525,21 +525,21 @@ TEST_CASE("The palette shows every role in two columns in front of its name", "[
     expect_role(first_x, 2, 2u);
     expect_role(first_x, 10, 10u);
 
-    // 둘째 열은 서른한째 역할부터다. 견본의 왼쪽 테(물리 2) 안쪽에서 색을 처음 만난다.
-    const int second_hit { find_color(drawn, first_x + 14, 0, swatches[30].color) };
+    // 둘째 열은 서른두째 역할부터다. 판의 바탕·테와 갈리는 마지막 역할의 색으로 열을 찾는다. 견본의 왼쪽 테(물리 2)
+    // 안쪽에서 색을 처음 만난다.
+    REQUIRE(swatches[60].name == u8"success_accent");
+    const int second_hit { find_color(drawn, first_x + 14, 29, swatches[60].color) };
     REQUIRE(second_hit > first_x);
     const int second_x { second_hit + 10 };
-    expect_role(second_x, 0, 30u);
-    expect_role(second_x, 2, 32u);
-    expect_role(second_x, 6, 36u);
+    expect_role(second_x, 2, 33u);
+    expect_role(second_x, 5, 36u);
     // 하위 팔레트와 마지막 역할까지 보인다.
     REQUIRE(swatches[39].name == u8"caption.background");
-    expect_role(second_x, 9, 39u);
-    REQUIRE(swatches[59].name == u8"success_accent");
-    expect_role(second_x, 29, 59u);
+    expect_role(second_x, 8, 39u);
+    expect_role(second_x, 29, 60u);
     // 판 밖은 그대로다.
     REQUIRE(pixel(drawn, 10, 900) == pixel(baseline, 10, 900));
-    REQUIRE(pixel(drawn, 1900, 950) == pixel(baseline, 1900, 950));
+    REQUIRE(pixel(drawn, 1900, 990) == pixel(baseline, 1900, 990));
 }
 
 TEST_CASE("The palette fills the second column from where the first one ran out of height", "[inspector][raster]")

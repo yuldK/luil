@@ -953,6 +953,7 @@ namespace luil {
             .reduce_motion = context.reduce_motion,
             .theme = context.theme,
             .backdrop = context.backdrop,
+            .window_active = context.window_active,
         };
     }
 

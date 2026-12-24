@@ -134,6 +134,7 @@ namespace luil {
             .reduce_motion = state.reduce_motion,
             .theme = state.theme,
             .backdrop = state.backdrop && state.popup,
+            .window_active = state.window_active,
         };
 
         // tree가 화면 전체를 그린다 (caption 포함).

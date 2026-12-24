@@ -969,6 +969,10 @@ namespace luil {
         //    그대로 불투명하게 칠한다.
         //  - 효과가 서지 않은 popup과 주 창·보조 창에서는 거짓이다 — 창 안에 둔 메뉴는 창에 효과가 서도 불투명한 판이다.
         bool backdrop { false };
+        // 이 표면의 창이 활성인가다. 거짓이면 caption이 제목과 글리프를 흐리게 그린다
+        // (`caption_color_palette::inactive_foreground`).
+        //  - platform이 창마다 채운다. 채우지 않은 문맥과 창이 하나인 모바일은 언제나 활성 모양이다.
+        bool window_active { true };
     };
 
     // `context`에서 팔레트·배율만 바꾼 문맥이다 (가지의 팔레트·확대 보기·툴팁 내용이 자식에게 줄 문맥).

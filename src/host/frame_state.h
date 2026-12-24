@@ -78,6 +78,9 @@ namespace luil {
         // 채우는 곳은 그 상태를 든 자리(`caption_surface::prepare_frame`)이고,
         // 거기서 둘을 한 모드에서 함께 세워 둘이 동시에 참이 되지 않는다.
         bool fullscreen { false };
+        // 이 표면의 창이 활성인가다 (`draw_context::window_active`). 창 상태라 표면이 채운다
+        // (`caption_surface::prepare_frame`). 채우지 않는 표면은 활성 모양이다.
+        bool window_active { true };
         // 표면 둘레에 1px 테두리를 긋는가다 (`tooltip_border`).
         // popup 표면이 켠다 (`popup_surface::prepare_frame`) — 다른 화면 위에 뜨는 판이라
         // 경계가 있어야 아래 화면과 갈린다. tree를 다 그린 뒤 그 위에 긋는다.

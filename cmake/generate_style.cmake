@@ -75,6 +75,9 @@ set(caption_fields
     "buttonHoverForeground|button_hover_foreground"
     "closeButtonHoverBackground|close_button_hover_background"
     "closeButtonHoverForeground|close_button_hover_foreground")
+# 빠지면 적지 않는 caption 역할이다. `neutral_composed_fields`와 같은 규칙이고 struct에서는 `caption_fields`의 뒤에 선다.
+set(caption_composed_fields
+    "inactiveForeground|inactive_foreground")
 set(neutral_fields
     "windowBackground|window_background"
     "surfaceBackground|surface_background"
@@ -196,11 +199,16 @@ function(luil_style_neutral output_variable theme_key)
 
     string(JSON caption_json GET "${theme_json}" "caption")
     luil_style_keys_of(caption_keys "${caption_fields}")
-    luil_style_expect_keys("${caption_json}" "${theme_key}.caption" "${caption_keys}")
+    luil_style_keys_of(caption_optional_keys "${caption_composed_fields}")
+    luil_style_expect_keys("${caption_json}" "${theme_key}.caption" "${caption_keys}" ${caption_optional_keys})
     string(APPEND text "            .caption = {\n")
-    foreach(pair IN LISTS caption_fields)
+    foreach(pair IN LISTS caption_fields caption_composed_fields)
         luil_style_split_pair("${pair}" key field)
-        string(JSON color_text GET "${caption_json}" "${key}")
+        string(JSON color_text ERROR_VARIABLE absent GET "${caption_json}" "${key}")
+        if(absent)
+            # 필수 칸은 위의 키 검사가 이미 지켰다. 여기서 없는 것은 선택 칸뿐이다.
+            continue()
+        endif()
         luil_style_color(color "${theme_key}.caption.${key}" "${color_text}")
         string(APPEND text "                .${field} = ${color},\n")
     endforeach()

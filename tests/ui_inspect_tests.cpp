@@ -624,6 +624,7 @@ TEST_CASE("The palette swatches name every palette role with its own color in de
         caption_role(u8"caption.button_hover_foreground", &luil::caption_color_palette::button_hover_foreground),
         caption_role(u8"caption.close_button_hover_background", &luil::caption_color_palette::close_button_hover_background),
         caption_role(u8"caption.close_button_hover_foreground", &luil::caption_color_palette::close_button_hover_foreground),
+        caption_role(u8"caption.inactive_foreground", &luil::caption_color_palette::inactive_foreground),
         role(u8"document_added_background", &luil::ui_color_palette::document_added_background),
         role(u8"document_removed_background", &luil::ui_color_palette::document_removed_background),
         role(u8"document_changed_background", &luil::ui_color_palette::document_changed_background),

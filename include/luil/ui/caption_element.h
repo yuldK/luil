@@ -52,6 +52,7 @@ namespace luil {
         std::vector<caption_app_button> app_buttons {};
         // 앱 아이콘 색을 팔레트에서 고르는 선택자다 (브랜드 색). 비어 있으면 caption 글자색이다.
         //  - 팔레트에서 고르므로 고대비에서는 앱이 고대비 색(`caption.foreground` 같은 것)을 돌려준다.
+        //  - 창이 비활성이면 부르지 않고 비활성 색(`caption.inactive_foreground`)으로 그린다.
         std::function<ui_color(const ui_color_palette&)> application_icon_color {};
         // 제목 바로 뒤에 이어 그리는 흐린 글이다 (열린 문서·폴더 이름). 비어 있으면 그리지 않는다.
         //  - 구분(" — ")은 호출하는 쪽이 글에 넣는다. 제목과 같은 글꼴에 보조 글자색이다.
@@ -70,6 +71,9 @@ namespace luil {
     // arrange에 준 slot이 곧 caption이다. 비클라이언트 판정은 게시된 tree에서 이 element가 선 자리를
     // 읽어 끌기 띠·창 버튼·시스템 메뉴 칸을 그 자리에 둔다 (caption-button-design.md).
     // 숨기면(`set_visible(false)`) 끌기 띠도 사라진다.
+    //
+    // **비활성 창은 글과 글리프가 흐리다** (`draw_context::window_active`). 제목, 보조 글, 앱 아이콘, 앱 단추와 창 버튼의
+    // 글리프를 `caption.inactive_foreground`로 그린다. 바탕과 hover·눌림의 색은 그대로다.
     class caption_element final : public ui_element
     {
     public:

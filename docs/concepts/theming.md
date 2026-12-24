@@ -64,8 +64,9 @@ accent 카탈로그는 `assets/accents.json`에서 빌드 시 생성된다. `sys
 | `focus_ring` | `accent`, `hover`, `emphasis_foreground` 차례로 창·표면·올라온 바탕에서 3:1 이상인 첫 색 (없으면 마지막) | highlight 바탕색 | 키보드 초점 테 |
 | `placeholder_foreground` | `neutral_color_palette::placeholder_foreground` | 비활성 글자색 | 한 줄·여러 줄 입력 칸의 자리 표시 글 |
 | `success_accent` | `neutral_color_palette::success_accent` | 링크 색 | 성공 알림, 추가된 줄의 바탕 |
+| `caption.inactive_foreground` | `neutral_color_palette::caption.inactive_foreground` (비면 비활성 글자색) | 비활성 글자색 | 비활성 창의 캡션 글과 글리프 |
 
-`focus_ring`은 테마 이름이 아니라 바탕과의 대비로 고른다. 합성은 자기가 어두운 쪽인지 모르고, 앱은 `dark`에 밝은 바탕을 둘 수 있다. 내장 색의 글자 역할은 창·표면·올라온 바탕에서 4.5:1 이상이다. 팔레트를 `compose_palette()` 없이 손으로 채우면 이 넷도 채워야 한다. 비운 값은 투명이다.
+`focus_ring`은 테마 이름이 아니라 바탕과의 대비로 고른다. 합성은 자기가 어두운 쪽인지 모르고, 앱은 `dark`에 밝은 바탕을 둘 수 있다. 내장 색의 글자 역할은 창·표면·올라온 바탕에서 4.5:1 이상이다. 팔레트를 `compose_palette()` 없이 손으로 채우면 이 다섯도 채워야 한다. 비운 값은 투명이다.
 
 hover·눌림 채움(`button_hover_background`·`button_pressed_background`) 위의 본문 글자는 `button_hover_foreground`다. 고대비의 채움은 highlight라 보조 글자·글리프·선·채운 표시까지 그 짝을 쓰고, 채운 표시 위의 체크는 채움 바탕색으로 판다. 고대비에서는 알파도 섞지 않으므로 진행·슬라이더의 트랙은 테를 두르고 스크롤 손잡이는 온전한 색이다.
 
