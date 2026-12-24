@@ -111,7 +111,7 @@ namespace selected_nodes {
         };
         time.hour_to = [replace](std::u8string text) { return replace(target_hour, std::move(text)); };
         time.minute_to = [replace](std::u8string text) { return replace(target_minute, std::move(text)); };
-        column->add(std::make_unique<luil::time_picker_element>(std::move(time)), { .length = 28.0f, .cross_length = 148.0f });
+        column->add(std::make_unique<luil::time_picker_element>(std::move(time)), { .length = luil::scaled_control_height(luil::default_ui_style().metrics.controls.control_height), .cross_length = 148.0f });
         auto pages { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"pages" }, luil::stack_config { .direction = luil::stack_direction::row, .spacing = 8.0f }) };
         for (const int direction : { -1, 1 })
         {

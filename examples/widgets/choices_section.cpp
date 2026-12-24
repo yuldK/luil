@@ -74,10 +74,12 @@ namespace widgets {
 
         luil::stack_config checks_config {};
         auto checks { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"checks" }, checks_config) };
-        checks->add(make_check(u8"wrap", luil::check_style::checkbox, u8"줄 바꿈 (checkbox)", state.wrap_lines), luil::check_row_height);
-        checks->add(make_check(u8"metric", luil::check_style::radio, u8"미터법 (radio)", state.use_metric), luil::check_row_height);
-        checks->add(make_check(u8"dark", luil::check_style::toggle_switch, u8"어두운 미리보기 (switch)", state.dark_preview), luil::check_row_height);
-        const float checks_height { 3.0f * luil::check_row_height };
+        // 줄 높이도 정적 사이저가 알려 준다. 스타일의 크기와 시스템 글자 배율을 따른다.
+        const float check_height { luil::check_element::height_for(luil::check_config {}) };
+        checks->add(make_check(u8"wrap", luil::check_style::checkbox, u8"줄 바꿈 (checkbox)", state.wrap_lines), check_height);
+        checks->add(make_check(u8"metric", luil::check_style::radio, u8"미터법 (radio)", state.use_metric), check_height);
+        checks->add(make_check(u8"dark", luil::check_style::toggle_switch, u8"어두운 미리보기 (switch)", state.dark_preview), check_height);
+        const float checks_height { 3.0f * check_height };
 
         luil::stack_config column_config {};
         column_config.spacing = 12.0f;

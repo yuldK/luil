@@ -54,7 +54,8 @@ namespace widgets {
             return { luil::make_app_action(edit_intent { request }) };
         };
         auto input { std::make_unique<luil::text_input_element>(luil::ui_element_id { kind_note_input }, std::move(view), std::move(input_config)) };
-        column->add(std::move(input), 28.0f);
+        const float input_height { luil::scaled_control_height(luil::default_ui_style().metrics.controls.control_height) };
+        column->add(std::move(input), input_height);
 
         // 입력된 글을 그대로 보여 주는 라벨.
         // 상태(초안)는 driver가 소유하고 이 섹션은 읽기만 한다.
@@ -64,6 +65,6 @@ namespace widgets {
         const float echo_height { luil::label_element::height_for(echo) };
         column->add(std::make_unique<luil::label_element>(luil::ui_element_id { kind_text, u8"inputs-echo" }, echo), echo_height);
 
-        return { std::move(column), title_height + 8.0f + 28.0f + 8.0f + echo_height };
+        return { std::move(column), title_height + 8.0f + input_height + 8.0f + echo_height };
     }
 }

@@ -25,6 +25,41 @@ namespace {
     }
 }
 
+TEST_CASE("The fixed rows of the widgets example grow with the system text size", "[widgets][layout]")
+{
+    // 글자 배율 표를 세웠다가 되돌린다. 두 배다.
+    struct scale_guard
+    {
+        scale_guard()
+        {
+            std::vector<float> sizes {};
+            for (int size = 0; size <= 64; ++size)
+                sizes.push_back(static_cast<float>(size) * 2.0f);
+            REQUIRE(luil::set_system_font_sizes(std::move(sizes)));
+        }
+
+        ~scale_guard()
+        {
+            static_cast<void>(luil::set_system_font_sizes({}));
+        }
+    };
+
+    const scale_guard guard {};
+    widgets::widgets_driver driver {};
+    const auto frame { frame_of(driver) };
+    const float control { luil::scaled_control_height(luil::default_ui_style().metrics.controls.control_height) };
+    REQUIRE(control > luil::default_ui_style().metrics.controls.control_height);
+    const luil::ui_element* const sort { frame->tree->find({ luil::ui_element_kind::dropdown, u8"sort" }) };
+    const luil::ui_element* const note { frame->tree->find({ widgets::kind_note_input }) };
+    const luil::ui_element* const wrap { frame->tree->find({ luil::ui_element_kind::check, u8"wrap" }) };
+    REQUIRE(sort != nullptr);
+    REQUIRE(note != nullptr);
+    REQUIRE(wrap != nullptr);
+    CHECK(sort->bounds().height == control);
+    CHECK(note->bounds().height == control);
+    CHECK(wrap->bounds().height == luil::check_element::height_for(luil::check_config {}));
+}
+
 TEST_CASE("The popups of the widgets example stay inside the window near its bottom edge", "[widgets][popups]")
 {
     constexpr float height { 400.0f };
