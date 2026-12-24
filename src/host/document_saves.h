@@ -7,6 +7,7 @@
 #include <deque>
 #include <exception>
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -28,6 +29,19 @@ namespace luil::detail {
         };
 
     public:
+        // 경로의 끝이 심볼릭 링크면 링크의 글을, 아니면 빈 값을 답한다.
+        using link_reader = std::function<std::optional<std::filesystem::path>(const std::filesystem::path&)>;
+
+        // 이 플랫폼의 파일 시스템과 쓰기 규칙을 따른다. Windows의 쓰기는 링크 자체를 새 파일로 바꾸고, 나머지는 링크를
+        // 따라가 끝의 파일을 바꾼다 (platform-services-design.md).
+        document_saves() = default;
+        // 링크를 읽는 길과 따라가는지를 고른다 (시험 전용).
+        document_saves(link_reader read_link, const bool follows_links)
+            : read_link_ { std::move(read_link) }
+            , follows_links_ { follows_links }
+        {
+        }
+
         bool reset(const std::u8string_view path)
         {
             const auto key { key_of(path) };
@@ -107,17 +121,54 @@ namespace luil::detail {
         }
 
     private:
+        [[nodiscard]] static std::optional<std::filesystem::path> read_link_on_disk(const std::filesystem::path& path)
+        {
+            std::error_code error {};
+            if (std::filesystem::is_symlink(path, error) == false)
+                return std::nullopt;
+            auto destination { std::filesystem::read_symlink(path, error) };
+            if (error)
+                return std::nullopt;
+            return destination;
+        }
+
         // 문서를 가리는 열쇠다. 경로를 풀지 못하면 비어 있다.
+        //  - **쓰기가 바꾸는 파일을 가리키고, 그 파일이 생기기 전과 뒤가 같아야 한다.** 달라지면 그 사이의 저장이 서로
+        //    다른 문서로 갈려 순서와 판본 비교가 끊긴다.
+        //  - `weakly_canonical`은 있는 앞부분만 푼다. 앞부분이 하나도 없는 상대 경로(폴더 없이 적은 새 문서)는 상대인 채
+        //    남으므로 절대 경로로 만든 뒤에 푼다.
+        //  - 끝이 링크면 `weakly_canonical`은 끝의 파일이 있을 때만 따라간다. 링크를 따라가는 쓰기는 끊긴 링크도 가리키는
+        //    자리에 만들므로 여기서 먼저 따라간다. 링크 자체를 바꾸는 쓰기는 폴더만 풀고 이름을 그대로 둔다.
         //  - 잘못된 UTF-8은 `std::filesystem::path`의 생성자가 던진다(Windows의 UTF-16 변환). 저장을 부른 쪽은 실패를
         //    `platform_result`로 받으므로, 쓰는 함수의 검사에 닿기 전인 여기서 그 예외를 실패로 바꾼다.
-        [[nodiscard]] static std::optional<std::filesystem::path> key_of(const std::u8string_view path)
+        [[nodiscard]] std::optional<std::filesystem::path> key_of(const std::u8string_view path) const
         {
             if (path.empty() || path.find(char8_t {}) != path.npos)
                 return std::nullopt;
             try
             {
                 std::error_code error {};
-                auto key { std::filesystem::weakly_canonical(std::filesystem::path { path }, error) };
+                auto target { std::filesystem::absolute(std::filesystem::path { path }, error) };
+                if (error)
+                    return std::nullopt;
+                auto destination { read_link_(target) };
+                if (destination.has_value() && follows_links_ == false)
+                {
+                    const auto folder { std::filesystem::weakly_canonical(target.parent_path(), error) };
+                    if (error)
+                        return std::nullopt;
+                    return folder / target.filename();
+                }
+                // 고리는 끝이 없다. 쓰기도 실패하는 경로다.
+                for (int hop { 0 }; destination.has_value(); ++hop)
+                {
+                    if (hop == 32)
+                        return std::nullopt;
+                    // 상대 링크는 링크가 든 폴더가 기준이다. 절대 경로면 `/`가 통째로 바꿔 놓는다.
+                    target = target.parent_path() / *destination;
+                    destination = read_link_(target);
+                }
+                auto key { std::filesystem::weakly_canonical(target, error) };
                 if (error)
                     return std::nullopt;
                 return key;
@@ -128,6 +179,12 @@ namespace luil::detail {
             }
         }
 
+        link_reader read_link_ { &read_link_on_disk };
+#if defined(_WIN32)
+        bool follows_links_ { false };
+#else
+        bool follows_links_ { true };
+#endif
         std::mutex mutex_ {};
         std::condition_variable ready_ {};
         std::map<std::filesystem::path, std::uint64_t> committed_ {};

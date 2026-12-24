@@ -62,6 +62,7 @@ add_executable(luil_core_tests
     default_text_tests.cpp
     date_field_element_tests.cpp
     dialog_elements_tests.cpp
+    document_saves_tests.cpp
     drag_auto_scroll_tests.cpp
     dropdown_element_tests.cpp
     fence_wait_tests.cpp

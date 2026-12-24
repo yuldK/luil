@@ -1,0 +1,96 @@
+#include "host/document_saves.h"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <chrono>
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <system_error>
+
+namespace {
+    // 폴더 없이 적은 문서 이름이 가리키는 자리가 되도록, 새 빈 폴더를 지금 폴더로 삼는다.
+    // 시험이 끝나면 지금 폴더를 되돌리고 폴더를 지운다.
+    class document_folder
+    {
+    public:
+        document_folder()
+            : previous_ { std::filesystem::current_path() }
+            , path_ { previous_ / ("luil-document-saves-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count())) }
+        {
+            std::filesystem::create_directories(path_);
+            std::filesystem::current_path(path_);
+        }
+        document_folder(const document_folder&) = delete;
+        document_folder& operator=(const document_folder&) = delete;
+        ~document_folder()
+        {
+            std::error_code ignored {};
+            std::filesystem::current_path(previous_, ignored);
+            std::filesystem::remove_all(path_, ignored);
+        }
+
+    private:
+        std::filesystem::path previous_ {};
+        std::filesystem::path path_ {};
+    };
+
+    // 파일을 만들기만 하는 쓰기다. 저장 전에 없던 문서가 저장 뒤에는 있게 된다.
+    const auto create_document = [](const std::u8string_view path, const std::span<const std::uint8_t> bytes) {
+        std::ofstream file { std::filesystem::path { path }, std::ios::binary | std::ios::trunc };
+        file.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+        return luil::platform_result { file.good() ? luil::platform_status::ok : luil::platform_status::failed };
+    };
+
+    [[nodiscard]] bool save(luil::detail::document_saves& saves, const std::u8string_view path, const std::uint8_t revision, const bool automatic)
+    {
+        return saves.save(path, { &revision, 1 }, { revision, automatic }, create_document).ok();
+    }
+}
+
+TEST_CASE("A new document named without a folder keeps its revision once the file exists", "[document-saves]")
+{
+    const document_folder folder {};
+    luil::detail::document_saves saves {};
+    REQUIRE(save(saves, u8"document.txt", 5, false));
+    REQUIRE_FALSE(save(saves, u8"document.txt", 3, true));
+    // 기록을 지우면 낮은 판본이 다시 들어간다. 지우기도 같은 열쇠를 쓴다.
+    REQUIRE(saves.reset(u8"document.txt"));
+    REQUIRE(save(saves, u8"document.txt", 3, true));
+}
+
+// 링크는 대역으로 읽는다. 링크를 만들 권한 없이 어느 플랫폼에서나 두 규칙을 본다.
+TEST_CASE("A save through a dangling link and a save to its target are one document where writes follow links", "[document-saves]")
+{
+    const document_folder folder {};
+    const auto read_link = [](const std::filesystem::path& path) -> std::optional<std::filesystem::path> {
+        if (path.filename() == "link.txt")
+            return std::filesystem::path { "target.txt" };
+        return std::nullopt;
+    };
+
+    luil::detail::document_saves follows { read_link, true };
+    REQUIRE(save(follows, u8"link.txt", 5, false));
+    REQUIRE_FALSE(save(follows, u8"target.txt", 3, true));
+    REQUIRE_FALSE(save(follows, u8"link.txt", 3, true));
+
+    // 링크 자체를 바꾸는 쓰기에서는 서로 다른 파일이다.
+    luil::detail::document_saves replaces { read_link, false };
+    REQUIRE(save(replaces, u8"link.txt", 5, false));
+    REQUIRE(save(replaces, u8"target.txt", 3, true));
+    REQUIRE_FALSE(save(replaces, u8"link.txt", 3, true));
+}
+
+TEST_CASE("Links that point at each other fail a save where writes follow links", "[document-saves]")
+{
+    const document_folder folder {};
+    const auto read_link = [](const std::filesystem::path& path) -> std::optional<std::filesystem::path> {
+        return std::filesystem::path { path.filename() == "first" ? "second" : "first" };
+    };
+    luil::detail::document_saves saves { read_link, true };
+    REQUIRE_FALSE(save(saves, u8"first", 1, false));
+}
