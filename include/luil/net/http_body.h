@@ -38,6 +38,11 @@ namespace luil::net {
     // windows-1252(1252)·utf-16이 그냥 되고, 모르는 이름은 실패로 답한다.
     //  - `http_client`가 `http_client_config::transcode`가 비어 있으면 이것을 꽂는다.
     //    앱은 아무것도 하지 않아도 되고, 다른 규칙을 원하는 앱만 자기 것을 넣는다.
+    //  - **깨진 바이트는 대체 문자로 살린다.** 표에 없거나 잘린 바이트를 만나면 그 자리를 바꾼 글을 돌려주고
+    //    `error`에 그 사실을 적는다 (깨진 UTF-8의 규칙과 같다). 바이트 하나 때문에 글 전체를 버리지 않는다.
+    //    무엇으로 바꾸는지는 플랫폼의 표를 따른다.
+    //  - 글을 만들지 못하는 것은 따로다: 모르는 charset, 홀수 길이나 짝 없는 surrogate의 utf-16. macOS·iOS는
+    //    앞 바이트를 기억해야 읽는 부호화(ISO-2022·UTF-7·HZ)와 UTF-32도 끊어 읽을 수 없어 빈 글과 이유를 준다.
     [[nodiscard]] http_text_transcoder codepage_text_transcoder();
 
     // 이 요청의 그림을 어떻게 풀 것인가.

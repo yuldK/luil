@@ -2,6 +2,7 @@
 
 #include "android/java_vm.h"
 #include "luil/text/utf8_text.h"
+#include "net/http_engine_rules.h"
 
 #include <array>
 #include <cstddef>
@@ -37,33 +38,9 @@ namespace luil::net {
             utf16_name { u8"unicodefffe", utf16_order::big },
         };
 
-        [[nodiscard]] char8_t lower_ascii(const char8_t byte) noexcept
-        {
-            return byte >= u8'A' && byte <= u8'Z' ? static_cast<char8_t>(byte - u8'A' + u8'a') : byte;
-        }
-
-        [[nodiscard]] std::u8string_view trimmed(std::u8string_view charset) noexcept
-        {
-            while (charset.empty() == false && (charset.front() == u8' ' || charset.front() == u8'\t'))
-                charset.remove_prefix(1);
-            while (charset.empty() == false && (charset.back() == u8' ' || charset.back() == u8'\t'))
-                charset.remove_suffix(1);
-            return charset;
-        }
-
-        [[nodiscard]] bool same_ascii_ci(const std::u8string_view left, const std::u8string_view right) noexcept
-        {
-            if (left.size() != right.size())
-                return false;
-            for (std::size_t index { 0 }; index < left.size(); ++index)
-                if (lower_ascii(left[index]) != lower_ascii(right[index]))
-                    return false;
-            return true;
-        }
-
         [[nodiscard]] utf16_order find_utf16_order(const std::u8string_view charset) noexcept
         {
-            const std::u8string_view name { trimmed(charset) };
+            const std::u8string_view name { trimmed_charset(charset) };
             for (const utf16_name& entry : utf16_names)
                 if (same_ascii_ci(name, entry.name))
                     return entry.order;
@@ -86,28 +63,33 @@ namespace luil::net {
             return message;
         }
 
-        // 서버가 쓰는 별칭을 Windows의 변환 계약과 같은 문자 집합으로 옮긴다.
-        // EUC-KR은 확장 한글(CP949), Shift-JIS는 CP932, Latin-1은 CP1252로 읽는다.
+        // 별칭 묶음은 Windows의 변환 계약과 같은 문자 집합의 Java 이름으로 옮긴다. 그 밖의 이름은 그대로 묻는다.
         [[nodiscard]] std::string java_charset(const std::u8string_view charset)
         {
+            switch (find_charset_family(charset))
+            {
+            case charset_family::korean:
+                return "windows-949";
+            case charset_family::japanese:
+                return "windows-31j";
+            case charset_family::latin1:
+                return "windows-1252";
+            case charset_family::other:
+                break;
+            }
+
             std::string name {};
-            for (const char8_t byte : trimmed(charset))
+            for (const char8_t byte : trimmed_charset(charset))
             {
                 if (byte < 0x21u || byte > 0x7Eu)
                     return {};
                 name.push_back(static_cast<char>(lower_ascii(byte)));
             }
-            if (name == "euc-kr" || name == "ks_c_5601-1987" || name == "ks_c_5601-1989" || name == "ksc5601" || name == "ksc_5601" || name == "korean" || name == "cp949" || name == "windows-949"
-                || name == "uhc")
-                return "windows-949";
-            if (name == "shift_jis" || name == "shift-jis" || name == "sjis" || name == "x-sjis" || name == "ms_kanji" || name == "cp932" || name == "windows-31j")
-                return "windows-31j";
-            if (name == "iso-8859-1" || name == "iso8859-1" || name == "latin1" || name == "latin-1")
-                return "windows-1252";
             return name;
         }
 
-        // JVM의 엄격한 decoder를 JNI로 부른다. 잘린 바이트를 대체 문자로 숨기지 않는다.
+        // JVM의 decoder를 JNI로 부른다. 먼저 엄격하게 옮기고, 깨진 바이트가 있으면 대체 문자로 바꿔 다시 옮기며
+        // 그 사실을 `error`에 적는다 (글과 함께 돌려준다). 바이트 하나 때문에 글 전체를 버리지 않는다.
         // UTF-16은 JVM이 없는 core test에서도 읽을 수 있도록 아래의 기존 변환을 유지한다.
         [[nodiscard]] std::u8string transcode_java(const std::span<const std::uint8_t> bytes, const std::u8string_view charset, std::u8string& error)
         {
@@ -124,7 +106,7 @@ namespace luil::net {
                 error = charset_error(u8"The Java VM is unavailable for charset ", charset, u8".");
                 return {};
             }
-            if (env->PushLocalFrame(24) != JNI_OK)
+            if (env->PushLocalFrame(32) != JNI_OK)
             {
                 env->ExceptionClear();
                 error = u8"Failed to allocate charset decoder references.";
@@ -147,6 +129,7 @@ namespace luil::net {
                 return true;
             };
             std::u8string result {};
+            bool replaced { false };
             const auto decode = [&]() -> bool {
                 const jclass charset_class { env->FindClass("java/nio/charset/Charset") };
                 if (failed() || charset_class == nullptr)
@@ -188,7 +171,40 @@ namespace luil::net {
                 const jmethodID convert { env->GetMethodID(decoder_class, "decode", "(Ljava/nio/ByteBuffer;)Ljava/nio/CharBuffer;") };
                 if (failed() || convert == nullptr)
                     return false;
-                const jobject characters { env->CallObjectMethod(decoder, convert, buffer) };
+                jobject characters { env->CallObjectMethod(decoder, convert, buffer) };
+                if (env->ExceptionCheck())
+                {
+                    // 깨진 입력만 다시 옮긴다. 그 밖의 실패(메모리 부족 따위)는 실패로 남는다.
+                    const jthrowable thrown { env->ExceptionOccurred() };
+                    env->ExceptionClear();
+                    const jclass coding_class { env->FindClass("java/nio/charset/CharacterCodingException") };
+                    if (failed() || coding_class == nullptr || thrown == nullptr || env->IsInstanceOf(thrown, coding_class) == JNI_FALSE)
+                        return false;
+                    const jclass action_class { env->FindClass("java/nio/charset/CodingErrorAction") };
+                    if (failed() || action_class == nullptr)
+                        return false;
+                    const jfieldID replace_field { env->GetStaticFieldID(action_class, "REPLACE", "Ljava/nio/charset/CodingErrorAction;") };
+                    if (failed() || replace_field == nullptr)
+                        return false;
+                    const jobject replace { env->GetStaticObjectField(action_class, replace_field) };
+                    if (failed() || replace == nullptr)
+                        return false;
+                    for (const char* const setter : { "onMalformedInput", "onUnmappableCharacter" })
+                    {
+                        const jmethodID set_action { env->GetMethodID(decoder_class, setter, "(Ljava/nio/charset/CodingErrorAction;)Ljava/nio/charset/CharsetDecoder;") };
+                        if (failed() || set_action == nullptr)
+                            return false;
+                        static_cast<void>(env->CallObjectMethod(decoder, set_action, replace));
+                        if (failed())
+                            return false;
+                    }
+                    // 앞의 시도가 buffer의 자리를 옮겼으므로 새로 감싼다.
+                    const jobject again { env->CallStaticObjectMethod(buffer_class, wrap, data) };
+                    if (failed() || again == nullptr)
+                        return false;
+                    characters = env->CallObjectMethod(decoder, convert, again);
+                    replaced = true;
+                }
                 if (failed() || characters == nullptr)
                     return false;
                 const jclass object_class { env->FindClass("java/lang/Object") };
@@ -231,8 +247,13 @@ namespace luil::net {
                 return true;
             };
             if (decode() == false)
+            {
                 error = charset_error(u8"Unsupported charset or invalid byte sequence for '", charset, u8"'.");
-            return error.empty() ? result : std::u8string {};
+                return {};
+            }
+            if (replaced)
+                error = lossy_charset_note(charset);
+            return result;
         }
 
         // utf-16 바이트를 손으로 모은다. 규칙은 Windows 백엔드와 같다.
