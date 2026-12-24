@@ -36,6 +36,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -1329,6 +1330,71 @@ TEST_CASE("A failure is not reported with the reason of the request before it", 
     INFO(describe(unfollowed));
     CHECK(unfollowed.connection == smb_connection_use::reused);
     CHECK(unfollowed.error.kind == smb_error_kind::failed);
+    CHECK(server.alive());
+}
+
+TEST_CASE("Only a read follows a relative symbolic link", "[net][smb][android][server]")
+{
+    // 시험 서버는 링크에서 멈췄다고만 답한다. 중계가 그 답에 링크가 가리키는 곳을 싣는다 (MS-SMB2 2.2.2.2.1). 상대 링크는 읽기만
+    // 따라가고, 절대 링크는 읽기도 따라가지 않는다.
+    const bool relative { GENERATE(true, false) };
+    CAPTURE(relative);
+    test_server server {};
+    const auto tamper = [relative](std::vector<std::uint8_t>& message) {
+        const auto put = [&message](const std::size_t at, const std::uint32_t value, const std::size_t size) {
+            for (std::size_t index { 0 }; index < size; ++index)
+                message[at + index] = static_cast<std::uint8_t>((value >> (8u * index)) & 0xffu);
+        };
+        constexpr std::array<std::uint8_t, 4> stopped_on_symlink { 0x2d, 0x00, 0x00, 0x80 };
+        if (std::equal(stopped_on_symlink.begin(), stopped_on_symlink.end(), message.begin() + 8) == false)
+            return;
+        constexpr std::u16string_view target { u"note.txt" };
+        constexpr auto target_size { static_cast<std::uint32_t>(target.size() * 2u) };
+        constexpr std::size_t body { 64 };
+        constexpr std::size_t link { body + 8u };
+        constexpr std::size_t names { link + 28u };
+        message.resize(body);
+        message.resize(names + target_size, 0);
+        put(body, 9, 2);
+        put(body + 4u, 28u + target_size, 4);
+        put(link, 24u + target_size, 4);
+        put(link + 4u, 0x4c4d5953u, 4);
+        put(link + 8u, 0xa000000cu, 4);
+        put(link + 12u, 12u + target_size, 2);
+        // 바꿀 이름과 보일 이름이 같은 글을 가리킨다.
+        put(link + 18u, target_size, 2);
+        put(link + 22u, target_size, 2);
+        put(link + 24u, relative ? 1u : 0u, 4);
+        for (std::size_t index { 0 }; index < target.size(); ++index)
+            put(names + index * 2u, target[index], 2);
+    };
+    const wire_tap tap { server.port(), tamper };
+    collector sink {};
+    const auto client { make_client(sink) };
+    smb_request request { in_folder(tap.server(), u8"link") };
+    request.operation = luil::net::smb_operation::read;
+    request.length = 64;
+    const smb_response read { exchange(*client, sink, request, 0) };
+    INFO(describe(read));
+    if (relative)
+    {
+        CHECK(read.ok());
+        CHECK(std::string { read.data.begin(), read.data.end() } == "hello from smb\n");
+    }
+    else
+    {
+        CHECK(read.error.kind == smb_error_kind::failed);
+        CHECK(read.error.message.starts_with(u8"Can not follow the absolute symlink"));
+    }
+
+    std::size_t index { 1 };
+    for (const luil::net::smb_operation operation : { luil::net::smb_operation::stat, luil::net::smb_operation::list })
+    {
+        request.operation = operation;
+        const smb_response stopped { exchange(*client, sink, request, index++) };
+        INFO(describe(stopped));
+        CHECK(stopped.error.kind == smb_error_kind::failed);
+    }
     CHECK(server.alive());
 }
 

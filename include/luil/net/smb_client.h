@@ -71,7 +71,8 @@ namespace luil::net {
         list,
         // 항목 하나의 상태를 읽는다.
         stat,
-        // 파일의 한 구간을 읽는다 (`offset`부터 `length`까지).
+        // 파일의 한 구간을 읽는다 (`offset`부터 `length`까지). 서버가 풀지 않은 상대 심볼릭 링크를 따라간다. `list`와 `stat`은
+        // 따라가지 않아, 같은 경로에 `stat`은 실패하고 `read`는 성공할 수 있다.
         read,
         // 서버의 공유 목록을 읽는다 (srvsvc `NetShareEnumAll`). 위치에는 서버와 계정만 있으면 되고 공유·경로는 보지 않는다.
         // 같은 계정의 `IPC$` 연결로 하고, 그 연결도 다시 쓴다.
@@ -102,6 +103,7 @@ namespace luil::net {
         // 않는다. 그 밖의 글자(앞의 점, 긴 이름, 파일 시스템이 예약한 이름)는 그대로 온다. 로컬 경로로 쓰기 전에 앱이
         // 검사한다.
         std::u8string name {};
+        // 폴더인가. 심볼릭 링크와 마운트 지점은 폴더를 가리켜도 거짓이다.
         bool directory { false };
         // 바이트다. 폴더는 0이다.
         std::uint64_t size { 0 };
