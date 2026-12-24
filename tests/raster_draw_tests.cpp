@@ -1438,8 +1438,10 @@ TEST_CASE("A derived draw context keeps every field but the palette and scale", 
         .metrics = metrics,
         .reduce_motion = true,
         .theme = luil::color_theme::light,
+        .window_active = false,
     };
     const luil::draw_context derived { luil::derive_draw_context(context, inner, 3.0f) };
+    REQUIRE(derived.window_active == false);
     REQUIRE(&derived.canvas == &canvas);
     REQUIRE(&derived.palette == &inner);
     REQUIRE(derived.scale == 3.0f);

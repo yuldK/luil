@@ -165,7 +165,9 @@ namespace luil {
         const SkPaint fill { solid_paint(context.palette.caption.background) };
         context.canvas.drawRect(SkRect::MakeXYWH(box.x, box.y, box.width, box.height), fill);
 
-        const SkPaint foreground { solid_paint(context.palette.caption.foreground) };
+        // 비활성 창은 글과 글리프만 흐리게 그린다. 바탕은 그대로다.
+        const bool active { context.window_active };
+        const SkPaint foreground { solid_paint(active ? context.palette.caption.foreground : context.palette.caption.inactive_foreground) };
         const SkFont title_font { make_text_font(context, { .size = static_cast<float>(config_.metrics.title_font_size), .weight = context.metrics.font_weights.title }) };
 
         float title_left { box.x + static_cast<float>(config_.metrics.title_left_padding) * scale };
@@ -173,7 +175,7 @@ namespace luil {
         {
             const SkFont icon_font { sk_ref_sp(context.codicon_typeface), static_cast<float>(config_.metrics.application_icon_size) * scale };
             const rect_f icon_slot { box.x, box.y, static_cast<float>(config_.metrics.application_icon_slot_width) * scale, box.height };
-            const SkPaint icon_paint { config_.application_icon_color != nullptr ? solid_paint(config_.application_icon_color(context.palette)) : foreground };
+            const SkPaint icon_paint { active && config_.application_icon_color != nullptr ? solid_paint(config_.application_icon_color(context.palette)) : foreground };
             draw_centered_glyph(context.canvas, config_.application_icon, icon_slot, icon_font, icon_paint);
             title_left = box.x + static_cast<float>(config_.metrics.application_icon_slot_width + config_.metrics.title_icon_gap) * scale;
         }
@@ -190,11 +192,22 @@ namespace luil {
         if (config_.subtitle.empty() == false && subtitle_limit >= 1.0f * scale && measure_text(config_.title, title_font) <= title_limit)
         {
             const SkFont subtitle_font { make_text_font(context, { .size = static_cast<float>(config_.metrics.title_font_size), .weight = context.metrics.font_weights.body_text }) };
-            const SkPaint dim { solid_paint(context.palette.secondary_foreground) };
+            // 비활성에서 보조 글자색을 두면 흐려진 제목보다 밝게 선다.
+            const SkPaint dim { active ? solid_paint(context.palette.secondary_foreground) : foreground };
             static_cast<void>(draw_text_within(context.canvas, config_.subtitle, title_left + title_drawn, baseline, subtitle_limit, subtitle_font, dim));
         }
 
-        draw_children(context, interaction);
+        if (active)
+        {
+            draw_children(context, interaction);
+            return;
+        }
+        // 단추는 쉬는 글리프를 caption 글자색으로 그린다. 그 역할만 바꾼 팔레트를 내려 준다. hover·눌림의 색은 다른 역할이라
+        // 활성일 때와 같다.
+        ui_color_palette dimmed { context.palette };
+        dimmed.caption.foreground = dimmed.caption.inactive_foreground;
+        draw_context inactive { derive_draw_context(context, dimmed, context.scale) };
+        draw_children(inactive, interaction);
     }
 
     // 창 caption이 없는 플랫폼(모바일)에서는 0이다. 앱이 caption을 넣어도 자리를 차지하지 않고,

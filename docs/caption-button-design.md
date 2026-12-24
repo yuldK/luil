@@ -81,6 +81,12 @@ Custom caption의 비클라이언트 hit test는 다음 우선순위를 사용�
   - 보조 기술의 caption 이름은 제목 + 공백 + 보조 글이다. 보조 글이 공백으로 시작하면(" — 문서") 공백을 더하지 않는다. 보조 글이 비면 지금처럼 제목이다.
 - 데모의 주 창 caption이 셋을 쓴다(강조색 아이콘, 둘째 인스턴스 표시를 보조 글로, 36 폭 앱 단추).
 
+## 비활성 창의 caption
+
+창이 비활성이면 caption의 글과 글리프만 `caption.inactive_foreground`로 흐려진다. 바탕, 단추의 hover·눌림 색, 비클라이언트 판정은 그대로다. 무엇이 흐려지는지와 그 까닭은 [비활성 창의 캡션](theme-preset-design.md#비활성-창의-캡션)에 있다.
+
+Win32는 `WM_NCACTIVATE`의 `wParam`을 그 창의 활성 상태로 삼는다. 기본 비클라이언트 그리기를 막은 창에서 OS가 제목 표시줄의 모양을 알리는 길이 이것이다. 값이 바뀌면 그 창만 다시 그리고, 주 창과 보조 창은 저마다 자기 값을 든다. 새 창은 활성이 아닌 데서 시작한다. 활성화 없이 보인 창에는 `WM_NCACTIVATE`가 오지 않는다. popup은 활성화되지 않으므로 메뉴를 열어도 창의 caption은 활성 그대로다.
+
 ## macOS
 
 제목 막대가 시스템의 것인 창에서는 `caption_element`가 자리를 차지하지 않는다. 대신 그 설정의 앱 단추를 제목 막대 오른쪽 끝의 부속 view에 같은 글리프·tooltip·켬 상태로 세운다. 테두리 없는 창(`macos::application_config::borderless`)에서는 앱이 caption을 그리고, host가 이 문서의 판정 규칙(창 단추 → 앱 단추의 client 자리 → 끌기 띠)을 같은 `caption_layout`으로 적용한다. tree에 caption이 없으면 끌 자리가 없는 것만 다르다 ([macOS 창 정책](macos-window-design.md#3-직접-그린-caption의-끌기)).

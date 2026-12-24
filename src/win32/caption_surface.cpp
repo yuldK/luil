@@ -439,6 +439,9 @@ namespace luil::win32 {
         switch (message)
         {
         case WM_NCACTIVATE:
+            // wParam은 제목 표시줄을 활성 모양으로 그리라는 OS의 뜻이다. 기본 비클라이언트 그리기를 막으므로 client에 선
+            // caption이 이 값을 따라 다시 그린다.
+            update_window_active(word_parameter != FALSE);
             // -1은 기본 비클라이언트 재그리기만 막는다. 비활성 전환의 허용 여부는
             // DefWindowProc의 반환값을 유지한다 (0을 돌리면 전환을 거부한다).
             // 최소화된 창은 문서의 지침대로 원래 인자로 기본 처리한다.
@@ -553,6 +556,7 @@ namespace luil::win32 {
         const window_display_mode mode { display_mode() };
         state.maximized = mode == window_display_mode::maximized;
         state.fullscreen = mode == window_display_mode::fullscreen;
+        state.window_active = window_active_;
 
         // caption 버튼의 hover는 비클라이언트 메시지로만 도착하므로
         // UI thread 추적 값을 상호작용 상태에 합친다.
@@ -604,6 +608,14 @@ namespace luil::win32 {
         hovered_caption_button_ = hover;
         // caption tooltip 지연 판정의 기준 시각이다.
         nc_hover_since_ = std::chrono::steady_clock::now();
+        InvalidateRect(window_, nullptr, FALSE);
+    }
+
+    void caption_surface::update_window_active(const bool active) noexcept
+    {
+        if (window_active_ == active)
+            return;
+        window_active_ = active;
         InvalidateRect(window_, nullptr, FALSE);
     }
 

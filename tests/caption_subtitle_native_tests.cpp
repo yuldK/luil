@@ -3,9 +3,11 @@
 
 #include "luil/generated/codicons.h"
 #include "luil/text/fonts.h"
+#include "luil/theme/ui_style.h"
 #include "luil/theme/ui_theme.h"
 
 #include "host/font_registry.h"
+#include "host/frame_state.h"
 
 #include "include/core/SkBitmap.h"
 #include "include/core/SkCanvas.h"
@@ -98,6 +100,177 @@ namespace {
         config.subtitle = std::move(subtitle);
         return config;
     }
+}
+
+namespace {
+    // 활성의 잉크(제목 파랑, 보조 글 빨강, 아이콘 자홍)와 비활성의 잉크(초록)를 가른다.
+    struct activation_inks
+    {
+        int title { 0 };
+        int subtitle { 0 };
+        int icon { 0 };
+        int inactive { 0 };
+    };
+
+    [[nodiscard]] activation_inks count_inks(const SkBitmap& bitmap, const int left, const int right)
+    {
+        activation_inks found {};
+        for (int y { 0 }; y < bitmap.height(); ++y)
+        {
+            for (int x { left }; x < right; ++x)
+            {
+                const SkColor color { bitmap.getColor(x, y) };
+                const int red { static_cast<int>(SkColorGetR(color)) };
+                const int green { static_cast<int>(SkColorGetG(color)) };
+                const int blue { static_cast<int>(SkColorGetB(color)) };
+                if (blue > red + 40 && blue > green + 40)
+                    ++found.title;
+                else if (red > blue + 40 && red > green + 40)
+                    ++found.subtitle;
+                else if (green > red + 40 && green > blue + 40)
+                    ++found.inactive;
+                else if (red > green + 40 && blue > green + 40)
+                    ++found.icon;
+            }
+        }
+        return found;
+    }
+
+    [[nodiscard]] luil::ui_color_palette activation_palette()
+    {
+        luil::ui_color_palette palette { marked_palette(luil::color_theme::light) };
+        palette.accent = luil::make_ui_color(220, 0, 220);
+        palette.caption.inactive_foreground = luil::make_ui_color(0, 170, 0);
+        palette.caption.button_hover_background = luil::make_ui_color(200, 200, 200);
+        palette.caption.button_hover_foreground = luil::make_ui_color(0, 0, 0);
+        palette.caption.close_button_hover_background = luil::make_ui_color(90, 90, 90);
+        palette.caption.close_button_hover_foreground = luil::make_ui_color(255, 255, 255);
+        return palette;
+    }
+
+    constexpr int activation_width { 600 };
+    constexpr int activation_height { 36 };
+    // 창 버튼 셋과 앱 단추 하나가 오른쪽 끝에서 42씩 차지한다.
+    constexpr int activation_button_width { 42 };
+
+    [[nodiscard]] SkBitmap render_activation(const bool window_active, const luil::interaction_snapshot& interaction)
+    {
+        const sk_sp<SkTypeface> ui { luil::configured_ui_typeface() };
+        REQUIRE(ui != nullptr);
+        const sk_sp<SkTypeface> codicons { luil::load_codicon_typeface() };
+        REQUIRE(codicons != nullptr);
+        luil::caption_config config { titled(u8" — notes") };
+        config.application_icon_color = [](const luil::ui_color_palette& colors) { return colors.accent; };
+        config.app_buttons.push_back({
+            .key = u8"settings",
+            .glyph = luil::codicons::icon_rocket,
+            .action = [](const luil::ui_action_context&) -> std::vector<luil::input_action> { return {}; },
+        });
+        luil::caption_element caption { std::move(config) };
+        caption.arrange({ .slot = { 0.0f, 0.0f, static_cast<float>(activation_width), 0.0f }, .scale = 1.0f });
+
+        const luil::ui_color_palette palette { activation_palette() };
+        SkBitmap bitmap {};
+        bitmap.allocN32Pixels(activation_width, activation_height);
+        SkCanvas canvas { bitmap };
+        canvas.clear(SK_ColorWHITE);
+        luil::draw_context context { .canvas = canvas, .codicon_typeface = codicons.get(), .ui_typeface = ui.get(), .palette = palette, .scale = 1.0f };
+        context.window_active = window_active;
+        caption.draw(context, interaction);
+        return bitmap;
+    }
+
+    [[nodiscard]] bool same_pixels(const SkBitmap& left, const SkBitmap& right, const int from, const int to)
+    {
+        for (int y { 0 }; y < left.height(); ++y)
+        {
+            for (int x { from }; x < to; ++x)
+            {
+                if (left.getColor(x, y) != right.getColor(x, y))
+                    return false;
+            }
+        }
+        return true;
+    }
+}
+
+TEST_CASE("An inactive window dims the caption text and glyphs only", "[caption][caption-subtitle][raster]")
+{
+    const int buttons_left { activation_width - 4 * activation_button_width };
+    const SkBitmap active { render_activation(true, {}) };
+    const SkBitmap inactive { render_activation(false, {}) };
+
+    const activation_inks lit { count_inks(active, 0, buttons_left) };
+    REQUIRE(lit.title > 0);
+    REQUIRE(lit.subtitle > 0);
+    REQUIRE(lit.icon > 0);
+    REQUIRE(count_inks(active, 0, activation_width).inactive == 0);
+
+    // 제목, 보조 글, 아이콘(앱이 고른 색까지)이 한 비활성 색이다.
+    const activation_inks dimmed { count_inks(inactive, 0, activation_width) };
+    REQUIRE(dimmed.title == 0);
+    REQUIRE(dimmed.subtitle == 0);
+    REQUIRE(dimmed.icon == 0);
+    REQUIRE(count_inks(inactive, 0, 40).inactive > 0);
+    REQUIRE(count_inks(inactive, 40, buttons_left).inactive > 0);
+    // 앱 단추와 창 버튼 셋의 글리프도 저마다 비활성 색이다.
+    for (int button { 0 }; button < 4; ++button)
+    {
+        INFO("button " << button);
+        const int left { buttons_left + button * activation_button_width };
+        REQUIRE(count_inks(active, left, left + activation_button_width).title > 0);
+        REQUIRE(count_inks(inactive, left, left + activation_button_width).inactive > 0);
+    }
+    // 바탕은 그대로다.
+    REQUIRE(inactive.getColor(buttons_left - 2, 1) == SK_ColorWHITE);
+    REQUIRE(inactive.getColor(activation_width - 2, activation_height - 2) == active.getColor(activation_width - 2, activation_height - 2));
+}
+
+TEST_CASE("A hovered caption button looks the same whether the window is active", "[caption][caption-subtitle][raster]")
+{
+    for (const luil::caption_button_hover hover : { luil::caption_button_hover::minimize, luil::caption_button_hover::close })
+    {
+        luil::interaction_snapshot interaction {};
+        interaction.hovered = luil::caption_button_element_id(hover);
+        const SkBitmap active { render_activation(true, interaction) };
+        const SkBitmap inactive { render_activation(false, interaction) };
+        const int slot { hover == luil::caption_button_hover::close ? 1 : 3 };
+        const int left { activation_width - slot * activation_button_width };
+        REQUIRE(same_pixels(active, inactive, left, left + activation_button_width));
+    }
+}
+
+TEST_CASE("A frame carries the window activation into the caption", "[caption][caption-subtitle][raster]")
+{
+    const sk_sp<SkTypeface> ui { luil::configured_ui_typeface() };
+    REQUIRE(ui != nullptr);
+    luil::ui_style style { luil::default_ui_style() };
+    style.dark.caption.foreground = luil::make_ui_color(0, 0, 255);
+    style.dark.caption.inactive_foreground = luil::make_ui_color(0, 170, 0);
+    const luil::ui_tree tree { luil::make_caption_tree(400.0f, 1.0f, titled(u8"")) };
+
+    const auto draw = [&](const luil::frame_state& state) {
+        SkBitmap bitmap {};
+        bitmap.allocN32Pixels(400, activation_height);
+        SkCanvas canvas { bitmap };
+        luil::draw_frame(canvas, nullptr, ui.get(), state);
+        return count_inks(bitmap, 0, 400);
+    };
+    luil::frame_state state {};
+    state.width = 400;
+    state.height = activation_height;
+    state.style = &style;
+    state.tree = &tree;
+
+    // 채우지 않은 frame은 활성 모양이다.
+    const activation_inks lit { draw(state) };
+    REQUIRE(lit.title > 0);
+    REQUIRE(lit.inactive == 0);
+
+    state.window_active = false;
+    const activation_inks dimmed { draw(state) };
+    REQUIRE(dimmed.title == 0);
+    REQUIRE(dimmed.inactive > 0);
 }
 
 TEST_CASE("A caption application icon takes the color its selector picks", "[caption][caption-subtitle][raster]")

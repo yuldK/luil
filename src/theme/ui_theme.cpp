@@ -205,6 +205,10 @@ namespace luil {
         // 빠진 중립 색(0)은 여기서 물러선다. 생성기가 아니라 합성이 하므로 JSON과 손으로 채운 `ui_style`이 같은 규칙이다.
         const ui_color success { neutral.success_accent != 0 ? neutral.success_accent : accent.accent };
         const ui_color placeholder { neutral.placeholder_foreground != 0 ? neutral.placeholder_foreground : with_alpha(neutral.primary_foreground, 0.5f) };
+        caption_color_palette caption { neutral.caption };
+        if (caption.inactive_foreground == 0)
+            caption.inactive_foreground = neutral.disabled_foreground;
+
         return ui_color_palette {
             .window_background = neutral.window_background,
             .surface_background = neutral.surface_background,
@@ -248,7 +252,7 @@ namespace luil {
             .raised_background = neutral.raised_background,
             .thumb_background = neutral.thumb_background,
             .backdrop_background = neutral.backdrop_background,
-            .caption = neutral.caption,
+            .caption = caption,
             .document_added_background = with_alpha(success, tones.document_change),
             .document_removed_background = with_alpha(neutral.error_accent, tones.document_change),
             .document_changed_background = with_alpha(neutral.warning_accent, tones.document_change),
@@ -332,6 +336,7 @@ namespace luil {
                 .button_hover_foreground = colors.highlight_foreground,
                 .close_button_hover_background = colors.highlight_background,
                 .close_button_hover_foreground = colors.highlight_foreground,
+                .inactive_foreground = colors.disabled_foreground,
             },
             .document_added_background = colors.window_background,
             .document_removed_background = colors.window_background,

@@ -110,6 +110,12 @@ namespace luil::win32 {
         {
             return before_fullscreen_.has_value();
         }
+        // OS가 이 창의 제목 표시줄을 활성 모양으로 그리라고 한 상태인가다 (`WM_NCACTIVATE`). caption의 모습이 이것을
+        // 따른다 (`frame_state::window_active`).
+        [[nodiscard]] bool window_active() const noexcept
+        {
+            return window_active_;
+        }
         // 첫 표시 뒤에 켠다. 그 전의 동기 메시지는 창이 자리를 잡는 중이라 배치로 보고하지 않는다.
         void track_placement(bool enabled) noexcept;
         // 명시적 배치 전환 한 번이다 (전체 화면 전환, 앱의 배치 요청).
@@ -188,7 +194,7 @@ namespace luil::win32 {
         // (multi-window-design.md).
         [[nodiscard]] virtual bool execute_caption_button(WPARAM hit) = 0;
 
-        // 비클라이언트 hover를 상호작용 상태에 합친다.
+        // 창의 모습(최대화·전체 화면·활성)을 싣고 비클라이언트 hover를 상호작용 상태에 합친다.
         void prepare_frame(frame_state& state) override;
 
         // 주 창·보조 창은 설정을 따라 OS 파일 끌기를 받는다
@@ -203,6 +209,8 @@ namespace luil::win32 {
         void backdrop_frame_changed(bool active) noexcept override;
 
     private:
+        // 활성 상태가 바뀌면 창을 다시 그린다.
+        void update_window_active(bool active) noexcept;
         void track_non_client_mouse_leave() noexcept;
         void show_system_menu(POINT position) const;
         // 이 창이 지금 있는 모니터를 덮는 사각형이다.
@@ -232,6 +240,8 @@ namespace luil::win32 {
         bool in_size_move_ { false };
         bool placement_pending_ { false };
         bool last_maximized_ { false };
+        // 새 창은 활성이 아니다. 활성화 없이 보인 창(`SW_SHOWNOACTIVATE`)에는 `WM_NCACTIVATE`가 오지 않는다.
+        bool window_active_ { false };
         caption_config caption_ {};
         // 전체 화면이면 값이 있고 아니면 비어 있다.
         // **곁에 `bool`을 두지 않는다** — 없음이 곧 상태다 (app_host.h의 "빈 값이 곧

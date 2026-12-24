@@ -693,6 +693,22 @@ TEST_CASE("High contrast gives the text and line roles the system colors", "[the
     CHECK(palette.focus_ring == colors.highlight_background);
     CHECK(palette.placeholder_foreground == colors.disabled_foreground);
     CHECK(palette.success_accent == colors.emphasis);
+    CHECK(palette.caption.inactive_foreground == colors.disabled_foreground);
+}
+
+TEST_CASE("A missing inactive caption color falls back to the disabled foreground", "[theme]")
+{
+    for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
+    {
+        const luil::ui_color_palette built_in { luil::color_palette_for(theme) };
+        CHECK(built_in.caption.inactive_foreground == built_in.disabled_foreground);
+    }
+    luil::neutral_color_palette neutral {};
+    neutral.disabled_foreground = luil::make_ui_color(96, 96, 96);
+    const luil::accent_color_set accent {};
+    CHECK(luil::compose_palette(neutral, accent, {}).caption.inactive_foreground == neutral.disabled_foreground);
+    neutral.caption.inactive_foreground = luil::make_ui_color(10, 20, 30);
+    CHECK(luil::compose_palette(neutral, accent, {}).caption.inactive_foreground == neutral.caption.inactive_foreground);
 }
 
 TEST_CASE("Text on a hover fill keeps the pair the elements rely on", "[theme]")
