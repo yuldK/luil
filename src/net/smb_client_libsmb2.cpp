@@ -519,10 +519,12 @@ namespace luil::net {
             return outcome == pump_outcome::refused && smb_connection_lost(failure.native_error, static_cast<std::uint32_t>(smb2_get_nterror(context)));
         }
 
-        // 걸음 하나의 시작 실패다 (libsmb2가 호출을 받지 않았다).
+        // 걸음 하나의 시작 실패다 (libsmb2가 호출을 받지 않았다). 연결한 뒤의 시작 실패는 -errno가 아니라 -1로도 오는데, 그 값은
+        // -EPERM과 같다. 서버가 답한 것이 아니므로 번호로 권한 거절이나 없음을 가리지 않는다.
         static void refuse_start(smb2_context* const context, const int started, const bool connecting, smb_error& failure)
         {
-            failure = smb_error { smb_error_kind_for(started, 0, connecting), from_c(smb2_get_error(context)), started };
+            const smb_error_kind kind { connecting ? smb_error_kind_for(started, 0, true) : smb_error_kind::failed };
+            failure = smb_error { kind, from_c(smb2_get_error(context)), started };
         }
 
         // 연결을 연다. 실패하면 nullptr이고 `failure`가 이유다 — 연 문맥은 이 틀 안에서 거둔다.

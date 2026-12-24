@@ -6,6 +6,7 @@
 #include "net/socket_no_sigpipe.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <arpa/inet.h>
 #include <netinet/in.h>
@@ -214,6 +215,7 @@ namespace {
 
         void answer(const int socket)
         {
+            static_cast<void>(luil::net::suppress_sigpipe(socket));
             // 길이 4바이트(big endian)와 요청 하나다.
             std::array<std::uint8_t, 4> prefix {};
             if (read_exactly(socket, prefix.data(), prefix.size()) == false)
@@ -1032,12 +1034,17 @@ TEST_CASE("A share list whose pipe is refused answers access_denied", "[net][smb
 TEST_CASE("A share that requires encryption is sealed without the request asking for it", "[net][smb][android][server]")
 {
     // 공유가 연결의 답에서 암호화를 요구한다. 요청은 `encrypt`를 켜지 않았다. 협상·로그온·공유 연결 뒤로는 양쪽 다 암호화한 것만
-    // 보내야 한다. 시험 서버는 평문도 받으므로 답만으로는 가릴 수 없어 지나간 바이트를 본다.
-    test_server server {};
+    // 보내야 한다. 시험 서버는 평문도 받으므로 답만으로는 가릴 수 없어 지나간 바이트를 본다. 서명은 계정의 기본값(요구)과
+    // 서버를 따르는 것 둘 다 본다.
+    const bool signing { GENERATE(false, true) };
+    CAPTURE(signing);
+    test_server server { signing ? "signing" : "" };
     const wire_tap tap { server.port() };
     collector sink {};
     const auto client { make_client(sink) };
     smb_request request { list_on(tap.server(), 10s) };
+    if (signing)
+        request.location.signing = luil::net::smb_location {}.signing;
     request.location.share = u8"sealed";
     REQUIRE(request.location.encrypt == false);
     const smb_response listed { exchange(*client, sink, request, 0) };
@@ -1055,12 +1062,17 @@ TEST_CASE("A share that requires encryption is sealed without the request asking
 
 TEST_CASE("A request that requires encryption sends nothing plain after the logon", "[net][smb][android][server]")
 {
-    // 공유는 암호화를 요구하지 않는다. 요청이 요구하면 공유 연결부터 암호화한다. 평문은 협상(0)과 로그온(1)뿐이다.
-    test_server server {};
+    // 공유는 암호화를 요구하지 않는다. 요청이 요구하면 공유 연결부터 암호화한다. 평문은 협상(0)과 로그온(1)뿐이다. 서명까지
+    // 요구하는 계정의 기본값이면 로그온의 마지막 답이 서명돼 있어야 한다.
+    const bool signing { GENERATE(false, true) };
+    CAPTURE(signing);
+    test_server server { signing ? "signing" : "" };
     const wire_tap tap { server.port() };
     collector sink {};
     const auto client { make_client(sink) };
     smb_request request { list_on(tap.server(), 10s) };
+    if (signing)
+        request.location.signing = luil::net::smb_location {}.signing;
     request.location.encrypt = true;
     const smb_response listed { exchange(*client, sink, request, 0) };
     INFO(describe(listed));
@@ -1073,6 +1085,31 @@ TEST_CASE("A request that requires encryption sends nothing plain after the logo
         CHECK(side.sealed > 0u);
         CHECK(std::ranges::all_of(side.plain_commands, [](const std::uint16_t command) { return command <= session_setup; }));
     }
+}
+
+TEST_CASE("A path that cannot be sent is not reported as a refusal of the server", "[net][smb][android][server]")
+{
+    // 올바른 UTF-8이 아닌 경로는 UTF-16으로 옮길 수 없어 요청을 만들지 못한다. 서버는 이 경로를 보지 못했으므로 거부도 없음도
+    // 아니다.
+    test_server server {};
+    collector sink {};
+    const auto client { make_client(sink) };
+    smb_request request { list_on(server.server(), 10s) };
+    request.path = std::u8string(1, static_cast<char8_t>(0xff));
+    std::size_t index { 0 };
+    for (const luil::net::smb_operation operation : { luil::net::smb_operation::list, luil::net::smb_operation::stat, luil::net::smb_operation::read })
+    {
+        request.operation = operation;
+        request.length = 16;
+        const smb_response refused { exchange(*client, sink, request, index++) };
+        INFO(describe(refused));
+        CHECK(refused.error.kind == smb_error_kind::failed);
+        CHECK(refused.error.message.empty() == false);
+    }
+    request.operation = luil::net::smb_operation::list;
+    request.path.clear();
+    CHECK(exchange(*client, sink, request, index).ok());
+    CHECK(server.alive());
 }
 
 TEST_CASE("A server that answers with an SMB 2 dialect is refused when encryption is required", "[net][smb][android][server]")
