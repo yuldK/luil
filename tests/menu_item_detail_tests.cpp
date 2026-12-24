@@ -267,6 +267,61 @@ TEST_CASE("Access keys and the default key never pick a menu header", "[ui][menu
     REQUIRE(barred.snapshot().menu_highlight == item(u8"a"));
 }
 
+TEST_CASE("A highlight whose item leaves the menu points at what Enter runs", "[ui][menu][menu-detail][highlight]")
+{
+    // 질의로 거르는 명령 팔레트의 모양이다. 논리 초점은 주 표면에 남고 메뉴는 popup 표면에 선다.
+    //  - 기본 항목은 거른 결과의 첫 항목이다.
+    const auto filtered = [](const std::vector<std::u8string>& keys, const bool with_default = true) {
+        luil::menu_config config {};
+        config.owner = u8"menu";
+        for (const std::u8string& value : keys)
+            config.items.push_back({ .key = value, .label = value });
+        if (with_default)
+            config.default_key = keys.front();
+        config.select = [](const std::u8string& picked_key) { return luil::input_action { luil::app_message { select_intent { picked_key } } }; };
+        return make_tree(std::move(config));
+    };
+    menu_policy policy {};
+    luil::interaction_controller controller { &policy };
+    std::shared_ptr<const luil::ui_tree> popup {};
+    const auto publish = [&](std::shared_ptr<const luil::ui_tree> tree) {
+        popup = std::move(tree);
+        controller.set_surface_trees({ { u8"popup", popup } });
+    };
+    // 화면 읽기가 읽을 자리다.
+    const auto announced = [&] { return luil::access_announced_focus(*popup, controller.snapshot()); };
+
+    publish(filtered({ u8"a", u8"b", u8"c" }));
+    static_cast<void>(key(controller, luil::key_code::arrow_down, 0));
+    static_cast<void>(key(controller, luil::key_code::arrow_down, 1));
+    REQUIRE(controller.snapshot().menu_highlight == item(u8"b"));
+
+    // 강조한 항목이 걸러졌다. 화면이 강조처럼 그리는 기본 항목을 읽는다.
+    publish(filtered({ u8"a", u8"c" }));
+    REQUIRE(controller.snapshot().menu_highlight == item(u8"a"));
+    REQUIRE(announced() == item(u8"a"));
+
+    // 옮긴 강조는 기본 항목을 따라간다. 좁혔다 넓혀도 Enter가 고를 것이 같다.
+    publish(filtered({ u8"c" }));
+    REQUIRE(announced() == item(u8"c"));
+    publish(filtered({ u8"a", u8"c" }));
+    REQUIRE(announced() == item(u8"a"));
+    REQUIRE(picked(key(controller, luil::key_code::enter, 2)) == u8"a");
+
+    // 사람이 다시 옮긴 강조는 기본 항목을 따라가지 않는다.
+    static_cast<void>(key(controller, luil::key_code::arrow_down, 3));
+    REQUIRE(controller.snapshot().menu_highlight == item(u8"c"));
+    publish(filtered({ u8"a", u8"b", u8"c" }));
+    REQUIRE(controller.snapshot().menu_highlight == item(u8"c"));
+    REQUIRE(picked(key(controller, luil::key_code::enter, 4)) == u8"c");
+
+    // 기본 항목이 없는 메뉴는 강조를 지운다. Enter는 아무것도 고르지 않는다.
+    publish(filtered({ u8"a", u8"b" }, false));
+    REQUIRE(controller.snapshot().menu_highlight == luil::ui_element_id {});
+    REQUIRE(announced() == luil::ui_element_id {});
+    REQUIRE_FALSE(picked(key(controller, luil::key_code::enter, 5)).has_value());
+}
+
 TEST_CASE("A menu separator covers whole physical rows at every scale", "[ui][menu][raster][menu-separator]")
 {
     for (const float scale : { 1.0f, 1.25f, 1.5f, 2.0f })
