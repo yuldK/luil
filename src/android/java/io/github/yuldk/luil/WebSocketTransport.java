@@ -113,7 +113,9 @@ public final class WebSocketTransport {
             }
             return protocol;
         } catch (IOException failure) {
-            if (!stopped && (expired || System.nanoTime() - deadline >= 0)) return null;
+            // `SocketTimeoutException`은 연결 시한이다. 남은 시간을 ms로 버려 재므로 시한 바로 앞에서도 난다.
+            if (!stopped && (expired || failure instanceof SocketTimeoutException || System.nanoTime() - deadline >= 0))
+                return null;
             throw failure;
         }
     }
