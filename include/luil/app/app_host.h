@@ -119,6 +119,93 @@ namespace luil {
     class app_host
     {
     public:
+        // --- 앱이 부르는 것 (플랫폼 host도 함께 부른다) ---
+        // delegate의 훅이 `app_host&`로 넘기는 객체에서 앱이 쓰는 면이다. 모두 아무 thread에서 불러도 된다.
+
+        // logic 또는 input thread가 예외로 멈췄는지다 (임의 스레드에서 조회 가능).
+        // 참이면 새 frame과 입력 처리가 더는 없다 — 창을 닫고 종료하는 것이 맞다.
+        //  - 멈춘 thread가 `wake_signals::snapshot`으로 UI thread를 깨운다. 플랫폼 host는 그 신호를 처리할 때마다 이것을 보고
+        //    앱에 알린 뒤(`app_delegate::on_runtime_failure`) 자기 방식으로 끝낸다.
+        [[nodiscard]] bool faulted() const noexcept;
+        // 멈춘 까닭이다: 어느 thread인지와 예외의 `what()`이다 (임의 스레드에서 조회 가능). 멈추지 않았으면 빈 글이다.
+        //  - 둘 다 멈췄으면 먼저 멈춘 쪽의 것이다. 개발자가 읽을 영어 진단이고 올바른 UTF-8이다.
+        [[nodiscard]] std::u8string fault_message() const;
+        // **어느 thread에서 불러도 된다.** app inbox는 MPSC라 넣기가 thread-safe하고
+        // 막히지 않는다 — 라이브러리의 input thread가 이미 UI thread가 아닌 곳에서
+        // 같은 inbox에 넣고 있다.
+        //  - 포화하면 조용히 버려진다 (reject_newest). 유실 여부는
+        //    `app_inbox_statistics`가 답한다. 잃으면 안 되는 것(`http_client_config::deliver` 같은
+        //    worker의 완료 답)은 `post_app_message_holding`으로 보낸다 (http-client-design.md).
+        void post_app_message(app_message message) noexcept;
+        // `post_app_message`와 같고, 받았으면 이 메시지의 표(0보다 큰 수)를, 버려졌으면 0을 돌려준다.
+        // 표는 게시 순서대로 커진다. `acquired_tree_ticket`이 이 값 이상이면 그 tree는 이 메시지를 처리한 뒤에
+        // 지어졌다 — 플랫폼이 "새 크기로 배치한 tree가 왔는가"를 앱의 협조 없이 아는 길이다
+        // (layered-presentation-design.md).
+        [[nodiscard]] std::uint64_t post_app_message_ticketed(app_message message) noexcept;
+        // `post_app_message`와 같고, logic이 이 메시지를 처리(`logic_driver::handle`이 돌아옴)할 때까지 `work`를 쥐고 있다가
+        // 놓는다. 가득 찬 큐는 순서를 보존해 재시도하고, 빈 메시지와 종료 뒤 요청은 즉시 놓는다. **어느 thread에서 불러도 된다.**
+        //  - iOS host가 뒤로 갈 때의 lifecycle 메시지를 이것으로 게시한다. 앱이 그 메시지를 받아 logic thread에서 저장하는
+        //    동안 OS가 앱을 멈추지 않는다.
+        //  - worker의 완료 답을 잃지 않고 넘기는 길이기도 하다 (`work`는 비워 `{}`로 부른다). 순서를 지키는 것은 이
+        //    함수로 보낸 것끼리라, 큐가 찬 동안 `post_app_message`로 보낸 것이 들고 있는 것을 앞지를 수 있다. 들고
+        //    있는 메시지에는 상한이 없다.
+        void post_app_message_holding(app_message message, background_work work) noexcept;
+        // 배경 작업 시간을 하나 쥔다 (`background_work`). **어느 thread에서 불러도 된다.** 시간을 주지 않는 플랫폼은 빈 값이다.
+        //  - lifecycle 메시지를 처리한 뒤에도 이어지는 저장(worker에 맡긴 쓰기, 망 업로드)이 있으면 앱이 이것을 쥐었다가 끝날 때
+        //    놓는다. logic thread 안에서 오래 저장하면서 만료를 지켜보려는 앱도 처리 첫머리에 쥐고 `expired`를 본다.
+        [[nodiscard]] background_work hold_background_work() const noexcept;
+        // 실행 중 터치 몸짓 설정을 바꾼다. **어느 thread에서 불러도 된다.**
+        // 잘못된 값이면 거짓이고 직전 설정이 남는다.
+        //  - 참은 **게시**의 성공이지 적용 완료가 아니다. input thread가 다음 이벤트를
+        //    처리하기 전(또는 받기 대기의 시간 만료)에 최신 값을 읽은 시점부터 쓴다.
+        //    이미 접수된 입력 큐와의 순서를 묶어 주지 않는다.
+        //  - 진행 중 접촉은 누를 때의 거리·시간을 그대로 쓴다. 끈 몸짓이 진행 중이면
+        //    그 접촉을 취소한다 (`interaction_controller::set_touch_config`).
+        bool set_touch_gesture_config(const touch_gesture_config& config) noexcept;
+        // 햅틱을 한 번 낸다. **어느 thread에서 불러도 된다.** logic thread가 앱 상태에서 정한 순간(쪽이
+        // 넘어감, 끌어 놓기 완료 등)에 쓴다. element 액션은 `haptic_request`를 돌려주면 같은 출력으로 간다.
+        //  - 플랫폼에 출력이 없으면(`config::haptic`이 비었다) 아무 일도 없다. 사용자가 시스템에서 진동을
+        //    껐으면 플랫폼이 조용히 둔다.
+        void perform_haptic(haptic_feedback feedback) const noexcept;
+        // 클립보드 요청을 UI thread에 넘긴다. **어느 thread에서 불러도 된다.** logic thread가 앱 상태에서 정한
+        // 순간(골라 둔 파일의 잘라내기·복사)에 쓴다. element 액션은 같은 요청을 돌려주면 같은 길로 간다.
+        //  - 플랫폼이 클립보드 길을 꽂지 않았으면(`wake_signals::clipboard`가 비었다) 아무 일도 없다.
+        void post_clipboard_request(clipboard_request request) noexcept;
+        // 창 명령(`ui_command`)을 UI thread에 넘긴다. **어느 thread에서 불러도 된다.** logic thread가 앱 상태에서 정한
+        // 순간(기다리던 비동기 작업이 끝났다)에 앱을 끝내거나 주 창을 닫는 길이다. element 액션이 같은 명령을 돌려주면
+        // 같은 큐로 간다.
+        //  - `ui_command::application_exit`는 주 창의 닫힘 훅(`ui_frame::close`)을 거치지 않고 끝낸다. 훅이 종료를 미뤄
+        //    두었다가 작업이 끝난 뒤 정말로 끝내는 길이 이것이다.
+        //  - `ui_command::window_close`는 사용자가 닫기를 누른 것과 같다 — 훅이 있으면 훅을 다시 거친다.
+        //  - 플랫폼이 창 명령의 길을 꽂지 않았으면(`wake_signals::ui_command`가 비었다) 아무 일도 없다.
+        void post_ui_command(ui_command command) noexcept;
+        // 앱 정의 UI 명령(`app_ui_command` — 셸 실행·파일 대화상자 같은 것)을 UI thread에 넘긴다. **어느 thread에서 불러도
+        // 된다.** 오래 걸리는 작업이 끝난 순간 logic thread가 앱 상태에서 정한 명령을 내는 길이다. element 액션이 같은
+        // 명령을 돌려주면 같은 큐로 가서, 둘이 섞여도 낸 차례대로 `app_delegate::execute_app_ui_command`에 간다.
+        //  - 플랫폼이 길을 꽂지 않았으면(`wake_signals::app_ui_command`가 비었다) 아무 일도 없다.
+        void post_app_ui_command(app_ui_command command) noexcept;
+        // 화면 남기기·녹화 요청(`capture_command`)을 UI thread에 넘긴다. **어느 thread에서 불러도 된다.** element 액션이
+        // 돌려준 요청과 같은 큐·같은 처리다 (`post_app_ui_command`와 같은 규약).
+        //  - 플랫폼이 길을 꽂지 않았으면(`wake_signals::capture`가 비었다) 아무 일도 없다.
+        void post_capture_command(capture_command command) noexcept;
+        // 권한의 지금 상태다. **어느 thread에서 불러도 된다.**
+        [[nodiscard]] permission_state permission(app_permission permission) const noexcept;
+        // 사용자에게 권한을 묻는다. **어느 thread에서 불러도 된다.**
+        //  - 참이면 물었고, 사용자의 답은 앱 메시지로 온다 (`app_delegate::make_permission_message`).
+        //  - 거짓이면 묻지 않았다. 필요 없거나(`not_required`) 이미 받았거나 묻는 길이 없다 — 메시지도 오지 않는다.
+        //  - Android: 다른 권한을 묻는 중이면 줄에 세워 두었다가 앞의 답 뒤에 묻고, 이때도 참이다. 묻는 중이거나 줄에 선
+        //    권한을 다시 물어도 참이며 답은 한 번만 온다.
+        bool request_permission(app_permission permission) const noexcept;
+        // app inbox의 게시·유실 통계다 (임의 스레드에서 조회 가능).
+        // reject_newest 정책이라 포화 중의 게시는 조용히 버려진다
+        // (의도된 한계 — docs/concepts/input-pump.md). 유실 여부는 rejected로 관찰한다.
+        [[nodiscard]] messaging::channel_statistics app_inbox_statistics() const;
+
+        // --- 플랫폼 host만 부르는 것 ---
+        // 부르는 쪽은 창 runner와, 창 없이 host를 조립하는 시험이다. 앱은 부르지 않는다 — 앱도 같은 객체를 받으므로 컴파일러가
+        // 막지는 않는다. `take_*`를 부르면 플랫폼이 실행할 요청이 사라지고, `shutdown`은 logic·input thread를 끝내며,
+        // `post_raw_input`은 OS가 내지 않은 입력을 넣는다.
+
         // 같은 명령이어도 앱이 작업을 마치고 낸 닫기는 사용자 입력의 중복 방지를 비켜 간다.
         // 출처는 명령마다 함께 나른다 — 별도 표식은 다음 사용자 닫기에 남거나 여러 요청을 하나로 뭉친다.
         struct ui_command_request
@@ -198,86 +285,11 @@ namespace luil {
         // 멱등이며 UI thread에서 호출한다.
         void shutdown() noexcept;
 
-        // logic 또는 input thread가 예외로 멈췄는지다 (임의 스레드에서 조회 가능).
-        // 참이면 새 frame과 입력 처리가 더는 없다 — 창을 닫고 종료하는 것이 맞다.
-        //  - 멈춘 thread가 `wake_signals::snapshot`으로 UI thread를 깨운다. 플랫폼 host는 그 신호를 처리할 때마다 이것을 보고
-        //    앱에 알린 뒤(`app_delegate::on_runtime_failure`) 자기 방식으로 끝낸다.
-        [[nodiscard]] bool faulted() const noexcept;
-        // 멈춘 까닭이다: 어느 thread인지와 예외의 `what()`이다 (임의 스레드에서 조회 가능). 멈추지 않았으면 빈 글이다.
-        //  - 둘 다 멈췄으면 먼저 멈춘 쪽의 것이다. 개발자가 읽을 영어 진단이고 올바른 UTF-8이다.
-        [[nodiscard]] std::u8string fault_message() const;
-
         // UI thread 전용 진입점이다 (창 프로시저가 받은 입력을 그대로 넣는다).
         // 입력 inbox는 drop_oldest라 밀리면 오래된 것부터 버려진다.
         void post_raw_input(raw_input_event event) noexcept;
-        // **어느 thread에서 불러도 된다.** app inbox는 MPSC라 넣기가 thread-safe하고
-        // 막히지 않는다 — 라이브러리의 input thread가 이미 UI thread가 아닌 곳에서
-        // 같은 inbox에 넣고 있다.
-        //  - 포화하면 조용히 버려진다 (reject_newest). 유실 여부는
-        //    `app_inbox_statistics`가 답한다. 잃으면 안 되는 것(`http_client_config::deliver` 같은
-        //    worker의 완료 답)은 `post_app_message_holding`으로 보낸다 (http-client-design.md).
-        void post_app_message(app_message message) noexcept;
         // UI thread에서 만든 대화상자 결과를 보낸다. 포화 중에는 logic이 빈자리에 다시 게시한다.
         void post_file_dialog_message(app_message message) noexcept;
-        // `post_app_message`와 같고, 받았으면 이 메시지의 표(0보다 큰 수)를, 버려졌으면 0을 돌려준다.
-        // 표는 게시 순서대로 커진다. `acquired_tree_ticket`이 이 값 이상이면 그 tree는 이 메시지를 처리한 뒤에
-        // 지어졌다 — 플랫폼이 "새 크기로 배치한 tree가 왔는가"를 앱의 협조 없이 아는 길이다
-        // (layered-presentation-design.md).
-        [[nodiscard]] std::uint64_t post_app_message_ticketed(app_message message) noexcept;
-        // `post_app_message`와 같고, logic이 이 메시지를 처리(`logic_driver::handle`이 돌아옴)할 때까지 `work`를 쥐고 있다가
-        // 놓는다. 가득 찬 큐는 순서를 보존해 재시도하고, 빈 메시지와 종료 뒤 요청은 즉시 놓는다. **어느 thread에서 불러도 된다.**
-        //  - iOS host가 뒤로 갈 때의 lifecycle 메시지를 이것으로 게시한다. 앱이 그 메시지를 받아 logic thread에서 저장하는
-        //    동안 OS가 앱을 멈추지 않는다.
-        //  - worker의 완료 답을 잃지 않고 넘기는 길이기도 하다 (`work`는 비워 `{}`로 부른다). 순서를 지키는 것은 이
-        //    함수로 보낸 것끼리라, 큐가 찬 동안 `post_app_message`로 보낸 것이 들고 있는 것을 앞지를 수 있다. 들고
-        //    있는 메시지에는 상한이 없다.
-        void post_app_message_holding(app_message message, background_work work) noexcept;
-        // 배경 작업 시간을 하나 쥔다 (`background_work`). **어느 thread에서 불러도 된다.** 시간을 주지 않는 플랫폼은 빈 값이다.
-        //  - lifecycle 메시지를 처리한 뒤에도 이어지는 저장(worker에 맡긴 쓰기, 망 업로드)이 있으면 앱이 이것을 쥐었다가 끝날 때
-        //    놓는다. logic thread 안에서 오래 저장하면서 만료를 지켜보려는 앱도 처리 첫머리에 쥐고 `expired`를 본다.
-        [[nodiscard]] background_work hold_background_work() const noexcept;
-        // 실행 중 터치 몸짓 설정을 바꾼다. **어느 thread에서 불러도 된다.**
-        // 잘못된 값이면 거짓이고 직전 설정이 남는다.
-        //  - 참은 **게시**의 성공이지 적용 완료가 아니다. input thread가 다음 이벤트를
-        //    처리하기 전(또는 받기 대기의 시간 만료)에 최신 값을 읽은 시점부터 쓴다.
-        //    이미 접수된 입력 큐와의 순서를 묶어 주지 않는다.
-        //  - 진행 중 접촉은 누를 때의 거리·시간을 그대로 쓴다. 끈 몸짓이 진행 중이면
-        //    그 접촉을 취소한다 (`interaction_controller::set_touch_config`).
-        bool set_touch_gesture_config(const touch_gesture_config& config) noexcept;
-        // 햅틱을 한 번 낸다. **어느 thread에서 불러도 된다.** logic thread가 앱 상태에서 정한 순간(쪽이
-        // 넘어감, 끌어 놓기 완료 등)에 쓴다. element 액션은 `haptic_request`를 돌려주면 같은 출력으로 간다.
-        //  - 플랫폼에 출력이 없으면(`config::haptic`이 비었다) 아무 일도 없다. 사용자가 시스템에서 진동을
-        //    껐으면 플랫폼이 조용히 둔다.
-        void perform_haptic(haptic_feedback feedback) const noexcept;
-        // 클립보드 요청을 UI thread에 넘긴다. **어느 thread에서 불러도 된다.** logic thread가 앱 상태에서 정한
-        // 순간(골라 둔 파일의 잘라내기·복사)에 쓴다. element 액션은 같은 요청을 돌려주면 같은 길로 간다.
-        //  - 플랫폼이 클립보드 길을 꽂지 않았으면(`wake_signals::clipboard`가 비었다) 아무 일도 없다.
-        void post_clipboard_request(clipboard_request request) noexcept;
-        // 창 명령(`ui_command`)을 UI thread에 넘긴다. **어느 thread에서 불러도 된다.** logic thread가 앱 상태에서 정한
-        // 순간(기다리던 비동기 작업이 끝났다)에 앱을 끝내거나 주 창을 닫는 길이다. element 액션이 같은 명령을 돌려주면
-        // 같은 큐로 간다.
-        //  - `ui_command::application_exit`는 주 창의 닫힘 훅(`ui_frame::close`)을 거치지 않고 끝낸다. 훅이 종료를 미뤄
-        //    두었다가 작업이 끝난 뒤 정말로 끝내는 길이 이것이다.
-        //  - `ui_command::window_close`는 사용자가 닫기를 누른 것과 같다 — 훅이 있으면 훅을 다시 거친다.
-        //  - 플랫폼이 창 명령의 길을 꽂지 않았으면(`wake_signals::ui_command`가 비었다) 아무 일도 없다.
-        void post_ui_command(ui_command command) noexcept;
-        // 앱 정의 UI 명령(`app_ui_command` — 셸 실행·파일 대화상자 같은 것)을 UI thread에 넘긴다. **어느 thread에서 불러도
-        // 된다.** 오래 걸리는 작업이 끝난 순간 logic thread가 앱 상태에서 정한 명령을 내는 길이다. element 액션이 같은
-        // 명령을 돌려주면 같은 큐로 가서, 둘이 섞여도 낸 차례대로 `app_delegate::execute_app_ui_command`에 간다.
-        //  - 플랫폼이 길을 꽂지 않았으면(`wake_signals::app_ui_command`가 비었다) 아무 일도 없다.
-        void post_app_ui_command(app_ui_command command) noexcept;
-        // 화면 남기기·녹화 요청(`capture_command`)을 UI thread에 넘긴다. **어느 thread에서 불러도 된다.** element 액션이
-        // 돌려준 요청과 같은 큐·같은 처리다 (`post_app_ui_command`와 같은 규약).
-        //  - 플랫폼이 길을 꽂지 않았으면(`wake_signals::capture`가 비었다) 아무 일도 없다.
-        void post_capture_command(capture_command command) noexcept;
-        // 권한의 지금 상태다. **어느 thread에서 불러도 된다.**
-        [[nodiscard]] permission_state permission(app_permission permission) const noexcept;
-        // 사용자에게 권한을 묻는다. **어느 thread에서 불러도 된다.**
-        //  - 참이면 물었고, 사용자의 답은 앱 메시지로 온다 (`app_delegate::make_permission_message`).
-        //  - 거짓이면 묻지 않았다. 필요 없거나(`not_required`) 이미 받았거나 묻는 길이 없다 — 메시지도 오지 않는다.
-        //  - Android: 다른 권한을 묻는 중이면 줄에 세워 두었다가 앞의 답 뒤에 묻고, 이때도 참이다. 묻는 중이거나 줄에 선
-        //    권한을 다시 물어도 참이며 답은 한 번만 온다.
-        bool request_permission(app_permission permission) const noexcept;
         // 아래 셋도 UI thread 전용이다 — 마지막으로 본 판을 멤버에 들고 있어서다.
         // 마지막으로 게시된 frame이다.
         // 새 것이 없으면 이전 값이다.
@@ -307,10 +319,6 @@ namespace luil {
         [[nodiscard]] std::vector<clipboard_request> take_clipboard_requests();
         // input thread가 큐에 넣은 화면 남기기·녹화 요청을 모두 꺼낸다 (UI thread 전용).
         [[nodiscard]] std::vector<capture_command> take_capture_requests();
-        // app inbox의 게시·유실 통계다 (임의 스레드에서 조회 가능).
-        // reject_newest 정책이라 포화 중의 게시는 조용히 버려진다
-        // (의도된 한계 — docs/concepts/input-pump.md). 유실 여부는 rejected로 관찰한다.
-        [[nodiscard]] messaging::channel_statistics app_inbox_statistics() const;
 
     private:
         void logic_thread_main();

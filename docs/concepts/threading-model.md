@@ -75,4 +75,6 @@ Win32 host는 주 창을 막은 모달 대화상자가 떠 있거나, 사용자�
 - 신호를 처리할 때마다 `app_host::faulted()`를 보고, 참이면 "실행 중 실패"의 규칙대로 한 번 알리고 끝낸다. 그리기와 화면 남기기의 실패도 같은 훅으로 보낸다.
 - 표면마다 GPU·CPU 렌더러 생성 함수를 `renderer_factories`로 넘겨 `renderer_host`를 세운다.
 
+`app_host`의 공개 면은 [헤더](../../include/luil/app/app_host.h)에서 두 구역으로 갈린다. 앱이 부르는 구역은 메시지와 UI 요청의 게시, 권한, 햅틱, 터치 몸짓 설정, 배경 작업 시간, 진단이다. 플랫폼 host만 부르는 구역은 조립 값과 생성·종료, 입력 넣기, 게시본 집기, 큐 꺼내기다. 앱의 delegate 훅도 같은 `app_host&`를 받으므로 컴파일러는 구역을 지키지 않는다. 형을 둘로 가르면 훅의 서명이 바뀌어 앱 코드가 깨지므로 한 클래스로 둔다.
+
 Win32 host는 [`win32_window.h`](../../include/luil/win32/win32_window.h)의 `run_application_window()`이고, Android가 같은 자리에 서는 모양은 [Android 플랫폼 구조](../android-design.md)에 있다.
