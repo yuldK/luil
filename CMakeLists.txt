@@ -382,6 +382,12 @@ if(LUIL_ENABLE_ASAN)
     endif()
     set(LUIL_INSTALL OFF)
 endif()
+# 바깥에서 온 바이트를 읽는 분석기의 libFuzzer 진입점을 짓는다 (tests/fuzz).
+#  - 라이브러리까지 퍼징용으로 계측하므로 제 `main`을 가진 test와 한 빌드에 두지 않는다.
+option(LUIL_BUILD_FUZZERS "Build the libFuzzer entry points (requires LUIL_ENABLE_ASAN, excludes LUIL_BUILD_TESTS)." OFF)
+if(LUIL_BUILD_FUZZERS AND (NOT LUIL_ENABLE_ASAN OR LUIL_BUILD_TESTS OR LUIL_BUILD_EXAMPLES))
+    message(FATAL_ERROR "LUIL_BUILD_FUZZERS requires LUIL_ENABLE_ASAN=ON with LUIL_BUILD_TESTS and LUIL_BUILD_EXAMPLES off (preset vs2026-fuzz).")
+endif()
 # Direct3D 12 렌더러를 넣는다. 끄면 CPU 렌더러만 남는다 — `automatic`은 CPU로
 # 그리고 `direct3d`를 명시한 창은 만들기에 실패한다. 공개 API는 그대로다.
 # 작은 앱이 D3D12 드라이버 몫의 상주 메모리와 Ganesh 코드를 빼는 자리다:
@@ -606,7 +612,7 @@ include("${LUIL_CMAKE_DIRECTORY}/string_table.cmake")
 
 # `include(CTest)`는 dashboard target을 함께 만들어 솔루션을 부풀린다.
 # 필요한 것은 test 등록뿐이라 enable_testing만 쓴다.
-if(LUIL_BUILD_TESTS)
+if(LUIL_BUILD_TESTS OR LUIL_BUILD_FUZZERS)
     enable_testing()
 endif()
 
@@ -630,6 +636,10 @@ elseif(LUIL_PLATFORM STREQUAL "ios" AND LUIL_BUILD_EXAMPLES)
 endif()
 if(LUIL_BUILD_TESTS)
     add_subdirectory(tests)
+endif()
+if(LUIL_BUILD_FUZZERS)
+    luil_instrument_for_fuzzing(luil_core luil_md4c)
+    add_subdirectory(tests/fuzz)
 endif()
 if(LUIL_ENABLE_ASAN)
     luil_deploy_msvc_asan_runtime()

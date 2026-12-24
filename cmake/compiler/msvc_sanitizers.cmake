@@ -1,7 +1,7 @@
 include_guard(GLOBAL)
 
-# MSVC의 AddressSanitizer 구성이다 (LUIL_ENABLE_ASAN).
-# 개발용 구성이라 라이브러리를 배포하거나 설치하는 데 쓰지 않는다 (docs/concepts/build-system.md의 "메모리 오류 검사").
+# MSVC의 AddressSanitizer와 libFuzzer 구성이다 (LUIL_ENABLE_ASAN, LUIL_BUILD_FUZZERS).
+# 개발용 구성이라 라이브러리를 배포하거나 설치하는 데 쓰지 않는다 (docs/concepts/build-system.md의 "메모리 오류 검사"와 "퍼징").
 
 # 이 구성에서 돌 수 있는지 본다.
 #  - `/fsanitize=address`는 Debug가 거는 `/RTC1`과 함께 설 수 없다. 최적화한 구성만 받는다.
@@ -39,6 +39,16 @@ endmacro()
 function(luil_match_skia_asan_layout skia_target)
     target_compile_options("${skia_target}" INTERFACE
         "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/FI${LUIL_CMAKE_DIRECTORY}/compiler/skia_asan_layout.h>")
+endfunction()
+
+# libFuzzer의 coverage 계측을 건다. 퍼징 실행 파일과 그것이 부르는 라이브러리에만 쓴다.
+# 계측한 개체가 `main`까지 담은 libFuzzer 라이브러리를 링커에 알리므로, 실행 파일에는 `LLVMFuzzerTestOneInput`만 둔다.
+function(luil_instrument_for_fuzzing)
+    foreach(target IN LISTS ARGN)
+        target_compile_options("${target}" PRIVATE
+            "$<$<COMPILE_LANG_AND_ID:C,MSVC>:/fsanitize=fuzzer>"
+            "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/fsanitize=fuzzer>")
+    endforeach()
 endfunction()
 
 function(luil_collect_executables variable directory)

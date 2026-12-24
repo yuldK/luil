@@ -71,6 +71,27 @@ ctest --preset vs2026-asan
 - Skia의 일부 형은 ASan으로 컴파일하면 멤버가 하나 늘어 패키지와 크기가 어긋난다. [skia_asan_layout.h](../../cmake/compiler/skia_asan_layout.h)를 모든 소스의 맨 앞에 들여 배치를 맞춘다.
 - MSVC에는 UndefinedBehaviorSanitizer와 ThreadSanitizer가 없다. 이 구성은 메모리 오류만 본다.
 
+### 퍼징
+
+`LUIL_BUILD_FUZZERS`는 바깥에서 온 바이트를 읽는 분석기마다 libFuzzer 진입점 하나를 짓는다 ([tests/fuzz](../../tests/fuzz/CMakeLists.txt)). DNS 응답, 서식 HTML, 마크다운, 클립보드 DIB, 그림 해독, 둘째 인스턴스가 보내는 글(Windows와 Unix 소켓)이다. 라이브러리까지 퍼징용으로 계측하므로 `LUIL_ENABLE_ASAN`이 있어야 하고 테스트·예제와 한 빌드에 두지 않는다.
+
+```powershell
+cmake --preset vs2026-fuzz
+cmake --build --preset vs2026-fuzz
+ctest --preset vs2026-fuzz
+```
+
+ctest는 씨앗을 짓고(`luil_fuzz_seeds`) 진입점마다 한 번씩만 돌린다. 새 입력을 찾는 실행은 시간을 정해 따로 한다. 새로 찾은 입력은 첫 폴더에 쌓이고, 오류를 낸 입력은 `artifact_prefix` 자리에 파일로 남는다. 그 파일 하나를 인자로 주면 같은 오류를 다시 낸다.
+
+```powershell
+New-Item -ItemType Directory build/fuzz-corpus/dns_message
+build/vs2026-fuzz/tests/fuzz/Release/luil_fuzz_dns_message.exe `
+  -max_total_time=600 -rss_limit_mb=2048 -artifact_prefix=build/fuzz-corpus/ `
+  build/fuzz-corpus/dns_message build/vs2026-fuzz/tests/fuzz/seeds/dns_message
+```
+
+진입점은 죽지 않는지만이 아니라 분석기의 계약(왕복하면 같은 값, 상한, 구간의 차례)도 함께 본다. 씨앗은 테스트의 견본과 짓기 함수로 만들며 저장소에 바이너리로 두지 않는다. 그림 해독의 코덱은 계측하지 않은 Skia 패키지에 있어, 새 길을 찾는 신호가 luil의 코드에서만 온다.
+
 ## Android
 
 Android에서는 플랫폼을 모르는 층(`luil_core`)과 그 test(`luil_core_tests`), GameActivity 위의 앱 host(`luil`), 예제를 세운다 ([Android 플랫폼 구조](../android-design.md)). 같은 CMake가 대상 플랫폼을 보고 갈린다. Windows에서는 RC 언어·Windows 검사·MSVC 옵션을, Android에서는 [`platform/android.cmake`](../../cmake/platform/android.cmake)의 검사와 [`compiler/clang.cmake`](../../cmake/compiler/clang.cmake)의 `-Wall -Wextra -Werror`를 쓴다. 설치·Direct3D·웹뷰는 Android 구성에서 꺼진다.

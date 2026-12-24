@@ -152,6 +152,24 @@
             }
         },
         {
+            "name": "vs2022-fuzz",
+            "displayName": "Visual Studio 2022 x64 libFuzzer entry points (Release)",
+            "inherits": "vs2022-asan",
+            "cacheVariables": {
+                "LUIL_BUILD_TESTS": "OFF",
+                "LUIL_BUILD_FUZZERS": "ON"
+            }
+        },
+        {
+            "name": "vs2026-fuzz",
+            "displayName": "Visual Studio 2026 x64 libFuzzer entry points (Release)",
+            "inherits": "vs2026-asan",
+            "cacheVariables": {
+                "LUIL_BUILD_TESTS": "OFF",
+                "LUIL_BUILD_FUZZERS": "ON"
+            }
+        },
+        {
             "name": "vs2022-examples",
             "hidden": true,
             "displayName": "Visual Studio 2022 x64 with examples",
@@ -423,6 +441,22 @@
             "configuration": "Release"
         },
         {
+            "name": "vs2022-fuzz",
+            "configurePreset": "vs2022-fuzz",
+            "configuration": "Release",
+            "targets": [
+                "luil_fuzz"
+            ]
+        },
+        {
+            "name": "vs2026-fuzz",
+            "configurePreset": "vs2026-fuzz",
+            "configuration": "Release",
+            "targets": [
+                "luil_fuzz"
+            ]
+        },
+        {
             "name": "android-arm64-core-debug",
             "configurePreset": "android-arm64-core",
             "configuration": "Debug"
@@ -542,6 +576,28 @@
         {
             "name": "vs2026-asan",
             "configurePreset": "vs2026-asan",
+            "configuration": "Release",
+            "output": {
+                "outputOnFailure": true
+            },
+            "execution": {
+                "noTestsAction": "error"
+            }
+        },
+        {
+            "name": "vs2022-fuzz",
+            "configurePreset": "vs2022-fuzz",
+            "configuration": "Release",
+            "output": {
+                "outputOnFailure": true
+            },
+            "execution": {
+                "noTestsAction": "error"
+            }
+        },
+        {
+            "name": "vs2026-fuzz",
+            "configurePreset": "vs2026-fuzz",
             "configuration": "Release",
             "output": {
                 "outputOnFailure": true
