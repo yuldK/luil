@@ -222,6 +222,7 @@ namespace luil::ios {
 @interface LuilIosWebViewDelegate : NSObject <WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler>
 @property(nonatomic, assign) luil::ios::webview_host::entry* entry;
 @property(nonatomic, assign) std::shared_ptr<std::function<void(luil::app_message)>>* deliver;
+@property(nonatomic, assign) std::shared_ptr<std::function<void()>>* redrawRequester;
 @end
 
 namespace {
@@ -428,12 +429,15 @@ namespace {
 - (void)webView:(WKWebView*)webView didFinishNavigation:(WKNavigation*)navigation
 {
     static_cast<void>(navigation);
+    const bool first_document { self.entry != nullptr && self.entry->loaded == false };
     if (self.entry != nullptr)
     {
         self.entry->loaded = true;
         apply_pinch(webView, self.entry->want.policy.pinch_zoom_enabled);
     }
     report_simple(self.entry, self.deliver, webview_event_kind::navigation_completed, url_text(webView.URL), {}, true, u8"navigation");
+    if (first_document && self.redrawRequester != nullptr && *self.redrawRequester != nullptr && **self.redrawRequester != nullptr)
+        (**self.redrawRequester)();
 }
 
 - (void)webView:(WKWebView*)webView didFailProvisionalNavigation:(WKNavigation*)navigation withError:(NSError*)error
@@ -644,6 +648,11 @@ namespace luil::ios {
         *focus_reporter_ = std::move(reporter);
     }
 
+    void webview_host::set_redraw_requester(std::function<void()> requester)
+    {
+        *redraw_requester_ = std::move(requester);
+    }
+
     webview_host::entry* webview_host::find(const std::u8string& id) noexcept
     {
         const auto found { std::ranges::find_if(entries_, [&id](const std::unique_ptr<entry>& candidate) { return candidate->want.id == id; }) };
@@ -714,6 +723,7 @@ namespace luil::ios {
         LuilIosWebViewDelegate* const delegate { [LuilIosWebViewDelegate new] };
         delegate.entry = &target;
         delegate.deliver = &deliver_;
+        delegate.redrawRequester = &redraw_requester_;
         [content addScriptMessageHandler:delegate name:bridge_name];
         configuration.userContentController = content;
 
@@ -928,6 +938,7 @@ namespace luil::ios {
         {
             delegate.entry = nullptr;
             delegate.deliver = nullptr;
+            delegate.redrawRequester = nullptr;
         }
         LuilIosWebView* const view { (LuilIosWebView*)target.view };
         view.entry = nullptr;
@@ -946,6 +957,7 @@ namespace luil::ios {
     {
         *deliver_ = nullptr;
         *focus_reporter_ = nullptr;
+        *redraw_requester_ = nullptr;
         for (std::unique_ptr<entry>& target : entries_)
             tear_down(*target);
         entries_.clear();
