@@ -48,6 +48,8 @@ namespace luil {
     //  - Windows: 대상이 있으면 그 속성(숨김·시스템·보관·색인 제외)·생성 시각·따로 준 접근 규칙(DACL)을 새 파일에 옮긴다.
     //    소유자, 대체 데이터 스트림, 압축·암호화 지정은 옮기지 않는다. 다른 프로세스가 잠깐 쥐어 이름을 바꾸지 못하면
     //    310 ms 안에서 여섯 번까지 시도한다. 읽기 전용 대상은 `failed`다.
+    //  - macOS·iOS: 대상이 심볼릭 링크면 따라가 그 끝의 파일을 바꾼다. 대상이 있으면 그 권한·그룹·확장 속성·ACL을 새 파일에
+    //    옮기고, 새 문서는 umask를 따른다. 만든 시각과 하드 링크의 다른 이름은 옮기지 않는다.
     //  - 폴더가 없으면 `failed`다 (만들지 않는다).
     [[nodiscard]] platform_result replace_file_atomically(std::u8string_view path, std::span<const std::uint8_t> contents);
     [[nodiscard]] platform_result replace_file_atomically(std::u8string_view path, std::span<const std::uint8_t> contents, file_save_options options);

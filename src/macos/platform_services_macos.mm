@@ -13,13 +13,16 @@
 
 #include <cerrno>
 #include <chrono>
+#include <climits>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include <copyfile.h>
 #include <fcntl.h>
 #include <pthread.h>
 #if TARGET_OS_IPHONE == 0
@@ -37,7 +40,8 @@ extern char** environ;
 // 플랫폼 도구의 macOS·iOS 쪽이다 (platform-services-design.md).
 //  - iOS는 같은 파일을 쓰고 다른 것만 가른다: 파일 관리자에서 보이기와 프로그램 띄우기는 없다(샌드박스가 다른 프로세스를
 //    띄우지 못하게 한다). 주소 열기는 UIApplication이다.
-//  - 파일 바꾸기·잠금은 Android와 같은 POSIX 호출이다. 우선순위는 QoS(`pthread_set_qos_class_self_np`)다.
+//  - 파일 바꾸기·잠금은 POSIX 호출이다. 바꾸기는 대상의 권한·속성과 심볼릭 링크를 지킨다. 우선순위는
+//    QoS(`pthread_set_qos_class_self_np`)다.
 //  - 주소 열기와 Finder에서 보이기는 NSWorkspace, 언어와 주의 첫날은 NSLocale·NSCalendar다.
 //  - 단일 인스턴스와 인자 넘기기는 single_instance_macos.mm이다.
 namespace luil {
@@ -112,6 +116,70 @@ namespace luil {
             }
             return true;
         }
+
+        // 심볼릭 링크를 따라 실제로 바꿀 경로를 찾는다. 링크 자리에 새 파일을 놓으면 링크가 보통 파일이 되고 원래 대상은
+        // 옛 내용에 남는다.
+        //  - 끊긴 링크는 링크가 가리키는 자리에 만든다 (링크를 열어 쓰는 것과 같다). 고리는 실패다.
+        [[nodiscard]] std::optional<std::string> follow_links(std::string path)
+        {
+            for (int hop { 0 }; hop < 32; ++hop)
+            {
+                struct stat information {};
+                if (::lstat(path.c_str(), &information) != 0 || S_ISLNK(information.st_mode) == false)
+                    return path;
+                char link[PATH_MAX] {};
+                const ssize_t length { ::readlink(path.c_str(), link, sizeof(link)) };
+                if (length <= 0 || static_cast<std::size_t>(length) >= sizeof(link))
+                    return std::nullopt;
+                const std::string destination { link, static_cast<std::size_t>(length) };
+                // 상대 링크는 링크가 든 폴더가 기준이다. `..`는 커널이 풀게 글자 그대로 잇는다.
+                const std::size_t slash { path.rfind('/') };
+                if (destination.front() == '/' || slash == std::string::npos)
+                    path = destination;
+                else
+                    path = path.substr(0, slash + 1) + destination;
+            }
+            errno = ELOOP;
+            return std::nullopt;
+        }
+
+        // 대상과 같은 폴더에 호출마다 새 이름으로 연다. `mkstemp`는 늘 0600이라 새 문서가 umask를 따르지 못한다.
+        [[nodiscard]] int create_temporary(const std::string& target, const mode_t mode, std::string& temporary)
+        {
+            for (int attempt { 0 }; attempt < 16; ++attempt)
+            {
+                temporary = target + ".tmp." + std::to_string(::arc4random_uniform(1'000'000));
+                const int file { ::open(temporary.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, mode) };
+                if (file >= 0 || errno != EEXIST)
+                    return file;
+            }
+            return -1;
+        }
+
+        // 이름 바꾸기로 놓는 파일은 임시 파일의 권한과 속성을 갖는다. 바꾸기 전에 대상의 것을 옮겨, 저장할 때마다 다른
+        // 사용자·도구의 접근이 끊기거나 실행 비트·확장 속성이 사라지지 않게 한다. 옮기지 못해도 저장은 한다.
+        void carry_over_metadata(const std::string& target, const struct stat& existing, const int file) noexcept
+        {
+            // 확장 속성과 ACL이다. 권한을 좁히기 전에 옮긴다. `COPYFILE_STAT`는 옛 파일의 시각까지 옮겨 새 내용이 고치지 않은
+            // 것처럼 보이므로 쓰지 않는다.
+            if (const int source { ::open(target.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC) }; source >= 0)
+            {
+                static_cast<void>(::fcopyfile(source, file, nullptr, COPYFILE_ACL | COPYFILE_XATTR));
+                ::close(source);
+            }
+            mode_t mode { static_cast<mode_t>(existing.st_mode & 0777) };
+            // 남의 소유는 바꿀 권한이 없으면 지금 사용자가 갖는다. 그룹을 옮기지 못하면 그룹 권한을 다른 사용자의 것까지로
+            // 좁힌다 — 옛 그룹에 준 권한이 다른 그룹에 열리지 않는다.
+            if (::fchown(file, existing.st_uid, existing.st_gid) != 0 && ::fchown(file, static_cast<uid_t>(-1), existing.st_gid) != 0)
+            {
+                struct stat made {};
+                if (::fstat(file, &made) != 0 || made.st_gid != existing.st_gid)
+                    mode = static_cast<mode_t>((mode & ~070) | ((mode & 007) << 3));
+            }
+            static_cast<void>(::fchmod(file, mode));
+            if ((existing.st_flags & UF_HIDDEN) != 0)
+                static_cast<void>(::fchflags(file, UF_HIDDEN));
+        }
     }
 
     bool reset_file_save_revision(const std::u8string_view path)
@@ -135,14 +203,22 @@ namespace luil {
     {
         if (path.empty())
             return { platform_status::failed, u8"The file path is empty.", std::nullopt };
-        const std::string target { macos::narrow(path) };
-        std::string temporary { target + ".tmp.XXXXXX" };
-        const int file { ::mkstemp(temporary.data()) };
+        const std::optional<std::string> resolved { follow_links(macos::narrow(path)) };
+        if (resolved.has_value() == false)
+            return errno_failure(u8"Failed to follow the symbolic link");
+        const std::string& target { *resolved };
+        struct stat existing {};
+        const bool replacing { ::stat(target.c_str(), &existing) == 0 && S_ISREG(existing.st_mode) };
+        std::string temporary {};
+        // 있던 문서를 바꿀 때는 권한을 옮기기 전까지 소유자만 읽는다. 새 문서는 0666으로 열어 umask를 따르게 한다.
+        const int file { create_temporary(target, static_cast<mode_t>(replacing ? 0600 : 0666), temporary) };
         if (file < 0)
             return errno == ENOENT ? platform_result { platform_status::failed, u8"The folder of the file does not exist.", std::nullopt } : errno_failure(u8"Failed to create the temporary file");
-        static_cast<void>(::fcntl(file, F_SETFD, FD_CLOEXEC));
+        bool written { write_all(file, contents) };
+        if (written && replacing)
+            carry_over_metadata(target, existing, file);
         // macOS의 fsync는 장치 캐시까지 내리지 않는다. 이름을 바꾸기 전에 F_FULLFSYNC로 내린다.
-        const bool written { write_all(file, contents) && (::fcntl(file, F_FULLFSYNC) == 0 || ::fsync(file) == 0) };
+        written = written && (::fcntl(file, F_FULLFSYNC) == 0 || ::fsync(file) == 0);
         const platform_result failed_write { written ? success() : errno_failure(u8"Failed to write the temporary file") };
         const int closed { ::close(file) };
         if (closed != 0 && written)
