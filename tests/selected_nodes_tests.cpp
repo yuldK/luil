@@ -157,6 +157,8 @@ namespace {
         std::shared_ptr<luil::ui_tree> tree {};
         std::function<std::unique_ptr<luil::ui_element>(const luil::dock_floating_context&)> floating_header {};
         float floating_header_height { 0.0f };
+        // dock이 서는 자리다 (논리 픽셀).
+        luil::size_f extent { 1000.0f, 600.0f };
 
         std::shared_ptr<luil::ui_tree> build(const float scale = 1.0f)
         {
@@ -170,7 +172,7 @@ namespace {
             };
             config.floating_header = floating_header;
             config.floating_header_height = floating_header_height;
-            tree =std::make_shared<luil::ui_tree>(luil::make_arranged_tree(std::make_unique<luil::dock_element>(std::move(config)), { 0.0f, 0.0f, 1000.0f * scale, 600.0f * scale }, scale));
+            tree =std::make_shared<luil::ui_tree>(luil::make_arranged_tree(std::make_unique<luil::dock_element>(std::move(config)), { 0.0f, 0.0f, extent.width * scale, extent.height * scale }, scale));
             return tree;
         }
     };
@@ -1253,6 +1255,31 @@ TEST_CASE("dock: a detached tab lands where it was dropped even with a floating 
         INFO("scale " << scale);
         CHECK(moved->bounds().x == Catch::Approx(release.x - payload.grab_offset_x));
         CHECK(moved->bounds().y == Catch::Approx(release.y - payload.grab_offset_y));
+    }
+}
+
+TEST_CASE("dock: a tab detached from a small dock stores the size that is shown", "[selected][dock]")
+{
+    for (const float scale : { 1.0f, 2.0f })
+    {
+        dock_fixture fixture {};
+        fixture.layout = three_groups();
+        fixture.extent = { 300.0f, 200.0f };
+        const auto tree { fixture.build(scale) };
+        const auto* console_tab { find_id(*tree->root(), { luil::ui_element_kind::tab, u8"console" }) };
+        REQUIRE(console_tab != nullptr);
+        const auto payload { console_tab->drag()->make_payload({ console_tab->id(), console_tab->bounds().x + 5.0f, console_tab->bounds().y + 5.0f }) };
+        luil::drag_release release {};
+        release.x = 30.0f * scale;
+        release.y = 20.0f * scale;
+        const auto commands { messages_of<luil::dock_command>(console_tab->drag()->on_unclaimed_drop(payload, release)) };
+        REQUIRE(commands.size() == 1);
+        INFO("scale " << scale);
+        CHECK(commands[0].bounds.width == Catch::Approx(300.0f));
+        CHECK(commands[0].bounds.height == Catch::Approx(200.0f));
+        // 놓은 자리는 그대로 싣는다.
+        CHECK(commands[0].bounds.x == Catch::Approx(30.0f - payload.grab_offset_x / scale));
+        CHECK(commands[0].bounds.y == Catch::Approx(20.0f - payload.grab_offset_y / scale));
     }
 }
 

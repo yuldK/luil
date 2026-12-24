@@ -290,9 +290,13 @@ namespace luil {
             };
             tabs.unclaimed_drop = [emit, geometry = geometry_](const drag_payload& payload, const drag_release& release) {
                 const float scale { geometry->scale };
+                // 배치는 보이는 크기만 dock 안으로 들인다. 더 크게 실으면 저장한 크기가 보이는 크기와 갈라지므로 여기서 다듬는다.
+                //  - 폭이나 높이가 0이면 `apply_dock_command`가 놓은 자리까지 버리므로, 크기를 모르는 축은 그대로 둔다.
+                const float width { geometry->bounds.width > 0.0f ? std::min(360.0f, geometry->bounds.width / scale) : 360.0f };
+                const float height { geometry->bounds.height > 0.0f ? std::min(240.0f, geometry->bounds.height / scale) : 240.0f };
                 // 머리가 서는 dock에서는 그 높이만큼 위에서 시작해야 탭이 놓은 자리에 선다.
                 return emit({ .operation = dock_operation::detach, .panel = payload.dragged_owner,
-                    .bounds = { (release.x - geometry->bounds.x - payload.grab_offset_x) / scale, (release.y - geometry->bounds.y - payload.grab_offset_y) / scale - geometry->header, 360.0f, 240.0f }, .release = release
+                    .bounds = { (release.x - geometry->bounds.x - payload.grab_offset_x) / scale, (release.y - geometry->bounds.y - payload.grab_offset_y) / scale - geometry->header, width, height }, .release = release
                 });
             };
         }
