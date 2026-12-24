@@ -4,6 +4,7 @@
 #include "text/skia_setup.h"
 #include "ui/font_synthesis.h"
 #include "ui/single_line_text.h"
+#include "ui/tab_stops.h"
 #include "ui/text_layout_skia.h"
 
 #include "luil/text/utf8_text.h"
@@ -92,6 +93,35 @@ namespace luil {
         // 그리기 thread와 입력 thread(측정)가 함께 읽으므로 atomic이다.
         std::atomic<single_line_break> installed_line_break { single_line_break::space };
 
+        // shape하지 않는 한 줄을 face가 같은 조각으로 나눠 차례로 `visit(조각, 글꼴, 줄 처음에서 잰 자리)`에 넘기고 줄의
+        // 폭을 낸다. 그리기와 재기가 같은 걸음을 써야 caret과 글자가 맞는다.
+        //  - 탭은 glyph로 그리지 않고 다음 탭 멈춤으로 건너뛴다 (`tab_stops.h`). 글 배치와 같은 간격이다.
+        template<typename visitor_type>
+        float walk_unshaped_line(const std::u8string_view drawable, const SkFont& font, const visitor_type& visit)
+        {
+            const float interval { tab_stop_interval(font) };
+            float pen { 0.0f };
+            for (std::size_t begin { 0 };;)
+            {
+                const auto tab { drawable.find(u8'\t', begin) };
+                for (const text_run& run : split_text_runs(drawable.substr(begin, tab - begin), font))
+                {
+                    if (run.text.empty())
+                        continue;
+                    // 크기·품질 같은 나머지 설정은 그대로 두고 typeface만 바꾼다. 덧칠·눕힘은 대체 face에 맞춰 다시 건다.
+                    SkFont run_font { font };
+                    if (run.typeface != nullptr)
+                        use_face(run_font, run.typeface, font_style_of(font));
+                    visit(run.text, run_font, pen);
+                    pen += run_font.measureText(run.text.data(), run.text.size(), SkTextEncoding::kUTF8);
+                }
+                if (tab == std::u8string_view::npos)
+                    return pen;
+                pen = next_tab_stop(pen, interval);
+                begin = tab + 1u;
+            }
+        }
+
         // 줄바꿈이 없는 한 줄을 그린다.
         // 배치에는 원문을 그대로 넘긴다. 잘못된 byte는 배치가 offset을 지키며 U+FFFD glyph로 그리고 Skia에 UTF-8로 넘기지 않는다.
         //  - 고친 사본을 넘기면 같은 글이 입력 칸의 배치와 다른 backend로 재여 폭이 갈린다.
@@ -107,25 +137,9 @@ namespace luil {
             }
             std::u8string storage {};
             const std::u8string_view drawable { drawable_text(text, storage) };
-            const SkFont adjusted { quality_font(font) };
-            float pen { x };
-            for (const text_run& run : split_text_runs(drawable, adjusted))
-            {
-                if (run.text.empty())
-                    continue;
-                if (run.typeface == nullptr)
-                {
-                    canvas.drawSimpleText(run.text.data(), run.text.size(), SkTextEncoding::kUTF8, pen, y, adjusted, paint);
-                    pen += adjusted.measureText(run.text.data(), run.text.size(), SkTextEncoding::kUTF8);
-                    continue;
-                }
-
-                // 크기·품질 같은 나머지 설정은 그대로 두고 typeface만 바꾼다. 덧칠·눕힘은 대체 face에 맞춰 다시 건다.
-                SkFont run_font { adjusted };
-                use_face(run_font, run.typeface, font_style_of(adjusted));
-                canvas.drawSimpleText(run.text.data(), run.text.size(), SkTextEncoding::kUTF8, pen, y, run_font, paint);
-                pen += run_font.measureText(run.text.data(), run.text.size(), SkTextEncoding::kUTF8);
-            }
+            walk_unshaped_line(drawable, quality_font(font), [&](const std::u8string_view piece, const SkFont& piece_font, const float pen) {
+                canvas.drawSimpleText(piece.data(), piece.size(), SkTextEncoding::kUTF8, x + pen, y, piece_font, paint);
+            });
         }
 
         // 줄바꿈이 없는 한 줄의 폭이다.
@@ -139,22 +153,8 @@ namespace luil {
             std::u8string storage {};
             const std::u8string_view drawable { drawable_text(text, storage) };
             // 그리기와 같은 품질 설정으로 재야 caret 자리와 글자가 일치한다.
-            const SkFont adjusted { quality_font(font) };
-            float width { 0.0f };
-            for (const text_run& run : split_text_runs(drawable, adjusted))
-            {
-                if (run.text.empty())
-                    continue;
-                if (run.typeface == nullptr)
-                {
-                    width += adjusted.measureText(run.text.data(), run.text.size(), SkTextEncoding::kUTF8);
-                    continue;
-                }
-                SkFont run_font { adjusted };
-                use_face(run_font, run.typeface, font_style_of(adjusted));
-                width += run_font.measureText(run.text.data(), run.text.size(), SkTextEncoding::kUTF8);
-            }
-            return width;
+            return walk_unshaped_line(drawable, quality_font(font), [](const std::u8string_view, const SkFont&, const float) {
+            });
         }
     }
 

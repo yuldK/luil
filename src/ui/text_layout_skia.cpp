@@ -6,6 +6,7 @@
 #include "luil/ui/draw_primitives.h"
 #include "ui/font_synthesis.h"
 #include "ui/ligature_carets.h"
+#include "ui/tab_stops.h"
 #include "ui/text_layout_internal.h"
 #include "ui/text_shaping.h"
 
@@ -280,6 +281,73 @@ namespace luil {
             result.width = pen;
             result.ink_bounds = ink_of(*drawing);
             set_metrics(result, font, height, drawing.get());
+            result.drawing = std::move(drawing);
+            return result;
+        }
+
+        // 탭에서 갈라 조각마다 shape하고 다음 탭 멈춤에 이어 붙인다. 탭 자신은 glyph 없이 멈춤까지의 폭을 가진 cluster다.
+        //  - 문단 방향이 왼쪽에서 오른쪽이라 탭이 나눈 조각은 원문 차례로 왼쪽부터 선다.
+        template<typename shaper_type>
+        text_layout_segment tabbed_segment(const std::u8string_view text, const std::size_t offset, const SkFont& font, const float line_height, const shaper_type& shape_piece)
+        {
+            const float interval { tab_stop_interval(font) };
+            text_layout_segment result {};
+            auto drawing { std::make_shared<glyph_drawing>() };
+            drawing->base_font = font;
+            float pen { 0.0f };
+            for (std::size_t begin { 0 };;)
+            {
+                const auto tab { text.find(u8'\t', begin) };
+                const auto end { tab == std::u8string_view::npos ? text.size() : tab };
+                if (end > begin)
+                {
+                    const text_layout_segment piece { shape_piece(text.substr(begin, end - begin), offset + begin) };
+                    for (auto cluster : piece.clusters)
+                    {
+                        cluster.begin += begin;
+                        cluster.end += begin;
+                        cluster.left += pen;
+                        cluster.right += pen;
+                        result.clusters.push_back(cluster);
+                    }
+                    for (auto stop : piece.ligature_stops)
+                    {
+                        stop.offset += begin;
+                        stop.x += pen;
+                        result.ligature_stops.push_back(stop);
+                    }
+                    for (auto run : piece.runs)
+                    {
+                        run.begin += begin;
+                        run.end += begin;
+                        result.runs.push_back(run);
+                    }
+                    // 조각의 그리기는 언제나 이 파일의 `glyph_drawing`이다.
+                    if (const auto* const shaped { static_cast<const glyph_drawing*>(piece.drawing.get()) }; shaped != nullptr)
+                        for (glyph_run run : shaped->runs)
+                        {
+                            for (SkPoint& position : run.positions)
+                                position.fX += pen;
+                            for (glyph_group& group : run.groups)
+                            {
+                                group.begin += begin;
+                                group.end += begin;
+                            }
+                            drawing->runs.push_back(std::move(run));
+                        }
+                    pen += piece.width;
+                }
+                if (tab == std::u8string_view::npos)
+                    break;
+                const float stop { next_tab_stop(pen, interval) };
+                result.clusters.push_back({ tab, tab + 1u, 0, pen, stop, false });
+                result.runs.push_back({ tab, tab + 1u, 0, 0, false });
+                pen = stop;
+                begin = tab + 1u;
+            }
+            result.width = pen;
+            set_metrics(result, font, line_height, drawing.get());
+            result.ink_bounds = ink_of(*drawing);
             result.drawing = std::move(drawing);
             return result;
         }
@@ -632,7 +700,7 @@ namespace luil {
             backend = text_layout_backend::harfbuzz;
         bool shaper_failed { false };
 #endif
-        const auto shape = [&](const std::u8string_view text, const std::size_t offset) {
+        const auto shape_piece = [&](const std::u8string_view text, const std::size_t offset) {
             const auto fonts { fonts_for(text, offset, font, request.styles, backend != text_layout_backend::harfbuzz) };
 #if defined(LUIL_UI_TEXT_LAYOUT)
             if (backend == text_layout_backend::harfbuzz && text.empty() == false)
@@ -657,6 +725,11 @@ namespace luil {
             }
 #endif
             return primitive_segment(text, fonts, font, request.line_height);
+        };
+        const auto shape = [&](const std::u8string_view text, const std::size_t offset) {
+            if (text.find(u8'\t') == std::u8string_view::npos)
+                return shape_piece(text, offset);
+            return tabbed_segment(text, offset, font, request.line_height, shape_piece);
         };
         auto layout { build_text_layout(request, backend, shape) };
 #if defined(LUIL_UI_TEXT_LAYOUT)

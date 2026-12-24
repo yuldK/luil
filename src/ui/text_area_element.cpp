@@ -1087,8 +1087,17 @@ namespace luil {
                         if (layout.valid())
                             draw_text_layout(context.canvas, layout, { left, row_top }, solid_paint(override_color.value_or(color)), from - row.begin, to - row.begin);
                         else
-                            draw_text(context.canvas, text.substr(from, to - from), left + measure(text.substr(row.begin, from - row.begin)),
-                                baseline_of(index), piece_font, solid_paint(override_color.value_or(color)));
+                        {
+                            // 탭마다 나눠 줄 처음에서 잰 자리에 긋는다. 조각을 통째로 넘기면 탭 멈춤이 조각의 처음에서 재인다.
+                            for (std::size_t at { from }; at < to;)
+                            {
+                                const std::size_t tab { std::min(text.find(u8'\t', at), to) };
+                                if (tab > at)
+                                    draw_text(context.canvas, text.substr(at, tab - at), left + measure(text.substr(row.begin, at - row.begin)),
+                                        baseline_of(index), piece_font, solid_paint(override_color.value_or(color)));
+                                at = tab + 1u;
+                            }
+                        }
                     };
                     std::size_t cursor { row.begin };
                     for (const auto& span : styled)
