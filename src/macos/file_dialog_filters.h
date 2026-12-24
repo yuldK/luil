@@ -13,13 +13,14 @@ namespace luil::macos {
     {
         // 점과 별표를 뗀 확장자들이다. 비었으면 거르지 않는다. 저장 패널은 확장자 없이 쓴 이름에 첫 항목을 붙인다.
         std::vector<std::u8string> extensions {};
-        // 목록에 없는 확장자도 받는다.
+        // 목록에 없는 확장자도 받는다. 시스템이 아는 확장자면 저장 패널이 쓴 그대로 둘지 먼저 묻는다.
         bool other_extensions_allowed { false };
     };
 
     // 거르개의 확장자들을 합친다 (`*.png`, `.png`, `png`를 같게 본다).
     //  - `*`가 하나라도 있으면 거르지 않는다. 저장은 그때도 첫 거르개의 첫 확장자를 붙여야 하므로, 첫 거르개에 그런 것이
-    //    있으면 확장자들을 남기고 다른 확장자도 받게 한다. 형식을 하나도 걸지 않은 저장 패널은 확장자를 붙이지 않는다.
+    //    있으면 확장자들을 남기고 다른 확장자도 받게 한다 (목록에 없는 확장자면 패널이 그대로 쓸지 묻는다). 형식을 하나도 걸지
+    //    않은 저장 패널은 묻지 않는 대신 확장자를 붙이지 않는다.
     [[nodiscard]] inline panel_filter panel_filter_of(const file_dialog_request& request)
     {
         std::vector<std::u8string> extensions {};
