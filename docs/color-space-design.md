@@ -66,7 +66,7 @@ struct hex_color_check
 
 **1. 색 모델과 값 형.** 앱은 HSV를 `hsv_color`(실수 넷)로 들고 8비트는 `color_from_hsv`로 낸다. 판·막대가 HSV 축 그대로라 그리기가 그라디언트 둘이고, 회색·검정으로 끌어도 색상과 채도가 상태에 남는다. `ui_color` 하나만 들면 채도 0이나 명도 0에서 색상이 사라지고 8비트 왕복 오차로 손잡이가 흔들린다. HSV는 지각 균일이 아니라 같은 명도라도 밝기가 달라 보인다. OKLCH는 sRGB 밖 색을 자르는 규칙과 픽셀마다 계산하는 판이 필요하다.
 
-**2. 알파와 8자리 순서.** 알파는 `alpha` 인자(색 고르기 설정, 기본 끔)로 켜고 8자리는 `#RRGGBBAA`다. CSS와 같은 순서라 웹에서 복사한 색이 그대로 읽히고, 스타일 파일의 `#RRGGBBAA`(`read_color`)와도 같다. 끄면 막대도 8자리도 없다. 코드의 `ui_color` 리터럴(0xAARRGGBB)과 검사기 표시(`append_hex`의 `#AARRGGBB`)와는 순서가 다르다.
+**2. 알파와 8자리 순서.** 알파는 `alpha` 인자(색 고르기 설정, 기본 끔)로 켜고 8자리는 `#RRGGBBAA`다. CSS와 같은 순서라 웹에서 복사한 색이 그대로 읽히고, 스타일 파일의 `#RRGGBBAA`와도 같다. 끄면 막대도 8자리도 없다. 코드의 `ui_color` 리터럴(0xAARRGGBB)과 검사기 표시(`append_hex`의 `#AARRGGBB`)와는 순서가 다르다.
 
 ## 플랫폼
 
@@ -76,7 +76,7 @@ struct hex_color_check
 
 - **색 고르기.** 요소는 이 함수만으로 색을 짓는다. 판과 막대의 값은 `hsv_color`이고 견본 칸과 16진 확정은 `hsv_from_color(색, 지금 값)`이다.
 - **숫자 칸.** RGB 숫자 칸이 필요한 앱은 `number_input_range { 0, 255 }`로 둔다.
-- **스타일 읽기.** `check_hex_color`는 스타일 읽기(`style_error_kind::invalid_color`를 내는 비공개 `read_color`)를 대신하지 않는다. 스타일 파일은 `#`가 꼭 있고 6·8자리만 받으며 오류를 `style_error`로 모은다.
+- **스타일 파일의 색.** 스타일 JSON의 색은 빌드 때 [generate_style.cmake](../cmake/generate_style.cmake)의 `luil_style_color`가 C++ 값으로 바꾼다. `#`가 꼭 있는 6·8자리만 받고 어긋나면 빌드가 실패한다. 실행 중에 스타일 파일을 읽는 코드는 없으며, `check_hex_color`는 사용자가 치는 글에 쓴다.
 
 ## 확인
 
