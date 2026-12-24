@@ -351,8 +351,63 @@ TEST_CASE("A connection that requires encryption is dropped when the server pick
     }
 }
 
+TEST_CASE("A logon accepted without a challenge is refused when signing or encryption is required", "[net][smb]")
+{
+    using luil::net::smb_error_kind;
+    using luil::net::smb_signing;
+    using luil::net::smb_unchallenged_refusal;
+    // 협상, 로그온 한 걸음, 공유 연결이면 챌린지에 답한 적이 없다.
+    constexpr std::uint64_t unchallenged { 3 };
+    luil::net::smb_location location { list_request().location };
+    for (const bool encrypt : { false, true })
+    {
+        INFO("encrypt " << encrypt);
+        location.encrypt = encrypt;
+        for (const smb_signing signing : { smb_signing::automatic, smb_signing::required })
+        {
+            location.signing = signing;
+            const luil::net::smb_error refusal { smb_unchallenged_refusal(location, unchallenged) };
+            CHECK(refusal.kind == smb_error_kind::signing_failed);
+            CHECK(refusal.message.empty() == false);
+            CHECK(smb_unchallenged_refusal(location, luil::net::smb_challenged_requests).empty());
+            // 로그온이 두 걸음보다 길어도 된다.
+            CHECK(smb_unchallenged_refusal(location, luil::net::smb_challenged_requests + 1u).empty());
+        }
+    }
+    location.signing = smb_signing::follow_server;
+    location.encrypt = true;
+    CHECK(smb_unchallenged_refusal(location, unchallenged).kind == smb_error_kind::cannot_connect);
+    CHECK(smb_unchallenged_refusal(location, luil::net::smb_challenged_requests).empty());
+    // 아무것도 요구하지 않으면 서버를 따른다.
+    location.encrypt = false;
+    CHECK(smb_unchallenged_refusal(location, unchallenged).empty());
+}
+
+TEST_CASE("A password with a NUL is refused before the wire", "[net][smb]")
+{
+    // libsmb2는 NUL까지만 읽는다. 앞이 비면 암호화의 열쇠를 누구나 지을 수 있는 빈 암호가 된다.
+    luil::net::smb_error failure {};
+    luil::net::smb_request request { list_request() };
+    request.location.encrypt = true;
+    for (const std::u8string& password : { std::u8string { u8"\0secret", 7 }, std::u8string { u8"sec\0ret", 7 }, std::u8string { u8"secret\0", 7 } })
+    {
+        request.location.password = password;
+        failure = {};
+        CHECK_FALSE(luil::net::check_smb_request(request, 1024, failure));
+        CHECK(failure.kind == luil::net::smb_error_kind::invalid_request);
+        CHECK(failure.message.find(u8"ret") == std::u8string::npos);
+    }
+    request.location.password = u8"암호 with spaces\t";
+    CHECK(luil::net::check_smb_request(request, 1024, failure));
+}
+
 TEST_CASE("libsmb2 signing refusals are told apart from other connect failures", "[net][smb]")
 {
+    // 답에 서명이 없거나 맞지 않는 것이다.
+    CHECK(luil::net::smb_signing_refused(u8"Session setup reply is not signed but signing is required"));
+    CHECK(luil::net::smb_signing_refused(u8"PDU for command 8 is not signed but signing is required"));
+    CHECK(luil::net::smb_signing_refused(u8"Wrong signature in received PDU"));
+    CHECK_FALSE(luil::net::smb_signing_refused(u8"Unencrypted PDU received on an encrypted session"));
     CHECK(luil::net::smb_signing_refused(u8"Signing requested but server does not support signing."));
     CHECK(luil::net::smb_signing_refused(u8"Signing required by server. Session Key is not available "));
     CHECK_FALSE(luil::net::smb_signing_refused(u8"Session setup failed with (0xc000006d) STATUS_LOGON_FAILURE"));

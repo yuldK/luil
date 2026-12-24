@@ -86,6 +86,11 @@ namespace luil::net {
             failure = invalid(u8"The domain or user name has control characters.");
             return false;
         }
+        if (location.password.find(u8'\0') != std::u8string::npos)
+        {
+            failure = invalid(u8"The password has a NUL character.");
+            return false;
+        }
         if (request.operation != smb_operation::shares && (has_control(request.path) || request.path.find(u8'\\') != std::u8string::npos))
         {
             failure = invalid(u8"The path has control characters or backslashes. Separate it with '/'.");
@@ -145,9 +150,24 @@ namespace luil::net {
         return smb_error { smb_error_kind::cannot_connect, u8"Encryption is required but the server chose an SMB 2 dialect without encryption.", 0 };
     }
 
+    smb_error smb_unchallenged_refusal(const smb_location& location, const std::uint64_t requests)
+    {
+        const bool sign { smb_signing_required(location) };
+        if ((sign == false && location.encrypt == false) || requests >= smb_challenged_requests)
+            return {};
+        return smb_error {
+            sign ? smb_error_kind::signing_failed : smb_error_kind::cannot_connect,
+            u8"The server accepted the logon without a challenge, so the session has no secret key.",
+            0
+        };
+    }
+
     bool smb_signing_refused(const std::u8string_view message) noexcept
     {
-        return message.starts_with(u8"Signing requested but server does not support signing.") || message.starts_with(u8"Signing required by server.");
+        return message.starts_with(u8"Signing requested but server does not support signing.")
+            || message.starts_with(u8"Signing required by server.")
+            || message.starts_with(u8"Wrong signature in received PDU")
+            || message.ends_with(u8"is not signed but signing is required");
     }
 
     std::string smb_share_path(const std::u8string_view path)

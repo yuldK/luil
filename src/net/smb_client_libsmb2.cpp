@@ -506,7 +506,7 @@ namespace luil::net {
             failure.message = from_c(smb2_get_error(context));
             if (failure.message.empty())
                 failure.message = u8"The SMB request failed.";
-            if (connecting && smb_signing_refused(failure.message))
+            if (smb_signing_refused(failure.message))
                 failure.kind = smb_error_kind::signing_failed;
             return call.done ? pump_outcome::refused : pump_outcome::broken;
         }
@@ -573,6 +573,15 @@ namespace luil::net {
             }
             if (pump(context, call, work, deadline, true, failure) != pump_outcome::done)
             {
+                destroy_context(context);
+                call = {};
+                return nullptr;
+            }
+            // 서버가 챌린지 없이 로그온을 받아들였으면 서명도 암호화도 누구나 지을 수 있는 열쇠로 한다. libsmb2는 로그온에 이어 공유
+            // 연결까지 스스로 보내므로 막을 수 있는 첫 자리가 여기다. 경로와 내용은 아직 나가지 않았다.
+            if (smb_error unchallenged { smb_unchallenged_refusal(location, smb2_get_last_request_message_id(context)) }; unchallenged.empty() == false)
+            {
+                failure = std::move(unchallenged);
                 destroy_context(context);
                 call = {};
                 return nullptr;
@@ -943,7 +952,7 @@ namespace luil::net {
                 return;
             }
             const smb_request& request { work.request };
-            // 서명이나 암호화를 요구했는데 로그온에 열쇠가 없는 요청이다. libsmb2는 암호화하는 연결에서 이것을 거절하지 않는다.
+            // 서명이나 암호화를 요구했는데 로그온에 열쇠가 없는 요청이다. libsmb2는 서명할 때만 이것을 거절한다.
             // 연결을 빌리기 전에 답해 쉬는 연결을 비우지도, 서버에 닿지도 않는다.
             if (smb_error keyless { smb_keyless_refusal(request.location) }; keyless.empty() == false)
             {
