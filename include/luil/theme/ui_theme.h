@@ -53,8 +53,10 @@ namespace luil {
         ui_color button_hover_foreground { 0 };
         ui_color close_button_hover_background { 0 };
         ui_color close_button_hover_foreground { 0 };
-        // 창이 비활성일 때 제목과 글리프의 색이다 (`draw_context::window_active`). 중립 색에서 0으로 두면 합성이 비활성
-        // 글자색(`disabled_foreground`)으로 채운다. 팔레트를 합성 없이 손으로 채우는 코드는 이 역할도 채운다.
+        // 창이 비활성일 때 제목과 글리프의 색이다 (`draw_context::window_active`). 중립 색에서 0으로 두면 합성이 짓는다.
+        // `foreground`를 `background` 쪽으로 섞어 대비 4.5:1에 닿는 가장 흐린 색이고, 활성의 대비가 낮으면 흐려진 것이
+        // 보이게 그 4분의 3까지(3:1 아래로는 아니다) 내려간다. 값을 적으면 그대로 쓴다.
+        // 팔레트를 합성 없이 손으로 채우는 코드는 이 역할도 채운다.
         ui_color inactive_foreground { 0 };
 
         [[nodiscard]] bool operator==(const caption_color_palette&) const noexcept = default;

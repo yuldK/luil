@@ -15,6 +15,8 @@ namespace luil {
 
         constexpr float text_minimum { 4.5f };
         constexpr float line_minimum { 3.0f };
+        // 비활성 창의 캡션 글이다. 활성과 구별되게 흐려야 해서 본문보다 낮다.
+        constexpr float inactive_text_minimum { 3.0f };
 
         // 규칙 하나를 바탕 하나에서 잰 값이다.
         struct measurement
@@ -59,6 +61,15 @@ namespace luil {
                 measure(color_rule::active_toggle_text, palette.accent_emphasis_foreground, composite(palette.active_toggle_background, background), text_minimum);
                 measure(color_rule::selection_text, palette.selection_foreground, composite(palette.selection_background, field), text_minimum);
             }
+
+            // 캡션의 글은 캡션 바탕에만 선다. 알파가 있는 캡션 바탕도 창 바탕에 얹어 잰다.
+            const ui_color caption { composite(palette.caption.background, palette.window_background) };
+            const auto measure_caption = [&visit, caption](const color_rule rule, const ui_color foreground, const float minimum) {
+                const ui_color shown { composite(foreground, caption) };
+                visit(measurement { rule, color_rule_surface::caption, shown, caption, contrast_between(shown, caption), minimum });
+            };
+            measure_caption(color_rule::caption_text, palette.caption.foreground, text_minimum);
+            measure_caption(color_rule::inactive_caption_text, palette.caption.inactive_foreground, inactive_text_minimum);
         }
 
         [[nodiscard]] constexpr bool moves_emphasis(const color_rule rule) noexcept
@@ -154,7 +165,8 @@ namespace luil {
         {
             const neutral_color_palette& neutral { theme == color_theme::light ? scheme.light : scheme.dark };
             const auto ignores_accent = [&neutral](const color_rule rule) {
-                return rule == color_rule::placeholder_text || rule == color_rule::error_text || (rule == color_rule::success_text && neutral.success_accent != 0);
+                return rule == color_rule::placeholder_text || rule == color_rule::error_text || rule == color_rule::caption_text || rule == color_rule::inactive_caption_text
+                    || (rule == color_rule::success_text && neutral.success_accent != 0);
             };
             for (const accent_definition& accent : accents)
             {

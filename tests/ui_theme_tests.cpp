@@ -747,19 +747,97 @@ TEST_CASE("High contrast gives the text and line roles the system colors", "[the
     CHECK(palette.caption.inactive_foreground == colors.disabled_foreground);
 }
 
-TEST_CASE("A missing inactive caption color falls back to the disabled foreground", "[theme]")
+TEST_CASE("A missing inactive caption color is the faintest readable mix of the caption colors", "[theme][text-contrast][caption]")
 {
-    for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
-    {
-        const luil::ui_color_palette built_in { luil::color_palette_for(theme) };
-        CHECK(built_in.caption.inactive_foreground == built_in.disabled_foreground);
-    }
     luil::neutral_color_palette neutral {};
-    neutral.disabled_foreground = luil::make_ui_color(96, 96, 96);
-    const luil::accent_color_set accent {};
-    CHECK(luil::compose_palette(neutral, accent, {}).caption.inactive_foreground == neutral.disabled_foreground);
-    neutral.caption.inactive_foreground = luil::make_ui_color(10, 20, 30);
-    CHECK(luil::compose_palette(neutral, accent, {}).caption.inactive_foreground == neutral.caption.inactive_foreground);
+    neutral.window_background = luil::make_ui_color(255, 255, 255);
+    neutral.disabled_foreground = luil::make_ui_color(200, 200, 200);
+    neutral.caption.background = luil::make_ui_color(255, 255, 255);
+    const auto inactive_of = [](const luil::neutral_color_palette& colors) { return luil::compose_palette(colors, luil::accent_color_set {}, {}).caption.inactive_foreground; };
+    const auto contrast_of = [&neutral](const luil::ui_color color) { return contrast_ratio(color, neutral.caption.background); };
+
+    SECTION("the mix stops at 4.5:1 when the active text is far above it")
+    {
+        neutral.caption.foreground = luil::make_ui_color(0, 0, 0);
+        const luil::ui_color inactive { inactive_of(neutral) };
+        REQUIRE(opaque(inactive));
+        CHECK(contrast_of(inactive) >= 4.5f);
+        // 검정과 흰색을 섞은 회색이라 한 단계만 옅어도 모자란다.
+        const auto fainter { static_cast<std::uint8_t>(channel(inactive, 0) + 1) };
+        CHECK(contrast_of(luil::make_ui_color(fainter, fainter, fainter)) < 4.5f);
+    }
+
+    SECTION("a softer active text still leaves a visible step")
+    {
+        neutral.caption.foreground = luil::make_ui_color(112, 112, 112);
+        const float active { contrast_of(neutral.caption.foreground) };
+        REQUIRE(active > 4.5f);
+        REQUIRE(active < 6.0f);
+        const float inactive { contrast_of(inactive_of(neutral)) };
+        CHECK(inactive >= active * 0.75f);
+        CHECK(inactive < active * 0.8f);
+    }
+
+    SECTION("the 3:1 floor comes before the step")
+    {
+        neutral.caption.foreground = luil::make_ui_color(140, 140, 140);
+        const float active { contrast_of(neutral.caption.foreground) };
+        REQUIRE(active > 3.0f);
+        REQUIRE(active < 4.0f);
+        const float inactive { contrast_of(inactive_of(neutral)) };
+        CHECK(inactive >= 3.0f);
+        CHECK(inactive < active);
+    }
+
+    SECTION("an active text below the floor is not dimmed further")
+    {
+        neutral.caption.foreground = luil::make_ui_color(180, 180, 180);
+        REQUIRE(contrast_of(neutral.caption.foreground) < 3.0f);
+        CHECK(inactive_of(neutral) == neutral.caption.foreground);
+    }
+
+    SECTION("a translucent caption is measured over the window background")
+    {
+        neutral.window_background = luil::make_ui_color(0, 0, 0);
+        neutral.caption.background = luil::make_ui_color(255, 255, 255, 32);
+        neutral.caption.foreground = luil::make_ui_color(255, 255, 255);
+        const luil::ui_color shown { composite_over(neutral.caption.background, neutral.window_background) };
+        const luil::ui_color inactive { inactive_of(neutral) };
+        REQUIRE(opaque(inactive));
+        CHECK(contrast_ratio(inactive, shown) >= 4.5f);
+        CHECK(contrast_ratio(inactive, shown) < 4.7f);
+    }
+
+    SECTION("a color the style gives is kept")
+    {
+        neutral.caption.foreground = luil::make_ui_color(0, 0, 0);
+        neutral.caption.inactive_foreground = luil::make_ui_color(230, 230, 230);
+        CHECK(inactive_of(neutral) == neutral.caption.inactive_foreground);
+    }
+}
+
+TEST_CASE("Caption text stays readable and visibly dimmer in an inactive window", "[theme][text-contrast][caption]")
+{
+    // 제목과 창 단추의 글리프가 같은 두 색이다. 뒤로 간 창의 제목도 창을 고를 때 읽는 글이라 3:1은 지킨다.
+    for (const checked_scheme& scheme : checked_schemes())
+    {
+        CAPTURE(scheme.name);
+        for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
+        {
+            const luil::ui_color_palette palette { neutral_palette_of(scheme, theme) };
+            // 배경 효과가 선 창의 캡션은 `backdrop_background`를 깐다. 알파가 있는 바탕은 창 바탕에 얹어 잰다.
+            for (const luil::ui_color caption : { palette.caption.background, palette.backdrop_background })
+            {
+                const luil::ui_color background { composite_over(caption, palette.window_background) };
+                const float active { contrast_ratio(composite_over(palette.caption.foreground, background), background) };
+                const float inactive { contrast_ratio(composite_over(palette.caption.inactive_foreground, background), background) };
+                INFO("theme " << static_cast<int>(theme) << " background " << background << " active " << active << " inactive " << inactive);
+                CHECK(active >= 4.5f);
+                CHECK(inactive >= 3.0f);
+                CHECK(inactive <= active * 0.75f);
+            }
+        }
+    }
 }
 
 TEST_CASE("Text on a hover fill keeps the pair the elements rely on", "[theme]")

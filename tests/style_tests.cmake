@@ -220,7 +220,7 @@ foreach(field placeholder_foreground success_accent document_change document_sea
 endforeach()
 string(JSON broken SET "${style}" dark successAccent "\"#4cc38\"")
 luil_expect_generation("${broken}" FALSE "a short success color")
-# 비활성 caption 색도 같은 규칙이다. 내장 스타일은 적지 않아 합성이 비활성 글자색으로 채운다.
+# 비활성 caption 색도 같은 규칙이다. 내장 스타일은 적지 않아 합성이 캡션의 두 색에서 짓는다.
 luil_expect_generation("${header_source}" TRUE "the built-in style without an inactive caption color")
 file(READ "${output}" header)
 string(FIND "${header}" ".inactive_foreground" position)

@@ -240,6 +240,8 @@ current_style = luil::with_accents(luil::compose_style(chosen_colors, chosen_sha
 | 채운 강조 위의 글자 | 4.5 | `accent` | 없다. `accent_foreground`가 흰색과 거의 검정에서 골라 늘 지킨다 |
 | 자리 표시 글 | 4.5 | 셋 위의 입력 칸 | 테마의 값 |
 | 오류·성공 글 | 4.5 | 셋 모두 | 테마의 값 |
+| 캡션의 제목과 글리프 | 4.5 | 캡션 바탕 | 테마의 값 |
+| 비활성 창의 캡션 제목과 글리프 | 3 | 캡션 바탕 | 테마의 값. 적지 않으면 합성이 규칙에 맞춰 고른다 ([비활성 창의 캡션](#비활성-창의-캡션)) |
 
 채움색(`accent`)과 바탕의 대비는 규칙이 아니다. 채움은 앱이 고른 색 그대로여야 하고, 채움을 알아보게 하는 것은 그 위의 글자와 모양이다.
 
@@ -264,7 +266,7 @@ current_style = luil::with_accents(luil::compose_style(chosen_colors, chosen_sha
 | `focus_ring` | `accent`, `hover`, `emphasis_foreground` 차례로 세 바탕에서 규칙을 넘는 첫 색. 없으면 마지막 | `highlight_background` |
 | `placeholder_foreground` | 중립 색 `placeholderForeground` | `disabled_foreground` |
 | `success_accent` | 중립 색 `successAccent` | 링크 색 (`emphasis`) |
-| `caption.inactive_foreground` | 중립 색 `caption.inactiveForeground` | `disabled_foreground` |
+| `caption.inactive_foreground` | 중립 색 `caption.inactiveForeground`. 없으면 캡션의 글자색과 바탕을 섞은 색 | `disabled_foreground` |
 
 - 요소는 역할만 읽는다. 링크 단추, 마크다운 링크, 글 칸의 링크 구간, `text_color_role::accent`가 `link_foreground`를 쓴다. 한 줄·여러 줄 입력 칸은 알파를 곱하지 않고 `placeholder_foreground`를 쓴다. tree의 초점 테는 `focus_ring`을 쓴다.
 - `focus_ring`을 테마 이름으로 고르지 않는다. 합성은 자기가 어두운 쪽인지 모르고, 앱은 `dark`에 밝은 바탕을 둘 수 있다.
@@ -276,7 +278,7 @@ current_style = luil::with_accents(luil::compose_style(chosen_colors, chosen_sha
 | --- | --- |
 | `placeholderForeground` | `primaryForeground`에 알파 0.5 |
 | `successAccent` | `accent` |
-| `caption.inactiveForeground` | `disabledForeground` |
+| `caption.inactiveForeground` | 캡션의 글자색을 캡션 바탕 쪽으로 섞은 색 ([비활성 창의 캡션](#비활성-창의-캡션)) |
 
 문서 바탕의 진하기는 `accent_tones`의 두 값이 정한다. `document_change`(JSON `documentChange`, 기본 0.12)는 추가·삭제·변경 줄, `document_search`(`documentSearch`, 기본 0.35)는 찾은 자리다. 둘 다 선택 키다.
 
@@ -285,6 +287,13 @@ current_style = luil::with_accents(luil::compose_style(chosen_colors, chosen_sha
 ### 비활성 창의 캡션
 
 창이 비활성이면 캡션의 제목, 보조 글, 아이콘 글리프, 앱 단추와 창 단추의 글리프를 `caption.inactive_foreground`로 그린다. 바탕은 바꾸지 않는다. 포인터가 올라간 단추는 활성일 때의 hover 색 그대로이고, 꺼진 앱 단추는 `disabled_foreground` 그대로다.
+
+색 테마가 `caption.inactiveForeground`를 적으면 그 값이다. 적지 않으면 합성이 활성 글자색을 캡션 바탕 쪽으로 섞어 짓는다.
+
+- 바탕과의 대비가 4.5:1에 닿는 색 가운데 가장 흐린 것이다. 비활성 창의 제목은 꺼진 컨트롤이 아니라 창을 고를 때 읽는 글이라, 대비 기준이 없는 `disabled_foreground`를 쓰지 않는다.
+- 흐려진 것이 눈에 보여야 한다. 활성 글자의 대비가 낮아 4.5:1로는 차이가 작으면 목표를 활성 대비의 4분의 3으로 낮춘다. 그래도 3:1 아래로는 내리지 않고, 활성 글자가 이미 3:1에 못 미치면 그 색 그대로다. 읽히는 것이 흐림보다 앞선다.
+- 알파가 있는 캡션 바탕은 다른 바탕처럼 창 바탕에 얹어 잰다.
+- 값을 프리셋마다 적지 않고 규칙으로 두었다. 새 색 테마가 캡션의 두 색만 적어도 읽히는 비활성 색이 함께 선다.
 
 - 앱 단추도 흐려진다. 창 단추와 같은 줄에서 같은 역할을 읽는 캡션의 글리프라, 이것만 남으면 활성 창처럼 읽힌다.
 - 보조 글도 같은 색이다. 보조 글자색을 두면 흐려진 제목보다 밝게 선다.
