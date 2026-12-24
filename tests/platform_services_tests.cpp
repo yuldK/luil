@@ -291,6 +291,60 @@ TEST_CASE("The temporary file has the target's access rules before the contents 
     REQUIRE(files_in(folder.path()) == 1u);
 }
 
+TEST_CASE("A failed write removes the temporary file even when nobody may delete it by name", "[platform][atomic-file]")
+{
+    const scratch_folder folder {};
+    const auto path { folder.file(L"kept") };
+    REQUIRE(luil::replace_file_atomically(path, bytes_of("original")).ok());
+    const std::wstring native { std::filesystem::path { path }.wstring() };
+    // 폴더는 자식 지우기(0x40)를, 대상은 지우기(0x10000)를 주지 않는다. 대상의 규칙을 옮긴 임시 파일은 이름으로 지우지 못한다.
+    struct restored_rules
+    {
+        std::filesystem::path folder {};
+        ~restored_rules()
+        {
+            give_rules(folder.wstring(), L"D:P(A;OICI;FA;;;WD)", PROTECTED_DACL_SECURITY_INFORMATION);
+            for (const auto& entry : std::filesystem::directory_iterator { folder })
+                give_rules(entry.path().wstring(), L"D:(A;;FA;;;WD)", PROTECTED_DACL_SECURITY_INFORMATION);
+        }
+    };
+    const restored_rules restore { folder.path() };
+    give_rules(native, L"D:(A;;0x1e01ff;;;WD)", PROTECTED_DACL_SECURITY_INFORMATION);
+    give_rules(folder.path().wstring(), L"D:P(A;OICI;0x1f01bf;;;WD)", PROTECTED_DACL_SECURITY_INFORMATION);
+    REQUIRE(DeleteFileW(native.c_str()) == FALSE);
+
+    luil::win32::file_operations operations {};
+    SECTION("write")
+    {
+        operations.write = [](HANDLE, LPCVOID, DWORD, LPDWORD, LPOVERLAPPED) -> BOOL {
+            SetLastError(ERROR_DISK_FULL);
+            return FALSE;
+        };
+    }
+    SECTION("flush")
+    {
+        operations.flush = [](HANDLE) -> BOOL {
+            SetLastError(ERROR_DISK_FULL);
+            return FALSE;
+        };
+    }
+    REQUIRE_FALSE(luil::win32::replace_file(path, bytes_of("new contents"), operations).ok());
+    REQUIRE(read_text(path) == "original");
+    REQUIRE(files_in(folder.path()) == 1u);
+}
+
+TEST_CASE("A folder whose new files grant no delete still saves", "[platform][atomic-file]")
+{
+    const scratch_folder folder {};
+    // 폴더의 자식 지우기로 이름을 바꾼다. 새 파일이 물려받는 규칙에 지우기가 없어도 저장은 된다.
+    give_rules(folder.path().wstring(), L"D:P(A;;FA;;;WD)(A;OICIIO;0x1e01ff;;;WD)", PROTECTED_DACL_SECURITY_INFORMATION);
+    const auto path { folder.file(L"inherits") };
+    REQUIRE(luil::replace_file_atomically(path, bytes_of("first")).ok());
+    REQUIRE(luil::replace_file_atomically(path, bytes_of("second")).ok());
+    REQUIRE(read_text(path) == "second");
+    REQUIRE(files_in(folder.path()) == 1u);
+}
+
 TEST_CASE("A reader never finds the file missing while it is being replaced", "[platform][atomic-file]")
 {
     const scratch_folder folder {};

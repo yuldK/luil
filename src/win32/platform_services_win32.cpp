@@ -411,12 +411,27 @@ namespace luil {
         pending_file temporary {};
 
         {
-            // 오류 글을 먼저 만들고, 이 범위를 벗어나 핸들이 닫힌 뒤에만 삭제한다.
+            // 오류 글을 먼저 만들고 이 범위를 벗어난다. 이름으로 지우는 것은 핸들이 닫힌 뒤다.
             owned_handle file {};
+            // 다 쓰지 못한 임시 파일은 닫기 전에 쥔 핸들로 지운다. 대상에서 옮긴 규칙이 지우기를 주지 않고 폴더도 자식
+            // 지우기를 주지 않으면 이름으로는 지울 수 없지만, 핸들은 규칙을 옮기기 전에 지우기 권한을 받았다.
+            struct unwritten_file
+            {
+                const owned_handle& file;
+                bool discard { true };
+                ~unwritten_file()
+                {
+                    if (discard == false || file.valid() == false)
+                        return;
+                    FILE_DISPOSITION_INFO disposition { TRUE };
+                    static_cast<void>(SetFileInformationByHandle(file.get(), FileDispositionInfo, &disposition, sizeof(disposition)));
+                }
+            };
+            unwritten_file unwritten { file };
             for (int attempt { 0 }; attempt < 128; ++attempt)
             {
                 temporary.name = prefix + std::to_wstring(serial.fetch_add(1, std::memory_order_relaxed)) + L".tmp";
-                file = owned_handle { CreateFileW(temporary.name.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_WRITE_THROUGH, nullptr) };
+                file = owned_handle { CreateFileW(temporary.name.c_str(), GENERIC_WRITE | DELETE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_WRITE_THROUGH, nullptr) };
                 if (file.valid())
                 {
                     temporary.owned = true;
@@ -452,6 +467,7 @@ namespace luil {
             if (operations.flush(file.get()) == FALSE)
                 return last_error(u8"Failed to flush the temporary file");
             carry_basic_information(file.get(), target->c_str());
+            unwritten.discard = false;
         }
         if (const DWORD code { publish_file(temporary.name.c_str(), target->c_str(), operations) }; code != ERROR_SUCCESS)
             return failure(win32::make_hresult_error(u8"Failed to replace the file", HRESULT_FROM_WIN32(code)));
