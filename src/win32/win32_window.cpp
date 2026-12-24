@@ -1986,22 +1986,24 @@ namespace luil::win32 {
                     requested.x + requested.width,
                     requested.y + requested.height,
                 };
-                // 모니터 구성이 바뀌어 저장된 위치가 화면 밖이면 크기만 적용한다.
-                if (MonitorFromRect(&bounds, MONITOR_DEFAULTTONULL) == nullptr)
-                {
-                    RECT current {};
-                    if (GetWindowRect(window_, &current) == FALSE)
-                        return;
-                    // 물러선 자리에도 같은 덧셈이 있다 — 지금 자리 기준으로 다시 거른다.
-                    if (placement_in_screen_range(window_placement { current.left, current.top, requested.width, requested.height }) == false)
-                        return;
-                    bounds = { current.left, current.top, current.left + requested.width, current.top + requested.height };
-                }
-
                 WINDOWPLACEMENT placement {};
                 placement.length = sizeof(placement);
                 if (GetWindowPlacement(window_, &placement) == FALSE)
                     return;
+                // 모니터 구성이 바뀌어 저장된 위치가 화면 밖이면 크기만 적용한다.
+                if (MonitorFromRect(&bounds, MONITOR_DEFAULTTONULL) == nullptr)
+                {
+                    // 자리는 지금의 복원 자리다. `rcNormalPosition`은 작업 영역 좌표라 `GetWindowRect`의 화면 좌표를 넣으면
+                    // 작업 영역의 원점만큼 밀리고, 확대한 창에서는 복원 자리를 확대 사각형의 것으로 덮는다. 전체 화면에서는
+                    // 지금 배치가 모니터 사각형이라 갈무리해 둔 돌아갈 자리를 본다.
+                    POINT origin { placement.rcNormalPosition.left, placement.rcNormalPosition.top };
+                    if (const std::optional<window_placement> restore { main_.placement_before_fullscreen() }; restore.has_value())
+                        origin = { restore->x, restore->y };
+                    // 물러선 자리에도 같은 덧셈이 있다 — 그 자리 기준으로 다시 거른다.
+                    if (placement_in_screen_range(window_placement { origin.x, origin.y, requested.width, requested.height }) == false)
+                        return;
+                    bounds = { origin.x, origin.y, origin.x + requested.width, origin.y + requested.height };
+                }
 
                 const bool was_fullscreen { main_.fullscreen() };
                 placement.rcNormalPosition = bounds;

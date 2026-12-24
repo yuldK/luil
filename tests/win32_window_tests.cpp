@@ -1034,6 +1034,62 @@ TEST_CASE("A moving window goes where the app puts its corner and keeps its size
     probe.run(saved, std::make_shared<luil::ui_frame>());
 }
 
+TEST_CASE("A placement request off every screen resizes at the restore position", "[win32][window][live-placement]")
+{
+    const MONITORINFO monitor { test_monitor() };
+    const auto saved { saved_test_placement(monitor) };
+    const luil::window_placement away { 100000, 100000, 700, 500 };
+    live_placement_delegate probe {};
+    probe.exercise = [&](luil::app_host& host) {
+        const auto restore_position = [&probe]() {
+            WINDOWPLACEMENT placement {};
+            placement.length = sizeof(placement);
+            REQUIRE(GetWindowPlacement(probe.window, &placement));
+            return placement.rcNormalPosition;
+        };
+        const auto request = [&](const luil::window_placement& placement, const std::uint64_t revision) {
+            auto frame { std::make_shared<luil::ui_frame>() };
+            frame->window_placement_request = placement;
+            frame->window_placement_revision = revision;
+            probe.publish(host, frame);
+        };
+        const RECT before { restore_position() };
+        std::uint64_t revision { 0 };
+        const auto require_resized_in_place = [&]() {
+            request(away, ++revision);
+            const RECT after { restore_position() };
+            REQUIRE(after.left == before.left);
+            REQUIRE(after.top == before.top);
+            REQUIRE(after.right - after.left == away.width);
+            REQUIRE(after.bottom - after.top == away.height);
+        };
+
+        // 확대한 창의 화면 사각형은 복원 자리가 아니다.
+        luil::window_placement maximized { saved };
+        maximized.maximized = true;
+        request(maximized, ++revision);
+        REQUIRE(IsZoomed(probe.window));
+        require_resized_in_place();
+        REQUIRE(IsZoomed(probe.window) == FALSE);
+
+        // 전체 화면의 지금 배치는 모니터 사각형이다. 돌아갈 자리를 지킨다.
+        luil::window_placement covering { saved };
+        covering.fullscreen = true;
+        request(covering, ++revision);
+        luil::window_placement still_covering { away };
+        still_covering.fullscreen = true;
+        request(still_covering, ++revision);
+        host.post_ui_command(luil::ui_command::window_toggle_fullscreen);
+        SendMessageW(probe.window, luil::win32::ui_command_request_message, 0, 0);
+        const RECT left_fullscreen { restore_position() };
+        REQUIRE(left_fullscreen.left == before.left);
+        REQUIRE(left_fullscreen.top == before.top);
+        REQUIRE(left_fullscreen.right - left_fullscreen.left == away.width);
+        REQUIRE(left_fullscreen.bottom - left_fullscreen.top == away.height);
+    };
+    probe.run(saved, std::make_shared<luil::ui_frame>());
+}
+
 TEST_CASE("App close requests bypass the latch without enabling another user close", "[win32][window][close]")
 {
     const luil::win32::com_sta_scope com {};
