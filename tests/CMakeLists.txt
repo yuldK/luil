@@ -1150,6 +1150,11 @@ target_sources(luil_tests PRIVATE
     "${PROJECT_SOURCE_DIR}/examples/widgets/toasts_section.cpp"
     widgets_capture_tests.cpp
     widgets_popups_tests.cpp)
+# video 예제의 화면 원본이다. 예제와 같은 문자열 표를 만든다.
+target_sources(luil_tests PRIVATE
+    "${PROJECT_SOURCE_DIR}/examples/video/scene.cpp"
+    video_scene_tests.cpp)
+luil_add_string_table(luil_tests NAME video_strings DIRECTORY "${PROJECT_SOURCE_DIR}/examples/video/strings" BASE ko)
 target_include_directories(luil_tests
     PRIVATE
         "${LUIL_SOURCE_DIRECTORY}"

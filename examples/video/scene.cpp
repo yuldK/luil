@@ -8,6 +8,11 @@
 namespace video_demo {
     namespace {
         constexpr auto kind { luil::application_element_kind(1) };
+        // 누를 수 없는 배치 요소도 owner를 갈라 준다. 빈 id가 여럿이면 tree의 id가 겹친다 (`ui_tree::duplicate_ids`).
+        [[nodiscard]] luil::ui_element_id layout_id(const std::u8string_view owner)
+        {
+            return { kind, std::u8string { owner } };
+        }
         using luil::layout_alignment;
         using video_strings::key;
         using luil::win32::media_state;
@@ -34,13 +39,13 @@ namespace video_demo {
 
         std::unique_ptr<luil::ui_element> heading(const player_view& view, bool narrow)
         {
-            auto row { std::make_unique<luil::stack_element>(luil::ui_element_id {}
+            auto row { std::make_unique<luil::stack_element>(layout_id(u8"heading")
                 , luil::stack_config { .direction = luil::stack_direction::row, .spacing = narrow ? 6.0f : 12.0f
                     , .cross_alignment = luil::stack_alignment::center
                 }
             )
             };
-            auto names { std::make_unique<luil::stack_element>(luil::ui_element_id {}
+            auto names { std::make_unique<luil::stack_element>(layout_id(u8"names")
                 , luil::stack_config { .spacing = 1.0f, .main_alignment = luil::stack_main_alignment::center }
             )
             };
@@ -72,13 +77,13 @@ namespace video_demo {
         {
         public:
             subtitle_box(std::u8string text, bool translucent)
-                : luil::ui_element { {} }
+                : luil::ui_element { layout_id(u8"subtitle-box") }
                 , config_ { .text = std::move(text), .font_size = 16.0f, .weight = luil::font_weight::medium
                     , .color = luil::label_color_role::primary, .background = luil::label_background_role::raised
                     , .padding = 10.0f, .align = luil::text_align::center, .wrap = true
                 }
             {
-                auto scope { std::make_unique<luil::palette_scope_element>(luil::ui_element_id {}
+                auto scope { std::make_unique<luil::palette_scope_element>(layout_id(u8"subtitle-colors")
                     , luil::palette_scope_config { .palette = [translucent](luil::ui_color_palette palette, luil::color_theme) {
                         static const auto dark { luil::color_palette_for(luil::color_theme::dark) };
                         palette.primary_foreground = dark.primary_foreground;
@@ -118,13 +123,13 @@ namespace video_demo {
 
         std::unique_ptr<luil::ui_element> overlay(const player_view& view, bool compact)
         {
-            auto layers { std::make_unique<luil::layer_element>(luil::ui_element_id {}) };
+            auto layers { std::make_unique<luil::layer_element>(layout_id(u8"overlay")) };
             if (view.subtitle.empty() == false)
                 layers->add(std::make_unique<subtitle_box>(view.subtitle, view.translucent_overlays)
                     , { .horizontal = layout_alignment::center, .vertical = layout_alignment::end, .margin = { 8, 0, 8, 58 } }
                 );
 
-            auto controls { std::make_unique<luil::stack_element>(luil::ui_element_id {}
+            auto controls { std::make_unique<luil::stack_element>(layout_id(u8"controls")
                 , luil::stack_config { .direction = luil::stack_direction::row, .spacing = 3.0f, .padding = luil::edge_insets::all(4) }
             )
             };
@@ -156,7 +161,7 @@ namespace video_demo {
             if (compact == false)
                 controls->add_flexible(label(u8"clock", { .text = view.clock, .font_size = 12.0f, .align = luil::text_align::center }));
 
-            auto surface { std::make_unique<luil::panel_element>(luil::ui_element_id {}
+            auto surface { std::make_unique<luil::panel_element>(layout_id(u8"control-surface")
                 , luil::panel_config { .background = [translucent = view.translucent_overlays](const auto& palette) {
                         return translucent ? luil::with_alpha(palette.surface_background, 0.94f) : palette.surface_background;
                     }
@@ -180,10 +185,10 @@ namespace video_demo {
         const float scale { metrics.scale > 0.0f ? metrics.scale : 1.0f };
         const bool narrow { metrics.width / scale < 620.0f };
         const float inset { narrow ? 12.0f : 24.0f };
-        auto root { std::make_unique<luil::stack_element>(luil::ui_element_id {}, luil::stack_config {}) };
+        auto root { std::make_unique<luil::stack_element>(layout_id(u8"player"), luil::stack_config {}) };
         root->add(std::make_unique<luil::caption_element>(caption), luil::caption_element::height_for(caption));
         const luil::stack_config layout { .spacing = 8.0f, .padding = { inset, 8, inset, 8 } };
-        auto body { std::make_unique<luil::stack_element>(luil::ui_element_id {}, layout) };
+        auto body { std::make_unique<luil::stack_element>(layout_id(u8"body"), layout) };
         body->add(heading(view, narrow), 52.0f);
         const luil::rect_f slot { 0, 0, metrics.width / scale - 2 * inset
             , metrics.height / scale - luil::caption_element::height_for(caption) - 106.0f
@@ -196,14 +201,14 @@ namespace video_demo {
             palette.surface_background = palette.window_background;
             return palette;
         };
-        auto stage { std::make_unique<luil::palette_scope_element>(luil::ui_element_id {}, std::move(stage_colors)) };
+        auto stage { std::make_unique<luil::palette_scope_element>(layout_id(u8"stage"), std::move(stage_colors)) };
         stage->set_content(std::make_unique<luil::video_element>(luil::ui_element_id { kind, u8"video" }
             , luil::video_config { .name = view.text(key::video), .frame = view.image }, overlay(view, film.width < 300.0f)
         ));
 
         body->add_flexible(std::move(stage));
 
-        auto footer { std::make_unique<luil::stack_element>(luil::ui_element_id {}
+        auto footer { std::make_unique<luil::stack_element>(layout_id(u8"footer")
             , luil::stack_config { .direction = luil::stack_direction::row, .spacing = 12.0f }
         )
         };
