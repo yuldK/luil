@@ -136,7 +136,7 @@ string(APPEND output_text "    };\n\n")
 string(APPEND output_text "    struct accent_entry\n    {\n")
 string(APPEND output_text "        const char8_t* id;\n")
 string(APPEND output_text "        const char8_t* label;\n")
-string(APPEND output_text "        // 설정의 색 동그라미다. 테마와 무관한 대표색이다.\n")
+string(APPEND output_text "        // 앱이 테마 밖에서 쓰는 대표색이다. JSON에 없으면 어두운 쪽의 accent_soft다.\n")
 string(APPEND output_text "        std::uint32_t swatch;\n")
 string(APPEND output_text "        // accent, accent_hover, accent_soft, accent_emphasis_fg 순이다.\n")
 string(APPEND output_text "        std::uint32_t dark[4];\n")
@@ -174,14 +174,17 @@ foreach(accent_index RANGE 0 ${last_accent_index})
     set(accent_names_count 0)
     luil_accent_label(accent_label accent_names "${accent_id}" "${entry_json}")
 
-    string(JSON swatch_text ERROR_VARIABLE swatch_error GET "${entry_json}" "swatch")
-    if(swatch_error)
-        message(FATAL_ERROR "Accent ${accent_id} has no swatch: ${swatch_error}")
-    endif()
-    luil_accent_color(swatch_color ${accent_index} "swatch" "${swatch_text}")
-
     luil_accent_role_set(dark_roles ${accent_index} "${entry_json}" "dark")
     luil_accent_role_set(light_roles ${accent_index} "${entry_json}" "light")
+
+    # 대표색은 선택이다. 없으면 어두운 쪽의 accentSoft이고, 있는데 틀린 값이면 막는다.
+    string(JSON swatch_type ERROR_VARIABLE swatch_error TYPE "${entry_json}" "swatch")
+    if(swatch_error)
+        string(JSON swatch_text GET "${entry_json}" "dark" "accentSoft")
+    else()
+        string(JSON swatch_text GET "${entry_json}" "swatch")
+    endif()
+    luil_accent_color(swatch_color ${accent_index} "swatch" "${swatch_text}")
 
     luil_accent_escape(accent_label "${accent_label}")
     string(APPEND entries_text

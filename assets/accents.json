@@ -2,7 +2,6 @@
     {
         "id": "blue",
         "label": { "ko": "블루", "en": "Blue" },
-        "swatch": "#a2cfff",
         "dark": {
             "accent": "#3f7ebb",
             "accentHover": "#5392d1",
@@ -19,7 +18,6 @@
     {
         "id": "slate",
         "label": { "ko": "슬레이트", "en": "Slate" },
-        "swatch": "#b6cde7",
         "dark": {
             "accent": "#607d9d",
             "accentHover": "#7390b2",
@@ -36,7 +34,6 @@
     {
         "id": "indigo",
         "label": { "ko": "인디고", "en": "Indigo" },
-        "swatch": "#b8c8ff",
         "dark": {
             "accent": "#6375be",
             "accentHover": "#7588d4",
@@ -53,7 +50,6 @@
     {
         "id": "violet",
         "label": { "ko": "바이올렛", "en": "Violet" },
-        "swatch": "#c7c2ff",
         "dark": {
             "accent": "#786eba",
             "accentHover": "#8a82cf",
@@ -70,7 +66,6 @@
     {
         "id": "lavender",
         "label": { "ko": "라벤더", "en": "Lavender" },
-        "swatch": "#d5bef9",
         "dark": {
             "accent": "#8769b3",
             "accentHover": "#9b7cc8",
@@ -87,7 +82,6 @@
     {
         "id": "mauve",
         "label": { "ko": "모브", "en": "Mauve" },
-        "swatch": "#d7c2de",
         "dark": {
             "accent": "#896f92",
             "accentHover": "#9d83a6",
@@ -104,7 +98,6 @@
     {
         "id": "orchid",
         "label": { "ko": "오키드", "en": "Orchid" },
-        "swatch": "#e7b8e9",
         "dark": {
             "accent": "#9c61a0",
             "accentHover": "#b174b4",
@@ -121,7 +114,6 @@
     {
         "id": "magenta",
         "label": { "ko": "마젠타", "en": "Magenta" },
-        "swatch": "#f1b5dc",
         "dark": {
             "accent": "#a75d90",
             "accentHover": "#bc71a4",
@@ -138,7 +130,6 @@
     {
         "id": "pink",
         "label": { "ko": "핑크", "en": "Pink" },
-        "swatch": "#f9b4cb",
         "dark": {
             "accent": "#af5b7b",
             "accentHover": "#c56e8f",
@@ -155,7 +146,6 @@
     {
         "id": "rose",
         "label": { "ko": "로즈", "en": "Rose" },
-        "swatch": "#fdb4bc",
         "dark": {
             "accent": "#b35b68",
             "accentHover": "#c96e7b",
@@ -172,7 +162,6 @@
     {
         "id": "rosewood",
         "label": { "ko": "로즈우드", "en": "Rosewood" },
-        "swatch": "#e6c0c0",
         "dark": {
             "accent": "#9b6c6d",
             "accentHover": "#af7f80",
@@ -189,7 +178,6 @@
     {
         "id": "salmon",
         "label": { "ko": "살몬", "en": "Salmon" },
-        "swatch": "#fdb6a9",
         "dark": {
             "accent": "#b45e4f",
             "accentHover": "#ca7162",
@@ -206,7 +194,6 @@
     {
         "id": "coral",
         "label": { "ko": "코럴", "en": "Coral" },
-        "swatch": "#fbb99e",
         "dark": {
             "accent": "#b2623e",
             "accentHover": "#c77551",
@@ -223,7 +210,6 @@
     {
         "id": "peach",
         "label": { "ko": "피치", "en": "Peach" },
-        "swatch": "#f4be92",
         "dark": {
             "accent": "#ab6829",
             "accentHover": "#c07b3e",
@@ -240,7 +226,6 @@
     {
         "id": "mocha",
         "label": { "ko": "모카", "en": "Mocha" },
-        "swatch": "#dfc5ad",
         "dark": {
             "accent": "#937354",
             "accentHover": "#a88767",
@@ -257,7 +242,6 @@
     {
         "id": "amber",
         "label": { "ko": "앰버", "en": "Amber" },
-        "swatch": "#e8c58b",
         "dark": {
             "accent": "#9e7112",
             "accentHover": "#b2852e",
@@ -274,7 +258,6 @@
     {
         "id": "lemon",
         "label": { "ko": "레몬", "en": "Lemon" },
-        "swatch": "#d7cc8b",
         "dark": {
             "accent": "#8a7b13",
             "accentHover": "#9e8f2f",
@@ -291,7 +274,6 @@
     {
         "id": "olive",
         "label": { "ko": "올리브", "en": "Olive" },
-        "swatch": "#c7cfaf",
         "dark": {
             "accent": "#777f57",
             "accentHover": "#8a9369",
@@ -308,7 +290,6 @@
     {
         "id": "lime",
         "label": { "ko": "라임", "en": "Lime" },
-        "swatch": "#bad69a",
         "dark": {
             "accent": "#668736",
             "accentHover": "#799b4a",
@@ -325,7 +306,6 @@
     {
         "id": "green",
         "label": { "ko": "그린", "en": "Green" },
-        "swatch": "#a8daa9",
         "dark": {
             "accent": "#4a8c4e",
             "accentHover": "#5ea061",
@@ -342,7 +322,6 @@
     {
         "id": "sage",
         "label": { "ko": "세이지", "en": "Sage" },
-        "swatch": "#b7d2c3",
         "dark": {
             "accent": "#618371",
             "accentHover": "#749784",
@@ -359,7 +338,6 @@
     {
         "id": "mint",
         "label": { "ko": "민트", "en": "Mint" },
-        "swatch": "#91ddc2",
         "dark": {
             "accent": "#009070",
             "accentHover": "#2ca483",
@@ -376,7 +354,6 @@
     {
         "id": "teal",
         "label": { "ko": "티얼", "en": "Teal" },
-        "swatch": "#87ddd3",
         "dark": {
             "accent": "#008d83",
             "accentHover": "#00a398",
@@ -393,7 +370,6 @@
     {
         "id": "aqua",
         "label": { "ko": "아쿠아", "en": "Aqua" },
-        "swatch": "#84dbe5",
         "dark": {
             "accent": "#008b96",
             "accentHover": "#00a0ad",
@@ -410,7 +386,6 @@
     {
         "id": "skyblue",
         "label": { "ko": "스카이블루", "en": "Sky blue" },
-        "swatch": "#8ed6f6",
         "dark": {
             "accent": "#0086af",
             "accentHover": "#289bc4",

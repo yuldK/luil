@@ -17,6 +17,7 @@
 #include <cmath>
 #include <memory>
 #include <utility>
+#include <vector>
 
 namespace luil {
     namespace {
@@ -64,9 +65,24 @@ namespace luil {
             }
         };
 
-        [[nodiscard]] swatch_layout swatch_layout_of(const ui_metrics& metrics) noexcept
+        // 앱이 적은 칸, config의 스타일, 받은 치수 차례다. 높이 함수와 배치가 함께 쓴다.
+        [[nodiscard]] swatch_layout swatch_layout_of(const accent_picker_config& config, const ui_metrics& metrics) noexcept
         {
-            return { metrics.controls.accent_swatch_size, metrics.controls.accent_swatch_gap };
+            const ui_control_sizes& sizes { config.style != nullptr ? config.style->metrics.controls : metrics.controls };
+            return {
+                std::max(1.0f, config.swatch_size.value_or(sizes.accent_swatch_size)),
+                std::max(0.0f, config.swatch_gap.value_or(sizes.accent_swatch_gap)),
+            };
+        }
+
+        [[nodiscard]] const ui_style& style_of(const accent_picker_config& config) noexcept
+        {
+            return config.style != nullptr ? *config.style : default_ui_style();
+        }
+
+        [[nodiscard]] bool shows_system(const accent_picker_config& config) noexcept
+        {
+            return config.include_system && system_accent().has_value();
         }
 
         // 한 줄에 놓이는 견본 수다. 드는 만큼으로 줄 수를 정한 뒤 그 줄 수에 고르게 나눈다.
@@ -89,10 +105,10 @@ namespace luil {
         class accent_swatch final : public ui_element
         {
         public:
-            accent_swatch(const accent_picker_config& config, const accent_definition accent)
+            accent_swatch(const accent_picker_config& config, const accent_definition& accent, const bool selected)
                 : ui_element { ui_element_id { ui_element_kind::choice, config.owner + u8"/" + std::u8string { accent.id } } }
-                , color_ { accent.swatch }
-                , selected_ { accent.id == config.selected }
+                , accent_ { accent }
+                , selected_ { selected }
                 , name_ { accent_label(accent) }
             {
                 set_tooltip(name_);
@@ -122,7 +138,18 @@ namespace luil {
                 const bool dim { enabled() == false };
                 if (dim)
                     context.canvas.saveLayerAlphaf(nullptr, disabled_swatch_alpha);
-                context.canvas.drawCircle(cx, cy, radius, solid_paint(color_));
+                // 고대비에는 강조색이 적용되지 않는다. 색은 고르는 이름표로만 쓰고, 바탕과 갈리는 일은 테가 맡는다.
+                const bool contrast { context.theme == color_theme::high_contrast };
+                const color_theme side { contrast ? (is_dark_background(context.palette.window_background) ? color_theme::dark : color_theme::light) : context.theme };
+                const ui_color color { accent_.for_theme(side).accent };
+                context.canvas.drawCircle(cx, cy, radius, solid_paint(color));
+                if (contrast)
+                {
+                    SkPaint edge { solid_paint(context.palette.control_border) };
+                    edge.setStyle(SkPaint::kStroke_Style);
+                    edge.setStrokeWidth(scale);
+                    context.canvas.drawCircle(cx, cy, radius - 0.5f * scale, edge);
+                }
                 if (selected_ || interaction.hovered == id())
                 {
                     SkPaint ring { solid_paint(context.palette.primary_foreground) };
@@ -132,7 +159,7 @@ namespace luil {
                 }
                 if (selected_)
                 {
-                    SkPaint tick { solid_paint(is_dark_background(color_) ? make_ui_color(255, 255, 255) : make_ui_color(0, 0, 0)) };
+                    SkPaint tick { solid_paint(foreground_on(color)) };
                     tick.setStrokeWidth(1.8f * scale);
                     tick.setStrokeCap(SkPaint::kRound_Cap);
                     context.canvas.drawLine(cx - 4.0f * scale, cy, cx - 1.0f * scale, cy + 3.0f * scale, tick);
@@ -148,7 +175,7 @@ namespace luil {
             }
 
         private:
-            ui_color color_ {};
+            accent_definition accent_ {};
             bool selected_ { false };
             std::u8string name_ {};
         };
@@ -161,7 +188,8 @@ namespace luil {
                 , value_ { value }
                 , label_ { std::move(label) }
                 , selected_ { value == config.selected }
-                , accent_ { accent_for(config.accent_id) }
+                , accent_id_ { config.accent_id }
+                , style_ { config.style }
             {
                 set_search_label(label_);
                 if (config.select)
@@ -174,6 +202,11 @@ namespace luil {
             void arrange(const arrange_context& context) override
             {
                 set_bounds(context.slot);
+                // 문맥의 스타일은 배치 동안만 산다. 팔레트로 접어 둔다.
+                const ui_style& style { style_ != nullptr ? *style_ : context.app_style() };
+                const accent_definition accent { accent_for(style, accent_id_) };
+                dark_ = color_palette_for(style, color_theme::dark, accent);
+                light_ = color_palette_for(style, color_theme::light, accent);
             }
 
             [[nodiscard]] access_info accessibility() const override
@@ -189,8 +222,7 @@ namespace luil {
                 const SkRRect shape { SkRRect::MakeRectXY(preview, 6.0f * scale, 6.0f * scale) };
                 context.canvas.save();
                 context.canvas.clipRRect(shape, true);
-                const auto paint_preview = [&](const color_theme theme) {
-                    const ui_color_palette palette { color_palette_for(theme, accent_) };
+                const auto paint_preview = [&](const ui_color_palette& palette) {
                     context.canvas.drawRect(preview, solid_paint(palette.window_background));
                     const auto block = [&](const float x, const float y, const float width, const float height, const ui_color color) {
                         context.canvas.drawRoundRect(SkRect::MakeXYWH(preview.x() + x * preview.width(), preview.y() + y * preview.height(), width * preview.width(), height * preview.height()),
@@ -208,7 +240,7 @@ namespace luil {
                     block(0.73f, 0.68f, 0.16f, 0.026f, palette.secondary_foreground);
                     block(0.73f, 0.78f, 0.12f, 0.026f, palette.secondary_foreground);
                 };
-                paint_preview(value_ == theme_preference::dark ? color_theme::dark : color_theme::light);
+                paint_preview(value_ == theme_preference::dark ? dark_ : light_);
                 if (value_ == theme_preference::system)
                 {
                     context.canvas.save();
@@ -219,7 +251,7 @@ namespace luil {
                     diagonal.lineTo(preview.x() + preview.width() * 0.38f, preview.bottom());
                     diagonal.close();
                     context.canvas.clipPath(diagonal.detach(), true);
-                    paint_preview(color_theme::dark);
+                    paint_preview(dark_);
                     context.canvas.restore();
                 }
                 context.canvas.restore();
@@ -254,7 +286,10 @@ namespace luil {
             theme_preference value_ {};
             std::u8string label_ {};
             bool selected_ { false };
-            accent_definition accent_ {};
+            std::u8string accent_id_ {};
+            std::shared_ptr<const ui_style> style_ {};
+            ui_color_palette dark_ {};
+            ui_color_palette light_ {};
         };
     }
 
@@ -320,12 +355,18 @@ namespace luil {
         if (config_.name.empty())
             config_.name = default_text::accent_picker_name();
         set_focus_group(focus_axis::horizontal);
-        set_focus_entry({ ui_element_kind::choice, config_.owner + u8"/" + config_.selected });
-        if (config_.include_system)
-            if (const auto system { system_accent() }; system.has_value())
-                add_child(std::make_unique<accent_swatch>(config_, *system));
-        for (const accent_definition& accent : accent_catalog())
-            add_child(std::make_unique<accent_swatch>(config_, accent));
+
+        const ui_style& style { style_of(config_) };
+        std::vector<accent_definition> accents {};
+        if (shows_system(config_))
+            accents.push_back(accent_for(style, system_accent_id));
+        const auto listed { accents_of(style) };
+        accents.insert(accents.end(), listed.begin(), listed.end());
+        // 저장된 id가 이 스타일에 없으면 화면에 적용되는 기본색을 고른 것으로 세운다.
+        const accent_definition applied { accent_for(style, config_.selected) };
+        set_focus_entry({ ui_element_kind::choice, config_.owner + u8"/" + std::u8string { applied.id } });
+        for (const accent_definition& accent : accents)
+            add_child(std::make_unique<accent_swatch>(config_, accent, accent.id == applied.id));
     }
 
     float accent_picker_element::height_for(const accent_picker_config& config, const float width) noexcept
@@ -335,20 +376,23 @@ namespace luil {
 
     float accent_picker_element::height_for(const accent_picker_config& config, const float width, const ui_metrics& metrics) noexcept
     {
-        const std::size_t count { accent_catalog().size() + (config.include_system && system_accent().has_value() ? 1u : 0u) };
-        return swatches_height(swatch_layout_of(metrics), width, count);
+        const std::size_t count { accents_of(style_of(config)).size() + (shows_system(config) ? 1u : 0u) };
+        return swatches_height(swatch_layout_of(config, metrics), width, count);
     }
 
     void accent_picker_element::arrange(const arrange_context& context)
     {
         const float scale { context.scale > 0.0f ? context.scale : 1.0f };
         const float width { context.slot.width / scale };
-        swatch_layout layout { swatch_layout_of(context.measure().style_metrics()) };
-        // 스타일이 키운 견본이 받은 높이에 들지 않으면 기본 크기로 줄인다. 아래 이웃을 덮지 않는다.
+        swatch_layout layout { swatch_layout_of(config_, context.measure().style_metrics()) };
+        // 스타일이 키운 견본이 받은 높이에 들지 않으면 기본 크기로 줄인다. 아래 이웃을 덮지 않는다. 앱이 적은 칸은 그대로 둔다.
         if (context.slot.height > 0.0f && swatches_height(layout, width, children().size()) * scale > context.slot.height + 0.5f)
         {
             const swatch_layout base {};
-            layout = { std::min(layout.size, base.size), std::min(layout.gap, base.gap) };
+            layout = {
+                config_.swatch_size.has_value() ? layout.size : std::min(layout.size, base.size),
+                config_.swatch_gap.has_value() ? layout.gap : std::min(layout.gap, base.gap),
+            };
         }
         const std::size_t columns { swatch_columns(layout, width, children().size()) };
         set_bounds({ context.slot.x, context.slot.y, context.slot.width, swatches_height(layout, width, children().size()) * scale });

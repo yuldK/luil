@@ -34,6 +34,42 @@ if(result EQUAL 0)
     message(FATAL_ERROR "Non-array catalog was accepted")
 endif()
 
+# 대표색은 적은 값이고, 없으면 어두운 쪽의 accentSoft다. 틀린 값은 물러서지 않고 막는다.
+string(JSON entry SET "${entry}" swatch "\"#010203\"")
+string(JSON dark_soft GET "${entry}" "dark" "accentSoft")
+string(SUBSTRING "${dark_soft}" 1 -1 dark_soft)
+string(TOUPPER "${dark_soft}" dark_soft)
+file(WRITE "${input}" "[${entry}]")
+execute_process(COMMAND "${CMAKE_COMMAND}" "-DINPUT_FILE=${input}"
+    "-DOUTPUT_FILE=${output}" -DDEFAULT_ACCENT_ID=brand
+    -P "${SOURCE_DIR}/cmake/generate_accents.cmake" RESULT_VARIABLE result)
+file(READ "${output}" header)
+string(TOUPPER "${header}" header)
+string(FIND "${header}" "\", 0XFF010203" swatch_position)
+if(NOT result EQUAL 0 OR swatch_position EQUAL -1)
+    message(FATAL_ERROR "The swatch of the entry is not used")
+endif()
+string(JSON entry REMOVE "${entry}" swatch)
+file(WRITE "${input}" "[${entry}]")
+execute_process(COMMAND "${CMAKE_COMMAND}" "-DINPUT_FILE=${input}"
+    "-DOUTPUT_FILE=${output}" -DDEFAULT_ACCENT_ID=brand
+    -P "${SOURCE_DIR}/cmake/generate_accents.cmake" RESULT_VARIABLE result)
+file(READ "${output}" header)
+string(TOUPPER "${header}" header)
+string(FIND "${header}" "\", 0XFF${dark_soft}" swatch_position)
+if(NOT result EQUAL 0 OR swatch_position EQUAL -1)
+    message(FATAL_ERROR "An entry without a swatch does not take its dark accentSoft")
+endif()
+string(JSON rejected_entry SET "${entry}" swatch "\"blue\"")
+file(WRITE "${input}" "[${rejected_entry}]")
+execute_process(COMMAND "${CMAKE_COMMAND}" "-DINPUT_FILE=${input}"
+    "-DOUTPUT_FILE=${output}" -DDEFAULT_ACCENT_ID=brand
+    -P "${SOURCE_DIR}/cmake/generate_accents.cmake" RESULT_VARIABLE result
+    OUTPUT_QUIET ERROR_QUIET)
+if(result EQUAL 0)
+    message(FATAL_ERROR "An invalid swatch was accepted")
+endif()
+
 # 언어 맵이다. `ko`가 `label`이고 나머지는 태그 차례로 언어별 이름 칸에 든다.
 string(JSON entry SET "${entry}" label [=[{ "pt-BR": "Marca", "ko": "브랜드", "en": "Brand \"One\"" }]=])
 file(WRITE "${input}" "[${entry}]")
