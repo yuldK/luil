@@ -141,7 +141,7 @@ Android에서는 GameActivity가 주는 GameTextInput이 IME(`InputConnection`)�
 - 키보드가 올라오면 그 높이를 안전 영역의 아래 가장자리에 더해 앱이 줄어든 크기로 다시 배치한다. 줄어든 frame이 오면 host가 `focus_reveal_event`를 보내고, controller가 `interaction_policy::on_focus_moved`로 초점 칸을 다시 드러낸다. 그래서 키보드가 칸을 가리지 않는다 (policy가 `route_reveal`을 답해야 한다).
 - glue는 IME 상태가 바뀌어도 looper를 깨우지 않는다. host가 GameActivity의 IME 알림을 가로채 UI thread를 깨운다.
 
-**긴 글은 IME로 고치지 못한다.** GameTextInput은 칸의 글 전체를 상태로 주고받고 그 버퍼가 65,536바이트다. 버퍼를 넘는 글을 주고받으면 글이 잘리거나 깨질 수 있어, host는 modified UTF-8로 65,520바이트(`ime_text_limit`)를 넘는 글을 IME에 넘기지 않는다. 한글은 글자마다 3바이트라 약 2만 1천 자다. 버퍼보다 작게 잡은 것은 잘려 온 상태를 길이만 보고 가려내기 위해서다.
+**긴 글은 IME로 고치지 못한다.** GameTextInput은 칸의 글 전체를 상태로 주고받고 그 버퍼가 65,536바이트다. 버퍼를 넘는 글을 주고받으면 글이 잘리거나 깨질 수 있어, host는 modified UTF-8로 65,520바이트(`ime_text_limit`)를 넘는 글을 IME에 넘기지 않는다. 한글은 글자마다 3바이트라 약 2만 1천 자다. 버퍼보다 작게 잡은 것은 잘려 온 상태를 길이만 보고 가려내기 위해서다. 이 상한은 Android의 것이고 iOS에는 없다. iOS는 같은 `ime_session`을 쓰지만 글을 view의 문서로 넘겨 크기가 정해진 버퍼를 거치지 않는다.
 
 - 상한을 넘는 칸에 초점이 서거나 칸의 글이 상한을 넘게 되면(붙여넣기 등) IME의 상태를 비우고 키보드를 내린다. 그 칸의 IME 상태는 받지 않는다. 글이 상한 안으로 돌아오면 다시 넘기고, 칸을 다시 누르면 키보드가 뜬다.
 - IME에서 친 글이 상한을 넘기면 그 입력은 버리고 IME를 앞의 글로 되돌린다.
