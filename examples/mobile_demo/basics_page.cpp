@@ -5,6 +5,7 @@
 #include "luil/ui/check_element.h"
 #include "luil/ui/dialog_elements.h"
 #include "luil/ui/draw_primitives.h"
+#include "luil/ui/font_scale.h"
 #include "luil/ui/image_decode.h"
 #include "luil/ui/message_box.h"
 #include "luil/ui/number_input.h"
@@ -51,6 +52,25 @@ namespace mobile_demo {
         [[nodiscard]] luil::number_input_range number_range()
         {
             return { .minimum = 0.0 };
+        }
+
+        // 오류 글은 앱의 말이다. 빈 칸은 아직 적지 않은 것이라 오류로 보지 않는다.
+        [[nodiscard]] std::u8string number_error(const luil::number_input_check& check)
+        {
+            switch (check.problem)
+            {
+            case luil::number_input_problem::none:
+            case luil::number_input_problem::empty:
+                return {};
+            case luil::number_input_problem::not_a_number:
+                return u8"숫자로 적어 주세요";
+            case luil::number_input_problem::too_precise:
+                return u8"소수 없이 적어 주세요";
+            case luil::number_input_problem::below_minimum:
+            case luil::number_input_problem::above_maximum:
+                return u8"0 이상으로 적어 주세요";
+            }
+            return {};
         }
 
         // 가로는 색상, 세로는 밝기가 변하는 견본 이미지다 (앱에 실린 바이트, assets.h).
@@ -408,9 +428,12 @@ namespace mobile_demo {
         column.gap(20.0f);
 
         // 텍스트 칸 셋이다. 휴대폰은 좁아 위아래로 쌓는다.
-        column.add(make_labeled_input(u8"number", u8"숫자만 받는 칸", kind_number_input, make_input_view(number_, target_number),
-                       { .placeholder = u8"0-9", .input = { .kind = luil::text_input_kind::number, .action = luil::text_input_action::next } }),
-            input_block_height());
+        // 거르기는 친 글자 하나만 거르므로, 붙여 넣은 글이 수로 읽히지 않으면 칸이 원문을 두고 아래 오류 줄로 말한다.
+        //  - 오류 줄 자리를 늘 잡아 둔다. 오류가 생겨도 아래 칸이 밀리지 않는다.
+        luil::text_input_config number { .placeholder = u8"0-9", .input = { .kind = luil::text_input_kind::number, .action = luil::text_input_action::next } };
+        number.error = number_error(luil::check_number_input(number_.text, number_range()));
+        column.add(make_labeled_input(u8"number", u8"숫자만 받는 칸", kind_number_input, make_input_view(number_, target_number), std::move(number)),
+            input_block_height() + luil::scaled_control_height(luil::text_input_error_height));
         column.gap(12.0f);
         column.add(make_labeled_input(u8"note", u8"아무 글이나 받는 칸 (IME·붙여넣기)", kind_note_input, make_input_view(note_, target_note),
                        { .placeholder = u8"메모", .input = { .action = luil::text_input_action::next } }),
@@ -688,7 +711,9 @@ namespace mobile_demo {
         column->add(make_label(luil::ui_element_id { kind_text, std::move(owner) }, std::move(label), note_text_size, luil::label_color_role::dim),
             luil::text_line_height(note_text_size, note_line_height - note_text_size));
         column->add_gap(4.0f);
-        column->add(std::make_unique<luil::text_input_element>(luil::ui_element_id { input_kind }, std::move(view), std::move(input)), field_height());
+        // 오류 줄이 있으면 칸이 그만큼 키를 더 받는다. 입력 상자는 자리의 위쪽이다.
+        const float height { field_height() + luil::text_input_element::error_height_for(input) };
+        column->add(std::make_unique<luil::text_input_element>(luil::ui_element_id { input_kind }, std::move(view), std::move(input)), height);
         return column;
     }
 
