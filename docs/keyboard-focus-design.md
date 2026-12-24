@@ -70,6 +70,7 @@ Tab은 앞으로, Shift+Tab은 뒤로 이동하며 끝에서 반대쪽 끝으로
 ## 초점 테와 caret
 
 테의 색은 팔레트의 `focus_ring`이다. 채움용 강조색이 바탕과 3:1이 되지 않는 팔레트에서도 테는 보인다 ([테마](concepts/theming.md)).
+한 줄·여러 줄 입력 칸이 초점을 받은 동안 그리는 테두리도 같은 색이다. 이 테두리는 눌러서 잡은 초점에도 선다. 오류와 경고의 색은 초점보다 앞선다.
 
 초점 테는 `ui_tree::draw()`가 element 계층을 모두 그린 뒤 overlay로 그린다. Drag 표시와 tooltip은 그 뒤에 올라온다. 대상은 `focused_surface`가 현재 그리는 표면과 같고 `focus_visible`이 참일 때만 선택된다.
 
