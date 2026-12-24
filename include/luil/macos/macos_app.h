@@ -107,7 +107,7 @@ namespace luil::macos {
     };
 
     // 앱이 꽂는 조각이다. driver·policy·delegate와 선택인 instance가 있고, 비어 있지 않은 것은 모두 `run_application`이
-    // 돌아올 때까지 살아 있어야 한다.
+    // 돌아올 때까지 살아 있어야 한다 (세션 종료에서는 프로세스가 끝날 때까지다).
     //  - delegate는 `app_delegate`로 불린다. `win32::window_delegate`도 구현했으면 Windows와 같은 훅(창 이동·배치·배경 효과
     //    보고·파일 놓기·둘째 인스턴스 인자·네이티브 창)도 부른다. Windows용 앱 delegate를 그대로 넘기면 된다.
     struct application_environment
@@ -121,7 +121,8 @@ namespace luil::macos {
         const single_instance* instance { nullptr };
     };
 
-    // AppKit 앱을 돌린다. 앱의 `main`에서 부르고, 창이 닫혀 종료가 끝나면 돌아온다.
+    // AppKit 앱을 돌린다. 앱의 `main`에서 부르고, 창이 닫혀 종료가 끝나면 돌아온다. 로그아웃·재시작·시스템 종료로 끝나면
+    // 돌아오지 않는다 (아래).
     //
     // 부른 thread는 프로세스의 메인 thread여야 하고, 그것이 luil의 UI thread다 (AppKit은 메인 thread에서만 불린다).
     // input과 logic thread는 `app_host`가 세운다 (docs/concepts/threading-model.md).
@@ -156,7 +157,9 @@ namespace luil::macos {
     //  - 시스템의 밝은·어두운 모양과 강조색, 대비·움직임·투명도 줄이기 설정을 따른다.
     //  - 창의 닫기 단추와 Command+Q는 앱이 frame에 실은 닫힘 훅(`ui_frame::close`)을 먼저 부른다. 훅이 없으면
     //    (또는 `ui_command::application_exit`이면) `app_host::shutdown`이 종료 신호를 돌린 뒤 창이 사라지고 이 함수가 돌아온다.
-    //    로그아웃·재시작·시스템 종료는 훅을 거치지 않고 같은 길로 끝낸다.
+    //  - 로그아웃·재시작·시스템 종료는 훅을 거치지 않고 끝낸다. `app_host::shutdown`까지 마친 뒤 AppKit이 프로세스를 끝내므로 이
+    //    함수는 **돌아오지 않고**, `main`의 남은 코드와 지역 객체의 소멸자도 돌지 않는다. 저장은 종료 메시지
+    //    (`logic_driver::make_close_message`)에서 한다. 이 함수가 돌아온 뒤에 하던 저장은 세션 종료에서 일어나지 않는다.
     //  - 실행 중 실패는 `app_delegate::on_runtime_failure`로 알린다. 앱이 받지 않은 치명적인 실패는 알림 창(NSAlert)으로 보인 뒤
     //    닫힘 훅 없이 끝낸다. 창 크기를 끌거나 메뉴·modal 창이 떠 있는 동안은 그것이 끝난 뒤에 알린다 (macos-window-design.md).
     // 반환값은 0이면 정상 종료, 1이면 시작에 실패했거나 치명적인 실행 중 실패로 끝난 것이다.
