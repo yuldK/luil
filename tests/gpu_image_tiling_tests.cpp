@@ -147,10 +147,7 @@ TEST_CASE("An image wider than the GPU texture limit still reaches a Direct3D su
 {
     headless_direct3d gpu {};
     if (gpu.start() == false)
-    {
-        WARN("No hardware Direct3D 12 adapter; the GPU tiling check is skipped.");
-        return;
-    }
+        SKIP("There is no hardware Direct3D 12 adapter.");
     // 한도를 손으로 적지 않는다 — 장치마다 다르다. 한도보다 한 픽셀 넓은 그림이면 한 장으로는 올리지 못한다.
     const int limit { gpu.context->maxTextureSize() };
     const luil::ui_image strip { make_strip(limit + 1, 8) };
