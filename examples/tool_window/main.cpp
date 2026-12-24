@@ -628,7 +628,7 @@ namespace tool {
     };
 
     // UI thread의 훅이다. 배치 보고와 끌기 중의 자리를 적고, 끌기 중 창 위 끝을 하한 아래로 내리지 않는다.
-    class tool_delegate final : public luil::win32::window_delegate
+    class tool_delegate final : public luil::window_delegate
     {
     public:
         explicit tool_delegate(const std::optional<int> clamp_top)
@@ -702,7 +702,7 @@ int main(const int argc, const char* const* const argv)
     config.minimum_width = 240;
     config.minimum_height = 160;
     config.borderless = true;
-    config.presentation = luil::win32::window_presentation::layered;
+    config.presentation = luil::window_presentation::layered;
     config.corner_radius = 10.0f;
     std::optional<int> clamp_top {};
     tool::tool_options options {};
@@ -729,10 +729,10 @@ int main(const int argc, const char* const* const argv)
         {
             config.borderless = false;
             config.corner_radius = 0.0f;
-            config.presentation = luil::win32::window_presentation::standard;
+            config.presentation = luil::window_presentation::standard;
         }
         else if (argument == u8"--opaque")
-            config.presentation = luil::win32::window_presentation::standard;
+            config.presentation = luil::window_presentation::standard;
         else if (argument == u8"--click-through")
             config.layered_click_through = true;
         else if (argument == u8"--topmost")
