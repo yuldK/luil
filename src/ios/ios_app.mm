@@ -886,11 +886,6 @@ namespace luil::ios {
             return accessibility_ != nullptr ? accessibility_->elements() : nil;
         }
 
-        [[nodiscard]] id accessibility_focused()
-        {
-            return accessibility_ != nullptr ? accessibility_->focused_element() : nil;
-        }
-
         // --- 터치·펜·마우스 ---
 
         void touches(NSSet<UITouch*>* const set, UIEvent* const event, const pointer_phase phase)
