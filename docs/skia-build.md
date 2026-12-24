@@ -48,9 +48,9 @@ pwsh -Command "& ./scripts/fetch_skia.ps1 -Target mac-arm64 -Configuration Debug
 | 구성별 아카이브 SHA-256 | 그 구성을 어느 자산이 설치했는가 |
 | 구성별 `args.gn` 체크섬과 라이브러리 크기 | 설치본이 그대로 남아 있는가 |
 
-Skia commit만으로는 판정하지 않는다. **같은 소스 commit을 다시 패키징한 것이 있기
-때문이다.** 도구사슬을 바꾼 r2가 그것이며, commit만 보면 r1이 설치된 기계에서
-재설치가 생략되어 낡은 라이브러리가 남는다. 패키지 판번이 그 둘을 가른다.
+Skia commit만으로는 판정하지 않는다. **같은 소스 commit을 다시 패키징한 판이 있을 수
+있기 때문이다.** 도구사슬만 바꿔 다시 세운 패키지는 commit이 같아, commit만 보면 앞 판이
+설치된 기계에서 재설치가 생략되어 낡은 라이브러리가 남는다. 패키지 판번이 그 둘을 가른다.
 
 아카이브는 설치본을 건드리기 전에 모두 확보하고, `build/` 아래 임시 자리에 모두 풀어
 검사한다. 받지 못하거나 내용이 핀과 다르면 이미 설치된 패키지가 그대로 남는다. 옮기는
@@ -144,8 +144,7 @@ Skia 152의 win-x64 r3·android-arm64 r2부터 SVG·텍스트·Lottie·AVIF가 �
 - AVIF는 Skia의 기본 디코더 목록 밖이라 luil이 처음 디코드 때 등록한다
   ([이미지 디코딩](image-decode-design.md)).
 
-PNG·JPEG 인코더는 기능별 아카이브가 아니라 core에 있다 (r2까지는 win-x64의 `skia.lib`에
-rust PNG 인코더가 빠져 있었다). 부르는 앱에만 링크된다 — [이미지 인코딩](image-encode-design.md).
+PNG·JPEG 인코더는 기능별 아카이브가 아니라 core에 있다. 부르는 앱에만 링크된다 — [이미지 인코딩](image-encode-design.md).
 
 각 기능이 무엇을 하는지는 [SVG와 Lottie](vector-image-design.md)와
 [이미지 디코딩](image-decode-design.md)에 있다.
