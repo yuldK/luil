@@ -91,8 +91,6 @@ namespace luil {
 
     bool renderer_host::resize(const int width, const int height, std::u8string& error)
     {
-        width_ = width;
-        height_ = height;
         if (renderer_->resize(width, height, error))
             return true;
         if (mode_ != renderer_mode::automatic || renderer_->backend() == renderer_backend::cpu)
