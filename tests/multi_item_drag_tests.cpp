@@ -127,6 +127,20 @@ TEST_CASE("A virtual list row drag names its list as the container", "[ui][inter
     REQUIRE(controller.snapshot().drag->payload.container == luil::ui_element_id { luil::ui_element_kind::virtual_list, u8"files" });
 }
 
+// 행의 hover 채움 위에 서는 글과 글리프의 색은 이 값에 기댄다.
+TEST_CASE("The hover follows the pointer while rows are dragged", "[ui][interaction][multi-drag]")
+{
+    luil::interaction_controller controller {};
+    controller.set_tree(make_tree());
+    static_cast<void>(controller.process(luil::pointer_pressed_event { 50.0f, row_y(2), luil::pointer_button::left, at(0) }));
+    static_cast<void>(controller.process(luil::pointer_moved_event { 50.0f, row_y(2) + 10.0f, at(10) }));
+    // 놓을 수 없는 행이다. 놓을 자리는 서지 않고 hover만 옮겨 간다.
+    static_cast<void>(controller.process(luil::pointer_moved_event { 50.0f, row_y(5), at(20) }));
+    REQUIRE(controller.snapshot().drag.has_value());
+    CHECK(controller.snapshot().drag->hovered_drop_target == luil::ui_element_id {});
+    CHECK(controller.snapshot().hovered == luil::virtual_list_row_id(u8"files", u8"d"));
+}
+
 TEST_CASE("The default ghost names the lead item and counts the rest", "[ui][drag][multi-drag]")
 {
     luil::drag_payload payload {};
