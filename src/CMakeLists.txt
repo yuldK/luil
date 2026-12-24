@@ -1210,6 +1210,7 @@ if(LUIL_PLATFORM STREQUAL "ios")
     luil_add_source_filter(luil_ios_files "ios"
         "${public_headers}/ios/ios_app.h"
         ios/ios_app.mm
+        ios/app_call_guard.h
         ios/ios_input.cpp
         ios/ios_input.h
         ios/ios_clipboard.h
