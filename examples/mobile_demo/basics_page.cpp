@@ -23,10 +23,9 @@
 
 namespace mobile_demo {
     namespace {
-        // 그림·움직이는 그림·텍스트 칸의 높이다 (논리 픽셀).
+        // 그림·움직이는 그림의 높이다 (논리 픽셀).
         constexpr float picture_height { 90.0f };
         constexpr float film_height { 120.0f };
-        constexpr float input_height { 40.0f };
         // 별점 값을 "3 / 5", 소수 첫째 자리가 있으면 "3.5 / 5"로 적는다. 라이브러리의 기본 접근 값 글과 같은 꼴이다.
         [[nodiscard]] std::u8string rating_text(const float value, const int count)
         {
@@ -37,14 +36,15 @@ namespace mobile_demo {
             return text + u8" / " + to_u8(count);
         }
 
-        [[nodiscard]] float scaled_input_height() noexcept
+        // 한 줄 글 칸과 서식 토글 줄의 높이다. 스타일의 컨트롤 높이와 시스템 글자 배율을 따르고 누름 자리보다 낮아지지 않는다.
+        [[nodiscard]] float field_height() noexcept
         {
-            return luil::text_line_height(11.0f, input_height - 11.0f);
+            return pressable_height(luil::default_ui_style().metrics.controls.control_height);
         }
 
         [[nodiscard]] float input_block_height() noexcept
         {
-            return luil::text_line_height(note_text_size, note_line_height - note_text_size) + 4.0f + scaled_input_height();
+            return luil::text_line_height(note_text_size, note_line_height - note_text_size) + 4.0f + field_height();
         }
 
         // 숫자 칸의 범위다. 라이브러리 거르기(`number_input_filter`)는 친 글자 하나만 거른다(전각 숫자는 ASCII로 옮긴다). 붙여넣기와 IME 확정 조각은 그대로 들어간다.
@@ -394,7 +394,7 @@ namespace mobile_demo {
         // 칸에 남아 화면 키보드와 조합이 이어진다. 상태 글은 한 줄에 다 들지 않아 두 줄이다.
         column.note(u8"rich-title", u8"서식 있는 글 (범위를 골라 토글을 누릅니다)");
         column.gap(4.0f);
-        column.add(rich_text_.make_toolbar(kind_layout, 6.0f), luil::text_button_height);
+        column.add(rich_text_.make_toolbar(kind_layout, 6.0f), field_height());
         column.gap(6.0f);
         column.add(rich_text_.make_editor(kind_rich_editor_input, make_input_view(rich_text_.state(), target_rich_editor)), 140.0f);
         column.gap(4.0f);
@@ -688,7 +688,7 @@ namespace mobile_demo {
         column->add(make_label(luil::ui_element_id { kind_text, std::move(owner) }, std::move(label), note_text_size, luil::label_color_role::dim),
             luil::text_line_height(note_text_size, note_line_height - note_text_size));
         column->add_gap(4.0f);
-        column->add(std::make_unique<luil::text_input_element>(luil::ui_element_id { input_kind }, std::move(view), std::move(input)), scaled_input_height());
+        column->add(std::make_unique<luil::text_input_element>(luil::ui_element_id { input_kind }, std::move(view), std::move(input)), field_height());
         return column;
     }
 
