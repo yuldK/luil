@@ -240,6 +240,7 @@ if(NOT LUIL_PLATFORM STREQUAL "android")
             macos_media_rules_tests.cpp
             macos_menu_rules_tests.cpp
             macos_notification_tests.cpp
+            macos_paste_text_tests.cpp
             macos_runtime_failures_tests.cpp
             macos_surface_capture_tests.cpp
             macos_tray_tests.cpp
