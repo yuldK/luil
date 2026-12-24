@@ -161,7 +161,7 @@ namespace luil::win32 {
 ### Win32
 
 - `notification_win32.cpp`가 공개 함수를 정의한다. `IToastNotificationManagerStatics`로 `CreateToastNotifierWithId(aumid)`, `IToastNotificationFactory`로 토스트를 짓고 `put_Tag`·`put_Group` 뒤 `Show`다. 거두기는 `IToastNotificationManagerStatics2::get_History`의 `Remove(tag, group, aumid)`·`Clear(aumid)`다. 링크에 `runtimeobject`를 더한다([src/CMakeLists.txt](../src/CMakeLists.txt) 646~667줄 목록).
-- [win32_window.cpp](../src/win32/win32_window.cpp)에서 잇는 자리는 `run_application_window`의 식별 적용, `run()`의 `on_started` 뒤 사건 받는 곳(주 창 `HWND`) 등록과 활성화기 등록, `handle_window_message`의 `notification_event_message` case와 `snapshot_wake_message`의 다시 내기, host를 멈추는 세 자리 앞의 해제, `publish_platform()`의 `notifications` 한 줄이다. 능력은 식별이 서고 팩토리를 얻었을 때 참이다.
+- [win32_window.cpp](../src/win32/win32_window.cpp)에서 잇는 자리는 `run_application_window`의 식별 적용, `run()`의 `on_started` 뒤 사건 받는 곳(주 창 `HWND`) 등록과 활성화기 등록, `handle_window_message`의 `notification_event_message` case와 `snapshot_wake_message`의 다시 내기, host를 멈추는 세 자리 앞의 해제다. 능력은 [application_window_appearance.cpp](../src/win32/application_window_appearance.cpp)의 `publish_platform()`이 `notifications` 한 줄로 알린다. 그 값은 식별이 서고 팩토리를 얻었을 때 참이다.
 - 레이어드 표시와 Direct3D 합성 창은 같다. 창을 그리지 않는다.
 
 ### Android

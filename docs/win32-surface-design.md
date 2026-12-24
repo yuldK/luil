@@ -118,6 +118,29 @@ Main application window는 `window_surface`에 `app_host`, popup과 secondary su
 
 `secondary_surface`는 custom-caption command, live metrics 보고, application-controlled close request를 추가한다. `popup_surface`는 no-activate 동작, anchor 배치, popup dismissal rule을 추가한다. Input, rendering, TSF, 접근성, drag/drop은 `window_surface`의 공통 구현을 사용한다.
 
+## 주 창 런타임의 구성
+
+주 창 런타임은 `application_window` class 하나다. 선언은 비공개 헤더 [`application_window.h`](../src/win32/application_window.h)에 있고, 구현은 맡은 일마다 파일을 나눈다.
+
+| 파일 | 맡은 일 |
+| --- | --- |
+| [`win32_window.cpp`](../src/win32/win32_window.cpp) | 창 만들기, 메시지 배분, 메시지 루프, 종료, 앱 진입점 |
+| [`application_window_failures.cpp`](../src/win32/application_window_failures.cpp) | 실행 중 실패를 쌓고 알리기 |
+| [`application_window_placement.cpp`](../src/win32/application_window_placement.cpp) | 배치, 전체 화면, 레이어드 창이 미룬 배치, metrics |
+| [`application_window_repaint.cpp`](../src/win32/application_window_repaint.cpp) | 다시 그릴 표면 고르기, 예고 timer, 커서와 끌기 그림 |
+| [`application_window_appearance.cpp`](../src/win32/application_window_appearance.cpp) | 테마, 글꼴, 텍스트 크기, 배경 효과, 플랫폼 성질 |
+| [`application_window_popups.cpp`](../src/win32/application_window_popups.cpp) | popup 목록 대조와 닫힘 |
+| [`application_window_secondary.cpp`](../src/win32/application_window_secondary.cpp) | 보조 창 목록 대조 |
+| [`application_window_docks.cpp`](../src/win32/application_window_docks.cpp) | 도킹 표면 목록 대조, 모니터 목록 |
+| [`application_window_webviews.cpp`](../src/win32/application_window_webviews.cpp) | 웹뷰를 표면에 잇기 |
+| [`application_window_shell.cpp`](../src/win32/application_window_shell.cpp) | 작업 표시줄, 점프 목록, 알림 영역, 전역 단축키 |
+| [`application_window_requests.cpp`](../src/win32/application_window_requests.cpp) | 클립보드, 화면 남기기, 파일 대화상자 |
+| [`application_window_activation.cpp`](../src/win32/application_window_activation.cpp) | 초점 요청, 둘째 인스턴스, OS 알림 |
+
+창의 상태 없이 답할 수 있는 일은 class 밖에 둔다. OS 외양 읽기(`system_appearance_win32`), 첫 창의 자리(`initial_placement`), 창 클래스 등록(`surface_window_class`), 예고를 모아 timer의 지연을 정하는 일(`update_schedule`)이 그렇다.
+
+나머지를 class 하나에 두는 까닭은 창 메시지 하나가 여러 묶음의 상태를 정해진 차례로 바꾸기 때문이다. 데이터 멤버의 선언 차례는 파괴 차례의 계약이라 파일 구분에 맞춰 옮기지 않는다.
+
 ## 검증
 
 [`tests/surface_input_tests.cpp`](../tests/surface_input_tests.cpp)는 message 변환과 surface tag를 검증하고 [`tests/surface_invalidate_tests.cpp`](../tests/surface_invalidate_tests.cpp)는 repaint 판단을 검증하며 [`tests/window_mode_tests.cpp`](../tests/window_mode_tests.cpp)는 창 모드의 style·hit를, [`tests/window_display_mode_tests.cpp`](../tests/window_display_mode_tests.cpp)는 모드 합치기·목표 사각형·보고 배치를 검증한다. Secondary, popup, accessibility, renderer, text-input, WebView, OLE test는 공통 surface 경계에 붙은 service를 반복 검증한다.
