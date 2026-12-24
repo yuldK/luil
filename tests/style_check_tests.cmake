@@ -6,9 +6,9 @@ set(root "${BINARY_DIR}/source-style-check")
 file(REMOVE_RECURSE "${root}")
 file(MAKE_DIRECTORY "${root}")
 
-find_program(powershell_executable NAMES pwsh powershell NO_CACHE)
+find_program(powershell_executable NAMES pwsh NO_CACHE)
 if(NOT powershell_executable)
-    message(FATAL_ERROR "Source style check needs pwsh or powershell on PATH.")
+    message(FATAL_ERROR "Source style check needs pwsh (PowerShell 7) on PATH.")
 endif()
 
 # 검사가 보는 파일은 CRLF여야 한다. 어느 플랫폼에서 돌아도 같게 쓴다.
