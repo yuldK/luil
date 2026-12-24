@@ -1809,6 +1809,7 @@ namespace luil {
             return {};
         }
         // 포인터를 잃은 뗌에는 뗀 자리도 수식 키도 없다. 무엇을 하던 중이든 시스템 취소와 같은 길로 끝난다.
+        // 아래의 갈래는 모두 정상적인 뗌만 본다.
         if (event.cancelled)
             return process_cancel(pointer_cancelled_event { event.device, event.pointer_id, event.surface, event.time });
         pointer_contact_.reset();
@@ -1856,17 +1857,9 @@ namespace luil {
         if (pointer_drag_id_ != ui_element_id {} && event.button == pointer_button::left)
         {
             // 끝을 듣는 손잡이에는 끝을 알린다 (시트의 멈춤점).
-            //  - 포인터를 잃은 끝(`cancelled`)에는 뗀 자리도 수식 키도 없다. 마지막 이동의 값으로 알린다.
-            std::vector<input_action> actions {};
-            if (event.cancelled)
-                actions = end_pointer_drag(pointer_drag_x_, pointer_drag_y_, {}, pointer_drag_modifiers_);
-            else
-            {
-                actions = end_pointer_drag(event.x, event.y, pointer_drag_motion_.velocity_at(event.time), modifiers_of(event));
-                for (input_action& action : pointer_drag_double_click(event))
-                    actions.push_back(std::move(action));
-            }
-            pointer_drag_id_ = {};
+            std::vector<input_action> actions { end_pointer_drag(event.x, event.y, pointer_drag_motion_.velocity_at(event.time), modifiers_of(event)) };
+            for (input_action& action : pointer_drag_double_click(event))
+                actions.push_back(std::move(action));
             clear_press();
             return actions;
         }
@@ -1875,21 +1868,8 @@ namespace luil {
         // 수락하는 대상 위에서만 drop 액션이 실행된다.
         if (snapshot_.drag.has_value())
         {
-            // 포인터를 잃었으면 놓은 것이 아니다. 끌기만 거둔다.
-            if (event.cancelled)
-            {
-                cancel_pointer_gesture();
-                return {};
-            }
             if (event.button == pointer_button::left)
                 return finish_drag(locate_drag(event), modifiers_of(event), event.screen);
-            return {};
-        }
-
-        // 포인터를 잃은 끝은 클릭이 아니다.
-        if (event.cancelled)
-        {
-            clear_press();
             return {};
         }
 
