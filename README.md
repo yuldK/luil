@@ -131,6 +131,7 @@ APK로 싼다. Android Studio(SDK·JBR), NDK r27d, Ninja가 필요하다
 ([빌드 체계](docs/concepts/build-system.md#android)).
 
 ```powershell
+git submodule update --init third_party/nlohmann_json third_party/catch2
 pwsh -Command "& ./scripts/fetch_skia.ps1 -Target android-arm64 -Configuration Debug,Release"
 pwsh -File scripts/fetch_game_activity.ps1
 $env:ANDROID_NDK_HOME = "$env:LOCALAPPDATA\Android\Sdk\ndk\27.3.13750724"
@@ -143,6 +144,7 @@ macOS arm64(Apple Silicon, macOS 11 이상)에서도 세운다. AppKit host 위�
 뜬다. Xcode와 Ninja가 필요하다 ([빌드 체계](docs/concepts/build-system.md#macos)).
 
 ```sh
+git submodule update --init third_party/nlohmann_json third_party/catch2
 pwsh -Command "& ./scripts/fetch_skia.ps1 -Target mac-arm64 -Configuration Debug,Release"
 cmake --preset macos-arm64
 cmake --build --preset macos-arm64-debug
@@ -153,6 +155,7 @@ iPhone·iPad(iOS 15 이상, 기기와 Apple Silicon 시뮬레이터)도 세운�
 뜬다 ([빌드 체계](docs/concepts/build-system.md#ios)).
 
 ```sh
+git submodule update --init third_party/nlohmann_json
 pwsh -Command "& ./scripts/fetch_skia.ps1 -Target ios-arm64-simulator -Configuration Debug,Release"
 cmake --preset ios-arm64-simulator
 cmake --build --preset ios-arm64-simulator-debug
