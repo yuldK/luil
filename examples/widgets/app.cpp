@@ -5,9 +5,6 @@
 
 namespace widgets {
     namespace {
-        // 토스트가 화면에 머무는 시간이다.
-        constexpr std::chrono::milliseconds toast_duration { 3000 };
-
         [[nodiscard]] luil::caption_config make_caption()
         {
             luil::caption_config caption {};

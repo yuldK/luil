@@ -14,10 +14,6 @@
 #include <vector>
 
 namespace widgets {
-    namespace {
-        constexpr std::chrono::milliseconds toast_duration { 3000 };
-    }
-
     section build_toasts_section(const app_state&)
     {
         luil::stack_config column_config {};

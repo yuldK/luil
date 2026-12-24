@@ -43,6 +43,10 @@ namespace widgets {
     constexpr luil::ui_element_kind kind_record_button { luil::application_element_kind(13) };
     constexpr luil::ui_element_kind kind_card { luil::application_element_kind(14) };
 
+    // 토스트가 화면에 머무는 시간이다. 흐려지며 사라지는 그림(toasts_section.cpp)과 목록에서 지우는 시각(app.cpp)이
+    // 같은 값을 써야 화면이 어긋나지 않는다.
+    inline constexpr std::chrono::milliseconds toast_duration { 3000 };
+
     // --- 텍스트 입력 대상 ---
     // 텍스트 박스마다 대상 id를 하나 정한다.
     // policy가 "이 kind는 이 대상"이라고 등록해야 초점·IME·클립보드가 이어진다.
