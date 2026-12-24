@@ -194,6 +194,12 @@ Android 전송부의 `connect_timeout`은 이름 해석, TCP 연결, TLS, upgrad
 - 해석한 주소는 차례로 시도하고, 남은 시간을 남은 주소 수로 나눠 준다. 답 없는 앞 주소가 뒤 주소의 몫까지 쓰지 않는다.
 - upgrade 답을 조금씩 보내는 서버는 읽을 때마다 재는 시한을 늘 새로 받으므로, 합친 시한을 따로 재고 넘으면 socket을 닫는다.
 
+경로가 FIN·RST 없이 사라진 연결은 읽기만 해서는 알 수 없어 keepalive를 둔다. Android 전송부는 30초 동안 받는 것이 없으면
+ping을 보내고, 다시 30초 안에 아무것도 오지 않으면 `closed`를 1006과 `timed_out`으로 전달한다. 앞선 송신에 막혀 ping을
+보내지 못할 때는 그 송신이 30초 동안 나아가지 않으면 끊긴 것으로 보며, 이때는 `timed_out` 대신 실패한 송신의 오류가 올 수
+있다. 앱이 받은 것을 처리하느라 전송부가 읽지 않는 시간은 세지 않는다. 주기는 정해진 값이다. Windows는 WinHTTP의 keepalive에 맡기고, macOS·iOS 전송부는 ping을 먼저 보내지
+않는다.
+
 Android 소비자는 다음 둘을 APK에 포함해야 한다. 예제 Gradle은 Java source 폴더를 이미 포함한다.
 
 ```kotlin

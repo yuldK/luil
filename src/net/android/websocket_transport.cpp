@@ -130,8 +130,11 @@ namespace luil::net {
                 if (frame.pushed() == false)
                     return fail(error);
                 const auto data { static_cast<jbyteArray>(env->CallObjectMethod(object_, receive_)) };
-                if (android::jni_failed(*env) || data == nullptr)
+                if (android::jni_failed(*env))
                     return fail(error);
+                // 전송부는 keepalive에 답이 없어 끊었으면 예외 대신 null을 돌려준다.
+                if (data == nullptr)
+                    return timed_out(u8"The WebSocket peer stopped responding.", error);
                 const auto length { env->GetArrayLength(data) };
                 if (android::jni_failed(*env) || length < 1)
                     return fail(error);
