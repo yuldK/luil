@@ -742,6 +742,7 @@ luil_add_source_filter(luil_net_files "net"
     "${public_headers}/net/http_message.h"
     net/http_request_rules.cpp
     net/http_request_rules.h
+    net/http_engine_rules.h
     net/websocket_client.cpp
     net/websocket_transport.h
     "${public_headers}/net/websocket_client.h"

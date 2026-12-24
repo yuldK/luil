@@ -245,6 +245,9 @@ target_sources(luil_core_tests PRIVATE
     "${LUIL_SOURCE_DIRECTORY}/net/http_request_rules.cpp"
     "${LUIL_SOURCE_DIRECTORY}/net/websocket_client.cpp"
     websocket_client_tests.cpp)
+# 전송을 직접 모는 HTTP 백엔드(Android·macOS·iOS)의 순수 규칙이다. 헤더만 있어 어느 플랫폼에서나 돈다.
+target_sources(luil_core_tests PRIVATE
+    http_engine_rules_tests.cpp)
 # SMB client의 순수 규칙, 연결 장부, DNS 메시지(서버 찾기), "지원 안 함" client, 끊긴 소켓의 SIGPIPE 막기다. libsmb2 없이 어느 플랫폼에서나 돈다.
 target_sources(luil_core_tests PRIVATE
     "${LUIL_SOURCE_DIRECTORY}/net/dns_message.cpp"
