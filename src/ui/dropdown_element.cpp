@@ -4,6 +4,7 @@
 #include "luil/ui/draw_primitives.h"
 #include "luil/ui/text_block.h"
 #include "ui/hover_ink.h"
+#include "ui/palette_fallback.h"
 
 #include "include/core/SkCanvas.h"
 #include "include/core/SkFont.h"
@@ -69,7 +70,7 @@ namespace luil {
         context.canvas.drawRRect(SkRRect::MakeRectXY(body, radius, radius), solid_paint(background));
         // 열림의 테두리는 바탕과 3:1을 넘는 초점 색이다. 고대비의 hover 채움은 그 색과 같은 highlight라 채움 위에서는 짝 색이다.
         const bool filled { hover_fill_shown(interaction, id(), enabled()) };
-        draw_inset_border(context.canvas, box, radius, scale, config_.open ? ink_over_hover_fill(context, filled, context.palette.focus_ring) : context.palette.input_border);
+        draw_inset_border(context.canvas, box, radius, scale, config_.open ? ink_over_hover_fill(context, filled, focus_ring_color_of(context.palette)) : context.palette.input_border);
 
         // 오른쪽의 펼침 화살표다.
         // 떠 있는 동안은 뒤집어 닫는 쪽을 가리킨다.

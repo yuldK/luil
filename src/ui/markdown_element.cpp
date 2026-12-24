@@ -3,7 +3,9 @@
 #include "luil/text/utf8_text.h"
 #include "luil/theme/ui_style.h"
 #include "luil/ui/draw_primitives.h"
+
 #include "text/url_characters.h"
+#include "ui/palette_fallback.h"
 
 #include "include/core/SkCanvas.h"
 #include "include/core/SkPaint.h"
@@ -623,7 +625,7 @@ namespace luil {
                 const bool hovered { linked && children()[links_.at(span.link_id)]->id() == interaction.hovered };
                 if (span.code || span.strike || linked)
                 {
-                    const auto foreground { linked ? context.palette.link_foreground : context.palette.primary_foreground };
+                    const auto foreground { linked ? link_color_of(context.palette) : context.palette.primary_foreground };
                     for (const auto& part : placed.text.selection_rects(span.begin, span.end))
                     {
                         if (span.code && block.code == false)

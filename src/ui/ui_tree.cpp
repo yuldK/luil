@@ -6,6 +6,8 @@
 #include "luil/ui/root_element.h"
 #include "luil/ui/text_block.h"
 
+#include "ui/palette_fallback.h"
+
 #include "include/core/SkCanvas.h"
 #include "include/core/SkFont.h"
 #include "include/core/SkFontMetrics.h"
@@ -1097,7 +1099,7 @@ namespace luil {
         const float stroke { 2.0f * scale };
         // 획은 중심선 기준이라, 안쪽 가장자리가 몸에서 gap만큼 떨어지게 옮긴다.
         const float outset { gap + stroke / 2.0f };
-        SkPaint ring { solid_paint(context.palette.focus_ring) };
+        SkPaint ring { solid_paint(focus_ring_color_of(context.palette)) };
         ring.setStyle(SkPaint::kStroke_Style);
         ring.setStrokeWidth(stroke);
         const SkRect body { SkRect::MakeXYWH(box->x - outset, box->y - outset, box->width + outset * 2.0f, box->height + outset * 2.0f) };

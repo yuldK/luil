@@ -1,6 +1,7 @@
 #include "ui/severity_paint.h"
 
 #include "luil/generated/codicons.h"
+#include "ui/palette_fallback.h"
 
 namespace luil {
     ui_color severity_color(const ui_color_palette& palette, const ui_severity severity) noexcept
@@ -8,7 +9,7 @@ namespace luil {
         switch (severity)
         {
         case ui_severity::success:
-            return palette.success_accent;
+            return success_color_of(palette);
         case ui_severity::warning:
             return palette.warning_accent;
         case ui_severity::error:

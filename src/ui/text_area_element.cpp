@@ -4,6 +4,7 @@
 #include "luil/text/text_edit.h"
 #include "ui/font_synthesis.h"
 #include "ui/line_fold.h"
+#include "ui/palette_fallback.h"
 #include "ui/text_layout_internal.h"
 #include "ui/text_link_element.h"
 #include "ui/text_span_color.h"
@@ -937,7 +938,7 @@ namespace luil {
         const float radius { context.metrics.control_corner_radius * scale };
         context.canvas.drawRRect(SkRRect::MakeRectXY(body, radius, radius), solid_paint(context.palette.input_background));
         // 초점을 받은 칸은 테두리가 초점 색이다 (한 줄 칸과 같은 표시).
-        draw_inset_border(context.canvas, box, radius, scale, focused ? context.palette.focus_ring : context.palette.input_border);
+        draw_inset_border(context.canvas, box, radius, scale, focused ? focus_ring_color_of(context.palette) : context.palette.input_border);
 
         // 줄은 배치가 접은 그대로다. 접을 때 잰 글꼴과 여기서 그리는 글꼴은 같은 UI 글꼴이다.
         const SkFont font { sk_ref_sp(config_.face == text_face::code ? context.code_typeface : context.ui_typeface), font_size() };
@@ -958,7 +959,7 @@ namespace luil {
 
         if (text.empty() && focused == false && config_.placeholder.empty() == false)
         {
-            const SkPaint placeholder { solid_paint(enabled() ? context.palette.placeholder_foreground : context.palette.disabled_foreground) };
+            const SkPaint placeholder { solid_paint(enabled() ? placeholder_color_of(context.palette) : context.palette.disabled_foreground) };
             static_cast<void>(draw_text_within(context.canvas, config_.placeholder, left, baseline_of(0), viewport.width - 2.0f * text_area_padding_x * scale, font, placeholder));
         }
 
@@ -1159,11 +1160,11 @@ namespace luil {
                         {
                             context.canvas.save();
                             context.canvas.clipRect(link_box);
-                            draw_outside_selection(context.palette.link_foreground);
+                            draw_outside_selection(link_color_of(context.palette));
                             context.canvas.restore();
                         }
                         context.canvas.drawRect(SkRect::MakeXYWH(link_box.x(), baseline_of(index) + 1.0f * scale, link_box.width(), (emphasized ? 2.0f : 1.0f) * scale),
-                            solid_paint(enabled() ? context.palette.link_foreground : context.palette.disabled_foreground));
+                            solid_paint(enabled() ? link_color_of(context.palette) : context.palette.disabled_foreground));
                     }
                 }
                 for (const auto& match : highlights)
