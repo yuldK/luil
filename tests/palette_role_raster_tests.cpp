@@ -1334,3 +1334,91 @@ TEST_CASE("The check box of a filled table row follows the row ink", "[ui][raste
         }
     }
 }
+
+TEST_CASE("High contrast draws the lines on a hovered header in the highlight pair", "[ui][raster][high-contrast][header-lines]")
+{
+    const luil::high_contrast_colors colors { system_colors() };
+    const luil::ui_color_palette contrast { luil::high_contrast_palette_for(colors) };
+    const auto hovered = [](const luil::ui_element_id& id) {
+        luil::interaction_snapshot interaction {};
+        interaction.hovered = id;
+        return interaction;
+    };
+    // 상자의 아랫줄 가운데 화소다.
+    const auto bottom_line = [](const luil::testing::raster_frame& frame, const luil::rect_f& box) {
+        return frame.pixel_at(static_cast<int>(box.x + box.width / 2.0f), static_cast<int>(box.y + box.height) - 1);
+    };
+
+    SECTION("a table header cell")
+    {
+        // `frozen`이면 둘째 머리 칸은 레인에 선다.
+        for (const bool frozen : { false, true })
+        {
+            CAPTURE(frozen);
+            luil::table_config config { tree_table(frozen) };
+            config.sort_request = [](const std::u8string&) -> luil::input_action { return luil::make_app_action(0); };
+            const luil::ui_tree tree { arranged(std::make_unique<luil::table_element>(std::move(config)), table_slot) };
+            for (const char8_t* const key : { u8"kind", u8"name" })
+            {
+                const luil::ui_element_id id { luil::ui_element_kind::table_header_cell, std::u8string { u8"table\u001f" } + key };
+                const luil::ui_element* const cell { tree.find(id) };
+                REQUIRE(cell != nullptr);
+                const luil::rect_f box { cell->bounds() };
+                // 열 사이의 세로 선은 칸의 오른쪽 끝 한 논리 픽셀이다.
+                const int side_x { static_cast<int>(box.x + box.width) - 1 };
+                const int side_y { static_cast<int>(box.y + box.height / 2.0f) };
+
+                const luil::testing::raster_frame resting { draw_tree(tree, contrast, luil::color_theme::high_contrast, {}) };
+                CHECK(resting.pixel_at(side_x, side_y) == colors.window_foreground);
+                CHECK(bottom_line(resting, box) == colors.window_foreground);
+
+                const luil::testing::raster_frame over { draw_tree(tree, contrast, luil::color_theme::high_contrast, hovered(id)) };
+                CHECK(over.pixel_at(side_x, side_y) == colors.highlight_foreground);
+                CHECK(bottom_line(over, box) == colors.highlight_foreground);
+                CHECK(contrast_of(over.pixel_at(side_x, side_y), colors.highlight_background) >= 3.0f);
+
+                // 다른 테마의 선은 `divider` 그대로이고 한 번만 긋는다.
+                for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
+                {
+                    CAPTURE(static_cast<int>(theme));
+                    luil::ui_color_palette palette { luil::color_palette_for(theme) };
+                    palette.button_hover_foreground = marker;
+                    const luil::testing::raster_frame plain { draw_tree(tree, palette, theme, hovered(id)) };
+                    CHECK(plain.count_color(box, marker) == 0);
+                    const int middle { static_cast<int>(box.x + box.width / 2.0f) };
+                    const int last { static_cast<int>(box.y + box.height) - 1 };
+                    const luil::ui_color under { plain.pixel_at(middle, last - 2) };
+                    const float alpha { static_cast<float>(palette.divider >> 24U) / 255.0f };
+                    for (const std::uint32_t shift : { 0U, 8U, 16U })
+                    {
+                        const float below { static_cast<float>((under >> shift) & 0xffU) };
+                        const float line { static_cast<float>((palette.divider >> shift) & 0xffU) };
+                        const float drawn { static_cast<float>((plain.pixel_at(middle, last) >> shift) & 0xffU) };
+                        CHECK(std::abs(drawn - (below + (line - below) * alpha)) <= 2.0f);
+                    }
+                }
+            }
+        }
+    }
+
+    SECTION("a grouped list header")
+    {
+        luil::grouped_list_config config {};
+        config.owner = u8"files";
+        config.activate = [](const std::u8string&) -> luil::input_action { return luil::make_app_action(0); };
+        std::vector<luil::list_group> groups {};
+        groups.push_back({ .key = u8"today", .title = u8"today" });
+        const luil::ui_tree tree { arranged(std::make_unique<luil::grouped_list_element>(std::move(config), std::move(groups)), table_slot) };
+        const luil::ui_element_id id { luil::ui_element_kind::list_header, u8"today" };
+        const luil::ui_element* const header { tree.find(id) };
+        REQUIRE(header != nullptr);
+        CHECK(bottom_line(draw_tree(tree, contrast, luil::color_theme::high_contrast, {}), header->bounds()) == colors.window_foreground);
+        CHECK(bottom_line(draw_tree(tree, contrast, luil::color_theme::high_contrast, hovered(id)), header->bounds()) == colors.highlight_foreground);
+        for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
+        {
+            luil::ui_color_palette palette { luil::color_palette_for(theme) };
+            palette.button_hover_foreground = marker;
+            CHECK(draw_tree(tree, palette, theme, hovered(id)).count_color(header->bounds(), marker) == 0);
+        }
+    }
+}
