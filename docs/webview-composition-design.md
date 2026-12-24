@@ -184,6 +184,8 @@ Luil은 slot 요소를 그 창의 **대리**로 세운다. WinUI의 WebView2가 
 
 그 창은 WebView2가 정하므로 host가 찾는다. 앵커 창의 `Chrome_WidgetWin_0` 자식 가운데 `ICoreWebView2Environment4::GetAutomationProviderForWindow`가 이 웹뷰의 `ICoreWebView2CompositionController2::get_AutomationProvider`와 같은 COM 객체를 돌려주는 창이다. 이 판정은 **UIA 질의 밖**, 자리를 앉히는 `apply_layout`에서 하고 handle을 기억해 둔다. UIA가 page 가지를 훑는 도중에 WebView2를 부르면, 브라우저 프로세스가 우리 UI thread에 되묻는 동안 서로를 기다릴 수 있기 때문이다. 그려지지 않는 웹뷰는 대리를 세우지 않는다. 그동안 보이는 것은 placeholder이고 보조 기술도 그것을 읽는다.
 
+slot이 접근 tree에 없는데 그 창이 남는 때가 있다. 아래층 웹뷰는 modal의 덮개 밑에서도 그려지므로 `IsVisible`이 켜진 채다. 이때 창 root가 아무것도 내놓지 않으면 UIA가 그 창을 root의 첫 자식으로 세워, modal 뒤의 page가 읽히고 눌린다. 그래서 root는 그 창에 빈 provider를 내놓는다. 그 provider는 `ProviderOptions_OverrideProvider`를 내세우고 어느 요소의 자식 목록에도 들지 않으므로, 창이 탐색에서 빠진다. 창 handle로 직접 잡은 client에게는 control도 content도 아닌 요소이고 부모는 창 root다. modal이 닫히면 다음 질의부터 다시 slot이 선다. 잎(`access_leaf`)이 접은 slot의 창도 같다. 위층 웹뷰는 가려지면 `IsVisible`을 끄므로 창째 UIA에서 빠진다.
+
 보조 기술에는 다음과 같이 선다.
 
 - UIA3 client: slot이 `Chrome_WidgetWin_0`과 합쳐진 group으로 서고, 그 아래에 page의 Document와 글·링크·단추가 선다. 창의 첫 자식 자리의 중복은 없다. 부모는 창 root이고 앞뒤 형제는 화면 차례 그대로다. 끝까지 훑어도 멈추지 않는다. Slot 안의 점을 `ElementFromPoint`로 물으면 page의 Document가 답한다(page 위쪽 여백의 점은 slot이 답한다).

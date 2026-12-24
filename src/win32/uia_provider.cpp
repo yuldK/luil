@@ -845,6 +845,16 @@ namespace luil::win32 {
         return element;
     }
 
+    bool uia_root_provider::covered_window(const HWND window) const
+    {
+        const ui_tree* const tree { host_ != nullptr ? host_->accessibility_tree() : nullptr };
+        if (tree == nullptr || window == nullptr)
+            return false;
+        const ui_element_id element { host_->accessibility_window_element(window) };
+        const ui_element* const found { element != ui_element_id {} ? tree->find(element) : nullptr };
+        return found != nullptr && tree->access_contains(element) == false && host_->accessibility_embedded_window(*found) == window;
+    }
+
     HRESULT uia_root_provider::GetOverrideProviderForHwnd(const HWND window, IRawElementProviderSimple** result)
     {
         return guarded([&]() -> HRESULT {
@@ -859,7 +869,11 @@ namespace luil::win32 {
             //    UIA가 그 창에서 나오는 길(형제 찾기)을 끝없이 돈다.
             const ui_element_id element { embedding_element(window) };
             if (element == ui_element_id {})
+            {
+                if (covered_window(window))
+                    *result = static_cast<IRawElementProviderSimple*>(new uia_covered_window_provider { *this, window });
                 return S_OK;
+            }
             *result = static_cast<IRawElementProviderSimple*>(make_element_provider(element));
             return S_OK;
         });
@@ -1068,6 +1082,135 @@ namespace luil::win32 {
     }
 
     // --- uia_element_provider ---
+
+    uia_covered_window_provider::uia_covered_window_provider(uia_root_provider& root, const HWND window) noexcept
+        : root_ { &root }
+        , window_ { window }
+    {
+        root_->AddRef();
+    }
+
+    uia_covered_window_provider::~uia_covered_window_provider()
+    {
+        root_->Release();
+    }
+
+    HRESULT uia_covered_window_provider::QueryInterface(REFIID riid, void** object)
+    {
+        if (object == nullptr)
+            return E_POINTER;
+        if (riid == IID_IUnknown || riid == __uuidof(IRawElementProviderSimple))
+            *object = static_cast<IRawElementProviderSimple*>(this);
+        else if (riid == __uuidof(IRawElementProviderFragment))
+            *object = static_cast<IRawElementProviderFragment*>(this);
+        else
+        {
+            *object = nullptr;
+            return E_NOINTERFACE;
+        }
+        AddRef();
+        return S_OK;
+    }
+
+    ULONG uia_covered_window_provider::AddRef()
+    {
+        return ++references_;
+    }
+
+    ULONG uia_covered_window_provider::Release()
+    {
+        const ULONG remaining { --references_ };
+        if (remaining == 0)
+            delete this;
+        return remaining;
+    }
+
+    HRESULT uia_covered_window_provider::get_ProviderOptions(ProviderOptions* options)
+    {
+        if (options == nullptr)
+            return E_POINTER;
+        *options = static_cast<ProviderOptions>(ProviderOptions_ServerSideProvider | ProviderOptions_UseComThreading | ProviderOptions_OverrideProvider);
+        return S_OK;
+    }
+
+    HRESULT uia_covered_window_provider::GetPatternProvider(const PATTERNID, IUnknown** result)
+    {
+        if (result == nullptr)
+            return E_POINTER;
+        *result = nullptr;
+        return S_OK;
+    }
+
+    HRESULT uia_covered_window_provider::GetPropertyValue(const PROPERTYID property, VARIANT* result)
+    {
+        if (result == nullptr)
+            return E_POINTER;
+        result->vt = VT_EMPTY;
+        if (property == UIA_IsControlElementPropertyId || property == UIA_IsContentElementPropertyId)
+            set_bool(*result, false);
+        else if (property == UIA_IsOffscreenPropertyId)
+            set_bool(*result, true);
+        return S_OK;
+    }
+
+    HRESULT uia_covered_window_provider::get_HostRawElementProvider(IRawElementProviderSimple** result)
+    {
+        if (result == nullptr)
+            return E_POINTER;
+        return UiaHostProviderFromHwnd(window_, result);
+    }
+
+    HRESULT uia_covered_window_provider::Navigate(const NavigateDirection direction, IRawElementProviderFragment** result)
+    {
+        if (result == nullptr)
+            return E_POINTER;
+        *result = nullptr;
+        // 형제와 자식을 내지 않는다. 부모만 답해 여기 닿은 client가 창으로 나간다.
+        if (direction == NavigateDirection_Parent)
+        {
+            root_->AddRef();
+            *result = static_cast<IRawElementProviderFragment*>(root_);
+        }
+        return S_OK;
+    }
+
+    HRESULT uia_covered_window_provider::GetRuntimeId(SAFEARRAY** result)
+    {
+        if (result == nullptr)
+            return E_POINTER;
+        *result = nullptr;
+        return S_OK;
+    }
+
+    HRESULT uia_covered_window_provider::get_BoundingRectangle(UiaRect* result)
+    {
+        if (result == nullptr)
+            return E_POINTER;
+        *result = UiaRect {};
+        return S_OK;
+    }
+
+    HRESULT uia_covered_window_provider::GetEmbeddedFragmentRoots(SAFEARRAY** result)
+    {
+        if (result == nullptr)
+            return E_POINTER;
+        *result = nullptr;
+        return S_OK;
+    }
+
+    HRESULT uia_covered_window_provider::SetFocus()
+    {
+        return UIA_E_INVALIDOPERATION;
+    }
+
+    HRESULT uia_covered_window_provider::get_FragmentRoot(IRawElementProviderFragmentRoot** result)
+    {
+        if (result == nullptr)
+            return E_POINTER;
+        root_->AddRef();
+        *result = static_cast<IRawElementProviderFragmentRoot*>(root_);
+        return S_OK;
+    }
 
     uia_element_provider::uia_element_provider(uia_root_provider& root, ui_element_id id, ui_element_id container) noexcept
         : root_ { &root }

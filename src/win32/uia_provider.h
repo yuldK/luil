@@ -262,10 +262,13 @@ namespace luil::win32 {
 
         // IRawElementProviderHwndOverride다.
         // 자식 창 자리에 그 창을 대신하는 요소(웹뷰 자리표)를 내세운다 (`accessibility_embedded_window`).
+        // 그 요소가 접근 tree에 없으면 빈 provider를 내 그 창을 탐색에서 뺀다 (`uia_covered_window_provider`).
         HRESULT STDMETHODCALLTYPE GetOverrideProviderForHwnd(HWND window, IRawElementProviderSimple** result) override;
 
         // 그 자식 창을 대신하는 요소다. 없으면 빈 id다.
         [[nodiscard]] ui_element_id embedding_element(HWND window) const;
+        // 그 창의 자리표가 tree에는 있는데 접근 tree에는 없는가 (modal 뒤의 내용, 접힌 자식).
+        [[nodiscard]] bool covered_window(HWND window) const;
 
     private:
         // 지금 글 칸의 글과 자리다. 글은 tree의 것을 가리킨다.
@@ -289,6 +292,47 @@ namespace luil::win32 {
         uia_surface_host* host_ { nullptr };
         // 이벤트가 나가는 창구다. 기본은 `UiaRaise*`를 부르는 공용 sink 하나다.
         uia_event_sink* events_ { nullptr };
+        ULONG references_ { 1 };
+    };
+
+    // 접근 tree에서 빠진(modal 뒤, 접힌 자식) 웹뷰 자리표의 접근성 창을 받는 빈 provider다.
+    //  - 아래층 웹뷰는 modal의 덮개 밑에서도 그려지므로 그 창이 남는다. 창 root가 대신 세울 것을 주지 않으면 UIA가
+    //    그 창을 root의 첫 자식으로 세워, page가 modal 밖에서 읽히고 눌린다.
+    //  - 어느 요소의 자식 목록에도 들지 않는다. 덮는 provider의 자리는 그것을 낳는 탐색이 정하므로 그 창은 탐색에서
+    //    빠진다. 창 handle로 직접 잡은 client에게는 control도 content도 아닌 요소다.
+    class uia_covered_window_provider final : public IRawElementProviderSimple,
+        public IRawElementProviderFragment
+    {
+    public:
+        uia_covered_window_provider(uia_root_provider& root, HWND window) noexcept;
+        uia_covered_window_provider(const uia_covered_window_provider&) = delete;
+        uia_covered_window_provider(uia_covered_window_provider&&) = delete;
+        uia_covered_window_provider& operator=(const uia_covered_window_provider&) = delete;
+        uia_covered_window_provider& operator=(uia_covered_window_provider&&) = delete;
+        virtual ~uia_covered_window_provider();
+
+        // IUnknown이다.
+        HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** object) override;
+        ULONG STDMETHODCALLTYPE AddRef() override;
+        ULONG STDMETHODCALLTYPE Release() override;
+
+        // IRawElementProviderSimple이다.
+        HRESULT STDMETHODCALLTYPE get_ProviderOptions(ProviderOptions* options) override;
+        HRESULT STDMETHODCALLTYPE GetPatternProvider(PATTERNID pattern, IUnknown** result) override;
+        HRESULT STDMETHODCALLTYPE GetPropertyValue(PROPERTYID property, VARIANT* result) override;
+        HRESULT STDMETHODCALLTYPE get_HostRawElementProvider(IRawElementProviderSimple** result) override;
+
+        // IRawElementProviderFragment다.
+        HRESULT STDMETHODCALLTYPE Navigate(NavigateDirection direction, IRawElementProviderFragment** result) override;
+        HRESULT STDMETHODCALLTYPE GetRuntimeId(SAFEARRAY** result) override;
+        HRESULT STDMETHODCALLTYPE get_BoundingRectangle(UiaRect* result) override;
+        HRESULT STDMETHODCALLTYPE GetEmbeddedFragmentRoots(SAFEARRAY** result) override;
+        HRESULT STDMETHODCALLTYPE SetFocus() override;
+        HRESULT STDMETHODCALLTYPE get_FragmentRoot(IRawElementProviderFragmentRoot** result) override;
+
+    private:
+        uia_root_provider* root_ { nullptr };
+        HWND window_ { nullptr };
         ULONG references_ { 1 };
     };
 

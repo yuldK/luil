@@ -3931,6 +3931,62 @@ TEST_CASE("A modal dialog says so through IsDialog and the Window pattern, and a
     }
 }
 
+TEST_CASE("A child window whose element sits behind a modal is taken out of the UIA tree", "[win32][uia][webview]")
+{
+    // 아래층 웹뷰는 modal의 덮개 밑에서도 창이 남는다. 대신 세울 것을 주지 않으면 UIA가 그 창을 root의 자식으로 세운다.
+    const HWND window { CreateWindowExW(0, L"STATIC", L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, GetModuleHandleW(nullptr), nullptr) };
+    REQUIRE(window != nullptr);
+    auto page { std::make_unique<test_panel>(luil::ui_element_id { kind_panel, u8"root" }) };
+    page->add(std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_item, u8"confirm" }, luil::text_button_config { .text = u8"확인" }));
+    luil::teaching_tip_config config {};
+    config.owner = u8"tip";
+    config.title = u8"새 기능";
+    config.modal = true;
+    page->add(std::make_unique<luil::teaching_tip_element>(std::move(config)));
+    fake_uia_host host {};
+    host.tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(page), { 0.0f, 0.0f, 800.0f, 600.0f }, 1.0f));
+    host.embedding = { kind_item, u8"confirm" };
+    host.embedded_window = window;
+    REQUIRE_FALSE(host.tree->access_contains(host.embedding));
+    auto* const root { new luil::win32::uia_root_provider { host } };
+
+    IRawElementProviderSimple* overridden { nullptr };
+    REQUIRE(root->GetOverrideProviderForHwnd(window, &overridden) == S_OK);
+    REQUIRE(overridden != nullptr);
+    ProviderOptions options {};
+    REQUIRE(overridden->get_ProviderOptions(&options) == S_OK);
+    REQUIRE((options & ProviderOptions_OverrideProvider) != 0);
+    for (const PROPERTYID property : { UIA_IsControlElementPropertyId, UIA_IsContentElementPropertyId })
+    {
+        VARIANT value {};
+        REQUIRE(overridden->GetPropertyValue(property, &value) == S_OK);
+        REQUIRE((value.vt == VT_BOOL && value.boolVal == VARIANT_FALSE));
+    }
+    IRawElementProviderFragment* fragment { nullptr };
+    REQUIRE(overridden->QueryInterface(__uuidof(IRawElementProviderFragment), reinterpret_cast<void**>(&fragment)) == S_OK);
+    IRawElementProviderFragment* next { nullptr };
+    for (const NavigateDirection direction : { NavigateDirection_FirstChild, NavigateDirection_NextSibling, NavigateDirection_PreviousSibling })
+    {
+        REQUIRE(fragment->Navigate(direction, &next) == S_OK);
+        REQUIRE(next == nullptr);
+    }
+    REQUIRE(fragment->Navigate(NavigateDirection_Parent, &next) == S_OK);
+    REQUIRE(next == static_cast<IRawElementProviderFragment*>(root));
+    next->Release();
+    fragment->Release();
+    overridden->Release();
+
+    // 모르는 창과 tree에 없는 요소의 창은 지금처럼 기본 provider대로 선다.
+    REQUIRE(root->GetOverrideProviderForHwnd(GetDesktopWindow(), &overridden) == S_OK);
+    REQUIRE(overridden == nullptr);
+    host.embedding = { kind_item, u8"gone" };
+    REQUIRE(root->GetOverrideProviderForHwnd(window, &overridden) == S_OK);
+    REQUIRE(overridden == nullptr);
+
+    root->Release();
+    DestroyWindow(window);
+}
+
 TEST_CASE("UIA children of a tree in a page transition are the new screen's alone", "[win32][uia][page-transition]")
 {
     // 떠나는 화면은 따로 지은 tree라 어느 frame의 접근 tree에도 없다. 전환 요소와 덮개는 구조라 접힌다.
@@ -4569,9 +4625,13 @@ TEST_CASE("A folded child cannot be rediscovered through its text range or child
     BSTR text { nullptr };
     CHECK(range->GetText(-1, &text) == static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE));
     CHECK(text == nullptr);
+    // 접힌 자식의 창은 자식의 provider가 아니라 빈 provider가 받는다 — 창이 root의 자식으로 되살아나지 않는다.
     IRawElementProviderSimple* overridden { nullptr };
     CHECK(root->GetOverrideProviderForHwnd(host.embedded_window, &overridden) == S_OK);
-    CHECK(overridden == nullptr);
+    REQUIRE(overridden != nullptr);
+    IRawElementProviderSimple2* element { nullptr };
+    CHECK(overridden->QueryInterface(__uuidof(IRawElementProviderSimple2), reinterpret_cast<void**>(&element)) == E_NOINTERFACE);
+    overridden->Release();
     range->Release();
     note->Release();
     root->Release();
