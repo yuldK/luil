@@ -53,10 +53,16 @@ function(luil_install_rules)
         "${LUIL_CMAKE_DIRECTORY}/luil-config.cmake.in"
         "${PROJECT_BINARY_DIR}/luil-config.cmake"
         INSTALL_DESTINATION lib/cmake/luil)
+    # 1.0 전의 minor 판은 API를 깨뜨릴 수 있으므로 같은 minor만 호환이라고 답한다. 1.0부터는 같은 major다.
+    if(PROJECT_VERSION_MAJOR EQUAL 0)
+        set(compatibility SameMinorVersion)
+    else()
+        set(compatibility SameMajorVersion)
+    endif()
     write_basic_package_version_file(
         "${PROJECT_BINARY_DIR}/luil-config-version.cmake"
         VERSION "${PROJECT_VERSION}"
-        COMPATIBILITY SameMajorVersion)
+        COMPATIBILITY ${compatibility})
     install(FILES
         "${PROJECT_BINARY_DIR}/luil-config.cmake"
         "${PROJECT_BINARY_DIR}/luil-config-version.cmake"
