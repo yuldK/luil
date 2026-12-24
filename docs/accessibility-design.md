@@ -61,6 +61,8 @@ Modal dialog(`modal_host_config::name`)와 선택 묶음(`choice_group_config::n
 
 `heading`은 글의 제목이다. 화면 읽기는 제목 단위로 건너뛰므로 역할과 함께 수준(`access_info::heading_level`)을 낸다. Platform은 `access_heading_level`로 수준을 읽는다. 적지 않았거나 범위 밖인 수준은 거기서 1~9로 다듬는다 — 제목이라고 말하고 수준이 없으면 제목 이동에서 빠진다. UIA의 Level 속성은 계층의 깊이라 제목에는 쓰지 않는다. `set_access_role`은 제목을 받지 않는다. 수준을 함께 줄 자리가 없기 때문이다.
 
+긴 글은 블록마다 조각으로 낸다. 문서 전체를 이름 하나로 내면 처음부터 끝까지 한 덩어리로 듣는 수밖에 없다. `markdown_element`는 `group`이고 자식은 문서 순서의 조각이다. 제목은 `heading`, 구분선은 `separator`, 문단·목록 항목·인용·코드 블록은 `static_text`다. 링크는 그 블록 조각의 자식이 아니라 바로 뒤의 형제다 — 글 역할은 보조 기술에 잎이라 iOS에서는 그 안의 요소가 읽히지 않는다. 문서에 건 live region은 조각마다 걸려, 글이 늘어나는 동안 바뀐 블록만 읽힌다. `set_access_leaf(true)`면 문서 전체를 이름으로 읽는 글 하나로 접힌다.
+
 `tree`와 `table`은 `list`처럼 항목의 선택 container다(`access_selection_container`). 표의 본문은 행을 고르는 DataGrid로 선다. Windows의 `table_element` 본문에는 Grid·Table 패턴도 붙는다.
 
 UIA에는 toggle switch, radio group, alert, 제목 전용 control type이 없다. 이 구분은 상태와 속성, pattern 동작으로 표현한다. `AutomationId`는 element id에서 `kind:owner` 형식으로 만든다. Automation client, focus, frame 간 identity가 이 id에 의존하므로 application은 안정적이고 고유한 element id를 사용해야 한다.

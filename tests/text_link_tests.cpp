@@ -380,7 +380,8 @@ TEST_CASE("Markdown links that open take a Tab stop and open on Enter or Space",
     auto markdown { std::make_unique<luil::markdown_element>(luil::ui_element_id { luil::ui_element_kind::root, u8"help" }, std::move(config)) };
     const luil::text_measurer measurer { fixed_width };
     markdown->arrange({ .slot = { 0.0f, 0.0f, 400.0f, 60.0f }, .scale = 1.0f, .measurer = &measurer });
-    REQUIRE(markdown->children().front()->focusable());
+    // 첫 자식은 문단의 접근 조각이고 링크가 그 뒤에 선다.
+    REQUIRE(markdown->children()[1]->focusable());
     link_policy policy {};
     luil::interaction_controller controller { &policy, fixed_config() };
     controller.set_tree(std::make_shared<const luil::ui_tree>(std::move(markdown)));
@@ -393,5 +394,6 @@ TEST_CASE("Markdown links that open take a Tab stop and open on Enter or Space",
     // 표시만 하는 링크는 자리가 없다.
     luil::markdown_element shown { { luil::ui_element_kind::root, u8"plain" }, { .text = u8"[docs](https://a.b)" } };
     shown.arrange({ .slot = { 0.0f, 0.0f, 400.0f, 60.0f }, .scale = 1.0f, .measurer = &measurer });
-    REQUIRE(shown.children().front()->focusable() == false);
+    REQUIRE(shown.children()[1]->accessibility().role == luil::access_role::link);
+    REQUIRE(shown.children()[1]->focusable() == false);
 }

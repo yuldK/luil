@@ -39,6 +39,15 @@ namespace {
         }
     };
 
+    [[nodiscard]] std::vector<const luil::ui_element*> links_of(const luil::ui_element& markdown)
+    {
+        std::vector<const luil::ui_element*> links {};
+        for (const auto& child : markdown.children())
+            if (child->accessibility().role == luil::access_role::link)
+                links.push_back(child.get());
+        return links;
+    }
+
     [[nodiscard]] std::shared_ptr<const luil::ui_tree> content(const std::u8string_view first_destination = u8"app:first")
     {
         luil::markdown_config config { .text = u8"[first](" + std::u8string { first_destination } + u8") and [second](https://example.test/?x=1&y=2)" };
@@ -53,7 +62,8 @@ namespace {
         auto root { std::make_unique<test_group>(luil::ui_element_id { luil::ui_element_kind::root }) };
         root->arrange({ { 0.0f, 0.0f, 400.0f * scale, 300.0f * scale }, scale });
         // 뒤 화면에 링크와 같은 id를 둬도 툴팁의 클릭이 이 액션을 실행해서는 안 된다.
-        auto behind { std::make_unique<test_group>(help->root()->children().front()->id()) };
+        const auto links { links_of(*help->root()) };
+        auto behind { std::make_unique<test_group>(links.empty() ? help->root()->children().front()->id() : links.front()->id()) };
         behind->set_action(luil::ui_trigger::left_click, luil::make_message_action(visit_link { u8"behind" }));
         behind->arrange({ { 0.0f, 0.0f, 400.0f * scale, 300.0f * scale }, scale });
         root->add(std::move(behind));
@@ -239,10 +249,10 @@ TEST_CASE("Markdown measures wrapped text and exposes exact clickable link fragm
     const auto size { *markdown.preferred_size({ .measurer = &cells }, 30.0f) };
     REQUIRE(size.height == 54.0f);
     markdown.arrange({ .slot = { 5.0f, 10.0f, 30.0f, size.height }, .measurer = &cells });
-    REQUIRE(markdown.children().size() == 1);
-    REQUIRE(markdown.children().front()->accessibility().role == luil::access_role::link);
-    REQUIRE(markdown.hit_test(10.0f, 15.0f) == markdown.children().front().get());
-    REQUIRE(markdown.hit_test(10.0f, 50.0f) == markdown.children().front().get());
+    const auto links { links_of(markdown) };
+    REQUIRE(links.size() == 1);
+    REQUIRE(markdown.hit_test(10.0f, 15.0f) == links.front());
+    REQUIRE(markdown.hit_test(10.0f, 50.0f) == links.front());
     REQUIRE(markdown.hit_test(34.0f, 50.0f) == nullptr);
 }
 
@@ -344,10 +354,103 @@ TEST_CASE("Inline emphasis keeps one anchor across all of its styled fragments",
     config.activate_link = [](std::u8string_view) { return luil::make_app_action(visit_link {}); };
     luil::markdown_element markdown { { luil::ui_element_kind::root, u8"styled" }, std::move(config) };
     markdown.arrange({ .slot = { 0.0f, 0.0f, 300.0f, 100.0f }, .measurer = &cells });
-    REQUIRE(markdown.children().size() == 2);
-    REQUIRE(markdown.children()[0]->accessibility().name == u8"bold and italic");
-    REQUIRE(markdown.hit_test(10.0f, 5.0f) == markdown.children()[0].get());
-    REQUIRE(markdown.hit_test(100.0f, 5.0f) == markdown.children()[0].get());
+    const auto links { links_of(markdown) };
+    REQUIRE(links.size() == 2);
+    REQUIRE(links[0]->accessibility().name == u8"bold and italic");
+    REQUIRE(markdown.hit_test(10.0f, 5.0f) == links[0]);
+    REQUIRE(markdown.hit_test(100.0f, 5.0f) == links[0]);
+}
+
+TEST_CASE("Markdown stands in the access tree as one part per block with heading levels", "[ui][markdown][access]")
+{
+    using luil::access_role;
+    const auto make = [](const std::u8string_view text) {
+        return std::make_unique<luil::markdown_element>(luil::ui_element_id { luil::ui_element_kind::root, u8"doc" }, luil::markdown_config { .text = std::u8string { text } });
+    };
+    const auto publish = [](std::unique_ptr<luil::markdown_element> markdown) {
+        markdown->arrange({ .slot = { 5.0f, 10.0f, 400.0f, 400.0f }, .measurer = &cells });
+        return luil::ui_tree { std::move(markdown) };
+    };
+    const std::u8string_view text { u8"# Title\n\nsee [docs](https://a.b) and [more](https://c.d)\n\n---\n\n### Part [x](https://e.f)\n\n- item\n\n```\ncode\n```" };
+
+    SECTION("parts follow the document order and links follow their block")
+    {
+        const luil::ui_tree tree { publish(make(text)) };
+        const luil::access_snapshot snapshot { luil::make_access_snapshot(tree) };
+        struct expected_part
+        {
+            access_role role { access_role::none };
+            std::u8string_view name {};
+            int level { 0 };
+            std::u8string_view value {};
+        };
+        const std::vector<expected_part> expected {
+            { access_role::group },
+            { access_role::heading, u8"Title", 1 },
+            { access_role::static_text, u8"see docs and more" },
+            { access_role::link, u8"docs", 0, u8"https://a.b" },
+            { access_role::link, u8"more", 0, u8"https://c.d" },
+            { access_role::separator },
+            { access_role::heading, u8"Part x", 3 },
+            { access_role::link, u8"x", 0, u8"https://e.f" },
+            { access_role::static_text, u8"• item" },
+            { access_role::static_text, u8"code" },
+        };
+        REQUIRE(snapshot.entries.size() == expected.size());
+        for (std::size_t index { 0 }; index < expected.size(); ++index)
+        {
+            CAPTURE(index);
+            const luil::access_snapshot_entry& entry { snapshot.entries[index] };
+            REQUIRE(entry.info.role == expected[index].role);
+            REQUIRE(entry.info.name == expected[index].name);
+            REQUIRE(entry.info.value == expected[index].value);
+            REQUIRE(luil::access_heading_level(entry.info) == expected[index].level);
+            REQUIRE(entry.parent == (index == 0 ? luil::ui_element_id {} : tree.root()->id()));
+        }
+    }
+    SECTION("a point answers its block and the parts take no press")
+    {
+        const luil::ui_tree tree { publish(make(text)) };
+        const auto parts { luil::access_children(*tree.root()) };
+        // 제목은 첫 줄, 문단은 그 아래다. 조각은 slot의 원점을 더한 자리에 선다.
+        REQUIRE(parts[0]->bounds().x == 5.0f);
+        REQUIRE(parts[0]->bounds().y == 10.0f);
+        REQUIRE(parts[1]->bounds().y > parts[0]->bounds().y + parts[0]->bounds().height);
+        REQUIRE(luil::access_element_at(tree, 10.0f, 15.0f) == parts[0]);
+        const float line { parts[1]->bounds().y + 4.0f };
+        REQUIRE(luil::access_element_at(tree, 10.0f, line) == parts[1]);
+        // 링크는 조각 위에 선다 ("see " 뒤의 첫 글자).
+        REQUIRE(luil::access_element_at(tree, 50.0f, line) == parts[2]);
+        REQUIRE(tree.hit_test(10.0f, 15.0f) == nullptr);
+    }
+    SECTION("an application name goes to the group")
+    {
+        auto markdown { make(u8"text") };
+        markdown->set_access_name(u8"Release notes");
+        REQUIRE(markdown->accessibility() == luil::access_info { .role = access_role::group, .name = u8"Release notes" });
+    }
+    SECTION("a leaf reads the whole document as one text")
+    {
+        auto markdown { make(u8"# Title\n\n[docs](https://a.b)") };
+        markdown->set_access_leaf(true);
+        const luil::access_snapshot snapshot { luil::make_access_snapshot(publish(std::move(markdown))) };
+        REQUIRE(snapshot.entries.size() == 1);
+        REQUIRE(snapshot.entries[0].info == luil::access_info { .role = access_role::static_text, .name = u8"Title\ndocs" });
+    }
+    SECTION("a growing live document announces only the block that changed")
+    {
+        const auto live = [&](const std::u8string_view source) {
+            auto markdown { make(source) };
+            markdown->set_live_region(luil::access_live::polite);
+            return luil::make_access_snapshot(publish(std::move(markdown)));
+        };
+        const auto changes { luil::diff_access_snapshots(live(u8"# Title\n\nfirst"), live(u8"# Title\n\nfirst words")) };
+        std::vector<std::u8string> announced {};
+        for (const luil::access_change& change : changes)
+            if (change.kind == luil::access_change_kind::live_region)
+                announced.push_back(change.id.owner);
+        REQUIRE(announced == std::vector<std::u8string> { u8"doc/block/1" });
+    }
 }
 
 TEST_CASE("An oversized hover scrolls without passing wheel or clicks to the underlying page", "[ui][tooltip][markdown][interaction]")

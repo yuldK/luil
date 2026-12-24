@@ -73,6 +73,11 @@ namespace luil {
     };
 
     // 선택·편집 상태가 없는 마크다운 본문이다. 링크는 자식 접근 요소이자 클릭 대상이다.
+    //  - 보조 기술에는 묶음(`access_role::group`)이고, 그 안에 블록마다 조각 하나가 문서 순서로 선다. 제목은 수준을 단
+    //    `heading`, 구분선은 `separator`, 나머지는 `static_text`다. 블록의 링크는 그 조각 바로 뒤에 선다.
+    //  - 묶음의 이름은 `set_access_name`이다. 정하지 않으면 이름 없는 묶음이다.
+    //  - `set_access_leaf(true)`면 문서 전체를 이름으로 읽는 `static_text` 하나다.
+    //  - `set_live_region`은 조각마다 걸린다. 글이 늘어나는 문서에서 바뀐 블록만 읽힌다.
     //  - 글은 `markdown_limits`의 기본 한도로 읽는다.
     class markdown_element final : public ui_element
     {
@@ -98,6 +103,8 @@ namespace luil {
         markdown_config config_ {};
         std::vector<markdown_block> blocks_ {};
         std::vector<block_layout> layouts_ {};
+        // 블록마다 그 접근 조각의 자식 자리다.
+        std::vector<std::size_t> parts_ {};
         // 구간의 `link_id`에서 그 링크 자식의 자리를 찾는다.
         std::unordered_map<std::size_t, std::size_t> links_ {};
     };
