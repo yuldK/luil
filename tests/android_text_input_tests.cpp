@@ -588,6 +588,55 @@ TEST_CASE("A newline from the IME becomes Enter in a single line box", "[android
     REQUIRE(platform.sent.back().selection == luil::android::ime_span { 2, 2 });
 }
 
+TEST_CASE("Enter from the IME over a selection keeps the selected text", "[android][ime]")
+{
+    fake_host host {};
+    fake_platform platform {};
+    std::size_t edits_at_submit { 0 };
+    int submitted { 0 };
+    luil::android::ime_session::platform hooks { platform.hooks() };
+    hooks.submit = [&] {
+        ++submitted;
+        edits_at_submit = host.edits.size();
+    };
+    luil::android::ime_session session { host, std::move(hooks) };
+    host.target = note;
+
+    // IME는 고른 글을 줄 바꿈으로 바꾼 글 전체를 보낸다. Enter는 글을 바꾸지 않으므로 고른 글과 선택을 되살린다.
+    SECTION("the whole text")
+    {
+        host.committed = { u8"가나", 6, 0 };
+        session.synchronize();
+        session.accept({ u8"\n", { 1, 1 }, {} });
+        REQUIRE(host.edits.empty());
+        REQUIRE(platform.sent.back().text == u8"가나");
+        REQUIRE(platform.sent.back().selection == luil::android::ime_span { 0, 2 });
+    }
+    SECTION("a part selected backwards")
+    {
+        host.committed = { u8"가나다", 3, 6 };
+        session.synchronize();
+        session.accept({ u8"가\n다", { 2, 2 }, {} });
+        REQUIRE(host.edits.empty());
+        REQUIRE(platform.sent.back().text == u8"가나다");
+        REQUIRE(platform.sent.back().selection == luil::android::ime_span { 2, 1 });
+    }
+    SECTION("the text being composed")
+    {
+        host.committed = { u8"가", 3, 3 };
+        session.synchronize();
+        session.accept({ u8"가나", { 2, 2 }, { 1, 2 } });
+        session.accept({ u8"가\n", { 2, 2 }, {} });
+        REQUIRE(session.composing() == false);
+        REQUIRE(edits_at_submit == 1u);
+        REQUIRE(host.edits.back().text == u8"가나");
+        REQUIRE(host.edits.back().offset == 6u);
+        REQUIRE(platform.sent.back().text == u8"가나");
+    }
+
+    REQUIRE(submitted == 1);
+}
+
 TEST_CASE("Text with line breaks from the IME keeps its first line in a single line box and does not submit", "[android][ime]")
 {
     fake_host host {};

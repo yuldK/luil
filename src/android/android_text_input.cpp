@@ -53,6 +53,15 @@ namespace luil::android {
             return ((byte(0) & 0x0Fu) << 12) | ((byte(1) & 0x3Fu) << 6) | (byte(2) & 0x3Fu);
         }
 
+        // 칸의 글과 선택을 IME의 상태로 쓴다. 조합 범위는 없다.
+        [[nodiscard]] ime_state state_of(const text_input_document& document)
+        {
+            ime_state state {};
+            state.text = document.text;
+            state.selection = { utf16_offset_from_utf8(document.text, document.anchor), utf16_offset_from_utf8(document.text, document.caret) };
+            return state;
+        }
+
         [[nodiscard]] bool is_high_surrogate(const char32_t value) noexcept
         {
             return value >= 0xD800u && value <= 0xDBFFu;
@@ -353,7 +362,12 @@ namespace luil::android {
         // 한 줄 칸이다. 새로 들어온 글에는 붙여넣기와 같은 규칙을 건다. IME가 완료 동작 대신 줄 바꿈 하나를 글로 넣으면
         // (키보드의 Enter) 그 글자를 걷어 내고 Enter로 보낸다. 다른 글과 함께 온 줄 바꿈은 붙여 넣은 것이라 확정하지 않는다.
         ime_state state { original };
-        const single_line_change change { fit_single_line(composing_ ? composed_.text : document_.text, state) };
+        const text_input_document& before { composing_ ? composed_ : document_ };
+        const single_line_change change { fit_single_line(before.text, state) };
+        // Enter는 글을 바꾸지 않는다. 고른 글이나 조합 글이 있으면 IME는 그것을 줄 바꿈으로 바꿔 보내므로, 걷어 낸 글이
+        // 아니라 앞의 글과 선택을 확정한다.
+        if (change == single_line_change::enter)
+            state = state_of(before);
         accept_clean(state);
         if (change == single_line_change::none)
             return;
@@ -553,9 +567,6 @@ namespace luil::android {
         }
         over_limit_ = false;
         over_limit_reported_ = false;
-        ime_state state {};
-        state.text = document.text;
-        state.selection = { utf16_offset_from_utf8(document.text, document.anchor), utf16_offset_from_utf8(document.text, document.caret) };
-        platform_.set_state(state);
+        platform_.set_state(state_of(document));
     }
 }
