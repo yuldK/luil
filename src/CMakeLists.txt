@@ -181,6 +181,7 @@ luil_add_source_filter(luil_core_files "ui/foundation"
     ui/text_layout_skia.cpp
     ui/text_layout_internal.h
     ui/text_layout_skia.h
+    ui/tab_stops.h
     "${public_headers}/ui/text_layout.h"
     "${public_headers}/ui/text_layout_face.h"
     "${public_headers}/ui/ui_element_id.h"
@@ -394,6 +395,7 @@ luil_add_source_filter(luil_core_files "ui/lists"
     ui/tree_expander.cpp
     ui/tree_expander.h
     ui/virtual_list_element.cpp
+    ui/virtual_list_probe.h
     "${public_headers}/ui/virtual_list_element.h")
 
 # 다른 것 위에 떠서 잠깐 사는 element다.
