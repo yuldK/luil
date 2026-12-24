@@ -16,6 +16,8 @@ namespace luil {
         // 비어 있으면 테마의 primary_foreground다.
         std::optional<ui_color> color {};
         // 비어 있으면 장식이다. 설명이 있으면 접근성 이미지로 노출한다.
+        //  - `set_action`으로 왼쪽 클릭을 건 글리프는 이미지가 아니라 단추로 노출한다. 이름은 `set_access_name`,
+        //    이 설명, `access_name()` 순이고 하나도 없으면 접근 tree에 서지 않는다.
         std::u8string description {};
     };
 

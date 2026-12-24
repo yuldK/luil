@@ -112,7 +112,7 @@ Skia는 엄격한 제약에서 mipmap을 끈다. 따라서 조각을 크게 줄�
 
 이미지는 기본적으로 표시 전용이다. 커서, 클릭, drag 동작이 없다. 누를 수 있는 이미지가 필요하면 이미지나 감싸는 element에 보통의 `ui_element::set_action`을 설정한다. 그러면 다른 control과 같은 hit test와 액션 규칙을 따른다.
 
-`description`은 접근 가능한 이름이다. 비어 있지 않으면 image 역할로 접근 tree에 나타난다. 비어 있으면 장식 이미지로 보고 접근 tree에서 뺀다.
+`description`은 접근 가능한 이름이다. 비어 있지 않으면 image 역할로 접근 tree에 나타난다. 비어 있으면 장식 이미지로 보고 접근 tree에서 뺀다. 왼쪽 클릭 액션을 건 이미지는 button 역할이다([누를 수 있는 그림](accessibility-design.md#element-설명)).
 
 ## 성능 지침
 

@@ -49,7 +49,7 @@ auto icon = std::make_unique<luil::glyph_element>(
     });
 ```
 
-컨테이너에서 아이콘의 칸을 배정한다. `font_size`는 논리 픽셀이며 화면 배율이 적용된다. 글리프의 실제 윤곽을 칸 중앙에 놓고 칸 밖은 잘라낸다. 색을 생략하면 테마의 `primary_foreground`를 사용하며 `.color = luil::make_ui_color(80, 160, 240)`으로 지정할 수 있다. `description`이 비어 있으면 장식이고, 설명이 있으면 보조 기술에 이미지로 노출한다.
+컨테이너에서 아이콘의 칸을 배정한다. `font_size`는 논리 픽셀이며 화면 배율이 적용된다. 글리프의 실제 윤곽을 칸 중앙에 놓고 칸 밖은 잘라낸다. 색을 생략하면 테마의 `primary_foreground`를 사용하며 `.color = luil::make_ui_color(80, 160, 240)`으로 지정할 수 있다. `description`이 비어 있으면 장식이고, 설명이 있으면 보조 기술에 이미지로 노출한다. 왼쪽 클릭 액션을 건 글리프는 단추로 노출한다([누를 수 있는 그림](../accessibility-design.md#element-설명)).
 
 다른 TTF/OTF 아이콘 폰트는 시스템에 설치하지 않고 파일이나 바이트에서 읽는다. 반환된 `sk_sp<SkTypeface>`는 원본 데이터를 소유하고 복사 시 참조를 공유하므로, 앱에서 한 번 읽어 보관한 뒤 여러 element에 전달한다.
 

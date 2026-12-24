@@ -9,7 +9,9 @@
 #include "luil/ui/color_picker_element.h"
 #include "luil/ui/combo_box_element.h"
 #include "luil/ui/dialog_elements.h"
+#include "luil/ui/glyph_element.h"
 #include "luil/ui/group_element.h"
+#include "luil/ui/image_element.h"
 #include "luil/ui/info_bar_element.h"
 #include "luil/ui/label_element.h"
 #include "luil/ui/list_element.h"
@@ -1127,6 +1129,39 @@ TEST_CASE("Expanding through UIA carries the target state, and the open group st
 
     legacy->Release();
     group->Release();
+    root->Release();
+}
+
+TEST_CASE("A pressable image and glyph are Buttons that serve Invoke", "[win32][uia]")
+{
+    fake_uia_host host {};
+    auto page { std::make_unique<test_panel>(luil::ui_element_id { kind_panel, u8"root" }) };
+    const std::vector<std::uint8_t> pixels(4, 255);
+    auto image { std::make_unique<luil::image_element>(luil::ui_element_id { kind_item, u8"picture" }, luil::image_config { .image = luil::make_rgba_image(1, 1, pixels), .description = u8"홈" }) };
+    image->set_action(luil::ui_trigger::left_click, tagged_action(u8"home"));
+    page->add(std::move(image));
+    auto glyph { std::make_unique<luil::glyph_element>(luil::ui_element_id { kind_item, u8"add" }, luil::glyph_config { .glyph = U'+' }) };
+    glyph->set_access_name(u8"추가");
+    glyph->set_action(luil::ui_trigger::left_click, tagged_action(u8"add"));
+    page->add(std::move(glyph));
+    host.tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(page), { 0.0f, 0.0f, 100.0f, 100.0f }, 1.0f));
+    auto* const root { new luil::win32::uia_root_provider { host } };
+
+    for (const std::u8string_view owner : { std::u8string_view { u8"picture" }, std::u8string_view { u8"add" } })
+    {
+        luil::win32::uia_element_provider* const button { root->make_element_provider({ kind_item, std::u8string { owner } }) };
+        VARIANT type {};
+        REQUIRE(button->GetPropertyValue(UIA_ControlTypePropertyId, &type) == S_OK);
+        REQUIRE(type.lVal == UIA_ButtonControlTypeId);
+        IUnknown* pattern { nullptr };
+        REQUIRE(button->GetPatternProvider(UIA_InvokePatternId, &pattern) == S_OK);
+        REQUIRE(pattern != nullptr);
+        pattern->Release();
+        host.dispatched.clear();
+        REQUIRE(button->Invoke() == S_OK);
+        REQUIRE(dispatched_tag(host) == (owner == u8"picture" ? std::u8string { u8"home" } : std::u8string { u8"add" }));
+        button->Release();
+    }
     root->Release();
 }
 
