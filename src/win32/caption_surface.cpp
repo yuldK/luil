@@ -4,6 +4,7 @@
 #include "win32/window_messages.h"
 
 #include <dwmapi.h>
+#include <shellapi.h>
 #include <windowsx.h>
 
 #include <memory>
@@ -22,6 +23,32 @@ namespace luil::win32 {
         {
             return screen_area { rectangle.left, rectangle.top, rectangle.right, rectangle.bottom };
         }
+
+        // 이 모니터의 그 가장자리(`ABE_*`)에 자동 숨김 appbar가 있는가다. 셸이 없는 데스크톱에서는 없다고 답한다.
+        [[nodiscard]] bool has_autohide_bar(const RECT& monitor, const UINT edge) noexcept
+        {
+            APPBARDATA data {};
+            data.cbSize = sizeof(data);
+            data.uEdge = edge;
+            data.rc = monitor;
+            return SHAppBarMessage(ABM_GETAUTOHIDEBAREX, &data) != 0;
+        }
+    }
+
+    RECT maximized_window_bounds(const MONITORINFO& monitor) noexcept
+    {
+        // 작업 영역이 모니터보다 좁으면 작업 영역에 놓은 창은 모니터를 덮지 않는다. 그때는 셸에 묻지 않는다 — 이 길은
+        // 창 크기를 바꾸는 걸음마다 지난다.
+        if (EqualRect(&monitor.rcWork, &monitor.rcMonitor) == FALSE)
+            return monitor.rcWork;
+        const autohide_edges edges {
+            has_autohide_bar(monitor.rcMonitor, ABE_LEFT),
+            has_autohide_bar(monitor.rcMonitor, ABE_TOP),
+            has_autohide_bar(monitor.rcMonitor, ABE_RIGHT),
+            has_autohide_bar(monitor.rcMonitor, ABE_BOTTOM),
+        };
+        const screen_area area { maximized_area_for(area_of(monitor.rcMonitor), area_of(monitor.rcWork), edges) };
+        return RECT { area.left, area.top, area.right, area.bottom };
     }
 
     LRESULT caption_hit_test(const HWND window, const LPARAM long_parameter, const std::uint32_t dpi, const caption_config& caption, const window_config& config,
@@ -111,12 +138,12 @@ namespace luil::win32 {
         monitor_information.cbSize = sizeof(monitor_information);
         if (GetMonitorInfoW(monitor, &monitor_information) == FALSE)
             return;
-        const RECT work { monitor_information.rcWork };
+        const RECT maximized { maximized_window_bounds(monitor_information) };
         const RECT monitor_bounds { monitor_information.rcMonitor };
-        information->ptMaxPosition.x = work.left - monitor_bounds.left;
-        information->ptMaxPosition.y = work.top - monitor_bounds.top;
-        information->ptMaxSize.x = work.right - work.left;
-        information->ptMaxSize.y = work.bottom - work.top;
+        information->ptMaxPosition.x = maximized.left - monitor_bounds.left;
+        information->ptMaxPosition.y = maximized.top - monitor_bounds.top;
+        information->ptMaxSize.x = maximized.right - maximized.left;
+        information->ptMaxSize.y = maximized.bottom - maximized.top;
     }
 
     caption_surface::caption_surface(surface_context& context, std::u8string id) noexcept

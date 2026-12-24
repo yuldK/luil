@@ -800,8 +800,8 @@ namespace luil::win32 {
                     information.cbSize = sizeof(information);
                     if (GetMonitorInfoW(MonitorFromWindow(window_, MONITOR_DEFAULTTONEAREST), &information) != FALSE)
                     {
-                        const RECT& work { information.rcWork };
-                        SetWindowPos(window_, nullptr, work.left, work.top, work.right - work.left, work.bottom - work.top, SWP_NOZORDER | SWP_NOACTIVATE);
+                        const RECT bounds { maximized_window_bounds(information) };
+                        SetWindowPos(window_, nullptr, bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top, SWP_NOZORDER | SWP_NOACTIVATE);
                     }
                 }
                 if (initial_placement_.has_value() && initial_placement_->placement.fullscreen)

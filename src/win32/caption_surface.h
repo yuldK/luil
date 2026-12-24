@@ -38,6 +38,10 @@ namespace luil::win32 {
     //  - 비활성 칸도 끌기 자리가 아니다. 칸 위를 눌러 창이 딸려 가면 안 된다.
     [[nodiscard]] bool caption_client_at(const ui_tree* tree, int x, int y) noexcept;
 
+    // 이 모니터에서 최대화한 창이 설 화면 사각형이다 (`maximized_area_for`).
+    // 작업 영역이 모니터와 같을 때만 자동 숨김 appbar가 있는 가장자리를 셸에 묻는다.
+    [[nodiscard]] RECT maximized_window_bounds(const MONITORINFO& monitor) noexcept;
+
     // 최소 크기와 최대화 크기를 함께 정한다.
     // 최소 크기는 client 기준 물리 픽셀이고 그대로 창 크기로 넣는다 (비클라이언트가 0이라 더할 프레임이 없다).
     //  - 최대화 크기를 작업 영역으로 자르는 것은 **전체 화면이 아닐 때만**이다.

@@ -53,6 +53,36 @@ TEST_CASE("Fullscreen restores visible snapped bounds and preserves maximized re
     check(luil::win32::fullscreen_restore_area(normal, { 0, 48, 1920, 1080 }, monitor, top_bar, true), 100, 120, 800, 720);
 }
 
+TEST_CASE("A maximized window leaves a sliver where an autohide appbar hides", "[win32][window]")
+{
+    using luil::screen_area;
+    using luil::win32::autohide_edges;
+    const auto check = [](const screen_area& area, const int left, const int top, const int right, const int bottom) {
+        CHECK(area.left == left);
+        CHECK(area.top == top);
+        CHECK(area.right == right);
+        CHECK(area.bottom == bottom);
+    };
+    constexpr int reveal { luil::win32::autohide_reveal_pixels };
+    // 자동 숨김 appbar는 작업 영역을 줄이지 않는다. 작업 영역이 모니터와 같아도 그 가장자리는 비워야 한다.
+    const screen_area monitor { 0, 0, 1920, 1080 };
+    check(luil::win32::maximized_area_for(monitor, monitor, autohide_edges {}), 0, 0, 1920, 1080);
+    check(luil::win32::maximized_area_for(monitor, monitor, { .left = true }), reveal, 0, 1920, 1080);
+    check(luil::win32::maximized_area_for(monitor, monitor, { .top = true }), 0, reveal, 1920, 1080);
+    check(luil::win32::maximized_area_for(monitor, monitor, { .right = true }), 0, 0, 1920 - reveal, 1080);
+    check(luil::win32::maximized_area_for(monitor, monitor, { .bottom = true }), 0, 0, 1920, 1080 - reveal);
+
+    // 주 모니터 왼편의 모니터(음수 좌표)다.
+    const screen_area left_monitor { -1280, 0, 0, 1024 };
+    check(luil::win32::maximized_area_for(left_monitor, left_monitor, { .left = true, .right = true }), -1280 + reveal, 0, -reveal, 1024);
+
+    // 보통 작업 표시줄과 자동 숨김 appbar가 다른 가장자리에 있으면 작업 영역에서 그 가장자리만 더 비운다.
+    const screen_area bottom_bar { 0, 0, 1920, 1040 };
+    check(luil::win32::maximized_area_for(monitor, bottom_bar, { .top = true }), 0, reveal, 1920, 1040);
+    // 같은 가장자리를 다른 appbar가 이미 넓게 비웠으면 더 줄이지 않는다.
+    check(luil::win32::maximized_area_for(monitor, bottom_bar, { .bottom = true }), 0, 0, 1920, 1040);
+}
+
 namespace {
     using luil::window_display_mode;
     using luil::win32::window_hit;
