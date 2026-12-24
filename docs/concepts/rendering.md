@@ -29,6 +29,8 @@ UI 스레드는 logic이 게시한 `ui_frame`과 input의 `interaction_snapshot`
 
 하나라도 해당하면 그 frame을 표시하지 않고 `render()`가 `false`를 돌려준다. 이후는 위 표의 정책 그대로다. `automatic`은 같은 호출 안에서 CPU로 그 frame을 다시 그리고, GPU를 요구한 모드는 오류를 호출자에게 돌려준다. Direct3D는 크기 변경과 글자 픽셀 배치 변경 앞의 제출도 같은 기준으로 본다. 오류 글은 제출 실패라고 적고, Direct3D 장치를 실제로 잃었을 때만 `GetDeviceRemovedReason()`의 HRESULT를 붙인다.
 
+**크기를 바꾸다 실패한 Direct3D 표면은 다음 그리기에서 다시 만든다.** 스왑체인의 크기를 바꾸려면 백버퍼를 감싼 표면을 먼저 놓아야 해서, `ResizeBuffers`나 다시 감싸기가 실패하면 표면이 하나도 남지 않는다. 렌더러는 표면이 없으면 마지막으로 요청받은 크기로 다시 만들고, 만들지 못하면 `render()`가 그 오류를 돌려준다. 크기가 옛 값으로 돌아온 요청도 다시 만든다. GPU를 요구한 모드에는 CPU로 물러설 길이 없어 이 길이 오류 보고로 끝나야 한다.
+
 CPU 전환도 실패하면 오류를 반환한다. CPU로 전환한 host가 다음 frame에서 자동으로 Direct3D를 다시 시도하지는 않는다. 전환 시 이전 DirectComposition target을 해제해야 GDI 결과가 화면에 드러난다.
 
 ### GPU 실패를 재현하는 주입점

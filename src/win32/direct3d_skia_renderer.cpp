@@ -144,6 +144,8 @@ namespace luil::win32 {
                 }
                 width_ = std::max(1L, client_rectangle.right - client_rectangle.left);
                 height_ = std::max(1L, client_rectangle.bottom - client_rectangle.top);
+                requested_width_ = width_;
+                requested_height_ = height_;
 
                 DXGI_SWAP_CHAIN_DESC1 swap_chain_description {};
                 swap_chain_description.BufferCount = static_cast<UINT>(frame_count);
@@ -220,46 +222,27 @@ namespace luil::win32 {
 
             [[nodiscard]] bool resize(const int width, const int height, std::u8string& error) override
             {
-                const int safe_width { std::max(1, width) };
-                const int safe_height { std::max(1, height) };
-                if (safe_width == width_ && safe_height == height_)
+                requested_width_ = std::max(1, width);
+                requested_height_ = std::max(1, height);
+                // 표면이 없으면 크기가 같아도 다시 만든다. 앞선 재구성이 실패한 자리다.
+                if (requested_width_ == width_ && requested_height_ == height_ && has_surfaces())
                     return true;
-                if (wait_for_gpu() == false)
-                {
-                    error = gpu_failure_error(u8"Failed to wait for the GPU before resizing Direct3D resources");
-                    return false;
-                }
-
-                if (submit_pending_work() == false)
-                {
-                    error = gpu_failure_error(u8"Skia failed to submit pending work before resizing Direct3D resources");
-                    return false;
-                }
-                release_surfaces();
-                const HRESULT result {
-                    swap_chain_->ResizeBuffers(static_cast<UINT>(frame_count), static_cast<UINT>(safe_width), static_cast<UINT>(safe_height), DXGI_FORMAT_R8G8B8A8_UNORM, 0),
-                };
-
-                if (FAILED(result))
-                {
-                    error = make_hresult_error(u8"Failed to resize the Direct3D swapchain", result);
-                    return false;
-                }
-                width_ = safe_width;
-                height_ = safe_height;
-                frame_fence_values_.fill(0);
-                return setup_surfaces(error);
+                return rebuild_surfaces(error);
             }
 
             [[nodiscard]] bool render(const frame_state& state, std::u8string& error) override
             {
+                // 크기나 픽셀 배치를 바꾸다 실패하면 표면이 없다. 그대로 그리지 않고 다시 만들며, 만들지 못하면 그 오류가
+                // 이 frame의 답이다.
+                if (has_surfaces() == false && rebuild_surfaces(error) == false)
+                    return false;
+
                 // 투명한 구멍이 있는 frame에서는 LCD 서브픽셀 글자를 끈다.
                 // 알파 0인 배경에 채널별 커버리지가 섞이면 경계에 잘못된 색이 생긴다.
                 // 구멍 유무가 바뀔 때만 같은 백버퍼를 다른 픽셀 배치로 다시 감싼다.
                 // 구멍이 없는 frame은 LCD 표시를 유지한다.
                 if (const bool subpixel { state.holes.empty() }; subpixel != subpixel_text_)
                 {
-                    subpixel_text_ = subpixel;
                     if (wait_for_gpu() == false)
                     {
                         error = gpu_failure_error(u8"Failed to wait for the GPU before changing the text pixel geometry");
@@ -271,6 +254,8 @@ namespace luil::win32 {
                         return false;
                     }
                     release_surfaces();
+                    // 옛 배치의 표면을 놓은 뒤에 바꾼다. 위에서 멈추면 남은 표면은 옛 배치 그대로라 다음 frame이 다시 바꾼다.
+                    subpixel_text_ = subpixel;
                     if (setup_surfaces(error) == false)
                         return false;
                 }
@@ -388,6 +373,43 @@ namespace luil::win32 {
                 return true;
             }
 
+            // 표면은 모두 있거나 하나도 없다 (`setup_surfaces`).
+            [[nodiscard]] bool has_surfaces() const noexcept
+            {
+                return surfaces_.front() != nullptr;
+            }
+
+            // 요청받은 크기로 스왑체인을 다시 잡고 표면을 감싼다.
+            [[nodiscard]] bool rebuild_surfaces(std::u8string& error)
+            {
+                if (wait_for_gpu() == false)
+                {
+                    error = gpu_failure_error(u8"Failed to wait for the GPU before resizing Direct3D resources");
+                    return false;
+                }
+
+                if (submit_pending_work() == false)
+                {
+                    error = gpu_failure_error(u8"Skia failed to submit pending work before resizing Direct3D resources");
+                    return false;
+                }
+                release_surfaces();
+                const HRESULT result {
+                    swap_chain_->ResizeBuffers(static_cast<UINT>(frame_count), static_cast<UINT>(requested_width_), static_cast<UINT>(requested_height_), DXGI_FORMAT_R8G8B8A8_UNORM, 0),
+                };
+
+                if (FAILED(result))
+                {
+                    error = make_hresult_error(u8"Failed to resize the Direct3D swapchain", result);
+                    return false;
+                }
+                width_ = requested_width_;
+                height_ = requested_height_;
+                frame_fence_values_.fill(0);
+                return setup_surfaces(error);
+            }
+
+            // 실패하면 감싼 것까지 모두 놓는다.
             [[nodiscard]] bool setup_surfaces(std::u8string& error)
             {
                 GrD3DTextureResourceInfo resource_info {
@@ -408,6 +430,7 @@ namespace luil::win32 {
                     if (FAILED(result))
                     {
                         error = make_hresult_error(u8"Failed to retrieve a Direct3D back buffer", result);
+                        release_surfaces();
                         return false;
                     }
                     resource_info.fResource = buffers_[index];
@@ -423,6 +446,7 @@ namespace luil::win32 {
                     if (surfaces_[index] == nullptr)
                     {
                         error = u8"Skia failed to wrap a Direct3D back buffer as a surface.";
+                        release_surfaces();
                         return false;
                     }
                 }
@@ -510,8 +534,11 @@ namespace luil::win32 {
             IDCompositionVisual* underlay_ { nullptr };
             IDCompositionVisual* overlay_ { nullptr };
             IDCompositionVisual* visual_ { nullptr };
+            // 스왑체인의 크기와, 마지막으로 요청받은 크기다. 크기 변경이 실패하면 둘이 다르다.
             int width_ { 1 };
             int height_ { 1 };
+            int requested_width_ { 1 };
+            int requested_height_ { 1 };
             gr_cp<IDXGIFactory4> factory_ {};
             gr_cp<IDXGIAdapter1> adapter_ {};
             gr_cp<ID3D12Device> device_ {};

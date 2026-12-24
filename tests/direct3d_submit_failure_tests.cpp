@@ -13,7 +13,7 @@
 
 // 제출하지 못한 frame을 Direct3D 렌더러가 스스로 알아채는지를 실제 장치로 본다 (docs/concepts/rendering.md).
 // 렌더러 안에서 Skia 컨텍스트만 버린다. 장치는 멀쩡하므로 `Present`는 성공하고, 제출 결과를 보지 않으면 빈 화면이
-// 오류 없이 나간다. 하드웨어 어댑터가 없는 기계(가상 머신·CI)에서는 건너뛴다.
+// 오류 없이 나간다. 하드웨어 어댑터가 없는 기계(가상 머신)에서는 건너뛴다.
 
 namespace {
     constexpr int width { 96 };
@@ -162,6 +162,48 @@ TEST_CASE("A healthy Direct3D surface keeps presenting through resizes and text 
     REQUIRE(error.empty());
     REQUIRE(host->backend() == luil::renderer_backend::direct3d);
     REQUIRE_FALSE(host->used_fallback());
+}
+
+TEST_CASE("A Direct3D surface that failed to resize reports errors until it is rebuilt", "[win32][renderer][direct3d][resize-failure]")
+{
+    if (hardware_direct3d_works() == false)
+        SKIP("There is no hardware Direct3D 12 adapter.");
+
+    // GPU를 요구한 표면은 CPU로 물러서지 않는다. 표면을 잃은 렌더러가 다음 그리기에서 스스로 답해야 한다.
+    const test_window window {};
+    luil::win32::composition_host composition {};
+    std::u8string error {};
+    const auto host { make_host(window, luil::renderer_mode::direct3d, {}, composition, error) };
+    REQUIRE(host != nullptr);
+    REQUIRE(host->resize(width, height, error));
+    REQUIRE(host->render(light_frame(), error));
+    const std::optional<unsigned int> presented { present_count(*host) };
+    REQUIRE(presented.has_value());
+
+    // Direct3D 12 텍스처 한 변의 상한(16384)을 넘는 크기는 스왑체인이 받지 않는다. 옛 표면은 그 전에 이미 놓였다.
+    constexpr int refused_width { 65536 };
+    REQUIRE_FALSE(host->resize(refused_width, height, error));
+    REQUIRE(error.starts_with(u8"Failed to resize the Direct3D swapchain"));
+    error.clear();
+    REQUIRE_FALSE(host->render(light_frame(), error));
+    REQUIRE_FALSE(error.empty());
+    // 글자 픽셀 배치를 바꾸는 frame도 같은 답이다.
+    luil::frame_state holed { light_frame() };
+    const std::array holes { luil::pixel_rect { 0, 0, 8, 8 } };
+    holed.holes = holes;
+    error.clear();
+    REQUIRE_FALSE(host->render(holed, error));
+    REQUIRE_FALSE(error.empty());
+    REQUIRE(present_count(*host) == presented);
+
+    // 옛 크기로 돌아와도 표면을 다시 만든다.
+    error.clear();
+    REQUIRE(host->resize(width, height, error));
+    REQUIRE(host->render(light_frame(), error));
+    REQUIRE(host->render(holed, error));
+    REQUIRE(error.empty());
+    REQUIRE(present_count(*host) == *presented + 2);
+    REQUIRE(host->backend() == luil::renderer_backend::direct3d);
 }
 
 TEST_CASE("Only the surface whose Direct3D frame failed falls back and shows the CPU frame", "[win32][renderer][direct3d]")
