@@ -5,6 +5,7 @@
 #include "luil/ui/font_scale.h"
 #include "luil/ui/text_block.h"
 #include "ui/control_fit.h"
+#include "ui/hover_ink.h"
 
 #include "include/core/SkCanvas.h"
 #include "include/core/SkFont.h"
@@ -57,7 +58,8 @@ namespace luil {
                 if (text_width > 0.0f && title_.empty() == false)
                 {
                     const SkFont font { make_text_font(context, { .size = context.metrics.small_font_size, .weight = context.metrics.font_weights.small_text }) };
-                    const SkPaint foreground { solid_paint(context.palette.secondary_foreground) };
+                    const bool filled { hover_fill_shown(interaction, id(), enabled()) };
+                    const SkPaint foreground { solid_paint(ink_over_hover_fill(context, filled, context.palette.secondary_foreground)) };
                     static_cast<void>(draw_text_within(context.canvas, title_, box.x + inset, box.y + centered_text_baseline(font, box.height), text_width, font, foreground));
                 }
             }

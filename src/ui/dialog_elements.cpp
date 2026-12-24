@@ -345,7 +345,13 @@ namespace luil {
             const float trailing_width { std::min(measure_text(config.trailing_text, trailing_font), std::max(0.0f, box.width - 2.0f * padding)) };
             const float trailing_left { box.x + box.width - padding - trailing_width };
             const bool filled { state.enabled && (state.pressed || state.hovered) && config.fill == nullptr && fill != text_button_fill::none && fill != text_button_fill::solid_accent };
-            const ui_color rest { state.enabled ? context.palette.secondary_foreground : context.palette.disabled_foreground };
+            // 고대비의 강조·위험 채움은 highlight·hotlight·단추 표면이라 보조 글자색(창 글자색)이 묻힌다. 그 채움 위의
+            // 꼬리 글은 라벨과 같은 짝 색이다.
+            const bool colored { fill == text_button_fill::soft_accent || fill == text_button_fill::soft_danger || fill == text_button_fill::solid_accent };
+            const bool paired { context.theme == color_theme::high_contrast && state.enabled && config.fill == nullptr && colored };
+            ui_color rest { state.enabled ? context.palette.secondary_foreground : context.palette.disabled_foreground };
+            if (paired)
+                rest = text_button_label_color(config, fill, state, context.palette);
             SkPaint dim { solid_paint(ink_over_hover_fill(context, filled, rest)) };
             static_cast<void>(draw_text_within(context.canvas, config.trailing_text, trailing_left, baseline, trailing_width, trailing_font, dim));
             area_right = std::max(area_left, trailing_left - text_button_trailing_gap * scale);

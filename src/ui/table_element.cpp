@@ -6,6 +6,7 @@
 #include "luil/ui/font_scale.h"
 #include "luil/ui/text_block.h"
 #include "ui/control_fit.h"
+#include "ui/hover_ink.h"
 #include "ui/reorder_drop.h"
 #include "ui/tree_expander.h"
 
@@ -18,6 +19,7 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <optional>
 #include <utility>
 
 namespace luil {
@@ -251,6 +253,9 @@ namespace luil {
                 leads_.resize(config.columns.size(), 0.0f);
                 lead_parts_.resize(config.columns.size());
                 const ui_element_id body { ui_element_kind::virtual_list, config.owner };
+                // 고른 행과 고를 수 없는 행에는 hover 채움이 서지 않는다.
+                if (selected == false && virtual_list_item_selectable(item))
+                    fill_row_ = virtual_list_row_id(config.owner, item.key);
                 // 고정 열이 있으면 흐르는 열의 부품은 레인에 담긴다. 자식 순서는 고정 부품, 레인이라 Tab 순서가 열 순서와 맞는다.
                 const std::size_t split { lane_split(config) };
                 std::unique_ptr<table_lane_element> lane {};
@@ -271,9 +276,12 @@ namespace luil {
                     {
                         lead_parts_[column].tree = true;
                         if (item.expansion != list_expansion::none && table.expand_message() != nullptr)
-                            add_part(std::make_unique<tree_expander_element>(ui_element_id { ui_element_kind::table_expander, part_owner(config.owner, item.key) }, item.key,
-                                         item.expansion == list_expansion::expanded, table.expand_message(), body),
-                                column, part_kind::expander);
+                        {
+                            const ui_element_id expander_id { ui_element_kind::table_expander, part_owner(config.owner, item.key) };
+                            auto expander { std::make_unique<tree_expander_element>(expander_id, item.key, item.expansion == list_expansion::expanded, table.expand_message(), body) };
+                            expander->set_fill_row(fill_row_);
+                            add_part(std::move(expander), column, part_kind::expander);
+                        }
                     }
                     // 체크 칸이다. 눌러도 초점은 본문에 남는다 — 체크박스가 초점을 가져가면 그 뒤의 ↓가 표의 것이 아니다.
                     //  - 항목이 아닌 줄(`virtual_list_item::role`)에는 서지 않는다.
@@ -384,7 +392,8 @@ namespace luil {
                 const std::vector<table_column_span>& spans { table_->spans() };
                 const std::vector<table_column>& columns { table_->config().columns };
                 const SkFont font { make_text_font(context, { .size = context.metrics.body_font_size, .weight = context.metrics.font_weights.body_text }) };
-                const SkPaint foreground { solid_paint(enabled() ? context.palette.primary_foreground : context.palette.disabled_foreground) };
+                const ui_color ink { ink_over_hover_fill(context, row_filled(interaction), context.palette.primary_foreground) };
+                const SkPaint foreground { solid_paint(enabled() ? ink : context.palette.disabled_foreground) };
                 // 글은 구역마다 따로 자른다. 레인이 없으면 행 전체 한 번이다.
                 const auto draw_columns = [&](const std::size_t first, const std::size_t last, const rect_f& zone) {
                     context.canvas.save();
@@ -430,6 +439,13 @@ namespace luil {
                 // 칸 글과 같은 여백 안쪽에 앉힐 지은 칸이다 (`table_config::inset_built_cells`). 논리 픽셀.
                 float inset { 0.0f };
             };
+
+            // 이 행에 hover·눌림 채움이 깔렸는가다. 채움은 가상 목록의 행이 깐다. 끄는 동안의 채움은 흐리거나 다른 색이라
+            // 두고 본다.
+            [[nodiscard]] bool row_filled(const interaction_snapshot& interaction) const noexcept
+            {
+                return fill_row_.has_value() && interaction.drag.has_value() == false && hover_fill_shown(interaction, *fill_row_, enabled());
+            }
 
             // 열이 앉는 구역의 물리 사각형이다. 레인이 없으면 행 전체다.
             [[nodiscard]] rect_f zone_of(const std::size_t column, const rect_f& box, const float scale) const noexcept
@@ -498,6 +514,8 @@ namespace luil {
             const table_element* table_ { nullptr };
             std::u8string key_ {};
             int depth_ { 0 };
+            // hover·눌림 채움을 깔 수 있는 행이면 그 가상 목록 행의 자리표다.
+            std::optional<ui_element_id> fill_row_ {};
             std::vector<std::u8string> texts_ {};
             // 열마다 글과 앱의 칸이 밀리는 거리다 (들여쓰기·삼각형·체크박스, 논리 픽셀).
             std::vector<float> leads_ {};
@@ -809,6 +827,7 @@ namespace luil {
                 const rect_f box { bounds() };
                 if (action(ui_trigger::left_click) != nullptr)
                     draw_hover_fill(context, box, id(), interaction, enabled());
+                const bool filled { action(ui_trigger::left_click) != nullptr && hover_fill_shown(interaction, id(), enabled()) };
 
                 // 열 사이의 세로 선이다. 끌 수 있는 경계가 어디인지 보인다 (`table_config::header_separators`).
                 if (separator_)
@@ -822,7 +841,7 @@ namespace luil {
                     const rect_f mark { box.x + box.width - padding_ * scale - glyph, box.y, glyph, box.height };
                     const SkFont glyph_font { sk_ref_sp(context.codicon_typeface), glyph };
                     draw_centered_glyph(context.canvas, sort_glyph_, mark, glyph_font,
-                        solid_paint(context.palette.primary_foreground));
+                        solid_paint(ink_over_hover_fill(context, filled, context.palette.primary_foreground)));
                     text_box.width -= glyph + 4.0f * scale;
                 }
                 if (built_ != nullptr)
@@ -830,7 +849,7 @@ namespace luil {
                 else
                 {
                     const SkFont font { make_text_font(context, { .size = context.metrics.small_font_size, .weight = context.metrics.font_weights.small_text }) };
-                    const SkPaint foreground { solid_paint(sort_ != sort_direction::none ? context.palette.primary_foreground : context.palette.secondary_foreground) };
+                    const SkPaint foreground { solid_paint(ink_over_hover_fill(context, filled, sort_ != sort_direction::none ? context.palette.primary_foreground : context.palette.secondary_foreground)) };
                     draw_cell_text(context.canvas, header_, text_box, align_, text_elide::end, scale, font, foreground, padding_);
                 }
                 // 머리글 커서의 테다. 셀 커서처럼 **본문에 키보드 초점이 있을 때만** 선다.

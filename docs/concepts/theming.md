@@ -67,6 +67,8 @@ accent 카탈로그는 `assets/accents.json`에서 빌드 시 생성된다. `sys
 | `caption.inactive_foreground` | `neutral_color_palette::caption.inactive_foreground` (비면 비활성 글자색) | 비활성 글자색 | 비활성 창의 캡션 글과 글리프 |
 | `danger_button_foreground`·`_hover_`·`_pressed_` | `error_accent`에서 본문색 쪽으로 8분의 1씩 옮겨, 그 상태의 위험 채움을 창·표면·올라온 바탕에 얹은 색 모두와 4.5:1 이상인 첫 색 (없으면 본문색) | 쉼은 단추 글자색, hover·눌림은 highlight 글자색 | 옅은 위험 단추의 글자. 0이면 `error_accent` |
 
+고대비의 채움 위에서도 앱이 가상 목록의 행에 지어 넣은 내용은 앱의 것이라 쉼의 색 그대로이고, 탭의 배지 알약은 제 바탕이 있어 그대로 그린다. 고대비의 강조·위험 글자 단추는 쉼의 채움부터 보조 글자색이 묻히므로 꼬리 글도 라벨 색이다.
+
 `focus_ring`은 테마 이름이 아니라 바탕과의 대비로 고른다. 합성은 자기가 어두운 쪽인지 모르고, 앱은 `dark`에 밝은 바탕을 둘 수 있다. 내장 색의 글자 역할은 창·표면·올라온 바탕에서 4.5:1 이상이다. 팔레트를 `compose_palette()` 없이 손으로 채우면 이 다섯도 채워야 한다. 비운 값은 투명이다.
 
 hover·눌림 채움(`button_hover_background`·`button_pressed_background`) 위의 본문 글자는 `button_hover_foreground`다. 고대비의 채움은 highlight라 보조 글자·글리프·선·채운 표시까지 그 짝을 쓰고, 채운 표시 위의 체크는 채움 바탕색으로 판다. 고대비에서는 알파도 섞지 않으므로 스크롤 손잡이는 온전한 색이다.

@@ -38,6 +38,7 @@ namespace luil::testing {
         canvas.clear(palette_.window_background);
         draw_context context {
             .canvas = canvas,
+            .codicon_typeface = codicon_typeface_.get(),
             .ui_typeface = typeface_.get(),
             .code_typeface = typeface_.get(),
             .palette = palette_,
@@ -58,6 +59,11 @@ namespace luil::testing {
     void raster_frame::set_typeface(sk_sp<SkTypeface> typeface) noexcept
     {
         typeface_ = std::move(typeface);
+    }
+
+    void raster_frame::set_codicon_typeface(sk_sp<SkTypeface> typeface) noexcept
+    {
+        codicon_typeface_ = std::move(typeface);
     }
 
     void raster_frame::set_reduce_motion(const bool value) noexcept

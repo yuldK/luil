@@ -50,6 +50,8 @@ namespace luil::testing {
         // 그리기에 줄 UI·코드 글꼴이다 (`draw_context::ui_typeface`·`code_typeface`). 기본은 없다.
         //  - 글자 가장자리 픽셀을 보는 축이 직접 지은 글꼴을 싣는다. core test에는 OS 글꼴이 없다.
         void set_typeface(sk_sp<SkTypeface> typeface) noexcept;
+        // 그리기에 줄 글리프 글꼴이다 (`draw_context::codicon_typeface`). 기본은 없어 글리프를 그리지 않는다.
+        void set_codicon_typeface(sk_sp<SkTypeface> typeface) noexcept;
         // 그리기에 줄 움직임 줄이기다 (`draw_context::reduce_motion`). 기본은 거짓이다. 멈춘 그림을 묻는 축이 바꾼다.
         void set_reduce_motion(bool value) noexcept;
 
@@ -68,6 +70,7 @@ namespace luil::testing {
         bool reduce_motion_ { false };
         float scale_ { 2.0f };
         sk_sp<SkTypeface> typeface_ {};
+        sk_sp<SkTypeface> codicon_typeface_ {};
         SkBitmap pixels_ {};
     };
 }

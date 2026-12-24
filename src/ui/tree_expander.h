@@ -3,6 +3,7 @@
 #include "luil/ui/ui_element.h"
 
 #include <functional>
+#include <optional>
 #include <string>
 
 namespace luil {
@@ -21,6 +22,9 @@ namespace luil {
     public:
         tree_expander_element(ui_element_id id, std::u8string key, bool expanded, tree_expand_message_factory set_expanded, ui_element_id focus_target);
 
+        // hover·눌림 채움을 까는 행의 자리표다. 그 채움 위에서는 삼각형도 짝 색이다. 채움이 서지 않는 행은 비운다.
+        void set_fill_row(std::optional<ui_element_id> row);
+
         [[nodiscard]] std::optional<std::vector<input_action>> access_actions(const access_request& request) const override;
         void arrange(const arrange_context& context) override;
         void draw(draw_context& context, const interaction_snapshot& interaction) const override;
@@ -29,5 +33,6 @@ namespace luil {
         std::u8string key_ {};
         bool expanded_ { false };
         tree_expand_message_factory set_expanded_ {};
+        std::optional<ui_element_id> fill_row_ {};
     };
 }

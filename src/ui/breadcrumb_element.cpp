@@ -5,6 +5,7 @@
 #include "luil/ui/button_element.h"
 #include "luil/ui/draw_primitives.h"
 #include "luil/ui/font_scale.h"
+#include "ui/hover_ink.h"
 
 #include "include/core/SkCanvas.h"
 #include "include/core/SkFont.h"
@@ -74,7 +75,8 @@ namespace luil {
                         solid_paint(background_(context.palette)));
                 const SkFont font { sk_ref_sp(context.ui_typeface), scaled_font_size(font_size_, scale) };
                 // 지금 자리는 진한 글, 지나온 조각은 흐린 글이다.
-                const SkPaint paint { solid_paint(current_ ? context.palette.primary_foreground : context.palette.secondary_foreground) };
+                const bool filled { current_ == false && hover_fill_shown(interaction, id(), enabled()) };
+                const SkPaint paint { solid_paint(ink_over_hover_fill(context, filled, current_ ? context.palette.primary_foreground : context.palette.secondary_foreground)) };
                 const float padding { item_padding * scale };
                 float left { box.x + padding };
                 if (glyph_ != 0)
