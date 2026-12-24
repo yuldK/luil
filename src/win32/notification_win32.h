@@ -9,7 +9,7 @@
 #include <optional>
 #include <string_view>
 
-// 주 창(win32_window.cpp)이 OS 알림과 잇는 비공개 자리다 (os-notification-design.md).
+// 주 창(`application_window`)이 OS 알림과 잇는 비공개 자리다 (os-notification-design.md).
 //  - 공개 함수(`show_notification` 등)는 notification_win32.cpp가 정의하고 프로세스 전역 상태 하나를 쓴다 (결정 10).
 //  - OS가 thread 풀에서 낸 사건은 대기열에 넣고 붙은 주 창에 `notification_event_message`를 게시하기만 한다.
 //    UI thread가 그 메시지에서 대기열을 비우며 앱에 낸다.
