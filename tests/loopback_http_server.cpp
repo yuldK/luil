@@ -233,6 +233,11 @@ namespace luil::testing {
             handler_ = [](const loopback_request&) { return not_found_response(); };
     }
 
+    void loopback_http_server::stall_request_bodies() noexcept
+    {
+        stall_bodies_.store(true, std::memory_order_release);
+    }
+
     std::vector<loopback_request> loopback_http_server::requests() const
     {
         std::lock_guard<std::mutex> lock { requests_mutex_ };
@@ -466,6 +471,12 @@ namespace luil::testing {
         {
             if (!send_text(client, "HTTP/1.1 100 Continue\r\n\r\n"))
                 return false;
+        }
+
+        if (content_length > 0 && stall_bodies_.load(std::memory_order_acquire))
+        {
+            wait_until_stop();
+            return false;
         }
 
         const std::string_view leftover { std::string_view { buffer }.substr(header_end + 4) };

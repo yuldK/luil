@@ -43,6 +43,8 @@ namespace luil::net {
         constexpr std::chrono::milliseconds stop_retry_interval { 50 };
         // 몸을 읽는 조각의 크기다.
         constexpr jint read_chunk_bytes { 64 * 1024 };
+        // 몸을 보내는 조각이다. 조각 하나를 플랫폼이 받아야 진척이라, 크면 느린 회선이 `send_timeout`에 걸린다.
+        constexpr std::size_t send_chunk_bytes { 16u * 1024u };
         // 미리 잡는 몸 크기의 상한이다. `Content-Length: 4 GB`가 메모리를 예약하게 두지 않는다.
         constexpr std::size_t body_reserve_limit_bytes { 1024u * 1024u };
 
@@ -412,6 +414,8 @@ namespace luil::net {
             // 되돌아오지 않는다.
             std::mutex guard {};
             jobject connection { nullptr };
+            // 몸 보내기가 멈춘 시간을 잰다. 플랫폼에는 연결·읽기 시한만 있고 쓰기 시한이 없다.
+            stall_watch send_watch {};
             bool outcome_latched { false };
             http_error outcome {};
             bool finished { false };
@@ -502,6 +506,37 @@ namespace luil::net {
             failure = make_http_error(http_error_kind::system_error, u8"Android's HttpURLConnection cannot send a body with GET or HEAD.");
             return false;
         }
+
+        // 몸을 보내는 동안 멈춤 시계를 세우고 어느 길로 나가든 내린다. 넘긴 것은 pump가 보고 연결을 끊는다.
+        class send_watch_scope
+        {
+        public:
+            explicit send_watch_scope(request_state& state) noexcept
+                : state_ { state }
+            {
+                std::lock_guard lock { state_.guard };
+                state_.send_watch.start(state_.request.send_timeout, u8"The request exceeded send_timeout.", std::chrono::steady_clock::now());
+            }
+
+            send_watch_scope(const send_watch_scope&) = delete;
+            send_watch_scope& operator=(const send_watch_scope&) = delete;
+
+            ~send_watch_scope()
+            {
+                std::lock_guard lock { state_.guard };
+                state_.send_watch.stop();
+            }
+
+            // 조각 하나를 플랫폼이 받았다.
+            void progress() noexcept
+            {
+                std::lock_guard lock { state_.guard };
+                state_.send_watch.progress(std::chrono::steady_clock::now());
+            }
+
+        private:
+            request_state& state_;
+        };
 
         // HttpURLConnection 하나로 요청 하나를 끝까지 몬다. worker thread에서만 돈다.
         //
@@ -810,10 +845,12 @@ namespace luil::net {
                     return false;
                 }
 
-                const std::size_t block_size { std::min<std::size_t>(state_.request.body.size(), static_cast<std::size_t>(read_chunk_bytes)) };
+                const std::size_t block_size { std::min(state_.request.body.size(), send_chunk_bytes) };
                 const jbyteArray block { new_block(static_cast<jsize>(block_size), failure, true) };
                 if (block == nullptr)
                     return false;
+                // 여기부터 몸이 선을 탄다 (연결은 `getOutputStream`이 이미 맺었다).
+                send_watch_scope watching { state_ };
                 std::size_t sent { 0 };
                 while (sent < state_.request.body.size())
                 {
@@ -825,6 +862,7 @@ namespace luil::net {
                     if (check_call(failure, true) == false)
                         return false;
                     sent += count;
+                    watching.progress();
                 }
                 env_->CallVoidMethod(output, api_.output_close);
                 env_->DeleteLocalRef(block);
@@ -1530,6 +1568,7 @@ namespace luil::net {
                 }
                 swept = std::chrono::steady_clock::now();
                 expire_deadlines();
+                expire_stalls();
                 fire_schedules();
                 retry_aborts(scope.env());
             }
@@ -1556,6 +1595,8 @@ namespace luil::net {
                 std::lock_guard lock { state->guard };
                 if (state->outcome_latched && state->finished == false)
                     limit = std::min(limit, now + pump_sweep_interval);
+                else if (state->send_watch.armed)
+                    limit = std::min(limit, now + std::min(state->send_watch.remaining(now), pump_idle_wait));
             }
             if (limit <= now)
                 return 0ms;
@@ -1646,6 +1687,26 @@ namespace luil::net {
             for (const std::uint64_t id : expired)
                 if (const std::shared_ptr<request_state> live { borrow_request(id) }; live != nullptr)
                     abort(*live, make_http_error(http_error_kind::timed_out, u8"The request exceeded total_timeout."));
+        }
+
+        // 보내기가 상한만큼 멈춘 요청을 끊는다.
+        void expire_stalls()
+        {
+            const auto now { std::chrono::steady_clock::now() };
+            for (const std::shared_ptr<request_state>& state : live_requests())
+            {
+                std::u8string_view message {};
+                {
+                    std::lock_guard lock { state->guard };
+                    if (state->send_watch.expired(now))
+                    {
+                        message = state->send_watch.message;
+                        state->send_watch.stop();
+                    }
+                }
+                if (message.empty() == false)
+                    abort(*state, make_http_error(http_error_kind::timed_out, message));
+            }
         }
 
         void fire_schedules()

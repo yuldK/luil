@@ -2,6 +2,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -129,6 +130,33 @@ TEST_CASE("Broken bytes are replaced one at a time and the rest is kept", "[net]
     CHECK(convert(large, replaced) == expected);
     CHECK(replaced);
     CHECK(calls < 6000u);
+}
+
+TEST_CASE("A stall watch measures the idle time since the last progress", "[net][client]")
+{
+    using namespace std::chrono_literals;
+    const std::chrono::steady_clock::time_point start { std::chrono::steady_clock::now() };
+
+    luil::net::stall_watch watch {};
+    CHECK_FALSE(watch.expired(start + 1h));
+
+    watch.start(100ms, u8"late", start);
+    CHECK(watch.remaining(start + 40ms) == 60ms);
+    CHECK_FALSE(watch.expired(start + 99ms));
+    CHECK(watch.expired(start + 100ms));
+    watch.progress(start + 90ms);
+    CHECK_FALSE(watch.expired(start + 150ms));
+    CHECK(watch.expired(start + 190ms));
+    watch.stop();
+    CHECK_FALSE(watch.expired(start + 1h));
+
+    // 0 이하의 상한은 재지 않는다. 앞서 선 시계도 내린다.
+    watch.start(100ms, u8"late", start);
+    watch.start(0ms, u8"late", start);
+    CHECK_FALSE(watch.expired(start + 1h));
+
+    watch.start(std::chrono::milliseconds::max(), u8"late", start);
+    CHECK_FALSE(watch.expired(start + 1h));
 }
 
 TEST_CASE("A URL the backends cannot send is refused before the wire", "[net][message]")

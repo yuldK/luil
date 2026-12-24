@@ -116,6 +116,9 @@ namespace luil::testing {
         // 요청 하나마다 부를 함수다. 비어 있으면 기본값으로 되돌린다.
         // 갈아 끼우는 것은 언제든 안전하다 — 이미 답하는 중인 연결은 옛 함수로 끝난다.
         void set_handler(std::function<loopback_response(const loopback_request&)> handler);
+        // 몸통 있는 요청은 머리만 읽고 몸통을 읽지 않은 채 붙잡는다 (보내기 시한 축). stop()이 그 연결을 끝낸다.
+        // 그런 요청은 handler에 가지 않고 요청 목록에도 남지 않는다.
+        void stall_request_bodies() noexcept;
         // 지금까지 받은 요청 전부의 복사본이다.
         [[nodiscard]] std::vector<loopback_request> requests() const;
         [[nodiscard]] std::size_t request_count() const noexcept;
@@ -156,6 +159,7 @@ namespace luil::testing {
         bool sockets_ready_ { false };
         std::atomic<bool> stopping_ { false };
         std::atomic<bool> stopped_ { false };
+        std::atomic<bool> stall_bodies_ { false };
         std::atomic<std::size_t> request_count_ { 0 };
         std::atomic<std::size_t> live_connections_ { 0 };
         mutable std::mutex stop_mutex_ {};

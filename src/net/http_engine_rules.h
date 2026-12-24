@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -161,6 +162,49 @@ namespace luil::net {
         }
         return text;
     }
+
+    // 전송 한 구간의 멈춤을 재는 시계다. 그 구간의 시한을 플랫폼이 재 주지 않는 백엔드가 쓴다. 진척이 있을 때마다
+    // 다시 서므로 구간 전체의 길이가 아니라 **아무 일도 없는 시간**의 상한이다 (http_request의 구간 시한).
+    struct stall_watch
+    {
+        // 선 시계만 뜻이 있다.
+        bool armed { false };
+        std::chrono::milliseconds limit { 0 };
+        std::chrono::steady_clock::time_point since {};
+        // 넘겼을 때의 오류 글이다. 문자열 literal을 가리킨다.
+        std::u8string_view message {};
+
+        // 0 이하의 상한은 재지 않는다는 뜻이다 (다른 백엔드의 구간 시한과 같다). 이미 선 시계는 내린다.
+        void start(const std::chrono::milliseconds value, const std::u8string_view text, const std::chrono::steady_clock::time_point now) noexcept
+        {
+            armed = value > std::chrono::milliseconds::zero();
+            limit = value;
+            since = now;
+            message = text;
+        }
+
+        void progress(const std::chrono::steady_clock::time_point now) noexcept
+        {
+            since = now;
+        }
+
+        void stop() noexcept
+        {
+            armed = false;
+        }
+
+        // 남은 시간이다. 지났으면 0이다. 흐른 시간을 상한에서 빼므로 아주 큰 상한도 넘치지 않는다.
+        [[nodiscard]] std::chrono::milliseconds remaining(const std::chrono::steady_clock::time_point now) const noexcept
+        {
+            const auto idle { std::chrono::duration_cast<std::chrono::milliseconds>(now - since) };
+            return idle >= limit ? std::chrono::milliseconds::zero() : limit - idle;
+        }
+
+        [[nodiscard]] bool expired(const std::chrono::steady_clock::time_point now) const noexcept
+        {
+            return armed && remaining(now) <= std::chrono::milliseconds::zero();
+        }
+    };
 
     [[nodiscard]] inline bool is_scheme_character(const char8_t byte) noexcept
     {
