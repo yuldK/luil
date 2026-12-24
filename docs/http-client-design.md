@@ -1,6 +1,6 @@
 # HTTP client
 
-`luil::net::http_client`는 admission 제한, 명시적 취소, heartbeat scheduling, response body 분류와 eager parsing을 제공하는 비동기 WinHTTP client다. 전용 processing thread 하나를 소유하므로 network callback은 짧게 끝나며 JSON, text, image 처리가 UI 또는 logic thread에서 실행되지 않는다.
+`luil::net::http_client`는 admission 제한, 명시적 취소, heartbeat scheduling, response body 분류와 eager parsing을 제공하는 비동기 HTTP client다. 전송은 플랫폼마다 다르다. Windows는 WinHTTP([`net/winhttp`](../src/net/winhttp)), Android는 `HttpURLConnection`([아래](#android-백엔드)), macOS·iOS는 `NSURLSession`([`macos_http_client.mm`](../src/net/macos/macos_http_client.mm))이다. 전용 processing thread 하나를 소유하므로 network callback은 짧게 끝나며 JSON, text, image 처리가 UI 또는 logic thread에서 실행되지 않는다.
 
 공개 API는 [`include/luil/net/http_client.h`](../include/luil/net/http_client.h), [`include/luil/net/http_message.h`](../include/luil/net/http_message.h), [`include/luil/net/http_body.h`](../include/luil/net/http_body.h), [`include/luil/net/http_media_type.h`](../include/luil/net/http_media_type.h)에 나뉘어 있다.
 
@@ -16,7 +16,7 @@ std::u8string error;
 auto client = luil::net::http_client::create(std::move(config), error);
 ```
 
-`create`는 WinHTTP session을 열고 processing thread를 시작한다. 실패하면 `nullptr`을 반환하고 `error`에 진단을 기록한다. 성공 시 `error`는 변경하지 않는다. 일반적으로 application당 client 하나면 충분하며 connection은 host, port, security mode별로 내부 cache된다.
+`create`는 플랫폼 전송을 준비하고(Windows는 WinHTTP session을 연다) processing thread를 시작한다. 실패하면 `nullptr`을 반환하고 `error`에 진단을 기록한다. 성공 시 `error`는 변경하지 않는다. 일반적으로 application당 client 하나면 충분하며 connection은 host, port, security mode별로 내부 cache된다.
 
 `http_client_config`는 다음을 설정한다.
 
@@ -24,7 +24,7 @@ auto client = luil::net::http_client::create(std::move(config), error);
 - 기본값이 `luil`인 `user_agent`
 - system proxy 사용 여부
 - 기본이 꺼짐인 `use_integrated_authentication` ([아래](#앱이-적지-않은-것은-나가지-않는다))
-- active WinHTTP request handle 수를 제한하는 `max_in_flight`(기본 32)
+- 동시에 전송 중인 요청 수를 제한하는 `max_in_flight`(기본 32)
 - accepted ticket 중 delivery가 끝나지 않은 수를 제한하는 `max_pending_responses`(기본 128)
 - text transcoder override
 - 기본 1초인 제한된 `stop_budget`
@@ -230,7 +230,7 @@ Android의 `http_client`는 JNI로 `java.net.HttpURLConnection`을 부른다 ([`
 - **취소와 정지.** 결말을 걸쇠에 먼저 적고 `disconnect()`로 막힌 호출을 푼다. 연결이 서기 직전의 `disconnect()`는 아무 일도 하지 않으므로, 걸쇠만 적히고 끝나지 않은 요청은 processing thread가 50 ms마다 다시 끊고 `stop()`도 기다리는 동안 다시 끊는다.
 - **Redirect.** 플랫폼의 자동 재지정을 끄고 직접 따라간다. 규칙(`max_redirects`, body 있는 요청은 따르지 않음, 다른 출처로 갈 때 헤더 지움, https에서 http로 내려가지 않음)은 Windows와 같다.
 - **출처 판정.** 선을 타기 전의 검사와 다른 출처 판정은 [`http_engine_rules.h`](../src/net/http_engine_rules.h) 하나가 한다. authority에 `\`가 든 URL은 거절하고(`invalid_url`), 플랫폼 해석기가 `\`를 남긴 `Location`은 따라가지 않는다. 접속을 정하는 해석기가 `\`에서 호스트를 끝내면 `https://other\@host/`를 여기서는 `host`, 선에서는 `other`로 읽어 앱의 비밀 헤더가 `other`로 나가기 때문이다. Android는 `java.net.URL`이 읽은 호스트가 우리가 가른 것과 달라도 다른 출처로 본다.
-- **압축.** `decompress`가 참이면 플랫폼이 gzip을 청하고 몰래 푼다. 그때 답의 `Content-Encoding`과 `Content-Length` 헤더는 지워진 채로 온다. 거짓이면 `Accept-Encoding: identity`를 보낸다. deflate는 풀지 않는다.
+- **압축.** 압축은 우리가 청하고 우리가 푼다 (WinHTTP가 청하는 것과 같은 두 가지다). `decompress`가 참이면 `Accept-Encoding: gzip, deflate`, 거짓이면 `identity`를 보내며 앱이 `Accept-Encoding`을 직접 적었으면 그것을 둔다. 적지 않고 맡기면 플랫폼이 gzip을 청하고 몰래 푸는데 빈 gzip 몸에서 EOF로 실패하고 deflate는 풀지 않는다. `decompress`가 참일 때 `Content-Encoding`이 gzip(`x-gzip`)·deflate인 답을 풀고 `Content-Encoding`·`Content-Length` 헤더를 지운다. deflate는 zlib 머리가 있으면 그것으로, 없으면 머리 없는 deflate로 푼다.
 - **Timeout.** `connect_timeout`과 `receive_timeout`은 플랫폼의 연결·읽기 시한에 건다. 연결 시한은 주소 하나를 시도하는 시간의 상한이고, 이름 풀이와 TLS 핸드셰이크의 상한은 플랫폼이 정한다. 플랫폼에는 쓰기 시한이 없어 `send_timeout`은 engine이 잰다. 몸을 16 KiB씩 쓰며 플랫폼이 조각을 받을 때마다 시계를 다시 세우고, 그 상한만큼 진척이 없으면 processing thread가 `timed_out`을 걸고 `disconnect()`로 막힌 쓰기를 푼다. 조각이 크면 느린 회선의 정상 upload가 상한에 걸린다.
 - **헤더.** 플랫폼이 지어 붙이는 `X-Android-*` 헤더는 답에서 뺀다.
 - **Charset.** UTF-8은 기존 판정, UTF-16은 [`http_utf16_text.h`](../src/net/http_utf16_text.h)의 엄격한 C++ 변환을 쓴다. 나머지는 C++ JNI에서 Android `CharsetDecoder`를 호출한다. EUC-KR·CP949는 확장 한글을 포함하는 windows-949, Shift_JIS·CP932는 windows-31j, Latin-1은 기존 Windows 해석과 같은 windows-1252로 읽는다. 그 밖의 이름은 Android가 지원하는 Charset에 맡긴다. 엄격한 변환이 `CharacterCodingException`으로 실패하면 decoder를 `REPLACE`로 바꿔 다시 옮긴다. 지원하지 않는 이름은 글 없이 `parse_error`다. 원본 바이트는 보존한다. 새 Java 소스나 추가 변환 라이브러리가 필요 없다.

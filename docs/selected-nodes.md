@@ -9,7 +9,7 @@
 | 시·분 선택 | `ui/time_picker_element.h` | 숫자 칸 두 개, 스핀 버튼, 24/12시간제, 오전·오후, 범위 판정, 번역 기본 문구 |
 | 합자 caret | 기존 `ui/text_layout.h` | GDEF 좌표를 공통 layout의 caret·hit test·선택·IME 경로에 반영 |
 | 동영상·소리 | `win32/media_player.h`, `ui/video_element.h` | Windows MFPlay, 네이티브 영상 표면, 비동기 열기·상태, 재생·일시정지·탐색·볼륨·음소거, 오디오 전용 |
-| WebSocket | `net/websocket_client.h` | Windows WinHTTP, Android 기본 Socket/SSLSocket, ws/wss, 요청 헤더·subprotocol, 텍스트·바이너리, 조각 재조립, ping/pong, 닫기·종료 |
+| WebSocket | `net/websocket_client.h` | Windows WinHTTP, Android 기본 Socket/SSLSocket, macOS·iOS NSURLSession, ws/wss, 요청 헤더·subprotocol, 텍스트·바이너리, 조각 재조립, ping/pong, 닫기·종료 |
 
 ## 도킹과 페이지의 상태
 
@@ -161,7 +161,7 @@ auto client = luil::net::websocket_client::create(
 `opened` 뒤부터 `send_text`·`send_binary`를 받는다. `false`면 큐 상한·연결 상태 때문에 받아들이지 않은 것이다.
 기본 메시지와 대기 바이트 상한은 각각 8 MiB, 대기 개수는 64다. 메시지 상한의 허용 최댓값은 64 MiB다.
 UTF-8, close code/길이, Android frame 길이·mask·continuation·control 규칙을 확인한다.
-Windows는 WinHTTP가 framing과 ping/pong을 맡고 Android는 Java 전송부가 맡는다.
+Windows는 WinHTTP가 framing과 ping/pong을 맡고 Android는 Java 전송부가 맡는다. macOS·iOS는 `NSURLSessionWebSocketTask`가 조각 재조립과 ping/pong을 맡는다.
 Windows의 TLS 하한, proxy 대체, cookie·통합 인증 규칙은 HTTP client와 같다 ([HTTP client](http-client-design.md#tls와-trust-boundary)).
 macOS·iOS도 HTTP client처럼 NTLM·Negotiate 요구를 기본으로 거절한다. 그런 요구만 하는 서버와는 열리지 않는다.
 Android는 앱의 평문 통신 정책을 지키고 TLS의 신뢰 사슬·호스트 이름을 검사한다. TLS는 1.2와 1.3만 켠다. 그보다 낮은 판만 말하는 서버와는 열리지 않는다.
