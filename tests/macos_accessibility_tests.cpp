@@ -1,6 +1,8 @@
 #include "macos/accessibility_mapping.h"
 
 #include "luil/ui/accessibility.h"
+#include "luil/ui/menu_bar_element.h"
+#include "luil/ui/menu_element.h"
 #include "luil/ui/ui_element.h"
 #include "luil/ui/ui_tree.h"
 #include "luil/ui/virtual_list_element.h"
@@ -8,6 +10,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <memory>
 #include <optional>
@@ -478,6 +481,111 @@ TEST_CASE("macOS accessibility announces the logical focus of the tree")
     // 지금 tree에 없는 초점은 알릴 자리가 없다.
     interaction.focused = item(u8"gone");
     REQUIRE(luil::macos::ax_focus_of(tree, interaction) == luil::ui_element_id {});
+}
+
+TEST_CASE("macOS accessibility announces the open menu highlight and returns to the focus when it clears", "[menu]")
+{
+    const luil::ui_element_id field { item(u8"field") };
+    const luil::ui_element_id opened { luil::ui_element_kind::menu_item, u8"open" };
+    const luil::ui_element_id bar_item { luil::ui_element_kind::menu_bar_item, u8"file" };
+    const auto make_tree = [](const bool keyboard_bar) {
+        luil::menu_bar_config bar {};
+        bar.owner = u8"main";
+        bar.items = { { .key = u8"file", .label = u8"File" } };
+        bar.state.current = u8"file";
+        bar.state.keyboard = keyboard_bar;
+        bar.set_state = [](const luil::menu_bar_state&) { return luil::input_action {}; };
+        luil::menu_config menu {};
+        menu.items = { { .key = u8"new", .label = u8"New" }, { .key = u8"open", .label = u8"Open" } };
+        auto root { std::make_unique<probe_element>(item(u8"root"), info_of(access_role::group)) };
+        root->add(std::make_unique<luil::menu_bar_element>(std::move(bar)));
+        root->add(std::make_unique<luil::menu_element>(std::move(menu)));
+        root->add(std::make_unique<probe_element>(item(u8"field"), info_of(access_role::edit, u8"Search")));
+        return luil::make_arranged_tree(std::move(root), { 0.0f, 0.0f, 200.0f, 100.0f }, 1.0f);
+    };
+    const luil::ui_tree resting { make_tree(false) };
+    const luil::ui_tree raised { make_tree(true) };
+
+    luil::interaction_snapshot interaction {};
+    interaction.focused = field;
+    REQUIRE(luil::macos::ax_focus_of(resting, interaction) == field);
+    REQUIRE(luil::macos::ax_focus_of(raised, interaction) == bar_item);
+    interaction.menu_highlight = opened;
+    REQUIRE(luil::macos::ax_focus_of(resting, interaction) == opened);
+    REQUIRE(luil::macos::ax_focus_of(raised, interaction) == opened);
+    // 이 tree에 없는 강조는 알릴 자리가 아니다.
+    interaction.menu_highlight = { luil::ui_element_kind::menu_item, u8"gone" };
+    REQUIRE(luil::macos::ax_focus_of(resting, interaction) == field);
+    REQUIRE(luil::macos::ax_focus_of(raised, interaction) == bar_item);
+    interaction.menu_highlight = {};
+    REQUIRE(luil::macos::ax_focus_of(resting, interaction) == field);
+    REQUIRE(luil::macos::ax_focus_of(raised, interaction) == bar_item);
+}
+
+TEST_CASE("The menu highlight outranks the focus of other surfaces of one VoiceOver bridge", "[menu]")
+{
+    using luil::macos::ax_focus_layer;
+    using luil::macos::ax_focus_target;
+
+    const auto field_tree = [](const std::u8string_view owner) {
+        auto root { std::make_unique<probe_element>(item(u8"root"), info_of(access_role::group)) };
+        root->add(std::make_unique<probe_element>(item(owner), info_of(access_role::edit, u8"Field")));
+        return luil::make_arranged_tree(std::move(root), { 0.0f, 0.0f, 200.0f, 100.0f }, 1.0f);
+    };
+    luil::menu_config config {};
+    config.items = { { .key = u8"new", .label = u8"New" }, { .key = u8"open", .label = u8"Open" } };
+    const luil::ui_tree main { field_tree(u8"field") };
+    const luil::ui_tree menu { luil::make_arranged_tree(std::make_unique<luil::menu_element>(std::move(config)), { 0.0f, 0.0f, 160.0f, 80.0f }, 1.0f) };
+    const luil::ui_tree card { field_tree(u8"note") };
+    const luil::ui_element_id opened { luil::ui_element_kind::menu_item, u8"open" };
+    const std::array<ax_focus_layer, 3> layers { ax_focus_layer { u8"", &main }, ax_focus_layer { u8"menu", &menu }, ax_focus_layer { u8"card", &card } };
+
+    luil::interaction_snapshot interaction {};
+    REQUIRE(luil::macos::ax_focus_among(layers, interaction) == std::nullopt);
+    interaction.focused = item(u8"field");
+    REQUIRE(luil::macos::ax_focus_among(layers, interaction) == ax_focus_target { 0u, item(u8"field") });
+    // 위에 뜬 popup에 초점이 있어도 메뉴의 강조가 먼저다.
+    interaction.focused = item(u8"note");
+    interaction.focused_surface = u8"card";
+    REQUIRE(luil::macos::ax_focus_among(layers, interaction) == ax_focus_target { 2u, item(u8"note") });
+    interaction.menu_highlight = opened;
+    interaction.menu_surface = u8"menu";
+    REQUIRE(luil::macos::ax_focus_among(layers, interaction) == ax_focus_target { 1u, opened });
+    // 강조가 아직 서지 않은 겹이나 다른 겹의 같은 id는 답이 아니다.
+    const std::array<ax_focus_layer, 3> waiting { ax_focus_layer { u8"", &menu }, ax_focus_layer { u8"menu", nullptr }, ax_focus_layer { u8"card", &card } };
+    REQUIRE(luil::macos::ax_focus_among(waiting, interaction) == ax_focus_target { 2u, item(u8"note") });
+}
+
+TEST_CASE("A VoiceOver bridge announces its focus again after a menu highlight elsewhere", "[menu]")
+{
+    using luil::macos::ax_focus_layer;
+
+    const luil::ui_tree tree { luil::make_arranged_tree(std::make_unique<probe_element>(item(u8"field"), info_of(access_role::edit, u8"Field")), { 0.0f, 0.0f, 100.0f, 40.0f }, 1.0f) };
+    const std::array<ax_focus_layer, 1> window { ax_focus_layer { u8"", &tree } };
+    // popup 판의 다리는 앵커 표면의 표식을 tree 없이 앞에 세운다.
+    const std::array<ax_focus_layer, 2> panel { ax_focus_layer { u8"", nullptr }, ax_focus_layer { u8"menu", &tree } };
+
+    luil::interaction_snapshot interaction {};
+    REQUIRE_FALSE(luil::macos::ax_focus_lent(window, interaction));
+    REQUIRE_FALSE(luil::macos::ax_focus_lent(panel, interaction));
+    interaction.menu_highlight = { luil::ui_element_kind::menu_item, u8"open" };
+    interaction.menu_surface = u8"menu";
+    REQUIRE(luil::macos::ax_focus_lent(window, interaction));
+    REQUIRE_FALSE(luil::macos::ax_focus_lent(panel, interaction));
+    interaction.menu_surface.clear();
+    REQUIRE_FALSE(luil::macos::ax_focus_lent(window, interaction));
+    REQUIRE(luil::macos::ax_focus_lent(panel, interaction));
+
+    std::u8string announced {};
+    REQUIRE(luil::macos::ax_take_focus(announced, u8"field", false));
+    REQUIRE_FALSE(luil::macos::ax_take_focus(announced, u8"field", false));
+    // 강조가 다른 판에 있는 동안은 조용하고, 걷히면 같은 자리도 다시 알린다.
+    REQUIRE_FALSE(luil::macos::ax_take_focus(announced, u8"field", true));
+    REQUIRE_FALSE(luil::macos::ax_take_focus(announced, u8"field", true));
+    REQUIRE(luil::macos::ax_take_focus(announced, u8"field", false));
+    // 알릴 요소가 없어진 것은 알림이 아니다.
+    REQUIRE_FALSE(luil::macos::ax_take_focus(announced, u8"", false));
+    REQUIRE(luil::macos::ax_take_focus(announced, u8"field", false));
 }
 
 TEST_CASE("macOS accessibility reads the disclosure level of hierarchy rows")

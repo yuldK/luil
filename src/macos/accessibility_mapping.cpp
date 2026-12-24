@@ -1,7 +1,6 @@
 #include "macos/accessibility_mapping.h"
 
 #include "luil/text/utf8_text.h"
-#include "luil/ui/menu_bar_element.h"
 #include "luil/ui/ui_tree.h"
 #include "ui/ui_element_id_hash.h"
 
@@ -9,9 +8,11 @@
 #include <cstddef>
 #include <functional>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace luil::macos {
@@ -441,12 +442,51 @@ namespace luil::macos {
 
     ui_element_id ax_focus_of(const ui_tree& tree, const interaction_snapshot& interaction)
     {
-        ui_element_id announced { interaction.focused };
-        if (const menu_bar_element* const bar { active_menu_bar(tree) }; bar != nullptr && bar->config().state.keyboard && bar->config().state.current.empty() == false)
-            announced = ui_element_id { ui_element_kind::menu_bar_item, bar->config().state.current };
-        if (announced == ui_element_id {} || tree.find(announced) == nullptr)
-            return {};
-        return announced;
+        return access_announced_focus(tree, interaction);
+    }
+
+    std::optional<ax_focus_target> ax_focus_among(const std::span<const ax_focus_layer> layers, const interaction_snapshot& interaction)
+    {
+        if (interaction.menu_highlight != ui_element_id {})
+        {
+            for (std::size_t index { layers.size() }; index > 0; --index)
+            {
+                const ax_focus_layer& layer { layers[index - 1] };
+                if (layer.tree == nullptr || layer.surface != interaction.menu_surface)
+                    continue;
+                if (ui_element_id highlighted { access_focus_target(*layer.tree, interaction.menu_highlight) }; highlighted != ui_element_id {})
+                    return ax_focus_target { index - 1, std::move(highlighted) };
+            }
+        }
+        for (std::size_t index { layers.size() }; index > 0; --index)
+        {
+            const ax_focus_layer& layer { layers[index - 1] };
+            if (layer.tree == nullptr)
+                continue;
+            if (ui_element_id focused { ax_focus_of(*layer.tree, interaction_for_surface(interaction, std::u8string { layer.surface })) }; focused != ui_element_id {})
+                return ax_focus_target { index - 1, std::move(focused) };
+        }
+        return std::nullopt;
+    }
+
+    bool ax_focus_lent(const std::span<const ax_focus_layer> layers, const interaction_snapshot& interaction) noexcept
+    {
+        if (interaction.menu_highlight == ui_element_id {})
+            return false;
+        return std::ranges::none_of(layers, [&interaction](const ax_focus_layer& layer) { return layer.tree != nullptr && layer.surface == interaction.menu_surface; });
+    }
+
+    bool ax_take_focus(std::u8string& announced, const std::u8string& key, const bool lent)
+    {
+        if (lent)
+        {
+            announced.clear();
+            return false;
+        }
+        if (key == announced)
+            return false;
+        announced = key;
+        return key.empty() == false;
     }
 
     int ax_disclosure_level(const ui_tree& tree, const ui_element_id& id)
