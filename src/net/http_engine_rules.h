@@ -16,7 +16,8 @@
 #include <system_error>
 
 // 전송을 직접 모는 백엔드(Android·macOS·iOS)가 함께 쓰는 순수 규칙이다. OS 호출이 없어 어느 플랫폼에서나 시험한다
-// (http_engine_rules_tests.cpp). WinHTTP 백엔드는 이 판정을 OS에 맡기므로 쓰지 않는다.
+// (http_engine_rules_tests.cpp). WinHTTP 백엔드는 이 가운데 `stall_watch`만 쓴다 — 큰 몸을 나눠 쓸 때 보내기
+// 시한을 직접 잰다.
 namespace luil::net {
     [[nodiscard]] inline char8_t lower_ascii(const char8_t byte) noexcept
     {
