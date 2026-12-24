@@ -283,6 +283,8 @@ namespace luil {
         //  - 화면 자리로 놓으려면 `screen_anchor`, 저장해 둔 배치로 되돌리려면 `initial_placement`다. 둘이 x·y보다 앞선다.
         float x { 0.0f };
         float y { 0.0f };
+        //  - 저장 배치가 없는 창은 그 모니터의 작업 영역 안에 연다. 청한 크기가 작업 영역보다 크면 작업 영역으로 줄이고(최소
+        //    크기 아래로는 줄이지 않는다), 밖으로 나가면 안으로 민다. 앱은 `metrics`로 실제 크기를 받는다.
         // client 크기다. 0 이하면 창을 만들지 않는다.
         float width { 0.0f };
         float height { 0.0f };

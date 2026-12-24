@@ -913,32 +913,26 @@ namespace luil::win32 {
             //  - 작업 영역은 최대화한 창이 서는 사각형이다 (`maximized_window_bounds`). 작업 영역을 꽉 채운 창이 자동
             //    숨김 appbar를 덮지 않는다.
             //  - 그러지 않으면 배율이 높은 화면에서 첫 화면의 오른쪽·아래가 화면 밖과 작업 표시줄 뒤로 나간다.
-            //  - 최소 크기가 작업 영역보다 크면 OS가 최소 크기를 지키고 왼쪽 위가 작업 영역에 맞는다.
+            //  - 최소 크기가 작업 영역보다 크면 최소 크기를 지키고 왼쪽 위가 작업 영역에 맞는다 (`first_window_area`).
             void fit_initial_bounds() noexcept
             {
                 RECT current {};
                 if (GetWindowRect(window_, &current) == FALSE)
                     return;
-                int x { current.left };
-                int y { current.top };
-                int width { scale_for_dpi(config_.initial_width) };
-                int height { scale_for_dpi(config_.initial_height) };
+                screen_area bounds { current.left, current.top, current.left + scale_for_dpi(config_.initial_width), current.top + scale_for_dpi(config_.initial_height) };
                 MONITORINFO information {};
                 information.cbSize = sizeof(information);
                 if (GetMonitorInfoW(MonitorFromWindow(window_, MONITOR_DEFAULTTONEAREST), &information) != FALSE)
                 {
                     const RECT available { maximized_window_bounds(information) };
-                    const screen_area work { available.left, available.top, available.right, available.bottom };
-                    width = std::min(width, work.right - work.left);
-                    height = std::min(height, work.bottom - work.top);
-                    const auto [clamped_x, clamped_y] { clamp_popup_position(x, y, width, height, work) };
-                    x = clamped_x;
-                    y = clamped_y;
+                    bounds = first_window_area(bounds, scale_for_dpi(config_.minimum_client_width), scale_for_dpi(config_.minimum_client_height)
+                        , { available.left, available.top, available.right, available.bottom }
+                    );
                 }
                 // 크기와 자리를 한 번에 옮긴다. 나누면 중간 사각형이 옆 모니터에 걸려 배율이 바뀔 수 있다.
-                const RECT fitted { x, y, x + width, y + height };
+                const RECT fitted { bounds.left, bounds.top, bounds.right, bounds.bottom };
                 if (EqualRect(&fitted, &current) == FALSE)
-                    SetWindowPos(window_, nullptr, x, y, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
+                    SetWindowPos(window_, nullptr, fitted.left, fitted.top, fitted.right - fitted.left, fitted.bottom - fitted.top, SWP_NOZORDER | SWP_NOACTIVATE);
             }
 
             [[nodiscard]] int run()
@@ -3978,7 +3972,10 @@ namespace luil::win32 {
                         bounds.bottom = bounds.top + scaled_pixels(source.height, scale);
                     }
                     // 비클라이언트가 0이라(`WM_NCCALCSIZE`) client 사각형이 곧 창 사각형이다. 프레임 두께를 더하면 그만큼
-                    // client가 커지고 화면 닻의 점이 어긋난다. 그 사각형을 작업 영역 안으로 다듬는다.
+                    // client가 커지고 화면 닻의 점이 어긋난다. 그 사각형을 주 창과 같은 규칙으로 작업 영역 안에 다듬는다.
+                    //  - 작업 영역은 최대화한 창이 서는 사각형이다. 그것을 꽉 채운 창이 자동 숨김 appbar를 덮지 않는다.
+                    //  - 최소 크기는 창이 설 모니터의 배율로 센다. 생성 중에는 표면이 아직 자기 배율을 몰라 OS의 최소 크기
+                    //    질의에 맡길 수 없다.
                     // 보조 창은 전체 화면이 되지 않는다 — 전체 화면은 주 창의 것이다.
                     x = bounds.left;
                     y = bounds.top;
@@ -3989,10 +3986,22 @@ namespace luil::win32 {
                     information.cbSize = sizeof(information);
                     if (GetMonitorInfoW(monitor, &information) != FALSE)
                     {
-                        const screen_area work { information.rcWork.left, information.rcWork.top, information.rcWork.right, information.rcWork.bottom };
-                        const auto [clamped_x, clamped_y] { clamp_popup_position(x, y, width, height, work) };
-                        x = clamped_x;
-                        y = clamped_y;
+                        UINT monitor_dpi_x { 96 };
+                        UINT monitor_dpi_y { 96 };
+                        if (SUCCEEDED(GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &monitor_dpi_x, &monitor_dpi_y)))
+                            dpi = dpi_with_override(monitor_dpi_x, config_.scale_override);
+                        const RECT available { maximized_window_bounds(information) };
+                        const screen_area fitted {
+                            first_window_area({ x, y, x + width, y + height }
+                                , MulDiv(static_cast<int>(source.minimum_width), static_cast<int>(dpi), 96)
+                                , MulDiv(static_cast<int>(source.minimum_height), static_cast<int>(dpi), 96)
+                                , { available.left, available.top, available.right, available.bottom }
+                            ),
+                        };
+                        x = fitted.left;
+                        y = fitted.top;
+                        width = fitted.right - fitted.left;
+                        height = fitted.bottom - fitted.top;
                     }
                 }
 

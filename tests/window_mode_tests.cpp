@@ -53,6 +53,29 @@ TEST_CASE("Fullscreen restores visible snapped bounds and preserves maximized re
     check(luil::win32::fullscreen_restore_area(normal, { 0, 48, 1920, 1080 }, monitor, top_bar, true), 100, 120, 800, 720);
 }
 
+TEST_CASE("A window without a saved placement opens inside the work area", "[win32][window][first-fit]")
+{
+    using luil::screen_area;
+    const auto check = [](const screen_area& area, const int left, const int top, const int right, const int bottom) {
+        CHECK(area.left == left);
+        CHECK(area.top == top);
+        CHECK(area.right == right);
+        CHECK(area.bottom == bottom);
+    };
+    const screen_area work { -1280, 40, 0, 1024 };
+    // 들어맞는 창은 그대로다.
+    check(luil::win32::first_window_area({ -1000, 100, -600, 400 }, 200, 120, work), -1000, 100, -600, 400);
+    // 크기는 맞고 자리가 넘치면 크기를 두고 민다.
+    check(luil::win32::first_window_area({ -100, 900, 300, 1200 }, 200, 120, work), -400, 724, 0, 1024);
+    // 넘치는 축만 줄인다.
+    check(luil::win32::first_window_area({ -1000, 100, -600, 5100 }, 200, 120, work), -1000, 40, -600, 1024);
+    check(luil::win32::first_window_area({ 0, 0, 9000, 9000 }, 200, 120, work), -1280, 40, 0, 1024);
+    // 최소 크기가 작업 영역보다 크면 최소 크기까지만 줄고 왼쪽 위가 맞는다.
+    check(luil::win32::first_window_area({ 0, 0, 9000, 9000 }, 1500, 120, work), -1280, 40, 220, 1024);
+    // 청한 크기가 최소 크기보다 작아도 늘리지 않는다.
+    check(luil::win32::first_window_area({ -1000, 100, -900, 150 }, 200, 120, work), -1000, 100, -900, 150);
+}
+
 TEST_CASE("A maximized window leaves a sliver where an autohide appbar hides", "[win32][window]")
 {
     using luil::screen_area;
