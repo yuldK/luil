@@ -12,6 +12,7 @@ int main(const int argc, const char* const* const argv)
     config.title = u8"hello luil";
     config.initial_width = 800;
     config.initial_height = 500;
+    config.notices_menu_title = u8"Third-Party Notices";
     for (const std::u8string& argument : luil::macos::command_line_arguments(argc, argv))
         if (argument == u8"--smoke-test")
             config.smoke_test = true;

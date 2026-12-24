@@ -1855,6 +1855,7 @@ int main(const int argc, const char* const* const argv)
     config.smoke_test = options.smoke_test;
     config.touch = options.touch;
     config.accept_file_drop = true;
+    config.notices_menu_title = u8"Third-Party Notices";
     // 지난 실행이 갈무리한 배치는 Windows와 같은 칸으로 창을 만들 때 되돌린다. 테마 설정도 같이 되돌리고 닫을 때 저장한다.
     if (options.smoke_test == false)
     {

@@ -101,7 +101,7 @@ Skia view의 포인터 추적(`NSTrackingArea`)은 `inactive_hover`(기본 참)�
 
 ## 9. 메뉴 막대
 
-메뉴 막대는 host가 세운다 ([`app_menu_macos.mm`](../src/macos/app_menu_macos.mm)). 차례는 앱, 편집, 윈도우다. 앱이 자기 항목을 넣는 공개 API는 없다. 번들에 `third_party_notices.txt`가 있으면 `standard_menu_items`와 상관없이 앱 메뉴 맨 위에 그것을 여는 항목이 선다 ([제3자 고지](concepts/consumer-contract.md#제3자-고지)).
+메뉴 막대는 host가 세운다 ([`app_menu_macos.mm`](../src/macos/app_menu_macos.mm)). 차례는 앱, 편집, 윈도우다. 앱이 자기 항목을 넣는 공개 API는 없다. 앱이 `application_config::notices_menu_title`에 이름을 주고 번들에 `third_party_notices.txt`를 실었으면 `standard_menu_items`와 상관없이 앱 메뉴 맨 위에 그것을 여는 항목이 선다 ([제3자 고지](concepts/consumer-contract.md#제3자-고지)). 이름의 기본값이 빈 까닭은 host가 앱이 청하지 않은 메뉴 항목을 세우지 않고, 그 글의 언어도 앱만 알기 때문이다.
 
 | 메뉴 | 항목 | 단축키 | 동작 |
 | --- | --- | --- | --- |
