@@ -497,21 +497,16 @@ namespace luil::win32 {
                 // 예산(fence_wait.h)까지만 기다린다. 슬라이스 사이마다 removal을
                 // 물어, 이벤트가 끝내 오지 않는 device removal에서도 예산을 다
                 // 쓰기 전에 빠져나온다.
-                std::uint32_t waited_ms { 0 };
-                while (true)
-                {
-                    const std::uint32_t slice_ms { next_fence_wait_slice(waited_ms) };
-                    if (slice_ms == 0)
-                        return false;
-                    const DWORD wait_result { WaitForSingleObject(fence_event_, slice_ms) };
-                    if (wait_result == WAIT_OBJECT_0)
-                        return true;
-                    if (wait_result != WAIT_TIMEOUT)
-                        return false;
-                    if (device_->GetDeviceRemovedReason() != S_OK)
-                        return false;
-                    waited_ms += slice_ms;
-                }
+                bool signaled { false };
+                wait_in_fence_slices(
+                    [this, &signaled](const std::uint32_t slice_ms) {
+                        const DWORD wait_result { WaitForSingleObject(fence_event_, slice_ms) };
+                        signaled = wait_result == WAIT_OBJECT_0;
+                        return wait_result != WAIT_TIMEOUT;
+                    }
+                    , [this] { return device_->GetDeviceRemovedReason() != S_OK; }
+                );
+                return signaled;
             }
 
             [[nodiscard]] bool wait_for_gpu() noexcept

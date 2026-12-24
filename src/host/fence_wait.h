@@ -28,4 +28,22 @@ namespace luil {
             return 0;
         return std::min(slice_ms, budget_ms - waited_ms);
     }
+
+    // 예산을 슬라이스로 쪼개 기다리는 loop다. 렌더러의 GPU 대기는 모두 여기를 지난다.
+    // 무엇을 어떻게 기다리고 결과를 어떻게 읽는지는 부르는 쪽의 몫이다.
+    //  - `wait(길이)`는 그 길이까지 기다린다. 참이면 더 기다릴 것이 없다(신호가 왔거나 기다리기가 실패했다).
+    //  - `removed()`는 헛되이 끝난 슬라이스 뒤에만 묻는다. 참이면 예산이 남아도 그만둔다.
+    //  - 예산을 다 쓰면 그만둔다.
+    template<typename wait_type, typename removed_type>
+    constexpr void wait_in_fence_slices(
+        wait_type&& wait, removed_type&& removed, const std::uint32_t budget_ms = fence_wait_budget_ms, const std::uint32_t slice_ms = fence_wait_slice_ms)
+    {
+        for (std::uint32_t waited_ms { 0 };;)
+        {
+            const std::uint32_t next_ms { next_fence_wait_slice(waited_ms, budget_ms, slice_ms) };
+            if (next_ms == 0 || wait(next_ms) || removed())
+                return;
+            waited_ms += next_ms;
+        }
+    }
 }

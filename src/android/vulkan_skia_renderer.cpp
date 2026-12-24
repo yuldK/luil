@@ -431,16 +431,13 @@ namespace luil::android {
                     // FIFO라 보통 바로 돌아온다. 그래도 상한 없이 막히지 않게 예산 안에서 쪼개 기다린다
                     // (fence_wait.h).
                     VkResult result { VK_TIMEOUT };
-                    for (std::uint32_t waited_ms { 0 };;)
-                    {
-                        const std::uint32_t slice_ms { next_fence_wait_slice(waited_ms) };
-                        if (slice_ms == 0)
-                            break;
-                        result = functions_->acquire_next_image(device_->device(), swapchain_, slice_ms * nanoseconds_per_millisecond, semaphore, host_wait ? acquire_fence_ : VK_NULL_HANDLE, &index);
-                        if (result != VK_TIMEOUT && result != VK_NOT_READY)
-                            break;
-                        waited_ms += slice_ms;
-                    }
+                    wait_in_fence_slices(
+                        [&](const std::uint32_t slice_ms) {
+                            result = functions_->acquire_next_image(device_->device(), swapchain_, slice_ms * nanoseconds_per_millisecond, semaphore, host_wait ? acquire_fence_ : VK_NULL_HANDLE, &index);
+                            return result != VK_TIMEOUT && result != VK_NOT_READY;
+                        }
+                        , [] { return false; }
+                    );
 
                     if (result == VK_SUCCESS || result == VK_SUBOPTIMAL_KHR)
                     {

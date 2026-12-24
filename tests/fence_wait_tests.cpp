@@ -2,7 +2,10 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cstdint>
+#include <numeric>
+#include <vector>
 
 TEST_CASE("Fence wait slices stop exactly at the budget", "[win32][renderer]")
 {
@@ -20,20 +23,74 @@ TEST_CASE("Fence wait slices stop exactly at the budget", "[win32][renderer]")
     STATIC_REQUIRE(luil::next_fence_wait_slice(2'000, 1'000, 400) == 0);
 }
 
+// 렌더러가 도는 loop 그 자체에 가짜 대기를 넣는다. 어떤 대기 함수를 어떤 시한으로 부르는지는 렌더러의 몫이라
+// 여기서 보지 않는다.
 TEST_CASE("Fence wait loop spends the budget and terminates", "[win32][renderer]")
 {
-    // wait_for_fence의 loop를 그대로 흉내 낸다. 매 슬라이스가 timeout으로
-    // 끝나는 최악(신호 없는 fence)에서도 예산만큼 기다린 뒤 반드시 끝난다 —
-    // 무기한 대기 회귀를 여기서 잡는다.
-    std::uint32_t waited_ms { 0 };
-    while (true)
+    // 신호가 영영 오지 않는 최악에서도 예산만큼 기다린 뒤 끝난다.
+    std::vector<std::uint32_t> slices {};
+    int asked { 0 };
+    luil::wait_in_fence_slices(
+        [&slices](const std::uint32_t slice_ms) {
+            slices.push_back(slice_ms);
+            // loop가 끝나지 않게 망가져도 시험은 실패로 끝난다.
+            return slices.size() > 1'000u;
+        }
+        , [&asked] {
+            ++asked;
+            return false;
+        }
+    );
+    REQUIRE(slices.size() == luil::fence_wait_budget_ms / luil::fence_wait_slice_ms);
+    CHECK(std::ranges::all_of(slices, [](const std::uint32_t slice_ms) { return slice_ms == luil::fence_wait_slice_ms; }));
+    CHECK(std::accumulate(slices.begin(), slices.end(), std::uint32_t { 0 }) == luil::fence_wait_budget_ms);
+    CHECK(asked == static_cast<int>(slices.size()));
+}
+
+TEST_CASE("Fence wait loop shortens the last slice to the budget left", "[win32][renderer]")
+{
+    std::vector<std::uint32_t> slices {};
+    luil::wait_in_fence_slices(
+        [&slices](const std::uint32_t slice_ms) {
+            slices.push_back(slice_ms);
+            return slices.size() > 1'000u;
+        }
+        , [] { return false; }, 1'000, 400
+    );
+    CHECK(slices == std::vector<std::uint32_t> { 400, 400, 200 });
+}
+
+TEST_CASE("Fence wait loop stops at a finished wait or a removed device", "[win32][renderer]")
+{
+    int waits { 0 };
+    int asked { 0 };
+
+    SECTION("the wait finishes on the third slice")
     {
-        const std::uint32_t slice_ms { luil::next_fence_wait_slice(waited_ms) };
-        if (slice_ms == 0)
-            break;
-        waited_ms += slice_ms;
+        luil::wait_in_fence_slices(
+            [&waits](const std::uint32_t) { return ++waits == 3; }
+            , [&asked] {
+                ++asked;
+                return false;
+            }
+        );
+        CHECK(waits == 3);
+        // 끝난 대기 뒤에는 장치를 묻지 않는다.
+        CHECK(asked == 2);
     }
-    REQUIRE(waited_ms == luil::fence_wait_budget_ms);
+
+    SECTION("the device is removed after the second slice")
+    {
+        luil::wait_in_fence_slices(
+            [&waits](const std::uint32_t) {
+                ++waits;
+                return waits > 1'000;
+            }
+            , [&asked] { return ++asked == 2; }
+        );
+        CHECK(waits == 2);
+        CHECK(asked == 2);
+    }
 }
 
 TEST_CASE("Fence wait budget clears the default TDR window", "[win32][renderer]")
