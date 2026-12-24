@@ -714,6 +714,7 @@ namespace luil::ios {
             refresh_appearance(controller_.traitCollection);
             refresh_font_sizes(controller_.traitCollection);
             post_appearance();
+            block_view_input();
         }
 
         // 장면이 떨어져 나갔다 (시스템이 자원을 거두려고 장면을 버렸다). 다시 이어지면 `attach`가 새로 세운다.
@@ -739,6 +740,9 @@ namespace luil::ios {
             width_ = 0;
             height_ = 0;
             visible_ = false;
+            // 치명 실패 뒤의 마지막 화면은 방금 놓은 layer와 함께 사라졌다. 다시 붙으면 빈 화면이라, 까닭을 말하는 알림을 다시 보인다.
+            if (failure_alert_.empty())
+                failure_alert_ = std::exchange(shown_failure_, std::u8string {});
             // 열린 선택기는 화면과 함께 사라져 답이 오지 않을 수 있다. 그만둠으로 답해 다음 요청이 열리게 한다.
             // `pump`는 하지 않는다. 떼는 중에는 새 선택기를 띄울 화면이 없다.
             if (const std::optional<std::uint64_t> open { std::exchange(open_file_dialog_, std::nullopt) }; open.has_value())
@@ -863,6 +867,12 @@ namespace luil::ios {
             if (status_bar_light_.has_value() == false)
                 return UIStatusBarStyleDefault;
             return *status_bar_light_ ? UIStatusBarStyleDarkContent : UIStatusBarStyleLightContent;
+        }
+
+        // 치명 실패 뒤라 사용자의 입력을 받지 않는가다 (`end_input`).
+        [[nodiscard]] bool input_ended() const noexcept
+        {
+            return input_ended_;
         }
 
         // view 점이 보이는 아래층 웹뷰의 구멍 안인가. 참이면 터치가 Skia view를 지나 웹뷰로 간다.
@@ -1064,6 +1074,8 @@ namespace luil::ios {
         {
             if (host_ == nullptr)
                 return false;
+            if (input_ended_)
+                return true;
             UIKey* const key { press.key };
             if (key == nil)
                 return false;
@@ -1103,7 +1115,7 @@ namespace luil::ios {
         // 사용자가 view의 문서를 고쳤다 (`insertText:`·`deleteBackward`·조합·선택 이동). 그 상태를 IME 연결에 넘긴다.
         void text_changed_by_system()
         {
-            if (ime_ == nullptr || view_ == nil)
+            if (ime_ == nullptr || view_ == nil || input_ended_)
                 return;
             NSString* const text { [view_ luilText] };
             const NSRange selection { [view_ luilSelection] };
@@ -1329,18 +1341,19 @@ namespace luil::ios {
         {
             const std::shared_ptr<wake_state> state { wake_ };
             accessibility_callbacks callbacks {};
+            // 보조 기술의 실행도 사용자의 입력이다. 치명 실패 뒤에는 터치·키와 같이 버린다 (`end_input`).
             callbacks.post_input = [state](raw_input_event event) {
-                if (state->target != nullptr && state->target->host_ != nullptr)
+                if (state->target != nullptr && state->target->input_ended_ == false && state->target->host_ != nullptr)
                     state->target->host_->post_raw_input(std::move(event));
             };
             callbacks.dispatch = [state](std::vector<input_action> actions) {
                 for (input_action& action : actions)
-                    if (state->target != nullptr)
+                    if (state->target != nullptr && state->target->input_ended_ == false)
                         state->target->dispatch(std::move(action));
             };
             // VoiceOver의 물리기다. 하드웨어 Esc(`press_began`)와 같은 닫힘을 묻는다.
             callbacks.dismiss_popups = [state] {
-                if (state->target == nullptr || state->target->dismiss_popups(popup_dismiss_reason::escape_key) == false)
+                if (state->target == nullptr || state->target->input_ended_ || state->target->dismiss_popups(popup_dismiss_reason::escape_key) == false)
                     return false;
                 state->target->pump();
                 return true;
@@ -1355,7 +1368,7 @@ namespace luil::ios {
                 return state->target->environment_.policy->text_target_of(kind);
             };
             callbacks.text_edit = [state](text_edit_request request) {
-                if (state->target != nullptr)
+                if (state->target != nullptr && state->target->input_ended_ == false)
                     state->target->post_edit(std::move(request));
             };
             accessibility_ = std::make_unique<accessibility_bridge>(view_, std::move(callbacks));
@@ -1631,6 +1644,33 @@ namespace luil::ios {
             contacts_.clear();
         }
 
+        // 앱이 받지 않은 치명 실패 뒤로는 사용자의 입력을 버린다. 그리기만 멈추고 logic thread는 살아 있을 수 있어, 두면 보이지
+        // 않는 화면에 대고 누른 것이 앱의 동작(저장·삭제)을 실행한다.
+        //  - 누르고 있던 접촉과 키는 앱이 뒤로 갈 때처럼 거둔다. 마우스 누름은 초점 상실이 푼다.
+        //  - 터치·마우스·스크롤·키는 모두 `post_events`를 지나므로 거기서 버린다. 글 입력, 편집 메뉴, 보조 기술은 제 자리에서 버린다.
+        void end_input()
+        {
+            if (input_ended_ || host_ == nullptr)
+                return;
+            commit_and_cancel_input();
+            host_->post_raw_input(surface_focus_lost_event {});
+            input_ended_ = true;
+            block_view_input();
+        }
+
+        // 입력을 끝냈으면 지금 선 화면이 누름과 키보드를 받지 않게 한다. 장면이 다시 붙으면 새 view에 다시 건다.
+        //  - 웹뷰의 페이지도 멈춘 화면의 일부다. Skia view만 막으면 누름이 아래층 웹뷰로 빠지므로 둘을 담은 바탕 view를 막는다.
+        //  - 알림 창은 이 view 밖에 서므로 그대로 눌린다. view는 첫 응답자가 될 수 없어(`canBecomeFirstResponder`) 알림이 닫혀도
+        //    키보드가 되돌아오지 않는다.
+        void block_view_input()
+        {
+            if (input_ended_ == false || controller_ == nil)
+                return;
+            controller_.view.userInteractionEnabled = NO;
+            [controller_.view endEditing:YES];
+            [view_ resignFirstResponder];
+        }
+
         void deliver_notification_events()
         {
             if (host_ == nullptr || stopped_ || notification_events_.empty())
@@ -1712,6 +1752,7 @@ namespace luil::ios {
                 return;
             if (failure->fatal && accepted == false)
             {
+                end_input();
                 failure_alert_ = failure->message;
                 show_failure_alert();
             }
@@ -1747,7 +1788,7 @@ namespace luil::ios {
                                                                          preferredStyle:UIAlertControllerStyleAlert] };
             [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
             [presenter presentViewController:alert animated:YES completion:nil];
-            failure_alert_.clear();
+            shown_failure_ = std::exchange(failure_alert_, std::u8string {});
         }
 
         // 그릴 것과 다음에 깰 시각을 정리한다. 이벤트·깨우기·시계가 모두 여기로 온다.
@@ -2034,7 +2075,7 @@ namespace luil::ios {
         // 이벤트를 popup 자리로 옮겨 input thread에 보낸다 (Android host와 같은 길이다).
         void post_events(std::vector<raw_input_event> events)
         {
-            if (host_ == nullptr)
+            if (host_ == nullptr || input_ended_)
                 return;
             for (raw_input_event& event : events)
             {
@@ -2413,7 +2454,7 @@ namespace luil::ios {
 
         void open_edit_menu()
         {
-            if (view_ == nil || focused_text_target().has_value() == false)
+            if (view_ == nil || input_ended_ || focused_text_target().has_value() == false)
                 return;
             // 조합 중이면 먼저 확정한다. 그 뒤 전체 선택을 같은 앱 inbox에 넣는다 (Android와 같다).
             if (ime_->composing())
@@ -2483,6 +2524,8 @@ namespace luil::ios {
         // 시스템 메뉴·단축키가 낸 편집 동작이다.
         void edit_action(const std::u8string& key)
         {
+            if (input_ended_)
+                return;
             execute_edit_menu(key);
             pump();
         }
@@ -3078,8 +3121,12 @@ namespace luil::ios {
         macos::runtime_failure_queue failures_ {};
         NSTimer* failure_timer_ { nil };
         std::u8string failure_alert_ {};
+        // 알림으로 보인 글이다. 장면이 떨어지면 마지막 화면이 사라지므로 다시 붙을 때 다시 보인다.
+        std::u8string shown_failure_ {};
         // 치명적인 실패가 났다. 마지막 화면을 남기고 더 그리지 않는다.
         bool drawing_ended_ { false };
+        // 앱이 받지 않은 치명적인 실패를 냈다. 입력을 받지 않는다 (`end_input`).
+        bool input_ended_ { false };
         // 이번에 뒤에 머문 동안 배경 작업 시간의 만료를 앱에 알렸는가다 (`on_background_expired`).
         bool background_expired_ { false };
         bool warned_windows_ { false };
@@ -3241,7 +3288,7 @@ namespace luil::ios {
 
 - (BOOL)canBecomeFirstResponder
 {
-    return YES;
+    return self.owner == nullptr || self.owner->input_ended() == false;
 }
 
 // 표준 편집 동작이다. 시스템 편집 메뉴, 키보드의 붙여넣기 추천, 하드웨어 키보드의 Command+C·X·V·A가 부른다.

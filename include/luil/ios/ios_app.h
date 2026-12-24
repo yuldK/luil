@@ -70,8 +70,11 @@ namespace luil::ios {
     //  - OS 알림은 UserNotifications다. 알림 권한은 `app_permission::notifications`로 묻는다.
     //  - 실행 중 실패는 `app_delegate::on_runtime_failure`로 알린다. 치명적인 실패가 나면 창을 닫지 않고 마지막 화면을 남긴 채 더
     //    그리지 않는다. 앱이 받지 않았으면 대화상자(UIAlertController)로 보인다. 뒤에 있었으면 앞으로 올 때 보인다.
-    //  - 다시 그리지 않으므로 치명적인 실패 뒤에 장면이 다시 붙으면 빈 화면이고, 회전하면 옛 크기의 그림이 남는다. `automatic`에서
-    //    Metal이 실패한 뒤 CPU로 물러서서도 그리지 못하면 마지막 화면이 남지 않을 수 있다.
+    //  - 앱이 받지 않은 치명적인 실패 뒤로는 터치·키·글 입력·보조 기술의 실행을 버리고 키보드를 내린다. 화면은 멈췄는데 logic
+    //    thread는 살아 있을 수 있어서다. 웹뷰의 페이지도 눌리지 않는다. 앱이 받은 실패면 입력을 막지 않는다. 막을지는 앱이 정한다.
+    //  - 다시 그리지 않으므로 치명적인 실패 뒤에 장면이 다시 붙으면 빈 화면이다. 그때 대화상자를 다시 보인다.
+    //    회전하면 옛 크기의 그림이 남는다. `automatic`에서 Metal이 실패한 뒤 CPU로 물러서서도 그리지 못하면 마지막 화면이 남지
+    //    않을 수 있다.
     // 시작에 실패하면(logic driver가 없다 등) 1을 돌려준다. 그 밖에는 돌아오지 않는다.
     int run_application(int argc, char** argv, const application_config& config, const application_environment& environment);
 
