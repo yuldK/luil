@@ -1,6 +1,6 @@
 // 선택 노드 여섯(dock·pager·time_picker·합자 caret·media·websocket)의 실제 시험이다.
-// WebSocket은 test 안의 되돌이 서버와 주고받는다. 미디어 시험은 숨은 태그 `[.live]`이고
-// Windows 기본 파일(`LUIL_MEDIA_AUDIO`·`LUIL_MEDIA_VIDEO`로 바꿀 수 있다)을 소리 없이 재생한다.
+// 바깥 자원 없이 돈다. WebSocket은 test 안의 되돌이 서버와 주고받고, 미디어는 test가 임시 폴더에 만든
+// 무음 WAV와 검은 AVI를 음량 0으로 연다.
 #include "luil/luil.h"
 #include "luil/net/websocket_client.h"
 #include "luil/win32/media_player.h"
@@ -18,13 +18,16 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <windows.h>
+#include <mfapi.h>
+#include <mferror.h>
 
 #include <algorithm>
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
-#include <cstdlib>
 #include <deque>
+#include <filesystem>
+#include <fstream>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -212,17 +215,6 @@ namespace {
         return event.data != nullptr ? std::string { event.data->begin(), event.data->end() } : std::string {};
     }
 
-    std::optional<std::string> env(const char* name)
-    {
-        char* value { nullptr };
-        std::size_t size { 0 };
-        if (_dupenv_s(&value, &size, name) != 0 || value == nullptr)
-            return std::nullopt;
-        std::string out { value };
-        std::free(value);
-        return out;
-    }
-
     std::u8string u8(const std::string& text)
     {
         return { text.begin(), text.end() };
@@ -282,9 +274,136 @@ namespace {
         return done();
     }
 
-    std::u8string media_path(const char* name, const char* fallback)
+    // 임시 폴더에 내용을 써 두고 소멸할 때 지우는 파일이다. 이름에 process id를 넣어 함께 도는 실행과 겹치지 않는다.
+    class temporary_file
     {
-        return u8(env(name).value_or(fallback));
+    public:
+        temporary_file(const std::string_view extension, const std::string& bytes)
+        {
+            static std::atomic<int> next { 0 };
+            path_ = std::filesystem::temp_directory_path()
+                / ("luil-media-" + std::to_string(GetCurrentProcessId()) + "-" + std::to_string(++next) + std::string { extension });
+            std::ofstream stream { path_, std::ios::binary };
+            stream.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+            stream.close();
+            REQUIRE(stream.good());
+        }
+
+        temporary_file(const temporary_file&) = delete;
+        temporary_file& operator=(const temporary_file&) = delete;
+
+        ~temporary_file()
+        {
+            std::error_code ignored {};
+            std::filesystem::remove(path_, ignored);
+        }
+
+        [[nodiscard]] const std::filesystem::path& file() const noexcept
+        {
+            return path_;
+        }
+
+        [[nodiscard]] std::u8string path() const
+        {
+            return path_.u8string();
+        }
+
+    private:
+        std::filesystem::path path_ {};
+    };
+
+    // RIFF 계열(WAV·AVI)의 값은 little endian이다.
+    void put_u16(std::string& out, const std::uint32_t value)
+    {
+        out.push_back(static_cast<char>(value & 0xffu));
+        out.push_back(static_cast<char>((value >> 8u) & 0xffu));
+    }
+
+    void put_u32(std::string& out, const std::uint32_t value)
+    {
+        put_u16(out, value & 0xffffu);
+        put_u16(out, value >> 16u);
+    }
+
+    // `tag`, 길이, 내용이다. 여기서 만드는 내용은 모두 짝수 길이라 채움 바이트가 없다.
+    std::string riff_chunk(const std::string_view tag, const std::string& body)
+    {
+        std::string out { tag };
+        put_u32(out, static_cast<std::uint32_t>(body.size()));
+        out += body;
+        return out;
+    }
+
+    // 표본이 모두 0인 PCM WAV다 (8 kHz, 16 bit, mono). 음량과 무관하게 소리가 나지 않는다.
+    std::string silent_wav(const std::chrono::milliseconds length)
+    {
+        constexpr std::uint32_t rate { 8000 };
+        std::string format {};
+        put_u16(format, 1);
+        put_u16(format, 1);
+        put_u32(format, rate);
+        put_u32(format, rate * 2u);
+        put_u16(format, 2);
+        put_u16(format, 16);
+        const std::string samples(static_cast<std::size_t>(rate) * static_cast<std::size_t>(length.count()) / 1000u * 2u, '\0');
+        return riff_chunk("RIFF", "WAVE" + riff_chunk("fmt ", format) + riff_chunk("data", samples));
+    }
+
+    // 압축하지 않은 검은 frame만 든 AVI다 (RGB24, 초당 10 frame). `width`는 4의 배수여야 한다.
+    std::string black_avi(const std::uint32_t width, const std::uint32_t height, const std::uint32_t frames)
+    {
+        const std::uint32_t frame_bytes { width * height * 3u };
+        std::string main_header {};
+        for (const std::uint32_t value : { 100000u, frame_bytes * 10u, 0u, 0x10u, frames, 0u, 1u, frame_bytes, width, height, 0u, 0u, 0u, 0u })
+            put_u32(main_header, value);
+        std::string stream_header { "vidsDIB " };
+        for (const std::uint32_t value : { 0u, 0u, 0u, 1u, 10u, 0u, frames, frame_bytes, 0xffffffffu, 0u })
+            put_u32(stream_header, value);
+        put_u32(stream_header, 0);
+        put_u16(stream_header, width);
+        put_u16(stream_header, height);
+        std::string format {};
+        put_u32(format, 40);
+        put_u32(format, width);
+        put_u32(format, height);
+        put_u16(format, 1);
+        put_u16(format, 24);
+        for (const std::uint32_t value : { 0u, frame_bytes, 0u, 0u, 0u, 0u })
+            put_u32(format, value);
+
+        const std::string frame { riff_chunk("00db", std::string(frame_bytes, '\0')) };
+        std::string movie { "movi" };
+        std::string index {};
+        for (std::uint32_t at { 0 }; at < frames; ++at)
+        {
+            index += "00db";
+            put_u32(index, 0x10);
+            put_u32(index, static_cast<std::uint32_t>(movie.size()));
+            put_u32(index, frame_bytes);
+            movie += frame;
+        }
+        const std::string streams { riff_chunk("LIST", "strl" + riff_chunk("strh", stream_header) + riff_chunk("strf", format)) };
+        const std::string headers { riff_chunk("LIST", "hdrl" + riff_chunk("avih", main_header) + streams) };
+        return riff_chunk("RIFF", "AVI " + headers + riff_chunk("LIST", movie) + riff_chunk("idx1", index));
+    }
+
+    // Media Foundation이 없는 Windows(미디어 기능을 뺀 구성)에서만 건너뛴다.
+    void require_media_foundation()
+    {
+        if (FAILED(MFStartup(MF_VERSION, MFSTARTUP_LITE)))
+            SKIP("Media Foundation is not available on this machine.");
+        (void)MFShutdown();
+    }
+
+    // `state`나 `failed`가 올 때까지 기다린다. 참이면 `state`를 보았다.
+    //  - 소리 장치가 없는 기계에서는 재생기가 그 오류로 답한다. 그때만 건너뛴다.
+    bool await_state(media_log& log, const luil::win32::media_state state, const std::chrono::milliseconds timeout = 8000ms)
+    {
+        pump_until([&] { return log.saw(state) || log.saw(luil::win32::media_state::failed); }, timeout);
+        for (const auto& event : log.snapshot())
+            if (event.native_error == MF_E_NO_AUDIO_PLAYBACK_DEVICE)
+                SKIP("There is no audio playback device.");
+        return log.saw(state);
     }
 
     // ---------- GDEF 표 짓기 ----------
@@ -1901,35 +2020,35 @@ TEST_CASE("websocket: stop during connect, during receive, and from many senders
 }
 
 // =====================================================================
-// 동영상·소리 (Windows MFPlay)
+// 동영상·소리 (Windows MFPlay) — 열 파일은 test가 그 자리에서 만든다
 // =====================================================================
 
-TEST_CASE("media: audio-only open, muted play, pause, seek, end, and stop without later callbacks", "[selected][media][.live]")
+TEST_CASE("media: audio-only open, muted play, pause, seek, end, and stop without later callbacks", "[selected][media]")
 {
+    require_media_foundation();
     const luil::win32::com_sta_scope com {};
+    const temporary_file audio { ".wav", silent_wav(3000ms) };
     media_log log {};
     std::u8string error {};
     auto player { luil::win32::media_player::create({ .parent_window = nullptr, .deliver = [&](luil::win32::media_event event) { log.push(std::move(event)); } }, error) };
     REQUIRE(player != nullptr);
-    // 소리를 내지 않는다.
-    const auto source { media_path("LUIL_MEDIA_AUDIO", "C:\\Windows\\Media\\Windows Notify System Generic.wav") };
-    REQUIRE(player->open(source, error));
-    REQUIRE(pump_until([&] { return log.saw(luil::win32::media_state::ready) || log.saw(luil::win32::media_state::failed); }));
-    REQUIRE(log.saw(luil::win32::media_state::ready));
+    REQUIRE(player->open(audio.path(), error));
+    REQUIRE(await_state(log, luil::win32::media_state::ready));
     const auto ready { player->snapshot() };
     INFO("duration ms " << ready.duration.count());
-    CHECK(ready.duration.count() > 0);
+    CHECK(ready.duration.count() >= 2900);
+    CHECK(ready.duration.count() <= 3100);
     CHECK(log.thread != std::this_thread::get_id());
     REQUIRE(player->volume(0.0f, true, error));
     REQUIRE(player->play(error));
-    REQUIRE(pump_until([&] { return log.saw(luil::win32::media_state::playing); }));
+    REQUIRE(await_state(log, luil::win32::media_state::playing));
     REQUIRE(player->pause(error));
-    REQUIRE(pump_until([&] { return log.saw(luil::win32::media_state::paused); }));
+    REQUIRE(await_state(log, luil::win32::media_state::paused));
     REQUIRE(player->seek(std::chrono::milliseconds { ready.duration.count() / 2 }, error));
     REQUIRE(pump_until([&] { return player->snapshot().position.count() >= ready.duration.count() / 2 - 50; }, 3000ms));
 
     REQUIRE(player->play(error));
-    REQUIRE(pump_until([&] { return log.saw(luil::win32::media_state::ended); }, 10000ms));
+    REQUIRE(await_state(log, luil::win32::media_state::ended, 10000ms));
     CHECK(log.snapshot().back().duration == ready.duration);
     CHECK_FALSE(player->seek(std::chrono::milliseconds { -1 }, error));
     CHECK_FALSE(player->volume(1.5f, false, error));
@@ -1942,69 +2061,106 @@ TEST_CASE("media: audio-only open, muted play, pause, seek, end, and stop withou
     CHECK(log.snapshot().size() == count);
     player->stop();
     CHECK_FALSE(player->play(error));
-    CHECK_FALSE(player->open(source, error));
+    CHECK_FALSE(player->open(audio.path(), error));
 }
 
-TEST_CASE("media: a missing or non-media file reports failed with a native error", "[selected][media][.live]")
+TEST_CASE("media: stopping while opening and destroying while playing deliver nothing later", "[selected][media]")
 {
+    require_media_foundation();
     const luil::win32::com_sta_scope com {};
-    for (const auto* source : { u8"C:\\definitely\\missing\\file.mp4", u8"C:\\Windows\\win.ini" })
+    const temporary_file audio { ".wav", silent_wav(3000ms) };
+    media_log log {};
+    std::u8string error {};
+    auto player { luil::win32::media_player::create({ .deliver = [&](luil::win32::media_event event) { log.push(std::move(event)); } }, error) };
+    REQUIRE(player != nullptr);
+    REQUIRE(player->open(audio.path(), error));
+    SECTION("stop right after open")
+    {
+        player->stop();
+    }
+    SECTION("destroy while playing")
+    {
+        REQUIRE(await_state(log, luil::win32::media_state::ready));
+        REQUIRE(player->volume(0.0f, true, error));
+        REQUIRE(player->play(error));
+        REQUIRE(await_state(log, luil::win32::media_state::playing));
+        player.reset();
+    }
+    const auto count { log.snapshot().size() };
+    pump_until([] { return false; }, 700ms);
+    CHECK(log.snapshot().size() == count);
+}
+
+TEST_CASE("media: a missing or non-media file reports failed with a native error", "[selected][media]")
+{
+    require_media_foundation();
+    const luil::win32::com_sta_scope com {};
+    const temporary_file junk { ".mp4", std::string { "this is not a media file" } };
+    const temporary_file gone { ".mp4", std::string {} };
+    std::filesystem::remove(gone.file());
+    for (const std::u8string& source : { gone.path(), junk.path() })
     {
         media_log log {};
         std::u8string error {};
         auto player { luil::win32::media_player::create({ .deliver = [&](luil::win32::media_event event) { log.push(std::move(event)); } }, error) };
         REQUIRE(player != nullptr);
         const bool opened { player->open(source, error) };
-        INFO("source " << reinterpret_cast<const char*>(source) << " open returned " << opened);
+        INFO("source " << s8(source) << " open returned " << opened);
         if (opened)
         {
             REQUIRE(pump_until([&] { return log.saw(luil::win32::media_state::failed) || log.saw(luil::win32::media_state::ready); }));
-            CHECK(log.saw(luil::win32::media_state::failed));
+            CHECK_FALSE(log.saw(luil::win32::media_state::ready));
+            REQUIRE(log.saw(luil::win32::media_state::failed));
             const auto events { log.snapshot() };
             CHECK(events.back().native_error != 0);
             CHECK(events.back().error.empty() == false);
         }
+        else
+            CHECK(error.empty() == false);
         player->stop();
     }
 }
 
-TEST_CASE("media: opening twice keeps only the latest source", "[selected][media][.live]")
+TEST_CASE("media: opening twice keeps only the latest source", "[selected][media]")
 {
+    require_media_foundation();
     const luil::win32::com_sta_scope com {};
+    const temporary_file first { ".wav", silent_wav(6000ms) };
+    const temporary_file second { ".wav", silent_wav(2000ms) };
     media_log log {};
     std::u8string error {};
     auto player { luil::win32::media_player::create({ .deliver = [&](luil::win32::media_event event) { log.push(std::move(event)); } }, error) };
     REQUIRE(player != nullptr);
-    const auto first { media_path("LUIL_MEDIA_VIDEO", "C:\\Windows\\SystemApps\\Microsoft.Windows.CloudExperienceHost_cw5n1h2txyewy\\media\\oobe-intro.mp4") };
-    const auto second { media_path("LUIL_MEDIA_AUDIO", "C:\\Windows\\Media\\Windows Notify System Generic.wav") };
-    REQUIRE(player->open(first, error));
-    REQUIRE(player->open(second, error));
-    REQUIRE(pump_until([&] { return log.saw(luil::win32::media_state::ready) || log.saw(luil::win32::media_state::failed); }));
+    REQUIRE(player->open(first.path(), error));
+    REQUIRE(player->open(second.path(), error));
+    REQUIRE(await_state(log, luil::win32::media_state::ready));
     pump_until([] { return false; }, 1000ms);
     const auto events { log.snapshot() };
     CHECK(std::ranges::count_if(events, [](const auto& e) { return e.state == luil::win32::media_state::ready; }) == 1);
-    // 둘째(소리)는 수 초 길이, 첫째(동영상)는 그와 다르다.
     const auto shot { player->snapshot() };
     INFO("ready duration ms " << shot.duration.count());
-    CHECK(shot.duration.count() < 5000);
+    CHECK(shot.duration.count() >= 1900);
+    CHECK(shot.duration.count() <= 2100);
     player->stop();
 }
 
-TEST_CASE("media: replacing a source at its end never reports the old source on the new one", "[selected][media][.live]")
+TEST_CASE("media: replacing a source at its end never reports the old source on the new one", "[selected][media]")
 {
+    require_media_foundation();
     const luil::win32::com_sta_scope com {};
+    const temporary_file audio { ".wav", silent_wav(1000ms) };
     media_log log {};
     std::u8string error {};
     auto player { luil::win32::media_player::create({ .deliver = [&](luil::win32::media_event event) { log.push(std::move(event)); } }, error) };
     REQUIRE(player != nullptr);
-    const auto source { media_path("LUIL_MEDIA_AUDIO", "C:\\Windows\\Media\\Windows Notify System Generic.wav") };
     REQUIRE(player->volume(0.0f, true, error));
     for (int round { 0 }; round < 10; ++round)
     {
         const auto ready_count = [&] { return std::ranges::count_if(log.snapshot(), [](const auto& e) { return e.state == luil::win32::media_state::ready; }); };
         const auto readied { ready_count() };
-        REQUIRE(player->open(source, error));
+        REQUIRE(player->open(audio.path(), error));
         const auto opened { log.snapshot().size() };
+        REQUIRE(await_state(log, luil::win32::media_state::ready));
         REQUIRE(pump_until([&] { return ready_count() > readied; }));
         // 앞 원본이 끝나던 참이어도 새 원본의 첫 사건은 준비됨이다.
         REQUIRE(log.snapshot()[opened].state == luil::win32::media_state::ready);
@@ -2113,9 +2269,11 @@ TEST_CASE("media: an event without an item is judged by the opening state", "[se
     CHECK_FALSE(luil::win32::media_event_outdated(failed.header, 2, true));
 }
 
-TEST_CASE("media: a video child surface follows set_video_bounds and is destroyed by stop", "[selected][media][.live][video]")
+TEST_CASE("media: a video child surface follows set_video_bounds and is destroyed by stop", "[selected][media][video]")
 {
+    require_media_foundation();
     const luil::win32::com_sta_scope com {};
+    const temporary_file video { ".avi", black_avi(64, 48, 30) };
     WNDCLASSW window_class {};
     window_class.lpfnWndProc = DefWindowProcW;
     window_class.hInstance = GetModuleHandleW(nullptr);
@@ -2131,10 +2289,8 @@ TEST_CASE("media: a video child surface follows set_video_bounds and is destroye
     const HWND surface { FindWindowExW(parent, nullptr, L"Luil.Media.Surface", nullptr) };
     REQUIRE(surface != nullptr);
     CHECK((GetWindowLongW(surface, GWL_STYLE) & WS_VISIBLE) == 0);
-    const auto source { media_path("LUIL_MEDIA_VIDEO", "C:\\Windows\\SystemApps\\Microsoft.Windows.CloudExperienceHost_cw5n1h2txyewy\\media\\oobe-intro.mp4") };
-    REQUIRE(player->open(source, error));
-    REQUIRE(pump_until([&] { return log.saw(luil::win32::media_state::ready) || log.saw(luil::win32::media_state::failed); }, 10000ms));
-    REQUIRE(log.saw(luil::win32::media_state::ready));
+    REQUIRE(player->open(video.path(), error));
+    REQUIRE(await_state(log, luil::win32::media_state::ready, 10000ms));
     player->set_video_bounds({ 10.0f, 20.0f, 320.0f, 180.0f }, true);
     RECT rect {};
     GetWindowRect(surface, &rect);
@@ -2147,7 +2303,7 @@ TEST_CASE("media: a video child surface follows set_video_bounds and is destroye
     CHECK((GetWindowLongW(surface, GWL_STYLE) & WS_VISIBLE) != 0);
     REQUIRE(player->volume(0.0f, true, error));
     REQUIRE(player->play(error));
-    REQUIRE(pump_until([&] { return log.saw(luil::win32::media_state::playing); }));
+    REQUIRE(await_state(log, luil::win32::media_state::playing));
     REQUIRE(pump_until([&] { return player->snapshot().position.count() > 300; }, 5000ms));
     player->set_video_bounds({ 0.0f, 0.0f, 0.0f, 0.0f }, false);
     CHECK((GetWindowLongW(surface, GWL_STYLE) & WS_VISIBLE) == 0);
