@@ -274,6 +274,10 @@ endfunction()
 function(luil_add_skia_component file_name)
     get_filename_component(name "${file_name}" NAME_WE)
     set(target "luil_skia_${name}")
+    # 설치본의 config는 `find_package(luil)`마다 luil_find_skia를 다시 부른다. 전역 target은 한 번만 세운다.
+    if(TARGET "${target}")
+        return()
+    endif()
     add_library("${target}" STATIC IMPORTED GLOBAL)
     set(imported_configurations "")
     if(LUIL_SKIA_NEEDS_DEBUG)
@@ -297,6 +301,60 @@ function(luil_add_skia_component file_name)
         set_target_properties("${target}" PROPERTIES
             "MAP_IMPORTED_CONFIG_${configuration}" "Release")
     endforeach()
+endfunction()
+
+# 검사를 마친 아카이브를 소비자가 링크하는 target 하나(`luil_skia`)로 묶는다.
+function(luil_add_skia_interface skia_components)
+    set(component_targets "")
+    foreach(component IN LISTS skia_components)
+        luil_add_skia_component("${component}")
+        get_filename_component(component_stem "${component}" NAME_WE)
+        list(APPEND component_targets "luil_skia_${component_stem}")
+    endforeach()
+
+    add_library(luil_skia INTERFACE)
+    target_include_directories(luil_skia SYSTEM INTERFACE "${LUIL_SKIA_ROOT}")
+    if(LUIL_SKIA_TARGET MATCHES "^android-")
+        # Android 소비자의 링크 계약이다 (skia-prep docs/skia-build.md 8.5).
+        # 157 r1은 rust 아카이브의 중복 Skia 오브젝트를 걷었으므로 중복 정의를
+        # 허용하지 않는다. 아카이브끼리 서로 부르는 기호만 한 묶음으로 다시 훑어 푼다.
+        string(JOIN "," component_group ${component_targets})
+        set(component_link_items "$<LINK_GROUP:RESCAN,${component_group}>")
+    else()
+        # 다시 훑는 묶음은 한 번만 훑는 GNU 계열 링커의 것이다. MSVC와 Apple의 링커는 아카이브를
+        # 순서와 무관하게 풀고, CMake도 Apple 대상에는 RESCAN을 정의하지 않는다.
+        set(component_link_items ${component_targets})
+    endif()
+    target_link_libraries(luil_skia
+        INTERFACE
+            ${component_link_items}
+            # Skia가 요구하는 시스템 라이브러리다 (대상마다 CMakeLists.txt에 있다).
+            # luil가 직접 쓰는 것은 src/CMakeLists.txt에 따로 있다.
+            ${LUIL_SKIA_SYSTEM_LIBRARIES}
+            # rust png 코덱이 더 요구하는 것이다 (CMakeLists.txt에 이유가 있다).
+            ${LUIL_SKIA_RUST_PNG_SYSTEM_LIBRARIES})
+    # APNG(움직이는 png)를 읽는다. rust 코덱을 요구 인자에 두었으므로 늘 그렇다.
+    # 매크로를 남겨 두는 것은 소비자가 이미 이것으로 가드한 코드를 쓸 수 있어서다.
+    target_compile_definitions(luil_skia INTERFACE LUIL_ANIMATED_PNG=1)
+    # 텍스트 기능의 소비자 정의다 (skia-prep docs/skia-build.md 6.1). skshaper·skunicode의
+    # public_config가 붙이는 것과 같고, `SkShaper.h`·`FactoryHelpers.h`가 이것으로
+    # 선언을 가른다. 클래스 배치는 바꾸지 않으므로 텍스트를 끈 구성에는 주지 않는다.
+    #  - `SK_DISABLE_LEGACY_SKSHAPER_FUNCTIONS`는 주지 않는다. SkShaper의 순수 가상
+    #    함수를 없애 vtable이 패키지와 어긋난다.
+    if("text" IN_LIST LUIL_SKIA_FEATURES)
+        target_compile_definitions(luil_skia INTERFACE
+            SK_SHAPER_PRIMITIVE_AVAILABLE
+            SK_SHAPER_HARFBUZZ_AVAILABLE
+            SK_SHAPER_UNICODE_AVAILABLE
+            SK_UNICODE_AVAILABLE
+            SK_UNICODE_ICU_IMPLEMENTATION)
+    endif()
+    if("text_fallback" IN_LIST LUIL_SKIA_FEATURES)
+        target_compile_definitions(luil_skia INTERFACE SK_UNICODE_LIBGRAPHEME_IMPLEMENTATION)
+    endif()
+    # 소비자가 쓰는 공개 이름이다.
+    # 다른 Skia 패키지의 별칭 (unofficial::skia::skia 등)과 충돌하지 않도록 하나만 정의한다.
+    add_library(luil::skia ALIAS luil_skia)
 endfunction()
 
 function(luil_find_skia)
@@ -353,56 +411,11 @@ function(luil_find_skia)
         list(APPEND validated_flavors Release)
     endif()
 
-    set(component_targets "")
-    foreach(component IN LISTS skia_components)
-        luil_add_skia_component("${component}")
-        get_filename_component(component_stem "${component}" NAME_WE)
-        list(APPEND component_targets "luil_skia_${component_stem}")
-    endforeach()
-
-    add_library(luil_skia INTERFACE)
-    target_include_directories(luil_skia SYSTEM INTERFACE "${LUIL_SKIA_ROOT}")
-    if(LUIL_SKIA_TARGET MATCHES "^android-")
-        # Android 소비자의 링크 계약이다 (skia-prep docs/skia-build.md 8.5).
-        # 157 r1은 rust 아카이브의 중복 Skia 오브젝트를 걷었으므로 중복 정의를
-        # 허용하지 않는다. 아카이브끼리 서로 부르는 기호만 한 묶음으로 다시 훑어 푼다.
-        string(JOIN "," component_group ${component_targets})
-        set(component_link_items "$<LINK_GROUP:RESCAN,${component_group}>")
-    else()
-        # 다시 훑는 묶음은 한 번만 훑는 GNU 계열 링커의 것이다. MSVC와 Apple의 링커는 아카이브를
-        # 순서와 무관하게 풀고, CMake도 Apple 대상에는 RESCAN을 정의하지 않는다.
-        set(component_link_items ${component_targets})
+    # 두 번째 `find_package(luil)`에서는 target이 이미 서 있다. 위의 검사와 아래에서 호출자에게
+    # 올리는 값은 호출마다 필요하므로 target을 세우는 자리만 건너뛴다.
+    if(NOT TARGET luil_skia)
+        luil_add_skia_interface("${skia_components}")
     endif()
-    target_link_libraries(luil_skia
-        INTERFACE
-            ${component_link_items}
-            # Skia가 요구하는 시스템 라이브러리다 (대상마다 CMakeLists.txt에 있다).
-            # luil가 직접 쓰는 것은 src/CMakeLists.txt에 따로 있다.
-            ${LUIL_SKIA_SYSTEM_LIBRARIES}
-            # rust png 코덱이 더 요구하는 것이다 (CMakeLists.txt에 이유가 있다).
-            ${LUIL_SKIA_RUST_PNG_SYSTEM_LIBRARIES})
-    # APNG(움직이는 png)를 읽는다. rust 코덱을 요구 인자에 두었으므로 늘 그렇다.
-    # 매크로를 남겨 두는 것은 소비자가 이미 이것으로 가드한 코드를 쓸 수 있어서다.
-    target_compile_definitions(luil_skia INTERFACE LUIL_ANIMATED_PNG=1)
-    # 텍스트 기능의 소비자 정의다 (skia-prep docs/skia-build.md 6.1). skshaper·skunicode의
-    # public_config가 붙이는 것과 같고, `SkShaper.h`·`FactoryHelpers.h`가 이것으로
-    # 선언을 가른다. 클래스 배치는 바꾸지 않으므로 텍스트를 끈 구성에는 주지 않는다.
-    #  - `SK_DISABLE_LEGACY_SKSHAPER_FUNCTIONS`는 주지 않는다. SkShaper의 순수 가상
-    #    함수를 없애 vtable이 패키지와 어긋난다.
-    if("text" IN_LIST LUIL_SKIA_FEATURES)
-        target_compile_definitions(luil_skia INTERFACE
-            SK_SHAPER_PRIMITIVE_AVAILABLE
-            SK_SHAPER_HARFBUZZ_AVAILABLE
-            SK_SHAPER_UNICODE_AVAILABLE
-            SK_UNICODE_AVAILABLE
-            SK_UNICODE_ICU_IMPLEMENTATION)
-    endif()
-    if("text_fallback" IN_LIST LUIL_SKIA_FEATURES)
-        target_compile_definitions(luil_skia INTERFACE SK_UNICODE_LIBGRAPHEME_IMPLEMENTATION)
-    endif()
-    # 소비자가 쓰는 공개 이름이다.
-    # 다른 Skia 패키지의 별칭 (unofficial::skia::skia 등)과 충돌하지 않도록 하나만 정의한다.
-    add_library(luil::skia ALIAS luil_skia)
 
     # luil-targets.cmake가 뒤에 만드는 imported target도 같은 맵핑을 따른다.
     # 앱은 Debug와 Release만 쓰지만 IDE가 다른 구성을 만들 수 있어 매핑을 명시한다.
