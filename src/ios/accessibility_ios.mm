@@ -165,7 +165,9 @@ namespace luil::ios {
                 const ui_element* const current { stack.back() };
                 stack.pop_back();
                 ++visited;
-                append_readable(text, access_info_of(*current));
+                // 글이 다른 요소의 글에 이미 들어 있으면 두 번 잇지 않는다 (문단 안의 링크).
+                if (const access_info inner { access_info_of(*current) }; inner.mirrors_text == false)
+                    append_readable(text, inner);
                 const std::vector<const ui_element*>& children { tree.access_children_of(*current) };
                 for (auto child { children.rbegin() }; child != children.rend(); ++child)
                     stack.push_back(*child);
