@@ -215,6 +215,8 @@ namespace luil::ios {
         webview_layout layout {};
         float surface_scale { 1.0f };
         bool placed { false };
+        // 페이지를 화면 읽기에 내놓는다 (`apply_layout`).
+        bool accessible { true };
         // 첫 문서를 다 읽었다. 위층은 그때까지 숨고, 아래층은 그때부터 구멍을 연다 (설계 문서의 첫 그림 규칙).
         bool loaded { false };
         std::uint64_t navigated_revision { 0 };
@@ -884,7 +886,7 @@ namespace luil::ios {
         }
     }
 
-    void webview_host::apply_layout(const std::u8string& id, const webview_layout& layout, const float surface_scale)
+    void webview_host::apply_layout(const std::u8string& id, const webview_layout& layout, const float surface_scale, const bool accessible)
     {
         entry* const target { find(id) };
         if (target == nullptr)
@@ -892,6 +894,7 @@ namespace luil::ios {
         target->layout = layout;
         target->surface_scale = surface_scale > 0.0f ? surface_scale : 1.0f;
         target->placed = true;
+        target->accessible = accessible;
         place(*target);
     }
 
@@ -932,6 +935,7 @@ namespace luil::ios {
         if (shown == false && target.view.hidden == NO)
             return_first_responder(target.view, skia_view_);
         target.view.hidden = shown ? NO : YES;
+        target.view.accessibilityElementsHidden = target.accessible ? NO : YES;
     }
 
     bool webview_host::opens_hole(const std::u8string& id) const noexcept
