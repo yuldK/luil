@@ -10,6 +10,7 @@ namespace luil {
     // 넘으면 플랫폼이 복사하지 않고 `clipboard_data::image_too_large`로 답한다.
     //  - 디코더의 인코딩 바이트 상한과 같은 값이다 (`image_decode_error_kind::input_too_large`). 넘긴 바이트는 디코더도 받는다.
     //  - 앱이 바꾸는 손잡이가 아니다. 올려도 디코더가 같은 자리에서 거절한다.
+    //  - macOS·iOS는 PNG가 아닌 그림을 PNG로 옮기기 전에 픽셀 수도 본다. 64 M 픽셀을 넘으면 `image_too_large`다.
     inline constexpr std::size_t max_clipboard_image_bytes { 256u * 1024u * 1024u };
 
     // 클립보드의 그림 바이트를 `ui_image`로 푼다 (`clipboard_data_paste_request`의 답).

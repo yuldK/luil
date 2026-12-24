@@ -1,6 +1,7 @@
 #include "macos/macos_clipboard.h"
 
 #include "luil/ui/clipboard_image.h"
+#include "macos/clipboard_picture.h"
 #include "macos/macos_text.h"
 #include "ui/image_pixels.h"
 
@@ -198,10 +199,24 @@ namespace luil::macos {
             data.html = from_ns_string([source stringForType:NSPasteboardTypeHTML]);
         }
         NSData* image { [source dataForType:NSPasteboardTypePNG] };
+        bool too_many_pixels { false };
         if (image == nil)
             if (NSData* const tiff { [source dataForType:NSPasteboardTypeTIFF] }; tiff != nil)
-                image = tiff.length <= max_clipboard_image_bytes ? png_of(tiff) : tiff;
-        if (image != nil && image.length > 0)
+            {
+                // 바이트 상한을 넘은 것은 옮기지 않고 아래에서 거절한다. 그 안이라도 편 크기부터 본다.
+                if (tiff.length > max_clipboard_image_bytes)
+                    image = tiff;
+                else if (const picture_extent extent { extent_of_picture(tiff) }; extent == picture_extent::within_limit)
+                    image = png_of(tiff);
+                else
+                    too_many_pixels = extent == picture_extent::over_limit;
+            }
+        if (too_many_pixels)
+        {
+            data.image_format = clipboard_image_format::encoded;
+            data.image_too_large = true;
+        }
+        else if (image != nil && image.length > 0)
         {
             data.image_format = clipboard_image_format::encoded;
             if (image.length > max_clipboard_image_bytes)

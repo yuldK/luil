@@ -1,6 +1,7 @@
 #include "ios/ios_clipboard.h"
 
 #include "luil/ui/clipboard_image.h"
+#include "macos/clipboard_picture.h"
 #include "macos/macos_text.h"
 #include "ui/image_pixels.h"
 
@@ -179,6 +180,7 @@ namespace luil::ios {
                 data.html = macos::from_ns_string([[NSString alloc] initWithData:html encoding:NSUTF8StringEncoding]);
         }
         NSData* image { [source dataForPasteboardType:UTTypePNG.identifier] };
+        bool too_many_pixels { false };
         if (image == nil && source.hasImages)
         {
             // PNG가 없으면 실린 그림 형식 가운데 첫 것을 옮긴다.
@@ -189,12 +191,23 @@ namespace luil::ios {
                     continue;
                 if (NSData* const encoded { [source dataForPasteboardType:type] }; encoded != nil)
                 {
-                    image = encoded.length <= max_clipboard_image_bytes ? png_of_data(encoded) : encoded;
+                    // 바이트 상한을 넘은 것은 옮기지 않고 아래에서 거절한다. 그 안이라도 편 크기부터 본다.
+                    if (encoded.length > max_clipboard_image_bytes)
+                        image = encoded;
+                    else if (const macos::picture_extent extent { macos::extent_of_picture(encoded) }; extent == macos::picture_extent::within_limit)
+                        image = png_of_data(encoded);
+                    else
+                        too_many_pixels = extent == macos::picture_extent::over_limit;
                     break;
                 }
             }
         }
-        if (image != nil && image.length > 0)
+        if (too_many_pixels)
+        {
+            data.image_format = clipboard_image_format::encoded;
+            data.image_too_large = true;
+        }
+        else if (image != nil && image.length > 0)
         {
             data.image_format = clipboard_image_format::encoded;
             if (image.length > max_clipboard_image_bytes)

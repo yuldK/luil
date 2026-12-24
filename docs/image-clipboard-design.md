@@ -182,3 +182,5 @@ inline constexpr std::size_t max_clipboard_image_bytes { 256u * 1024u * 1024u };
 넣기는 한 항목에 PNG(앱이 지어 준 것, 없으면 픽셀을 ImageIO로 지은 것)와 TIFF, HTML, 글을 함께 싣는다. 읽기는 PNG를, 없으면 TIFF를 PNG로 옮겨 `encoded`로 준다 (Skia 코덱에는 TIFF가 없다). 글이 요청의 `max_units`를 넘으면 UTF-8로 옮기지 않고 `text_too_large`와 길이로 답하며 `html`도 싣지 않는다. 그림은 그대로 싣는다. iOS도 같다. `clipboard_image_copy`가 참이다 ([`macos_clipboard.mm`](../src/macos/macos_clipboard.mm)).
 
 iOS의 읽기는 PNG가 없으면 실린 그림 형식(JPEG·HEIC·TIFF 등) 가운데 첫 것을 PNG로 옮긴다. 옮긴 PNG에는 방향 정보를 싣지 않으므로 원본의 방향 태그를 픽셀에 적용해 편다. 같은 사진을 파일로 열 때(디코더가 방향을 지킨다)와 결과가 같아야 한다 ([`ios_clipboard.mm`](../src/ios/ios_clipboard.mm)).
+
+PNG로 옮기는 일은 그림을 통째로 펴고, 창 thread의 붙여넣기 길에서 돈다. 압축 바이트 상한은 편 크기를 묶지 못한다 — 단색 그림은 몇 MB로 수억 픽셀이 된다. 그래서 옮기기 전에 헤더의 가로·세로만 읽어(`CGImageSourceCopyPropertiesAtIndex`) 64 M 픽셀을 넘으면 풀지 않고 `image_too_large`로 답한다. 헤더를 읽지 못한 그림은 옮기지 않는다. 상한은 디코더의 기본 원본 상한과 같은 값이고, 앱이 `max_source_pixels`를 올려도 이 길에는 닿지 않는다 (창 계층은 그 값을 모른다). PNG로 실린 그림은 펴지 않고 그대로 넘기므로 디코더가 앱의 상한을 건다. 규칙은 [`clipboard_picture.h`](../src/macos/clipboard_picture.h)다.
