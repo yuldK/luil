@@ -452,6 +452,7 @@ namespace luil {
         // 링크 글자와 밑줄, 강조 글 구간(`text_color_role::accent`)이다. 고대비는 시스템의 링크 색이다.
         ui_color link_foreground { 0 };
         // 키보드 초점 테다. 창·표면·올라온 바탕 모두와 3:1 이상이 되는 강조색이고, 고대비는 highlight 바탕색이다.
+        //  - 초점을 받은 입력 칸(한 줄, 여러 줄)의 테두리도 이 색으로 그린다.
         ui_color focus_ring { 0 };
         // 입력 칸의 자리 표시 글이다. 알파를 이미 실었으므로 그리는 쪽이 더 낮추지 않는다. 고대비는 비활성 글자색이다.
         ui_color placeholder_foreground { 0 };
