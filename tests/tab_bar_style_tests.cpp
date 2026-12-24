@@ -676,3 +676,19 @@ TEST_CASE("A dragged connected tab fades as a whole", "[ui][raster][tab][drag]")
     REQUIRE(frame.pixel_at(480, 40) != palette.surface_background);
     REQUIRE(frame.pixel_at(480, 40) != palette.window_background);
 }
+
+TEST_CASE("A drag from another container does not fade a tab with the same key", "[ui][raster][tab][drag]")
+{
+    const luil::ui_color_palette palette { luil::color_palette_for(luil::color_theme::dark) };
+    luil::interaction_snapshot dragging {};
+    dragging.drag = luil::drag_visual { .payload = luil::drag_payload { .dragged_owner = u8"tab-b" }, .x = 700.0f, .y = 30.0f };
+
+    // 키는 막대 안에서만 유일하다. 다른 막대의 같은 키를 끄는 동안 이 막대의 탭은 그대로다.
+    dragging.drag->payload.container = luil::ui_element_id { luil::ui_element_kind::tab_bar, u8"other-tabs" };
+    const luil::testing::raster_frame other { draw_bar(luil::color_theme::dark, luil::tab_bar_variant::connected, dragging) };
+    REQUIRE(other.pixel_at(480, 40) == palette.surface_background);
+
+    dragging.drag->payload.container = luil::ui_element_id { luil::ui_element_kind::tab_bar, u8"tabs" };
+    const luil::testing::raster_frame own { draw_bar(luil::color_theme::dark, luil::tab_bar_variant::connected, dragging) };
+    REQUIRE(own.pixel_at(480, 40) != palette.surface_background);
+}
