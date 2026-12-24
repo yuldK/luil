@@ -1074,6 +1074,10 @@ namespace luil::win32 {
                     post_window_placement();
                 switch (message)
                 {
+                case WM_MOVING:
+                    // 사용자가 창을 끄는 동안 창이 갈 자리를 앱이 고친다 (`window_delegate::on_window_moving`).
+                    constrain_moving_window(*reinterpret_cast<RECT*>(long_parameter));
+                    return TRUE;
                 case snapshot_wake_message: {
                     // 멈춘 worker도 이 신호로 깨운다 (`app_host::faulted`).
                     queue_worker_failure();
@@ -1875,6 +1879,31 @@ namespace luil::win32 {
                 {
                     report_runtime_error(u8"The window placement delegate threw an exception.");
                 }
+            }
+
+            // 끌기 한 걸음이다. 앱이 고친 왼쪽 위만 받는다 (크기는 끌기가 바꾸지 않는다).
+            void constrain_moving_window(RECT& bounds) noexcept
+            {
+                if (host_ == nullptr || environment_.delegate == nullptr)
+                    return;
+                screen_rect adjusted { bounds.left, bounds.top, bounds.right, bounds.bottom };
+                // delegate는 noexcept가 아니다. 던지면 이번 걸음은 OS가 낸 자리를 쓴다.
+                try
+                {
+                    const app_call_scope call { *this };
+                    environment_.delegate->on_window_moving(*host_, adjusted);
+                }
+                catch (...)
+                {
+                    report_runtime_error(u8"The window moving delegate threw an exception.");
+                    return;
+                }
+                const long long width { static_cast<long long>(bounds.right) - bounds.left };
+                const long long height { static_cast<long long>(bounds.bottom) - bounds.top };
+                // 끝 좌표가 `LONG`을 넘지 않게 자른다.
+                const LONG left { static_cast<LONG>(std::min<long long>(adjusted.left, std::numeric_limits<LONG>::max() - width)) };
+                const LONG top { static_cast<LONG>(std::min<long long>(adjusted.top, std::numeric_limits<LONG>::max() - height)) };
+                bounds = { left, top, static_cast<LONG>(left + width), static_cast<LONG>(top + height) };
             }
 
             // 앱이 요청한 배치를 한 번만 적용한다.

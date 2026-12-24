@@ -421,8 +421,15 @@ namespace {
         HWND window {};
         std::function<void(luil::app_host&)> exercise {};
         std::vector<luil::window_placement> reports {};
+        std::function<void(luil::screen_rect&)> moving {};
         bool exercised {};
         std::exception_ptr failure {};
+
+        void on_window_moving(luil::app_host&, luil::screen_rect& bounds) override
+        {
+            if (moving)
+                moving(bounds);
+        }
 
         void on_native_window_created(luil::app_host&, void* handle) override
         {
@@ -994,6 +1001,37 @@ TEST_CASE("A popup whose dismiss factory throws does not keep the other popups o
         REQUIRE(asked == 101);
     };
     probe.run(saved, frame);
+}
+
+TEST_CASE("A moving window goes where the app puts its corner and keeps its size", "[win32][window][live-placement]")
+{
+    const auto saved { saved_test_placement(test_monitor()) };
+    live_placement_delegate probe {};
+    probe.exercise = [&](luil::app_host&) {
+        // `WM_MOVING`은 OS의 끌기 루프가 낸다. 같은 메시지를 직접 주어 창의 처리만 본다.
+        const auto move = [&probe](RECT bounds) {
+            REQUIRE(SendMessageW(probe.window, WM_MOVING, 0, reinterpret_cast<LPARAM>(&bounds)) == TRUE);
+            return bounds;
+        };
+        const auto same = [](const RECT& left, const RECT& right) { return EqualRect(&left, &right) != FALSE; };
+
+        luil::screen_rect offered {};
+        probe.moving = [&offered](luil::screen_rect& bounds) { offered = bounds; };
+        REQUIRE(same(move({ -40, 30, 260, 230 }), { -40, 30, 260, 230 }));
+        REQUIRE(offered == luil::screen_rect { -40, 30, 260, 230 });
+
+        // 크기를 바꿔도 왼쪽 위만 받는다.
+        probe.moving = [](luil::screen_rect& bounds) { bounds = { 0, 10, 5, 15 }; };
+        REQUIRE(same(move({ -40, 30, 260, 230 }), { 0, 10, 300, 210 }));
+
+        probe.moving = [](luil::screen_rect& bounds) {
+            bounds.left = 0;
+            throw std::runtime_error { "moving" };
+        };
+        REQUIRE(same(move({ -40, 30, 260, 230 }), { -40, 30, 260, 230 }));
+        probe.moving = {};
+    };
+    probe.run(saved, std::make_shared<luil::ui_frame>());
 }
 
 TEST_CASE("App close requests bypass the latch without enabling another user close", "[win32][window][close]")

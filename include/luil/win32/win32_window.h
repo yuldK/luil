@@ -440,8 +440,10 @@ namespace luil::win32 {
         // (너비·높이를 바꾸면 왼쪽 위만 쓴다).
         //  - 화면 작업 영역 안으로 맞추기(`ui_frame::displays`의 `work_area`), 머릿줄의 자리를 기준으로 한 끌기 같은 데 쓴다.
         //  - 끌기의 포인터 이동마다 UI thread에서 불린다. 곧 돌아와야 하고, 메시지를 게시하지 않는다 (배치는 끌기 끝에 한 번 알린다).
-        //  - macOS host가 테두리 없는 주 창(`macos::application_config::borderless`)의 caption 끌기에서 부른다. 좌표는 그 host의
-        //    화면 좌표 약속(주 화면 왼쪽 위 원점, 점 × 주 화면 배율)이다. Win32는 아직 부르지 않는다.
+        //  - Win32 host는 주 창의 `WM_MOVING`에서 부른다 (caption 끌기와 시스템 메뉴의 "이동"). 좌표는 화면 좌표의 물리 픽셀이다.
+        //  - macOS host는 테두리 없는 주 창(`macos::application_config::borderless`)의 caption 끌기에서 부른다. 좌표는 그 host의
+        //    화면 좌표 약속(주 화면 왼쪽 위 원점, 점 × 주 화면 배율)이다.
+        //  - 던진 호출은 버리고 그 걸음은 OS가 낸 자리를 쓴다 (Win32).
         virtual void on_window_moving(app_host& host, screen_rect& bounds)
         {
             static_cast<void>(host);
