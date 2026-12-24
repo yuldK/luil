@@ -5,8 +5,11 @@
 #include "luil/ui/ui_interaction.h"
 #include "luil/ui/ui_tree.h"
 
+#include "ui/virtual_list_probe.h"
+
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <cstddef>
 #include <functional>
@@ -512,6 +515,42 @@ TEST_CASE("Deep variable height rows retain their exact spans with an offscreen 
     SECTION("커서가 보이는 행보다 뒤에 있다")
     {
         check(9999u);
+    }
+}
+
+TEST_CASE("An arranged virtual list reads each row height once and then only the rows it builds", "[ui][list]")
+{
+    constexpr std::size_t count { 2000 };
+    constexpr float viewport { 100.0f };
+    std::vector<luil::virtual_list_item> items { make_items(count) };
+    for (std::size_t index = 0; index < items.size(); index += 3u)
+        items[index].height = 17.3f;
+    const float total { luil::virtual_list_content_height(items, 20.0f) };
+
+    for (const float offset : { 0.0f, 15.0f, 17.3f, total / 2.0f, total - viewport, total + 500.0f })
+    {
+        CAPTURE(offset);
+        luil::virtual_list_config config { make_config(0) };
+        config.items = items;
+        config.cursor = item_key(5);
+        config.multiple_selection = true;
+        config.selection = { item_key(7), item_key(1500) };
+        config.scroll = scroll_factory();
+        config.scroll_offset = offset;
+
+        const std::size_t before { luil::virtual_list_height_reads_for_test() };
+        auto list { std::make_unique<luil::virtual_list_element>(std::move(config)) };
+        const luil::virtual_list_element* const view { list.get() };
+        const luil::ui_tree tree { luil::make_arranged_tree(std::move(list), { 0.0f, 0.0f, 200.0f, viewport }, 1.0f) };
+        const std::size_t reads { luil::virtual_list_height_reads_for_test() - before };
+
+        const std::size_t built { virtual_lane(*view).children().size() };
+        REQUIRE(reads >= count);
+        REQUIRE(reads <= count + built);
+        // 걸친 구간은 앞에서부터 훑는 공개 함수와 같다.
+        const float clamped { std::min(offset, total - viewport) };
+        REQUIRE(view->realized() == luil::virtual_list_visible_range(items, 20.0f, clamped, viewport, luil::virtual_list_config {}.overscan));
+        REQUIRE(view->content_height() == total);
     }
 }
 
