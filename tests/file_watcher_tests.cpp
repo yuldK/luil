@@ -182,6 +182,25 @@ namespace {
             return all;
         }
 
+        // 한 표의 묶음만이다.
+        [[nodiscard]] std::vector<file_change_batch> batches_of(const luil::file_watch_ticket ticket) const
+        {
+            const std::lock_guard lock { mutex_ };
+            std::vector<file_change_batch> found {};
+            for (const file_change_batch& batch : batches_)
+                if (batch.ticket == ticket)
+                    found.push_back(batch);
+            return found;
+        }
+
+        [[nodiscard]] std::vector<file_change> changes_of(const luil::file_watch_ticket ticket) const
+        {
+            std::vector<file_change> all {};
+            for (const file_change_batch& batch : batches_of(ticket))
+                all.insert(all.end(), batch.changes.begin(), batch.changes.end());
+            return all;
+        }
+
         [[nodiscard]] std::size_t calls() const
         {
             const std::lock_guard lock { mutex_ };
@@ -241,6 +260,39 @@ namespace {
     {
         return { kind, std::move(path), std::move(old_path) };
     }
+
+    // "더 나오는 묶음이 없다"를 보는 표식이다. 따로 둔 폴더를 같은 감시자에 걸어 두고, 거기 쓴 파일의 묶음을 기다린다.
+    //  - 감시자는 OS 알림을 한 줄로 받아 조용해진 차례로 낸다. 표식의 묶음이 왔으면 그보다 앞선 일로 나올 묶음도 왔다.
+    //    정해 둔 시간을 자고 보면 부하에서 늦게 오는 묶음을 놓친다.
+    //  - `sink`에는 표식의 묶음도 담기므로 보려는 표의 것만 골라 본다 (`batches_of`·`changes_of`).
+    class watch_marker
+    {
+    public:
+        watch_marker(luil::file_watcher& watcher, recorder& sink)
+            : sink_ { sink }
+            , ticket_ { add(watcher, folder_.text(), luil::file_watch_scope::folder) }
+        {
+        }
+
+        // 표식 파일을 쓰고 그 묶음이 올 때까지 기다린다.
+        [[nodiscard]] bool arrive()
+        {
+            const std::u8string name { u8"mark-" + number(++count_) };
+            write_file(folder_.file(name), "x");
+            const auto marked = [this, &name](const file_change_batch& batch) {
+                const auto named = [&name](const file_change& entry) { return entry.path == name; };
+                return batch.ticket == ticket_ && std::any_of(batch.changes.begin(), batch.changes.end(), named);
+            };
+            const auto done = [&marked](const std::vector<file_change_batch>& batches) { return std::any_of(batches.begin(), batches.end(), marked); };
+            return sink_.wait(done, 10s);
+        }
+
+    private:
+        scratch_folder folder_ {};
+        recorder& sink_;
+        luil::file_watch_ticket ticket_ {};
+        std::size_t count_ { 0 };
+    };
 }
 
 TEST_CASE("A folder watch reports create, modify, rename and remove", "[file_watch][platform]")
@@ -398,15 +450,17 @@ TEST_CASE("A file watch receives a temporary-file save as one change", "[file_wa
     recorder sink {};
     const auto watcher { make_watcher(test_config(sink)) };
     // 아직 없는 파일이다.
-    static_cast<void>(add(*watcher, folder.file(u8"a.json").u8string(), luil::file_watch_scope::file));
+    const luil::file_watch_ticket ticket { add(*watcher, folder.file(u8"a.json").u8string(), luil::file_watch_scope::file) };
+    watch_marker marker { *watcher, sink };
 
     write_file(folder.file(u8"other.txt"), "noise");
     write_file(folder.file(u8"a.json.tmp"), "{}");
     std::filesystem::rename(folder.file(u8"a.json.tmp"), folder.file(u8"a.json"));
     REQUIRE(sink.wait([](const std::vector<file_change_batch>& batches) { return batches.empty() == false; }));
-    std::this_thread::sleep_for(200ms);
+    // 저장의 첫 묶음 뒤에 더 나오는 것이 있으면 표식보다 먼저 온다.
+    REQUIRE(marker.arrive());
 
-    const std::vector<file_change> seen { sink.changes() };
+    const std::vector<file_change> seen { sink.changes_of(ticket) };
     REQUIRE(seen.size() == 1);
     REQUIRE(seen.front().path == u8"a.json");
     REQUIRE((seen.front().kind == file_change_kind::created || seen.front().kind == file_change_kind::renamed));
@@ -416,8 +470,8 @@ TEST_CASE("A file watch receives a temporary-file save as one change", "[file_wa
     write_file(folder.file(u8"a.json.tmp"), "{\"b\":1}");
     std::filesystem::rename(folder.file(u8"a.json.tmp"), folder.file(u8"a.json"));
     REQUIRE(sink.wait([](const std::vector<file_change_batch>& batches) { return batches.empty() == false; }));
-    std::this_thread::sleep_for(200ms);
-    const std::vector<file_change> again { sink.changes() };
+    REQUIRE(marker.arrive());
+    const std::vector<file_change> again { sink.changes_of(ticket) };
     REQUIRE(again.size() == 1);
     REQUIRE(again.front().path == u8"a.json");
     REQUIRE(again.front().kind != file_change_kind::removed);
@@ -431,13 +485,15 @@ TEST_CASE("A file watch receives a replace_file_atomically save as one change", 
     write_file(folder.file(u8"설정.json"), "old");
     recorder sink {};
     const auto watcher { make_watcher(test_config(sink)) };
-    static_cast<void>(add(*watcher, folder.file(u8"설정.json").u8string(), luil::file_watch_scope::file));
+    const luil::file_watch_ticket ticket { add(*watcher, folder.file(u8"설정.json").u8string(), luil::file_watch_scope::file) };
+    watch_marker marker { *watcher, sink };
 
     const std::string contents { "new contents" };
     REQUIRE(luil::replace_file_atomically(folder.file(u8"설정.json").u8string(), std::span { reinterpret_cast<const std::uint8_t*>(contents.data()), contents.size() }).ok());
     REQUIRE(sink.wait([](const std::vector<file_change_batch>& batches) { return batches.empty() == false; }));
-    std::this_thread::sleep_for(200ms);
-    const std::vector<file_change> seen { sink.changes() };
+    // 저장의 첫 묶음 뒤에 더 나오는 것이 있으면 표식보다 먼저 온다.
+    REQUIRE(marker.arrive());
+    const std::vector<file_change> seen { sink.changes_of(ticket) };
     REQUIRE(seen.size() == 1);
     REQUIRE(seen.front().path == u8"설정.json");
     REQUIRE(seen.front().kind != file_change_kind::removed);
@@ -515,9 +571,10 @@ TEST_CASE("Removing the watched folder ends the watch as lost", "[file_watch][pl
     REQUIRE(batches.back().error.empty() == false);
 
     // 끝난 표의 remove는 아무 일도 하지 않는다.
+    watch_marker marker { *watcher, sink };
     watcher->remove(ticket);
-    std::this_thread::sleep_for(150ms);
-    REQUIRE(sink.batches().size() == batches.size());
+    REQUIRE(marker.arrive());
+    REQUIRE(sink.batches_of(ticket).size() == batches.size());
 }
 
 TEST_CASE("Removing a watch sends one end batch with what was left", "[file_watch][platform]")
@@ -530,9 +587,16 @@ TEST_CASE("Removing a watch sends one end batch with what was left", "[file_watc
     config.max_delay = 4s;
     const auto watcher { make_watcher(std::move(config)) };
     const luil::file_watch_ticket ticket { add(*watcher, folder.text(), luil::file_watch_scope::folder) };
+    watch_marker marker { *watcher, sink };
 
+    // OS가 알린 것을 다른 감시자로 본 뒤에 거둔다. 그 감시자의 settle만큼은 보려는 감시자에도 알림이 닿을 틈이 있다.
+    recorder probe_sink {};
+    luil::file_watcher_config probe_config { test_config(probe_sink) };
+    probe_config.settle = 150ms;
+    const auto probe { make_watcher(std::move(probe_config)) };
+    static_cast<void>(add(*probe, folder.text(), luil::file_watch_scope::folder));
     write_file(folder.file(u8"left.txt"), "x");
-    std::this_thread::sleep_for(150ms);
+    REQUIRE(probe_sink.wait_change(change(file_change_kind::created, u8"left.txt")));
     watcher->remove(ticket);
     REQUIRE(sink.wait_end(luil::file_watch_end::removed, 1500ms));
     const std::vector<file_change_batch> batches { sink.batches() };
@@ -543,8 +607,8 @@ TEST_CASE("Removing a watch sends one end batch with what was left", "[file_watc
     // 그 뒤로 그 표에는 묶음이 없다. 두 번째 remove도 아무 일도 하지 않는다.
     watcher->remove(ticket);
     write_file(folder.file(u8"after.txt"), "y");
-    std::this_thread::sleep_for(300ms);
-    REQUIRE(sink.batches().size() == 1);
+    REQUIRE(marker.arrive());
+    REQUIRE(sink.batches_of(ticket).size() == 1);
 }
 
 TEST_CASE("Two watchers watch at the same time", "[file_watch][platform]")
@@ -601,8 +665,14 @@ TEST_CASE("No batch is delivered after stop returns", "[file_watch][platform]")
     write_file(folder.file(u8"a.txt"), "x");
     watcher->stop();
     const std::size_t calls { sink.calls() };
+    // 멈춘 뒤의 변경이 OS에서 올라와 묶음이 될 만큼을 다른 감시자로 기다린다.
+    recorder probe_sink {};
+    luil::file_watcher_config probe_config { test_config(probe_sink) };
+    probe_config.settle = 300ms;
+    const auto probe { make_watcher(std::move(probe_config)) };
+    static_cast<void>(add(*probe, folder.text(), luil::file_watch_scope::folder));
     write_file(folder.file(u8"b.txt"), "y");
-    std::this_thread::sleep_for(300ms);
+    REQUIRE(probe_sink.wait_change(change(file_change_kind::created, u8"b.txt")));
     REQUIRE(sink.calls() == calls);
 
     // 멈춘 뒤의 add는 거절된다. 두 번째 stop은 아무 일도 하지 않는다.
@@ -634,13 +704,16 @@ TEST_CASE("Stop ends within the budget when idle and during a burst", "[file_wat
         for (std::size_t index { 0 }; writing.load(); ++index)
             write_file(folder.file(u8"burst-" + number(index % 50) + u8".txt"), "burst");
     };
+    const std::size_t idle_batches { sink.batches().size() };
     std::thread writer { burst };
-    std::this_thread::sleep_for(200ms);
+    // 몰아 쓰기의 묶음이 나오기 시작한 뒤에 멈춘다. 쓰는 thread가 늦게 돌면 한가한 감시자를 멈추고 지나간다.
+    const bool bursting { sink.wait([idle_batches](const std::vector<file_change_batch>& batches) { return batches.size() > idle_batches; }) };
     const auto begin { std::chrono::steady_clock::now() };
     watcher->stop();
     const auto took { std::chrono::steady_clock::now() - begin };
     writing.store(false);
     writer.join();
+    REQUIRE(bursting);
     REQUIRE(took < 1500ms);
 }
 
