@@ -26,6 +26,7 @@ HTML은 글로 표시하고 이미지에는 대체 글을 사용한다. 스크�
 
 `markdown_element`는 툴팁 밖에서도 쓸 수 있다. `preferred_size`가 주어진 폭에서의 높이를 답하고 `arrange`가
 줄 배치와 링크 영역을 확정한다. 링크 안에 강조가 섞여도 하나의 클릭 대상이며, 줄 바꿈 뒤의 실제 글 영역만 맞힌다.
+보조 기술에는 블록마다 조각 하나로 서서 문단과 제목 단위로 옮겨 갈 수 있다 ([역할](accessibility-design.md#role과-uia-control-type)).
 `parse_markdown`은 렌더링 없이 블록·본문·서식·링크를 읽을 때 쓴다.
 
 마크다운은 남이 보낸 글일 수 있어 한도(`markdown_limits`)를 둔다. 구간(`markdown_span::link`)이 링크 주소를 저마다

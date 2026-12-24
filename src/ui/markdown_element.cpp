@@ -318,6 +318,40 @@ namespace luil {
             });
         }
 
+        // 블록 하나의 접근 조각이다. 화면 읽기가 문단·제목 단위로 옮겨 가는 자리일 뿐이라 그리지도 눌리지도 않는다.
+        class markdown_block_part final : public ui_element
+        {
+        public:
+            // `block`은 이 조각을 자식으로 든 요소의 것이라 조각보다 오래 산다.
+            markdown_block_part(ui_element_id id, const markdown_block& block)
+                : ui_element { std::move(id) }
+                , block_ { &block }
+            {
+            }
+            void place(const rect_f& box)
+            {
+                set_bounds(box);
+            }
+            void arrange(const arrange_context& context) override
+            {
+                set_bounds(context.slot);
+            }
+            void draw(draw_context&, const interaction_snapshot&) const override
+            {
+            }
+            [[nodiscard]] access_info accessibility() const override
+            {
+                if (block_->rule)
+                    return { .role = access_role::separator };
+                if (block_->heading > 0)
+                    return { .role = access_role::heading, .name = block_->text, .heading_level = static_cast<int>(block_->heading) };
+                return { .role = access_role::static_text, .name = block_->text };
+            }
+
+        private:
+            const markdown_block* block_ { nullptr };
+        };
+
         class markdown_link final : public ui_element
         {
         public:
@@ -418,6 +452,8 @@ namespace luil {
         config_.font_size = positive(config_.font_size, 12.0f);
         config_.line_height = positive(config_.line_height, 18.0f);
         config_.block_spacing = positive(config_.block_spacing, 8.0f);
+        // 자식은 문서 순서다: 블록 조각 하나 뒤에 그 블록의 링크들이 선다.
+        //  - 링크는 조각의 자식이 아니라 형제다. 글은 보조 기술에 잎이라, 안에 넣은 링크를 가리는 플랫폼이 있다.
         // 링크마다 보이는 글을 한 번에 모은다. 링크마다 구간을 다시 훑으면 링크가 많은 글에서 제곱 시간이 든다.
         struct link_source
         {
@@ -425,21 +461,34 @@ namespace luil {
             const std::u8string* destination { nullptr };
         };
         std::vector<link_source> sources {};
-        for (const auto& block : blocks_)
+        std::size_t link_count { 0 };
+        parts_.reserve(blocks_.size());
+        for (std::size_t index { 0 }; index < blocks_.size(); ++index)
+        {
+            const auto& block { blocks_[index] };
+            const auto block_number { std::to_string(index) };
+            parts_.push_back(children().size());
+            add_child(std::make_unique<markdown_block_part>(
+                ui_element_id { this->id().kind, this->id().owner + u8"/block/" + std::u8string { block_number.begin(), block_number.end() } }, block));
+
+            // 링크 하나의 구간은 모두 한 블록에 있다.
+            const std::size_t first { children().size() };
+            sources.clear();
             for (const auto& span : block.spans)
                 if (span.link.empty() == false)
                 {
-                    const auto [entry, added] { links_.try_emplace(span.link_id, sources.size()) };
+                    const auto [entry, added] { links_.try_emplace(span.link_id, first + sources.size()) };
                     if (added)
                         sources.push_back({ {}, &span.link });
-                    sources[entry->second].name += std::u8string_view { block.text }.substr(span.begin, span.end - span.begin);
+                    sources[entry->second - first].name += std::u8string_view { block.text }.substr(span.begin, span.end - span.begin);
                 }
-        for (std::size_t index { 0 }; index < sources.size(); ++index)
-        {
-            const std::u8string& destination { *sources[index].destination };
-            const auto number { std::to_string(index) };
-            add_child(std::make_unique<markdown_link>(
-                ui_element_id { this->id().kind, this->id().owner + u8"/link/" + std::u8string { number.begin(), number.end() } + u8":" + destination }, std::move(sources[index].name), destination, config_));
+            for (auto& source : sources)
+            {
+                const std::u8string& destination { *source.destination };
+                const auto number { std::to_string(link_count++) };
+                add_child(std::make_unique<markdown_link>(
+                    ui_element_id { this->id().kind, this->id().owner + u8"/link/" + std::u8string { number.begin(), number.end() } + u8":" + destination }, std::move(source.name), destination, config_));
+            }
         }
     }
 
@@ -486,6 +535,9 @@ namespace luil {
         layouts_ = layout(context.measure(), context.slot.width);
         std::vector<std::vector<rect_f>> fragments(children().size());
         for (std::size_t index { 0 }; index < blocks_.size(); ++index)
+        {
+            const rect_f& box { layouts_[index].box };
+            static_cast<markdown_block_part*>(children()[parts_[index]].get())->place({ context.slot.x + box.x, context.slot.y + box.y, box.width, box.height });
             for (const auto& span : blocks_[index].spans)
                 if (span.link.empty() == false)
                 {
@@ -497,12 +549,18 @@ namespace luil {
                         fragments[link].push_back(part);
                     }
                 }
-        for (std::size_t index { 0 }; index < children().size(); ++index)
-        {
-            // 링크는 markdown의 부품이라 element가 꺼지면 함께 꺼진다.
-            children()[index]->set_parent_enabled(enabled());
-            static_cast<markdown_link*>(children()[index].get())->place(std::move(fragments[index]));
         }
+        // 조각과 링크는 markdown의 부품이라 element가 꺼지면 함께 꺼진다.
+        for (const std::unique_ptr<ui_element>& child : children())
+            child->set_parent_enabled(enabled());
+        for (const auto& [link_id, child] : links_)
+            static_cast<markdown_link*>(children()[child].get())->place(std::move(fragments[child]));
+
+        // live region은 가장 안쪽에서 한 번 알린다. 문서가 알리면 글자 하나가 늘 때마다 문서 전체를 읽으므로, 바뀐 조각이
+        // 스스로 알리게 한다.
+        if (const std::optional<access_live> live { live_region() }; live.has_value())
+            for (const std::unique_ptr<ui_element>& child : children())
+                child->set_live_region(*live);
     }
     void markdown_element::draw(draw_context& context, const interaction_snapshot& interaction) const
     {
@@ -546,6 +604,11 @@ namespace luil {
 
     access_info markdown_element::accessibility() const
     {
+        if (access_leaf() == false)
+            return { .role = access_role::group, .name = access_name() };
+        // 잎으로 접은 문서는 조각이 보이지 않으므로 글 전체가 이름이다.
+        if (explicit_access_name().empty() == false)
+            return { .role = access_role::static_text, .name = explicit_access_name() };
         std::u8string text {};
         for (const auto& block : blocks_)
         {
