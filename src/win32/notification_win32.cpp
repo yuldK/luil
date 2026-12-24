@@ -688,8 +688,8 @@ namespace luil::win32 {
         const std::lock_guard lock { state.mutex };
         if (state.activator == false || state.available == false || state.activator_cookie.has_value())
             return;
-        // UI thread STA에서 건다. COM이 `Activate`를 이 thread의 메시지 펌프로 보낸다. COM이 없는 thread면 실패하고
-        // 떠 있는 동안의 눌림은 `Activated`로 받는다.
+        // `run_application_window`가 세운 UI thread의 STA에서 건다. COM이 `Activate`를 이 thread의 메시지 펌프로 보낸다.
+        // 등록이 실패하면 떠 있는 동안의 눌림은 `Activated`로 받는다.
         try
         {
             const ComPtr<activator_factory> factory { Microsoft::WRL::Make<activator_factory>() };
