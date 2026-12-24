@@ -1,4 +1,4 @@
-# tests/subdirectory_consumer를 configure해 부모 scope에서 만든 고지를 본다.
+# tests/subdirectory_consumer를 configure해 부모 scope에서 만든 고지와 .rc를 본다.
 # 인자: BINARY_DIR, SOURCE_DIR(luil 소스 트리), CONFIG, GENERATOR, PLATFORM, SKIA_ROOT, SKIA_BUILD_DEBUG,
 #       SKIA_BUILD_RELEASE, WEBVIEW2_ROOT.
 set(work "${BINARY_DIR}/subdirectory-consumer-${CONFIG}")

@@ -145,6 +145,13 @@ set(LUIL_SKIA_BUILD_RELEASE "${LUIL_SKIA_ROOT}/out/skia-ui-release"
 set(LUIL_CATCH2_ROOT "${LUIL_THIRD_PARTY_DIRECTORY}/catch2")
 # HTTP 응답의 JSON 본문 타입이다 (header-only submodule, 라이브러리 구성마다 필요).
 set(LUIL_NLOHMANN_JSON_ROOT "${LUIL_THIRD_PARTY_DIRECTORY}/nlohmann_json")
+# 고지·resource 생성 함수는 `add_subdirectory`로 들인 소비자의 scope에서도 부른다
+# (cmake/generate_notices.cmake). 이 디렉터리의 일반 변수는 거기서 보이지 않으므로 그 함수들이
+# 읽는 자리는 캐시에도 둔다.
+foreach(luil_location IN ITEMS LUIL_SOURCE_DIRECTORY LUIL_ASSET_DIRECTORY LUIL_NLOHMANN_JSON_ROOT)
+    set(${luil_location} "${${luil_location}}" CACHE INTERNAL "Read by the luil resource and notice generators.")
+endforeach()
+unset(luil_location)
 # SMB client의 전송이다 (LGPL-2.1 submodule, LUIL_ENABLE_SMB를 켠 Android·iOS 구성에서만 세운다).
 set(LUIL_LIBSMB2_ROOT "${LUIL_THIRD_PARTY_DIRECTORY}/libsmb2")
 # WebView2 SDK는 LUIL_ENABLE_WEBVIEW가 켜진 라이브러리 구성에서 필요하다.
