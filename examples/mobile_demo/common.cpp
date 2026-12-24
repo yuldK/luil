@@ -3,6 +3,7 @@
 #include "luil/generated/codicons.h"
 #include "luil/ui/dialog_elements.h"
 #include "luil/ui/draw_primitives.h"
+#include "luil/ui/font_scale.h"
 #include "luil/ui/stack_element.h"
 
 #include "include/core/SkCanvas.h"
@@ -17,6 +18,11 @@ namespace mobile_demo {
     {
         const std::string digits { std::to_string(value) };
         return std::u8string { reinterpret_cast<const char8_t*>(digits.c_str()) };
+    }
+
+    float pressable_height(const float style_height) noexcept
+    {
+        return std::max(touch_height, luil::scaled_control_height(style_height));
     }
 
     std::optional<luil::text_input_target> text_target_of_kind(const luil::ui_element_kind kind) noexcept

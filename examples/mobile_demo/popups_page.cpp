@@ -274,7 +274,7 @@ namespace mobile_demo {
         dropdown.set_open = [](const bool open) { return luil::make_app_action(dropdown_toggle_intent { open }); };
         auto field { std::make_unique<luil::dropdown_element>(std::move(dropdown)) };
         dropdown_ = field.get();
-        column.add(std::move(field), luil::dropdown_height, std::min(width - 2.0f * page_padding, dropdown_width));
+        column.add(std::move(field), pressable_height(luil::default_ui_style().metrics.controls.control_height), std::min(width - 2.0f * page_padding, dropdown_width));
         column.gap(24.0f);
 
         // 길게 누르면(마우스는 오른쪽 클릭) 컨텍스트 메뉴를 여는 카드다. 길게 누르기는 라이브러리가

@@ -11,8 +11,6 @@
 
 namespace mobile_demo {
     namespace {
-        constexpr float field_height { 40.0f };
-        constexpr float entry_row_height { 44.0f };
         // 파일을 누르면 앞에서 이만큼만 읽는다 (바이트).
         constexpr std::size_t preview_bytes { 4096 };
         // "다음 구간"이 한 번에 읽는 길이다. 큰 파일을 구간으로 나눠 읽을 때 두 번째부터 연결을 다시 쓰는 것이 보인다.
@@ -490,7 +488,7 @@ namespace mobile_demo {
             = [this, &column, field_width](const luil::ui_element_kind kind, const luil::text::text_edit_state& state, const luil::text_input_target target, luil::text_input_config config) {
                   luil::text_input_view view { luil::make_text_input_view(state, composition_, target) };
                   auto element { std::make_unique<luil::text_input_element>(luil::ui_element_id { kind }, std::move(view), std::move(config)) };
-                  column.add(std::move(element), field_height, field_width);
+                  column.add(std::move(element), pressable_height(luil::default_ui_style().metrics.controls.control_height), field_width);
                   column.gap(8.0f);
               };
         input(kind_smb_address_input, address_, target_smb_address, { .placeholder = u8"192.168.0.10/photos" });
@@ -528,6 +526,9 @@ namespace mobile_demo {
         for (std::size_t index { 0 }; index < detail.size(); ++index)
             column.note(u8"smb-detail-" + number_text(index), detail[index]);
         column.gap(8.0f);
+
+        // 서버·공유·항목의 행은 누르는 행이다.
+        const float entry_row_height { pressable_height(luil::default_ui_style().metrics.controls.row_height) };
 
         // 찾은 서버다. 누르면 그 서버의 공유 목록을 연다.
         for (const luil::net::smb_server_found& found : servers_)

@@ -34,6 +34,7 @@
 #include "luil/ui/ui_inspect.h"
 #include "luil/ui/ui_interaction.h"
 #include "luil/ui/ui_platform.h"
+#include "luil/ui/virtual_list_element.h"
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -2069,6 +2070,45 @@ TEST_CASE("The lists and the split handle of the mobile list page read their nam
     const luil::ui_element* const handle { tree.find({ mobile_demo::kind_list_split }) };
     REQUIRE(handle != nullptr);
     REQUIRE(handle->accessibility().name == u8"그룹 목록 높이 손잡이");
+}
+
+TEST_CASE("The pressable rows of the mobile list page are as tall as a finger needs", "[mobile-demo][lists][touch]")
+{
+    // 시험이 도는 데스크톱의 내장 줄(24)에도 손가락 높이를 지키고, 더 큰 터치 크기는 그대로 따른다.
+    REQUIRE(mobile_demo::pressable_height(luil::desktop_control_sizes().row_height) == mobile_demo::touch_height);
+    REQUIRE(mobile_demo::pressable_height(luil::touch_control_sizes(56.0f).row_height) == 56.0f);
+
+    mobile_demo::lists_page page {};
+    const auto height_of = [&page](const luil::ui_element_id& id) {
+        const auto tree { lists_tree(page) };
+        const luil::ui_element* const row { tree->find(id) };
+        REQUIRE(row != nullptr);
+        return row->bounds().height;
+    };
+    REQUIRE(height_of({ luil::ui_element_kind::list_row, u8"항목 1" }) >= mobile_demo::touch_height);
+    deliver(page, mobile_demo::list_view_intent { u8"tree" });
+    REQUIRE(height_of({ luil::ui_element_kind::list_row, u8"src" }) >= mobile_demo::touch_height);
+    deliver(page, mobile_demo::list_view_intent { u8"log" });
+    REQUIRE(height_of(luil::virtual_list_row_id(u8"log", u8"log-00000")) >= mobile_demo::touch_height);
+}
+
+TEST_CASE("The dropdown and the SMB fields and rows of the mobile demo are as tall as a finger needs", "[mobile-demo][touch]")
+{
+    mobile_demo::popups_page popups {};
+    const auto screen { build_popups_screen(popups) };
+    const luil::ui_element* const dropdown { screen.tree.find({ luil::ui_element_kind::dropdown, u8"renderer" }) };
+    REQUIRE(dropdown != nullptr);
+    REQUIRE(dropdown->bounds().height >= mobile_demo::touch_height);
+
+    smb_fixture fixture {};
+    auto content { fixture.page.build(400.0f, 1.0f) };
+    const auto tree { luil::make_arranged_tree(std::move(content.element), { 0.0f, 0.0f, 400.0f, content.height }, 1.0f) };
+    for (const luil::ui_element_id& id : { luil::ui_element_id { mobile_demo::kind_smb_address_input }, luil::ui_element_id { mobile_demo::kind_smb_entry, u8"smb-entry-old.txt" } })
+    {
+        const luil::ui_element* const element { tree.find(id) };
+        REQUIRE(element != nullptr);
+        REQUIRE(element->bounds().height >= mobile_demo::touch_height);
+    }
 }
 
 TEST_CASE("Undoing a reorder on the mobile list page brings back the earlier order and the buttons follow", "[mobile-demo][lists][undo]")
