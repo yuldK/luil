@@ -666,6 +666,27 @@ namespace {
         }
     };
 
+    // 글이 칸보다 길어 caret을 따라 가로로 흘린 한 줄 칸이다. 칸은 물리 [60, 360)이라 양옆에 칸 밖의 자리가 남는다.
+    struct scrolled_text_input : drawn_row
+    {
+        static constexpr float field_left { 60.0f };
+        static constexpr float field_right { 360.0f };
+
+        scrolled_text_input(const std::u8string& text, const std::size_t caret, luil::text_input_config config, const luil::ui_color_palette& palette)
+            : drawn_row { palette }
+        {
+            config.font_size = 20.0f;
+            tree.emplace(luil::make_arranged_tree(
+                std::make_unique<luil::text_input_element>(luil::ui_element_id { luil::application_element_kind(1), u8"mixed" }, luil::text_input_view { .text = text, .caret = caret, .anchor = caret }, std::move(config)),
+                { field_left, 0.0f, field_right - field_left, 80.0f }, scale));
+            row = *tree->root()->text_span_bounds({ text, caret, 0, 0 }, luil::default_text_measurer());
+            layout = luil::make_text_layout({ .text = text, .font_size = luil::scaled_font_size(20.0f, scale), .line_height = row.height });
+            row.x -= layout.caret_rect(0).x;
+            row.width = layout.size().width;
+            frame.draw(*tree, luil::interaction_snapshot {});
+        }
+    };
+
     [[nodiscard]] luil::ui_color_palette range_palette()
     {
         luil::ui_color_palette palette { luil::color_palette_for(luil::color_theme::dark) };
@@ -812,6 +833,71 @@ TEST_CASE("Text input links and composition underlines follow their glyphs in a 
                 CHECK((link.ink(cluster, palette.primary_foreground) > 0) == (inside(cluster) == false));
             }
         });
+}
+
+TEST_CASE("Text input links stay on their glyphs when a long right-to-left row is scrolled", "[ui][text-layout][native][bidi][text-field][link][raster]")
+{
+    if (luil::ui_text_shaping_enabled() == false)
+        SKIP("Text shaping is disabled");
+
+    const auto palette { range_palette() };
+    const std::vector<std::u8string> words { u8"אבג", u8"דהו", u8"ab", u8"זחט", u8"يكل", u8"مرحبا", u8"cd", u8"מנס", u8"עפצ", u8"קרש" };
+    std::u8string text {};
+    std::vector<luil::text_link> links {};
+    for (std::size_t at { 0 }; at < words.size(); ++at)
+    {
+        if (at > 0)
+            text += u8' ';
+        // 낱말 하나 걸러 링크다.
+        if (at % 2 == 0)
+            links.push_back({ text.size(), text.size() + words[at].size(), u8"https://a.b" });
+        text += words[at];
+    }
+    const auto linked_at = [&links](const std::size_t at) {
+        return std::any_of(links.begin(), links.end(), [at](const luil::text_link& link) { return at >= link.begin && at < link.end; });
+    };
+
+    int scrolled { 0 };
+    int shown_links { 0 };
+    int hidden_links { 0 };
+    for (const std::size_t caret : { std::size_t { 0 }, text.size() / 2, text.size() })
+    {
+        luil::text_input_config config {};
+        config.links = shared_list<luil::text_link>(links);
+        const scrolled_text_input drawn { text, caret, std::move(config), palette };
+        REQUIRE(drawn.layout.size().width > scrolled_text_input::field_right - scrolled_text_input::field_left);
+        if (drawn.row.x < scrolled_text_input::field_left)
+            ++scrolled;
+        // 칸 밖에는 링크의 글자도 밑줄도 새지 않는다.
+        CHECK(drawn.frame.count_color({ 0.0f, 0.0f, scrolled_text_input::field_left, 80.0f }, palette.link_foreground) == 0);
+        CHECK(drawn.frame.count_color({ scrolled_text_input::field_right, 0.0f, 500.0f - scrolled_text_input::field_right, 80.0f }, palette.link_foreground) == 0);
+        for (const auto& cluster : drawn.layout.clusters())
+        {
+            if (text[cluster.begin] == u8' ')
+                continue;
+            const float left { drawn.row.x + cluster.left };
+            const float right { drawn.row.x + cluster.right };
+            CAPTURE(caret, cluster.begin, left, right);
+            // 안쪽 여백에 걸친 글자는 잘리므로 보지 않는다.
+            if (left >= scrolled_text_input::field_left + 20.0f && right <= scrolled_text_input::field_right - 20.0f)
+            {
+                const bool inside { linked_at(cluster.begin) };
+                shown_links += inside ? 1 : 0;
+                CHECK(drawn.on_link(cluster) == inside);
+                CHECK((drawn.line(cluster, 1.0f) == palette.link_foreground) == inside);
+                CHECK((drawn.ink(cluster, palette.link_foreground) > 0) == inside);
+                CHECK((drawn.ink(cluster, palette.primary_foreground) > 0) == (inside == false));
+            }
+            else if (right <= scrolled_text_input::field_left || left >= scrolled_text_input::field_right)
+            {
+                hidden_links += linked_at(cluster.begin) ? 1 : 0;
+                CHECK(drawn.on_link(cluster) == false);
+            }
+        }
+    }
+    CHECK(scrolled > 0);
+    CHECK(shown_links > 0);
+    CHECK(hidden_links > 0);
 }
 
 TEST_CASE("Text span bounds hold every glyph of the range in a bidirectional row", "[ui][text-layout][native][bidi][text-area][text-field]")
