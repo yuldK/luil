@@ -1,5 +1,4 @@
 #include "demo/gallery_page.h"
-#include "demo/files_page.h"
 
 #include "luil/text/string_table.h"
 #include "luil/theme/ui_theme.h"
@@ -31,30 +30,41 @@
 
 namespace demo {
     namespace {
-        struct feature
+        // 기능 색인 카드의 설명이다. 카드의 이름과 차례는 사이드바 목록(`navigation_pages`)을 따른다.
+        struct feature_note
         {
             std::u8string_view page {};
-            std::u8string_view title {};
             std::u8string_view description {};
         };
 
-        constexpr std::array features {
-            feature { page_controls, u8"버튼과 컨트롤", u8"토글 · 스위치 · 툴팁 · 슬라이더 · 스피너" },
-            feature { page_theme, u8"모양과 색", u8"시각적 테마 카드 · 시스템 강조색" },
-            feature { page_tabs, u8"문서와 탭", u8"순서 이동 · 키보드 전환 · 메뉴" },
-            feature { page_popups, u8"메뉴와 팝업", u8"검색 · 명령 · 컨텍스트 메뉴 · 분할 버튼" },
-            feature { page_basics, u8"입력과 다이얼로그", u8"IME · 여러 줄 편집 · 기본 버튼" },
-            feature { page_lists, u8"목록과 트리", u8"가상 목록 · 드래그 · sticky 머리행" },
-            feature { page_workbench, u8"변경 작업대", u8"비동기 트리 · 표 정렬 · 차이 보기 · 편집형 콤보" },
-            feature { page_files, u8"파일 작업", u8"여럿 선택 · 끌어 놓기 · 클립보드" },
-            feature { page_groups, u8"그룹과 선택", u8"접이식 섹션 · 배타 선택 · 체크" },
-            feature { page_toasts, u8"알림", u8"심각도 · 실행 취소 · 만료" },
-            feature { page_images, u8"이미지", u8"가져오기 · 애니메이션 · 미리보기" },
-            feature { page_zoom, u8"확대 보기", u8"확대 · 축소 · 화면 맞춤" },
-            feature { page_windows, u8"여러 창", u8"보조 창 · 전체 화면 · 창 명령" },
-            feature { page_network, u8"네트워크", u8"요청 · 취소 · 스트리밍 · 재시도" },
-            feature { page_webview, u8"웹 콘텐츠", u8"내장 웹뷰 · 로컬 문서" },
+        constexpr std::array feature_notes {
+            feature_note { page_controls, u8"토글 · 스위치 · 툴팁 · 슬라이더 · 스피너" },
+            feature_note { page_basics, u8"IME · 여러 줄 편집 · 기본 버튼" },
+            feature_note { page_lists, u8"순서 바꾸기 · 트리 · 가상 목록 · 고정 머리행" },
+            feature_note { page_files, u8"여럿 선택 · 끌어 놓기 · 클립보드" },
+            feature_note { page_tabs, u8"순서 이동 · 키보드 전환 · 메뉴" },
+            feature_note { page_groups, u8"접이식 섹션 · 배타 선택 · 체크" },
+            feature_note { page_toasts, u8"심각도 · 실행 취소 · 만료" },
+            feature_note { page_popups, u8"검색 · 명령 · 컨텍스트 메뉴 · 분할 버튼" },
+            feature_note { page_windows, u8"보조 창 · 전체 화면 · 창 명령" },
+            feature_note { page_images, u8"가져오기 · 애니메이션 · 미리보기" },
+            feature_note { page_network, u8"요청 · 취소 · 스트리밍 · 재시도" },
+            feature_note { page_webview, u8"내장 웹뷰 · 로컬 문서" },
+            feature_note { page_zoom, u8"확대 · 축소 · 화면 맞춤" },
+            feature_note { page_ink, u8"펜 · 지우개 · 견본 획" },
+            feature_note { page_inspector, u8"요소 윤곽 · 정보 상자 · 조상 선택" },
+            feature_note { page_theme, u8"시각적 테마 카드 · 시스템 강조색" },
+            feature_note { page_workbench, u8"비동기 트리 · 표 정렬 · 차이 보기 · 편집형 콤보" },
+            feature_note { page_rich_text, u8"굵게·기울임 · 링크 · 서식 복사" },
         };
+
+        [[nodiscard]] std::u8string_view feature_description(const std::u8string_view page) noexcept
+        {
+            for (const feature_note& note : feature_notes)
+                if (note.page == page)
+                    return note.description;
+            return {};
+        }
 
         // 막대(슬라이더·진행률)가 차지하는 폭이다 (논리 픽셀).
         // 카드 폭을 다 채우지 않는다 — 막대가 길수록 한 칸의 값이 흐려지고 손잡이까지 멀어진다.
@@ -311,6 +321,12 @@ namespace demo {
         page.add(std::move(actions), luil::text_button_height);
         page.gap(24.0f);
 
+        // 색인 페이지 자신은 카드로 두지 않는다.
+        std::vector<navigation_page> features {};
+        for (const navigation_page& item : navigation_pages)
+            if (item.key != page_overview)
+                features.push_back(item);
+
         const float content_width { page_layout::content_width(width, overview_max_width) };
         const std::size_t columns { content_width >= 720.0f ? 3u : (content_width >= 460.0f ? 2u : 1u) };
         const std::size_t rows { (features.size() + columns - 1) / columns };
@@ -322,23 +338,24 @@ namespace demo {
         auto grid { std::make_unique<luil::grid_element>(luil::ui_element_id { kind_layout, u8"feature-index" }, config) };
         for (std::size_t index = 0; index < features.size(); ++index)
         {
-            const feature& item { features[index] };
-            const std::u8string key { item.page };
+            const std::u8string key { features[index].key };
+            const std::u8string title { features[index].label };
+            const std::u8string description { feature_description(features[index].key) };
             luil::panel_config card {};
             card.corner_radius = 8.0f;
             card.border = [](const luil::ui_color_palette& palette) { return palette.control_border; };
             card.hover_fill = true;
             auto panel { std::make_unique<luil::panel_element>(luil::ui_element_id { kind_layout, u8"feature/" + key }, std::move(card)) };
-            panel->set_access_name(std::u8string { item.title });
-            panel->set_search_label(std::u8string { item.title });
+            panel->set_access_name(title);
+            panel->set_search_label(title);
             panel->set_cursor(luil::ui_cursor::hand);
-            panel->set_tooltip(std::u8string { item.description });
+            panel->set_tooltip(description);
             panel->set_action(luil::ui_trigger::left_click, luil::make_message_action(navigate_intent { key }));
             luil::stack_config body_config {};
             body_config.padding = luil::edge_insets::all(16.0f);
             auto body { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"feature-body/" + key }, body_config) };
-            body->add(make_label({ kind_text, key + u8"/title" }, std::u8string { item.title }, 15.0f, luil::label_color_role::primary), 26.0f);
-            body->add(make_label({ kind_text, key + u8"/description" }, std::u8string { item.description }, 11.0f, luil::label_color_role::dim), 24.0f);
+            body->add(make_label({ kind_text, key + u8"/title" }, title, 15.0f, luil::label_color_role::primary), 26.0f);
+            body->add(make_label({ kind_text, key + u8"/description" }, description, 11.0f, luil::label_color_role::dim), 24.0f);
             panel->set_content(std::move(body));
             grid->add(std::move(panel), { .row = index / columns, .column = index % columns });
         }

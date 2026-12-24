@@ -2,6 +2,7 @@
 #include "demo/inspector_page.h"
 #include "demo/line_break_sample.h"
 #include "demo/lists_page.h"
+#include "demo/palette.h"
 #include "demo/popups_page.h"
 #include "demo/readonly_undo_keys.h"
 #include "demo/rich_text_page.h"
@@ -570,6 +571,46 @@ namespace {
     [[nodiscard]] luil::input_action scroll_gallery(const float delta)
     {
         return luil::make_app_action(demo::gallery_scroll_intent { false, delta });
+    }
+}
+
+// 색인과 팔레트가 사이드바와 따로 목록을 가지면 새 페이지가 한쪽에만 오르고 이름이 갈린다.
+TEST_CASE("The feature index has one card per sidebar page, in the same order and under the same name", "[demo][gallery]")
+{
+    demo::gallery_page gallery {};
+    const luil::ui_tree tree { arranged(gallery.build_overview(800.0f)) };
+    std::optional<luil::rect_f> previous {};
+    for (const demo::navigation_page& page : demo::navigation_pages)
+    {
+        if (page.key == demo::page_overview)
+            continue;
+
+        const std::u8string key { page.key };
+        CAPTURE(key);
+        const luil::ui_element* const card { tree.find({ demo::kind_layout, u8"feature/" + key }) };
+        REQUIRE(card != nullptr);
+        REQUIRE(card->access_name() == page.label);
+        REQUIRE(label_text(tree, key + u8"/title") == page.label);
+        REQUIRE(label_text(tree, key + u8"/description").empty() == false);
+
+        const luil::rect_f box { card->bounds() };
+        if (previous.has_value())
+            REQUIRE((box.y > previous->y || (box.y == previous->y && box.x > previous->x)));
+        previous = box;
+    }
+    REQUIRE(tree.find({ demo::kind_layout, u8"feature/" + std::u8string { demo::page_overview } }) == nullptr);
+}
+
+TEST_CASE("The palette offers every sidebar page under the same name", "[demo][gallery]")
+{
+    const std::vector<luil::app_command> commands { demo::palette_commands() };
+    REQUIRE(commands.size() >= std::size(demo::navigation_pages));
+    for (std::size_t index = 0; index < std::size(demo::navigation_pages); ++index)
+    {
+        const demo::navigation_page& page { demo::navigation_pages[index] };
+        CAPTURE(index);
+        REQUIRE(commands[index].id == u8"page:" + std::u8string { page.key });
+        REQUIRE(commands[index].label == u8"페이지 열기: " + std::u8string { page.label });
     }
 }
 

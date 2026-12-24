@@ -1,10 +1,8 @@
 #include "demo/palette.h"
 
-#include "demo/files_page.h"
 #include "luil/ui/command_palette.h"
 #include "luil/ui/ui_tree.h"
 
-#include <array>
 #include <memory>
 #include <string_view>
 #include <utility>
@@ -12,34 +10,6 @@
 namespace demo {
     namespace {
         constexpr float palette_width { 460.0f };
-
-        struct page_entry
-        {
-            std::u8string_view key {};
-            std::u8string_view label {};
-        };
-
-        // 사이드바와 같은 차례·이름이다.
-        constexpr std::array<page_entry, 18> pages {
-            page_entry { page_overview, u8"시작 / 기능 색인" },
-            page_entry { page_controls, u8"버튼과 컨트롤" },
-            page_entry { page_basics, u8"입력과 다이얼로그" },
-            page_entry { page_lists, u8"목록" },
-            page_entry { page_files, u8"파일" },
-            page_entry { page_tabs, u8"탭" },
-            page_entry { page_groups, u8"그룹" },
-            page_entry { page_toasts, u8"토스트" },
-            page_entry { page_popups, u8"메뉴·팝업" },
-            page_entry { page_windows, u8"창" },
-            page_entry { page_images, u8"이미지" },
-            page_entry { page_network, u8"네트워크" },
-            page_entry { page_webview, u8"웹뷰" },
-            page_entry { page_zoom, u8"확대 보기" },
-            page_entry { page_ink, u8"잉크" },
-            page_entry { page_inspector, u8"검사기" },
-            page_entry { page_theme, u8"모양과 색" },
-            page_entry { page_workbench, u8"변경 작업대" },
-        };
     }
 
     namespace {
@@ -47,7 +17,7 @@ namespace demo {
         [[nodiscard]] std::vector<luil::app_command> commands_with(luil::undo_command_state undo)
         {
             std::vector<luil::app_command> commands {};
-            for (const page_entry& page : pages)
+            for (const navigation_page& page : navigation_pages)
                 commands.push_back({ .id = u8"page:" + std::u8string { page.key }, .label = u8"페이지 열기: " + std::u8string { page.label } });
             commands.push_back({ .id = u8"view.sidebar", .label = u8"사이드바 접기·펴기", .shortcut = { luil::key_code::key_b, true } });
             for (luil::app_command& command : luil::make_undo_commands(std::move(undo)))

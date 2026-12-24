@@ -112,35 +112,6 @@ namespace demo {
         constexpr float sidebar_default_width { 200.0f };
         constexpr float sidebar_collapsed_width { 44.0f };
 
-        // 사이드바 목록의 페이지와 그 순서다. 페이지 전환의 쪽도 이 순서로 정한다 (목록에서 아래 페이지로 가면 forward).
-        struct navigation_page
-        {
-            std::u8string_view key {};
-            std::u8string_view label {};
-        };
-
-        constexpr navigation_page navigation_pages[] {
-            { page_overview, u8"시작 / 기능 색인" },
-            { page_controls, u8"버튼과 컨트롤" },
-            { page_basics, u8"입력과 다이얼로그" },
-            { page_lists, u8"목록" },
-            { page_files, u8"파일" },
-            { page_tabs, u8"탭" },
-            { page_groups, u8"그룹" },
-            { page_toasts, u8"토스트" },
-            { page_popups, u8"메뉴·팝업" },
-            { page_windows, u8"창" },
-            { page_images, u8"이미지" },
-            { page_network, u8"네트워크" },
-            { page_webview, u8"웹뷰" },
-            { page_zoom, u8"확대 보기" },
-            { page_ink, u8"잉크" },
-            { page_inspector, u8"검사기" },
-            { page_theme, u8"모양과 색" },
-            { page_workbench, u8"변경 작업대" },
-            { page_rich_text, u8"서식 있는 글" },
-        };
-
         [[nodiscard]] std::size_t navigation_index(const std::u8string_view key) noexcept
         {
             for (std::size_t index = 0; index < std::size(navigation_pages); ++index)
