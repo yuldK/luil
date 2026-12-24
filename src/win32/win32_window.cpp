@@ -498,8 +498,7 @@ namespace luil::win32 {
                 case webview_focus_signal::leave_backward:
                     // 창의 초점을 먼저 되찾는다. 그러지 않으면 자식 창이 초점을 쥔
                     // 채라 우리가 옮긴 논리 초점에 키가 오지 않는다.
-                    if (window_ != nullptr)
-                        static_cast<void>(SetFocus(window_));
+                    focus_anchor_window(anchor);
                     host->post_raw_input(key_pressed_event {
                         .key = key_code::tab,
                         .shift = signal == webview_focus_signal::leave_backward,
@@ -508,11 +507,22 @@ namespace luil::win32 {
                     });
                     return;
                 case webview_focus_signal::dismiss:
-                    if (window_ != nullptr)
-                        static_cast<void>(SetFocus(window_));
+                    focus_anchor_window(anchor);
                     host->post_raw_input(key_pressed_event { .key = key_code::escape, .time = now, .surface = anchor });
                     return;
                 }
+            }
+
+            // 웹뷰가 선 표면의 창으로 키보드 초점을 되찾는다. 뒤이어 보내는 키가 그 표면의 것이라, 주 창으로 가져가면
+            // 보조 창에서 나온 사용자가 주 창으로 튄다.
+            void focus_anchor_window(const std::u8string& anchor)
+            {
+                // popup은 초점을 받지 않는 창이라 (`WS_EX_NOACTIVATE`) 걸지 않는다. CPU 렌더러로 고정되어 거기에는 웹뷰가
+                // 서지도 않는다 (popup-overlay-design.md).
+                if (find_popup(anchor) != nullptr)
+                    return;
+                if (const window_surface* const surface { anchor_surface(anchor) }; surface != nullptr && surface->window() != nullptr)
+                    static_cast<void>(SetFocus(surface->window()));
             }
 
             [[nodiscard]] bool relay_webview_pointer(const std::u8string& surface, const UINT message, const WPARAM word_parameter, const int client_x, const int client_y) override
