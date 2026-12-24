@@ -1,6 +1,7 @@
 #include "mobile_demo/smb_page.h"
 
 #include "luil/ui/check_element.h"
+#include "luil/ui/choice_group_element.h"
 #include "luil/ui/dialog_elements.h"
 #include "luil/ui/stack_element.h"
 
@@ -19,6 +20,21 @@ namespace mobile_demo {
         constexpr std::chrono::milliseconds discovery_window { 3000 };
         // 미리 보기로 적는 글자 수다.
         constexpr std::size_t preview_characters { 160 };
+
+        // 서명 정책 선택지의 값이다. 선택지의 id가 값이라 화면의 다른 선택지와 겹치지 않게 짓는다.
+        [[nodiscard]] std::u8string signing_value(const luil::net::smb_signing signing)
+        {
+            switch (signing)
+            {
+            case luil::net::smb_signing::automatic:
+                return u8"smb-signing-automatic";
+            case luil::net::smb_signing::required:
+                return u8"smb-signing-required";
+            case luil::net::smb_signing::follow_server:
+                return u8"smb-signing-follow";
+            }
+            return u8"smb-signing-automatic";
+        }
 
         [[nodiscard]] std::u8string error_name(const luil::net::smb_error_kind kind)
         {
@@ -242,6 +258,11 @@ namespace mobile_demo {
             encrypt_ = encrypt->encrypt;
             return true;
         }
+        if (const auto* const signing { message.get<smb_signing_intent>() }; signing != nullptr)
+        {
+            signing_ = signing->signing;
+            return true;
+        }
         if (const auto* const reveal { message.get<smb_reveal_intent>() }; reveal != nullptr)
         {
             reveal_ = reveal->reveal;
@@ -377,6 +398,7 @@ namespace mobile_demo {
         location.user = user_.text;
         location.password = password_.text;
         location.encrypt = encrypt_;
+        location.signing = signing_;
         return location;
     }
 
@@ -452,6 +474,29 @@ namespace mobile_demo {
         encrypt.checked = encrypt_;
         encrypt.toggle = luil::make_message_action(smb_encrypt_intent { encrypt_ == false });
         column.add(std::make_unique<luil::check_element>(std::move(encrypt)), touch_height, field_width);
+        column.gap(8.0f);
+
+        luil::choice_group_config signing {};
+        signing.owner = u8"smb-signing";
+        signing.style = luil::choice_style::toggle;
+        signing.width = luil::choice_width::fill;
+        signing.items = {
+            { signing_value(luil::net::smb_signing::automatic), u8"자동" },
+            { signing_value(luil::net::smb_signing::required), u8"늘 서명" },
+            { signing_value(luil::net::smb_signing::follow_server), u8"서버 따름" },
+        };
+        signing.selected = signing_value(signing_);
+        signing.select = [](const std::u8string& value) {
+            using luil::net::smb_signing;
+            for (const smb_signing candidate : { smb_signing::required, smb_signing::follow_server })
+                if (value == signing_value(candidate))
+                    return luil::make_app_action(smb_signing_intent { candidate });
+            return luil::make_app_action(smb_signing_intent { smb_signing::automatic });
+        };
+        signing.name = u8"SMB 서명";
+        column.note(u8"smb-signing-label", u8"서명");
+        column.add(std::make_unique<luil::choice_group_element>(std::move(signing)), pressable_height(luil::default_ui_style().metrics.controls.choice_height), field_width);
+        column.wrapped_note(u8"smb-signing-help", u8"자동은 계정으로 붙을 때 서명을 요구한다. 서명을 못 하는 서버에 계정으로 붙으려면 \"서버 따름\"을 고른다.", width, scale);
         column.gap(8.0f);
 
         luil::stack_config row_config {};

@@ -853,6 +853,34 @@ TEST_CASE("SMB file reading continues range by range until the end", "[smb][mobi
     CHECK(fixture.requests.size() == sent);
 }
 
+TEST_CASE("The SMB page sends the chosen signing policy with each request", "[smb][mobile-demo]")
+{
+    smb_fixture fixture {};
+    // 고르지 않으면 계정이 있는 연결이 서명을 요구하는 기본값이다.
+    REQUIRE(fixture.requests.back().location.signing == luil::net::smb_signing::automatic);
+
+    const std::vector<std::pair<std::u8string, luil::net::smb_signing>> choices {
+        { u8"smb-signing-follow", luil::net::smb_signing::follow_server },
+        { u8"smb-signing-required", luil::net::smb_signing::required },
+        { u8"smb-signing-automatic", luil::net::smb_signing::automatic },
+    };
+    for (const auto& [value, expected] : choices)
+    {
+        CAPTURE(value);
+        auto content { fixture.page.build(400.0f, 1.0f) };
+        const auto tree { luil::make_arranged_tree(std::move(content.element), { 0.0f, 0.0f, 400.0f, content.height }, 1.0f) };
+        const luil::ui_element* const choice { tree.find({ luil::ui_element_kind::choice, value }) };
+        REQUIRE(choice != nullptr);
+        const auto actions { (*choice->action(luil::ui_trigger::left_click))({ choice->id(), 0.0f, 0.0f }) };
+        REQUIRE(actions.size() == 1);
+        const auto* const message { std::get_if<luil::app_message>(&actions.front()) };
+        REQUIRE(message != nullptr);
+        REQUIRE(fixture.page.handle(*message));
+        deliver(fixture.page, mobile_demo::smb_open_intent {});
+        CHECK(fixture.requests.back().location.signing == expected);
+    }
+}
+
 TEST_CASE("SMB with only a server lists its visible shares and opens the chosen one", "[smb][mobile-demo]")
 {
     smb_fixture fixture {};

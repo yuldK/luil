@@ -41,6 +41,12 @@ namespace mobile_demo {
         bool encrypt { false };
     };
 
+    // 서명 정책을 고른다. 기본은 계정이 있으면 서명을 요구해, 서명을 못 하는 서버에는 "서버 따름"을 골라야 붙는다.
+    struct smb_signing_intent
+    {
+        luil::net::smb_signing signing { luil::net::smb_signing::automatic };
+    };
+
     // 암호 칸의 글을 보이거나 가린다.
     struct smb_reveal_intent
     {
@@ -125,6 +131,7 @@ namespace mobile_demo {
         luil::text::text_edit_state password_ {};
         std::optional<luil::text_composition_event> composition_ {};
         bool encrypt_ { false };
+        luil::net::smb_signing signing_ { luil::net::smb_signing::automatic };
         bool reveal_ { false };
         // 지금 보는 폴더다 (공유 안의 경로).
         std::u8string folder_ {};
