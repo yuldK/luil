@@ -1,5 +1,7 @@
 #include "net/ios/dns_sd_query.h"
 
+#include "net/dns_message.h"
+
 #include <arpa/inet.h>
 #include <dns_sd.h>
 #include <net/if.h>
@@ -76,7 +78,8 @@ namespace luil::net {
             return result;
         }
 
-        // 받은 주소들이다. IPv4를 먼저 둔다.
+        // 받은 주소들이다. IPv4를 먼저 둔다. 같은 망의 아무 기기나 주소를 얼마든지 알릴 수 있어 종류마다 `smb_address_limit`개까지만
+        // 받는다. 합쳐 세면 먼저 쏟아진 IPv6가 IPv4의 자리를 차지한다.
         struct address_list
         {
             std::vector<std::string> version4 {};
@@ -88,7 +91,7 @@ namespace luil::net {
                 if (text.empty())
                     return;
                 auto& list { address->sa_family == AF_INET ? version4 : version6 };
-                if (std::ranges::find(list, text) == list.end())
+                if (list.size() < smb_address_limit && std::ranges::find(list, text) == list.end())
                     list.push_back(text);
             }
         };
@@ -224,6 +227,10 @@ namespace luil::net {
             }
             if ((flags & kDNSServiceFlagsAdd) == 0 || name == nullptr)
                 return;
+            // 이름마다 질의를 새로 열므로 여는 수를 묶는다. 직접 mDNS와 달리 끝내 풀리지 않은 이름도 자리를 차지한다 — 풀릴지는
+            // 질의를 열어야 안다. 넘친 서버는 직접 mDNS처럼 말없이 빠진다.
+            if (state.instances.size() >= smb_server_limit)
+                return;
             // 같은 서버가 인터페이스마다(유선·무선) 한 번씩 온다. 첫 것만 푼다.
             if (std::ranges::any_of(state.instances, [name](const std::unique_ptr<instance>& item) { return item->name == name; }))
                 return;
@@ -287,7 +294,8 @@ namespace luil::net {
             server.port = item->port;
             for (const auto* const list : { &item->found.version4, &item->found.version6 })
                 for (const std::string& address : *list)
-                    server.addresses.push_back(to_u8(address));
+                    if (server.addresses.size() < smb_address_limit)
+                        server.addresses.push_back(to_u8(address));
             servers.push_back(std::move(server));
         }
         std::ranges::sort(servers, [](const smb_server_found& left, const smb_server_found& right) { return left.name < right.name; });
