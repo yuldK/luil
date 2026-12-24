@@ -557,6 +557,19 @@ TEST_CASE("A whole replacement lands only on the text it was based on", "[ui][in
     }
 }
 
+TEST_CASE("A single line paste keeps the text before the first line break or tab", "[ui][interaction][text][paste]")
+{
+    // 끝에 줄 바꿈이 붙은 암호와 토큰은 공백 없이 그대로 들어간다.
+    REQUIRE(luil::single_line_paste_text(u8"secret\n") == u8"secret");
+    REQUIRE(luil::single_line_paste_text(u8"secret\r\n") == u8"secret");
+    REQUIRE(luil::single_line_paste_text(u8"one\ntwo") == u8"one");
+    REQUIRE(luil::single_line_paste_text(u8"one\rtwo") == u8"one");
+    REQUIRE(luil::single_line_paste_text(u8"one\ttwo") == u8"one");
+    REQUIRE(luil::single_line_paste_text(u8"한글 두 낱말 ") == u8"한글 두 낱말 ");
+    REQUIRE(luil::single_line_paste_text(u8"\nworld").empty());
+    REQUIRE(luil::single_line_paste_text(u8"").empty());
+}
+
 TEST_CASE("Multiline caret placement uses both pointer coordinates", "[ui][interaction][text][multiline]")
 {
     recording_policy policy {};

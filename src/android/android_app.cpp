@@ -2101,6 +2101,9 @@ namespace luil::android {
                 if (paste == nullptr || environment_.policy == nullptr)
                     return;
                 std::optional<std::u8string> text { read_text_from_clipboard(*jni_, context) };
+                // 한 줄 칸에는 첫 줄만 넣는다.
+                if (text.has_value() && paste->multiline == false)
+                    text->resize(single_line_paste_text(*text).size());
                 if (text.has_value() == false || text->empty())
                     return;
                 text_edit_request edit {};

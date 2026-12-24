@@ -202,7 +202,7 @@ namespace luil {
         bool secret { false };
         // Android가 키보드를 고를 때 사용한다. Windows의 키·IME 동작은 바꾸지 않는다.
         text_input_options options {};
-        // 여러 줄 붙여넣기를 허용한다. 거짓이면 기존 한 줄 붙여넣기 동작을 따른다.
+        // 여러 줄 붙여넣기를 허용한다. 거짓이면 첫 줄만 붙는다 (`single_line_paste_text`).
         bool multiline { false };
         // caret이 앞 글자 쪽에 붙는다 (`text_edit_state::caret_upstream`). 넘겨 접은 자리에서만 뜻이 있다.
         bool caret_upstream { false };
