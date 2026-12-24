@@ -580,6 +580,7 @@ luil_add_source_filter(luil_files "umbrella"
 luil_add_source_filter(luil_files "win32/host"
     win32/application_window.h
     win32/application_window_appearance.cpp
+    win32/application_window_docks.cpp
     win32/application_window_failures.cpp
     win32/application_window_placement.cpp
     win32/application_window_popups.cpp

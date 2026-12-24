@@ -238,7 +238,7 @@ namespace luil::win32 {
         void destroy_secondary(const std::u8string& id);
         void destroy_all_secondary_windows();
 
-        // --- 도킹 표면과 모니터 목록 ---
+        // --- 도킹 표면과 모니터 목록: application_window_docks.cpp ---
         [[nodiscard]] bool ensure_docked_class();
         [[nodiscard]] docked_surface* find_docked(const std::u8string& id);
         [[nodiscard]] std::vector<surface_content> synchronize_docks();

@@ -4,7 +4,7 @@
 앱은 `ui_frame::docked_surfaces`에 `ui_docked_surface`를 싣는다. popup이나 보조 창처럼 앱 상태라서, 실으면 서고 빼면 사라진다.
 
 공개 계약은 [`include/luil/app/docked_surface.h`](../include/luil/app/docked_surface.h)에 있다. Win32 구현은
-[`src/win32/docked_surface.h`](../src/win32/docked_surface.h)와 [`src/win32/win32_window.cpp`](../src/win32/win32_window.cpp)의 대조 코드에 있다.
+[`src/win32/docked_surface.h`](../src/win32/docked_surface.h)와 [`src/win32/application_window_docks.cpp`](../src/win32/application_window_docks.cpp)의 대조 코드에 있다.
 가장자리 자리를 물리 사각형으로 푸는 순수 계산은 [`src/host/docked_placement.h`](../src/host/docked_placement.h)에 있다.
 
 | | 주 창·보조 창 | popup | 도킹 표면 |
