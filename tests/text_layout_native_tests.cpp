@@ -1175,6 +1175,15 @@ TEST_CASE("A markdown tooltip wraps with the wrap policy of the given style", "[
 }
 
 namespace {
+    // 시험이 중간에 그만두어도 전역 글자 크기 표를 비운다.
+    struct system_font_reset
+    {
+        ~system_font_reset()
+        {
+            static_cast<void>(luil::set_system_font_sizes({}));
+        }
+    };
+
     // 배율 2로 그린 글 tooltip의 상자와 그 안의 글이 차지하는 줄이다 (물리 픽셀).
     struct drawn_text_tooltip
     {
@@ -1261,10 +1270,9 @@ TEST_CASE("The text tooltip box grows with the small font so the text stays insi
         std::vector<float> sizes {};
         for (int size { 0 }; size <= 64; ++size)
             sizes.push_back(static_cast<float>(size) * 2.0f);
+        const system_font_reset reset {};
         REQUIRE(luil::set_system_font_sizes(std::move(sizes)));
-        const drawn_text_tooltip large { draw_text_tooltip(luil::ui_metrics {}.small_font_size) };
-        static_cast<void>(luil::set_system_font_sizes({}));
-        inside(large);
+        inside(draw_text_tooltip(luil::ui_metrics {}.small_font_size));
     }
 }
 
