@@ -99,8 +99,6 @@ TEST_CASE("Mobile save waits for the exact confirmation and releases its folder 
     REQUIRE(dialog.selected({ dialog.request()->id }, publish) == save_outcome::cancelled);
 }
 
-// 시험 실행 파일에 실은 assets/style.json이다 (tests/CMakeLists.txt). 스타일 파일 견본의 바탕으로 준다.
-
 namespace {
     using time_point = std::chrono::steady_clock::time_point;
 
