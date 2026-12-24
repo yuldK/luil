@@ -17,22 +17,6 @@ namespace luil::win32 {
     // 표면 자체(입력·키·IME·caption chrome·그리기)는 `secondary_surface`가
     // 맡고, 여기 남는 것은 목록 대조와 창 수명이다.
 
-    bool application_window::ensure_secondary_class()
-    {
-        if (secondary_class_registered_)
-            return true;
-        secondary_class_name_ = config_.class_name + L".Secondary";
-        WNDCLASSEXW secondary_class {};
-        secondary_class.cbSize = sizeof(secondary_class);
-        secondary_class.style = CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS;
-        secondary_class.lpfnWndProc = &secondary_surface::static_procedure;
-        secondary_class.hInstance = instance_;
-        secondary_class.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-        secondary_class.lpszClassName = secondary_class_name_.c_str();
-        secondary_class_registered_ = RegisterClassExW(&secondary_class) != 0 || GetLastError() == ERROR_CLASS_ALREADY_EXISTS;
-        return secondary_class_registered_;
-    }
-
     // frame의 windows 목록과 살아 있는 보조 창을 id로 대조해 만들고 없앤다.
     // 배치는 만들 때 한 번이라 popup과 달리 옮기는 일이 없다.
     // 돌려주는 것은 popup 쪽과 같다 (rendering.md).
@@ -109,7 +93,10 @@ namespace luil::win32 {
 
     void application_window::create_secondary(const ui_window& source)
     {
-        if (ensure_secondary_class() == false)
+        const std::wstring* const class_name {
+            secondary_class_.ensure(instance_, config_.class_name + L".Secondary", CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS, &secondary_surface::static_procedure),
+        };
+        if (class_name == nullptr)
         {
             failed_windows_.push_back(source.id);
             return;
@@ -206,7 +193,7 @@ namespace luil::win32 {
         // 소유된 창은 주 창이 소유해 언제나 그 위에 있다. 독립 창은 소유자가 없다.
         // 스타일은 이 창의 caption 버튼 집합에서 나오고 시스템 캡션만 뗀다.
         const DWORD style { window_style_for(source.caption.buttons, window_display_mode::normal) };
-        const HWND handle { CreateWindowExW(extended, secondary_class_name_.c_str(), title.c_str(), style, x, y, width, height, owner, nullptr, instance_, secondary.get()) };
+        const HWND handle { CreateWindowExW(extended, class_name->c_str(), title.c_str(), style, x, y, width, height, owner, nullptr, instance_, secondary.get()) };
         if (handle == nullptr)
         {
             failed_windows_.push_back(source.id);
