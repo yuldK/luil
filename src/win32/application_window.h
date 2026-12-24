@@ -24,6 +24,7 @@
 #include "win32/taskbar_button.h"
 #include "win32/text_scale.h"
 #include "win32/tray_icon_win32.h"
+#include "win32/update_schedule.h"
 #include "win32/webview_host.h"
 #include "win32/window_surface.h"
 
@@ -349,14 +350,8 @@ namespace luil::win32 {
         float text_scale_ { 1.0f };
         // 텍스트 크기의 변경 알림이다. 창을 만들 때 구독하고 창이 사라질 때 푼다.
         std::unique_ptr<text_scale_watcher> text_scale_watcher_ {};
-        // update timer가 깨울 표면들이다.
-        // "그 시각을 답한 표면"을 timer와 함께 들고 있는 것이 표면별 다시 그리기의
-        // 절반이다 — 나머지 절반은 frame 대조가 낸다 (rendering.md).
-        std::vector<std::u8string> timer_wake_ {};
-        // 표면마다 마지막으로 답한 예고다.
-        // 되걸 때는 부르는 표면이 없어 caption hover 같은 UI thread만의 상태를
-        // 되살릴 수 없으므로, 아직 지나지 않은 이전 답을 잇는 근거로 쓴다.
-        std::vector<surface_update_deadline> remembered_deadlines_ {};
+        // 표면들의 예고와 update timer가 깨울 표면이다.
+        update_schedule update_schedule_ {};
         // update timer가 지금 걸려 있는가다.
         // 게시가 예고의 사슬을 **켤 때만** 손대고 이미 도는 사슬은 두기 위한
         // 값이다 — 걸린 timer를 다시 걸면 tick이 뒤로 밀린다.

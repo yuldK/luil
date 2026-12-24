@@ -123,71 +123,25 @@ namespace luil::win32 {
         arm_update_timer(&surface, &interaction);
     }
 
-    // 예고를 모아 timer 하나를 걸고 **그때 깨울 표면을 기억한다**.
-    // 그 기억이 이 묶음의 핵심이다 — 없으면 보조 창 하나의 회전 표시가
-    // 모든 창을 같은 주기로 끌고 간다 (rendering.md).
+    // 예고를 모아 timer 하나를 건다. 그때 깨울 표면은 `update_schedule`이 기억한다.
     //  - `caller`가 nullptr이면 부르는 표면이 없다 (WM_TIMER의 되걸기).
-    //    그때는 모든 표면이 발행본을 자기 것으로 거른 값으로 답한다.
     void application_window::arm_update_timer(const std::u8string* const caller, const interaction_snapshot* const interaction) noexcept
     {
         const update_context context { .now = std::chrono::steady_clock::now(), .reduce_motion = system_.reduce_motion };
-        std::vector<surface_update_deadline> deadlines {};
-        deadlines.reserve(1 + popups_.size() + windows_.size());
-        // 부르는 표면의 것은 이미 손에 있다 (거기에만 caption hover가 얹혀
-        // 있어 caption tooltip의 지연 시각이 여기서 나온다). 나머지 표면에는
-        // 거르기 전 발행본을 그 표면의 것으로 걸러 준다 — 부르는 표면의
-        // 것을 그대로 주면 그 표면에서 난 초점·hover가 이미 지워져 있어
-        // popup 안 caret이 깜빡일 시각을 아무도 예고하지 않는다
-        // (multi-window-design.md).
-        //  - 발행본은 **남의 표면이 실제로 있을 때만** 집는다. 이 함수는
-        //    표면을 그릴 때마다 돌고 스냅샷 하나는 문자열 넷과 끌기 payload
-        //    (파일 목록)를 실은 값이라, 창이 하나뿐인 앱에서 매 frame 한 벌을
-        //    더 복사하게 둘 이유가 없다. `noexcept` 안의 할당도 그만큼 준다.
-        //    되걸기(`caller`가 nullptr)에는 부르는 표면이 없어 첫 표면부터
-        //    발행본을 집는다 — 그 길은 render마다가 아니라 tick마다다.
-        std::optional<interaction_snapshot> published {};
-        const auto ask = [&](const ui_tree* const tree, const std::u8string& id) {
-            if (tree == nullptr)
-                return;
-            if (caller != nullptr && id == *caller)
-            {
-                deadlines.push_back(surface_update_deadline { id, tree->next_update(context, *interaction) });
-                return;
-            }
-            if (published.has_value() == false)
-                published = host_ != nullptr ? host_->acquire_interaction() : (interaction != nullptr ? *interaction : interaction_snapshot {});
-            std::optional<std::chrono::steady_clock::time_point> next { tree->next_update(context, interaction_for_surface(*published, id)) };
-            // 부르는 표면이 아닌 것에는 **그 표면만 아는 상태가 빠져 있다.**
-            // caption hover는 비클라이언트 메시지로만 와 발행본에 실리지
-            // 않으므로 여기서는 되살릴 수 없다. 그 표면이 스스로 답했던 시각을
-            // 잊으면, 다른 표면이 애니메이션 중인 동안 그 표면은 다시 그려지지
-            // 않아 예고를 다시 낼 기회조차 없다 — **caption tooltip이 영영 뜨지
-            // 않는 길**이 그것이다. 아직 지나지 않은 이전 예고를 잇는다.
-            //  - 틀려도 방향은 더 그리는 쪽이고, 그 표면이 그려지는 순간
-            //    자기 상호작용으로 답한 값이 이것을 덮는다.
-            for (const surface_update_deadline& remembered : remembered_deadlines_)
-            {
-                if (remembered.surface != id || remembered.next.has_value() == false || *remembered.next <= context.now)
-                    continue;
-                if (next.has_value() == false || *remembered.next < *next)
-                    next = remembered.next;
-            }
-            deadlines.push_back(surface_update_deadline { id, next });
+        const auto visit = [this](const auto& ask) {
+            ask(main_.tree(), main_.id());
+            for (const std::unique_ptr<popup_surface>& popup : popups_)
+                ask(popup->tree(), popup->id());
+            for (const std::unique_ptr<secondary_surface>& secondary : windows_)
+                ask(secondary->tree(), secondary->id());
+            for (const std::unique_ptr<docked_surface>& docked : docks_)
+                ask(docked->tree(), docked->id());
         };
-        ask(main_.tree(), main_.id());
-        for (const std::unique_ptr<popup_surface>& popup : popups_)
-            ask(popup->tree(), popup->id());
-        for (const std::unique_ptr<secondary_surface>& secondary : windows_)
-            ask(secondary->tree(), secondary->id());
-        for (const std::unique_ptr<docked_surface>& docked : docks_)
-            ask(docked->tree(), docked->id());
-
-        update_timer_plan plan { plan_update_timer(deadlines, context.now, continuous_repaint_interval) };
-        timer_wake_ = std::move(plan.wake);
-        // 다음 되걸기가 이을 수 있게 이번 답을 남긴다.
-        // 사라진 표면의 것은 목록이 살아 있는 표면으로 다시 세워지며 빠진다.
-        remembered_deadlines_ = std::move(deadlines);
-        if (plan.armed == false)
+        const auto read_published = [this, interaction] { return host_ != nullptr ? host_->acquire_interaction() : (interaction != nullptr ? *interaction : interaction_snapshot {}); };
+        const std::optional<unsigned int> delay {
+            update_schedule_.collect(context, continuous_repaint_interval, caller, interaction, 1 + popups_.size() + windows_.size(), visit, read_published),
+        };
+        if (delay.has_value() == false)
         {
             update_timer_armed_ = false;
             KillTimer(window_, update_timer_id);
@@ -196,7 +150,7 @@ namespace luil::win32 {
         // armed는 SetTimer가 실제로 선 뒤에만 참이다.
         // 실패하면 거짓으로 남아 snapshot wake의 가드가 다음 게시에서
         // 다시 시도한다 — 실패를 참으로 적으면 그 가드가 재장전을 건너뛴다.
-        update_timer_armed_ = SetTimer(window_, update_timer_id, plan.delay_milliseconds, nullptr) != 0;
+        update_timer_armed_ = SetTimer(window_, update_timer_id, *delay, nullptr) != 0;
     }
 
     // 마우스를 잡은 표면(있으면 하나)의 커서를 지금 상호작용으로 맞춘다.
