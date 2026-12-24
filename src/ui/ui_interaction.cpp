@@ -319,10 +319,7 @@ namespace luil {
         if (pointer_contact_.has_value() && surface_tree(pointer_contact_->surface) == nullptr)
             cancel_pointer_gesture();
         if (pressed_surface_.empty() == false && surface_tree(pressed_surface_) == nullptr)
-        {
-            text_drag_id_ = {};
             clear_press();
-        }
 
         // 끌기의 표식은 `snapshot_.drag` 안에 있어 함께 사라진다 —
         // 따로 든 멤버였다면 여기서 빠뜨릴 수 있는 자리다.
@@ -1850,7 +1847,6 @@ namespace luil {
         // 선택은 이미 잡혀 있다.
         if (text_drag_id_ != ui_element_id {} && event.button == pointer_button::left)
         {
-            text_drag_id_ = {};
             clear_press();
             return {};
         }
@@ -3508,7 +3504,6 @@ namespace luil {
         view_drag_.reset();
         pointer_contact_.reset();
         middle_press_.reset();
-        text_drag_id_ = {};
         if (snapshot_.drag.has_value() && snapshot_.drag->payload.external() == false)
             abandon_drag();
         clear_press();
@@ -5748,6 +5743,7 @@ namespace luil {
 
     void interaction_controller::clear_press() noexcept
     {
+        text_drag_id_ = {};
         pointer_drag_id_ = {};
         pointer_drag_held_.reset();
         pointer_drag_pending_ = false;
@@ -5777,7 +5773,6 @@ namespace luil {
         pointer_contact_.reset();
         middle_press_.reset();
         clear_press();
-        text_drag_id_ = {};
         abandon_drag();
         auto_scroll_.reset();
         return actions;
