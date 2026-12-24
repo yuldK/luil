@@ -474,7 +474,9 @@ namespace luil {
                     if (config.columns[column].key != config.cell_column)
                         continue;
                     const rect_f cell { column_rect(bounds(), spans[column], column_scroll(*table_, column), scale) };
-                    SkPaint outline { solid_paint(context.palette.accent) };
+                    // 초점 표시라 색은 초점 테의 것이다 (바탕과 3:1 이상). 고대비의 hover 채움은 그 색과 같은 highlight라
+                    // 채움 위에서는 짝 색이다.
+                    SkPaint outline { solid_paint(ink_over_hover_fill(context, row_filled(interaction), context.palette.focus_ring)) };
                     outline.setStyle(SkPaint::kStroke_Style);
                     outline.setStrokeWidth(2.0f * scale);
                     context.canvas.save();

@@ -550,6 +550,64 @@ TEST_CASE("High contrast draws rows, headers and tabs on a hover fill in the hig
     }
 }
 
+TEST_CASE("Row and cell cursor outlines use the focus ring color", "[ui][raster][focus]")
+{
+    const luil::rect_f slot { 0.0f, 0.0f, 400.0f, 160.0f };
+    // 강조색과 초점 색이 갈리는 팔레트다. 테가 어느 역할로 섰는지 안다.
+    luil::ui_color_palette palette { luil::color_palette_for(luil::color_theme::dark) };
+    palette.accent = second_marker;
+    palette.focus_ring = marker;
+
+    const auto focused = [](const char8_t* const owner) {
+        luil::interaction_snapshot interaction {};
+        interaction.focused = { luil::ui_element_kind::virtual_list, owner };
+        interaction.focus_visible = true;
+        return interaction;
+    };
+
+    SECTION("a virtual list row")
+    {
+        luil::virtual_list_config config {};
+        config.owner = u8"tree";
+        config.items = { { .key = u8"src", .label = u8"src" } };
+        config.cursor = u8"src";
+        config.select = [](const std::u8string&) -> luil::input_action { return luil::make_app_action(0); };
+        const luil::ui_tree tree { arranged(std::make_unique<luil::virtual_list_element>(std::move(config)), slot) };
+        const luil::ui_element* const row { tree.find(luil::virtual_list_row_id(u8"tree", u8"src")) };
+        REQUIRE(row != nullptr);
+        const luil::testing::raster_frame frame { draw_tree(tree, palette, luil::color_theme::dark, focused(u8"tree")) };
+        CHECK(frame.count_color(row->bounds(), marker) > 0);
+        CHECK(frame.count_color(row->bounds(), second_marker) == 0);
+    }
+
+    SECTION("a table cell")
+    {
+        luil::table_config config {};
+        config.owner = u8"table";
+        config.columns = { { .key = u8"name", .header = u8"name", .width = 150.0f } };
+        config.rows.items = { { .key = u8"src", .label = u8"src" } };
+        config.rows.cursor = u8"src";
+        config.rows.select = [](const std::u8string&) -> luil::input_action { return luil::make_app_action(0); };
+        config.cell_column = u8"name";
+        config.cell_text = [](const luil::virtual_list_item& row, std::size_t, const luil::table_column&) { return row.label; };
+        const luil::ui_tree tree { arranged(std::make_unique<luil::table_element>(std::move(config)), slot) };
+        const luil::ui_element* const row { tree.find(luil::virtual_list_row_id(u8"table", u8"src")) };
+        REQUIRE(row != nullptr);
+        const luil::testing::raster_frame frame { draw_tree(tree, palette, luil::color_theme::dark, focused(u8"table")) };
+        CHECK(frame.count_color(row->bounds(), marker) > 0);
+        CHECK(frame.count_color(row->bounds(), second_marker) == 0);
+
+        // 고대비의 hover 채움은 초점 색과 같은 highlight라 테는 짝 색이다.
+        luil::interaction_snapshot hovering { focused(u8"table") };
+        hovering.hovered = row->id();
+        const luil::high_contrast_colors colors { system_colors() };
+        const luil::testing::raster_frame contrast { draw_tree(tree, luil::high_contrast_palette_for(colors), luil::color_theme::high_contrast, hovering) };
+        // 테는 칸의 왼쪽 끝에서 두 논리 픽셀 안에 선다. 글은 그 안에 없다.
+        const luil::rect_f side { row->bounds().x, row->bounds().y + 8.0f, 4.0f, row->bounds().height - 16.0f };
+        CHECK(contrast.count_color(side, colors.highlight_foreground) > 0);
+    }
+}
+
 TEST_CASE("High contrast keeps the trailing text of a filled button readable", "[ui][raster][high-contrast]")
 {
     // 고대비의 보조 글자색은 창 글자색이라 라벨과 겹칠 수 있다. 따로 칠해 꼬리 글에 남았는지만 본다.
