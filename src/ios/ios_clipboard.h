@@ -22,8 +22,9 @@ namespace luil::ios {
     bool write_clipboard_text(const std::u8string& text);
 
     // 붙여넣기 판의 평문이다. 없으면 비었다.
+    //  - `multiline`이 거짓이면 첫 줄만 읽고 그 길이를 잰다 (`single_line_paste_text`와 같은 규칙).
     //  - `max_units`(UTF-16 코드 단위 수)를 넘으면 UTF-8로 옮기지 않는다. 글은 비고 `rejected_units`가 그 길이다. 넘지 않으면 0이다.
-    [[nodiscard]] std::u8string read_clipboard_text(std::size_t max_units, std::size_t& rejected_units);
+    [[nodiscard]] std::u8string read_clipboard_text(bool multiline, std::size_t max_units, std::size_t& rejected_units);
 
     // 글·HTML·그림을 한 항목에 넣는다. 모두 비면 아무 일도 없이 거짓이다. 그림을 짓지 못하면 아무것도 넣지 않는다.
     [[nodiscard]] bool write_clipboard_data(const clipboard_data_copy_request& request, std::u8string& error);
