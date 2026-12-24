@@ -1306,6 +1306,17 @@ set(luil_smoke_tests
     luil_smoke_cpu
     luil_smoke_auto
     luil_smoke_direct3d)
+# video 예제의 smoke다. 그 실행 파일은 Media Foundation DLL을 직접 불러, 그것이 없는 Windows(미디어 기능 팩이 없는 N 판
+# 같은 곳)에서는 뜨지도 못하므로 시험을 끈다.
+if(TARGET luil_video)
+    add_test(NAME luil_smoke_video
+        COMMAND "$<TARGET_FILE:luil_video>" --smoke-test)
+    list(APPEND luil_smoke_tests
+        luil_smoke_video)
+    if(NOT EXISTS "$ENV{SystemRoot}/System32/mfplat.dll")
+        set_tests_properties(luil_smoke_video PROPERTIES DISABLED TRUE)
+    endif()
+endif()
 # 두 주입은 Direct3D가 서 있어야 뜻이 있다. 렌더러를 뺀 구성에서는 처음부터
 # CPU라 아무것도 주입되지 않은 채 통과하므로 등록하지 않는다.
 if(LUIL_ENABLE_DIRECT3D)
