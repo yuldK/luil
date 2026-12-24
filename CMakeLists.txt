@@ -372,6 +372,16 @@ endif()
 option(LUIL_BUILD_EXAMPLES "Build the luil example targets." OFF)
 option(LUIL_BUILD_TOOLING "Build the source style check target." OFF)
 option(LUIL_ENABLE_MSVC_ANALYZE "Enable MSVC /analyze for library sources." OFF)
+# 라이브러리·test·예제를 모두 AddressSanitizer로 짓는다. 개발용이라 최상위의 Windows Release 구성에서만 선다
+# (docs/concepts/build-system.md의 "메모리 오류 검사").
+#  - 계측한 라이브러리는 ASan 런타임 없이는 링크되지 않으므로 설치 규칙을 함께 끈다.
+option(LUIL_ENABLE_ASAN "Build luil and its tests with AddressSanitizer (Windows MSVC, optimized configurations only)." OFF)
+if(LUIL_ENABLE_ASAN)
+    if(NOT LUIL_PLATFORM STREQUAL "windows")
+        message(FATAL_ERROR "LUIL_ENABLE_ASAN is available on Windows (MSVC) only.")
+    endif()
+    set(LUIL_INSTALL OFF)
+endif()
 # Direct3D 12 렌더러를 넣는다. 끄면 CPU 렌더러만 남는다 — `automatic`은 CPU로
 # 그리고 `direct3d`를 명시한 창은 만들기에 실패한다. 공개 API는 그대로다.
 # 작은 앱이 D3D12 드라이버 몫의 상주 메모리와 Ganesh 코드를 빼는 자리다:
@@ -507,6 +517,11 @@ if(LUIL_PLATFORM STREQUAL "windows")
     )
     luil_validate_msvc(MINIMUM_VERSION "${LUIL_MINIMUM_MSVC_VERSION}")
     luil_configure_msvc_link_directories()
+    if(LUIL_ENABLE_ASAN)
+        include("${LUIL_CMAKE_DIRECTORY}/compiler/msvc_sanitizers.cmake")
+        luil_validate_msvc_sanitizers()
+        luil_enable_msvc_asan()
+    endif()
 elseif(LUIL_PLATFORM STREQUAL "android")
     include("${LUIL_CMAKE_DIRECTORY}/compiler/clang.cmake")
     include("${LUIL_CMAKE_DIRECTORY}/platform/android.cmake")
@@ -579,6 +594,9 @@ include("${LUIL_CMAKE_DIRECTORY}/dependencies.cmake")
 luil_find_dependencies(
     BUILD_TESTS ${LUIL_BUILD_TESTS}
     ENABLE_WEBVIEW ${LUIL_ENABLE_WEBVIEW})
+if(LUIL_ENABLE_ASAN)
+    luil_match_skia_asan_layout(luil_skia)
+endif()
 
 # 고지 생성과 .rc 조각 구성 함수다.
 # 소비자 실행 파일과 test가 쓴다.
@@ -612,6 +630,9 @@ elseif(LUIL_PLATFORM STREQUAL "ios" AND LUIL_BUILD_EXAMPLES)
 endif()
 if(LUIL_BUILD_TESTS)
     add_subdirectory(tests)
+endif()
+if(LUIL_ENABLE_ASAN)
+    luil_deploy_msvc_asan_runtime()
 endif()
 
 # clang-format은 **검사하지 않는다.**
