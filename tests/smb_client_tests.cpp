@@ -24,6 +24,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cerrno>
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
@@ -316,10 +317,10 @@ namespace {
     class test_server
     {
     public:
-        // `signing`이면 서명을 할 수 있다고 알리는 서버를 띄운다.
-        explicit test_server(const bool signing = false)
+        // `mode`는 시험 서버의 둘째 인자다 (`signing`, `shares` 등). 비면 넘기지 않는다.
+        explicit test_server(std::string mode = {})
             : port_ { silent_server {}.port() }
-            , signing_ { signing }
+            , mode_ { std::move(mode) }
         {
             start();
         }
@@ -339,8 +340,7 @@ namespace {
             program = program.substr(0, program.rfind('/') + 1) + "luil_smb_test_server";
             static_cast<void>(::chmod(program.c_str(), 0755));
             std::string port { std::to_string(port_) };
-            std::string signing { "signing" };
-            char* const arguments[] { program.data(), port.data(), signing_ ? signing.data() : nullptr, nullptr };
+            char* const arguments[] { program.data(), port.data(), mode_.empty() ? nullptr : mode_.data(), nullptr };
             process_ = ::fork();
             if (process_ == 0)
             {
@@ -404,7 +404,7 @@ namespace {
 
     private:
         std::uint16_t port_ { 0 };
-        bool signing_ { false };
+        std::string mode_ {};
         pid_t process_ { -1 };
     };
 
@@ -670,7 +670,7 @@ TEST_CASE("A wrong password answers logon_failure", "[net][smb][android][server]
 TEST_CASE("An account with the default signing policy lists and reads on a server that can sign", "[net][smb][android][server]")
 {
     // 양쪽이 서명 열쇠를 따로 짓고 로그온 뒤의 요청과 답을 서로 검증한다. 열쇠나 서명이 어긋나면 연결이나 요청이 실패한다.
-    test_server server { true };
+    test_server server { "signing" };
     collector sink {};
     const auto client { make_client(sink) };
     smb_request request { list_on(server.server(), 10s) };
@@ -906,8 +906,8 @@ TEST_CASE("Stopping with resting connections returns within its budget", "[net][
 
 TEST_CASE("A share list on a server without srvsvc fails cleanly and leaves the server usable", "[net][smb][android][server][shares]")
 {
-    // 시험 서버는 srvsvc 파이프를 내주지 않는다 (공유 목록의 실제 왕복은 사람이 NAS로 확인한다). 실패가 값으로 오고,
-    // IPC$ 연결은 디스크 공유의 연결과 따로이며, 서버는 그대로 쓸 수 있어야 한다.
+    // 보통의 시험 서버는 srvsvc 파이프를 내주지 않는다. 실패가 값으로 오고, IPC$ 연결은 디스크 공유의 연결과 따로이며, 서버는
+    // 그대로 쓸 수 있어야 한다.
     test_server server {};
     collector sink {};
     const auto client { make_client(sink) };
@@ -925,6 +925,108 @@ TEST_CASE("A share list on a server without srvsvc fails cleanly and leaves the 
     INFO(describe(listed));
     CHECK(listed.ok());
     CHECK(listed.connection == smb_connection_use::opened);
+}
+
+namespace {
+    [[nodiscard]] smb_request shares_on(std::u8string server)
+    {
+        smb_request request { list_on(std::move(server), 10s) };
+        request.operation = luil::net::smb_operation::shares;
+        request.location.share.clear();
+        return request;
+    }
+}
+
+TEST_CASE("A share list keeps the kind, flags and comment of every share and reuses its connection", "[net][smb][android][server][shares]")
+{
+    using luil::net::smb_share_kind;
+
+    test_server server { "shares" };
+    collector sink {};
+    const auto client { make_client(sink) };
+    // 두 번째는 쉬던 연결로 간다. libsmb2는 파이프를 닫는 답을 기다리지 않고 목록을 주므로, 그 답이 소켓에 남아 있어도 연결을 다시
+    // 써야 한다.
+    for (std::size_t round { 0 }; round < 2; ++round)
+    {
+        const smb_response listed { exchange(*client, sink, shares_on(server.server()), round) };
+        INFO(describe(listed));
+        REQUIRE(listed.ok());
+        CHECK(listed.connection == (round == 0 ? smb_connection_use::opened : smb_connection_use::reused));
+
+        struct expected
+        {
+            std::u8string name {};
+            smb_share_kind kind { smb_share_kind::disk };
+            bool special { false };
+            bool temporary { false };
+            std::u8string comment {};
+            std::uint32_t native_type { 0 };
+        };
+
+        // 서버는 이것 뒤에 경로처럼 읽히는 이름 하나를 더 준다. 그것은 싣지 않는다.
+        const std::vector<expected> shares {
+            { u8"photos", smb_share_kind::disk, false, false, u8"가족 사진", 0x00000000u },
+            { u8"C$", smb_share_kind::disk, true, false, u8"Default share", 0x80000000u },
+            { u8"IPC$", smb_share_kind::ipc, true, false, u8"Remote IPC", 0x80000003u },
+            { u8"laser", smb_share_kind::printer, false, false, u8"", 0x00000001u },
+            { u8"modem", smb_share_kind::device, false, false, u8"Serial", 0x00000002u },
+            { u8"scratch", smb_share_kind::disk, false, true, u8"", 0x40000000u },
+        };
+        REQUIRE(listed.shares.size() == shares.size());
+        for (std::size_t index { 0 }; index < shares.size(); ++index)
+        {
+            const luil::net::smb_share& share { listed.shares[index] };
+            INFO("share " << index);
+            CHECK(share.name == shares[index].name);
+            CHECK(share.kind == shares[index].kind);
+            CHECK(share.special == shares[index].special);
+            CHECK(share.temporary == shares[index].temporary);
+            CHECK(share.comment == shares[index].comment);
+            CHECK(share.native_type == shares[index].native_type);
+        }
+    }
+    CHECK(server.alive());
+}
+
+TEST_CASE("A refused share list carries the Win32 error of the server", "[net][smb][android][server][shares]")
+{
+    struct refusal
+    {
+        std::string mode {};
+        smb_error_kind kind { smb_error_kind::none };
+        int native_error { 0 };
+    };
+
+    const std::vector<refusal> refusals {
+        { "shares-denied", smb_error_kind::access_denied, 5 },
+        { "shares-invalid", smb_error_kind::failed, 124 },
+    };
+    for (const refusal& expected : refusals)
+    {
+        test_server server { expected.mode };
+        collector sink {};
+        const auto client { make_client(sink) };
+        const smb_response refused { exchange(*client, sink, shares_on(server.server()), 0) };
+        INFO(expected.mode << ": " << describe(refused));
+        CHECK(refused.error.kind == expected.kind);
+        CHECK(refused.error.native_error == expected.native_error);
+        CHECK(refused.shares.empty());
+        CHECK(server.alive());
+    }
+}
+
+TEST_CASE("A share list whose pipe is refused answers access_denied", "[net][smb][android][server][shares]")
+{
+    // srvsvc에 닿기 전에 파이프를 여는 것이 거절됐다. 오류 번호는 Win32가 아니라 -errno다.
+    test_server server { "shares-locked" };
+    collector sink {};
+    const auto client { make_client(sink) };
+    const smb_response refused { exchange(*client, sink, shares_on(server.server()), 0) };
+    INFO(describe(refused));
+    CHECK(refused.error.kind == smb_error_kind::access_denied);
+    CHECK(refused.error.native_error == -EACCES);
+    CHECK(refused.shares.empty());
+    CHECK(server.alive());
 }
 
 TEST_CASE("A share that requires encryption is sealed without the request asking for it", "[net][smb][android][server]")
