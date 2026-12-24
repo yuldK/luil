@@ -2,7 +2,7 @@
 
 top-level 표면(주 창·보조 창·popup) 뒤에 mica나 acrylic 같은 배경 효과를 깐다. 앱은 효과를 **뜻으로** 고르고, 어떤 길로 세울지는 luil이 표면의 표시 방식(표준·레이어드)·활성화 여부와 OS 사정에 맞춰 고른다. 효과가 실제로 선 표면에서만 바탕이 옅어지고, 서지 않으면 표면은 지금처럼 불투명하며 그 까닭을 앱에 알린다.
 
-공개 형식은 [window_values.h](../include/luil/app/window_values.h)의 `window_backdrop`, [app_host.h](../include/luil/app/app_host.h)의 `ui_frame::backdrop`·`ui_window::backdrop`, [ui_popup.h](../include/luil/app/ui_popup.h)의 `ui_popup::backdrop`과 [window_delegate.h](../include/luil/app/window_delegate.h)의 `backdrop_status`·`backdrop_report`·`window_delegate::make_backdrop_message`다.
+공개 형식은 [window_values.h](../include/luil/app/window_values.h)의 `window_backdrop`, [app_host.h](../include/luil/app/app_host.h)의 `ui_frame::backdrop`, [ui_window.h](../include/luil/app/ui_window.h)의 `ui_window::backdrop`, [ui_popup.h](../include/luil/app/ui_popup.h)의 `ui_popup::backdrop`과 [window_delegate.h](../include/luil/app/window_delegate.h)의 `backdrop_status`·`backdrop_report`·`window_delegate::make_backdrop_message`다.
 
 ```cpp
 // make_frame
