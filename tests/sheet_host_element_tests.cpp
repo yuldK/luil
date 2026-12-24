@@ -1,5 +1,6 @@
 #include "luil/ui/sheet_host_element.h"
 
+#include "luil/ui/accessibility.h"
 #include "luil/ui/app_message.h"
 #include "luil/ui/panel_element.h"
 #include "luil/ui/ui_element.h"
@@ -309,16 +310,26 @@ TEST_CASE("A sheet does not fling on a pause, a jitter or a far away release", "
         REQUIRE(events.size() == 1u);
         REQUIRE(events[0].settle == luil::sheet_detent::half);
     }
-    // 손잡이를 눌렀다 떼는 동안 손가락이 조금 흔들린 것은 튕김이 아니다.
+    // 손잡이를 눌렀다 떼는 동안 손가락이 조금 흔들린 것은 끌기도 튕김도 아닌 누름이다. 멈춤점이 한 번 옮겨 간다.
     {
         luil::interaction_controller controller {};
         controller.set_tree(sheet_tree(config));
         static_cast<void>(controller.process(touch_press(200.0f, 410.0f, 0)));
-        static_cast<void>(controller.process(touch_move(200.0f, 413.0f, 16)));
-        static_cast<void>(controller.process(touch_move(200.0f, 410.0f, 32)));
+        REQUIRE(events_in(controller.process(touch_move(200.0f, 413.0f, 16))).empty());
+        REQUIRE(events_in(controller.process(touch_move(200.0f, 410.0f, 32))).empty());
         const auto events { events_in(controller.process(touch_release(200.0f, 410.0f, 40))) };
         REQUIRE(events.size() == 1u);
-        REQUIRE(events[0].settle == luil::sheet_detent::half);
+        REQUIRE(events[0].settle == luil::sheet_detent::full);
+    }
+    // 누름의 허용치를 넘겨 흔들면 끌기다. 제자리에 놓으면 튕김이 아니라 가장 가까운 자리(반)다.
+    {
+        luil::interaction_controller controller {};
+        controller.set_tree(sheet_tree(config));
+        static_cast<void>(controller.process(touch_press(200.0f, 410.0f, 0)));
+        static_cast<void>(controller.process(touch_move(200.0f, 424.0f, 16)));
+        static_cast<void>(controller.process(touch_move(200.0f, 410.0f, 32)));
+        const auto events { events_in(controller.process(touch_release(200.0f, 410.0f, 140))) };
+        REQUIRE(events.back().settle == luil::sheet_detent::half);
     }
     // 마우스가 capture를 잃으면 화면 밖 자리의 합성 뗌이 온다. 그 자리는 속도에 넣지 않는다.
     {
@@ -811,4 +822,171 @@ TEST_CASE("A sheet that knows the surface keeps its place and its taps in the sa
     const auto events { events_in(controller.process(touch_release(200.0f, 100.0f, 1040))) };
     REQUIRE(events.size() == 1u);
     REQUIRE(events[0].dismiss == luil::sheet_dismiss_reason::scrim);
+}
+
+namespace {
+    [[nodiscard]] const luil::ui_element& handle_of(const luil::ui_tree& tree)
+    {
+        const luil::ui_element* const handle { tree.find(luil::ui_element_id { luil::ui_element_kind::sheet_handle, u8"sheet" }) };
+        REQUIRE(handle != nullptr);
+        return *handle;
+    }
+
+    // 마우스로 그 자리를 누르고 뗀다.
+    [[nodiscard]] std::vector<sheet_event> clicked(luil::interaction_controller& controller, const float y, const int time)
+    {
+        std::vector<sheet_event> events { events_in(controller.process(luil::pointer_pressed_event { 200.0f, y, luil::pointer_button::left, at(time) })) };
+        for (sheet_event& event : events_in(controller.process(luil::pointer_released_event { 200.0f, y, luil::pointer_button::left, at(time + 30) })))
+            events.push_back(std::move(event));
+        return events;
+    }
+
+    [[nodiscard]] std::vector<sheet_event> pressed_key(luil::interaction_controller& controller, const luil::key_code key)
+    {
+        return events_in(controller.process(luil::key_pressed_event { .key = key }));
+    }
+
+    // 낸 것이 그 멈춤점으로 가라는 메시지 하나뿐이다.
+    void require_settle(const std::vector<sheet_event>& events, const luil::sheet_detent detent)
+    {
+        REQUIRE(events.size() == 1u);
+        REQUIRE(events[0].settle == detent);
+    }
+}
+
+TEST_CASE("A single press on the handle moves the sheet to the other stop", "[ui][sheet]")
+{
+    auto config { sheet_config() };
+    luil::interaction_controller controller {};
+    controller.set_tree(sheet_tree(config));
+    require_settle(clicked(controller, 410.0f, 0), luil::sheet_detent::full);
+    // 시작 거리 안에서 흔들린 마우스도 누름이다.
+    REQUIRE(events_in(controller.process(luil::pointer_pressed_event { 200.0f, 410.0f, luil::pointer_button::left, at(1000) })).empty());
+    REQUIRE(events_in(controller.process(luil::pointer_moved_event { 200.0f, 414.0f, at(1020) })).empty());
+    require_settle(events_in(controller.process(luil::pointer_released_event { 200.0f, 414.0f, luil::pointer_button::left, at(1040) })), luil::sheet_detent::full);
+    // 터치의 탭도 같다.
+    static_cast<void>(controller.process(touch_press(200.0f, 410.0f, 2000)));
+    require_settle(events_in(controller.process(touch_release(200.0f, 410.0f, 2040))), luil::sheet_detent::full);
+    // 전체 높이에서는 반으로 간다.
+    config.detent = luil::sheet_detent::full;
+    controller.set_tree(sheet_tree(config));
+    require_settle(clicked(controller, 34.0f, 3000), luil::sheet_detent::half);
+}
+
+TEST_CASE("A pressable handle is still dragged and flung by touch", "[ui][sheet]")
+{
+    const auto config { sheet_config() };
+    // 위로 빠르게 튕기면 누름이 아니라 끌기다.
+    {
+        luil::interaction_controller controller {};
+        controller.set_tree(sheet_tree(config));
+        static_cast<void>(controller.process(touch_press(200.0f, 410.0f, 0)));
+        std::vector<sheet_event> moves {};
+        for (int step { 1 }; step <= 4; ++step)
+            for (sheet_event& event : events_in(controller.process(touch_move(200.0f, 410.0f - 25.0f * static_cast<float>(step), 10 * step))))
+                moves.push_back(std::move(event));
+        REQUIRE(dragged(moves) == -100.0f);
+        const auto events { events_in(controller.process(touch_release(200.0f, 310.0f, 50))) };
+        REQUIRE(events.back().settle == luil::sheet_detent::full);
+    }
+    // 천천히 끌어도 끌기다.
+    {
+        luil::interaction_controller controller {};
+        controller.set_tree(sheet_tree(config));
+        static_cast<void>(controller.process(touch_press(200.0f, 410.0f, 0)));
+        REQUIRE(dragged(events_in(controller.process(touch_move(200.0f, 310.0f, 300)))) == -100.0f);
+    }
+    // 손가락을 오래 얹었다가 끌어도 끌기다.
+    {
+        luil::interaction_controller controller {};
+        controller.set_tree(sheet_tree(config));
+        static_cast<void>(controller.process(touch_press(200.0f, 410.0f, 0)));
+        REQUIRE(dragged(events_in(controller.process(touch_move(200.0f, 310.0f, 1500)))) == -100.0f);
+    }
+}
+
+TEST_CASE("The keyboard reaches the handle and moves between the stops", "[ui][sheet]")
+{
+    auto config { sheet_config() };
+    luil::interaction_controller controller {};
+    controller.set_tree(sheet_tree(config));
+    // modal 시트의 첫 Tab 자리가 손잡이다.
+    REQUIRE(pressed_key(controller, luil::key_code::tab).empty());
+    REQUIRE(controller.snapshot().focused == luil::ui_element_id { luil::ui_element_kind::sheet_handle, u8"sheet" });
+    require_settle(pressed_key(controller, luil::key_code::enter), luil::sheet_detent::full);
+    require_settle(pressed_key(controller, luil::key_code::space), luil::sheet_detent::full);
+    // 누른 채 둔 Enter·Space는 두 멈춤점을 오가며 되풀이하지 않는다.
+    REQUIRE(events_in(controller.process(luil::key_pressed_event { .key = luil::key_code::enter, .repeat = true })).empty());
+    REQUIRE(events_in(controller.process(luil::key_pressed_event { .key = luil::key_code::space, .repeat = true })).empty());
+    require_settle(pressed_key(controller, luil::key_code::arrow_up), luil::sheet_detent::full);
+    // 키로는 닫지 않는다. 이미 반이면 아무것도 내지 않는다.
+    REQUIRE(pressed_key(controller, luil::key_code::arrow_down).empty());
+    config.detent = luil::sheet_detent::full;
+    controller.set_tree(sheet_tree(config));
+    require_settle(pressed_key(controller, luil::key_code::arrow_down), luil::sheet_detent::half);
+    REQUIRE(pressed_key(controller, luil::key_code::arrow_up).empty());
+}
+
+TEST_CASE("The handle reads as a button whose expanded state is the full stop", "[ui][sheet][access]")
+{
+    auto config { sheet_config() };
+    const auto half { sheet_tree(config) };
+    const luil::access_info info { handle_of(*half).accessibility() };
+    REQUIRE(info.role == luil::access_role::button);
+    // 손잡이의 이름을 주지 않으면 시트의 이름이다.
+    REQUIRE(info.name == u8"Sheet");
+    REQUIRE(info.expanded == false);
+    REQUIRE(half->access_contains(handle_of(*half).id()));
+    const auto planned = [](const luil::ui_tree& tree, const luil::access_command command) {
+        const std::optional<std::vector<luil::input_action>> actions { luil::plan_access_request(handle_of(tree), { command }) };
+        REQUIRE(actions.has_value());
+        return events_in(*actions);
+    };
+    require_settle(planned(*half, luil::access_command::expand), luil::sheet_detent::full);
+    require_settle(planned(*half, luil::access_command::invoke), luil::sheet_detent::full);
+    REQUIRE(planned(*half, luil::access_command::collapse).empty());
+
+    config.detent = luil::sheet_detent::full;
+    config.handle_access_name = u8"Sheet height";
+    const auto full { sheet_tree(config) };
+    REQUIRE(handle_of(*full).accessibility().name == u8"Sheet height");
+    REQUIRE(handle_of(*full).accessibility().expanded == true);
+    require_settle(planned(*full, luil::access_command::collapse), luil::sheet_detent::half);
+    REQUIRE(planned(*full, luil::access_command::expand).empty());
+}
+
+TEST_CASE("A press on the handle reports a release at rest when the app asks for releases", "[ui][sheet][release]")
+{
+    auto config { release_config() };
+    // `release`만 받는 앱도 손잡이를 누를 수 있다.
+    config.settle = {};
+    luil::interaction_controller controller {};
+    controller.set_tree(sheet_tree(config));
+    const luil::sheet_release release { released(clicked(controller, 410.0f, 0)) };
+    REQUIRE(release.settle == luil::sheet_settle { luil::sheet_detent::full, false });
+    REQUIRE(release.visible_height == 400.0f);
+    REQUIRE(release.target_height == 776.0f);
+    REQUIRE(release.velocity == 0.0f);
+}
+
+TEST_CASE("A handle with no stop to report only drags", "[ui][sheet]")
+{
+    auto config { sheet_config() };
+    config.settle = {};
+    const auto tree { sheet_tree(config) };
+    const luil::ui_element& handle { handle_of(*tree) };
+    REQUIRE(handle.tab_stop() == false);
+    REQUIRE(handle.action(luil::ui_trigger::left_click) == nullptr);
+    REQUIRE(handle.accessibility().role == luil::access_role::none);
+    // 누를 것이 없으니 누르는 즉시 끌기다.
+    luil::interaction_controller controller {};
+    controller.set_tree(tree);
+    static_cast<void>(controller.process(luil::pointer_pressed_event { 200.0f, 410.0f, luil::pointer_button::left, at(0) }));
+    REQUIRE(dragged(events_in(controller.process(luil::pointer_moved_event { 200.0f, 412.0f, at(20) }))) == 2.0f);
+
+    // 옆 시트에는 손잡이가 없다.
+    const auto side { sheet_tree(sheet_config(luil::sheet_kind::end)) };
+    REQUIRE(handle_of(*side).visible() == false);
+    REQUIRE(handle_of(*side).tab_stop() == false);
+    REQUIRE(side->access_contains(handle_of(*side).id()) == false);
 }

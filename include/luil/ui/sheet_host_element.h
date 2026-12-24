@@ -103,10 +103,12 @@ namespace luil {
         std::function<input_action(float delta)> drag {};
         // 끌기를 놓았고 멈출 자리가 이것이다 (`settle_sheet`). 앱은 `detent`에 넣고 `drag_offset`을 0으로 되돌린다.
         // 닫는 쪽으로 정해지면 이것 대신 `dismiss(drag)`가 나간다.
+        // 손잡이를 누르거나 키·보조 기술로 멈춤점을 옮길 때도 이것이 나간다 (끌기 없이 온다).
         std::function<input_action(sheet_detent)> settle {};
         // 끌기를 놓은 순간의 높이와 속도, 멈출 자리를 한꺼번에 받는다. 앱이 놓은 속도에서 이어 움직이게 하려는 칸이다.
         //  - 있으면 놓은 결과가 `settle`과 `dismiss(drag)` 대신 이것으로 나간다. 닫는 쪽이면 `release.settle.dismiss`가 참이고
         //    닫을지는 앱이 정한다. 없으면 지금까지와 같다.
+        //  - 손잡이의 누름·키·보조 기술도 이것으로 나간다. 속도는 0이고 `settle.detent`가 옮길 멈춤점이며 닫지 않는다.
         std::function<input_action(const sheet_release&)> release {};
         // 튕김으로 보는 속도다 (초당 논리 픽셀). 놓는 순간 이보다 빠르면 가장 가까운 자리 대신 그 방향의 다음 자리로
         // 간다 — 아래로 튕기면 지금 높이보다 낮은 첫 자리(없으면 닫힘), 위로 튕기면 높은 첫 자리(없으면 전체)다.
@@ -119,6 +121,11 @@ namespace luil {
         //  - 앞에서부터 처음으로 초점을 받을 수 있는 것에 세운다. 모두 쓸 수 없으면 지금처럼 초점 없음이다.
         //  - 바깥에 다른 가둠이 서 있으면 `focus_return`과 함께 쓰이지 않는다.
         std::vector<ui_element_id> focus_return_fallbacks {};
+        // 아래 시트 손잡이의 접근 이름이다. 손잡이는 `settle`이나 `release`가 있으면 초점이 서는 단추이고, 누르면 반과
+        // 전체를 오가며 ↑는 전체, ↓는 반이다 (보조 기술에는 펼치기·접기이고 전체가 펼쳐진 상태다).
+        //  - 비면 `name`이 이름이다. 둘 다 비면 이름 없이 선다. 기본 문구는 넣지 않는다.
+        //  - 둘 다 없으면 손잡이는 끌기만 하며 초점도 접근 요소도 없다.
+        std::u8string handle_access_name {};
     };
 
     // 이 폭(논리 픽셀)에서 실제로 설 시트의 종류다 (적응형).
@@ -145,6 +152,8 @@ namespace luil {
     //  - 자리를 통째로 받아 그 안에 선다. modal이면 자리 전체를 scrim이 덮는다.
     //  - 아래 시트는 위에 끌기 손잡이가 선다. 손잡이와 시트 몸의 끌기가 `drag`를, 놓으면 `settle`이나 `dismiss(drag)`를
     //    낸다 (`release`가 있으면 그것 하나를 낸다). 시트 몸의 끌기는 안쪽 세로 목록이 맨 위(`scroll_source::at_start`)일 때만 넘겨받는다.
+    //  - 손잡이는 끌기 없이도 멈춤점을 옮긴다 — 한 번 누르기, Enter·Space, ↑↓, 보조 기술의 펼치기·접기
+    //    (`sheet_host_config::handle_access_name`).
     //  - modal이면 초점 가둠과 dialog 역할, 아니면 pane 역할이다.
     class sheet_host_element final : public ui_element
     {
