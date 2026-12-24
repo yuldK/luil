@@ -85,15 +85,11 @@ namespace luil::net {
                 == CSTR_EQUAL;
         }
 
-        [[nodiscard]] bool clear_redirect_headers(request_context& current, unsigned long& code)
-        {
-            const HINTERNET live { borrow_handle(current) };
-            if (live == nullptr)
-            {
-                code = static_cast<unsigned long>(ERROR_WINHTTP_OPERATION_CANCELLED);
-                return false;
-            }
+        // 아래 콜백 쪽 함수들의 `live`는 `dispatch_status`가 그 알림을 다루는 동안 빌려 둔 손잡이다. 그래서 다른 thread의
+        // 취소·정지가 끼어도 그 값은 닫히지 않는다.
 
+        [[nodiscard]] bool clear_redirect_headers(const request_context& current, const HINTERNET live, unsigned long& code)
+        {
             for (const http_header& header : current.request.headers)
             {
                 if (http_header_crosses_origins(header.name))
@@ -118,12 +114,12 @@ namespace luil::net {
 
         // WinHTTP가 재지정 실패로 끝낸 걸음의 3xx를 문맥에 담는다. 따라가지 않는 걸음의 답이면 참이고, 아니면 문맥을
         // 비워 실패가 그대로 남게 한다 (`refused_redirect_is_answer`). 이때는 몸을 읽을 수 없어 상태 줄과 헤더만 담긴다.
-        [[nodiscard]] bool capture_refused_redirect(request_context& current)
+        [[nodiscard]] bool capture_refused_redirect(request_context& current, const HINTERNET live)
         {
             // 3xx를 준 주소다. 헤더를 담으며 바뀌지 않게 되돌린다.
             const std::u8string from { current.final_url };
             http_error ignored {};
-            const bool captured { capture_response_head(current, ignored) };
+            const bool captured { capture_response_head(current, live, ignored) };
             current.final_url = from;
             if (captured && refused_redirect_is_answer(from, current.status_code, find_header(current.headers, u8"location")))
                 return true;
@@ -134,15 +130,8 @@ namespace luil::net {
             return false;
         }
 
-        void read_next_chunk(request_context& current)
+        void read_next_chunk(request_context& current, const HINTERNET live)
         {
-            // 손잡이를 잠금 안에서 꺼내 잠금 **밖에서** 쓴다. 그 사이 다른 thread가
-            // 닫으면 WinHTTP가 잘못된 손잡이로 거절하고, 그 실패는 아래에서 답이 된다.
-            const HINTERNET live { borrow_handle(current) };
-            if (live == nullptr)
-                return;
-
-            set_phase(current, request_phase::reading);
             if (WinHttpReadData(live, current.chunk.data(), static_cast<DWORD>(current.chunk.size()), nullptr) == FALSE)
                 finish_and_close(current, make_winhttp_error(GetLastError(), current.secure_flags));
         }
@@ -159,20 +148,15 @@ namespace luil::net {
             return WinHttpSendRequest(handle, WINHTTP_NO_ADDITIONAL_HEADERS, 0, optional, whole ? total : 0u, total, static_cast<DWORD_PTR>(current.id)) != FALSE;
         }
 
-        void receive_response(request_context& current)
+        void receive_response(request_context& current, const HINTERNET live)
         {
-            const HINTERNET live { borrow_handle(current) };
-            if (live == nullptr)
-                return;
-
-            set_phase(current, request_phase::receiving);
             if (WinHttpReceiveResponse(live, nullptr) == FALSE)
                 finish_and_close(current, make_winhttp_error(GetLastError(), current.secure_flags));
         }
 
         // 몸의 다음 조각을 쓴다. 다 썼으면 보내기 구간을 닫고 답을 기다린다.
         //  - 다 썼다는 것은 소켓이 몸을 모두 받았다는 뜻이다. 송신 버퍼에 남은 것이 나가는 시간은 받기 구간에 든다.
-        void write_next_chunk(request_context& current)
+        void write_next_chunk(request_context& current, const HINTERNET live)
         {
             const std::size_t remaining { current.upload.size() - current.upload_sent };
             if (remaining == 0)
@@ -181,13 +165,9 @@ namespace luil::net {
                     std::lock_guard lock { current.guard };
                     current.send_watch.stop();
                 }
-                receive_response(current);
+                receive_response(current, live);
                 return;
             }
-
-            const HINTERNET live { borrow_handle(current) };
-            if (live == nullptr)
-                return;
 
             const std::size_t size { std::min(remaining, http_send_chunk_bytes) };
             const std::uint8_t* const chunk { current.upload.data() + current.upload_sent };
@@ -198,17 +178,12 @@ namespace luil::net {
         }
 
         // 인증 협상이 요청을 처음부터 다시 청했다. 나눠 쓴 몸은 WinHTTP가 들고 있지 않아 우리가 다시 보낸다.
-        void resend_request(request_context& current)
+        void resend_request(request_context& current, const HINTERNET live)
         {
-            const HINTERNET live { borrow_handle(current) };
-            if (live == nullptr)
-                return;
-
             ++current.upload_resends;
             {
                 std::lock_guard lock { current.guard };
                 current.send_watch.stop();
-                current.phase = request_phase::sending;
             }
             if (send_request(current, live) == false)
                 finish_and_close(current, make_winhttp_error(GetLastError(), current.secure_flags));
@@ -228,12 +203,18 @@ namespace luil::net {
                 return;
 
             request_context& current { *owned };
+            // 닫기를 청한 뒤면 결말이 이미 적혀 있어 할 일이 없다. `HANDLE_CLOSING`이 답을 낸다.
+            const winhttp_handle::use borrowed { current.handle.borrow() };
+            const HINTERNET live { borrowed.get() };
+            if (live == nullptr)
+                return;
+
             switch (status)
             {
             case WINHTTP_CALLBACK_STATUS_SENDREQUEST_COMPLETE: {
                 if (current.upload.size() <= http_whole_upload_bytes)
                 {
-                    receive_response(current);
+                    receive_response(current, live);
                     return;
                 }
 
@@ -243,7 +224,7 @@ namespace luil::net {
                     std::lock_guard lock { current.guard };
                     current.send_watch.start(current.request.send_timeout, u8"The request exceeded send_timeout.", std::chrono::steady_clock::now());
                 }
-                write_next_chunk(current);
+                write_next_chunk(current, live);
                 return;
             }
             case WINHTTP_CALLBACK_STATUS_WRITE_COMPLETE: {
@@ -251,12 +232,12 @@ namespace luil::net {
                     std::lock_guard lock { current.guard };
                     current.send_watch.progress(std::chrono::steady_clock::now());
                 }
-                write_next_chunk(current);
+                write_next_chunk(current, live);
                 return;
             }
             case WINHTTP_CALLBACK_STATUS_HEADERS_AVAILABLE: {
                 http_error failure {};
-                if (capture_response_head(current, failure) == false)
+                if (capture_response_head(current, live, failure) == false)
                 {
                     finish_and_close(current, failure);
                     return;
@@ -275,7 +256,7 @@ namespace luil::net {
                 }
                 if (bodiless == false && content_encoded == false)
                     current.body.reserve(std::min(current.content_length_hint, http_body_reserve_limit_bytes));
-                read_next_chunk(current);
+                read_next_chunk(current, live);
                 return;
             }
             case WINHTTP_CALLBACK_STATUS_READ_COMPLETE: {
@@ -296,7 +277,7 @@ namespace luil::net {
                     finish_and_close(current, make_http_error(http_error_kind::body_too_large, u8"The response body exceeds max_body_bytes.", 0));
                     return;
                 }
-                read_next_chunk(current);
+                read_next_chunk(current, live);
                 return;
             }
             case WINHTTP_CALLBACK_STATUS_REDIRECT: {
@@ -306,7 +287,7 @@ namespace luil::net {
                 {
                     const std::u8string redirected_from { current.final_url };
                     http_error failure {};
-                    if (capture_response_head(current, failure) == false)
+                    if (capture_response_head(current, live, failure) == false)
                     {
                         finish_and_close(current, failure);
                         return;
@@ -330,7 +311,7 @@ namespace luil::net {
                     && redirect_has_same_origin(current, static_cast<const wchar_t*>(information), static_cast<std::size_t>(length)) == false)
                 {
                     unsigned long code { 0 };
-                    if (clear_redirect_headers(current, code) == false)
+                    if (clear_redirect_headers(current, live, code) == false)
                     {
                         finish_and_close(current, make_winhttp_error(code, current.secure_flags));
                         return;
@@ -350,14 +331,14 @@ namespace luil::net {
                 if (information != nullptr && length >= sizeof(WINHTTP_ASYNC_RESULT))
                     code = static_cast<const WINHTTP_ASYNC_RESULT*>(information)->dwError;
                 // 따라가지 않는 걸음은 오류가 아니라 그 3xx가 답이다. http·https가 아닌 곳은 WinHTTP가 실패로 끝낸다.
-                if (code == static_cast<unsigned long>(ERROR_WINHTTP_REDIRECT_FAILED) && capture_refused_redirect(current))
+                if (code == static_cast<unsigned long>(ERROR_WINHTTP_REDIRECT_FAILED) && capture_refused_redirect(current, live))
                 {
                     finish_and_close(current, http_error {});
                     return;
                 }
                 if (code == static_cast<unsigned long>(ERROR_WINHTTP_RESEND_REQUEST) && current.upload.size() > http_whole_upload_bytes && current.upload_resends < http_max_upload_resends)
                 {
-                    resend_request(current);
+                    resend_request(current, live);
                     return;
                 }
                 // 취소로 온 것이면 걸쇠에 이미 적힌 사유가 이긴다 (걸쇠가 스스로 그렇게 한다).
@@ -892,19 +873,9 @@ namespace luil::net {
                 return false;
             }
 
-            // 손잡이를 문맥에 걸되 단계는 `preparing` 그대로다. 이 단계에서는 취소·정지·
-            // 마감이 걸쇠만 적고 손잡이를 닫지 않는다 (`finish_and_close`) — 꾸미는 중인
-            // 손잡이는 이 thread만의 것이고, 다 꾸민 뒤 걸쇠를 보고 우리가 닫는다.
-            {
-                std::lock_guard lock { context->guard };
-                context->handle = handle;
-            }
-            // 꾸미기가 끝났거나 도중에 틀렸을 때 손잡이의 임자를 넘기는 한 자리다.
-            // 단계를 올린 뒤에 닫아야 `finish_and_close`가 실제로 손잡이를 잡는다.
-            const auto settle = [&context](const http_error& outcome) {
-                set_phase(*context, request_phase::sending);
-                finish_and_close(*context, outcome);
-            };
+            // 보내기가 돌아올 때까지 손잡이를 빌려 둔다. 그 사이의 취소·정지·마감은 결말만 적고, 손잡이는 이 함수를
+            // 나갈 때 닫힌다 (`HANDLE_CLOSING`이 답을 낸다). 그 뒤로는 임자가 사라졌을 수 있어 아무것도 만지지 않는다.
+            const winhttp_handle::use borrowed { context->handle.attach(handle) };
 
             // 나눠 쓰는 몸의 보내기 시한은 engine이 잰다 (`send_watch`). WinHTTP의 시한은 헤더를 보내는 동안과 뒷받침이다.
             static_cast<void>(WinHttpSetTimeouts(handle, timeout_value(context->request.connect_timeout), timeout_value(context->request.connect_timeout), timeout_value(context->request.send_timeout),
@@ -913,7 +884,7 @@ namespace luil::net {
             // 걸지 못하면 보내지 않는다.
             if (restrict_winhttp_request(handle, configuration_.use_integrated_authentication) == false)
             {
-                settle(make_winhttp_error(GetLastError(), 0));
+                finish_and_close(*context, make_winhttp_error(GetLastError(), 0));
                 return true;
             }
 
@@ -954,7 +925,7 @@ namespace luil::net {
             // 동기적으로 복사해 가므로 수명 문제가 아예 없다.
             if (add_winhttp_request_headers(handle, header_block) == false)
             {
-                settle(make_winhttp_error(GetLastError(), 0));
+                finish_and_close(*context, make_winhttp_error(GetLastError(), 0));
                 return true;
             }
 
@@ -962,34 +933,12 @@ namespace luil::net {
 
             // 꾸미는 동안 취소·정지가 지나갔으면 선을 건드리지 않고 접는다 — POST가
             // 취소된 뒤에 서버에 닿는 일이 없게 한다.
-            bool latched { false };
-            {
-                std::lock_guard lock { context->guard };
-                latched = context->outcome_latched;
-            }
-            if (latched)
-            {
-                settle(http_error {});
+            if (context->handle.close_requested())
                 return true;
-            }
 
+            // 비동기에서 `FALSE`는 "콜백이 오지 않는다"는 뜻이다. 그 자리에서 접는다.
             if (send_request(*context, handle) == false)
-            {
-                // 비동기에서 `FALSE`는 "콜백이 오지 않는다"는 뜻이다. 그 자리에서 접는다.
-                settle(make_winhttp_error(GetLastError(), 0));
-                return true;
-            }
-
-            // 손잡이의 임자를 넘긴다. 보내는 사이 취소·정지·마감이 지나갔으면 걸쇠에
-            // 적혀 있다 — 이제 닫는다 (`HANDLE_CLOSING`이 답을 낸다). 걸쇠가 비어
-            // 있으면 이 뒤로는 누구든 닫을 수 있다.
-            {
-                std::lock_guard lock { context->guard };
-                context->phase = request_phase::sending;
-                latched = context->outcome_latched;
-            }
-            if (latched)
-                finish_and_close(*context, http_error {});
+                finish_and_close(*context, make_winhttp_error(GetLastError(), 0));
             return true;
         }
 

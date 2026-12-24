@@ -805,6 +805,8 @@ luil_add_source_filter(luil_files "net/winhttp"
     net/winhttp/winhttp_client.cpp
     net/winhttp/winhttp_error.cpp
     net/winhttp/winhttp_error.h
+    net/winhttp/winhttp_handle.cpp
+    net/winhttp/winhttp_handle.h
     net/winhttp/winhttp_session.cpp
     net/winhttp/winhttp_session.h)
 

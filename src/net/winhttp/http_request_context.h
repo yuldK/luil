@@ -2,6 +2,7 @@
 
 #include "luil/net/http_message.h"
 #include "net/http_engine_rules.h"
+#include "net/winhttp/winhttp_handle.h"
 
 #include <windows.h>
 
@@ -40,18 +41,6 @@ namespace luil::net {
     // 미리 잡는 몸 크기의 상한이다. `Content-Length: 4 GB`가 우리 메모리를 예약하게
     // 두지 않는다 (진짜 관문은 누적 검사다 — http-client-design.md).
     inline constexpr std::size_t http_body_reserve_limit_bytes { 1024u * 1024u };
-
-    // 요청 하나가 어디까지 왔는가. 흐름을 정하는 것은 걸쇠이고, 이것이 흐름에 끼는
-    // 자리는 하나다 — `preparing`인 동안은 `finish_and_close`가 손잡이를 닫지 않는다
-    // (손잡이를 꾸미는 thread만이 그때 손잡이의 임자다).
-    enum class request_phase
-    {
-        preparing,
-        sending,
-        receiving,
-        reading,
-        finished,
-    };
 
     // 문맥의 임자다.
     //
@@ -107,12 +96,14 @@ namespace luil::net {
         std::chrono::steady_clock::time_point deadline {};
         bool has_deadline { false };
 
-        // 손잡이·단계·결말을 지킨다.
+        // `WinHttp*`에 넘길 손잡이는 여기서 빌린다. 꾸미고 보내는 thread는 그 일이 끝날 때까지, 콜백은 알림 하나를
+        // 다루는 동안 빌린다. 그 사이에 온 취소·정지·마감은 결말만 적고, 닫는 것은 마지막으로 돌려주는 쪽이다.
+        winhttp_handle handle {};
+
+        // 결말과 보내기 시계를 지킨다.
         // **이것을 쥔 채로 `WinHttp*`를 부르지 않는다** — `WinHttpCloseHandle`이 같은
         // thread에서 곧바로 `HANDLE_CLOSING`을 부를 수 있어 자기 자신에 막힌다.
         std::mutex guard {};
-        HINTERNET handle { nullptr };
-        request_phase phase { request_phase::preparing };
         bool outcome_latched { false };
         http_error outcome {};
         // 나눠 쓰는 몸이 멈춘 시간을 잰다. 콜백이 진척을 적고 pump가 넘긴 것을 본다.
@@ -142,27 +133,23 @@ namespace luil::net {
         bool redirect_headers_cleared { false };
     };
 
-    // 결말을 걸쇠에 적고(**먼저 적은 것이 이긴다**) 손잡이를 잠금 **밖에서** 닫는다.
+    // 결말을 걸쇠에 적고(**먼저 적은 것이 이긴다**) 손잡이의 닫기를 청한다.
     //
     // 취소·마감·몸 상한·`stop`이 전부 뒤이어 `ERROR_WINHTTP_OPERATION_CANCELLED`로
     // 돌아오므로, 사유를 닫기 전에 적어 두지 않으면 우리가 끊은 압축 폭탄이 "사용자가
     // 취소했다"로 보고된다.
     //  - 부른 뒤에는 문맥도 임자도 만지지 않는다. 닫기가 같은 thread에서 완료 절차를
     //    끝까지 돌 수 있어, 돌아온 시점에는 둘 다 이미 사라졌을 수 있다.
-    //  - `preparing` 단계에서는 걸쇠만 적는다 (손잡이는 꾸미는 thread가 닫는다).
+    //  - 손잡이를 누가 빌려 쓰는 중이면 닫기는 그쪽이 돌려줄 때로 밀린다 (`winhttp_handle`).
     void finish_and_close(request_context& context, const http_error& outcome) noexcept;
-
-    // 지금 손잡이의 사본이다 (닫혔으면 nullptr). 잠금 밖에서 부르기 위한 자리다.
-    [[nodiscard]] HINTERNET borrow_handle(request_context& context) noexcept;
-
-    void set_phase(request_context& context, request_phase phase) noexcept;
 
     // 받은 조각을 누적한다. `max_body_bytes`를 넘으면 거짓이다.
     // **압축을 푼 뒤의 크기라 이쪽이 진짜 관문이다** (헤더의 길이는 압축된 크기다).
     [[nodiscard]] bool append_body(request_context& context, std::span<const std::uint8_t> bytes);
 
     // 헤더가 왔다 — 상태 줄·헤더 전부·최종 URL·`Content-Length`를 문맥에 옮긴다.
-    [[nodiscard]] bool capture_response_head(request_context& context, http_error& error);
+    // `handle`은 부르는 쪽이 빌려 둔 것이다.
+    [[nodiscard]] bool capture_response_head(request_context& context, HINTERNET handle, http_error& error);
 
     // 재지정 알림이 들고 온 새 주소를 `final_url`에 적는다.
     void capture_redirect_url(request_context& context, const wchar_t* url, std::size_t length);

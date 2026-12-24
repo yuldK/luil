@@ -124,7 +124,6 @@ namespace luil::net {
 
     void finish_and_close(request_context& context, const http_error& outcome) noexcept
     {
-        HINTERNET taken { nullptr };
         {
             std::lock_guard lock { context.guard };
             if (context.outcome_latched == false)
@@ -132,33 +131,11 @@ namespace luil::net {
                 context.outcome_latched = true;
                 context.outcome = outcome;
             }
-            // 손잡이를 아직 **꾸미는 중**이면 걸쇠만 적고 손잡이는 두고 간다.
-            // 그 thread가 `WinHttpSendRequest`까지 마친 뒤 걸쇠를 보고 스스로 닫는다 —
-            // 꾸미는 중인 손잡이를 옆에서 닫으면 그 thread가 닫힌(그 사이 남에게
-            // 재사용됐을 수도 있는) 손잡이 값으로 옵션을 계속 건다.
-            if (context.phase != request_phase::preparing)
-            {
-                taken = context.handle;
-                context.handle = nullptr;
-            }
         }
 
-        // 잠금 밖이다. `WinHttpCloseHandle`이 같은 thread에서 곧바로 `HANDLE_CLOSING`을
-        // 부를 수 있고, 그 콜백이 같은 `guard`를 잡으면 자기 자신에 막힌다.
-        if (taken != nullptr)
-            static_cast<void>(WinHttpCloseHandle(taken));
-    }
-
-    HINTERNET borrow_handle(request_context& context) noexcept
-    {
-        std::lock_guard lock { context.guard };
-        return context.handle;
-    }
-
-    void set_phase(request_context& context, const request_phase phase) noexcept
-    {
-        std::lock_guard lock { context.guard };
-        context.phase = phase;
+        // 잠금 밖이다. 닫기가 같은 thread에서 곧바로 `HANDLE_CLOSING`을 부를 수 있고,
+        // 그 콜백이 같은 `guard`를 잡으면 자기 자신에 막힌다.
+        context.handle.close();
     }
 
     bool append_body(request_context& context, const std::span<const std::uint8_t> bytes)
@@ -171,15 +148,8 @@ namespace luil::net {
         return true;
     }
 
-    bool capture_response_head(request_context& context, http_error& error)
+    bool capture_response_head(request_context& context, const HINTERNET handle, http_error& error)
     {
-        const HINTERNET handle { borrow_handle(context) };
-        if (handle == nullptr)
-        {
-            error = make_http_error(http_error_kind::cancelled, u8"The request was cancelled.", 0);
-            return false;
-        }
-
         DWORD status_code { 0 };
         DWORD status_size { static_cast<DWORD>(sizeof(status_code)) };
         if (WinHttpQueryHeaders(handle, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX, &status_code, &status_size, WINHTTP_NO_HEADER_INDEX) == FALSE)
@@ -241,7 +211,6 @@ namespace luil::net {
         {
             std::lock_guard lock { context.guard };
             completion.error = context.outcome;
-            context.phase = request_phase::finished;
         }
 
         completion.status_code = context.status_code;

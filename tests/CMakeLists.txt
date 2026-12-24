@@ -1148,7 +1148,8 @@ add_executable(luil_tests
     # 선택 노드 여섯(dock·pager·time_picker·합자 caret·WebSocket·MFPlay)이다. 실제 글꼴·WinHTTP·Media Foundation을 쓰므로 여기다.
     selected_nodes_tests.cpp
     # WinHTTP WebSocket 전송의 upgrade를 test 안의 되돌이 서버로 본다 (loopback_socket_win32.cpp).
-    websocket_upgrade_tests.cpp)
+    websocket_upgrade_tests.cpp
+    winhttp_handle_tests.cpp)
 # 데스크톱 데모의 네트워크 페이지 원본을 이 test 실행 파일에서도 컴파일한다.
 target_sources(luil_tests PRIVATE
     "${PROJECT_SOURCE_DIR}/examples/demo/network_page.cpp"
