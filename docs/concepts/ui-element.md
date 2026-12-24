@@ -29,6 +29,14 @@ kind의 수는 두 대역으로 나뉜다.
 
 액션은 `std::function<std::vector<input_action>(const ui_action_context&)>`이며 상태를 직접 바꾸지 않는다. 액션은 메시지만 반환하고 logic 또는 UI가 해당 메시지를 실행한다.
 
+## 비활성
+
+`enabled()`는 element 자신의 잠금(`set_enabled`)과 조립한 요소가 전한 값(`set_parent_enabled`)이 모두 참일 때만 참이다. 비활성 element는 눌리지 않고 끌리지 않으며 Tab의 자리가 아니다.
+
+비활성은 자식에게 저절로 번지지 않는다. 부품을 스스로 조립하는 요소(목록·표·탭 막대·메뉴·알림·sheet·dock·선택기 등)가 배치하며 자기 부품에 전해, 꺼진 요소의 행·단추·막대·손잡이는 함께 꺼진다. 부모가 다시 켜져도 부품 고유의 잠금(비활성 항목, 끝에 닿은 단추)은 풀리지 않는다.
+
+앱이 넣은 것(container의 자식, 행과 칸에 앱이 지은 내용, 사이드바·sheet·그룹의 내용, 탭 막대의 꼬리)에는 번지지 않는다. 그것은 앱이 자기 element를 끈다. 그래서 stack·panel·scroll area·modal host 같은 container를 꺼도 담긴 앱 element는 그대로다.
+
 ## Drag와 draw
 
 `drag_source`/`drop_target`은 항목 이동용 ghost와 수락 여부를 제공하고, `pointer_drag_target`은 scroll bar처럼 포인터가 element 밖으로 나가도 누른 동안 연속 이동을 받는다. `on_move`에는 이전·현재 좌표가 모두 있다. OS 파일 drag는 `drag_payload::files`를 사용하며 파일을 받는 target은 `accepts`로 판정한다. 여러 항목을 함께 끄는 payload는 `dragged_owners`에 키들을 담고(`dragged_owner`는 대표 항목), 기본 ghost가 대표 이름과 나머지 개수(`+N`)를 보인다. `rejected_cursor`를 주면 받는 target이 없는 자리 위의 포인터 모양이 그것이다.

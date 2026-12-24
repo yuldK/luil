@@ -4,6 +4,7 @@
 #include "luil/ui/ui_tree.h"
 
 #include "desktop_controls.h"
+#include "raster_probe.h"
 #include "text_languages_guard.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -132,6 +133,24 @@ TEST_CASE("Read-only theme cards do not offer keyboard activation", "[ui][theme-
     REQUIRE(tree.focus_order().empty());
     for (const auto& child : tree.root()->children())
         REQUIRE(child->action(luil::ui_trigger::left_click) == nullptr);
+}
+
+TEST_CASE("A disabled accent picker draws its swatches dimmed", "[ui][theme-picker]")
+{
+    const luil::accent_definition& accent { luil::accent_catalog().front() };
+    luil::accent_picker_config config {};
+    config.owner = u8"accent";
+    for (const bool enabled : { true, false })
+    {
+        auto picker { std::make_unique<luil::accent_picker_element>(config) };
+        picker->set_enabled(enabled);
+        const luil::ui_tree tree { luil::make_arranged_tree(std::move(picker), { 0.0f, 0.0f, 400.0f, 80.0f }, 2.0f) };
+        luil::testing::raster_frame frame { 400, 80, luil::color_palette_for(luil::color_theme::dark, accent) };
+        frame.draw(tree, {});
+        const luil::ui_element* const swatch { tree.find({ luil::ui_element_kind::choice, u8"accent/" + std::u8string { accent.id } }) };
+        REQUIRE(swatch != nullptr);
+        CHECK(frame.contains_color(swatch->bounds(), accent.swatch) == enabled);
+    }
 }
 
 TEST_CASE("A disabled picker disables its choices and offers no Tab stop", "[ui][theme-picker]")

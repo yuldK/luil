@@ -10,6 +10,7 @@ add_executable(luil_core_tests
     file_dialog_gate_tests.cpp
     combo_suggestion_tests.cpp
     combo_box_element_tests.cpp
+    composite_enabled_tests.cpp
     text_document_tests.cpp
     submenu_tests.cpp
     command_tests.cpp

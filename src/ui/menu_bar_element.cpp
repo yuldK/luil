@@ -321,6 +321,7 @@ namespace luil {
             const menu_bar_item_config& item { config_.items[index] };
             const float text { std::ceil(measure.text_width(access_key_display(item.label, item.access_key), metrics.body_font_size, { metrics.font_weights.body_text })) };
             const float width { (text + 2.0f * menu_bar_item_padding) * scale };
+            children()[index]->set_parent_enabled(enabled());
             children()[index]->arrange(context.for_child({ x, context.slot.y, width, context.slot.height }));
             x += width;
         }

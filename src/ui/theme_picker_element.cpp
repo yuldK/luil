@@ -21,6 +21,8 @@
 namespace luil {
     namespace {
         constexpr float label_height { 26.0f };
+        // 비활성 견본을 옅게 그리는 alpha다 (color picker의 비활성과 같은 값).
+        constexpr float disabled_swatch_alpha { 0.4f };
         constexpr std::array preferences { theme_preference::light, theme_preference::system, theme_preference::dark };
 
         [[nodiscard]] ui_element_id card_id(const theme_picker_config& config, const theme_preference value)
@@ -116,6 +118,10 @@ namespace luil {
                 const float radius { std::min(box.width, box.height) / 2.0f - 5.0f * scale };
                 if (radius <= 0.0f)
                     return;
+                // 견본의 색은 내용이라 비활성은 색을 바꾸지 않고 통째로 옅게 그린다 (color picker와 같다).
+                const bool dim { enabled() == false };
+                if (dim)
+                    context.canvas.saveLayerAlphaf(nullptr, disabled_swatch_alpha);
                 context.canvas.drawCircle(cx, cy, radius, solid_paint(color_));
                 if (selected_ || interaction.hovered == id())
                 {
@@ -132,6 +138,8 @@ namespace luil {
                     context.canvas.drawLine(cx - 4.0f * scale, cy, cx - 1.0f * scale, cy + 3.0f * scale, tick);
                     context.canvas.drawLine(cx - 1.0f * scale, cy + 3.0f * scale, cx + 5.0f * scale, cy - 4.0f * scale, tick);
                 }
+                if (dim)
+                    context.canvas.restore();
             }
 
             [[nodiscard]] access_info accessibility() const override

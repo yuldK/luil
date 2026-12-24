@@ -652,12 +652,15 @@ namespace luil {
         area_slot.height -= horizontal_height;
         // 막대는 칸 안의 부품이라 앱이 손댈 수 없다. 칸이 읽히는 이름을 물려준다 (`list_element`와 같은 줄).
         area_->set_access_name(field_name());
+        // 흘리는 창과 막대는 칸의 부품이라 칸이 꺼지면 함께 꺼진다.
+        area_->set_parent_enabled(enabled());
         area_->arrange(context.for_child(area_slot));
         const float viewport_width { std::max(0.0f, area_->viewport().width / scale_ - gutter_width_) };
         horizontal_offset_ = config_.wrap ? 0.0f : clamp_scroll(content_width_, viewport_width, config_.scroll_x);
         if (horizontal_bar_ != nullptr)
         {
             horizontal_bar_->set_access_name(field_name());
+            horizontal_bar_->set_parent_enabled(enabled());
             horizontal_bar_->set_metrics(content_width_, viewport_width, horizontal_offset_);
             horizontal_bar_->arrange(context.for_child({ area_slot.x, area_slot.y + area_slot.height, area_->viewport().width, horizontal_height }));
         }

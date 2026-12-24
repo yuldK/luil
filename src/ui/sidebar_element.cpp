@@ -75,6 +75,12 @@ namespace luil {
         if (width <= 0.0f)
             return;
 
+        // 토글과 손잡이는 사이드바의 부품이라 사이드바가 꺼지면 함께 꺼진다. 내용은 앱의 것이라 번지지 않는다.
+        if (toggle_ != nullptr)
+            toggle_->set_parent_enabled(enabled());
+        if (handle_ != nullptr)
+            handle_->set_parent_enabled(enabled());
+
         if (content_ != nullptr)
         {
             // 토글 버튼이 있으면 그 줄만큼 내려 겹치지 않게 한다.

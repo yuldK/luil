@@ -413,6 +413,7 @@ namespace luil {
             if (config_.items[index].separator_above)
                 y += menu_separator_height * scale;
             const float row { menu_item_height_for(config_.items[index], metrics) * scale };
+            children()[index]->set_parent_enabled(enabled());
             children()[index]->arrange(context.for_child({ context.slot.x + padding, y, context.slot.width - 2.0f * padding, row }));
             y += row;
         }

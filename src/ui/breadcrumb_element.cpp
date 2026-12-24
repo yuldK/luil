@@ -262,6 +262,9 @@ namespace luil {
     void breadcrumb_element::arrange(const arrange_context& context)
     {
         set_bounds(context.slot);
+        // 조각과 접힘 단추는 경로의 부품이라 경로가 꺼지면 함께 꺼진다.
+        for (const std::unique_ptr<ui_element>& part : children())
+            part->set_parent_enabled(enabled());
         const float scale { context.scale > 0.0f ? context.scale : 1.0f };
         const measure_context measure { context.measure() };
         collapsed_ = collapsed_count(config_, measure, context.slot.width / scale);

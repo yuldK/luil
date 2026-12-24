@@ -449,6 +449,17 @@ namespace luil {
         set_bounds(context.slot);
         const float scale { context.scale > 0.0f ? context.scale : 1.0f };
 
+        // 행과 삼각형은 목록이 조립한 부품이라 목록이 꺼지면 함께 꺼진다. 창 안의 레인에 담겨 있다.
+        for (const std::unique_ptr<ui_element>& lane : view_->children())
+            for (const std::unique_ptr<ui_element>& row : lane->children())
+            {
+                row->set_parent_enabled(enabled());
+                for (const std::unique_ptr<ui_element>& part : row->children())
+                    part->set_parent_enabled(enabled());
+            }
+        if (scrollbar_ != nullptr)
+            scrollbar_->set_parent_enabled(enabled());
+
         // 막대가 서면 오른쪽 끝의 자리를 가져가고 창이 나머지를 받는다.
         //  - 창이 실제로 좁아지므로 **행의 글이 막대 밑을 지나지 않는다.**
         const auto arrange_view = [this, &context](const float width) {

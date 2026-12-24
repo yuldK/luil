@@ -435,6 +435,8 @@ namespace luil {
         void arrange(const arrange_context& context) override
         {
             set_bounds(context.slot);
+            for (const std::unique_ptr<ui_element>& part : children())
+                part->set_parent_enabled(enabled());
             const float scale { positive_scale(context.scale) };
             const rect_f box { context.slot };
             const float left { box.x + padding * scale };
@@ -621,6 +623,10 @@ namespace luil {
     void teaching_tip_element::arrange(const arrange_context& context)
     {
         set_bounds(context.slot);
+        // 덮개와 몸은 tip의 부품이라 tip이 꺼지면 함께 꺼진다.
+        if (scrim_ != nullptr)
+            scrim_->set_parent_enabled(enabled());
+        body_->set_parent_enabled(enabled());
         if (scrim_ != nullptr)
             scrim_->arrange(context);
         // 매 frame 다시 놓는다. 창 크기·배율·스크롤이 바뀌면 앱이 그 frame의 대상 사각형을 준다.

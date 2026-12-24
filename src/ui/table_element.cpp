@@ -337,6 +337,10 @@ namespace luil {
                 const measure_context measure { context.measure() };
                 const ui_metrics& metrics { measure.style_metrics() };
                 measure_leads(metrics.controls);
+                // 삼각형과 체크 칸은 표의 부품이라 표가 꺼지면 함께 꺼진다. 앱이 지은 칸과 편집기에는 번지지 않는다.
+                for (const part_place& place : places_)
+                    if (place.kind == part_kind::expander || place.kind == part_kind::check)
+                        place.part->set_parent_enabled(table_->enabled());
                 // 레인은 경계에서 행의 오른쪽 끝까지다. 고정이 풀렸으면 경계가 행의 왼쪽 끝이라 레인이 행 전체다.
                 if (lane_ != nullptr)
                 {
@@ -846,6 +850,8 @@ namespace luil {
                 const float grip { table_grip_width * scale };
                 for (const part_place& place : places_)
                 {
+                    // 머리글 칸과 손잡이는 표의 부품이라 표가 꺼지면 함께 꺼진다.
+                    place.part->set_parent_enabled(table_->enabled());
                     if (place.column >= spans.size())
                     {
                         place.part->arrange(context.for_child({}));
@@ -1371,6 +1377,7 @@ namespace luil {
         const float body_height { rows_height - horizontal_height };
         // 이름은 본문(`access_role::table`)을 지나 세로 막대까지 이어진다. 앱은 표에만 이름을 단다.
         body_->set_access_name(access_name());
+        body_->set_parent_enabled(enabled());
         body_->arrange(context.for_child({ context.slot.x, context.slot.y + header_height, context.slot.width, body_height }));
 
         if (horizontal_bar_ == nullptr)
@@ -1378,6 +1385,7 @@ namespace luil {
         // 넘치지 않는 배치에서는 숨긴다. 숨긴 막대는 그려지지도 눌리지도 않는다 (`scroll_area_element`의 세로 막대와 같다).
         horizontal_bar_->set_visible(horizontal);
         horizontal_bar_->set_enabled(horizontal);
+        horizontal_bar_->set_parent_enabled(enabled());
         if (horizontal == false)
             return;
         horizontal_bar_->set_access_name(access_name());

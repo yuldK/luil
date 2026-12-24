@@ -1012,6 +1012,7 @@ namespace luil {
         }
         // 이름은 안쪽 영역을 지나 막대까지 이어진다 (`list_element`와 같은 줄).
         area_->set_access_name(access_name());
+        area_->set_parent_enabled(enabled());
         area_->arrange(context.for_child(context.slot));
     }
 
@@ -1023,6 +1024,9 @@ namespace luil {
             , virtual_list_item_role(item, config_.row_role), virtual_list_item_is_entry(item))
         };
         row->set_hover_shape(config_.hover_shape);
+        // 행과 삼각형은 목록이 조립한 부품이라 목록의 비활성을 따른다. 앱이 지은 내용에는 번지지 않는다.
+        //  - 화면에 없는 행의 접근성 탐침(`access_item_probe`)도 같은 길이라 여기서 전한다.
+        row->set_parent_enabled(enabled());
         if (item.tooltip.empty() == false)
             row->set_tooltip(item.tooltip);
         if ((config_.select != nullptr || config_.pick != nullptr || moves_cursor()) && selectable(item))
@@ -1145,8 +1149,11 @@ namespace luil {
         {
             std::unique_ptr<ui_element> expander {};
             if (with_content && item.expansion != list_expansion::none)
+            {
                 expander = std::make_unique<tree_expander_element>(
                     virtual_list_expander_id(config_.owner, item.key), item.key, item.expansion == list_expansion::expanded, config_.set_expanded, id());
+                expander->set_parent_enabled(enabled());
+            }
             row->set_tree(true, item.depth, item.expansion, std::move(expander));
         }
         else

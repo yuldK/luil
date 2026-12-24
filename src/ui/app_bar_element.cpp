@@ -59,6 +59,9 @@ namespace luil {
         const float scale { context.scale > 0.0f ? context.scale : 1.0f };
         const float bar_height { height_for(config_) * scale };
         set_bounds({ context.slot.x, context.slot.y, context.slot.width, bar_height });
+        // 단추는 막대의 부품이라 막대가 꺼지면 함께 꺼진다.
+        for (const std::unique_ptr<ui_element>& part : children())
+            part->set_parent_enabled(enabled());
 
         const float button_size { static_cast<float>(config_.metrics.button_size) * scale };
         const float edge_padding { static_cast<float>(config_.metrics.edge_padding) * scale };

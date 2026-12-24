@@ -452,6 +452,7 @@ namespace luil {
                 close_size_ = fitted_extent(context.measure().style_metrics().controls.tab_close_size, tab_close_size, context.slot.height / positive_scale(context.scale));
                 if (close_ == nullptr)
                     return;
+                close_->set_parent_enabled(enabled());
                 // 숨을 수 있는 단추는 포인터가 올라가야 보인다. 터치에는 올림이 없어 손가락이 보이지 않는 단추를 누르게
                 // 되므로, 그 자리의 탭은 탭 자신의 것이다 (`ui_element::hover_only`).
                 close_->set_hover_only(close_hides());
@@ -886,6 +887,7 @@ namespace luil {
                 for (const std::unique_ptr<ui_element>& child : children())
                 {
                     const float width { (index < tab_widths_.size() ? tab_widths_[index] : 0.0f) * scale };
+                    child->set_parent_enabled(enabled());
                     child->arrange(context.for_child({ x, context.slot.y, width, context.slot.height }));
                     x += width;
                     ++index;
@@ -1295,6 +1297,11 @@ namespace luil {
     void tab_bar_element::arrange(const arrange_context& context)
     {
         set_bounds(context.slot);
+        // 탭과 넘침 단추는 막대의 부품이라 막대가 꺼지면 함께 꺼진다. 꼬리는 앱의 것이라 번지지 않는다.
+        for (const std::unique_ptr<ui_element>& part : children())
+            if (part.get() != trailing_)
+                part->set_parent_enabled(enabled());
+        lane_->set_parent_enabled(enabled());
         const float scale { positive_scale(context.scale) };
         style_ = config_.style.has_value() ? *config_.style : context.app_style().tab_bar;
         const std::size_t count { config_.items.size() };
