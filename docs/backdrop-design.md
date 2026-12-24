@@ -103,7 +103,7 @@ popup에서는 시스템 acrylic이 서지 않는다. `WS_POPUP`만 가진 창�
 
 시스템 배경 효과를 건 창은 캡션이 없는데도(`WM_NCCALCSIZE`가 0) 위쪽 캡션 높이만큼을 회색 띠로 따로 칠한다. `DWMWA_CAPTION_COLOR`를 `DWMWA_COLOR_NONE`으로 두면 그 띠가 효과와 같아진다. 효과를 거둘 때 `DWMWA_COLOR_DEFAULT`로 되돌린다. 보조 창도 같은 규칙이다.
 
-**명암.** 시스템 효과의 재질(mica 색·acrylic 밝기)은 창의 `DWMWA_USE_IMMERSIVE_DARK_MODE`를 따른다. 주 창과 popup은 늘 바탕 밝기(`is_dark_background`)로 걸어 둔다. 보조 창은 평소 그 속성을 걸지 않으므로 효과가 선 동안만 바탕 밝기로 걸고, 거두면 기본값으로 되돌린다 — 효과 없는 보조 창의 테두리·그림자는 그대로다.
+**명암.** 시스템 효과의 재질(mica 색·acrylic 밝기)은 창의 `DWMWA_USE_IMMERSIVE_DARK_MODE`를 따른다. 주 창·보조 창·popup은 효과와 상관없이 늘 바탕 밝기(`is_dark_background`)로 걸어 둔다. 주 창과 보조 창은 같은 길(`caption_surface::apply_frame_theme`)로 테두리 색도 함께 건다. 창마다 명암과 테두리가 갈리면 한 앱 안에서 테마가 덜 적용된 것처럼 보이기 때문이다. 보조 창은 자기 tree가 든 스타일의 값이다. 고대비에서는 건 것을 거두어 OS의 색으로 되돌린다.
 
 **accent 색 막.** accent acrylic은 기본으로 플래그 0으로 건다. 플래그 2(색 막을 쓴다)는 색 막 알파가 0x10 이하에서 거의 검게 되고 0x40에서도 한 단 어둡다. 색 막은 표면의 명암을 따라 어두운 쪽 `0x40202020`, 밝은 쪽 `0x40f3f3f3`이다 — 주 창은 창 요소의 명암(`apply_frame_theme`), popup은 OS 테두리와 같은 바탕 밝기다. 명암이 바뀌면 색 막만 다시 건다.
 

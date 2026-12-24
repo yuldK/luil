@@ -1,9 +1,6 @@
 #include "win32/secondary_surface.h"
 
-#include "luil/theme/ui_theme.h"
 #include "win32/dpi_scale.h"
-
-#include <dwmapi.h>
 
 #include <algorithm>
 #include <utility>
@@ -213,27 +210,12 @@ namespace luil::win32 {
     void secondary_surface::prepare_frame(frame_state& state)
     {
         caption_surface::prepare_frame(state);
-        apply_backdrop_theme(state);
+        // 테두리와 명암은 이 창의 tree가 든 스타일의 것이다. 배경 효과의 재질 명암도 이 값을 따른다 (backdrop-design.md).
+        apply_frame_theme(state.theme, frame_palette(state));
         // 이 창의 caption tooltip 지연도 update timer에 실리도록 여기서도 예고를 다시 건다.
         // 넘기는 것은 **이 표면의 것**이라 자기 id를 함께 준다 — 나머지 표면은
         // 발행본을 각자의 것으로 다시 거른다 (multi-window-design.md).
         context_.schedule_update_repaint(id_, state.interaction);
-    }
-
-    void secondary_surface::apply_backdrop_theme(const frame_state& state) noexcept
-    {
-        if (window_ == nullptr)
-            return;
-        // 효과가 선 창의 재질 명암(mica 색·acrylic 밝기)은 창의 어두운 모드를 따른다. 주 창은 늘 바탕 밝기로 걸어 두지만
-        // 보조 창은 지금까지 기본값(밝은 모드)이었으므로, 효과가 선 동안만 바탕 밝기로 걸고 거두면 기본값으로 되돌린다.
-        // 고대비에는 효과가 서지 않는다.
-        BOOL dark { FALSE };
-        if (backdrop_active())
-            dark = is_dark_background(frame_palette(state).window_background) ? TRUE : FALSE;
-        if (dwm_dark_.value_or(FALSE) == dark)
-            return;
-        dwm_dark_ = dark;
-        static_cast<void>(DwmSetWindowAttribute(window_, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark, sizeof(dark)));
     }
 
     void secondary_surface::request_close()
