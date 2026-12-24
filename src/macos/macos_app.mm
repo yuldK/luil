@@ -308,6 +308,8 @@ namespace luil::macos {
         float scroll_y { 0.0f };
         float max_scroll_y { 0.0f };
         popup_shape shape {};
+        // 이 판을 실은 frame의 스타일이다 (`ui_frame::style`). 휠 한 칸의 줄 높이가 그리기와 같은 스타일을 따른다.
+        std::shared_ptr<const ui_style> style {};
         bool transparent { false };
         window_backdrop backdrop { window_backdrop::none };
         std::function<input_action(popup_dismiss_reason)> dismiss {};
@@ -3978,6 +3980,7 @@ namespace luil::macos {
                 state.width = want->width;
                 state.height = want->height;
                 state.shape = resolve_popup_shape_for(*frame, *want, true);
+                state.style = frame->style;
                 state.backdrop = want->backdrop;
                 // 새 frame이 popup을 계속 실었다는 것은 앱이 상태를 유지하기로 했다는 뜻이다. 닫힘 빗장을 푼다.
                 state.dismiss = want->dismiss;
@@ -4171,7 +4174,7 @@ namespace luil::macos {
                 popup.shadow_stale = true;
             }
             popup.router.set_areas({ overlay_area { popup.id, { 0.0f, 0.0f, static_cast<float>(popup.width), static_cast<float>(popup.height) }, state.scroll_y,
-                state.max_scroll_y, popup.want.tree.get(), popup.scale } });
+                state.max_scroll_y, popup.want.tree.get(), popup.scale, state.style } });
 
             if (parent == nil)
             {
