@@ -9,16 +9,16 @@
 - `unsupported`(이 플랫폼에는 그 일이 없다);
 - `failed`(OS가 거절했다. 글이 OS의 이유를 든다).
 
-| 일 | Windows | Android |
-| --- | --- | --- |
-| 원자적 파일 교체 | 같은 폴더의 임시 파일에 write-through로 쓰고 대상의 속성·접근 규칙을 옮긴 뒤 `MoveFileExW(REPLACE_EXISTING \| WRITE_THROUGH)` | 같은 폴더의 임시 파일에 쓰고 `fsync` 뒤 `rename`, 폴더도 `fsync` |
-| 단일 인스턴스 | 이름 있는 뮤텍스 `Local\luil-instance:<이름>`. 둘째는 `send_to_primary`로 첫째의 주 창(창 속성 표식)에 인자와 작업 폴더를 `WM_COPYDATA`로 보낸다 | 지원 안 함. OS가 앱 하나에 프로세스 하나를 둔다. `primary()`는 참이고 `send_to_primary`는 `unsupported`다 |
-| 파일 잠금 | `LockFileEx`(배타, 기다리지 않음) | `flock(LOCK_EX \| LOCK_NB)` |
-| 파일 관리자에서 보이기 | `SHOpenFolderAndSelectItems`(그 파일을 고른 채로) | 지원 안 함 |
-| 외부 프로그램 실행 | `CreateProcessW`(인자를 Windows 규칙으로, 배치 파일이면 `cmd` 규칙으로 따옴표 처리) | 지원 안 함 |
-| 주소 열기 | `ShellExecuteExW`(open, 대화 상자 없이 끝날 때까지) | JNI로 `ACTION_VIEW` Intent를 Application context에서 `startActivity` |
-| 배경 우선순위 | 지금 thread의 `THREAD_MODE_BACKGROUND_BEGIN`·`END`(CPU·I/O·메모리 우선순위를 함께 내린다) | 지금 thread의 `setpriority` nice 10 / 0 |
-| 막힌 동기 I/O 취소 | `CancelSynchronousIo`(지은 thread의 핸들을 붙든다) | 지원 안 함 |
+| 일 | Windows | macOS | iOS | Android |
+| --- | --- | --- | --- | --- |
+| 원자적 파일 교체 | 같은 폴더의 임시 파일에 write-through로 쓰고 대상의 속성·접근 규칙을 옮긴 뒤 `MoveFileExW(REPLACE_EXISTING \| WRITE_THROUGH)` | 같은 폴더의 임시 파일에 쓰고 `F_FULLFSYNC`(안 되면 `fsync`) 뒤 `rename` | macOS와 같다 | 같은 폴더의 임시 파일에 쓰고 `fsync` 뒤 `rename`, 폴더도 `fsync` |
+| 단일 인스턴스 | 이름 있는 뮤텍스 `Local\luil-instance:<이름>`. 둘째는 `send_to_primary`로 첫째의 주 창(창 속성 표식)에 인자와 작업 폴더를 `WM_COPYDATA`로 보낸다 | 사용자 임시 폴더의 잠금 파일에 `flock`. 둘째는 `send_to_primary`로 그 옆의 Unix 소켓에 보낸다 | 지원 안 함. `primary()`는 참이고 `send_to_primary`는 `unsupported`다 | 지원 안 함. OS가 앱 하나에 프로세스 하나를 둔다. `primary()`는 참이고 `send_to_primary`는 `unsupported`다 |
+| 파일 잠금 | `LockFileEx`(배타, 기다리지 않음) | `flock(LOCK_EX \| LOCK_NB)` | macOS와 같다 | `flock(LOCK_EX \| LOCK_NB)` |
+| 파일 관리자에서 보이기 | `SHOpenFolderAndSelectItems`(그 파일을 고른 채로) | `NSWorkspace`의 `activateFileViewerSelectingURLs:`(Finder에서 고른 채로) | 지원 안 함 | 지원 안 함 |
+| 외부 프로그램 실행 | `CreateProcessW`(인자를 Windows 규칙으로, 배치 파일이면 `cmd` 규칙으로 따옴표 처리) | `posix_spawnp`(인자 목록 그대로) | 지원 안 함 | 지원 안 함 |
+| 주소 열기 | `ShellExecuteExW`(open, 대화 상자 없이 끝날 때까지) | `NSWorkspace`의 `openURL:` | `UIApplication`의 `openURL:`을 주 thread에 넘긴다 | JNI로 `ACTION_VIEW` Intent를 Application context에서 `startActivity` |
+| 배경 우선순위 | 지금 thread의 `THREAD_MODE_BACKGROUND_BEGIN`·`END`(CPU·I/O·메모리 우선순위를 함께 내린다) | 지금 thread의 QoS `utility` / 기본 | macOS와 같다 | 지금 thread의 `setpriority` nice 10 / 0 |
+| 막힌 동기 I/O 취소 | `CancelSynchronousIo`(지은 thread의 핸들을 붙든다) | 지원 안 함 | 지원 안 함 | 지원 안 함 |
 
 ## 원자적 파일 교체
 
@@ -61,6 +61,7 @@ const auto result = luil::replace_file_atomically(path, bytes, { .revision = ver
   - `working_directory`;
   - `show_window`(거짓이면 콘솔 창을 띄우지 않는다);
   - `wait`(참이면 끝날 때까지 기다려 `exit_code`를 싣는다).
+- macOS는 `posix_spawnp`에 인자 목록을 그대로 넘긴다. 명령 줄을 이어 짓지 않는다. 폴더를 적지 않은 이름은 `PATH`에서 찾고 `show_window`는 읽지 않는다. 아래의 찾는 규칙과 배치 파일 인용은 Windows의 것이다.
 
 ### Windows에서 무엇을 띄우는가
 
@@ -130,15 +131,15 @@ JNI로 `new Intent(Intent.ACTION_VIEW, Uri.parse(url))`을 짓고 `FLAG_ACTIVITY
 ## 배경 우선순위·I/O 취소
 
 - `set_background_priority(true)`는 **부른 thread**를 배경으로 내린다(색인 작성·섬네일 짓기). 같은 thread에서 `false`로 되돌린다. 다른 thread를 내리는 길은 두지 않았다. Windows의 배경 모드가 자기 thread만 받는다.
-- `blocking_io_canceller`는 지은 thread를 붙든다. 다른 thread에서 `cancel()`을 부르면 그 thread가 막혀 있는 동기 I/O(파일·파이프 읽기, 느린 네트워크 공유)를 끊는다. 막힌 I/O가 없으면 `not_found`다. 끊긴 쪽은 `ERROR_OPERATION_ABORTED`를 받는다. 취소는 한 번뿐이다. 다음 I/O가 다시 막히면 다시 부른다.
+- `blocking_io_canceller`는 지은 thread를 붙든다. 다른 thread에서 `cancel()`을 부르면 그 thread가 막혀 있는 동기 I/O(파일·파이프 읽기, 느린 네트워크 공유)를 끊는다. 막힌 I/O가 없으면 `not_found`다. 끊긴 쪽은 `ERROR_OPERATION_ABORTED`를 받는다. 취소는 한 번뿐이다. 다음 I/O가 다시 막히면 다시 부른다. Windows만의 일이고 다른 플랫폼에서는 `unsupported`다.
 
-## Android에서 뜻이 없는 것
+## 플랫폼에 없는 것
 
-공개 API는 두 플랫폼에 같이 있고, 플랫폼 층에서만 갈린다. 뜻이 없는 것은 `unsupported`로 답한다.
+공개 API는 모든 플랫폼에 같이 있고, 플랫폼 층에서만 갈린다. 그 플랫폼에 없는 일은 `unsupported`로 답한다.
 
-- 단일 인스턴스: OS가 앱(패키지)마다 프로세스와 task를 하나로 묶는다. `primary()`는 늘 참이고 `status()`와 `send_to_primary`는 `unsupported`다(`primary()`가 참이어도 `not_found`보다 `unsupported`가 먼저다). 둘째 프로세스가 생기지 않고, 앱을 다시 여는 요청은 Activity의 Intent로 온다. 받는 훅(`window_delegate`)도 Win32 헤더에만 있다([이유](single-instance-args-design.md)).
-- 파일 관리자·외부 프로그램: 다른 앱은 프로세스가 아니라 Intent로 열린다. 파일을 고른 채로 보여 주는 공통 파일 관리자도 없다. 주소는 예외다. `ACTION_VIEW`는 Java 코드 없이 JNI로 Application context에서 띄울 수 있어 `open_url`이 연다.
-- 막힌 I/O 취소: 같은 일을 하는 시스템 호출이 없다. 신호로 끊는 길은 앱의 다른 시스템 호출까지 흔들어 넣지 않는다.
+- 단일 인스턴스(Android·iOS): OS가 앱마다 프로세스를 하나로 묶는다. `primary()`는 늘 참이고 `status()`와 `send_to_primary`는 `unsupported`다(`primary()`가 참이어도 `not_found`보다 `unsupported`가 먼저다). 둘째 프로세스가 생기지 않는다(Android에서 앱을 다시 여는 요청은 Activity의 Intent로 온다). 두 host는 `app_delegate`만 부르므로 인자를 받는 훅(`window_delegate`)도 쓰이지 않는다([이유](single-instance-args-design.md)).
+- 파일 관리자·외부 프로그램(Android·iOS): Android의 다른 앱은 프로세스가 아니라 Intent로 열리고, iOS의 샌드박스는 다른 프로세스를 띄우지 못하게 한다. 파일을 고른 채로 보여 주는 공통 파일 관리자도 없다. 주소는 예외라 `open_url`이 연다(Android는 Java 코드 없이 JNI로 `ACTION_VIEW`를 띄우고, iOS는 `UIApplication`에 넘긴다).
+- 막힌 I/O 취소(Android·macOS·iOS): 같은 일을 하는 시스템 호출이 없다. 신호로 끊는 길은 앱의 다른 시스템 호출까지 흔들어 넣지 않는다.
 
 ## 검증
 

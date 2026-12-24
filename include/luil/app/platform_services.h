@@ -74,7 +74,7 @@ namespace luil {
 
     // 같은 이름의 인스턴스 가운데 첫째인가. 객체가 사는 동안 쥐고 없어질 때 놓는다.
     //  - Windows: 이름 있는 뮤텍스 `Local\luil-instance:<name>`(같은 사용자 세션 안에서 하나).
-    //  - Android: OS가 앱마다 프로세스를 하나로 묶는다. `primary()`는 참, `status()`는 `unsupported`다.
+    //  - Android·iOS: OS가 앱마다 프로세스를 하나로 묶는다. `primary()`는 참, `status()`는 `unsupported`다.
     //  - macOS: 사용자 임시 폴더의 잠금 파일 `luil-instance-<이름의 해시>.lock`에 건 `flock`(같은 사용자 안에서 하나).
     //    인자는 그 옆의 Unix 소켓으로 가고, 첫째의 host가 받는 자리를 연다 (src/macos/single_instance_receiver.h).
     class single_instance
@@ -97,7 +97,7 @@ namespace luil {
         //  - `failed`: 받지 않았다. 앱이 false를 답했거나, 인자가 잘못되었거나(잘못된 UTF-8, NUL, 항목 4096개·글 256 KiB 초과,
         //    이름이 UTF-16 241 코드 단위 초과), 시한이 지났거나, 첫째가 더 높은 권한이다. 시한이 지난 보내기는 첫째가 나중에 받을 수 있다.
         //  - `not_found`: 시한 안에 첫째의 주 창이 서지 않았거나 이 객체가 첫째다.
-        //  - 보내는 동안 부른 thread는 다른 메시지를 풀지 않는다. Android는 늘 `unsupported`다.
+        //  - 보내는 동안 부른 thread는 다른 메시지를 풀지 않는다. Android·iOS는 늘 `unsupported`다.
         [[nodiscard]] platform_result send_to_primary(std::span<const std::u8string> arguments, const instance_send_options& options = {}) const;
 
     private:
@@ -125,27 +125,33 @@ namespace luil {
         std::unique_ptr<state> state_ {};
     };
 
-    // 파일 관리자를 열고 그 파일(폴더면 그 폴더)을 고른 채로 둔다. 없는 경로는 `not_found`다. Android는 `unsupported`다.
+    // 파일 관리자를 열고 그 파일(폴더면 그 폴더)을 고른 채로 둔다. 없는 경로는 `not_found`다.
+    //  - Windows: 탐색기. macOS: Finder.
+    //  - Android·iOS는 `unsupported`다 (앱이 경로를 열 수 있는 파일 관리자가 없다).
     [[nodiscard]] platform_result reveal_in_file_manager(std::u8string_view path);
 
     struct launch_options
     {
         // 비어 있으면 부른 프로세스의 지금 폴더다.
         std::u8string working_directory {};
-        // 거짓이면 콘솔 창을 띄우지 않는다.
+        // 거짓이면 콘솔 창을 띄우지 않는다. Windows만 읽는다.
         bool show_window { true };
         // 참이면 끝날 때까지 기다려 `exit_code`를 싣는다.
         bool wait { false };
     };
 
-    // 외부 프로그램을 띄운다. 인자는 Windows 명령 줄 규칙(따옴표 안의 백슬래시와 따옴표)으로 이어 넘긴다.
+    // 외부 프로그램을 띄운다. 인자는 목록으로 받는다.
+    //  - Windows: 인자를 Windows 명령 줄 규칙(따옴표 안의 백슬래시와 따옴표)으로 이어 넘긴다.
     //  - Windows: 폴더를 적지 않은 이름은 실행 파일의 폴더, 시스템 폴더, Windows 폴더, `PATH`의 절대 경로에서 찾는다.
     //    **지금 폴더는 보지 않는다.** 확장자가 없으면 `.exe`를 붙인다. 지금 폴더의 파일은 `.\tool.exe`처럼 적는다.
     //  - Windows: 배치 파일(`.bat`·`.cmd`)은 시스템의 `cmd.exe`로 돌리며 인자를 `cmd`의 규칙으로 인용한다 (`&`·`|`·`%`·`!`가
     //    든 인자도 글자 그대로 간다). 줄 바꿈이 든 인자와 8191자를 넘는 명령 줄은 `failed`다. 스크립트가 인자를 다시
     //    해석하는 것(`%~1`로 따옴표를 벗기기, `call`, 지연 확장 켜기)은 막지 못한다 — 믿을 수 없는 값을 받는 배치 파일은
     //    `"%~1"`처럼 감싸 쓴다.
-    //  - Android는 `unsupported`다 (다른 앱은 프로세스가 아니라 Intent로 열린다. 주소는 `open_url`이 연다).
+    //  - macOS: `posix_spawnp`에 인자 목록을 그대로 넘긴다. 폴더를 적지 않은 이름은 `PATH`에서 찾는다.
+    //    `show_window`는 읽지 않는다.
+    //  - Android·iOS는 `unsupported`다 (Android의 다른 앱은 프로세스가 아니라 Intent로 열리고, iOS의 샌드박스는 다른 프로세스를
+    //    띄우지 못하게 한다). 주소는 `open_url`이 연다.
     [[nodiscard]] platform_result launch_program(std::u8string_view program, std::span<const std::u8string> arguments, const launch_options& options = {});
 
     struct open_url_options
@@ -168,11 +174,12 @@ namespace luil {
 
     // **부른 thread**를 배경 우선순위로 내리거나(참) 되돌린다(거짓). 색인 작성·섬네일처럼 사용자를 기다리게 하지 않는 일에 쓴다.
     //  - Windows: CPU·I/O·메모리 우선순위를 함께 내리는 배경 모드다. Android: nice 10 / 0이다.
+    //  - macOS·iOS: thread의 QoS를 `utility`로 내리고 기본으로 되돌린다.
     [[nodiscard]] platform_result set_background_priority(bool background);
 
     // 지은 thread를 붙들어, 다른 thread에서 그 thread의 막힌 동기 I/O를 끊는다.
-    //  - 막힌 I/O가 없으면 `not_found`다. 끊긴 쪽은 `ERROR_OPERATION_ABORTED`를 받는다.
-    //  - Android는 `unsupported`다 (같은 일을 하는 시스템 호출이 없다).
+    //  - Windows: 막힌 I/O가 없으면 `not_found`다. 끊긴 쪽은 `ERROR_OPERATION_ABORTED`를 받는다.
+    //  - Android·macOS·iOS는 `unsupported`다 (같은 일을 하는 시스템 호출이 없다).
     class blocking_io_canceller
     {
     public:
@@ -195,10 +202,12 @@ namespace luil {
     //  - 라이브러리는 이 값을 스스로 쓰지 않는다. `calendar_config::first_day`의 기본은 일요일 그대로이고 앱이 넣는다.
     //  - 부를 때마다 OS에 묻는다. frame마다 부르지 말고 시작할 때와 앞으로 올 때(`app_lifecycle::foreground`) 읽어 둔다.
     //  - Windows: `GetLocaleInfoEx`(`LOCALE_IFIRSTDAYOFWEEK`). Android: `java.util.Calendar.getFirstDayOfWeek()`.
+    //    macOS·iOS: `NSCalendar`의 `firstWeekday`.
     [[nodiscard]] std::optional<std::chrono::weekday> user_first_weekday();
 
     // 사용자가 고른 표시 언어의 BCP 47 태그다. 앞이 먼저다. 읽지 못하면 빈 목록이다. 어느 thread에서나 부른다.
     //  - 라이브러리 기본 문구는 이 값을 읽지 않는다. OS 언어를 따르려는 앱이 `set_text_languages(user_ui_languages())`로 넣는다.
     //  - Windows: `GetUserPreferredUILanguages`의 목록. Android: 호스트가 `AConfiguration`에서 읽어 둔 태그 하나(Activity가 다시 설 때 새로 읽는다).
+    //    macOS·iOS: `NSLocale`의 `preferredLanguages`.
     [[nodiscard]] std::vector<std::u8string> user_ui_languages();
 }
