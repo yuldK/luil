@@ -1334,6 +1334,12 @@ add_test(NAME luil_source_style
     COMMAND "${CMAKE_COMMAND}"
         "-DROOT_DIRECTORY=${PROJECT_SOURCE_DIR}"
         -P "${LUIL_CMAKE_DIRECTORY}/run_style_check.cmake")
+# 그 검사 자체를 본다.
+add_test(NAME luil_source_style_check
+    COMMAND "${CMAKE_COMMAND}"
+        "-DSOURCE_DIR=${PROJECT_SOURCE_DIR}"
+        "-DBINARY_DIR=${PROJECT_BINARY_DIR}"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/style_check_tests.cmake")
 
 add_test(NAME luil_smoke_cpu
     COMMAND "$<TARGET_FILE:luil_demo>" --renderer=cpu --smoke-test)
