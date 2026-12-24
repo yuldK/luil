@@ -277,7 +277,6 @@ namespace luil {
         //    함께 올려도 글은 버려진다(조각만 바꾸는 주소도 같다) — `navigation_completed`를 받거나 페이지의 web
         //    message를 받은 뒤에 올린다.
         //  - 보내지 않으면 `post_message_dropped`로 알린다. 그 revision은 쓴 것이라, 다시 보내려면 `post_revision`을 바꾼다.
-        //  - **macOS·iOS host는 글을 보내지 않고 알리지도 않는다.**
         std::u8string post_origin {};
 
         // 웹뷰가 낸 일을 앱 메시지로 옮긴다.

@@ -1,6 +1,7 @@
 #include "ios/webview_host_ios.h"
 
 #include "host/webview_message_gate.h"
+#include "host/webview_origin.h"
 #include "macos/webview_post.h"
 
 #import <UIKit/UIGestureRecognizerSubclass.h>
@@ -217,6 +218,10 @@ namespace luil::ios {
         bool loaded { false };
         std::uint64_t navigated_revision { 0 };
         std::uint64_t posted_revision { 0 };
+        // 주 문서가 새 문서로 옮겨 가는 중이다 (`didStartProvisionalNavigation`부터 커밋이나 실패까지).
+        bool navigating { false };
+        // 마지막으로 커밋한 주 문서의 주소다. `WKWebView.URL`은 옮겨 가는 동안 갈 곳의 주소다.
+        NSURL* document { nil };
         bool presentation_reported { false };
         // UI delegate에 실은 기본 메뉴 정책이다. 바뀌면 delegate를 다시 단다 (WebKit이 delegate의 응답 목록을 달 때 읽는다).
         std::optional<bool> context_menus_applied {};
@@ -435,15 +440,22 @@ namespace {
 - (void)webView:(WKWebView*)webView didStartProvisionalNavigation:(WKNavigation*)navigation
 {
     static_cast<void>(navigation);
+    if (self.entry != nullptr)
+        self.entry->navigating = true;
     report_simple(self.entry, self.deliver, webview_event_kind::navigation_started, url_text(webView.URL), {}, true, u8"navigation");
 }
 
 - (void)webView:(WKWebView*)webView didCommitNavigation:(WKNavigation*)navigation
 {
     static_cast<void>(navigation);
-    // 새 문서의 viewport가 핀치 인식기를 새로 세웠을 수 있다.
     if (self.entry != nullptr)
+    {
+        // 여기서부터 새 문서가 글을 받는다. 다 읽기 전에 페이지가 보낸 message에도 앱이 바로 답할 수 있다.
+        self.entry->navigating = false;
+        self.entry->document = webView.URL;
+        // 새 문서의 viewport가 핀치 인식기를 새로 세웠을 수 있다.
         apply_pinch(webView, self.entry->want.policy.pinch_zoom_enabled);
+    }
 }
 
 - (void)webView:(WKWebView*)webView didFinishNavigation:(WKNavigation*)navigation
@@ -453,6 +465,7 @@ namespace {
     if (self.entry != nullptr)
     {
         self.entry->loaded = true;
+        self.entry->navigating = false;
         apply_pinch(webView, self.entry->want.policy.pinch_zoom_enabled);
     }
     report_simple(self.entry, self.deliver, webview_event_kind::navigation_completed, url_text(webView.URL), {}, true, u8"navigation");
@@ -463,6 +476,9 @@ namespace {
 - (void)webView:(WKWebView*)webView didFailProvisionalNavigation:(WKNavigation*)navigation withError:(NSError*)error
 {
     static_cast<void>(navigation);
+    // 알리지 않는 실패도 옮겨 가기를 끝낸다. 앞 문서가 그대로 선다.
+    if (self.entry != nullptr)
+        self.entry->navigating = false;
     if (quiet_failure(error))
         return;
     NSURL* const failed { error.userInfo[NSURLErrorFailingURLErrorKey] };
@@ -472,6 +488,8 @@ namespace {
 - (void)webView:(WKWebView*)webView didFailNavigation:(WKNavigation*)navigation withError:(NSError*)error
 {
     static_cast<void>(navigation);
+    if (self.entry != nullptr)
+        self.entry->navigating = false;
     if (quiet_failure(error))
         return;
     report_simple(self.entry, self.deliver, webview_event_kind::navigation_failed, url_text(webView.URL), from_ns_string(error.localizedDescription), true, u8"navigation");
@@ -484,6 +502,7 @@ namespace {
     luil::ios::webview_host::entry* const target { self.entry };
     if (target == nullptr)
         return;
+    target->navigating = false;
     const auto now { std::chrono::steady_clock::now() };
     const bool again { target->last_render_failure.has_value() && now - *target->last_render_failure < std::chrono::seconds { 10 } };
     target->last_render_failure = now;
@@ -828,6 +847,10 @@ namespace luil::ios {
     {
         if (target.view == nil)
             return;
+        // `loadRequest:`를 부르면 `URL`이 곧바로 갈 곳으로 바뀌므로 지금 문서의 주소를 먼저 읽는다.
+        NSURL* const document { target.navigating ? target.document : target.view.URL };
+        // 이번에 낸 항해는 이 호출 안에서만 센다. 조각만 바꾸는 항해에는 거두어 줄 delegate 사건이 오지 않는다.
+        bool loading { target.navigating };
         if (target.want.navigate_revision != 0 && target.want.navigate_revision != target.navigated_revision)
         {
             target.navigated_revision = target.want.navigate_revision;
@@ -838,14 +861,35 @@ namespace luil::ios {
             else if (scheme_allowed(target.want.policy, url) == false)
                 report_simple(&target, &deliver_, webview_event_kind::navigation_blocked, target.want.navigate_url, u8"scheme: " + lowercase(from_ns_string(url.scheme)), false, {});
             else
+            {
                 [target.view loadRequest:[NSURLRequest requestWithURL:url]];
+                loading = true;
+            }
         }
         if (target.want.post_revision != 0 && target.want.post_revision != target.posted_revision)
         {
+            // 버려도 그 revision은 쓴 것이다. 남겨 두면 다시 게시되는 frame마다 다시 견주고 알린다.
             target.posted_revision = target.want.post_revision;
+            // 주소는 자르지 않고 견준다. 잘린 authority는 다른 host로 읽힐 수 있다 (host/webview_origin.h).
+            const webview_post_verdict verdict { judge_webview_post(target.want.post_origin, from_ns_string(document.absoluteString), loading) };
+            if (verdict != webview_post_verdict::send)
+                report_simple(&target, &deliver_, webview_event_kind::post_message_dropped, url_text(document), std::u8string { webview_post_drop_reason(verdict) }, false, {});
             // 다리가 그 값을 `message` 사건의 `data`로 낸다. JSON이 아닌 글은 보내지 않는다 (macos/webview_post.h).
-            if (const std::optional<std::u8string> script { macos::webview_post_script(target.want.post_message) }; script.has_value())
-                [target.view evaluateJavaScript:make_ns_string(*script) completionHandler:nil];
+            else if (const std::optional<std::u8string> script { macos::webview_post_script(target.want.post_message, target.want.post_origin) }; script.has_value())
+            {
+                // `loadRequest:` 뒤 delegate가 시작을 알리기 전에는 `URL`만 보고 갈 곳의 출처로 읽는다. 그때는 script가 앞 문서에서
+                // 버리고 거짓을 돌려주므로 여기서 알린다. 답이 늦게 와도 거둔 항목을 보지 않게 delegate를 거친다 (`tear_down`).
+                __weak LuilIosWebViewDelegate* const weak_delegate { (LuilIosWebViewDelegate*)target.delegate };
+                [target.view evaluateJavaScript:make_ns_string(*script)
+                              completionHandler:^(id result, NSError* error) {
+                                static_cast<void>(error);
+                                LuilIosWebViewDelegate* const delegate { weak_delegate };
+                                if (delegate == nil || delegate.entry == nullptr || [result isKindOfClass:[NSNumber class]] == NO || [(NSNumber*)result boolValue])
+                                    return;
+                                report_simple(delegate.entry, delegate.deliver, webview_event_kind::post_message_dropped, url_text(delegate.entry->document),
+                                    std::u8string { webview_post_drop_reason(webview_post_verdict::origin_mismatch) }, false, {});
+                              }];
+            }
         }
     }
 
