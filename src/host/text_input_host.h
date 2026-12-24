@@ -40,6 +40,8 @@ namespace luil {
     //  - 조합 중의 글은 `post_composition`으로 화면에만 보이고, 확정되면 `post_edit`의
     //    `replace_all` 하나로 초안이 바뀐다. 조합 단계가 undo 기록에 쌓이지 않는다
     //    (docs/concepts/text-input.md).
+    //  - 앱의 글이 이긴다. 조합 중에 앱이 칸의 글을 바꾸면 조합 글을 버리고 앱의 글을 IME에 싣는다. `replace_all`에는
+    //    바탕 글(`text_edit_request::base`)을 달아, 아직 보지 못한 앱의 변경도 덮지 않는다.
     class text_input_host
     {
     public:

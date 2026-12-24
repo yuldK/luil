@@ -1031,7 +1031,7 @@ namespace luil::win32 {
             uia_root_->announce_text(accessibility_action_focus());
 
         // 이 표면의 초점과 확정된 글이 바뀌었을 수 있다.
-        // 조합 중이면 session이 미룬다.
+        // 조합 중에 앱이 글을 바꿨으면 session이 조합을 끝내고 앱의 글을 싣는다.
         if (text_input_ != nullptr)
             text_input_->synchronize();
         const std::optional<screen_bounds> placement { std::exchange(next_placement_, std::nullopt) };
@@ -1927,7 +1927,7 @@ namespace luil::win32 {
         const std::optional<text_input_snapshot> value { element->text_input() };
         if (value.has_value() == false)
             return {};
-        shadow_document document { std::u8string { value->text }, value->caret, value->anchor };
+        shadow_document document { std::u8string { value->text }, value->caret, value->anchor, value->applied_sequence };
         document.secret = value->secret;
         document.multiline = value->multiline;
         document.read_only = value->read_only;

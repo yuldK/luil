@@ -6,6 +6,7 @@
 #include <textstor.h>
 #include <windows.h>
 
+#include <chrono>
 #include <cstddef>
 #include <memory>
 #include <optional>
@@ -65,11 +66,17 @@ namespace luil::win32 {
         tsf_input_session& operator=(tsf_input_session&&) = delete;
         ~tsf_input_session();
 
+        // 보낸 편집의 번호(`text_edit_request::sequence`)가 돌아오기를 기다리는 한도다. 번호를 옮기지 않거나 편집을
+        // 버리는 앱에서도 옛 그림자가 남지 않는다.
+        static constexpr std::chrono::milliseconds acknowledge_wait { 500 };
+
         // 초점과 글이 바뀌었을 수 있다.
-        // 조합 중이면 미룬다.
-        //  - 조합 도중 글이 밑에서 바뀌면 TIP이 혼란에 빠진다.
-        //    매 frame 불러도 값이 그대로면 아무 일도 없다.
-        void synchronize();
+        // 매 frame 불러도 값이 그대로면 아무 일도 없다.
+        //  - 조합 중에 앱의 글이 조합의 바탕과 달라졌으면 조합을 끝내고(조합 글은 버린다) 앱의 글을 싣는다. 조합을 먼저
+        //    끝내므로 TIP은 조합 도중에 글이 밑에서 바뀌는 것을 보지 않는다.
+        //  - 이 session이 보낸 편집을 앱이 아직 처리하지 않았으면 기다린다. TIP은 앞 음절의 확정과 다음 음절의 조합을 한
+        //    키에 이어서 내므로, 그 사이의 글은 앱이 바꾼 것이 아니라 옛것이다.
+        void synchronize(std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now());
 
         // 이 session이 붙은 HWND의 keyboard focus 수명이다.
         // focus를 잃으면 진행 중인 조합을 TSF를 통해 끝내고 문서를 떼며,

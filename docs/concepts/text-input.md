@@ -34,6 +34,29 @@ IME 조합 중에는 확정 `text`를 바꾸지 않고 화면에 표시할 전�
 
 앱은 `make_text_input_view(state, composition, target)`로 확정 초안과 해당 target의 조합 표시를 합칠 수 있다. `text_input_view::displayed_text()`는 조합 중 화면에 보이는 전체 문자열을 반환한다. 점진 검색은 `search_query(view, any_match)`를 사용하면 표시 문자열이 아무 결과도 맞히지 못하는 조합 단계에서 비어 있지 않은 확정 문자열로 물러설 수 있다. 확정 문자열이 비어 있으면 표시 문자열을 그대로 쓴다.
 
+### 조합 중에 앱이 글을 바꿀 때
+
+앱의 글이 이긴다. 조합하는 동안 앱이 같은 칸의 글을 바꾸면(자동 완성, 원격 동기화, 시간이 되어 비우기) 조합을 끝내고 앱의 글을 입력기에 싣는다. 조합 중이던 음절은 버린다. 조합을 살려 두면 조합이 끝날 때 옛 글을 바탕으로 한 전체 글이 앱의 변경을 덮고, 앱도 사용자도 그것을 모른다. 웹 브라우저에서 스크립트가 값을 바꿀 때와 같은 동작이다. caret이나 선택만 바꾼 것은 글을 바꾼 것이 아니어서 조합을 이어 간다.
+
+막는 자리는 둘이다.
+
+- **입력기 연결.** 새 tree의 확정 글이 조합의 바탕과 다르면 조합을 버린다 (Windows의 `tsf_input_session::synchronize`, Android와 iOS의 `ime_session::synchronize`). 입력기가 앞서 보낸 편집이 아직 처리되지 않았으면 기다린다.
+- **초안.** 입력기의 `replace_all`은 바탕으로 삼은 글을 `text_edit_request::base`에 싣는다. `apply_text_edit`은 초안의 글이 그 바탕일 때만 바꾸고, 아니면 글을 두고 처리 번호만 옮긴다. 입력기가 아직 보지 못한 앱의 변경도 이렇게 지킨다. 앞 편집을 필터가 다듬었으면 바탕도 같은 필터로 다듬어 견준다.
+
+바탕은 판본 번호가 아니라 글이다. 번호는 입력기가 앞서 보낸 편집과 caret 이동에도 오르므로, 번호로 견주면 빠르게 이어 친 글이 거절된다.
+
+앱이 지킬 것은 셋이다. 정책이 `text_edit_request`를 다른 메시지로 옮길 때 `base`와 `sequence`를 보존한다. `text_input_view::text`에는 초안의 글을 그대로 싣는다. 자릿수 구분 같은 꾸민 글을 실으면 바탕이 초안과 어긋나 입력기의 확정이 거절된다(필터가 꾸밈을 걷어 내면 맞는다). 사용자가 치는 동안에는 까닭 없이 초안을 바꾸지 않는다. 바꿀 때마다 조합 중이던 음절이 사라진다.
+
+macOS의 입력기 연결은 아직 이 계약을 따르지 않는다. 앱이 글을 바꿔도 조합을 이어 가고 확정 글을 그때의 선택 자리에 넣는다. 재변환의 확정은 글 전체를 바꾸므로 앱의 변경을 덮을 수 있다.
+
+### 편집의 처리 번호
+
+IME의 편집에는 `text_edit_request::sequence`가 실린다. 앱은 `apply_text_edit`로 처리하고
+`make_text_input_view`로 snapshot을 만들면 처리 번호가 자동으로 왕복한다. 편집이나 view를 직접 구현하는
+앱은 거른 입력을 포함해 처리 완료 번호를 `text_edit_state::applied_sequence`에서
+`text_input_view::applied_sequence`로 보존해야 한다. IME는 최신 번호가 돌아오기 전의 중간 snapshot을
+무시하므로 빠른 타이핑이 되돌아가지 않는다.
+
 ### 붙여넣기 상한
 
 붙여넣기 한 번이 받는 글은 `default_max_paste_units`(1,048,576 UTF-16 코드 단위, 줄 끝 CRLF는 둘)까지다. 넘는 글은 **일부만 넣지 않고 통째로 받지 않는다.** 클립보드의 크기는 다른 프로세스가 정하고 붙여넣기는 UI thread에서 글을 옮겨 담으므로 상한을 두며, 긴 로그·문서는 들어오는 크기다. 잘라 넣으면 사용자는 뒤가 빠진 것을 모른 채 저장한다. 한 줄 칸은 첫 줄의 길이를 재고, 탐색기에서 복사한 파일을 경로로 붙일 때도 같은 상한이다.
@@ -91,17 +114,13 @@ Android에서는 IME에 넘기는 문서가 여러 줄 칸임을 함께 싣는�
 
 ## Android IME
 
-IME의 `replace_all`에는 caret과 anchor 및 `text_edit_request::sequence`가 함께 온다. 앱은
-`apply_text_edit`로 처리하고 `make_text_input_view`로 snapshot을 만들면 처리 번호가 자동으로
-왕복한다. 편집이나 view를 직접 구현하는 앱은 거른 입력을 포함해 처리 완료 번호를
-`text_edit_state::applied_sequence`에서 `text_input_view::applied_sequence`로 보존해야 한다.
-IME는 최신 번호가 돌아오기 전의 중간 snapshot을 무시하므로 빠른 타이핑이 되돌아가지 않는다.
+IME의 `replace_all`에는 caret과 anchor 및 [처리 번호](#편집의-처리-번호)가 함께 온다.
 
 Android에서는 GameActivity가 주는 GameTextInput이 IME(`InputConnection`)를 맡는다. 앱 쪽 Java 코드는 없다. [`ime_session`](../../src/android/android_text_input.h)이 TSF의 shadow document와 같은 원리로 IME와 초점 칸을 잇는다.
 
 - 초점이 텍스트 칸에 서면 그 칸의 확정 글과 선택을 IME에 넘기고 소프트 키보드를 띄운다. 떠나면 내린다. 사용자가 내린 키보드는 같은 칸을 다시 누르면 다시 뜬다.
 - IME가 고친 상태가 오면 조합 범위가 있을 때는 `text_composition_event`로 화면에만 보이고, 조합이 없으면 `replace_all` 하나로 확정한다. 초점이 옮겨 가면 조합 중이던 글을 옛 칸에 확정한다.
-- **앱 쪽 글이 바뀌었을 때만** IME에 넘긴다. IME가 고친 글이 logic을 거쳐 돌아오는 동안 앱의 글은 아직 옛것이라, 그 사이에 넘기면 IME가 되돌아간다. 돌아온 글이 IME의 것과 다르면(하드웨어 키, 붙여넣기, 앱의 입력 거르기) 그때 넘긴다.
+- **앱 쪽 글이 바뀌었을 때만** IME에 넘긴다. IME가 고친 글이 logic을 거쳐 돌아오는 동안 앱의 글은 아직 옛것이라, 그 사이에 넘기면 IME가 되돌아간다. 돌아온 글이 IME의 것과 다르면(하드웨어 키, 붙여넣기, 앱의 입력 거르기) 그때 넘긴다. 조합 중에 바뀌었으면 조합을 버리고 넘긴 뒤 IME 연결을 다시 시작한다(`GameActivity_restartInput`). 상태만 바꾸면 자기 조합 버퍼를 이어 가는 IME가 있기 때문이다.
 - GameTextInput의 선택·조합 범위는 **UTF-16 코드 단위**이고 글은 Java의 modified UTF-8이다 (기기에서 `'사'` 3바이트에 선택 1로 확인했다). 둘 다 UTF-8 byte offset으로 옮긴다.
 - 하드웨어 키보드의 글자도 IME가 먼저 받는다. Gboard 한국어 모드는 `a`·`b`를 두벌식 `ㅁ`·`ㅠ`로 조합해 IME 상태로 보내므로 키 경로와 겹치지 않는다. IME가 받지 않은 키만 키 이벤트로 온다.
 - 키보드의 완료 단추(`IME_ACTION_DONE`)는 Enter 키로 보낸다. 가로 화면에서 전체 화면 편집기로 바뀌지 않게 한다 (`IME_FLAG_NO_EXTRACT_UI`). 이 값은 키보드를 띄울 때마다 정하고 IME 연결을 다시 세운다 — 연결은 창이 초점을 얻을 때 이미 만들어져 있다. Gboard 한국어 자판은 이때도 단추를 "↵"로 그리지만 누르면 완료 동작이 온다. 그래도 IME가 줄바꿈을 글로 넣으면 한 줄 칸은 그것을 걷어 내고 Enter로 보낸다. 여러 줄 칸은 그 줄바꿈이 곧 글이다 (위의 "여러 줄 칸").

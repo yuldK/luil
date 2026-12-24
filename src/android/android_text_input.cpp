@@ -206,6 +206,7 @@ namespace luil::android {
                 edit.offset = composed_.caret;
                 edit.anchor = composed_.anchor;
                 edit.sequence = edit_sequence.fetch_add(1, std::memory_order_relaxed) + 1;
+                edit.base = std::make_shared<const std::u8string>(document_.text);
                 if (host_->retained_input_editable())
                 {
                     // 거절된 전송은 다음 동기화에서 재시도한다.
@@ -291,8 +292,6 @@ namespace luil::android {
             secret_ = secret;
             update_keyboard(keyboard_shown_);
         }
-        if (composing_)
-            return;
         // **앱 쪽 글이 바뀌었을 때만** IME에 넘긴다. IME가 고친 글은 logic을 거쳐 돌아오는
         // 동안 앱의 글이 아직 옛것이다 — 그 사이에 옛 글을 넘기면 IME가 되돌아간다.
         //  - 돌아온 글이 IME의 것과 같으면 넘길 것이 없다. 다르면 앱이 따로 바꾼 것이다
@@ -300,6 +299,24 @@ namespace luil::android {
         const text_input_document committed { host_->committed_document() };
         if (pending_sequence_ != 0 && committed.applied_sequence < pending_sequence_)
             return;
+        if (composing_)
+        {
+            // 바탕이 그대로면 조합을 이어 간다. caret만 움직인 것은 앱이 글을 바꾼 것이 아니다.
+            if (committed.text == document_.text)
+                return;
+            // 앱의 글이 이긴다. 조합 글을 확정하면 앱이 바꾼 글을 덮으므로 버린다.
+            composing_ = false;
+            text_composition_event clear {};
+            clear.target = *target_;
+            host_->post_composition(std::move(clear));
+            pending_sequence_ = 0;
+            observed_ = committed;
+            document_ = committed;
+            send(document_);
+            if (platform_.restart)
+                platform_.restart();
+            return;
+        }
         const bool acknowledged { pending_sequence_ != 0 };
         pending_sequence_ = 0;
         if (committed == observed_ && acknowledged == false)
@@ -381,11 +398,8 @@ namespace luil::android {
         composing_ = false;
         const text_input_document document { state.text, caret, anchor };
         if (document != document_)
-        {
-            document_ = document;
             // 조합 없이 IME가 곧바로 쓴 글이거나 조합이 끝난 글이다. 확정된 글이므로 초안으로 보낸다.
             post_document(document);
-        }
         if (was_composing)
         {
             text_composition_event clear {};
@@ -469,7 +483,6 @@ namespace luil::android {
             return;
         composing_ = false;
         // 조합 중이던 글을 그대로 확정한다 (TSF가 초점 상실에서 하는 것과 같다).
-        document_ = composed_;
         post_document(composed_);
         text_composition_event clear {};
         clear.target = *target_;
@@ -487,6 +500,7 @@ namespace luil::android {
 
     void ime_session::post_document(const text_input_document& document)
     {
+        const text_input_document base { std::exchange(document_, document) };
         if (host_->committed_document().read_only)
             return;
         text_edit_request edit {};
@@ -496,6 +510,7 @@ namespace luil::android {
         edit.offset = document.caret;
         edit.anchor = document.anchor;
         edit.sequence = edit_sequence.fetch_add(1, std::memory_order_relaxed) + 1;
+        edit.base = std::make_shared<const std::u8string>(base.text);
         pending_sequence_ = edit.sequence;
         host_->post_edit(std::move(edit));
     }
