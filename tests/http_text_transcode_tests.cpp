@@ -1,5 +1,6 @@
 #if defined(_WIN32)
 #include "net/http_engine_rules.h"
+#include "net/http_utf16_text.h"
 #include "net/winhttp/http_text_transcode.h"
 #endif
 
@@ -9,6 +10,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -65,6 +67,44 @@ TEST_CASE("The shared charset aliases agree with the Windows code page table", "
 
         INFO(std::string(alias.name.begin(), alias.name.end()));
         CHECK(luil::net::charset_code_page(alias.name) == expected);
+    }
+}
+
+// Android·macOS·iOS의 UTF-16 변환(net/http_utf16_text.h)은 Windows의 변환기와 같은 이름을 읽고 같은 글을 내며 같은
+// 바이트를 거절한다. 거절의 까닭은 글이 다르다 (Windows는 Win32 코드를 싣는다).
+TEST_CASE("The shared UTF-16 conversion agrees with the Windows transcoder", "[net][body]")
+{
+    const std::vector<std::vector<std::uint8_t>> bodies {
+        {},
+        { 0x5Cu, 0xD5u, 0x41u, 0x00u },
+        { 0xD5u, 0x5Cu, 0x00u, 0x41u },
+        { 0xFFu, 0xFEu },
+        { 0xFFu, 0xFEu, 0x5Cu, 0xD5u },
+        { 0xFEu, 0xFFu, 0xD5u, 0x5Cu },
+        { 0xFFu, 0xFEu, 0xFFu, 0xFEu, 0x41u, 0x00u },
+        { 0x3Du, 0xD8u, 0x00u, 0xDEu },
+        { 0xD8u, 0x3Du, 0xDEu, 0x00u },
+        { 0x41u, 0x00u, 0x00u, 0x00u, 0x42u, 0x00u },
+        { 0x41u, 0x00u, 0x42u },
+        { 0x41u, 0x00u, 0x3Du, 0xD8u },
+        { 0x3Du, 0xD8u, 0x41u, 0x00u },
+        { 0x00u, 0xDEu, 0x41u, 0x00u },
+        { 0xD8u, 0x3Du },
+    };
+    const luil::net::http_text_transcoder windows { luil::net::codepage_text_transcoder() };
+    for (const luil::net::utf16_name& name : luil::net::utf16_names)
+    {
+        INFO(std::string(name.name.begin(), name.name.end()));
+        CHECK(luil::net::charset_code_page(name.name) == (name.order == luil::net::utf16_order::big ? luil::net::utf16be_code_page : luil::net::utf16le_code_page));
+        for (std::size_t index { 0 }; index < bodies.size(); ++index)
+        {
+            INFO("body " << index);
+            std::u8string expected_error {};
+            std::u8string error {};
+            const std::u8string expected { windows(bodies[index], name.name, expected_error) };
+            CHECK(luil::net::transcode_utf16(bodies[index], name.order, name.name, error) == expected);
+            CHECK(error.empty() == expected_error.empty());
+        }
     }
 }
 
