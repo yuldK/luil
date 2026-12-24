@@ -2399,6 +2399,53 @@ TEST_CASE("The rich text toolbar and the text fields of the mobile basics page f
     }
 }
 
+TEST_CASE("The picture captions and two line status labels of the mobile basics page grow with the text size", "[mobile-demo][basics][layout]")
+{
+    // 글자 배율 표를 세웠다가 되돌린다.
+    struct scale_guard
+    {
+        explicit scale_guard(const float ratio)
+        {
+            std::vector<float> sizes {};
+            for (int size = 0; size <= 64; ++size)
+                sizes.push_back(static_cast<float>(size) * ratio);
+            REQUIRE(luil::set_system_font_sizes(std::move(sizes)));
+        }
+
+        ~scale_guard()
+        {
+            static_cast<void>(luil::set_system_font_sizes({}));
+        }
+    };
+
+    for (const float ratio : { 1.0f, 2.0f })
+    {
+        CAPTURE(ratio);
+        const scale_guard guard { ratio };
+        // label이 잘리지 않는 한 줄의 높이다.
+        const float line { luil::label_element::height_for(luil::label_config { .font_size = mobile_demo::note_text_size }) };
+        mobile_demo::basics_page page {};
+        auto content { page.build(400.0f, 1.0f) };
+        const luil::ui_tree tree { luil::make_arranged_tree(std::move(content.element), { 0.0f, 0.0f, 400.0f, content.height }, 1.0f) };
+        const auto bounds = [&tree](const luil::ui_element_kind kind, const std::u8string_view owner) {
+            const luil::ui_element* const element { tree.find({ kind, std::u8string { owner } }) };
+            REQUIRE(element != nullptr);
+            return element->bounds();
+        };
+        for (const std::u8string_view owner : { u8"picture-contain", u8"picture-cover", u8"film-sweep", u8"film-spinner" })
+            CHECK(bounds(mobile_demo::kind_text, owner).height >= line);
+        for (const std::u8string_view owner : { u8"code-status", u8"line-break-status", u8"readonly-undo-keys" })
+            CHECK(bounds(mobile_demo::kind_text, owner).height >= 2.0f * line);
+        // 이름이 커진 만큼 그 줄도 높아져 그림이 줄 밖으로 밀리지 않는다.
+        for (const auto& [row, picture] : { std::pair { u8"pictures", u8"contain" }, std::pair { u8"pictures", u8"cover" }, std::pair { u8"films", u8"sweep" }, std::pair { u8"films", u8"spinner" } })
+        {
+            const luil::rect_f outer { bounds(mobile_demo::kind_layout, row) };
+            const luil::rect_f image { bounds(mobile_demo::kind_picture, picture) };
+            CHECK(image.y + image.height <= outer.y + outer.height + 0.5f);
+        }
+    }
+}
+
 TEST_CASE("Undoing a reorder on the mobile list page brings back the earlier order and the buttons follow", "[mobile-demo][lists][undo]")
 {
     mobile_demo::lists_page page {};

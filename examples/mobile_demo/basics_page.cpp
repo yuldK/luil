@@ -43,9 +43,15 @@ namespace mobile_demo {
             return pressable_height(luil::default_ui_style().metrics.controls.control_height);
         }
 
+        // 칸과 그림 위에 붙는 이름 한 줄의 높이다. 시스템 글자 배율만큼 커진다.
+        [[nodiscard]] float caption_line_height() noexcept
+        {
+            return luil::text_line_height(note_text_size, note_line_height - note_text_size);
+        }
+
         [[nodiscard]] float input_block_height() noexcept
         {
-            return luil::text_line_height(note_text_size, note_line_height - note_text_size) + 4.0f + field_height();
+            return caption_line_height() + 4.0f + field_height();
         }
 
         // 숫자 칸의 범위다. 라이브러리 거르기(`number_input_filter`)는 친 글자 하나만 거른다(전각 숫자는 ASCII로 옮긴다). 붙여넣기와 IME 확정 조각은 그대로 들어간다.
@@ -471,13 +477,8 @@ namespace mobile_demo {
         code.spans = code_spans;
         column.add(std::make_unique<luil::text_area_element>(luil::ui_element_id { kind_code_input }, make_input_view(code_, target_code), std::move(code)), 160.0f);
         column.gap(4.0f);
-        // 상태 줄은 폭이 좁은 휴대폰에서 두 줄로 접는다.
-        luil::label_config code_status {};
-        code_status.text = demo::code_status_text(demo::count_code_spans(*code_spans), highlighter_.stats().relexed);
-        code_status.font_size = note_text_size;
-        code_status.color = luil::label_color_role::dim;
-        code_status.wrap = true;
-        column.add(std::make_unique<luil::label_element>(luil::ui_element_id { kind_text, u8"code-status" }, std::move(code_status)), 2.0f * note_line_height);
+        // 상태 줄은 폭이 좁은 휴대폰에서 두 줄로 접는다. 글자 배율이 커서 더 접히면 그 줄 수만큼 잡는다.
+        column.wrapped_note(u8"code-status", demo::code_status_text(demo::count_code_spans(*code_spans), highlighter_.stats().relexed), width, scale, nullptr, 2);
         column.gap(24.0f);
 
         // 줄 나눔 칸이다. 같은 글을 같은 폭의 여러 줄 label과 여러 줄 칸에 위아래로 놓고, 스위치로 정책을 바꾼다.
@@ -506,12 +507,7 @@ namespace mobile_demo {
             column.gap(6.0f);
             column.add(std::move(area), demo::line_break_area_height, demo::line_break_cell_width);
             column.gap(4.0f);
-            luil::label_config line_break_status {};
-            line_break_status.text = status;
-            line_break_status.font_size = note_text_size;
-            line_break_status.color = luil::label_color_role::dim;
-            line_break_status.wrap = true;
-            column.add(std::make_unique<luil::label_element>(luil::ui_element_id { kind_text, u8"line-break-status" }, std::move(line_break_status)), 2.0f * note_line_height);
+            column.wrapped_note(u8"line-break-status", status, width, scale, nullptr, 2);
         }
         column.gap(24.0f);
 
@@ -526,19 +522,14 @@ namespace mobile_demo {
             area->set_access_name(u8"읽기 전용 안내 칸");
             column.add(std::move(area), 72.0f);
             column.gap(4.0f);
-            luil::label_config undo_status {};
-            undo_status.text = undo_keys_.text();
-            undo_status.font_size = note_text_size;
-            undo_status.color = luil::label_color_role::dim;
-            undo_status.wrap = true;
-            column.add(std::make_unique<luil::label_element>(luil::ui_element_id { kind_text, u8"readonly-undo-keys" }, std::move(undo_status)), 2.0f * note_line_height);
+            column.wrapped_note(u8"readonly-undo-keys", undo_keys_.text(), width, scale, nullptr, 2);
         }
         column.gap(24.0f);
 
         // 그림 둘을 나란히 둔다. 칸은 폭의 절반씩이다.
         column.add(make_pair_row(u8"pictures", make_labeled_picture(u8"contain", u8"contain — 남는 자리는 바탕", luil::image_fit::contain, u8"그러데이션 견본, 전부 보이게"),
                        make_labeled_picture(u8"cover", u8"cover — 넘친 만큼 잘림", luil::image_fit::cover, u8"그러데이션 견본, 칸을 덮게")),
-            note_line_height + 4.0f + picture_height);
+            caption_line_height() + 4.0f + picture_height);
         column.gap(4.0f);
         // 읽지 못한 그림은 조용히 비지 않는다 — 이유가 화면에 남는다.
         if (picture_.valid() == false)
@@ -562,7 +553,7 @@ namespace mobile_demo {
         // 그림이 다른 바탕 위에서 돈다.
         column.add(make_pair_row(u8"films", make_labeled_film(u8"sweep", u8"webp (16장 · 80 ms)", sweep_, u8"띠 하나가 왼쪽에서 오른쪽으로 훑고 지나가는 그러데이션"),
                        make_labeled_film(u8"spinner", u8"gif (12장 · 90 ms)", spinner_, u8"점 열둘이 둥글게 놓이고 밝은 점 하나가 시계 방향으로 도는 표시")),
-            note_line_height + 4.0f + film_height);
+            caption_line_height() + 4.0f + film_height);
         column.gap(4.0f);
         if (sweep_.valid() == false || spinner_.valid() == false)
             column.body(u8"film-status", u8"움직이는 그림을 읽지 못했다 — " + film_error_.message);
@@ -667,7 +658,7 @@ namespace mobile_demo {
     {
         luil::stack_config config {};
         auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"picture-" + owner }, config) };
-        column->add(make_label(luil::ui_element_id { kind_text, u8"picture-" + owner }, std::move(label), note_text_size, luil::label_color_role::dim), note_line_height);
+        column->add(make_label(luil::ui_element_id { kind_text, u8"picture-" + owner }, std::move(label), note_text_size, luil::label_color_role::dim), caption_line_height());
         column->add_gap(4.0f);
         column->add(
             std::make_unique<luil::image_element>(luil::ui_element_id { kind_picture, std::move(owner) }, luil::image_config { .image = picture_, .fit = fit, .description = std::move(description) }),
@@ -679,7 +670,7 @@ namespace mobile_demo {
     {
         luil::stack_config config {};
         auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"film-" + owner }, config) };
-        column->add(make_label(luil::ui_element_id { kind_text, u8"film-" + owner }, std::move(label), note_text_size, luil::label_color_role::dim), note_line_height);
+        column->add(make_label(luil::ui_element_id { kind_text, u8"film-" + owner }, std::move(label), note_text_size, luil::label_color_role::dim), caption_line_height());
         column->add_gap(4.0f);
         // element는 재생 시계를 들지 않는다. frame마다 이 config에 실리는 것이 시계이고, 어느 장인지는
         // 그리는 시각에서 매번 새로 나온다 (image_element.h). 그래서 필름 둘에 같은 시계를 실으면 둘이
