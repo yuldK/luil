@@ -276,7 +276,10 @@ namespace luil {
         const float right { box.x + box.width };
         const auto place = [&](ui_element& child, const float width) {
             const float clipped { std::max(0.0f, std::min(width, right - x)) };
-            child.arrange({ { x, box.y, clipped, box.height }, scale });
+            // 부품도 경로가 받은 치수·스타일·측정기로 배치한다. 배율만 위에서 바로잡은 값이다.
+            arrange_context part { context.for_child({ x, box.y, clipped, box.height }) };
+            part.scale = scale;
+            child.arrange(part);
             x += clipped;
         };
         const std::size_t pinned { pinned_count(config_) };

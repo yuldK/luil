@@ -10,6 +10,7 @@
 #include "host/frame_state.h"
 #include "host/text_edit_menu.h"
 #include "luil/text/string_table.h"
+#include "luil/ui/breadcrumb_element.h"
 #include "luil/ui/combo_box_element.h"
 #include "luil/ui/markdown_element.h"
 #include "luil/ui/virtual_list_element.h"
@@ -509,6 +510,34 @@ TEST_CASE("The suggestion popup of a combo box takes the style the combo box was
     const luil::ui_popup measured { popup_of(style.get(), &metrics) };
     REQUIRE(measured.height == 90.0f);
     REQUIRE(measured.tree->style()->metrics == metrics);
+}
+
+TEST_CASE("The parts of a breadcrumb take the frames measured with the arranging context", "[ui][style][tree-style][breadcrumb]")
+{
+    // 글 폭은 바이트마다 글자 크기의 절반이라 글꼴이 없어도 같다.
+    const luil::text_measurer measurer { [](const std::u8string_view text, const float pixel_size) { return static_cast<float>(text.size()) * pixel_size / 2.0f; } };
+    const std::shared_ptr<luil::ui_style> style { make_style(20.0f, tree_window) };
+    style->metrics.controls.row_height = 40.0f;
+
+    luil::breadcrumb_config config {};
+    config.owner = u8"path";
+    config.segments = { { u8"users", u8"Users", false }, { u8"report", u8"report", false } };
+    const float height { luil::breadcrumb_element::height_for(config, style->metrics) };
+    REQUIRE(height == 40.0f);
+    luil::breadcrumb_element bar { config };
+    bar.arrange({ .slot = { 0.0f, 0.0f, 300.0f, height }, .scale = 1.0f, .measurer = &measurer, .style = style.get() });
+
+    // 조각 폭은 잰 글에 양옆 여백 6을 더한 값이고, 높이는 막대가 받은 자리의 높이다.
+    const auto frame_of = [&bar](const std::u8string_view key) {
+        for (const std::unique_ptr<luil::ui_element>& part : bar.children())
+            if (part->id() == luil::breadcrumb_segment_id(u8"path", key))
+                return part->bounds();
+        return luil::rect_f {};
+    };
+    REQUIRE(frame_of(u8"users").width == 42.0f);
+    REQUIRE(frame_of(u8"users").height == 40.0f);
+    REQUIRE(frame_of(u8"report").width == 48.0f);
+    REQUIRE(frame_of(u8"report").height == 40.0f);
 }
 
 TEST_CASE("The text edit menu takes the given style", "[ui][style][tree-style][text-edit-menu]")
