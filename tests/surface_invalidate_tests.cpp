@@ -14,7 +14,7 @@ namespace {
     // 시계를 읽지 않고 세운 기준 시각이다.
     // 예고를 앞뒤로 옮겨도 음수가 되지 않게 넉넉히 잡는다.
     constexpr std::chrono::steady_clock::time_point base { std::chrono::seconds { 1000 } };
-    // 창이 실제로 쓰는 연속 애니메이션 주기다 (win32_window.cpp의 33ms).
+    // 창이 실제로 쓰는 연속 애니메이션 주기다 (application_window_repaint.cpp의 33ms).
     constexpr std::chrono::milliseconds continuous { 33 };
 
     // tree는 **주소만** 쓰이므로 내용이 필요 없다.

@@ -171,7 +171,7 @@ shell->add_flexible(std::make_unique<luil::page_transition_element>(luil::page_t
 
 ### Win32
 
-고칠 플랫폼 파일이 없다. 요소의 `next_update`를 [win32_window.cpp](../src/win32/win32_window.cpp) 2070~2113줄의 다시 그리기 timer가 받고, 움직임 줄이기는 [system_appearance_win32.cpp](../src/win32/system_appearance_win32.cpp)의 `read_reduce_motion`이 이미 채운다. `win32_window.cpp`·`window_surface.cpp`·`surface_input.cpp`를 고치지 않는다. `draw_frame`([frame_state.cpp](../src/host/frame_state.cpp) 107~115줄)도 그대로라 검사기는 지금 tree만 본다. WebView2와 네이티브 자식 표면은 표면 좌표의 구멍과 창으로 서서 함께 움직이지 않는다. 그런 화면은 전환하지 않는다.
+고칠 플랫폼 파일이 없다. 요소의 `next_update`를 [application_window_repaint.cpp](../src/win32/application_window_repaint.cpp)의 `arm_update_timer`가 받고, 움직임 줄이기는 [system_appearance_win32.cpp](../src/win32/system_appearance_win32.cpp)의 `read_reduce_motion`이 이미 채운다. `win32_window.cpp`·`window_surface.cpp`·`surface_input.cpp`를 고치지 않는다. `draw_frame`([frame_state.cpp](../src/host/frame_state.cpp) 107~115줄)도 그대로라 검사기는 지금 tree만 본다. WebView2와 네이티브 자식 표면은 표면 좌표의 구멍과 창으로 서서 함께 움직이지 않는다. 그런 화면은 전환하지 않는다.
 
 ### Android
 
