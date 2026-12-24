@@ -1,6 +1,7 @@
 #include "luil/app/file_watcher.h"
 
 #include "host/file_watch_batch.h"
+#include "macos/file_name_match.h"
 #include "macos/macos_text.h"
 
 #import <Foundation/Foundation.h>
@@ -303,7 +304,10 @@ namespace luil {
         target->subtree = scope == file_watch_scope::subtree;
         if (scope == file_watch_scope::file)
         {
-            target->batch.set_name_filter([wanted = macos::widen(name)](const std::u8string_view candidate) { return candidate == wanted; });
+            // FSEvents는 디스크의 이름으로 알린다. 앱은 대소문자나 조합형·분해형이 다른 이름으로도 같은 파일을 읽고 쓴다.
+            target->batch.set_name_filter([wanted = macos::widen(name), ignores_case = macos::folder_ignores_case(canonical)](const std::u8string_view candidate) {
+                return macos::same_file_name(candidate, wanted, ignores_case);
+            });
         }
         std::uint64_t ticket_value { 0 };
         {
