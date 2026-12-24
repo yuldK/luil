@@ -98,6 +98,12 @@ TEST_CASE("iOS save names stay inside the selected folder and append a missing e
     request.default_name.clear();
     request.filters.front().extensions = { u8"*.txt/other" };
     REQUIRE_FALSE(luil::ios::save_file_name(request).has_value());
+
+    // 확장자는 첫 거르개에서만 찾는다. 첫 거르개에 구체적인 확장자가 없으면 뒤 거르개의 것을 붙이지 않는다.
+    request.filters = { { u8"All", { u8"*" } }, { u8"Text", { u8"*.txt" } } };
+    REQUIRE(luil::ios::save_file_name(request) == u8"Untitled");
+    request.default_name = u8"문서";
+    REQUIRE(luil::ios::save_file_name(request) == u8"문서");
 }
 
 TEST_CASE("File dialog consumers hold folder access until the last result copy is released", "[file_dialog][ios]")
