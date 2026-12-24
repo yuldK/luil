@@ -463,6 +463,17 @@ namespace {
     report_simple(self.entry, self.deliver, webview_event_kind::permission_denied, url_text(frame.request.URL != nil ? frame.request.URL : webView.URL), name, true, u8"permission request");
 }
 
+// 위치다. macOS 27부터 WebKit이 묻는다. 그 아래에서는 WebKit이 스스로 거절해 여기로 오지 않는다.
+- (void)webView:(WKWebView*)webView
+    requestGeolocationPermissionForOrigin:(WKSecurityOrigin*)origin
+                         initiatedByFrame:(WKFrameInfo*)frame
+                          decisionHandler:(void (^)(WKPermissionDecision))decisionHandler API_AVAILABLE(macos(27.0))
+{
+    static_cast<void>(origin);
+    decisionHandler(WKPermissionDecisionDeny);
+    report_simple(self.entry, self.deliver, webview_event_kind::permission_denied, url_text(frame.request.URL != nil ? frame.request.URL : webView.URL), u8"geolocation", true, u8"permission request");
+}
+
 - (void)userContentController:(WKUserContentController*)controller didReceiveScriptMessage:(WKScriptMessage*)message
 {
     static_cast<void>(controller);
