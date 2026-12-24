@@ -144,7 +144,7 @@ controls.fit_label = u8"Fit";
 - **ink.** 캔버스의 기본 이름은 `ink_canvas_name()`(잉크 캔버스), 획 수 요약(획 N개)은 `ink_canvas_summary(count)`다. 요약은 수가 끼는 문장이라 `std::u8string`을 돌려주고 복수형은 표가 고른다. 앱이 덮는 칸은 `ink_canvas_config`의 `access_name`과 `access_summary`다.
 - **rich_edit**([서식 있는 글 편집](rich-edit-design.md)). 서식 명령표(`make_rich_text_commands`)의 기본 이름 여섯은 `rich_text_*` 함수다. 앱이 덮는 칸은 `rich_text_command_labels`이고 빈 칸만 기본 이름을 쓴다(`text_or_default`).
 
-**문자열 표.** 함수 이름이 표의 키 이름이다. 인자가 있는 문구는 자리 값 문장이다. 편집 메뉴와 시스템 강조색 라벨은 같은 표에 있고, 강조색 이름은 카탈로그(`assets/accents.json`)의 언어 맵에 있다. 차트 문구는 이 표가 아니라 `chart_text`의 몫이다(차트 라이브러리 결정 L4).
+**문자열 표.** 함수 이름이 표의 키 이름이다. 인자가 있는 문구는 자리 값 문장이다. 편집 메뉴와 시스템 강조색 라벨, 화면 읽기에만 내는 낱말(`accessibility_`로 시작하는 키 — 상태와 동작의 이름)은 같은 표에 있고 함수가 없다. 강조색 이름은 카탈로그(`assets/accents.json`)의 언어 맵에 있다. 차트 문구는 이 표가 아니라 `chart_text`의 몫이다(차트 라이브러리 결정 L4).
 
 ## 확인
 

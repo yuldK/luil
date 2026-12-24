@@ -146,6 +146,10 @@
         "accessibility_collapsed": "접힘",
         "accessibility_expand": "펼치기",
         "accessibility_collapse": "접기",
+        "accessibility_move_left": "왼쪽으로 옮기기",
+        "accessibility_move_right": "오른쪽으로 옮기기",
+        "accessibility_move_up": "위로 옮기기",
+        "accessibility_move_down": "아래로 옮기기",
         "system_accent_label": "시스템"
     }
 }
