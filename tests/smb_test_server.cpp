@@ -7,12 +7,17 @@
 
 #include <smb2/libsmb2.h>
 
+// 처리기가 스스로 내는 오류 답(`smb2_cmd_error_reply_async`)이 여기 있다.
+#include <smb2/libsmb2-raw.h>
+
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <map>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -25,6 +30,9 @@
 //  - 둘째 인자가 `signing`이면 서명을 할 수 있다고 알린다. 그때 서명을 요구하는 client의 요청을 검증하고 답에 서명한다.
 //    없으면 알리지 않는다. 계정으로 붙는 client는 서명 정책을 `follow_server`로 둔다. 서명을 요구하는 client의 연결은
 //    libsmb2의 서버가 협상에 답하지 않고 끊는다.
+//  - 둘째 인자가 `shares`로 시작하면 `IPC$`에 srvsvc 파이프를 내고 공유 목록(`NetShareEnumAll`)에 답한다. 없으면 그 파이프가 없다.
+//    `shares`는 목록을, `shares-denied`는 srvsvc의 권한 거절(Win32 5)을, `shares-invalid`는 그 밖의 거절(Win32 124)을 답하고,
+//    `shares-locked`는 파이프를 여는 것부터 STATUS_ACCESS_DENIED로 거절한다.
 //  - 공유 이름이 `sealed`면 공유가 암호화를 요구한다고 알린다. 공유의 내용은 같다.
 //  - `drop-once` 폴더를 처음 열면 답하지 않고 연결을 끊는다 (끊긴 연결의 재시도 자리). 그다음부터는 빈 폴더다.
 //  - `slow` 폴더는 열기에 2초가 걸린다 (취소·정지 자리). 그동안 서버 전체가 멈춘다.
@@ -43,6 +51,23 @@ namespace {
         // 다음에 낼 폴더 항목의 차례다.
         std::size_t next { 0 };
     };
+
+    // `IPC$`의 srvsvc 파이프가 공유 목록을 어떻게 답하는가다.
+    enum class share_pipe
+    {
+        none,
+        lists,
+        refuses,
+        locked,
+    };
+
+    constexpr std::string_view share_pipe_name { "srvsvc" };
+
+    share_pipe pipe_mode { share_pipe::none };
+    // 목록에 답하는 Win32 오류 번호다. 0이면 성공이다.
+    std::uint32_t pipe_error { 0 };
+    // 파이프의 답이다. libsmb2가 답을 지으며 옮겨 담을 때까지 살아 있어야 한다.
+    std::vector<std::uint8_t> pipe_reply {};
 
     std::map<std::string, node> nodes {};
     std::map<std::uint64_t, handle> handles {};
@@ -81,6 +106,155 @@ namespace {
         std::uint64_t value { 0 };
         std::memcpy(&value, file_id, sizeof(value));
         return value;
+    }
+
+    // DCE/RPC 답을 짓는다 (C706 12장, 14장). 모두 little endian이다.
+    class rpc_writer
+    {
+    public:
+        void u8(const std::uint8_t value)
+        {
+            bytes_.push_back(value);
+        }
+
+        void u16(const std::uint16_t value)
+        {
+            u8(static_cast<std::uint8_t>(value & 0xffu));
+            u8(static_cast<std::uint8_t>(value >> 8u));
+        }
+
+        // 머리도 본문도 4바이트 칸은 4의 배수 자리에 놓인다. 답의 머리(24바이트)가 4의 배수라 처음부터 세어도 같다.
+        void u32(const std::uint32_t value)
+        {
+            align();
+            u16(static_cast<std::uint16_t>(value & 0xffffu));
+            u16(static_cast<std::uint16_t>(value >> 16u));
+        }
+
+        void align()
+        {
+            while (bytes_.size() % 4u != 0)
+                u8(0);
+        }
+
+        // NDR의 글 하나다: 최대 길이, 시작 자리, 실제 길이, 끝의 NUL을 넣은 UTF-16.
+        void text(const std::u16string_view value)
+        {
+            const auto length { static_cast<std::uint32_t>(value.size() + 1u) };
+            u32(length);
+            u32(0);
+            u32(length);
+            for (const char16_t unit : value)
+                u16(static_cast<std::uint16_t>(unit));
+            u16(0);
+        }
+
+        // 답의 공통 머리다. 전체 길이는 `take`가 채운다.
+        void header(const std::uint8_t type, const std::uint32_t call_id)
+        {
+            constexpr std::uint8_t first_and_last { 0x03 };
+            constexpr std::uint8_t little_endian { 0x10 };
+            u8(5);
+            u8(0);
+            u8(type);
+            u8(first_and_last);
+            u32(little_endian);
+            u16(0);
+            u16(0);
+            u32(call_id);
+        }
+
+        [[nodiscard]] std::vector<std::uint8_t> take()
+        {
+            bytes_[8] = static_cast<std::uint8_t>(bytes_.size() & 0xffu);
+            bytes_[9] = static_cast<std::uint8_t>((bytes_.size() >> 8u) & 0xffu);
+            return std::move(bytes_);
+        }
+
+    private:
+        std::vector<std::uint8_t> bytes_ {};
+    };
+
+    // BIND의 답이다. NDR32를 받아들인다.
+    [[nodiscard]] std::vector<std::uint8_t> bind_reply(const std::uint32_t call_id)
+    {
+        constexpr std::uint8_t bind_ack { 12 };
+        constexpr std::uint8_t ndr32[] { 0x04, 0x5d, 0x88, 0x8a, 0xeb, 0x1c, 0xc9, 0x11, 0x9f, 0xe8, 0x08, 0x00, 0x2b, 0x10, 0x48, 0x60, 0x02, 0x00, 0x00, 0x00 };
+        constexpr std::string_view address { "\\PIPE\\srvsvc" };
+        rpc_writer writer {};
+        writer.header(bind_ack, call_id);
+        writer.u16(4280);
+        writer.u16(4280);
+        writer.u32(1);
+        writer.u16(static_cast<std::uint16_t>(address.size() + 1u));
+        for (const char character : address)
+            writer.u8(static_cast<std::uint8_t>(character));
+        writer.u8(0);
+        // 결과 하나, 받아들임(0)이다.
+        writer.u32(1);
+        writer.u32(0);
+        for (const std::uint8_t byte : ndr32)
+            writer.u8(byte);
+        return writer.take();
+    }
+
+    // `NetShareEnumAll`(수준 1)의 답이다 (MS-SRVS 3.1.4.8).
+    [[nodiscard]] std::vector<std::uint8_t> share_list_reply(const std::uint32_t call_id)
+    {
+        struct share
+        {
+            std::u16string_view name {};
+            std::uint32_t type { 0 };
+            // 거짓이면 설명 자리가 NULL 포인터다.
+            bool described { true };
+            std::u16string_view remark {};
+        };
+
+        // 종류마다 하나씩이고, 끝의 이름은 경로처럼 읽혀 client가 뺀다.
+        static constexpr share shares[] {
+            { u"photos", 0x00000000u, true, u"가족 사진" },
+            { u"C$", 0x80000000u, true, u"Default share" },
+            { u"IPC$", 0x80000003u, true, u"Remote IPC" },
+            { u"laser", 0x00000001u, true, u"" },
+            { u"modem", 0x00000002u, true, u"Serial" },
+            { u"scratch", 0x40000000u, false, u"" },
+            { u"bad/name", 0x00000000u, true, u"" },
+        };
+        constexpr std::uint8_t response { 2 };
+        constexpr std::uint32_t level { 1 };
+        const std::uint32_t count { pipe_error == 0 ? static_cast<std::uint32_t>(std::size(shares)) : 0u };
+        // NULL이 아닌 포인터의 표시다. 값은 뜻이 없고 서로 다르면 된다.
+        std::uint32_t reference { 0x00020000u };
+        rpc_writer writer {};
+        writer.header(response, call_id);
+        writer.u32(0);
+        writer.u32(0);
+        writer.u32(level);
+        writer.u32(level);
+        writer.u32(reference++);
+        writer.u32(count);
+        writer.u32(count != 0 ? reference++ : 0u);
+        if (count != 0)
+        {
+            writer.u32(count);
+            for (const share& item : shares)
+            {
+                writer.u32(reference++);
+                writer.u32(item.type);
+                writer.u32(item.described ? reference++ : 0u);
+            }
+            for (const share& item : shares)
+            {
+                writer.text(item.name);
+                if (item.described)
+                    writer.text(item.remark);
+            }
+        }
+        // 전체 수, 이어 읽을 자리(없음), 결과다.
+        writer.u32(count);
+        writer.u32(0);
+        writer.u32(pipe_error);
+        return writer.take();
     }
 
     int on_authorize(smb2_server*, smb2_context* const context, const char* const user, const char*, const char*)
@@ -154,6 +328,26 @@ namespace {
         }
         if (path == "slow")
             std::this_thread::sleep_for(std::chrono::seconds { 2 });
+        if (path == share_pipe_name && pipe_mode == share_pipe::locked)
+        {
+            // 오류를 스스로 답한다. 처리기가 음수로 돌려주면 libsmb2는 늘 STATUS_NOT_IMPLEMENTED로 답한다.
+            smb2_error_reply error {};
+            smb2_pdu* const answer { smb2_cmd_error_reply_async(context, &error, SMB2_CREATE, static_cast<int>(SMB2_STATUS_ACCESS_DENIED), nullptr, nullptr) };
+            if (answer == nullptr)
+                return -1;
+            smb2_set_pdu_message_id(context, answer, smb2_get_last_request_message_id(context));
+            smb2_queue_pdu(context, answer);
+            return 1;
+        }
+        if (path == share_pipe_name && pipe_mode != share_pipe::none)
+        {
+            const std::uint64_t id { next_handle++ };
+            handles[id] = handle { path, 0 };
+            reply->create_action = 1;
+            reply->file_attributes = SMB2_FILE_ATTRIBUTE_NORMAL;
+            std::memcpy(reply->file_id, &id, sizeof(id));
+            return 0;
+        }
         const auto found { nodes.find(path) };
         if (found == nodes.end())
             return -1;
@@ -206,7 +400,27 @@ namespace {
         std::memset(reply, 0, sizeof(*reply));
         reply->ctl_code = request->ctl_code;
         std::memcpy(reply->file_id, request->file_id, SMB2_FD_SIZE);
-        return request->ctl_code == SMB2_FSCTL_VALIDATE_NEGOTIATE_INFO ? 0 : 1;
+        if (request->ctl_code == SMB2_FSCTL_PIPE_TRANSCEIVE)
+        {
+            constexpr std::uint8_t rpc_request { 0 };
+            constexpr std::uint8_t rpc_bind { 11 };
+            constexpr std::uint8_t share_enum_operation { 15 };
+            const auto opened { handles.find(id_of(request->file_id)) };
+            if (opened == handles.end() || opened->second.path != share_pipe_name || request->input == nullptr || request->input_count < 24u)
+                return -1;
+            const auto* const input { static_cast<const std::uint8_t*>(request->input) };
+            const std::uint32_t call_id { input[12] | (std::uint32_t { input[13] } << 8u) | (std::uint32_t { input[14] } << 16u) | (std::uint32_t { input[15] } << 24u) };
+            if (input[2] == rpc_bind)
+                pipe_reply = bind_reply(call_id);
+            else if (input[2] == rpc_request && input[22] == share_enum_operation)
+                pipe_reply = share_list_reply(call_id);
+            else
+                return -1;
+            reply->output = pipe_reply.data();
+            reply->output_count = static_cast<uint32_t>(pipe_reply.size());
+            return 0;
+        }
+        return request->ctl_code == SMB2_FSCTL_VALIDATE_NEGOTIATE_INFO ? 0 : -1;
     }
 
     int on_nothing(smb2_server*, smb2_context*)
@@ -262,6 +476,16 @@ int main(const int argc, char** const argv)
     if (argc < 2)
         return 2;
     build_share();
+    const std::string_view mode { argc > 2 ? argv[2] : "" };
+    if (mode == "shares")
+        pipe_mode = share_pipe::lists;
+    else if (mode == "shares-locked")
+        pipe_mode = share_pipe::locked;
+    else if (mode == "shares-denied" || mode == "shares-invalid")
+    {
+        pipe_mode = share_pipe::refuses;
+        pipe_error = mode == "shares-denied" ? 5u : 124u;
+    }
     handlers.authorize_user = on_authorize;
     handlers.session_established = on_session;
     handlers.logoff_cmd = on_logoff;
@@ -277,7 +501,7 @@ int main(const int argc, char** const argv)
     server.port = static_cast<uint16_t>(std::atoi(argv[1]));
     server.handlers = &handlers;
     server.allow_anonymous = 1;
-    server.signing_enabled = argc > 2 && std::strcmp(argv[2], "signing") == 0 ? 1 : 0;
+    server.signing_enabled = mode == "signing" ? 1 : 0;
     std::strcpy(server.hostname, "luil-test");
     return smb2_serve_port(&server, 16, on_new_client, nullptr) == 0 ? 0 : 1;
 }
