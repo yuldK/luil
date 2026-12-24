@@ -569,6 +569,8 @@ namespace luil {
         // 표면들에 얹힌 웹뷰들이다.
         // popup·보조 창처럼 실으면 서고 빼면 사라진다. **자리는 여기 없다** —
         // tree의 자리표(`webview_element`)가 정한다 (webview.h에 이유가 있다).
+        //  - 웹뷰를 세울 수 있는 실행 파일인지는 `ui_platform_capabilities::webviews`가 말한다. 거짓인 곳에 실은 웹뷰는
+        //    서지 않고 `on_event`로 `creation_failed`를 받는다.
         std::vector<ui_webview> webviews {};
         // 외양·글꼴의 유효 선호다.
         // 실제 팔레트는 UI thread가 OS 상태(고대비·밝은 모드)와 함께 해석한다.
@@ -650,14 +652,14 @@ namespace luil {
         //  - 이 값을 싣는 앱은 `ui_command::window_toggle_fullscreen`을 쓰지 않고 자기 상태를 뒤집는다. 명령이 뒤집은
         //    상태는 다음 게시 wake가 이 값으로 되돌린다.
         //  - 최소화된 동안에는 전환을 미루고 창이 되살아난 뒤에 대조한다.
-        //  - 하지 못하는 플랫폼(Android)은 받고 무시한다.
+        //  - 하지 못하는 플랫폼(Android·iOS)은 받고 무시한다 (`ui_platform::capabilities::fullscreen`).
         std::optional<bool> fullscreen {};
         // 주 창이 다른 앱의 창 위에 늘 뜨는가다 (Windows의 topmost). 빈 값이면 시작 설정을 그대로 둔다.
         //  - 바뀐 frame에서 옮긴다. 앱 상태 하나로 싣는다 (`topmost = state_.pinned;`).
         //  - macOS는 `NSFloatingWindowLevel`이다. 시작 값은 `macos::application_config::topmost`다.
         //  - Windows는 `HWND_TOPMOST`다. 시작 설정은 따로 없어 주 창은 맨 위가 아닌 채로 선다. 소유된 창은 함께 옮겨지고
         //    독립 창(`ui_window::independent`)은 따라가지 않는다.
-        //  - Android·iOS는 받고 무시한다.
+        //  - Android·iOS는 받고 무시한다 (`ui_platform::capabilities::topmost`).
         std::optional<bool> topmost {};
     };
 

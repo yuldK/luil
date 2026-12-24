@@ -272,6 +272,11 @@ namespace luil::win32 {
     {
     }
 
+    bool webview_host::built() noexcept
+    {
+        return true;
+    }
+
     HRESULT webview_host::start_environment(const wchar_t* const folder, environment_completion complete)
     {
         const auto callback { Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>(

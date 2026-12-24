@@ -688,7 +688,7 @@ namespace luil::android {
                 set_ui_platform({
                     .form_factor = ui_form_factor::mobile,
                     .window_caption = false,
-                    .capabilities = { .screen_orientation = true, .system_bars = true, .volume_keys = true, .haptics = true, .notifications = true },
+                    .capabilities = { .screen_orientation = true, .system_bars = true, .volume_keys = true, .haptics = true, .notifications = true, .webviews = false, .screen_capture = false, .topmost = false, .fullscreen = false },
                 });
                 system_.prefers_light = read_prefers_light(app_->activity);
                 scale_ = read_scale(app_->config);

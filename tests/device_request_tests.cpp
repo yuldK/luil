@@ -47,6 +47,12 @@ TEST_CASE("A platform does no device requests unless its host says it can", "[ui
     REQUIRE(luil::current_ui_platform().capabilities.tray == false);
     REQUIRE(luil::current_ui_platform().capabilities.global_hotkeys == false);
     REQUIRE(luil::current_ui_platform().capabilities.tray_text == false);
+    REQUIRE(luil::current_ui_platform().capabilities.webview_profile_isolation == false);
+    // 창과 표면의 넷은 host가 끄기 전에는 참이다. 값을 적지 않은 host가 되는 기능을 안 된다고 말하지 않는다.
+    REQUIRE(luil::current_ui_platform().capabilities.webviews);
+    REQUIRE(luil::current_ui_platform().capabilities.screen_capture);
+    REQUIRE(luil::current_ui_platform().capabilities.topmost);
+    REQUIRE(luil::current_ui_platform().capabilities.fullscreen);
 
     const luil::ui_platform mobile {
         .form_factor = luil::ui_form_factor::mobile,

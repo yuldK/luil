@@ -2661,7 +2661,10 @@ namespace luil::win32 {
             //  - 알림 영역에 아이콘을 세울 수 있는가 (`capabilities.tray`). 주 창이 섰으면 늘 참이다. 늘 참인 칸은 아래 조건에
             //    항을 더하지 않아도 된다. `clipboard_image_copy`가 첫 게시의 표지라 첫 호출에서 함께 적힌다.
             //  - 전역 단축키를 걸 수 있는가 (`capabilities.global_hotkeys`). 주 창이 섰으면 늘 참이다. 조건에는 항을 더했다.
-            // 바뀐 때만 적는다. 새 능력은 `ui_platform_capabilities` 끝에 기본 거짓으로 더하고 여기에 한 줄을 더한다.
+            //  - 웹뷰를 세울 수 있는가와 프로필을 자리마다 가르는가 (`capabilities.webviews`·`webview_profile_isolation`). 웹뷰 host와
+            //    Direct3D 렌더러가 build에 든 구성이면 참이다. 웹뷰는 그 렌더러의 합성 아래에만 선다.
+            //  - 화면 남기기, 맨 위, 전체 화면은 늘 참이다.
+            // 바뀐 때만 적는다. 새 능력은 `ui_platform_capabilities` 끝에 더하고 여기에 한 줄을 더한다.
             void publish_platform()
             {
                 ui_platform platform { current_ui_platform() };
@@ -2677,6 +2680,12 @@ namespace luil::win32 {
                 platform.capabilities.clipboard_image_copy = true;
                 platform.capabilities.tray = true;
                 platform.capabilities.global_hotkeys = true;
+                const bool webviews { webview_host::built() && direct3d_renderer_built() };
+                platform.capabilities.webviews = webviews;
+                platform.capabilities.webview_profile_isolation = webviews;
+                platform.capabilities.screen_capture = true;
+                platform.capabilities.topmost = true;
+                platform.capabilities.fullscreen = true;
                 set_ui_platform(platform);
             }
 
