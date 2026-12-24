@@ -627,6 +627,8 @@ namespace luil::win32 {
         // 터치·펜에서 OS가 만든 마우스 호환 메시지인가 (우리가 소비 중인 시퀀스의 것).
         [[nodiscard]] bool duplicate_pointer_mouse_message() const noexcept;
 
+        // 편집할 수 있는 칸에 AltGr로 글자를 치는 키인가다 (`altgr_types_character`).
+        [[nodiscard]] bool typing_with_altgr(WPARAM virtual_key, LPARAM long_parameter) const;
         // 눌린 키를 이벤트로 만들어 input thread에 보낸다.
         // 이벤트가 됐으면 참이라 호출자가 메시지를 삼킨다.
         //  - `report_ticket`이 0이 아니면 처리한 뒤 누가 받았는지 돌려받는다 (Alt 조합).

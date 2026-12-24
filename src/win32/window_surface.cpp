@@ -1673,6 +1673,9 @@ namespace luil::win32 {
             //  - 키 잡기 모드에서는 글자 키도 수정자 없이 키로 보낸다. 잡는 칸이 "N" 하나도 받아야 한다.
             //  - 메뉴 막대가 선 동안도 같다. 수식 키 없는 글자가 막대·메뉴의 접근 키다 (같은 글자의 문자는 controller가 버린다).
             const bool character_key { key_capturing() == false && menu_keys_active() == false && (MapVirtualKeyW(static_cast<UINT>(virtual_key), MAPVK_VK_TO_CHAR) & 0x7FFFFFFFu) != 0 };
+            // 칸에 글을 치는 AltGr 키다. 글자는 `WM_CHAR`로 가므로 앱의 Ctrl+Alt 명령까지 실행하지 않는다.
+            if (character_key && control && alt && typing_with_altgr(virtual_key, long_parameter))
+                return false;
             key = modified_key_from_virtual(virtual_key, control, alt, character_key);
         }
         if (key == key_code::none)
@@ -1688,6 +1691,23 @@ namespace luil::win32 {
         event.report_ticket = report_ticket;
         host->post_raw_input(std::move(event));
         return true;
+    }
+
+    bool window_surface::typing_with_altgr(const WPARAM virtual_key, const LPARAM long_parameter) const
+    {
+        // 글을 받는 칸이 없으면 칠 글자도 없다. 그때의 조합은 지금까지처럼 단축키다.
+        if (text_input_host_ == nullptr || text_input_host_->focused_text_target().has_value() == false || text_input_host_->committed_document().read_only)
+            return false;
+        BYTE state[256] {};
+        if (GetKeyboardState(state) == FALSE)
+            return false;
+        // 셋째 비트를 세워 묻기만 한다. 세우지 않으면 앞서 누른 죽은 키의 상태가 이 물음에 쓰여 사라진다.
+        constexpr UINT keep_keyboard_state { 1u << 2 };
+        wchar_t characters[8] {};
+        const int translated {
+            ToUnicodeEx(static_cast<UINT>(virtual_key), static_cast<UINT>(HIWORD(long_parameter) & 0xFFu), state, characters, static_cast<int>(std::size(characters)), keep_keyboard_state, GetKeyboardLayout(0)),
+        };
+        return altgr_types_character((GetKeyState(VK_CONTROL) & 0x8000) != 0, (GetKeyState(VK_RMENU) & 0x8000) != 0, translated, characters[0]);
     }
 
     void window_surface::post_control_move(const bool control)

@@ -149,6 +149,23 @@ TEST_CASE("Character keys only become events under Ctrl or Alt", "[surface-input
     REQUIRE(modified_key_from_virtual(VK_SPACE, false, false, true) == key_code::space);
 }
 
+TEST_CASE("AltGr that types a character is not a Ctrl+Alt shortcut", "[surface-input]")
+{
+    using luil::win32::altgr_types_character;
+    REQUIRE(altgr_types_character(true, true, 1, L'@'));
+    REQUIRE(altgr_types_character(true, true, 1, L'\x20AC'));
+    // 죽은 키는 다음 글자와 합쳐질 글자다.
+    REQUIRE(altgr_types_character(true, true, -1, L'~'));
+
+    // 배열이 그 키로 글자를 내지 않으면 단축키다. 제어 문자는 글자가 아니다.
+    REQUIRE(altgr_types_character(true, true, 0, L'\0') == false);
+    REQUIRE(altgr_types_character(true, true, 1, L'\x11') == false);
+    REQUIRE(altgr_types_character(true, true, 1, L'\x7F') == false);
+    // 왼쪽 Alt로 누른 조합과 Ctrl 없는 오른쪽 Alt는 AltGr가 아니다.
+    REQUIRE(altgr_types_character(true, false, 1, L'@') == false);
+    REQUIRE(altgr_types_character(false, true, 1, L'q') == false);
+}
+
 TEST_CASE("Platform-specific keys still travel in the platform band", "[surface-input]")
 {
     // 이름이 없는 키(Pause)만 플랫폼 대역이다. 구두점·키패드는 이제 이름 키다.
