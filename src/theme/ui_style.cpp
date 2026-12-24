@@ -1,6 +1,8 @@
 #include "luil/theme/ui_style.h"
 
+#include "luil/generated/style_presets.h"
 #include "luil/generated/ui_style.h"
+#include "theme/style_presets.h"
 
 namespace luil {
     const neutral_color_palette& ui_style::neutral_for(const color_theme theme) const noexcept
@@ -68,7 +70,20 @@ namespace luil {
 
     const ui_style& default_ui_style() noexcept
     {
-        return generated::default_style;
+        // 생성된 상수는 강조색 목록을 들 수 없다. 파일이 목록을 적었을 때만 처음 부를 때 한 벌 짓는다.
+        if constexpr (generated::default_style_accent_list != nullptr)
+        {
+            const auto build = [] {
+                ui_style* const value { new ui_style { generated::default_style } };
+                value->accents = default_style_accents();
+                return value;
+            };
+            // 다른 정적 객체가 끝나는 동안에도 읽을 수 있게 지우지 않는다.
+            static const ui_style& style { *build() };
+            return style;
+        }
+        else
+            return generated::default_style;
     }
 
     ui_color_palette color_palette_for(const ui_style& style, const color_theme theme, const accent_definition& accent) noexcept

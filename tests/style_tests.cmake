@@ -297,3 +297,167 @@ string(JSON broken SET "${style}" text lineBrake "\"space\"")
 luil_expect_generation("${broken}" FALSE "an unknown key in text (typo)")
 string(JSON broken SET "${style}" text "\"space\"")
 luil_expect_generation("${broken}" FALSE "a text section that is not an object")
+
+# 터치 크기는 숫자를 되풀이하지 않고 `base`로 부른다. 준 칸만 그 위에 덮는다.
+string(JSON custom SET "${style}" metrics controls "{\"base\": \"touch\", \"rowHeight\": 50}")
+luil_expect_generation("${custom}" TRUE "control sizes on the touch base")
+file(READ "${output}" header)
+foreach(needle "ui_control_sizes sizes { touch_control_sizes() };" "sizes.row_height = 50.0f;")
+    string(FIND "${header}" "${needle}" position)
+    if(position EQUAL -1)
+        message(FATAL_ERROR "The header with the touch base lacks: ${needle}")
+    endif()
+endforeach()
+string(JSON broken SET "${style}" metrics controls "{\"base\": \"desktop\"}")
+luil_expect_generation("${broken}" FALSE "an unknown control size base")
+
+# --- 프리셋 폴더 ---
+# 파일 하나가 프리셋 하나다. 폴더에 더하는 것만으로 표에 서고, 어긋난 파일은 그 이름을 대며 멈춘다.
+set(presets "${BINARY_DIR}/style-test/presets")
+set(preset_output "${BINARY_DIR}/style-test/style_presets.h")
+file(REMOVE_RECURSE "${presets}")
+file(MAKE_DIRECTORY "${presets}")
+
+function(luil_generate_presets result_variable error_variable directory default_style)
+    execute_process(COMMAND "${CMAKE_COMMAND}" "-DPRESET_DIRECTORY=${directory}" "-DDEFAULT_STYLE_FILE=${default_style}"
+        "-DOUTPUT_FILE=${preset_output}" -P "${generator}" RESULT_VARIABLE result OUTPUT_QUIET ERROR_VARIABLE error)
+    set(${result_variable} "${result}" PARENT_SCOPE)
+    set(${error_variable} "${error}" PARENT_SCOPE)
+endfunction()
+
+function(luil_expect_presets what)
+    luil_generate_presets(result error "${presets}" "${SOURCE_DIR}/assets/style.json")
+    if(NOT result EQUAL 0)
+        message(FATAL_ERROR "Preset generation failed but should succeed: ${what}\n${error}")
+    endif()
+    file(READ "${preset_output}" header)
+    foreach(needle IN LISTS ARGN)
+        string(FIND "${header}" "${needle}" position)
+        if(position EQUAL -1)
+            message(FATAL_ERROR "The preset header (${what}) lacks: ${needle}")
+        endif()
+    endforeach()
+    string(FIND "${header}" "${BINARY_DIR}" position)
+    if(NOT position EQUAL -1)
+        message(FATAL_ERROR "The preset header must not carry the build machine's path")
+    endif()
+    set(header "${header}" PARENT_SCOPE)
+endfunction()
+
+# 파일 하나를 잠깐 더해 생성이 그 이름을 대며 멈추는지 본다.
+function(luil_expect_broken_preset file_name text what)
+    file(WRITE "${presets}/${file_name}" "${text}")
+    luil_generate_presets(result error "${presets}" "${SOURCE_DIR}/assets/style.json")
+    file(REMOVE "${presets}/${file_name}")
+    if(result EQUAL 0)
+        message(FATAL_ERROR "Preset generation succeeded but should fail: ${what}")
+    endif()
+    string(FIND "${error}" "${file_name}" position)
+    if(position EQUAL -1)
+        message(FATAL_ERROR "The preset error does not name ${file_name}: ${what}\n${error}")
+    endif()
+endfunction()
+
+# 빈 폴더와 빈 값은 빈 표다. 없는 폴더는 오타이므로 멈춘다.
+luil_expect_presets("an empty directory" "std::array<style_preset_entry, 0>" "u8\"기본\"" "u8\"Default\"" "default_style_accent_list { nullptr }")
+luil_generate_presets(result error "" "${SOURCE_DIR}/assets/style.json")
+if(NOT result EQUAL 0)
+    message(FATAL_ERROR "An empty preset directory value must give an empty table\n${error}")
+endif()
+luil_generate_presets(result error "${presets}/missing" "${SOURCE_DIR}/assets/style.json")
+if(result EQUAL 0)
+    message(FATAL_ERROR "A preset directory that does not exist must stop the generation")
+endif()
+
+# 이름을 적지 않은 파일은 id가 이름이다.
+file(WRITE "${presets}/plain.json" "${style}")
+luil_expect_presets("one full preset" "std::array<style_preset_entry, 1>" ".id = u8\"plain\"" "u8\"ko\", u8\"plain\""
+    ".colors = &preset_plain_colors" ".shape = &preset_plain_shape")
+
+# 색만 있는 파일과 모양만 있는 파일은 한쪽에만 선다. 표는 파일 이름이 아니라 id 차례다.
+string(JSON colors REMOVE "${style}" metrics)
+foreach(key tabBar popup text)
+    string(JSON colors REMOVE "${colors}" ${key})
+endforeach()
+string(JSON colors SET "${colors}" label "{\"en\": \"Only \\\"colors\\\"\", \"ko\": \"색만\"}")
+string(JSON colors SET "${colors}" description "\"설명\"")
+set(accents "{\"default\": \"brand\", \"inherit\": false, \"remove\": [\"blue\"], \"ramp\": {\"dark\": {\"accent\": {\"lightness\": 0.5, \"maxChroma\": 0.1}}}, \"items\": [{\"id\": \"brand\", \"label\": {\"ko\": \"상표\", \"en\": \"Brand\"}, \"key\": \"#1f6feb\"}]}")
+string(JSON colors SET "${colors}" accents "${accents}")
+file(WRITE "${presets}/plain-colors.json" "${colors}")
+string(JSON shape_metrics GET "${style}" metrics)
+file(WRITE "${presets}/a-shape.json" "{\"metrics\": ${shape_metrics}, \"popup\": {\"corner\": \"square\"}}")
+luil_expect_presets("three presets" "std::array<style_preset_entry, 3>" ".colors = &preset_plain_colors_colors" ".shape = &preset_a_shape_shape"
+    "{ u8\"en\", u8\"Only \\\"colors\\\"\" }" "{ u8\"ko\", u8\"설명\" }"
+    ".default_id = u8\"brand\"" ".inherit = false" "ramp.dark.accent = { 0.5, " "u8\"blue\"" ".key = 0xFF1F6FEBu" "u8\"상표\"")
+string(FIND "${header}" ".id = u8\"a-shape\"" first)
+string(FIND "${header}" ".id = u8\"plain\"" second)
+string(FIND "${header}" ".id = u8\"plain-colors\"" third)
+if(NOT (first LESS second AND second LESS third))
+    message(FATAL_ERROR "The presets are not in id order")
+endif()
+foreach(absent ".shape = &preset_plain_colors_shape" ".colors = &preset_a_shape_colors")
+    string(FIND "${header}" "${absent}" position)
+    if(NOT position EQUAL -1)
+        message(FATAL_ERROR "A one-sided preset is listed on the other side: ${absent}")
+    endif()
+endforeach()
+
+# 파일을 빼면 표에서도 빠진다.
+file(REMOVE "${presets}/plain-colors.json")
+luil_expect_presets("two presets" "std::array<style_preset_entry, 2>")
+
+# 프리셋 파일은 그대로 LUIL_STYLE이 될 수 있다. 그 이름과 강조색이 `default`의 것이 된다.
+string(JSON full SET "${style}" label "{\"ko\": \"우리 기본\", \"en\": \"Our default\"}")
+string(JSON full SET "${full}" accents "${accents}")
+luil_expect_generation("${full}" TRUE "a preset file used as the built-in style")
+luil_generate_presets(result error "${presets}" "${input}")
+if(NOT result EQUAL 0)
+    message(FATAL_ERROR "A preset file used as the built-in style broke the preset table\n${error}")
+endif()
+file(READ "${preset_output}" header)
+foreach(needle "u8\"우리 기본\"" "default_style_accent_list { &default_style_accents }")
+    string(FIND "${header}" "${needle}" position)
+    if(position EQUAL -1)
+        message(FATAL_ERROR "The built-in style's own names and accents are missing: ${needle}")
+    endif()
+endforeach()
+
+# 어긋난 프리셋은 막는다.
+luil_expect_broken_preset("default.json" "${style}" "the reserved id")
+luil_expect_broken_preset("Upper.json" "${style}" "an upper case id")
+luil_expect_broken_preset("under_score.json" "${style}" "an id with an underscore")
+luil_expect_broken_preset("bad.json" "{ not json" "a file that is not JSON")
+luil_expect_broken_preset("bad.json" "{\"label\": \"이름만\"}" "a preset with neither colors nor a shape")
+string(JSON broken REMOVE "${style}" light)
+luil_expect_broken_preset("bad.json" "${broken}" "a color scheme without light")
+luil_expect_broken_preset("bad.json" "{\"accents\": {}, \"metrics\": ${shape_metrics}}" "accents without colors")
+luil_expect_broken_preset("bad.json" "{\"popup\": {\"corner\": \"square\"}}" "a shape without metrics")
+string(JSON broken SET "${style}" shape "{}")
+luil_expect_broken_preset("bad.json" "${broken}" "an unknown root key")
+foreach(label "{\"en\": \"Only English\"}" "{\"ko\": \"\"}" "{\"ko\": \"가\", \"KO\": \"나\"}" "{\"ko\": 1}" "3")
+    string(JSON broken SET "${style}" label "${label}")
+    luil_expect_broken_preset("bad.json" "${broken}" "a label of ${label}")
+endforeach()
+set(brand "\"id\": \"brand\", \"label\": \"상표\"")
+foreach(accents
+    "[]"
+    "{\"defualt\": \"mint\"}"
+    "{\"default\": \"system\"}"
+    "{\"inherit\": \"no\"}"
+    "{\"remove\": \"blue\"}"
+    "{\"ramp\": {\"dark\": {\"accent\": {\"lightness\": 1.5, \"maxChroma\": 0.1}}}}"
+    "{\"ramp\": {\"dark\": {\"accent\": {\"lightness\": 0.5}}}}"
+    "{\"items\": [{\"id\": \"brand\", \"key\": \"#1f6feb\"}]}"
+    "{\"items\": [{${brand}}]}"
+    "{\"items\": [{${brand}, \"key\": \"#1f6feb80\"}]}"
+    "{\"items\": [{${brand}, \"key\": \"#1f6feb\", \"dark\": {}}]}"
+    "{\"items\": [{${brand}, \"key\": \"#1f6feb\"}, {${brand}, \"key\": \"#1f6feb\"}]}")
+    string(JSON broken SET "${style}" accents "${accents}")
+    luil_expect_broken_preset("bad.json" "${broken}" "accents of ${accents}")
+endforeach()
+
+# 저장소의 프리셋은 모두 지나간다.
+luil_generate_presets(result error "${SOURCE_DIR}/assets/styles" "${SOURCE_DIR}/assets/style.json")
+if(NOT result EQUAL 0)
+    message(FATAL_ERROR "The built-in presets do not generate\n${error}")
+endif()

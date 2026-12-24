@@ -97,6 +97,12 @@ set(LUIL_GENERATED_STYLE
     "${LUIL_GENERATED_INCLUDE_DIRECTORY}/luil/generated/ui_style.h")
 # 내부 문자열 표는 설치하지 않는다. 공개 생성 헤더와 다른 경로에 둔다.
 set(LUIL_GENERATED_PRIVATE_INCLUDE_DIRECTORY "${LUIL_GENERATED_DIRECTORY}/private")
+# 이름 붙은 프리셋(색 테마와 모양 세트)의 폴더다. `<id>.json` 하나가 프리셋 하나이고, 파일을 더하면 목록에 선다
+# (docs/theme-preset-design.md). 소비자는 자기 폴더로 바꾸거나, 빈 값으로 두어 프리셋 없이 지을 수 있다.
+set(LUIL_STYLE_PRESETS "${PROJECT_SOURCE_DIR}/assets/styles"
+    CACHE PATH "Style preset directory (one <id>.json per preset) embedded at build time. Empty for none.")
+set(LUIL_GENERATED_STYLE_PRESETS
+    "${LUIL_GENERATED_PRIVATE_INCLUDE_DIRECTORY}/luil/generated/style_presets.h")
 # 라이브러리 기본 문구의 문자열 표도 JSON에서 빌드 시점에 만든다 (docs/i18n-design.md). 내부 표라 같은 자리에 둔다.
 # 소비자는 자기 폴더로 통째로 바꿔칠 수 있다. 키 집합은 저장소의 assets/strings/ko.json과 같아야 하고 기본 언어는 ko다.
 # `ja.json`을 더하면 라이브러리 기본 문구에 일본어가 선다. 생성 script가 검사한다.

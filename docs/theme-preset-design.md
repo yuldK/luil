@@ -62,10 +62,15 @@ struct ui_shape_style
 `assets/styles/<id>.json` 파일 하나가 프리셋 하나다. 파일을 더하고 다시 빌드하면 목록에 선다. C++ 코드나 CMake 목록을 고치지 않는다.
 
 - `id`는 파일 이름이고 소문자·숫자·붙임표만 쓴다. `default`는 예약이다.
-- 형식은 `LUIL_STYLE`이 받는 스타일 JSON과 같다. 그래서 프리셋 파일을 그대로 `LUIL_STYLE`에 줄 수 있다. 프리셋만의 선택 키는 `label`(언어별 이름), `description`(언어별 설명), `accents`(아래)다.
+- 형식은 `LUIL_STYLE`이 받는 스타일 JSON과 같다. 그래서 프리셋 파일을 그대로 `LUIL_STYLE`에 줄 수 있다. 프리셋만의 선택 키는 `label`(언어별 이름), `description`(언어별 설명), `accents`([강조색](#강조색))다.
+- `label`과 `description`은 글 하나거나 `{ "ko": "…", "en": "…" }` 꼴의 언어 맵이다. 맵에는 `ko`가 있어야 한다. `label`이 없으면 id가 이름이고, `description`이 없으면 설명이 비어 있다.
 - `dark`·`light`·`tones`가 있으면 색 테마로, `metrics`가 있으면 모양 세트로 등록한다. 둘 다 있으면 같은 id로 양쪽에 선다. 색 키 셋은 함께 있거나 함께 없어야 한다. 양쪽이 다 없는 파일과 낯선 키는 생성이 막는다. `LUIL_STYLE`로 쓰는 파일에는 `dark`·`light`·`tones`·`metrics`가 모두 필요하다.
 
-`default`는 파일이 아니라 `default_ui_style()`(`assets/style.json`이나 `LUIL_STYLE`)을 가리킨다. 같은 값을 두 파일에 적지 않기 위해서다. 목록의 맨 앞은 언제나 `default`이고 나머지는 id 차례, 그 뒤에 앱이 등록한 것이 등록 차례로 선다.
+`default`는 파일이 아니라 `default_ui_style()`(`assets/style.json`이나 `LUIL_STYLE`)을 가리킨다. 같은 값을 두 파일에 적지 않기 위해서다. 이름은 그 파일의 `label`이고, 없으면 "기본"이다. `LUIL_STYLE`로 준 파일의 `accents`도 그대로 기본 스타일의 목록이 된다. 목록의 맨 앞은 언제나 `default`이고 나머지는 id 차례, 그 뒤에 앱이 등록한 것이 등록 차례로 선다.
+
+모양 세트 `touch`는 기본 모양에 [손가락으로 쓰는 크기](#플랫폼의-기본)만 얹은 것이다. 파일은 크기를 숫자로 적지 않고 `metrics.controls`에 `"base": "touch"`를 적는다. `base`가 없으면 바탕은 플랫폼의 내장 기본이고, 어느 쪽이든 함께 적은 칸이 그 위에 덮인다.
+
+프리셋이 적은 컨트롤 크기는 데스크톱의 것이다. iOS와 Android에서는 칸마다 프리셋의 값과 내장 기본 가운데 큰 쪽을 쓴다. 색을 보고 고른 프리셋이 누르기 어려운 화면을 만들지 않게 한다. `LUIL_STYLE`은 앱이 자기 플랫폼에 맞춰 준 파일이므로 적은 값이 그대로 선다.
 
 ### 조회와 등록
 
@@ -94,10 +99,10 @@ bool unregister_shape_style(std::u8string_view id);
 ```
 
 - **모르는 id는 빈 포인터다.** 기본으로 조용히 물러서면 저장된 설정이 낡은 것을 앱이 알 수 없다. 빈 포인터를 tree와 `ui_frame::style`에 그대로 실으면 내장 기본으로 그려지므로 화면은 비지 않는다.
-- `style_preset(id)`는 한쪽만 있는 프리셋에서 다른 쪽을 `default`로 채운다.
-- 등록은 같은 id의 앱 항목을 바꾼다. 내장 id, `default`, 규칙에 맞지 않는 id는 거절하고 `false`를 돌려준다. 앱이 내장 프리셋을 고쳐 쓰려면 조회한 값을 복사해 자기 id로 등록한다.
+- `style_preset(id)`는 한쪽만 있는 프리셋에서 다른 쪽을 `default`로 채운다. 부를 때마다 새로 합치므로, 앱은 고를 때 한 번 불러 그 포인터를 배치마다 넘긴다.
+- 등록은 같은 id의 앱 항목을 바꾼다. 내장 id, `default`, 규칙에 맞지 않는 id는 거절하고 `false`를 돌려준다. 모양 세트에만 있는 내장 id도 색 테마로 등록할 수 없다. 한 id가 서로 다른 둘을 가리키면 `style_preset(id)`의 뜻이 흐려진다. 앱이 내장 프리셋을 고쳐 쓰려면 조회한 값을 복사해 자기 id로 등록한다.
 - 등록부는 어느 thread에서나 부를 수 있다. 조회가 돌려준 값은 불변이고 공유 소유라, 뺀 뒤에도 그것을 쥔 frame은 그대로 그린다. 등록부는 frame을 바꾸지 않는다. 화면은 앱이 새 스타일을 실은 tree를 게시할 때 바뀐다. tree에 스타일을 싣지 않는 앱이면 새 `ui_frame::style`이다 ([스타일이 닿는 길](#스타일이-닿는-길)).
-- 내장 프리셋의 이름은 라이브러리 언어(`set_text_languages`)로 고르고, 앱 항목의 이름은 앱이 준 글 그대로다.
+- 내장 프리셋의 이름은 라이브러리 언어(`set_text_languages`)로 고르고, 앱 항목의 이름은 앱이 준 글 그대로다. 프리셋이 더한 강조색의 이름도 `accent_label`이 같은 언어로 고른다.
 - 이름과 id 목록은 공개 계약이다. 내장 id를 지우거나 다른 모양에 다시 쓰지 않는다.
 
 전용 고르개 요소는 두지 않는다. 목록이 이름과 id를 주므로 dropdown이나 선택 묶음이면 된다.
@@ -353,6 +358,7 @@ current_style = luil::with_accents(luil::compose_style(chosen_colors, chosen_sha
 | Android | 높이 여섯이 모두 48 | iOS와 같다 |
 
 - 터치에 맞는 값은 `touch_control_sizes(minimum_height)` 한 곳에만 있다. 앱이나 모양 세트가 데스크톱에서 터치 크기를 쓸 때도 이 함수의 값을 쓴다.
+- 높이 대신 플랫폼을 주는 `touch_control_sizes(platform)`은 iOS와 Android에서 위 표의 값이고, 데스크톱에서는 높이와 최소 누름 자리가 모두 44다. 모양 세트 `touch`가 이 값을 쓴다.
 - 모바일에서 데스크톱 크기를 쓰는 길은 하나다. 스타일의 `metrics.controls`에 `desktop_control_sizes()`를 넣는다. 그림만 작아지고 [최소 누름 자리](#최소-누름-자리)는 플랫폼의 기본을 지킨다. 그것까지 끄려면 `min_hit_size`에 0을 준다.
 
 ```cpp
@@ -403,7 +409,7 @@ frame.tree = std::make_shared<const luil::ui_tree>(std::move(tree));
 | 색 테마·모양 세트의 형과 합성 | `include/luil/theme/ui_style.h`, `src/theme/ui_style.cpp` |
 | 강조색 목록, 사다리, 보정, 검사 | `include/luil/theme/ui_theme.h`, `include/luil/theme/ui_style.h`, `src/theme/accent_list.cpp`, `src/theme/color_rules.cpp`, `src/theme/color_math.cpp` |
 | 고르개와 견본 | `include/luil/ui/theme_picker_element.h`, `src/ui/theme_picker_element.cpp` |
-| 프리셋 자료와 등록부 | `assets/styles/`, `cmake/generate_style.cmake`, `include/luil/theme/`, `src/theme/`, `src/CMakeLists.txt` |
+| 프리셋 자료와 등록부 | `assets/styles/`, `cmake/generate_style.cmake`, `src/CMakeLists.txt`, `include/luil/theme/ui_style.h`, `src/theme/style_preset_data.h`, `src/theme/style_presets.cpp` |
 | 비활성 캡션 | `src/ui/caption_element.cpp`, `src/host/frame_state.h`, 데스크톱 플랫폼의 창 활성 처리 |
 
 ## 스타일 값으로 열지 않는 것

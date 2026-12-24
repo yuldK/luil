@@ -13,6 +13,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
+#include <memory>
 #include <optional>
 #include <set>
 #include <string>
@@ -66,24 +67,59 @@ namespace {
         const float b { luil::relative_luminance(second) };
         return (std::max(a, b) + 0.05f) / (std::min(a, b) + 0.05f);
     }
+
+    // 고를 수 있는 색 테마 하나와 재어 볼 강조색들이다. 강조색의 글은 `style`이 든 목록이 쥔다.
+    struct checked_scheme
+    {
+        std::string name {};
+        std::shared_ptr<const luil::ui_style> style {};
+        std::vector<luil::accent_definition> accents {};
+    };
+
+    // 내장 스타일과 모든 색 프리셋이다. 프리셋 파일을 더하면 시험을 고치지 않아도 그 색이 여기에 선다.
+    // 강조색은 테마의 목록과, 테마의 사다리로 지은 시스템 강조색 표본이다.
+    [[nodiscard]] std::vector<checked_scheme> checked_schemes()
+    {
+        std::vector<checked_scheme> schemes {};
+        for (const luil::style_preset_info& info : luil::color_schemes())
+        {
+            checked_scheme scheme { std::string { info.id.begin(), info.id.end() }, luil::style_preset(info.id), {} };
+            REQUIRE(scheme.style != nullptr);
+            const auto accents { luil::accents_of(*scheme.style) };
+            scheme.accents.assign(accents.begin(), accents.end());
+            for (const luil::ui_color key : { luil::make_ui_color(0x00, 0x78, 0xd4), luil::make_ui_color(0xe8, 0x11, 0x23), luil::make_ui_color(0xff, 0xb9, 0x00),
+                luil::make_ui_color(0x10, 0x7c, 0x10), luil::make_ui_color(0x80, 0x80, 0x80)
+            })
+                scheme.accents.push_back(luil::make_system_accent(key, scheme.style->accents.ramp().value_or(luil::accent_ramp {})));
+            schemes.push_back(std::move(scheme));
+        }
+        return schemes;
+    }
+
+    // 강조색과 무관한 역할만 볼 때의 팔레트다. 테마의 기본 강조색을 얹는다.
+    [[nodiscard]] luil::ui_color_palette neutral_palette_of(const checked_scheme& scheme, const luil::color_theme theme)
+    {
+        return luil::color_palette_for(*scheme.style, theme, luil::accent_for(*scheme.style, u8""));
+    }
 }
 
 TEST_CASE("Text on a filled accent or error keeps WCAG AA contrast in every accent and theme", "[theme]")
 {
     // 기본 단추의 글자, 체크 표시, 켜진 스위치의 손잡이, 강조 배지의 글자가 채운 강조색 위에 선다.
     // 밝은 테마에서 옅은 바탕용 글자색을 그 자리에 쓰면 1.5:1이라 읽히지 않았다.
-    std::vector<luil::accent_definition> accents { luil::accent_catalog().begin(), luil::accent_catalog().end() };
-    for (const luil::ui_color key : { luil::make_ui_color(0x00, 0x78, 0xd4), luil::make_ui_color(0xe8, 0x11, 0x23), luil::make_ui_color(0xff, 0xb9, 0x00) })
-        accents.push_back(luil::make_system_accent(key));
-    for (const luil::accent_definition& accent : accents)
+    for (const checked_scheme& scheme : checked_schemes())
     {
-        for (const luil::color_theme theme : { luil::color_theme::light, luil::color_theme::dark })
+        CAPTURE(scheme.name);
+        for (const luil::accent_definition& accent : scheme.accents)
         {
-            const luil::ui_color_palette palette { luil::color_palette_for(theme, accent) };
-            const std::string name { reinterpret_cast<const char*>(accent.id.data()), accent.id.size() };
-            INFO(name << (theme == luil::color_theme::light ? " light" : " dark"));
-            REQUIRE(contrast_ratio(palette.accent_foreground, palette.accent) >= 4.5f);
-            REQUIRE(contrast_ratio(palette.error_foreground, palette.error_accent) >= 4.5f);
+            for (const luil::color_theme theme : { luil::color_theme::light, luil::color_theme::dark })
+            {
+                const luil::ui_color_palette palette { luil::color_palette_for(*scheme.style, theme, accent) };
+                const std::string name { reinterpret_cast<const char*>(accent.id.data()), accent.id.size() };
+                INFO(name << (theme == luil::color_theme::light ? " light" : " dark"));
+                REQUIRE(contrast_ratio(palette.accent_foreground, palette.accent) >= 4.5f);
+                REQUIRE(contrast_ratio(palette.error_foreground, palette.error_accent) >= 4.5f);
+            }
         }
     }
 }
@@ -369,23 +405,27 @@ TEST_CASE("Neutral palettes define the derived roles as translucent foreground",
 {
     // 구분선·비활성·보조 글자·입력칸은 element가 알파를 발명하지 않도록
     // 팔레트가 역할로 내준다. 전경색의 낮은 알파라 테마가 뒤집혀도 성립한다.
-    for (const auto theme : { luil::color_theme::dark, luil::color_theme::light })
+    for (const checked_scheme& scheme : checked_schemes())
     {
-        const auto palette { luil::color_palette_for(theme) };
-        const auto alpha_of { [](const luil::ui_color color) { return color >> 24U; } };
-        REQUIRE(alpha_of(palette.divider) < alpha_of(palette.disabled_foreground));
-        REQUIRE(alpha_of(palette.disabled_foreground) < alpha_of(palette.secondary_foreground));
-        REQUIRE(alpha_of(palette.secondary_foreground) < 255u);
-        REQUIRE(alpha_of(palette.input_background) < alpha_of(palette.input_border));
-        // 그룹 틀은 구분선보다 진하고, 컨트롤 윤곽은 입력칸 테두리보다 진하다 —
-        // 칸의 경계가 아니라 표시 자체의 윤곽이라 눈에 띄어야 한다.
-        REQUIRE(alpha_of(palette.divider) < alpha_of(palette.group_border));
-        REQUIRE(alpha_of(palette.input_border) < alpha_of(palette.control_border));
-        REQUIRE(alpha_of(palette.control_border) < alpha_of(palette.secondary_foreground));
-        // 색조는 전경색과 같다 (알파만 다르다).
-        REQUIRE((palette.divider & 0x00FFFFFFu) == (palette.primary_foreground & 0x00FFFFFFu));
-        REQUIRE((palette.control_border & 0x00FFFFFFu) == (palette.primary_foreground & 0x00FFFFFFu));
-        REQUIRE((palette.group_border & 0x00FFFFFFu) == (palette.primary_foreground & 0x00FFFFFFu));
+        CAPTURE(scheme.name);
+        for (const auto theme : { luil::color_theme::dark, luil::color_theme::light })
+        {
+            const auto palette { neutral_palette_of(scheme, theme) };
+            const auto alpha_of { [](const luil::ui_color color) { return color >> 24U; } };
+            REQUIRE(alpha_of(palette.divider) < alpha_of(palette.disabled_foreground));
+            REQUIRE(alpha_of(palette.disabled_foreground) < alpha_of(palette.secondary_foreground));
+            REQUIRE(alpha_of(palette.secondary_foreground) < 255u);
+            REQUIRE(alpha_of(palette.input_background) < alpha_of(palette.input_border));
+            // 그룹 틀은 구분선보다 진하고, 컨트롤 윤곽은 입력칸 테두리보다 진하다 —
+            // 칸의 경계가 아니라 표시 자체의 윤곽이라 눈에 띄어야 한다.
+            REQUIRE(alpha_of(palette.divider) < alpha_of(palette.group_border));
+            REQUIRE(alpha_of(palette.input_border) < alpha_of(palette.control_border));
+            REQUIRE(alpha_of(palette.control_border) < alpha_of(palette.secondary_foreground));
+            // 색조는 전경색과 같다 (알파만 다르다).
+            REQUIRE((palette.divider & 0x00FFFFFFu) == (palette.primary_foreground & 0x00FFFFFFu));
+            REQUIRE((palette.control_border & 0x00FFFFFFu) == (palette.primary_foreground & 0x00FFFFFFu));
+            REQUIRE((palette.group_border & 0x00FFFFFFu) == (palette.primary_foreground & 0x00FFFFFFu));
+        }
     }
 }
 
@@ -411,23 +451,27 @@ namespace {
 TEST_CASE("Syntax colors keep WCAG AA contrast on every surface a code view draws on", "[theme][syntax]")
 {
     // 코드 칸의 바탕은 창, 표면, 그 위에 입력 칸의 옅은 바탕을 얹은 색이다. 마지막이 입력 칸이 실제로 칠하는 색이다.
-    for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
+    for (const checked_scheme& scheme : checked_schemes())
     {
-        const luil::ui_color_palette palette { luil::color_palette_for(theme) };
-        const luil::ui_color backgrounds[] {
-            palette.window_background,
-            palette.surface_background,
-            composite_over(palette.input_background, palette.window_background),
-            composite_over(palette.input_background, palette.surface_background),
-        };
-        for (const auto role : syntax_roles)
+        CAPTURE(scheme.name);
+        for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
         {
-            REQUIRE(opaque(palette.*role));
-            REQUIRE(palette.*role != palette.primary_foreground);
-            for (const luil::ui_color background : backgrounds)
+            const luil::ui_color_palette palette { neutral_palette_of(scheme, theme) };
+            const luil::ui_color backgrounds[] {
+                palette.window_background,
+                palette.surface_background,
+                composite_over(palette.input_background, palette.window_background),
+                composite_over(palette.input_background, palette.surface_background),
+            };
+            for (const auto role : syntax_roles)
             {
-                INFO("color " << (palette.*role) << " on " << background << (theme == luil::color_theme::light ? " light" : " dark"));
-                REQUIRE(contrast_ratio(palette.*role, background) >= 4.5f);
+                REQUIRE(opaque(palette.*role));
+                REQUIRE(palette.*role != palette.primary_foreground);
+                for (const luil::ui_color background : backgrounds)
+                {
+                    INFO("color " << (palette.*role) << " on " << background << (theme == luil::color_theme::light ? " light" : " dark"));
+                    REQUIRE(contrast_ratio(palette.*role, background) >= 4.5f);
+                }
             }
         }
     }
@@ -435,17 +479,21 @@ TEST_CASE("Syntax colors keep WCAG AA contrast on every surface a code view draw
 
 TEST_CASE("Syntax colors tell the six roles apart in each theme and do not follow the key color", "[theme][syntax]")
 {
-    for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
+    for (const checked_scheme& scheme : checked_schemes())
     {
-        const luil::ui_color_palette palette { luil::color_palette_for(theme, luil::accent_for(u8"blue")) };
-        std::set<luil::ui_color> distinct {};
-        for (const auto role : syntax_roles)
-            distinct.insert(palette.*role);
-        REQUIRE(distinct.size() == std::size(syntax_roles));
-        // 키 컬러는 경고·오류색처럼 구문 색을 바꾸지 못한다.
-        const luil::ui_color_palette other { luil::color_palette_for(theme, luil::accent_for(u8"amber")) };
-        for (const auto role : syntax_roles)
-            REQUIRE(palette.*role == other.*role);
+        CAPTURE(scheme.name);
+        for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
+        {
+            const luil::ui_color_palette palette { luil::color_palette_for(*scheme.style, theme, luil::accent_for(u8"blue")) };
+            std::set<luil::ui_color> distinct {};
+            for (const auto role : syntax_roles)
+                distinct.insert(palette.*role);
+            REQUIRE(distinct.size() == std::size(syntax_roles));
+            // 키 컬러는 경고·오류색처럼 구문 색을 바꾸지 못한다.
+            const luil::ui_color_palette other { luil::color_palette_for(*scheme.style, theme, luil::accent_for(u8"amber")) };
+            for (const auto role : syntax_roles)
+                REQUIRE(palette.*role == other.*role);
+        }
     }
 }
 
@@ -563,61 +611,58 @@ namespace {
             composite_over(palette.raised_background, palette.window_background),
         };
     }
-
-    // 내장 카탈로그와 시스템 강조색 표본이다.
-    [[nodiscard]] std::vector<luil::accent_definition> checked_accents()
-    {
-        std::vector<luil::accent_definition> accents { luil::accent_catalog().begin(), luil::accent_catalog().end() };
-        for (const luil::ui_color key : { luil::make_ui_color(0x00, 0x78, 0xd4), luil::make_ui_color(0xe8, 0x11, 0x23), luil::make_ui_color(0xff, 0xb9, 0x00),
-            luil::make_ui_color(0x10, 0x7c, 0x10), luil::make_ui_color(0x80, 0x80, 0x80)
-        })
-            accents.push_back(luil::make_system_accent(key));
-        return accents;
-    }
 }
 
 TEST_CASE("Link, placeholder, error and success text stay readable on every surface in every accent", "[theme][text-contrast]")
 {
-    for (const luil::accent_definition& accent : checked_accents())
+    for (const checked_scheme& scheme : checked_schemes())
     {
-        for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
+        CAPTURE(scheme.name);
+        for (const luil::accent_definition& accent : scheme.accents)
         {
-            const luil::ui_color_palette palette { luil::color_palette_for(theme, accent) };
-            const std::string name { reinterpret_cast<const char*>(accent.id.data()), accent.id.size() };
-            INFO(name << (theme == luil::color_theme::light ? " light" : " dark") << " key " << accent.dark.accent);
-            for (const luil::ui_color background : text_surfaces(palette))
+            for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
             {
-                INFO("surface " << background);
-                CHECK(contrast_ratio(palette.link_foreground, background) >= 4.5f);
-                CHECK(contrast_ratio(palette.error_accent, background) >= 4.5f);
-                CHECK(contrast_ratio(palette.success_accent, background) >= 4.5f);
-                // 자리 표시 글은 바탕 셋에 놓인 입력 칸의 채움 위에 선다.
-                const luil::ui_color field { composite_over(palette.input_background, background) };
-                CHECK(contrast_ratio(composite_over(palette.placeholder_foreground, field), field) >= 4.5f);
+                const luil::ui_color_palette palette { luil::color_palette_for(*scheme.style, theme, accent) };
+                const std::string name { reinterpret_cast<const char*>(accent.id.data()), accent.id.size() };
+                INFO(name << (theme == luil::color_theme::light ? " light" : " dark") << " key " << accent.dark.accent);
+                for (const luil::ui_color background : text_surfaces(palette))
+                {
+                    INFO("surface " << background);
+                    CHECK(contrast_ratio(palette.link_foreground, background) >= 4.5f);
+                    CHECK(contrast_ratio(palette.error_accent, background) >= 4.5f);
+                    CHECK(contrast_ratio(palette.success_accent, background) >= 4.5f);
+                    // 자리 표시 글은 바탕 셋에 놓인 입력 칸의 채움 위에 선다.
+                    const luil::ui_color field { composite_over(palette.input_background, background) };
+                    CHECK(contrast_ratio(composite_over(palette.placeholder_foreground, field), field) >= 4.5f);
+                }
+                // 밝힌 오류색 위의 채움 글자도 그대로 읽힌다.
+                CHECK(contrast_ratio(palette.error_foreground, palette.error_accent) >= 4.5f);
             }
-            // 밝힌 오류색 위의 채움 글자도 그대로 읽힌다.
-            CHECK(contrast_ratio(palette.error_foreground, palette.error_accent) >= 4.5f);
         }
     }
 }
 
 TEST_CASE("The focus ring keeps 3:1 against every surface in every accent", "[theme][focus-ring]")
 {
-    for (const luil::accent_definition& accent : checked_accents())
+    for (const checked_scheme& scheme : checked_schemes())
     {
-        for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
+        CAPTURE(scheme.name);
+        for (const luil::accent_definition& accent : scheme.accents)
         {
-            const luil::ui_color_palette palette { luil::color_palette_for(theme, accent) };
-            const std::string name { reinterpret_cast<const char*>(accent.id.data()), accent.id.size() };
-            INFO(name << (theme == luil::color_theme::light ? " light" : " dark") << " key " << accent.dark.accent);
-            for (const luil::ui_color background : text_surfaces(palette))
+            for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
             {
-                INFO("surface " << background);
-                CHECK(contrast_ratio(palette.focus_ring, background) >= 3.0f);
+                const luil::ui_color_palette palette { luil::color_palette_for(*scheme.style, theme, accent) };
+                const std::string name { reinterpret_cast<const char*>(accent.id.data()), accent.id.size() };
+                INFO(name << (theme == luil::color_theme::light ? " light" : " dark") << " key " << accent.dark.accent);
+                for (const luil::ui_color background : text_surfaces(palette))
+                {
+                    INFO("surface " << background);
+                    CHECK(contrast_ratio(palette.focus_ring, background) >= 3.0f);
+                }
+                // 내장 스타일에서 밝은 테마의 강조색은 그대로 테가 된다. 규칙이 기본 모양을 바꾸는 것은 강조색이 모자란 자리뿐이다.
+                if (theme == luil::color_theme::light && scheme.name == "default")
+                    CHECK(palette.focus_ring == palette.accent);
             }
-            // 밝은 테마의 강조색은 그대로 테가 된다. 규칙이 기본 모양을 바꾸는 것은 강조색이 모자란 자리뿐이다.
-            if (theme == luil::color_theme::light)
-                CHECK(palette.focus_ring == palette.accent);
         }
     }
 }
@@ -668,15 +713,19 @@ TEST_CASE("Composition falls back when the placeholder and success colors are le
 TEST_CASE("Added and removed lines stay apart whatever the accent", "[theme]")
 {
     // 추가는 초록, 삭제는 빨강이다. 강조색이 붉은 계열이어도 두 바탕의 우세한 채널이 갈린다.
-    for (const luil::accent_definition& accent : checked_accents())
+    for (const checked_scheme& scheme : checked_schemes())
     {
-        for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
+        CAPTURE(scheme.name);
+        for (const luil::accent_definition& accent : scheme.accents)
         {
-            const luil::ui_color_palette palette { luil::color_palette_for(theme, accent) };
-            const std::string name { reinterpret_cast<const char*>(accent.id.data()), accent.id.size() };
-            INFO(name << (theme == luil::color_theme::light ? " light" : " dark"));
-            CHECK(channel(palette.document_added_background, 8) > channel(palette.document_added_background, 16));
-            CHECK(channel(palette.document_removed_background, 16) > channel(palette.document_removed_background, 8));
+            for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
+            {
+                const luil::ui_color_palette palette { luil::color_palette_for(*scheme.style, theme, accent) };
+                const std::string name { reinterpret_cast<const char*>(accent.id.data()), accent.id.size() };
+                INFO(name << (theme == luil::color_theme::light ? " light" : " dark"));
+                CHECK(channel(palette.document_added_background, 8) > channel(palette.document_added_background, 16));
+                CHECK(channel(palette.document_removed_background, 16) > channel(palette.document_removed_background, 8));
+            }
         }
     }
 }
@@ -717,10 +766,14 @@ TEST_CASE("Text on a hover fill keeps the pair the elements rely on", "[theme]")
 {
     // 요소는 hover·눌림 채움 위의 본문 글자를 `button_hover_foreground`로 그린다. 내장 테마에서는 본문색과 같아 그림이
     // 그대로이고, 고대비에서는 highlight 짝이다.
-    for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
+    for (const checked_scheme& scheme : checked_schemes())
     {
-        const luil::ui_color_palette palette { luil::color_palette_for(theme) };
-        CHECK(palette.button_hover_foreground == palette.primary_foreground);
+        CAPTURE(scheme.name);
+        for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
+        {
+            const luil::ui_color_palette palette { neutral_palette_of(scheme, theme) };
+            CHECK(palette.button_hover_foreground == palette.primary_foreground);
+        }
     }
 
     luil::high_contrast_colors colors {};
@@ -734,25 +787,29 @@ TEST_CASE("Text on a hover fill keeps the pair the elements rely on", "[theme]")
 
 TEST_CASE("The soft danger label keeps 4.5:1 on its fill in every state and on every surface", "[theme][text-contrast][danger]")
 {
-    for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
+    for (const checked_scheme& scheme : checked_schemes())
     {
-        const luil::ui_color_palette palette { luil::color_palette_for(theme) };
-        const std::pair<luil::ui_color, luil::ui_color> states[] {
-            { palette.danger_button_foreground, palette.danger_button_background },
-            { palette.danger_button_hover_foreground, palette.danger_button_hover_background },
-            { palette.danger_button_pressed_foreground, palette.danger_button_pressed_background },
-        };
-        for (const auto& [label, fill] : states)
+        CAPTURE(scheme.name);
+        for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
         {
-            INFO("theme " << static_cast<int>(theme) << " label " << label << " fill " << fill);
-            REQUIRE(opaque(label));
-            // 본문색 쪽으로 옮겨도 붉은 색조는 남는다.
-            CHECK(channel(label, 16) > channel(label, 8));
-            CHECK(channel(label, 16) > channel(label, 0));
-            for (const luil::ui_color background : text_surfaces(palette))
+            const luil::ui_color_palette palette { neutral_palette_of(scheme, theme) };
+            const std::pair<luil::ui_color, luil::ui_color> states[] {
+                { palette.danger_button_foreground, palette.danger_button_background },
+                { palette.danger_button_hover_foreground, palette.danger_button_hover_background },
+                { palette.danger_button_pressed_foreground, palette.danger_button_pressed_background },
+            };
+            for (const auto& [label, fill] : states)
             {
-                INFO("surface " << background);
-                CHECK(contrast_ratio(label, composite_over(fill, background)) >= 4.5f);
+                INFO("theme " << static_cast<int>(theme) << " label " << label << " fill " << fill);
+                REQUIRE(opaque(label));
+                // 본문색 쪽으로 옮겨도 붉은 색조는 남는다.
+                CHECK(channel(label, 16) > channel(label, 8));
+                CHECK(channel(label, 16) > channel(label, 0));
+                for (const luil::ui_color background : text_surfaces(palette))
+                {
+                    INFO("surface " << background);
+                    CHECK(contrast_ratio(label, composite_over(fill, background)) >= 4.5f);
+                }
             }
         }
     }
@@ -816,14 +873,18 @@ TEST_CASE("High contrast pairs the soft danger label with the fill it sits on", 
 TEST_CASE("Input and control borders keep 3:1 against the surfaces they sit on", "[theme][border-contrast]")
 {
     // WCAG 1.4.11 비글자 대비: 입력 칸·컨트롤의 경계는 이웃 색과 3:1 이상이어야 칸이 보인다.
-    for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
+    for (const checked_scheme& scheme : checked_schemes())
     {
-        const luil::ui_color_palette palette { luil::color_palette_for(theme) };
-        for (const luil::ui_color background : { palette.surface_background, palette.window_background })
+        CAPTURE(scheme.name);
+        for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
         {
-            INFO("theme " << static_cast<int>(theme) << " background " << background);
-            CHECK(contrast_ratio(composite_over(palette.input_border, background), background) >= 3.0f);
-            CHECK(contrast_ratio(composite_over(palette.control_border, background), background) >= 3.0f);
+            const luil::ui_color_palette palette { neutral_palette_of(scheme, theme) };
+            for (const luil::ui_color background : { palette.surface_background, palette.window_background })
+            {
+                INFO("theme " << static_cast<int>(theme) << " background " << background);
+                CHECK(contrast_ratio(composite_over(palette.input_border, background), background) >= 3.0f);
+                CHECK(contrast_ratio(composite_over(palette.control_border, background), background) >= 3.0f);
+            }
         }
     }
 }
@@ -831,13 +892,17 @@ TEST_CASE("Input and control borders keep 3:1 against the surfaces they sit on",
 TEST_CASE("Track outlines keep 3:1 on the window, surface and raised backgrounds", "[theme][border-contrast]")
 {
     // 빈 트랙의 테다. 바탕 위에 트랙 채움이 깔리고 그 위에 테가 선다 (WCAG 1.4.11).
-    for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
+    for (const checked_scheme& scheme : checked_schemes())
     {
-        const luil::ui_color_palette palette { luil::color_palette_for(theme) };
-        for (const luil::ui_color background : text_surfaces(palette))
+        CAPTURE(scheme.name);
+        for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
         {
-            INFO("theme " << static_cast<int>(theme) << " background " << background);
-            CHECK(contrast_ratio(composite_over(palette.control_border, composite_over(palette.input_background, background)), background) >= 3.0f);
+            const luil::ui_color_palette palette { neutral_palette_of(scheme, theme) };
+            for (const luil::ui_color background : text_surfaces(palette))
+            {
+                INFO("theme " << static_cast<int>(theme) << " background " << background);
+                CHECK(contrast_ratio(composite_over(palette.control_border, composite_over(palette.input_background, background)), background) >= 3.0f);
+            }
         }
     }
 }

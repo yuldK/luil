@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -139,6 +140,20 @@ namespace luil {
             .accent_swatch_size = 40.0f,
             .accent_swatch_gap = 8.0f,
         };
+    }
+
+    // 이 플랫폼에서 손가락으로 쓰는 크기다. iOS와 Android에서는 내장 기본과 같다.
+    //  - 데스크톱의 터치 화면에는 플랫폼이 정한 값이 없으므로, 줄의 높이와 최소 누름 자리를 모두 44로 준다.
+    //  - 스타일 JSON의 `metrics.controls.base`가 `touch`면 이 값이 바탕이다.
+    [[nodiscard]] constexpr ui_control_sizes touch_control_sizes(const control_platform platform = current_control_platform()) noexcept
+    {
+        if (const float platform_size { default_min_hit_size(platform) }; platform_size > 0.0f)
+            return touch_control_sizes(platform_size);
+
+        constexpr float desktop_touch_size { 44.0f };
+        ui_control_sizes sizes { touch_control_sizes(desktop_touch_size) };
+        sizes.min_hit_size = desktop_touch_size;
+        return sizes;
     }
 
     // 마우스로 쓰는 크기다. 모바일에서 데스크톱 크기를 쓰려는 앱은 이 값을 스타일의 `metrics.controls`에 넣는다.
@@ -455,6 +470,50 @@ namespace luil {
     //  - 색을 고치지 않는다. 바탕과 글자는 앱의 정체성이라 라이브러리가 옮기지 않으므로, 색 테마를 짓는 앱은 자기
     //    시험에서 이 목록이 비었는지 본다.
     [[nodiscard]] std::vector<color_scheme_issue> color_scheme_issues(const ui_color_scheme& scheme);
+
+    // --- 이름 붙은 프리셋 (docs/theme-preset-design.md의 "프리셋") ---
+    // 목록에 서는 색 테마나 모양 세트 하나다.
+    struct style_preset_info
+    {
+        // 소문자, 숫자, 붙임표만 쓴다.
+        std::u8string id {};
+        // 화면에 보일 이름과 설명이다. 내장 프리셋은 부를 때의 라이브러리 언어(`set_text_languages`)로 고른 글이고,
+        // 앱이 등록한 것은 앱이 준 글 그대로다.
+        std::u8string label {};
+        std::u8string description {};
+        // 라이브러리에 내장된 것이다. 등록할 때 준 값은 보지 않는다.
+        bool built_in { false };
+
+        [[nodiscard]] bool operator==(const style_preset_info&) const noexcept = default;
+    };
+
+    // 고를 수 있는 색 테마와 모양 세트다. 맨 앞은 언제나 내장 스타일을 가리키는 `default`이고, 내장 프리셋이 id 차례로,
+    // 앱이 등록한 것이 등록 차례로 뒤를 잇는다.
+    //  - 이 절의 함수는 어느 thread에서나 부를 수 있다.
+    [[nodiscard]] std::vector<style_preset_info> color_schemes();
+    [[nodiscard]] std::vector<style_preset_info> shape_styles();
+
+    // id의 값이다. 모르는 id면 빈 포인터다. 저장된 설정이 낡은 것을 앱이 알 수 있게 기본으로 물러서지 않는다.
+    //  - 값은 불변이고 공유 소유라, 등록을 거둔 뒤에도 쥐고 있는 쪽은 그대로 쓴다.
+    [[nodiscard]] std::shared_ptr<const ui_color_scheme> find_color_scheme(std::u8string_view id);
+    [[nodiscard]] std::shared_ptr<const ui_shape_style> find_shape_style(std::u8string_view id);
+
+    // 한 id의 색과 모양을 합친 스타일이다. 한쪽만 있는 프리셋이면 다른 쪽은 `default`다. 모르는 id면 빈 포인터다.
+    //  - 부를 때마다 새로 합친다. 고를 때 한 번 불러 그 포인터를 배치마다 넘긴다.
+    [[nodiscard]] std::shared_ptr<const ui_style> style_preset(std::u8string_view id);
+    // 따로 고른 색 테마와 모양 세트를 합친 스타일이다. 어느 한쪽이라도 모르는 id면 빈 포인터다.
+    [[nodiscard]] std::shared_ptr<const ui_style> style_preset(std::u8string_view color_id, std::u8string_view shape_id);
+
+    // 앱의 색 테마나 모양 세트를 목록에 더한다. 같은 id로 등록한 것이 있으면 제자리에서 바꾼다.
+    //  - 내장 id(`default`와 두 목록의 프리셋)와 규칙에 맞지 않는 id는 거절하고 `false`다.
+    //  - 색 테마가 자기 강조색 목록을 들었으면 글이 읽히지 않는 항목을 `add_accent`처럼 옮긴다. 중립 색은 고치지 않는다
+    //    (`color_scheme_issues`).
+    //  - 화면은 바뀌지 않는다. 새 스타일을 실은 tree를 게시할 때 바뀐다.
+    bool register_color_scheme(style_preset_info info, ui_color_scheme scheme);
+    bool register_shape_style(style_preset_info info, ui_shape_style shape);
+    // 앱이 등록한 것을 거둔다. 그런 id가 없거나 내장 id면 `false`다.
+    bool unregister_color_scheme(std::u8string_view id);
+    bool unregister_shape_style(std::u8string_view id);
 
     // 빌드 시점에 내장된 스타일이다 (assets/style.json 또는 LUIL_STYLE이 가리킨 파일).
     [[nodiscard]] const ui_style& default_ui_style() noexcept;

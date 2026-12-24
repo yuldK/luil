@@ -25,6 +25,11 @@ namespace luil {
             list.contents_ = std::make_shared<const accent_list::contents>(accent_list::contents { std::move(items), std::u8string { default_id }, ramp });
             return list;
         }
+
+        [[nodiscard]] static bool follows_catalog(const accent_list& list) noexcept
+        {
+            return list.contents_ == nullptr;
+        }
     };
 
     namespace {
@@ -180,6 +185,17 @@ namespace luil {
             }, item);
         }
         return accent_list_access::make(std::move(items), config.default_id, config.ramp);
+    }
+
+    void correct_accents(ui_color_scheme& scheme)
+    {
+        if (accent_list_access::follows_catalog(scheme.accents))
+            return;
+        const std::span<const accent_definition> current { scheme.accents.items() };
+        std::vector<accent_definition> items { current.begin(), current.end() };
+        for (accent_definition& accent : items)
+            accent = correct_accent(scheme, accent);
+        scheme.accents = accent_list_access::make(std::move(items), scheme.accents.default_id(), scheme.accents.ramp());
     }
 
     accent_definition resolve_accent(const accent_list& accents, const std::u8string_view id) noexcept
