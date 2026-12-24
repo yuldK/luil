@@ -3,6 +3,7 @@
 #include "luil/text/case_fold.h"
 #include "luil/text/text_edit.h"
 #include "luil/text/utf8_text.h"
+#include "luil/ui/commands.h"
 #include "luil/ui/dialog_elements.h"
 #include "luil/ui/table_element.h"
 #include "luil/ui/text_area_element.h"
@@ -161,6 +162,28 @@ namespace luil::win32 {
             if (info.sort == access_sort::descending)
                 return default_text::table_sorted_descending();
             return {};
+        }
+
+        // 키로 한 자리씩 옮길 수 있는 항목이 지금 듣는 키다. 없으면 비어 있다.
+        //  - **실제로 듣는 키만 적는다.** `move`는 `reorder_keys`를 꺼도 남으므로 키 처리기(`key_reorder`)가 섰는지 함께 본다.
+        //  - UIA는 조합이 둘일 때의 적는 법을 정하지 않는다. ARIA `aria-keyshortcuts`처럼 빈칸으로 가른다. 브라우저가 이 속성에
+        //    그대로 옮기는 꼴이다.
+        [[nodiscard]] std::u8string move_keys_of(const ui_element& element, const access_info& info)
+        {
+            if (info.move.has_value() == false || element.enabled() == false || element.key_reorder() == nullptr)
+                return {};
+            const bool horizontal { element.key_reorder()->axis == focus_axis::horizontal };
+            std::u8string keys {};
+            const auto append = [&keys](const key_code key) {
+                if (keys.empty() == false)
+                    keys += u8' ';
+                keys += shortcut_label({ .key = key, .control = true, .shift = true });
+            };
+            if (info.move->previous)
+                append(horizontal ? key_code::arrow_left : key_code::arrow_up);
+            if (info.move->next)
+                append(horizontal ? key_code::arrow_right : key_code::arrow_down);
+            return keys;
         }
 
         // ARIA의 정렬 낱말이다 (UIA AriaProperties의 `sort=`). 언어와 무관한 기계 어휘라 자동화 script가 읽는다.
@@ -1727,11 +1750,12 @@ namespace luil::win32 {
             }
             case UIA_AcceleratorKeyPropertyId: {
                 // 메뉴 항목의 단축키다 ("Ctrl+O"). 부가 정보 글은 여기 오지 않는다 (`menu_trailing_kind::detail`).
+                // 순서를 옮길 수 있는 행·탭은 옮기는 키다. UIA에는 사용자 지정 동작이 없어 키를 알리는 것이 그 길을 알리는 자리다.
                 const access_info info { element->accessibility() };
-                if (info.accelerator_key.empty() == false)
+                if (const std::u8string keys { info.accelerator_key.empty() ? move_keys_of(*element, info) : info.accelerator_key }; keys.empty() == false)
                 {
                     result->vt = VT_BSTR;
-                    result->bstrVal = bstr_from_utf8(info.accelerator_key);
+                    result->bstrVal = bstr_from_utf8(keys);
                 }
                 break;
             }

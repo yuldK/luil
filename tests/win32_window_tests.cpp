@@ -1,5 +1,6 @@
 #include "luil/ui/root_element.h"
 #include "luil/ui/dialog_elements.h"
+#include "luil/ui/list_element.h"
 #include "luil/ui/stack_element.h"
 #include "luil/ui/ui_platform.h"
 #include "luil/ui/ui_tree.h"
@@ -13,7 +14,9 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <shellscalingapi.h>
+#include <uiautomation.h>
 #include <windows.h>
+#include <wrl/client.h>
 
 #include <atomic>
 #include <chrono>
@@ -853,6 +856,76 @@ TEST_CASE("The window runner hands the app interaction preferences to the contro
     };
     CHECK(focus_after_keys(true) == stop_id(u8"b2"));
     CHECK(focus_after_keys(false) == stop_id(u8"a2"));
+}
+
+TEST_CASE("A UI Automation client reads the keys that move a row", "[win32][uia][.uia-client-move-keys]")
+{
+    // 화면 읽기 프로그램이 쓰는 것과 같은 client로 읽는다. client가 붙으면 그 프로세스의 뒤 test도 UIA 사건을 내므로 숨긴다.
+    luil::list_config list {};
+    list.owner = u8"list";
+    list.row_height = 30.0f;
+    for (const char8_t* const key : { u8"first row", u8"middle row", u8"last row" })
+        list.items.push_back({ .key = key, .label = key });
+    list.reorder = [](const std::u8string&, const std::u8string&) { return luil::input_action {}; };
+    auto frame { std::make_shared<luil::ui_frame>() };
+    frame->tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::make_unique<luil::list_element>(std::move(list)), { 0, 0, 300, 200 }, 1));
+
+    live_placement_delegate probe {};
+    std::vector<std::wstring> keys {};
+    HRESULT failure { E_PENDING };
+    probe.exercise = [&](luil::app_host&) {
+        std::atomic<bool> finished { false };
+        // client의 물음에 이 thread가 답하므로 다른 thread에서 묻고 여기서는 메시지를 돌린다.
+        const auto read_keys = [&, window = probe.window] {
+            failure = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+            if (SUCCEEDED(failure))
+            {
+                {
+                    Microsoft::WRL::ComPtr<IUIAutomation> automation {};
+                    Microsoft::WRL::ComPtr<IUIAutomationElement> root {};
+                    failure = CoCreateInstance(__uuidof(CUIAutomation8), nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&automation));
+                    if (SUCCEEDED(failure))
+                        failure = automation->ElementFromHandle(window, &root);
+                    for (const wchar_t* const name : { L"first row", L"middle row", L"last row" })
+                    {
+                        if (FAILED(failure))
+                            break;
+                        VARIANT wanted {};
+                        wanted.vt = VT_BSTR;
+                        wanted.bstrVal = SysAllocString(name);
+                        Microsoft::WRL::ComPtr<IUIAutomationCondition> condition {};
+                        Microsoft::WRL::ComPtr<IUIAutomationElement> row {};
+                        failure = automation->CreatePropertyCondition(UIA_NamePropertyId, wanted, &condition);
+                        static_cast<void>(VariantClear(&wanted));
+                        if (SUCCEEDED(failure))
+                            failure = root->FindFirst(TreeScope_Descendants, condition.Get(), &row);
+                        if (SUCCEEDED(failure) && row == nullptr)
+                            failure = E_FAIL;
+                        BSTR text { nullptr };
+                        if (SUCCEEDED(failure))
+                            failure = row->get_CurrentAcceleratorKey(&text);
+                        keys.emplace_back(text != nullptr ? text : L"");
+                        SysFreeString(text);
+                    }
+                }
+                CoUninitialize();
+            }
+            finished.store(true);
+        };
+        std::thread client { read_keys };
+        while (finished.load() == false)
+        {
+            MSG message {};
+            while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE))
+                DispatchMessageW(&message);
+            MsgWaitForMultipleObjects(0, nullptr, FALSE, 5, QS_ALLINPUT);
+        }
+        client.join();
+    };
+    probe.run(saved_test_placement(test_monitor()), frame);
+    CAPTURE(failure);
+    REQUIRE(SUCCEEDED(failure));
+    REQUIRE(keys == std::vector<std::wstring> { L"Ctrl+Shift+Down", L"Ctrl+Shift+Up Ctrl+Shift+Down", L"Ctrl+Shift+Up" });
 }
 
 TEST_CASE("Secondary and minimum sizes are client sizes without frame padding", "[win32][window][client-size]")

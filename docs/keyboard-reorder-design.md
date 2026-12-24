@@ -52,6 +52,12 @@ macOS는 Command+화살표를 Home·End로 옮기므로(`src/macos/macos_input.h
 
 macOS·iOS의 사용자 지정 동작이 낼 명령은 `ax_move_request`(`src/macos/accessibility_mapping.h`)가 셈한다. 플랫폼 bridge 가운데 이 명령을 보조 기술의 동작으로 내는 것은 없다. 화면 읽기 사용자의 길은 위의 키다.
 
+**Windows는 옮기는 키를 항목의 단축키로 알린다.** UIA에는 항목에 이름 붙인 동작을 다는 자리가 없어, 화면 읽기 사용자가 이 키를 알 길은 `AcceleratorKey` 속성뿐이다.
+
+- 지금 옮길 수 있는 쪽의 키만 적는다. 목록 가운데의 행은 `Ctrl+Shift+Up Ctrl+Shift+Down`, 첫 행은 `Ctrl+Shift+Down`, 탭은 `Left`·`Right`다. 둘이면 ARIA의 `aria-keyshortcuts`처럼 빈칸으로 가른다.
+- 키가 듣는 항목에만 선다. `reorder_keys`를 끈 목록과 탭 막대, 비활성 항목, 옮길 자리가 없는 항목에는 없다. 앱이 `accelerator_key`를 정한 element에서는 그 값이 이긴다.
+- 앱이 같은 조합을 스스로 쓰는 화면에서는 `reorder_keys`를 끈다. 켜 두면 듣지 않는 키를 알린다.
+
 ## 앱이 지은 element
 
 직접 지은 element도 `set_key_reorder_target`으로 같은 키를 받는다. 축과 "앞인가 뒤인가"를 받는 함수를 준다. 자신이 아니라 안의 부품을 옮기는 element는 그 부품의 지금 차례(`position`)도 준다. 주지 않으면 형제 사이의 자기 자리로 옮긴 결과를 가리므로, 누르고 있는 키의 반복이 다시 나가지 않는다. 보조 기술의 옮기기는 element가 `accessibility()`의 `move`와 `access_actions`로 함께 답한다.
