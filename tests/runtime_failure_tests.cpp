@@ -115,6 +115,8 @@ namespace {
     public:
         HWND window { nullptr };
         std::function<void(luil::app_host&)> exercise {};
+        std::function<void(luil::app_host&)> on_start {};
+        std::function<void(luil::app_host&, const luil::app_ui_command&)> on_command {};
         // 통지마다 부른다. 답이 `on_runtime_failure`의 답이다.
         std::function<bool(luil::app_host&, const luil::runtime_failure&)> on_failure {};
         std::shared_ptr<luil::ui_frame> frame { std::make_shared<luil::ui_frame>() };
@@ -132,6 +134,18 @@ namespace {
         void on_native_window_created(luil::app_host&, void* const handle) override
         {
             window = static_cast<HWND>(handle);
+        }
+
+        void on_started(luil::app_host& host) override
+        {
+            if (on_start != nullptr)
+                guarded([&] { on_start(host); });
+        }
+
+        void execute_app_ui_command(luil::app_host& host, const luil::app_ui_command& command) override
+        {
+            if (on_command != nullptr)
+                guarded([&] { on_command(host, command); });
         }
 
         void on_native_window_destroying(luil::app_host&) override
@@ -582,6 +596,143 @@ TEST_CASE("The host stays usable for the hook when the session or the window end
     // 띄울 자리가 없어졌으므로 상자는 없다.
     REQUIRE(std::find(probe.order.begin(), probe.order.end(), "box") == probe.order.end());
 }
+
+TEST_CASE("The host stays usable for an app command when the window or the session ends under it", "[win32][window][runtime-failure]")
+{
+    enum class ending
+    {
+        close,
+        destroy,
+        session,
+    };
+    ending way { ending::close };
+    SECTION("the app exits")
+    {
+    }
+    SECTION("the window is destroyed")
+    {
+        way = ending::destroy;
+    }
+    SECTION("the session ends")
+    {
+        way = ending::session;
+    }
+    failure_probe probe {};
+    std::vector<std::uint32_t> commands {};
+    bool usable { false };
+    probe.on_command = [&](luil::app_host& host, const luil::app_ui_command& command) {
+        commands.push_back(command.command);
+        if (way == ending::close)
+        {
+            host.post_ui_command(luil::ui_command::application_exit);
+            // 앱이 띄운 모달의 루프가 끝내기 요청과 그것이 낸 닫기를 처리한다.
+            SendMessageW(probe.window, luil::win32::ui_command_request_message, 0, 0);
+            MSG message {};
+            REQUIRE(PeekMessageW(&message, probe.window, WM_CLOSE, WM_CLOSE, PM_REMOVE) != FALSE);
+            DispatchMessageW(&message);
+            REQUIRE(IsWindow(probe.window) == FALSE);
+        }
+        else if (way == ending::destroy)
+            DestroyWindow(probe.window);
+        else
+            SendMessageW(probe.window, WM_ENDSESSION, TRUE, 0);
+        host.post_app_message(luil::app_message { close_intent {} });
+        host.post_ui_command(luil::ui_command::window_minimize);
+        REQUIRE_FALSE(host.faulted());
+        REQUIRE(host.acquire_frame() != nullptr);
+        usable = true;
+        // 세션 종료는 창을 남긴다. 실제로는 OS가 프로세스를 거둔다.
+        if (way == ending::session)
+            PostMessageW(probe.window, WM_CLOSE, 0, 0);
+    };
+    probe.exercise = [&](luil::app_host& host) {
+        host.post_app_ui_command(luil::app_ui_command { 1 });
+        host.post_app_ui_command(luil::app_ui_command { 2 });
+    };
+
+    REQUIRE(probe.run() == 0);
+    REQUIRE(usable);
+    // 밀려 있던 둘째 명령은 멈춘 host로 부르지 않는다.
+    REQUIRE(commands == std::vector<std::uint32_t> { 1 });
+    REQUIRE(std::count(probe.order.begin(), probe.order.end(), "destroying") == 1);
+}
+
+TEST_CASE("A window that ends inside the start hook still ends the app", "[win32][window][runtime-failure]")
+{
+    failure_probe probe {};
+    probe.exercise = [](luil::app_host&) {};
+    probe.on_start = [&probe](luil::app_host& host) {
+        DestroyWindow(probe.window);
+        host.post_app_message(luil::app_message { close_intent {} });
+        REQUIRE_FALSE(host.faulted());
+    };
+
+    REQUIRE(probe.run() == 0);
+}
+
+TEST_CASE("An app command that runs its own message loop holds the failure back until it returns", "[win32][window][runtime-failure]")
+{
+    failure_probe probe {};
+    bool held_back { false };
+    probe.on_failure = [](luil::app_host&, const luil::runtime_failure&) { return true; };
+    // 앱이 띄운 모달이 주 창을 막지 않는다 (주인이 없거나 보조 창이다).
+    probe.on_command = [&](luil::app_host& host, const luil::app_ui_command&) {
+        host.post_app_message(luil::app_message { stop_logic { "the app broke" } });
+        REQUIRE(probe.pump_until([&] { return host.faulted(); }));
+        const auto settled { std::chrono::steady_clock::now() + std::chrono::milliseconds { 100 } };
+        REQUIRE(probe.pump_until([&] { return std::chrono::steady_clock::now() >= settled; }));
+        held_back = probe.failures.empty() && IsWindow(probe.window) != FALSE;
+    };
+    probe.exercise = [](luil::app_host& host) { host.post_app_ui_command(luil::app_ui_command { 1 }); };
+
+    REQUIRE(probe.run() == 1);
+    REQUIRE(held_back);
+    REQUIRE(probe.failures.size() == 1);
+}
+
+#if LUIL_TESTS_WEBVIEW
+// 실제 WebView2 런타임을 띄우므로 기본 실행에서 뺀다. `luil_tests "[.webview-session-end]"`로 따로 올린다.
+TEST_CASE("A webview that keeps talking after the session ended reaches no stopped host", "[win32][window][webview][.webview-session-end]")
+{
+    failure_probe probe {};
+    int before { 0 };
+    int after { 0 };
+    bool ended { false };
+    luil::ui_webview view {};
+    view.id = u8"page";
+    view.user_data_folder = (std::filesystem::temp_directory_path() / L"luil-webview-session-end-test").u8string();
+    view.policy.allowed_schemes = { u8"data" };
+    view.navigate_url = u8"data:text/html,<script>setInterval(()=>chrome.webview.postMessage('tick'),20)</script>";
+    view.navigate_revision = 1;
+    view.on_event = [&](luil::webview_event event) {
+        if (event.kind != luil::webview_event_kind::web_message_received)
+            return luil::app_message {};
+        ++(ended ? after : before);
+        // 앱이 사건을 옮기는 도중에 세션이 끝난다. 이 사건과 뒤의 사건은 멈춘 host로 간다.
+        if (ended == false && before == 3)
+        {
+            ended = true;
+            SendMessageW(probe.window, WM_ENDSESSION, TRUE, 0);
+        }
+        if (after == 3)
+            PostMessageW(probe.window, WM_CLOSE, 0, 0);
+        return luil::app_message { close_intent {} };
+    };
+    probe.frame->webviews.push_back(std::move(view));
+    // 런타임이 없거나 페이지가 서지 않으면 창을 닫아 시험을 끝낸다.
+    UINT_PTR timer { 0 };
+    const auto give_up = [](const HWND window, UINT, const UINT_PTR id, DWORD) {
+        KillTimer(window, id);
+        PostMessageW(window, WM_CLOSE, 0, 0);
+    };
+    probe.exercise = [&](luil::app_host&) { timer = SetTimer(probe.window, 0x7E57, 20000, give_up); };
+
+    static_cast<void>(probe.run());
+    REQUIRE(timer != 0);
+    REQUIRE(before == 3);
+    REQUIRE(after >= 3);
+}
+#endif
 
 TEST_CASE("Losing a required GPU while running tells the app before the window closes", "[win32][window][runtime-failure][direct3d]")
 {

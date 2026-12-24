@@ -453,7 +453,7 @@ namespace luil::win32 {
 
             [[nodiscard]] app_host* host() noexcept override
             {
-                return host_.get();
+                return host_;
             }
 
             [[nodiscard]] const window_config& config() const noexcept override
@@ -478,7 +478,7 @@ namespace luil::win32 {
             // "다음 자리 찾기"를 새로 쓰지 않는다 (keyboard-focus-design.md).
             void report_webview_focus(const std::u8string& id, const std::u8string& anchor, const webview_focus_signal signal)
             {
-                app_host* const host { host_.get() };
+                app_host* const host { host_ };
                 if (host == nullptr)
                     return;
                 const auto now { std::chrono::steady_clock::now() };
@@ -573,7 +573,7 @@ namespace luil::win32 {
                 //    그릴 때 (그 표면에는 초점이 없어) 기록이 비고, 다음 주 창 frame이 초점이 막 닿은 것으로 보고 페이지 안에서
                 //    옮긴 초점을 첫 자리로 되돌린다.
                 ui_element_id state_focus {};
-                if (app_host* const focus_host { host_.get() }; focus_host != nullptr)
+                if (app_host* const focus_host { host_ }; focus_host != nullptr)
                     state_focus = interaction_for_surface(focus_host->acquire_interaction(), surface).focused;
                 std::u8string focused_webview {};
                 bool focused_webview_shown { false };
@@ -875,7 +875,8 @@ namespace luil::win32 {
                             }
                         }
                     }
-                    host_ = std::make_unique<app_host>(std::move(host_config), *environment_.driver, environment_.policy);
+                    owned_host_ = std::make_unique<app_host>(std::move(host_config), *environment_.driver, environment_.policy);
+                    host_ = owned_host_.get();
 
                     // IME 조합을 박스 안에서 하려면 문서를 OS에 열어 줘야 한다.
                     // 만들지 못하면 조용히 없이 간다.
@@ -942,10 +943,15 @@ namespace luil::win32 {
 
                 if (environment_.delegate != nullptr)
                 {
+                    const app_call_scope call { *this };
                     native_delegate_started_ = true;
                     environment_.delegate->on_native_window_created(*host_, window_);
-                    environment_.delegate->on_started(*host_);
+                    if (host_ != nullptr)
+                        environment_.delegate->on_started(*host_);
                 }
+                // 시작 훅의 모달 중에 창이나 세션이 끝났다. 보일 것이 없고, 창이 낸 종료 신호를 루프가 받는다.
+                if (window_ == nullptr || host_ == nullptr)
+                    return run_message_loop();
                 // 앱이 둘째 인스턴스의 인자를 받을 준비가 됐다. 창을 보이기 전에 표식을 건다.
                 publish_instance_mark();
                 // OS 알림의 사건을 이 창이 받는다. 앱 객체가 서기 전에 온 사건은 대기열에 있다가 곧 나간다.
@@ -994,6 +1000,12 @@ namespace luil::win32 {
                 main_.track_placement(true);
                 apply_requested_window_placement();
                 UpdateWindow(window_);
+                return run_message_loop();
+            }
+
+        private:
+            [[nodiscard]] int run_message_loop()
+            {
                 MSG message {};
                 BOOL received {};
                 while ((received = GetMessageW(&message, nullptr, 0, 0)) > 0)
@@ -1012,7 +1024,6 @@ namespace luil::win32 {
                 return static_cast<int>(message.wParam);
             }
 
-        private:
             static LRESULT CALLBACK static_window_procedure(const HWND window, const UINT message, const WPARAM word_parameter, const LPARAM long_parameter)
             {
                 application_window* self {
@@ -1060,6 +1071,9 @@ namespace luil::win32 {
                     synchronize_tray();
                     synchronize_hotkeys();
                     synchronize_webviews();
+                    // 앱의 frame 훅 안에서 창이 사라졌으면 위에서 모은 표면도 없다.
+                    if (window_ == nullptr)
+                        return 0;
                     for (surface_content& popup_content : synchronize_popups())
                         contents.push_back(std::move(popup_content));
                     contents.push_back(main_surface_content());
@@ -1100,6 +1114,8 @@ namespace luil::win32 {
                     if (update_timer_armed_ == false)
                         arm_update_timer(nullptr, nullptr);
                     synchronize_file_dialog();
+                    if (window_ == nullptr)
+                        return 0;
                     // 앱이 고른 배경 효과다. 테마처럼 frame이 싣는다.
                     refresh_backdrop();
                     // 창과 popup을 맞춘 뒤에 본다. 새 보조 창의 tree가 있어야 그 안의 칸이 섰는지 안다.
@@ -1122,9 +1138,10 @@ namespace luil::win32 {
                             std::visit([this](auto&& value) { dispatch_action(input_action { std::move(value) }); }, std::move(request));
                     return 0;
                 case app_ui_command_request_message:
-                    if (host_ != nullptr && environment_.delegate != nullptr)
+                    // 앞 명령의 모달 중에 host가 멈췄으면 남은 명령은 버린다 (`run_app_ui_command`).
+                    if (host_ != nullptr)
                         for (const app_ui_command& command : host_->take_app_ui_commands())
-                            environment_.delegate->execute_app_ui_command(*host_, command);
+                            run_app_ui_command(command);
                     return 0;
                 case key_report_message:
                     // 표는 프로세스 안에서 유일하다. 어느 표면의 조합인지는 그 표를 기다리는 표면이 안다.
@@ -1214,7 +1231,7 @@ namespace luil::win32 {
                     break;
                 case app_close_message:
                 case WM_CLOSE:
-                    // 앱의 통지 훅이나 오류 상자가 돌고 있다. 지금 닫으면 훅이 쥔 host가 사라진다. 훅이 돌아온 뒤에 다시 낸다.
+                    // 앱의 통지 훅이나 오류 상자가 돌고 있다. 지금 닫으면 상자가 주인을 잃는다. 훅이 돌아온 뒤에 다시 낸다.
                     if (notifying_failure_)
                     {
                         // 앱이 낸 닫기는 빗장을 비켜 가므로 사용자의 것에 묻히지 않게 한다.
@@ -1445,8 +1462,7 @@ namespace luil::win32 {
                     static_cast<void>(RemoveClipboardFormatListener(window_));
                     text_scale_watcher_.reset();
                     // **웹뷰가 가장 먼저다.** 웹뷰는 표면 렌더러가 소유한 visual에
-                    // 붙어 있고 배출구가 `app_host`를 잡고 있어, 그 둘보다 늦게
-                    // 정리되면 이미 놓인 것을 만진다.
+                    // 붙어 있어, 그보다 늦게 정리되면 이미 놓인 것을 만진다.
                     webviews_.shutdown();
                     // WM_CLOSE를 거치지 않은 파괴 경로에서도 스레드를 먼저 정리한다.
                     if (host_ != nullptr)
@@ -1500,8 +1516,9 @@ namespace luil::win32 {
                     return;
                 try
                 {
+                    const app_call_scope call { *this };
                     for (const std::u8string& path : paths)
-                        if (environment_.delegate->on_file_dropped(*host_, path))
+                        if (host_ == nullptr || environment_.delegate->on_file_dropped(*host_, path))
                             return;
                 }
                 catch (...)
@@ -1526,8 +1543,7 @@ namespace luil::win32 {
                 }
                 if (const auto* const app_command { std::get_if<app_ui_command>(&action) }; app_command != nullptr)
                 {
-                    if (host_ != nullptr && environment_.delegate != nullptr)
-                        environment_.delegate->execute_app_ui_command(*host_, *app_command);
+                    run_app_ui_command(*app_command);
                     return;
                 }
                 if (auto* const copy { std::get_if<clipboard_copy_request>(&action) }; copy != nullptr)
@@ -2664,21 +2680,10 @@ namespace luil::win32 {
             }
 
             // 파일 대화상자를 띄우고 닫힐 때까지 기다린다.
-            //  - 주인이 보조 창이면 대화상자는 주 창을 막지 않는다. 그 루프 안에서 실패를 알리고 닫지 않게 열린 동안을
-            //    표지로 두고, 돌아온 뒤에 미룬 통지를 다시 청한다 (`deliver_failure`).
+            //  - 주인이 보조 창이면 대화상자는 주 창을 막지 않는다. 앱의 호출과 같은 규칙으로 통지를 미룬다.
             [[nodiscard]] file_dialog_result show_file_dialog(const HWND owner, const file_dialog_request& request)
             {
-                struct open_scope
-                {
-                    application_window& self;
-                    ~open_scope()
-                    {
-                        self.file_dialog_open_ = false;
-                        self.signal_failures();
-                    }
-                };
-                file_dialog_open_ = true;
-                const open_scope scope { *this };
+                const app_call_scope call { *this };
                 return run_file_dialog(owner, request);
             }
 
@@ -2698,6 +2703,37 @@ namespace luil::win32 {
                 }
             }
 
+            // 자기 메시지 루프를 돌릴 수 있는 호출(앱의 훅, 파일 대화상자)이 도는 동안을 센다.
+            //  - 그 안에서는 실패를 알리지 않는다. 알림 뒤의 닫기가 창을 없애면 부른 쪽이 사라진 창으로 돌아온다.
+            //    가장 바깥 호출이 돌아온 뒤에 미룬 통지를 다시 청한다 (`deliver_failure`).
+            class app_call_scope
+            {
+            public:
+                explicit app_call_scope(application_window& self) noexcept
+                    : self_ { self }
+                {
+                    ++self_.app_calls_;
+                }
+                app_call_scope(const app_call_scope&) = delete;
+                app_call_scope& operator=(const app_call_scope&) = delete;
+                ~app_call_scope()
+                {
+                    if (--self_.app_calls_ == 0)
+                        self_.signal_failures();
+                }
+
+            private:
+                application_window& self_;
+            };
+
+            void run_app_ui_command(const app_ui_command& command)
+            {
+                if (host_ == nullptr || environment_.delegate == nullptr)
+                    return;
+                const app_call_scope call { *this };
+                environment_.delegate->execute_app_ui_command(*host_, command);
+            }
+
             void stop_native_delegate()
             {
                 if (native_delegate_started_ && host_ != nullptr && environment_.delegate != nullptr)
@@ -2707,19 +2743,19 @@ namespace luil::win32 {
                 }
             }
 
-            // 스레드를 정리하고 host를 놓는다. 닫기, 세션 종료, 창 파괴가 함께 쓴다.
+            // 스레드를 정리하고 host에서 손을 뗀다. 닫기, 세션 종료, 창 파괴가 함께 쓴다.
+            //  - 객체는 놓지 않는다. 앱의 훅이 모달을 돌리는 사이에도 불려, 훅이 돌아와 쥔 참조를 다시 쓸 수 있다 (`owned_host_`).
             void stop_host()
             {
                 stop_native_delegate();
+                // 정리 훅의 모달 중에 다른 길이 먼저 끝냈다.
+                if (host_ == nullptr)
+                    return;
                 host_->shutdown();
                 // 종료 저장이 던졌을 수 있다. 앱의 훅은 이미 정리에 들어갔으므로 진단만 남긴다.
                 if (host_->faulted() && worker_failure_queued_ == false)
                     report_runtime_error(host_->fault_message());
-                // 통지 훅이 이 host를 쥐고 있으면 훅이 돌아온 뒤에 놓는다 (`deliver_failure`).
-                if (notifying_failure_)
-                    host_stopped_ = true;
-                else
-                    host_.reset();
+                host_ = nullptr;
             }
 
             // --- 실행 중 실패 (`app_delegate::on_runtime_failure`) ---
@@ -2735,7 +2771,7 @@ namespace luil::win32 {
                 try
                 {
                     // host가 없으면(smoke, 세션 종료 뒤) 알릴 앱도 없다.
-                    if (host_ != nullptr && host_stopped_ == false)
+                    if (host_ != nullptr)
                     {
                         pending_failures_.push_back(std::move(failure));
                         signal_failures();
@@ -2829,7 +2865,7 @@ namespace luil::win32 {
                         report_runtime_error(u8"The runtime failure handler threw an exception.");
                     }
                     // 훅의 모달 루프에서 창이 사라졌거나 세션이 끝났으면 상자를 띄울 자리가 없다.
-                    if (failure.fatal && accepted == false && window_ != nullptr && host_stopped_ == false)
+                    if (failure.fatal && accepted == false && window_ != nullptr && host_ != nullptr)
                     {
                         std::wstring title { L"luil error" };
                         if (auto caption { utf8_to_utf16(config_.caption.title) }; config_.caption.title.empty() == false && caption.value.has_value())
@@ -2856,9 +2892,9 @@ namespace luil::win32 {
                 }
                 // 앱이나 OS의 모달 대화상자가 주 창을 막고 있다. 그 루프 안에서 닫으면 대화상자를 부른 쪽이 사라진 창으로
                 // 돌아온다. 대화상자가 닫힐 때(`WM_ENABLE`) 다시 온다.
-                //  - 파일 대화상자는 주인이 보조 창이면 주 창을 막지 않아 표지로 본다. 다시 청하는 것은 띄운 쪽이다
-                //    (`show_file_dialog`).
-                if (IsWindowEnabled(window_) == FALSE || file_dialog_open_)
+                //  - 앱이 훅 안에서 띄운 것과 파일 대화상자는 주 창을 막지 않을 수 있어 호출의 깊이로 본다. 다시 청하는 것은
+                //    그 호출이다 (`app_call_scope`).
+                if (IsWindowEnabled(window_) == FALSE || app_calls_ > 0)
                     return;
                 // 창을 끌거나 메뉴를 연 채다. 까닭은 같지만 끝났다는 알림이 한 가지가 아니라 잠시 뒤 다시 본다.
                 if (in_system_modal_loop())
@@ -2874,11 +2910,6 @@ namespace luil::win32 {
                 notify_failure(failure);
 
                 const UINT close { std::exchange(deferred_close_, 0u) };
-                if (host_stopped_)
-                {
-                    host_stopped_ = false;
-                    host_.reset();
-                }
                 if (window_ == nullptr)
                     return;
                 if (failure.fatal)
@@ -2904,13 +2935,20 @@ namespace luil::win32 {
                 if (last_frame_ == nullptr)
                     return;
                 if (native_delegate_started_ && environment_.delegate != nullptr)
+                {
                     environment_.delegate->on_native_frame(*host_, *last_frame_);
+                    if (host_ == nullptr)
+                        return;
+                }
                 // 배출구는 한 번만 꽂는다. 사건은 입력이 아니라 앱 메시지이고
                 // 받는 곳은 logic thread다 (http_client_config::deliver와 같은 자리).
                 if (webview_deliver_bound_ == false)
                 {
-                    app_host* const target { host_.get() };
-                    webviews_.set_deliver([target](app_message message) { target->post_app_message(std::move(message)); });
+                    // 세션이 끝나면 host는 멈추지만 창과 웹뷰는 남아 사건이 더 온다.
+                    webviews_.set_deliver([this](app_message message) {
+                        if (host_ != nullptr)
+                            host_->post_app_message(std::move(message));
+                    });
                     // 초점 신호는 **입력**이다. 앱 메시지가 아니라 raw input으로 가야
                     // input thread의 초점 상태 기계가 그것을 본다.
                     webviews_.set_structure_reporter([this](const std::u8string& anchor, const std::u8string& id) {
@@ -4208,6 +4246,7 @@ namespace luil::win32 {
                 bool accepted { false };
                 try
                 {
+                    const app_call_scope call { *this };
                     accepted = environment_.delegate->on_instance_arguments(*host_, message.value);
                 }
                 catch (...)
@@ -4333,12 +4372,12 @@ namespace luil::win32 {
             int exit_code_ { 0 };
             // 앱에 알리지 못한 실행 중 실패다 (`queue_failure`).
             std::deque<runtime_failure> pending_failures_ {};
-            // 앱의 통지 훅이나 오류 상자가 돌고 있다. 그동안 새 통지와 닫기를 미루고 host를 놓지 않는다.
+            // 앱의 통지 훅이나 오류 상자가 돌고 있다. 그동안 새 통지와 닫기를 미룬다.
             bool notifying_failure_ { false };
             // 그동안 미룬 닫기 메시지다. 0이면 없다.
             UINT deferred_close_ { 0 };
-            // 그동안 host가 멈췄다 (세션 종료, 창 파괴). 훅이 돌아오면 놓는다.
-            bool host_stopped_ { false };
+            // 자기 메시지 루프를 돌릴 수 있는 호출의 깊이다 (`app_call_scope`).
+            int app_calls_ { 0 };
             // 계속할 수 없는 실패를 알렸고 이제 닫는다. 멈춘 worker가 있어도 닫기를 다시 붙들지 않는다.
             bool closing_after_failure_ { false };
             // 멈춘 worker를 이미 쌓았다.
@@ -4361,6 +4400,9 @@ namespace luil::win32 {
             //  - **표면들보다 오래 살아야 한다.** 렌더러 소멸자가 이 device로
             //    `Commit`을 부르므로 선언 순서가 곧 파괴 순서의 계약이다.
             composition_host composition_ {};
+            // 멈춘 뒤에도 이 객체가 사라질 때까지 둔다. 앱의 훅이 받은 참조가 그 안에서 창이 닫혀도 유효하다
+            // (concepts/threading-model.md의 "종료").
+            std::unique_ptr<app_host> owned_host_ {};
             // 살아 있는 웹뷰들이다. 창 하나에 하나이고 표면들이 나눠 쓴다.
             webview_host webviews_ {};
             bool webview_deliver_bound_ { false };
@@ -4369,10 +4411,9 @@ namespace luil::win32 {
             webview_focus_history webview_focus_ {};
             // 마지막으로 본 게시본이다. 자리 계산이 그리기 시점에 목록을 다시 본다.
             file_dialog_gate file_dialog_gate_ {};
-            // 파일 대화상자가 떠 있다 (`show_file_dialog`).
-            bool file_dialog_open_ { false };
             std::shared_ptr<const ui_frame> last_frame_ {};
-            std::unique_ptr<app_host> host_ {};
+            // 도는 host다. 멈추면 빈다 (`stop_host`).
+            app_host* host_ { nullptr };
             // 주 창의 표면이다.
             // 자기 renderer와 TSF 연결을 들고 있다 (win32-surface-design.md).
             main_surface main_ { *this };

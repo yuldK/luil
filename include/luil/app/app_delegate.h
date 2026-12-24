@@ -130,6 +130,8 @@ namespace luil {
         }
 
         // input thread가 요청한 앱 UI 명령이다 (파일 dialog, shell 실행 등).
+        //  - 안에서 모달을 돌려도 된다. 그 사이 창이 닫히거나 세션이 끝나도 `host`는 이 함수가 돌아올 때까지 유효하고,
+        //    멈춘 뒤에 게시한 것은 버려진다.
         virtual void execute_app_ui_command(app_host& host, const app_ui_command& command)
         {
             static_cast<void>(host);
