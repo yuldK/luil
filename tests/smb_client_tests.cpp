@@ -309,7 +309,13 @@ namespace {
         {
             std::vector<std::uint8_t> framed { 0, 0, static_cast<std::uint8_t>(message.size() >> 8u), static_cast<std::uint8_t>(message.size() & 0xffu) };
             framed.insert(framed.end(), message.begin(), message.end());
-            return ::send(socket, framed.data(), framed.size(), 0) == static_cast<ssize_t>(framed.size());
+            // client가 먼저 끊었어도 SIGPIPE가 이 실행 파일을 끝내지 않게 한다. Apple은 받은 소켓에 건 옵션이 막는다.
+#ifdef __APPLE__
+            constexpr int flags { 0 };
+#else
+            constexpr int flags { MSG_NOSIGNAL };
+#endif
+            return ::send(socket, framed.data(), framed.size(), flags) == static_cast<ssize_t>(framed.size());
         }
 
         // 모두 0인 세션 열쇠에서 지은 서버의 열쇠로 메시지를 암호화한다. 꼴과 열쇠는 MS-SMB2 2.2.41과 3.1.4.2다. 실패하면 비어 있다.
