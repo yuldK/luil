@@ -58,6 +58,17 @@ TEST_CASE("The fixed rows of the widgets example grow with the system text size"
     CHECK(sort->bounds().height == control);
     CHECK(note->bounds().height == control);
     CHECK(wrap->bounds().height == luil::check_element::height_for(luil::check_config {}));
+    const luil::ui_element* const trigger { frame->tree->find({ widgets::kind_toast_button, u8"info" }) };
+    REQUIRE(trigger != nullptr);
+    CHECK(trigger->bounds().height == control);
+
+    // 섹션이 알린 높이에 단추 줄이 마저 든다. 그 아래 섹션이 이 값으로 선다.
+    widgets::section toasts { widgets::build_toasts_section(widgets::app_state {}) };
+    const float section_height { toasts.height };
+    const luil::ui_tree tree { luil::make_arranged_tree(std::move(toasts.element), { 0.0f, 0.0f, 900.0f, section_height }, 1.0f) };
+    const luil::ui_element* const row_button { tree.find({ widgets::kind_toast_button, u8"info" }) };
+    REQUIRE(row_button != nullptr);
+    CHECK(row_button->bounds().y + row_button->bounds().height == section_height);
 }
 
 TEST_CASE("The popups of the widgets example stay inside the window near its bottom edge", "[widgets][popups]")

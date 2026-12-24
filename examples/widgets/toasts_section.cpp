@@ -45,9 +45,11 @@ namespace widgets {
         add_trigger(u8"success", u8"success", u8"저장했다.", luil::toast_severity::success);
         add_trigger(u8"warning", u8"warning", u8"공간이 얼마 남지 않았다.", luil::toast_severity::warning);
         add_trigger(u8"error", u8"error", u8"저장에 실패했다.", luil::toast_severity::error);
-        column->add(std::move(row), 28.0f);
+        // 단추 줄은 스타일의 컨트롤 높이이고 시스템 글자 배율만큼 커진다.
+        const float row_height { luil::scaled_control_height(luil::default_ui_style().metrics.controls.control_height) };
+        column->add(std::move(row), row_height);
 
-        return { std::move(column), title_height + 8.0f + 28.0f };
+        return { std::move(column), title_height + 8.0f + row_height };
     }
 
     std::unique_ptr<luil::ui_element> build_toast_overlay(const app_state& state)
