@@ -274,7 +274,7 @@ namespace luil {
                 // 한 칸은 이 popup을 그리는 스타일의 메뉴 줄 몇 개다. 읽는 차례도 그리기와 같다 (`frame_style`).
                 frame_state appearance {};
                 appearance.tree = area->tree;
-                appearance.style = area->style;
+                appearance.style = area->style.get();
                 const ui_metrics& metrics { frame_style(appearance).metrics };
                 const float offset { std::clamp(area->scroll_y - wheel->delta / wheel_units_per_notch * wheel_rows * menu_row_height(metrics) * area->scale, 0.0f, area->max_scroll_y) };
                 if (offset != area->scroll_y)

@@ -1860,7 +1860,7 @@ namespace luil::android {
                     entry.bounds.y = insets_.top + y;
                     areas.push_back(overlay_area {
                         entry.id, { static_cast<float>(x), static_cast<float>(y), static_cast<float>(entry.bounds.width), static_cast<float>(entry.bounds.height) }
-                        , entry.scroll_y, entry.max_scroll_y, entry.tree.get(), scale_, overlay_frame_ != nullptr ? overlay_frame_->style.get() : nullptr
+                        , entry.scroll_y, entry.max_scroll_y, entry.tree.get(), scale_, overlay_frame_ != nullptr ? overlay_frame_->style : nullptr
                     });
                     if (entry.placed != nullptr)
                     {
