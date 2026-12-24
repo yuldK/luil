@@ -18,6 +18,21 @@ namespace luil::macos {
     [[nodiscard]] std::optional<window_placement> accepted_initial_placement(
         const window_placement& placement, int minimum_width, int minimum_height, std::span<const display_info> displays) noexcept;
 
+    // 확대(zoom)하는 창이 쥔 돌아갈 자리다.
+    struct zoom_memory
+    {
+        // 마지막 보통 상태의 배치다.
+        std::optional<window_placement> normal {};
+        // 확대해 들어가는 중이다. 그동안의 크기는 보통 상태의 것이 아니다.
+        bool zooming_in { false };
+    };
+
+    // 창의 지금 배치(`current`)를 받아 앱에 알릴 배치를 답하고, 보통 상태면 그 자리를 쥔다.
+    //  - 확대됐거나 확대해 들어가는 중이면 x·y·크기는 쥔 자리다. 확대된 사각형을 알리면 그 값으로 다시 연 창은 확대를 풀어도 큰
+    //    크기에 남는다. 쥔 자리가 없으면 지금 배치 그대로다.
+    //  - `maximized`는 지금 상태다. 확대가 다 서면 들어가는 중임을 푼다.
+    [[nodiscard]] window_placement placement_to_return(zoom_memory& memory, const window_placement& current) noexcept;
+
     // 앱이 caption을 그리는 창(`application_config::borderless`)의 한 점이 무엇인가다 (Win32 `WM_NCHITTEST`의 자리).
     //  - 판정의 띠·창 단추 자리는 게시된 tree의 `caption_element`가 선 자리와 그 설정(치수·창 단추)이다 (`caption_band_in`).
     //  - tree에 `caption_element`가 없으면 어디도 caption이 아니다 (`caption_hit::client`). Windows는 맨 위 띠를 기본으로 두지만,

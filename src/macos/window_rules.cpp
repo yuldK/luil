@@ -26,6 +26,17 @@ namespace luil::macos {
         return placement;
     }
 
+    window_placement placement_to_return(zoom_memory& memory, const window_placement& current) noexcept
+    {
+        if (current.maximized)
+            memory.zooming_in = false;
+        else if (memory.zooming_in == false)
+            memory.normal = current;
+        window_placement placement { memory.normal.value_or(current) };
+        placement.maximized = current.maximized;
+        return placement;
+    }
+
     caption_hit custom_caption_hit(const ui_tree* const tree, const float x, const float y, const int client_width, const float scale) noexcept
     {
         if (tree == nullptr)
