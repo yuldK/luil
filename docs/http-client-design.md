@@ -204,7 +204,7 @@ Android의 `http_client`는 JNI로 `java.net.HttpURLConnection`을 부른다 ([`
 - **Redirect.** 플랫폼의 자동 재지정을 끄고 직접 따라간다. 규칙(`max_redirects`, body 있는 요청은 따르지 않음, 다른 출처로 갈 때 헤더 지움, https에서 http로 내려가지 않음)은 Windows와 같다.
 - **출처 판정.** 선을 타기 전의 검사와 다른 출처 판정은 [`http_engine_rules.h`](../src/net/http_engine_rules.h) 하나가 한다. authority에 `\`가 든 URL은 거절하고(`invalid_url`), 플랫폼 해석기가 `\`를 남긴 `Location`은 따라가지 않는다. 접속을 정하는 해석기가 `\`에서 호스트를 끝내면 `https://other\@host/`를 여기서는 `host`, 선에서는 `other`로 읽어 앱의 비밀 헤더가 `other`로 나가기 때문이다. Android는 `java.net.URL`이 읽은 호스트가 우리가 가른 것과 달라도 다른 출처로 본다.
 - **압축.** `decompress`가 참이면 플랫폼이 gzip을 청하고 몰래 푼다. 그때 답의 `Content-Encoding`과 `Content-Length` 헤더는 지워진 채로 온다. 거짓이면 `Accept-Encoding: identity`를 보낸다. deflate는 풀지 않는다.
-- **Timeout.** `connect_timeout`과 `receive_timeout`은 연결·읽기 상한이 된다. `send_timeout`에 해당하는 것이 없어 몸 보내기는 `total_timeout`만 막는다.
+- **Timeout.** `connect_timeout`과 `receive_timeout`은 플랫폼의 연결·읽기 시한에 건다. 연결 시한은 주소 하나를 시도하는 시간의 상한이고, 이름 풀이와 TLS 핸드셰이크의 상한은 플랫폼이 정한다. 플랫폼에는 쓰기 시한이 없어 `send_timeout`은 engine이 잰다. 몸을 16 KiB씩 쓰며 플랫폼이 조각을 받을 때마다 시계를 다시 세우고, 그 상한만큼 진척이 없으면 processing thread가 `timed_out`을 걸고 `disconnect()`로 막힌 쓰기를 푼다. 조각이 크면 느린 회선의 정상 upload가 상한에 걸린다.
 - **헤더.** 플랫폼이 지어 붙이는 `X-Android-*` 헤더는 답에서 뺀다.
 - **Charset.** UTF-8은 기존 판정, UTF-16은 엄격한 C++ 변환을 유지한다. 나머지는 C++ JNI에서 Android `CharsetDecoder`를 호출한다. EUC-KR·CP949는 확장 한글을 포함하는 windows-949, Shift_JIS·CP932는 windows-31j, Latin-1은 기존 Windows 해석과 같은 windows-1252로 읽는다. 그 밖의 이름은 Android가 지원하는 Charset에 맡긴다. 엄격한 변환이 `CharacterCodingException`으로 실패하면 decoder를 `REPLACE`로 바꿔 다시 옮긴다. 지원하지 않는 이름은 글 없이 `parse_error`다. 원본 바이트는 보존한다. 새 Java 소스나 추가 변환 라이브러리가 필요 없다.
 - **TLS.** 플랫폼 기본값과 인증서 검증을 그대로 쓴다. TLS 1.2·1.3만으로 묶으려면 직접 만든 `SSLSocketFactory`가 필요해 두지 않았다 (Android 9 이하는 1.0·1.1도 받을 수 있다).

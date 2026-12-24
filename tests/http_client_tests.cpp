@@ -784,6 +784,61 @@ TEST_CASE("http client gives up on a hanging server at the total timeout", "[net
     CHECK(sink.at(0).error.kind == http_error_kind::timed_out);
 }
 
+// 구간 시한은 total_timeout 없이도 멈춘 상대를 놓는다.
+TEST_CASE("http client gives up when the server stops reading the request body", "[net][client]")
+{
+    loopback_http_server server {};
+    REQUIRE(server.port() != 0);
+    server.stall_request_bodies();
+
+    collector sink {};
+    const std::unique_ptr<http_client> client { make_client(sink) };
+
+    http_request request {};
+    request.method = http_method::post;
+    request.url = server.url("/upload");
+    // 양쪽 소켓 버퍼를 채우고도 남는 크기다.
+    request.body.assign(12u * 1024u * 1024u, std::uint8_t { 0x42 });
+    request.send_timeout = 1s;
+    request.receive_timeout = 5s;
+    request.total_timeout = 0ms;
+    std::u8string error {};
+    REQUIRE(static_cast<bool>(client->send(std::move(request), error)));
+    REQUIRE(sink.wait_for(1, 20s));
+
+    CHECK(sink.at(0).error.kind == http_error_kind::timed_out);
+#if !defined(_WIN32)
+    // 받기 시한이 아니라 보내기 시한이 끊었다. Windows(WinHTTP)는 이 멈춤이 receive_timeout에 끝난다.
+    CHECK(sink.at(0).elapsed < 5s);
+#endif
+}
+
+TEST_CASE("http client gives up when the server never answers within the receive timeout", "[net][client]")
+{
+    loopback_http_server server {};
+    REQUIRE(server.port() != 0);
+    server.set_handler([](const loopback_request&) {
+        loopback_response response {};
+        response.hang_forever = true;
+        return response;
+    });
+
+    collector sink {};
+    const std::unique_ptr<http_client> client { make_client(sink) };
+
+    http_request request {};
+    request.url = server.url("/silent");
+    request.connect_timeout = 1s;
+    request.send_timeout = 1s;
+    request.receive_timeout = 1s;
+    request.total_timeout = 0ms;
+    std::u8string error {};
+    REQUIRE(static_cast<bool>(client->send(std::move(request), error)));
+    REQUIRE(sink.wait_for(1, 20s));
+
+    CHECK(sink.at(0).error.kind == http_error_kind::timed_out);
+}
+
 TEST_CASE("http client reports a truncated body as a lost connection", "[net][client]")
 {
     loopback_http_server server {};
