@@ -2,6 +2,7 @@
 
 #include "luil/text/utf8_text.h"
 #include "luil/ui/ui_tree.h"
+#include "text/library_text.h"
 #include "ui/ui_element_id_hash.h"
 
 #include <algorithm>
@@ -320,6 +321,14 @@ namespace luil::macos {
         if (info.enabled == false || info.move.has_value() == false || (next ? info.move->next : info.move->previous) == false)
             return std::nullopt;
         return access_request { next ? access_command::move_next : access_command::move_previous };
+    }
+
+    std::u8string_view ax_move_name(const access_move& move, const bool next) noexcept
+    {
+        using library_text::key;
+        const key backward { move.horizontal ? key::accessibility_move_left : key::accessibility_move_up };
+        const key forward { move.horizontal ? key::accessibility_move_right : key::accessibility_move_down };
+        return library_text::text(library_strings(), next ? forward : backward);
     }
 
     std::optional<bool> ax_row_disclosure(const access_info& info) noexcept

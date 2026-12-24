@@ -6,6 +6,7 @@
 #include "luil/ui/ui_element.h"
 #include "luil/ui/ui_tree.h"
 #include "luil/ui/virtual_list_element.h"
+#include "text_languages_guard.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -265,6 +266,31 @@ TEST_CASE("A movable item offers its move actions only where it can go", "[macos
     REQUIRE(luil::macos::ax_move_request(row, false)->command == access_command::move_previous);
     row.enabled = false;
     REQUIRE(luil::macos::ax_move_request(row, false).has_value() == false);
+}
+
+TEST_CASE("A move action is named after the way the item goes", "[macos][access][reorder]")
+{
+    const luil_test::text_languages_guard guard {};
+    const luil::access_move row { .horizontal = false, .previous = true, .next = true };
+    const luil::access_move tab { .horizontal = true, .previous = true, .next = true };
+
+    SECTION("in Korean")
+    {
+        guard.use(u8"ko");
+        CHECK(luil::macos::ax_move_name(row, false) == u8"위로 옮기기");
+        CHECK(luil::macos::ax_move_name(row, true) == u8"아래로 옮기기");
+        CHECK(luil::macos::ax_move_name(tab, false) == u8"왼쪽으로 옮기기");
+        CHECK(luil::macos::ax_move_name(tab, true) == u8"오른쪽으로 옮기기");
+    }
+
+    SECTION("in English")
+    {
+        guard.use(u8"en");
+        CHECK(luil::macos::ax_move_name(row, false) == u8"Move up");
+        CHECK(luil::macos::ax_move_name(row, true) == u8"Move down");
+        CHECK(luil::macos::ax_move_name(tab, false) == u8"Move left");
+        CHECK(luil::macos::ax_move_name(tab, true) == u8"Move right");
+    }
 }
 
 TEST_CASE("macOS accessibility actions become the same commands as UI Automation")

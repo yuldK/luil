@@ -104,6 +104,9 @@ namespace luil::macos {
     // 순서를 바꾸는 사용자 지정 동작이다 (NSAccessibilityCustomAction·UIAccessibilityCustomAction). `next`가 참이면
     // 뒤(아래·오른쪽)다. 그쪽으로 옮길 자리가 없거나 비활성이면 nullopt라 동작을 내지 않는다 (`access_info::move`).
     [[nodiscard]] std::optional<access_request> ax_move_request(const access_info& info, bool next) noexcept;
+    // 그 동작의 이름이다. 가로로 늘어선 자리(탭)는 왼쪽·오른쪽, 그 밖은 위·아래로 말한다. 글은 라이브러리 문자열 표의 것이고
+    // 지금 고른 언어를 따른다.
+    [[nodiscard]] std::u8string_view ax_move_name(const access_move& move, bool next) noexcept;
     // 계층 줄의 펼치기·접기를 누름과 따로 낼 것인가다 (iOS의 사용자 지정 동작). 참이면 펼치기, 거짓이면 접기다.
     //  - 행의 누름은 고르기라(`ax_action_request`) 펼침에는 다른 길이 있어야 한다.
     //  - 행이 아니거나 펼침 상태가 없거나 비활성이면 nullopt다.
