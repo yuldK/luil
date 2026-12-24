@@ -45,11 +45,17 @@ namespace luil {
         // overlay 안의 dialog처럼 바깥에 그릴 자리가 있는 상자에서만 뜻이 있다 — 표면
         // 가장자리에 붙은 panel에서는 잘린다. 색은 `content_shadow`다 (`draw_surface_shadow`).
         float shadow { 0.0f };
+        // 참이면 panel 자신이 올림·누름을 받는 동안 바탕 위, 내용 아래에 hover·눌림 채움을 깐다 (`draw_hover_fill`).
+        // 눌러서 무엇을 여는 카드가 켠다.
+        //  - 기본은 끈다. 화면을 덮어 바깥 누름을 받는 판(덮개)도 액션을 가진 panel이라, 액션 유무로 켜면 화면 전체가 물든다.
+        //  - 고대비의 채움은 highlight라 내용의 글이 묻힌다. 그 테마에서는 채우지 않고 안쪽에 두 획 폭의 테두리를 두른다.
+        //  - 안의 단추처럼 자기 hit를 가진 자식 위에서는 그 자식이 받으므로 채우지 않는다.
+        bool hover_fill { false };
     };
 
     // 배경을 칠하고 content 하나를 그 안에 배치하는 컨테이너다.
     // 카드·dialog 본문·목록 패널처럼 "색 있는 바탕 위 내용"의 공통 꼴이다.
-    // 그리는 순서는 그림자 → 바탕 → 내용 → 테두리다.
+    // 그리는 순서는 그림자 → 바탕 → hover·눌림 채움 → 내용 → 테두리다.
     class panel_element final : public ui_element
     {
     public:

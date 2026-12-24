@@ -322,6 +322,7 @@ namespace demo {
             luil::panel_config card {};
             card.corner_radius = 8.0f;
             card.border = [](const luil::ui_color_palette& palette) { return palette.control_border; };
+            card.hover_fill = true;
             auto panel { std::make_unique<luil::panel_element>(luil::ui_element_id { kind_layout, u8"feature/" + key }, std::move(card)) };
             panel->set_access_name(std::u8string { item.title });
             panel->set_search_label(std::u8string { item.title });
