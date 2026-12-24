@@ -341,8 +341,12 @@ namespace demo {
                     // 초당 건수(300개를 한꺼번에)와 크기(상한 256 KiB를 넘는 하나).
                     "<p><button id=\"flood\">메시지 300개 쏟기</button> <button id=\"big\">300 KiB 메시지</button> "
                     "<span id=\"sent\"></span></p>"
+                    "<p id=\"got\">앱이 보낸 글: 없음</p>"
                     "<script>var w=window.chrome&&window.chrome.webview;"
                     "if(w){w.postMessage({hello:'luil',dpr:devicePixelRatio,tab:" + std::string { notes ? "'notes'" : "'doc'" } + "});"
+                    // 앱이 보낸 글은 페이지에 적고 되돌려 보낸다. 앱의 사건 줄에서도 닿았는지 보인다.
+                    "w.addEventListener('message',function(e){document.getElementById('got').textContent='앱이 보낸 글: '+JSON.stringify(e.data);"
+                    "w.postMessage({received:e.data})});"
                     "document.getElementById('flood').onclick=function(){for(var i=0;i<300;i++)w.postMessage({flood:i});"
                     "document.getElementById('sent').textContent='300개 보냈다'};"
                     "document.getElementById('big').onclick=function(){w.postMessage({big:'x'.repeat(300*1024)});"

@@ -66,6 +66,12 @@ namespace demo {
         bool open { false };
     };
 
+    // 앱이 페이지로 글을 보낸다 (`ui_webview::post_message`). 거짓이면 받을 출처를 틀리게 적어, 보내지 않았다는 알림을 본다.
+    struct webview_post_intent
+    {
+        bool matching_origin { true };
+    };
+
     // 웹뷰 창의 크기·배율이 정해졌다.
     struct webview_window_metrics_intent
     {
@@ -115,6 +121,12 @@ namespace demo {
         std::u8string user_data_folder_ {};
         std::u8string requested_url_ {};
         std::uint64_t navigate_revision_ { 0 };
+        // 지금 frame에 싣는 글이다. 웹뷰를 새로 세우면 revision을 0으로 돌려 지난 글이 새 웹뷰로 가지 않게 하고,
+        // 다음 글은 보낸 수(`posts_`)에서 이어 센다.
+        std::uint64_t posts_ { 0 };
+        std::uint64_t post_revision_ { 0 };
+        std::u8string post_message_ {};
+        std::u8string post_origin_ {};
         // 마지막 사건 넷이다 (새것이 위). 하나만 두면 항해 끝이 그 앞의 권한 거절을
         // 곧바로 덮어 무엇이 있었는지 보이지 않는다.
         std::vector<std::u8string> recent_events_ {};
