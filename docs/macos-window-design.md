@@ -133,7 +133,7 @@ Skia view의 포인터 추적(`NSTrackingArea`)은 `inactive_hover`(기본 참)�
 ## 아직 없는 것
 
 - "<제목>에 관하여", 설정(⌘,), 서비스, 모두 최소화(⌥⌘M), 모두 앞으로 가져오기는 메뉴에 없다. ⌘W는 앱이 정한다.
-- Win32는 `ui_frame::topmost`를 읽지 않고 `on_window_moving`을 부르지 않는다.
+- Win32는 `on_window_moving`을 부르지 않는다.
 - popup 판의 위·아래 화살표 칸(Win32 `scroll_up_strip`)은 없다. 작업 영역보다 긴 판은 휠로만 흘린다.
 - 판이 실제로 그려졌는가는 대본으로 보지 못한다 (`snapshot`은 다시 그려 찍는다). 화면을 읽으려면 화면 기록 권한이 필요하다.
 

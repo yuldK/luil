@@ -636,6 +636,82 @@ TEST_CASE("Frame fullscreen waits while the window is minimized and applies afte
     probe.run(saved, std::make_shared<luil::ui_frame>());
 }
 
+TEST_CASE("Frame topmost moves the main window and the windows it owns", "[win32][window][live-placement][topmost]")
+{
+    const MONITORINFO monitor { test_monitor() };
+    const auto saved { saved_test_placement(monitor) };
+    const auto is_topmost = [](const HWND window) { return (GetWindowLongPtrW(window, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0; };
+    const auto frame_with = [](const std::optional<bool> topmost) {
+        auto frame { std::make_shared<luil::ui_frame>() };
+        frame->topmost = topmost;
+        for (const bool independent : { false, true })
+        {
+            luil::ui_window child { .id = independent ? u8"other" : u8"tool", .width = 320, .height = 200, .independent = independent };
+            child.tree = std::make_shared<const luil::ui_tree>(std::make_unique<luil::root_element>());
+            frame->windows.push_back(std::move(child));
+        }
+        return frame;
+    };
+    live_placement_delegate probe {};
+    probe.exercise = [&](luil::app_host& host) {
+        REQUIRE_FALSE(is_topmost(probe.window));
+
+        probe.publish(host, frame_with(true));
+        REQUIRE(is_topmost(probe.window));
+        std::vector<HWND> owned {};
+        std::vector<HWND> independent {};
+        for (HWND child { FindWindowExW(nullptr, nullptr, L"Luil.Test.LivePlacement.Secondary", nullptr) }; child != nullptr;
+            child = FindWindowExW(nullptr, child, L"Luil.Test.LivePlacement.Secondary", nullptr))
+            (GetWindow(child, GW_OWNER) == probe.window ? owned : independent).push_back(child);
+        REQUIRE(owned.size() == 1);
+        REQUIRE(independent.size() == 1);
+        CHECK(is_topmost(owned.front()));
+        CHECK_FALSE(is_topmost(independent.front()));
+
+        // 빈 값은 손대지 않는다.
+        probe.publish(host, frame_with(std::nullopt));
+        CHECK(is_topmost(probe.window));
+        // 같은 값을 다시 실어도 밖에서 바꾼 층을 되돌리지 않는다.
+        REQUIRE(SetWindowPos(probe.window, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE));
+        probe.publish(host, frame_with(true));
+        CHECK_FALSE(is_topmost(probe.window));
+
+        probe.publish(host, frame_with(false));
+        probe.publish(host, frame_with(true));
+        CHECK(is_topmost(probe.window));
+        probe.publish(host, frame_with(false));
+        CHECK_FALSE(is_topmost(probe.window));
+        CHECK_FALSE(is_topmost(owned.front()));
+    };
+    probe.run(saved, frame_with(std::nullopt));
+}
+
+TEST_CASE("Leaving fullscreen keeps the topmost value the frame set while it was fullscreen", "[win32][window][live-placement][topmost]")
+{
+    const MONITORINFO monitor { test_monitor() };
+    const auto saved { saved_test_placement(monitor) };
+    const auto is_topmost = [](const HWND window) { return (GetWindowLongPtrW(window, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0; };
+    const auto frame_with = [](const bool topmost, const bool fullscreen) {
+        auto frame { std::make_shared<luil::ui_frame>() };
+        frame->topmost = topmost;
+        frame->fullscreen = fullscreen;
+        return frame;
+    };
+    live_placement_delegate probe {};
+    probe.exercise = [&](luil::app_host& host) {
+        probe.publish(host, frame_with(false, true));
+        probe.publish(host, frame_with(true, true));
+        probe.publish(host, frame_with(true, false));
+        CHECK(is_topmost(probe.window));
+
+        probe.publish(host, frame_with(true, true));
+        probe.publish(host, frame_with(false, true));
+        probe.publish(host, frame_with(false, false));
+        CHECK_FALSE(is_topmost(probe.window));
+    };
+    probe.run(saved, std::make_shared<luil::ui_frame>());
+}
+
 TEST_CASE("Secondary placement coalesces moves and waits for the drag loop to end", "[win32][window][live-placement]")
 {
     const MONITORINFO monitor { test_monitor() };

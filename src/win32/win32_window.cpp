@@ -1079,6 +1079,7 @@ namespace luil::win32 {
                     queue_worker_failure();
                     apply_main_visibility();
                     apply_requested_window_placement();
+                    apply_requested_topmost();
                     // 창을 먼저 맞춘다.
                     // popup의 앵커 표면이 있어야 그 위에 배치할 수 있다.
                     // 대조 결과는 표면별 현재 콘텐츠와 게시된 콘텐츠의 차이를 반영한다.
@@ -1908,6 +1909,25 @@ namespace luil::win32 {
                     return;
                 }
                 change_fullscreen(*frame->fullscreen);
+            }
+
+            // 앱이 frame에 실은 주 창의 층을 옮긴다 (`ui_frame::topmost`). 빈 값이면 손대지 않는다.
+            //  - **앱이 바꾼 값만 옮긴다.** 같은 값을 매 frame 실어도 창을 다시 옮기지 않아, 밖에서 바꾼 층과 다투지 않는다.
+            //  - 소유된 창(소유된 보조 창, 주 창에 앵커한 popup)은 OS가 함께 옮긴다. 독립 창은 따라가지 않는다.
+            //  - 숨기거나 최소화한 창에도 건다. 다시 보일 때 그 층에 선다.
+            void apply_requested_topmost()
+            {
+                if (host_ == nullptr)
+                    return;
+                const std::shared_ptr<const ui_frame> frame { host_->acquire_frame() };
+                if (frame == nullptr || frame->topmost.has_value() == false || *frame->topmost == applied_topmost_)
+                    return;
+                if (SetWindowPos(window_, *frame->topmost ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE) == FALSE)
+                {
+                    report_error(u8"Failed to change whether the main window stays on top.");
+                    return;
+                }
+                applied_topmost_ = *frame->topmost;
             }
 
             void apply_window_placement(const window_placement& requested)
@@ -4324,6 +4344,8 @@ namespace luil::win32 {
             std::uint64_t applied_window_placement_revision_ { 0 };
             // 최소화된 창이라 미뤄 둔 전체 화면 대조가 있다. 창이 되살아나면 wake를 하나 더 낸다.
             bool placement_waits_for_restore_ { false };
+            // 마지막으로 창에 옮긴 `ui_frame::topmost`다. 주 창은 맨 위가 아닌 채로 선다.
+            bool applied_topmost_ { false };
             // 대상이 설 때까지 들고 있는 초점 요청이다 (`advance_focus_request`).
             focus_request_tracker focus_tracker_ {};
             // 주 창이 레이어드 창이다 (`window_presentation::layered`).

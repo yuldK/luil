@@ -655,7 +655,9 @@ namespace luil {
         // 주 창이 다른 앱의 창 위에 늘 뜨는가다 (Windows의 topmost). 빈 값이면 시작 설정을 그대로 둔다.
         //  - 바뀐 frame에서 옮긴다. 앱 상태 하나로 싣는다 (`topmost = state_.pinned;`).
         //  - macOS는 `NSFloatingWindowLevel`이다. 시작 값은 `macos::application_config::topmost`다.
-        //  - Win32·Android는 아직 읽지 않는다.
+        //  - Windows는 `HWND_TOPMOST`다. 시작 설정은 따로 없어 주 창은 맨 위가 아닌 채로 선다. 소유된 창은 함께 옮겨지고
+        //    독립 창(`ui_window::independent`)은 따라가지 않는다.
+        //  - Android·iOS는 받고 무시한다.
         std::optional<bool> topmost {};
     };
 
