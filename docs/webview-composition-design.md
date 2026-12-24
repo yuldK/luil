@@ -8,7 +8,7 @@ WebView 기능을 사용하려면 WebView2 SDK로 build해야 하며 runtime에�
 
 ## Frame 계약과 reconciliation
 
-`ui_webview`는 안정적인 id, anchor surface id, user-data folder, navigation 및 message revision, policy, event callback을 가진다. Main surface는 빈 anchor id를 쓰며 secondary window는 해당 `ui_window::id`를 쓴다.
+`ui_webview`는 안정적인 id, anchor surface id, user-data folder, navigation 및 message revision, message를 받을 출처, policy, event callback을 가진다. Main surface는 빈 anchor id를 쓰며 secondary window는 해당 `ui_window::id`를 쓴다.
 
 Platform은 frame마다 다음 규칙으로 live controller를 맞춘다.
 
@@ -103,15 +103,32 @@ WebView child가 Win32 focus를 가지는 동안 anchor surface는 input control
 Frame은 반복 publish되므로 navigation과 host-to-page message는 revision counter를 쓴다. Revision이 바뀔 때만 명령을 실행한다.
 
 - 0이 아닌 `navigate_revision`은 `navigate_url`을 연다.
-- 0이 아닌 `post_revision`은 `post_message`를 `PostWebMessageAsJson`에 전달한다.
+- 0이 아닌 `post_revision`은 주 문서의 출처가 `post_origin`일 때 `post_message`를 `PostWebMessageAsJson`에 전달한다.
 
 비동기 controller 생성 전에 온 command는 준비될 때까지 보관한다. 같은 revision은 반복 실행하지 않는다. `post_message`의 JSON 문법은 application 책임이다.
+
+### 받는 출처
+
+페이지는 링크와 재지정으로 다른 곳에 옮겨 갈 수 있고, scheme 목록은 페이지를 application의 출처에 묶지 않는다. 게시와 전달 사이의 이동은 application이 볼 수 없다. 그래서 브라우저의 `postMessage`처럼 보내는 쪽이 받을 출처를 적고 host가 보내기 직전에 견준다. `post_origin`은 필수다. 비어 있으면 보내지 않으며 `*`는 없다. 선택으로 두면 적지 않은 호출부에 같은 위험이 남는다.
+
+비교 규칙은 [`src/host/webview_origin.h`](../src/host/webview_origin.h) 한 곳이다.
+
+- `http`와 `https`의 scheme·host·port가 모두 같아야 한다. scheme과 host의 대소문자, 기본 port(80, 443)를 적었는지는 가리지 않는다. 끝의 점이 다르면 다른 host다.
+- `about:`, `data:`, `blob:`, `file:` 문서와 `null`은 견줄 출처가 없어 어느 값과도 같지 않다.
+- `post_origin`에는 경로·userinfo를 적지 않는다(끝의 `/` 하나는 받는다). ASCII만 받으므로 국제화 도메인은 punycode로, IPv6 주소는 브라우저가 적는 줄인 꼴로 적는다.
+- Windows host는 `get_Source`의 주소를 자르지 않고 견준다. event에 싣는 8 KiB 주소를 쓰면 긴 userinfo가 다른 host를 믿는 출처로 읽히게 만들 수 있다. 주소로 견주므로 서버가 CSP `sandbox`로 출처를 지운 문서는 그 주소의 출처로 읽힌다.
+
+주 문서가 새 문서로 옮겨 가는 동안에는 출처가 같아 보여도 보내지 않는다. 지금 주소는 앞 문서의 것인데 글이 닿을 때 어느 문서가 서 있을지 정할 수 없다. Windows host는 `NavigationStarting`부터 `ContentLoading` 또는 `NavigationCompleted`까지를 옮겨 가는 중으로 본다. 끝을 `ContentLoading`으로 두는 까닭은 새 문서의 script가 load 도중에 보낸 message에 application이 바로 답할 수 있게 하려는 것이다. 조각만 바뀌는 이동과 `history.pushState`는 문서를 바꾸지 않아 이 사건들을 내지 않는다.
+
+`navigate_revision`과 `post_revision`을 한 frame에 함께 올려도 글은 버려진다. `Navigate`를 부른 직후에는 `NavigationStarting`이 아직 오지 않아 그 호출 안에서만 따로 센다. 이 표식을 host에 남기지 않는 까닭은 조각만 바뀌는 `Navigate`처럼 거두어 줄 사건이 오지 않는 호출이 있기 때문이다. application은 `navigation_completed`를 받거나 페이지의 message를 받은 뒤에 `post_revision`을 올린다. 견주기와 전달은 한 동작이 아니므로, 페이지가 막 시작해 host에 아직 알려지지 않은 이동은 이 판정이 보지 못한다.
+
+보내지 않은 글은 `post_message_dropped`로 알린다. `url`이 그때의 주 문서이고 `error`가 까닭(`no target origin`, `invalid target origin`, `navigation in progress`, `origin mismatch`)이다. 버려도 그 revision은 쓴 것이다. 남겨 두면 다시 게시되는 frame마다 같은 알림이 난다.
 
 Page-to-host message는 `window.chrome.webview.postMessage`에서 JSON으로 온다. `web_message_received`는 serialize된 JSON과 source document URL을 포함한다. Trusted state를 바꾸기 전에 application이 message shape와 origin을 모두 검사해야 한다.
 
 `on_event`는 `webview_event`를 `app_message`로 바꿔 logic thread에 post한다. Event는 platform decision 뒤의 알림이다. Navigation, permission, new-window 판단은 WebView2 callback 안에서 동기적으로 해야 하므로 application policy를 미리 publish한다.
 
-Event는 navigation 시작·완료·실패·차단, 거부된 permission, 차단된 download, 수신 message, dropped event, renderer 또는 browser process failure, 생성 실패를 포함한다.
+Event는 navigation 시작·완료·실패·차단, 거부된 permission, 차단된 download, 수신 message, 보내지 않은 message, dropped event, renderer 또는 browser process failure, 생성 실패를 포함한다.
 
 ## 생성 실패
 
@@ -149,7 +166,7 @@ Environment 생성이 동기적으로 실패하면 실패 원인을 environment�
 
 Page event는 application의 bounded message 경로를 공유한다. `maximum_message_bytes` 기본값은 256 KiB이며 web message 하나의 UTF-8 JSON 크기를 제한한다. `maximum_events_per_second` 기본값은 120이며 web message, navigation event, permission request, download attempt를 포함한다.
 
-Rate window는 첫 event부터 1초간이다. Limit 0은 모든 gated event를 버린다. Window에서 처음 버린 event만 size 또는 rate 원인을 담은 `events_dropped` 알림 하나를 만들고, 이후 drop은 inbox flood를 막기 위해 조용히 처리한다. Process-failure event와 drop notice는 일반 gate를 우회한다. Host-to-page message는 trusted application이 만들므로 제한하지 않는다.
+Rate window는 첫 event부터 1초간이다. Limit 0은 모든 gated event를 버린다. Window에서 처음 버린 event만 size 또는 rate 원인을 담은 `events_dropped` 알림 하나를 만들고, 이후 drop은 inbox flood를 막기 위해 조용히 처리한다. Process-failure event와 drop notice는 일반 gate를 우회한다. Host-to-page message는 trusted application이 만들므로 제한하지 않는다. `post_message_dropped`도 gate를 우회한다. application이 올린 revision마다 한 번이라 page가 쏟을 수 없다.
 
 건수와 message 크기를 묶어도 event의 주소가 남는다. 주소는 page가 정하고(`history.replaceState`, `data:`) 수 MiB일 수 있다. Windows host는 event의 `url`을 UTF-8 8 KiB까지만 싣고 글자 경계에서 자른다. macOS·iOS host는 주소를 자르지 않는다. 자른 자리가 authority 안이면 주소를 비운다 — 잘린 authority는 다른 host로 읽힐 수 있고 application은 이 값으로 origin을 가린다. 자르는 규칙은 `bound_webview_url`([`webview_message_gate.h`](../src/host/webview_message_gate.h)) 한 곳이고, Win32 host는 `report`에서 걸어 `events_dropped`가 옮겨 싣는 주소도 같은 상한을 지난다.
 
@@ -207,7 +224,7 @@ macOS host는 같은 공개 계약(`ui_webview`, `webview_element`, `webview_pol
 
 **포인터와 키보드.** 웹뷰는 NSView라 포인터를 스스로 받는다. 아래층의 구멍 자리는 Skia view의 `hitTest:`가 비켜 아래 웹뷰로 보낸다. 웹뷰 위에 포인터가 오면 Skia view는 tree에 떠남을 알리고 커서를 웹뷰에 맡긴다. 페이지를 누르면 WKWebView가 첫 응답자가 되고, host가 논리 초점을 자리표로 옮긴다(`access_focus_event`). Skia view를 누르면 첫 응답자를 되찾는다. Tab으로 논리 초점이 자리표에 **닿는 순간** 키보드 초점을 페이지로 넘긴다. 페이지 끝에서 밖으로 나오는 Tab은 아직 없다.
 
-**다리.** 문서 시작에 스크립트를 넣어 WebView2와 같은 꼴의 `window.chrome.webview`를 세운다. `postMessage(값)`은 JSON으로 적어 `WKScriptMessageHandler`로 보내고, 앱이 보낸 `post_message`는 `message` 사건의 `data`(풀린 값)로 낸다. WebView2용으로 쓴 페이지가 고치지 않고 돈다. 주 문서에만 넣는다. 처리기는 모든 frame에 보이므로 macOS와 iOS host 모두 받는 쪽에서 주 frame의 message만 앱에 전한다. 앱이 보내는 글은 `evaluateJavaScript`로 돌리는데, JSON 한 값(RFC 8259)이 아니면 보내지 않고, 보낼 때는 ASCII 문자열 리터럴로 적어 페이지의 `JSON.parse`에 넘긴다 ([`webview_post.cpp`](../src/macos/webview_post.cpp), iOS도 같다). 글을 식으로 끼워 넣으면 JSON이 아닌 글이 페이지에서 실행되기 때문이다.
+**다리.** 문서 시작에 스크립트를 넣어 WebView2와 같은 꼴의 `window.chrome.webview`를 세운다. `postMessage(값)`은 JSON으로 적어 `WKScriptMessageHandler`로 보내고, 앱이 보낸 `post_message`는 `message` 사건의 `data`(풀린 값)로 낸다. 보내는 script는 `post_origin`이 있어야 서고, 도는 문서 안에서 `window.location.origin`을 견준 뒤에 건넨다. `WKWebView.URL`은 아직 서지 않은 항해의 주소일 수 있어 그것만으로는 받을 문서를 가릴 수 없다. **macOS와 iOS host는 `post_origin`을 넘기지 않으므로 script가 서지 않아 아무것도 보내지 않고 알리지도 않는다.** WebView2용으로 쓴 페이지가 고치지 않고 돈다. 주 문서에만 넣는다. 처리기는 모든 frame에 보이므로 macOS와 iOS host 모두 받는 쪽에서 주 frame의 message만 앱에 전한다. 앱이 보내는 글은 `evaluateJavaScript`로 돌리는데, JSON 한 값(RFC 8259)이 아니면 보내지 않고, 보낼 때는 ASCII 문자열 리터럴로 적어 페이지의 `JSON.parse`에 넘긴다 ([`webview_post.cpp`](../src/macos/webview_post.cpp), iOS도 같다). 글을 식으로 끼워 넣으면 JSON이 아닌 글이 페이지에서 실행되기 때문이다.
 
 **정책.**
 
@@ -233,4 +250,4 @@ macOS host는 같은 공개 계약(`ui_webview`, `webview_element`, `webview_pol
 
 데모의 ‘웹뷰’ 페이지는 ‘페이지를 자리표 위에 얹는다 (위층)’ 확인란으로 같은 웹뷰의 층을 오간다. 기본은 위층이고, 끄면 앱의 기본값인 아래층(구멍 뚫기·가림 시 구멍 닫기)을 같은 화면에서 확인한다.
 
-[`tests/webview_element_tests.cpp`](../tests/webview_element_tests.cpp)는 slot layout, scale 보존, hit opacity, tab 동작, 접근성을 검증한다. [`tests/webview_layout_tests.cpp`](../tests/webview_layout_tests.cpp)는 clipping, occlusion, rounding, half-open pointer bounds, capture, scale을 검증한다. [`tests/webview_message_gate_tests.cpp`](../tests/webview_message_gate_tests.cpp)는 message size와 rate limit, notice 억제, zero limit, clock window를 검증한다. [`tests/webview_failure_tests.cpp`](../tests/webview_failure_tests.cpp)는 생성 실패의 갈래 판정과 runtime build 번호 읽기를 검증한다. [`tests/uia_provider_tests.cpp`](../tests/uia_provider_tests.cpp)는 자식 창을 대신하는 요소가 그 창을 host로 답하고 override 옵션을 내세우며, 창 root가 그 창 자리에 그 요소를 돌려주는 것을 검증한다.
+[`tests/webview_element_tests.cpp`](../tests/webview_element_tests.cpp)는 slot layout, scale 보존, hit opacity, tab 동작, 접근성을 검증한다. [`tests/webview_layout_tests.cpp`](../tests/webview_layout_tests.cpp)는 clipping, occlusion, rounding, half-open pointer bounds, capture, scale을 검증한다. [`tests/webview_message_gate_tests.cpp`](../tests/webview_message_gate_tests.cpp)는 message size와 rate limit, notice 억제, zero limit, clock window를 검증한다. [`tests/webview_origin_tests.cpp`](../tests/webview_origin_tests.cpp)는 받는 출처의 비교 규칙과 버리는 까닭을 검증한다. [`tests/webview_post_tests.cpp`](../tests/webview_post_tests.cpp)는 실제 WebView2 runtime에서 글이 적은 출처의 문서에만 닿고 옮겨 가는 동안 버려지는지를 검증한다. runtime이 필요해 숨긴 시험이다(`[.webview-post-origin]`). [`tests/webview_failure_tests.cpp`](../tests/webview_failure_tests.cpp)는 생성 실패의 갈래 판정과 runtime build 번호 읽기를 검증한다. [`tests/uia_provider_tests.cpp`](../tests/uia_provider_tests.cpp)는 자식 창을 대신하는 요소가 그 창을 host로 답하고 override 옵션을 내세우며, 창 root가 그 창 자리에 그 요소를 돌려주는 것을 검증한다.

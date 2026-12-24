@@ -89,6 +89,8 @@ namespace demo {
                 return u8"표면 표시";
             case webview_event_kind::creation_failed:
                 return u8"세우지 못함";
+            case webview_event_kind::post_message_dropped:
+                return u8"보내지 않음";
             }
             return u8"?";
         }

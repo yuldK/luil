@@ -514,6 +514,8 @@ luil_add_source_filter(luil_core_files "host"
     host/webview_layout.h
     host/webview_message_gate.cpp
     host/webview_message_gate.h
+    host/webview_origin.cpp
+    host/webview_origin.h
     host/window_display_mode.cpp
     host/window_display_mode.h
     )
