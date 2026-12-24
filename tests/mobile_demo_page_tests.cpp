@@ -1858,6 +1858,28 @@ TEST_CASE("A wrapped note reserves the height of the lines it breaks into", "[mo
     REQUIRE(short_note->bounds().height == luil::text_line_height(mobile_demo::note_text_size, mobile_demo::note_line_height - mobile_demo::note_text_size));
 }
 
+TEST_CASE("SMB detail text wraps to the page width instead of being cut into fixed pieces", "[smb][mobile-demo]")
+{
+    smb_fixture fixture {};
+    deliver(fixture.page, mobile_demo::smb_entry_intent { u8"old.txt", false });
+    luil::net::smb_response response { .ticket = { fixture.next_ticket }, .operation = luil::net::smb_operation::read };
+    response.data.assign(150, std::uint8_t { 'a' });
+    deliver(fixture.page, mobile_demo::smb_result_intent { std::move(response) });
+
+    auto content { fixture.page.build(400.0f, 1.0f) };
+    const auto tree { luil::make_arranged_tree(std::move(content.element), { 0.0f, 0.0f, 400.0f, content.height }, 1.0f) };
+    // 글은 label 하나에 그대로 있고, 줄은 label이 폭에서 바꾼다.
+    const luil::ui_element* const detail { tree.find({ mobile_demo::kind_text, u8"smb-detail" }) };
+    REQUIRE(detail != nullptr);
+    REQUIRE(detail->accessibility().name == u8"old.txt: " + std::u8string(150, u8'a'));
+    const luil::measure_context measure { .scale = 1.0f, .measurer = &wide_sans_measurer };
+    const std::optional<luil::size_f> narrow { detail->preferred_size(measure, 288.0f) };
+    const std::optional<luil::size_f> wide { detail->preferred_size(measure, 4000.0f) };
+    REQUIRE(narrow.has_value());
+    REQUIRE(wide.has_value());
+    REQUIRE(narrow->height > wide->height);
+}
+
 TEST_CASE("The long notes of the basics page break lines instead of ending in an ellipsis", "[mobile-demo][basics]")
 {
     // 폭 320dp 쪽은 어느 글꼴에서나 두 줄 이상이 된다. 한 줄 label로 되돌아가면 preferred_size가 한 줄 높이에 머문다.

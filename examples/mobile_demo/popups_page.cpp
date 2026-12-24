@@ -253,15 +253,13 @@ namespace mobile_demo {
 
     page_content popups_page::build(const float width, const float scale)
     {
-        static_cast<void>(scale);
         dropdown_ = nullptr;
         split_ = nullptr;
         send_ = nullptr;
         date_field_ = nullptr;
 
         page_column column { u8"popups" };
-        column.note(u8"popups-hint", u8"popup은 화면 위에 겹쳐 뜬다.");
-        column.note(u8"popups-hint-2", u8"바깥을 누르거나 뒤로 가기로 닫는다.");
+        column.wrapped_note(u8"popups-hint", u8"popup은 화면 위에 겹쳐 뜬다. 바깥을 누르거나 뒤로 가기로 닫는다.", width, scale);
         column.gap(16.0f);
 
         column.note(u8"dropdown-label", u8"렌더러 (드롭다운)");

@@ -190,7 +190,8 @@ namespace mobile_demo {
     [[nodiscard]] luil::text_input_config make_secret_input_config(std::u8string placeholder, bool reveal, luil::ui_action toggle);
 
     // 페이지 글의 크기와 그 줄의 높이다 (논리 픽셀). 손가락이 가리는 화면이라 데스크톱 demo보다 한
-    // 단계 크게 쓴다. 라이브러리의 label은 한 줄이라 좁은 화면의 설명은 짧게 끊어 여러 줄로 쓴다.
+    // 단계 크게 쓴다. label은 기본이 한 줄이라, 좁은 화면에서 잘릴 만큼 긴 설명은 `page_column::wrapped_note`로
+    // 폭에서 줄을 바꾼다.
     inline constexpr float body_text_size { 15.0f };
     inline constexpr float note_text_size { 13.0f };
     inline constexpr float heading_text_size { 17.0f };
