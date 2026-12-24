@@ -165,6 +165,48 @@ namespace luil::win32 {
         static_cast<void>(pointer_id);
     }
 
+    std::u8string webview_host::drop_page_at(const std::u8string& anchor, const int client_x, const int client_y) const
+    {
+        static_cast<void>(anchor);
+        static_cast<void>(client_x);
+        static_cast<void>(client_y);
+        return {};
+    }
+
+    DWORD webview_host::page_drag_entered(const std::u8string& page, IDataObject* const data, const DWORD key_state, const POINT client, const DWORD allowed)
+    {
+        static_cast<void>(page);
+        static_cast<void>(data);
+        static_cast<void>(key_state);
+        static_cast<void>(client);
+        static_cast<void>(allowed);
+        return DROPEFFECT_NONE;
+    }
+
+    DWORD webview_host::page_drag_moved(const std::u8string& page, const DWORD key_state, const POINT client, const DWORD allowed)
+    {
+        static_cast<void>(page);
+        static_cast<void>(key_state);
+        static_cast<void>(client);
+        static_cast<void>(allowed);
+        return DROPEFFECT_NONE;
+    }
+
+    void webview_host::page_drag_left(const std::u8string& page)
+    {
+        static_cast<void>(page);
+    }
+
+    DWORD webview_host::page_drag_dropped(const std::u8string& page, IDataObject* const data, const DWORD key_state, const POINT client, const DWORD allowed)
+    {
+        static_cast<void>(page);
+        static_cast<void>(data);
+        static_cast<void>(key_state);
+        static_cast<void>(client);
+        static_cast<void>(allowed);
+        return DROPEFFECT_NONE;
+    }
+
     void webview_host::shutdown() noexcept
     {
     }

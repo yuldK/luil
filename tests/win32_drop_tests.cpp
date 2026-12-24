@@ -100,12 +100,12 @@ namespace {
 
         ULONG STDMETHODCALLTYPE AddRef() override
         {
-            return 2;
+            return static_cast<ULONG>(++references) + 1;
         }
 
         ULONG STDMETHODCALLTYPE Release() override
         {
-            return 1;
+            return static_cast<ULONG>(--references) + 1;
         }
 
         HRESULT STDMETHODCALLTYPE GetData(FORMATETC* format, STGMEDIUM* medium) override
@@ -160,6 +160,9 @@ namespace {
             return E_NOTIMPL;
         }
 
+        // 받는 쪽이 지금 쥔 참조 수다.
+        int references { 0 };
+
     private:
         std::vector<std::wstring> paths_ {};
     };
@@ -174,9 +177,15 @@ namespace {
         std::vector<std::u8string> formats {};
         // 놓기에 넘어온 데이터 객체다.
         IDataObject* data { nullptr };
+        // 페이지가 받은 호출의 페이지 id와 허락 집합이다.
+        std::u8string page {};
+        DWORD allowed { DROPEFFECT_NONE };
     };
 
-    class recording_drop_host final : public luil::win32::drop_target_host
+    // tree의 네 훅과 웹 페이지의 네 호출을 한 목록에 순서대로 적는다.
+    class recording_drop_host final
+        : public luil::win32::drop_target_host
+        , public luil::win32::page_drop_receiver
     {
     public:
         std::vector<drop_event_record> events {};
@@ -205,6 +214,57 @@ namespace {
             events.push_back({ u8"dropped", x, y, drag.files, drag.formats, data });
             return open;
         }
+
+        // 커서 아래에 있는 것으로 답할 페이지다. 빈 값이면 tree의 자리다.
+        std::u8string page {};
+        DWORD page_answer { DROPEFFECT_COPY };
+
+        std::u8string drop_page_at(float, float) override
+        {
+            return page;
+        }
+
+        luil::win32::page_drop_receiver* page_receiver() noexcept override
+        {
+            return this;
+        }
+
+        DWORD page_drag_entered(const std::u8string& id, IDataObject* const data, DWORD, const POINT client, const DWORD allowed) override
+        {
+            record(u8"page entered", id, data, client, allowed);
+            return page_answer;
+        }
+
+        DWORD page_drag_moved(const std::u8string& id, DWORD, const POINT client, const DWORD allowed) override
+        {
+            record(u8"page moved", id, nullptr, client, allowed);
+            return page_answer;
+        }
+
+        void page_drag_left(const std::u8string& id) override
+        {
+            record(u8"page left", id, nullptr, POINT {}, DROPEFFECT_NONE);
+        }
+
+        DWORD page_drag_dropped(const std::u8string& id, IDataObject* const data, DWORD, const POINT client, const DWORD allowed) override
+        {
+            record(u8"page dropped", id, data, client, allowed);
+            return page_answer;
+        }
+
+        [[nodiscard]] std::vector<std::u8string> kinds() const
+        {
+            std::vector<std::u8string> found {};
+            for (const drop_event_record& event : events)
+                found.push_back(event.kind);
+            return found;
+        }
+
+    private:
+        void record(const std::u8string_view kind, const std::u8string& id, IDataObject* const data, const POINT client, const DWORD allowed)
+        {
+            events.push_back({ std::u8string { kind }, static_cast<float>(client.x), static_cast<float>(client.y), {}, {}, data, id, allowed });
+        }
     };
 
     // 표면 실행 test의 최소 문맥이다.
@@ -214,6 +274,21 @@ namespace {
     public:
         std::vector<luil::input_action> dispatched {};
         std::vector<std::vector<std::u8string>> fallbacks {};
+        // 웹뷰가 있는 것으로 답할 id와 창구다. 물어 온 자리를 함께 남긴다.
+        std::u8string drop_page {};
+        luil::win32::page_drop_receiver* receiver { nullptr };
+        std::vector<std::pair<int, int>> drop_queries {};
+
+        [[nodiscard]] std::u8string webview_drop_page(const std::u8string&, const int client_x, const int client_y) override
+        {
+            drop_queries.emplace_back(client_x, client_y);
+            return drop_page;
+        }
+
+        [[nodiscard]] luil::win32::page_drop_receiver* webview_drop_receiver() noexcept override
+        {
+            return receiver;
+        }
 
         [[nodiscard]] luil::app_host* host() noexcept override
         {
@@ -977,6 +1052,161 @@ TEST_CASE("A drag without files is taken only where an element accepts its forma
     REQUIRE(intent->names == std::vector<std::u8string> { u8"photo.png", u8"notes.txt" });
     REQUIRE(intent->first_content == "PNG-BYTES");
     REQUIRE(intent->url == u8"https://example.com/photo.png");
+}
+
+TEST_CASE("A drag over a webview goes to the page and never to the tree", "[win32][drop][webview]")
+{
+    recording_drop_host host {};
+    host.page = u8"view";
+    auto* const target { new luil::win32::surface_drop_target { nullptr, host } };
+    file_data_object data { { L"C:\\a\\first.txt" } };
+    constexpr DWORD source { DROPEFFECT_COPY | DROPEFFECT_MOVE | DROPEFFECT_LINK };
+
+    DWORD effect { source };
+    REQUIRE(target->DragEnter(&data, MK_LBUTTON, POINTL { 10, 20 }, &effect) == S_OK);
+    REQUIRE(effect == DROPEFFECT_COPY);
+    // `DragOver`에는 데이터 객체가 오지 않아, 끌기가 페이지로 옮겨 올 때를 위해 쥔다.
+    REQUIRE(data.references == 1);
+    effect = source;
+    REQUIRE(target->DragOver(MK_LBUTTON, POINTL { 30, 40 }, &effect) == S_OK);
+    REQUIRE(effect == DROPEFFECT_COPY);
+    effect = source;
+    REQUIRE(target->Drop(&data, 0, POINTL { 50, 60 }, &effect) == S_OK);
+    REQUIRE(effect == DROPEFFECT_COPY);
+
+    REQUIRE(host.kinds() == std::vector<std::u8string> { u8"page entered", u8"page moved", u8"page dropped" });
+    REQUIRE(host.events[0].data == &data);
+    REQUIRE(host.events[0].page == u8"view");
+    REQUIRE(host.events[0].x == 10.0f);
+    REQUIRE(host.events[0].y == 20.0f);
+    REQUIRE(host.events[2].data == &data);
+    // 디스크의 파일에는 MOVE를 내주지 않는다. 내주면 source가 원본을 지울 수 있다.
+    for (const drop_event_record& event : host.events)
+        CHECK(event.allowed == (DROPEFFECT_COPY | DROPEFFECT_LINK));
+    REQUIRE(data.references == 0);
+    target->Release();
+}
+
+TEST_CASE("Moving between the tree and webviews pairs every enter with a leave", "[win32][drop][webview]")
+{
+    recording_drop_host host {};
+    auto* const target { new luil::win32::surface_drop_target { nullptr, host } };
+    file_data_object data { { L"C:\\a\\first.txt" } };
+    const auto over = [&](const std::u8string& page) {
+        host.page = page;
+        DWORD effect { DROPEFFECT_COPY };
+        REQUIRE(target->DragOver(0, POINTL { 1, 2 }, &effect) == S_OK);
+        REQUIRE(effect == DROPEFFECT_COPY);
+    };
+
+    DWORD effect { DROPEFFECT_COPY };
+    REQUIRE(target->DragEnter(&data, 0, POINTL { 1, 2 }, &effect) == S_OK);
+    over(u8"a");
+    over(u8"a");
+    over(u8"b");
+    over(u8"");
+    REQUIRE(target->DragLeave() == S_OK);
+    REQUIRE(host.kinds()
+        == std::vector<std::u8string> {
+            u8"entered", u8"left", u8"page entered", u8"page moved", u8"page left", u8"page entered", u8"page left", u8"entered", u8"left",
+        });
+    REQUIRE(host.events[2].page == u8"a");
+    REQUIRE(host.events[2].data == &data);
+    REQUIRE(host.events[4].page == u8"a");
+    REQUIRE(host.events[5].page == u8"b");
+    REQUIRE(host.events[6].page == u8"b");
+    REQUIRE(data.references == 0);
+    target->Release();
+}
+
+TEST_CASE("A drop whose owner changed after the last move enters the new owner first", "[win32][drop][webview]")
+{
+    recording_drop_host host {};
+    auto* const target { new luil::win32::surface_drop_target { nullptr, host } };
+    file_data_object data { { L"C:\\a\\first.txt" } };
+
+    DWORD effect { DROPEFFECT_COPY };
+    REQUIRE(target->DragEnter(&data, 0, POINTL { 1, 2 }, &effect) == S_OK);
+    host.page = u8"a";
+    effect = DROPEFFECT_COPY;
+    REQUIRE(target->Drop(&data, 0, POINTL { 3, 4 }, &effect) == S_OK);
+    REQUIRE(effect == DROPEFFECT_COPY);
+    REQUIRE(host.kinds() == std::vector<std::u8string> { u8"entered", u8"left", u8"page entered", u8"page dropped" });
+
+    // 페이지에서 시작해 마지막 순간에 tree의 자리로 온 놓기다.
+    host.events.clear();
+    effect = DROPEFFECT_COPY;
+    REQUIRE(target->DragEnter(&data, 0, POINTL { 1, 2 }, &effect) == S_OK);
+    host.page.clear();
+    effect = DROPEFFECT_COPY;
+    REQUIRE(target->Drop(&data, 0, POINTL { 3, 4 }, &effect) == S_OK);
+    REQUIRE(effect == DROPEFFECT_COPY);
+    REQUIRE(host.kinds() == std::vector<std::u8string> { u8"page entered", u8"page left", u8"entered", u8"dropped" });
+    REQUIRE(data.references == 0);
+    target->Release();
+}
+
+TEST_CASE("A page takes drags the tree refuses but never moves disk files", "[win32][drop][webview]")
+{
+    recording_drop_host host {};
+    host.page = u8"view";
+    host.page_answer = DROPEFFECT_MOVE;
+    auto* const target { new luil::win32::surface_drop_target { nullptr, host } };
+    virtual_data_object items { { { L"photo.png", "PNG" } }, L"https://example.com/photo.png" };
+
+    // 파일 목록이 없는 끌기는 페이지 안의 옮기기처럼 MOVE만 허락할 수 있다.
+    DWORD effect { DROPEFFECT_MOVE };
+    REQUIRE(target->DragEnter(&items, 0, POINTL { 1, 2 }, &effect) == S_OK);
+    REQUIRE(effect == DROPEFFECT_MOVE);
+    effect = DROPEFFECT_MOVE;
+    REQUIRE(target->Drop(&items, 0, POINTL { 1, 2 }, &effect) == S_OK);
+    REQUIRE(effect == DROPEFFECT_MOVE);
+    REQUIRE(host.events[0].allowed == DROPEFFECT_MOVE);
+
+    // 디스크의 파일은 페이지가 MOVE를 골라도 답하지 않는다.
+    file_data_object files { { L"C:\\a\\first.txt" } };
+    host.events.clear();
+    effect = DROPEFFECT_COPY | DROPEFFECT_MOVE;
+    REQUIRE(target->DragEnter(&files, 0, POINTL { 1, 2 }, &effect) == S_OK);
+    REQUIRE(effect == DROPEFFECT_NONE);
+    effect = DROPEFFECT_COPY | DROPEFFECT_MOVE;
+    REQUIRE(target->Drop(&files, 0, POINTL { 1, 2 }, &effect) == S_OK);
+    REQUIRE(effect == DROPEFFECT_NONE);
+    REQUIRE(host.events[0].allowed == DROPEFFECT_COPY);
+    REQUIRE(host.kinds() == std::vector<std::u8string> { u8"page entered", u8"page dropped" });
+    target->Release();
+}
+
+TEST_CASE("A drop target released in the middle of a drag lets the data object go", "[win32][drop][webview]")
+{
+    recording_drop_host host {};
+    host.page = u8"view";
+    auto* const target { new luil::win32::surface_drop_target { nullptr, host } };
+    file_data_object data { { L"C:\\a\\first.txt" } };
+
+    DWORD effect { DROPEFFECT_COPY };
+    REQUIRE(target->DragEnter(&data, 0, POINTL { 1, 2 }, &effect) == S_OK);
+    REQUIRE(data.references == 1);
+    target->Release();
+    REQUIRE(data.references == 0);
+}
+
+TEST_CASE("A window surface asks its context which webview a drag is over", "[win32][drop][webview]")
+{
+    fake_surface_context context {};
+    luil::win32::window_surface surface { context };
+    luil::win32::drop_target_host& drops { surface };
+
+    // 웹뷰를 모르는 문맥에서는 페이지가 없다.
+    REQUIRE(drops.page_receiver() == nullptr);
+    REQUIRE(drops.drop_page_at(12.0f, 34.0f).empty());
+
+    recording_drop_host page {};
+    context.drop_page = u8"view";
+    context.receiver = &page;
+    REQUIRE(drops.page_receiver() == &page);
+    REQUIRE(drops.drop_page_at(12.0f, 34.0f) == u8"view");
+    REQUIRE(context.drop_queries.back() == std::pair<int, int> { 12, 34 });
 }
 
 TEST_CASE("Drop data helpers refuse content above the limit and missing formats", "[win32][drop]")

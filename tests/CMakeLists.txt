@@ -1064,6 +1064,7 @@ add_executable(luil_tests
     tsf_input_tests.cpp
     uia_provider_tests.cpp
     utf8_tests.cpp
+    webview_drop_tests.cpp
     webview_failure_tests.cpp
     webview_post_tests.cpp
     win32_clipboard_tests.cpp

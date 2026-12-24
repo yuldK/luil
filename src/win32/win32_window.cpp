@@ -555,6 +555,16 @@ namespace luil::win32 {
                 return webviews_.webview_of_automation_window(surface, window);
             }
 
+            [[nodiscard]] std::u8string webview_drop_page(const std::u8string& surface, const int client_x, const int client_y) override
+            {
+                return webviews_.drop_page_at(surface, client_x, client_y);
+            }
+
+            [[nodiscard]] page_drop_receiver* webview_drop_receiver() noexcept override
+            {
+                return &webviews_;
+            }
+
             [[nodiscard]] std::span<const pixel_rect> apply_webviews(
                 const std::u8string& surface, const ui_tree* const tree, composition_renderer* const composition, const int client_width, const int client_height) override
             {

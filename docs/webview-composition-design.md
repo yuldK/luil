@@ -88,6 +88,21 @@ Visible WebView는 half-open rectangle 안의 pointer input을 소비해 뒤의 
 
 커서도 같은 이유로 Luil이 건다. Composition controller는 원하는 모양을 `get_Cursor`와 `CursorChanged`로 알릴 뿐 걸지 않는다. Surface는 커서를 걸 때 그 자리의 포인터를 갖는 웹뷰가 있으면 페이지의 모양을 쓰고, 없으면 tree의 모양을 쓴다. 자리 판정은 pointer를 보내는 것과 한 함수라 누가 입력을 받는지와 어긋나지 않는다. Tree에서 시작한 끌기가 웹뷰 위를 지날 때는 tree의 모양이 남는다. 페이지의 모양은 pointer를 보낸 뒤에 바뀌므로 `CursorChanged`가 오면 surface가 다시 건다. `CursorChanged`가 한 번도 오지 않은 웹뷰에서는 tree의 모양을 둔다 — 그때의 `get_Cursor`가 비어 있으면 커서가 사라진다.
 
+## OS 끌어 놓기
+
+합성 호스팅에는 OS 끌기를 받을 child window가 없다. 페이지의 끌어 놓기 사건과 놓기의 기본 동작은 host가 넘겨야 선다. 표면의 drop target([OS 파일 drag & drop](os-dragdrop-design.md))은 끌기가 웹뷰의 자리 위에 있으면 `DragEnter`·`DragOver`·`DragLeave`·`Drop`을 `ICoreWebView2CompositionController3`의 같은 이름으로 넘긴다. 자리 판정은 pointer와 같은 규칙(보이고 가려지지 않은 반열림 사각형)이되 누름을 쥔 웹뷰의 capture는 보지 않는다. 좌표는 웹뷰 왼쪽 위 기준의 물리 픽셀이다.
+
+웹뷰 자리의 끌기는 글과 주소까지 페이지의 것이다. Luil의 drop 대상 element와 `on_file_dropped`에는 가지 않는다. OLE의 진입·떠남은 창마다 한 번뿐이므로 창 안에서 tree와 웹뷰 사이, 웹뷰와 웹뷰 사이를 오가면 drop target이 앞 임자의 떠남과 새 임자의 진입을 낸다. `DragOver`에는 데이터 객체가 오지 않아 drop target이 진입 때의 객체를 끌기가 끝날 때까지 쥔다.
+
+효과는 source가 허락한 집합 안에서 페이지가 고른다. 디스크의 파일 목록(`CF_HDROP`)이 실린 끌기에는 `DROPEFFECT_MOVE`를 내주지 않는다. 페이지는 내용만 읽으므로 MOVE를 답하면 source가 옮겨지지 않은 원본을 지운다. 그 밖의 끌기에는 MOVE를 남긴다. 글을 옮기는 끌기처럼 MOVE만 허락하는 source가 있다.
+
+놓기를 다루지 않는 페이지에 파일이나 주소를 놓으면 runtime이 그것을 새 창으로 열려 한다. 기본값(`open_new_windows_here`가 거짓)에서는 막고 `navigation_blocked`로 알린다. 켠 application에서는 다른 새 창 요청과 같은 규칙을 지나 그 웹뷰가 주소를 연다.
+
+끌기가 넘어가지 않는 경우는 다음과 같다.
+
+- `window_config::accept_file_drop`을 끈 application의 표면은 drop target을 등록하지 않는다. 페이지는 아무 끌기도 받지 않는다.
+- runtime이 `ICoreWebView2CompositionController3`를 내주지 않으면 그 자리를 웹뷰가 없는 것처럼 다룬다. 파일은 Luil의 drop 대상 element나 `on_file_dropped`가 받고 페이지는 아무것도 받지 않는다.
+
 ## Keyboard focus와 text input
 
 `webview_element`는 tab stop이며 hit-opaque지만 Luil focus trap은 아니다. Logical focus가 처음 slot에 오면 host가 `MoveFocus`를 호출해 page focus sequence에 진입한다. "처음"은 표면마다 직전 frame의 logical focus와 견줘 가린다. toast·popup·보조 창을 그린 frame이 주 창의 기록을 비우지 않으므로, page 안에서 옮긴 focus가 다른 표면이 그려진 뒤 첫 자리로 되돌아가지 않는다.
@@ -250,4 +265,4 @@ macOS host는 같은 공개 계약(`ui_webview`, `webview_element`, `webview_pol
 
 데모의 ‘웹뷰’ 페이지는 ‘페이지를 자리표 위에 얹는다 (위층)’ 확인란으로 같은 웹뷰의 층을 오간다. 기본은 위층이고, 끄면 앱의 기본값인 아래층(구멍 뚫기·가림 시 구멍 닫기)을 같은 화면에서 확인한다.
 
-[`tests/webview_element_tests.cpp`](../tests/webview_element_tests.cpp)는 slot layout, scale 보존, hit opacity, tab 동작, 접근성을 검증한다. [`tests/webview_layout_tests.cpp`](../tests/webview_layout_tests.cpp)는 clipping, occlusion, rounding, half-open pointer bounds, capture, scale을 검증한다. [`tests/webview_message_gate_tests.cpp`](../tests/webview_message_gate_tests.cpp)는 message size와 rate limit, notice 억제, zero limit, clock window를 검증한다. [`tests/webview_origin_tests.cpp`](../tests/webview_origin_tests.cpp)는 받는 출처의 비교 규칙과 버리는 까닭을 검증한다. [`tests/webview_post_tests.cpp`](../tests/webview_post_tests.cpp)는 실제 WebView2 runtime에서 글이 적은 출처의 문서에만 닿고 옮겨 가는 동안 버려지는지를 검증한다. runtime이 필요해 숨긴 시험이다(`[.webview-post-origin]`). [`tests/webview_failure_tests.cpp`](../tests/webview_failure_tests.cpp)는 생성 실패의 갈래 판정과 runtime build 번호 읽기를 검증한다. [`tests/uia_provider_tests.cpp`](../tests/uia_provider_tests.cpp)는 자식 창을 대신하는 요소가 그 창을 host로 답하고 override 옵션을 내세우며, 창 root가 그 창 자리에 그 요소를 돌려주는 것을 검증한다.
+[`tests/webview_element_tests.cpp`](../tests/webview_element_tests.cpp)는 slot layout, scale 보존, hit opacity, tab 동작, 접근성을 검증한다. [`tests/webview_layout_tests.cpp`](../tests/webview_layout_tests.cpp)는 clipping, occlusion, rounding, half-open pointer bounds, capture, scale을 검증한다. [`tests/webview_message_gate_tests.cpp`](../tests/webview_message_gate_tests.cpp)는 message size와 rate limit, notice 억제, zero limit, clock window를 검증한다. [`tests/webview_origin_tests.cpp`](../tests/webview_origin_tests.cpp)는 받는 출처의 비교 규칙과 버리는 까닭을 검증한다. [`tests/webview_post_tests.cpp`](../tests/webview_post_tests.cpp)는 실제 WebView2 runtime에서 글이 적은 출처의 문서에만 닿고 옮겨 가는 동안 버려지는지를 검증한다. runtime이 필요해 숨긴 시험이다(`[.webview-post-origin]`). [`tests/webview_drop_tests.cpp`](../tests/webview_drop_tests.cpp)는 실제 runtime에서 파일 끌기가 웹뷰 기준 좌표로 페이지에 닿고 내용이 읽히는 것, 자리를 벗어날 때의 떠남, 글 끌기가 닿는 것, 놓기를 다루지 않는 페이지에 놓은 파일과 주소가 새 창 정책을 따르는 것을 검증한다. 역시 숨긴 시험이다(`[.webview-drop]`). 끌기의 임자를 고르는 규칙은 [`tests/win32_drop_tests.cpp`](../tests/win32_drop_tests.cpp)가 runtime 없이 검증한다. [`tests/webview_failure_tests.cpp`](../tests/webview_failure_tests.cpp)는 생성 실패의 갈래 판정과 runtime build 번호 읽기를 검증한다. [`tests/uia_provider_tests.cpp`](../tests/uia_provider_tests.cpp)는 자식 창을 대신하는 요소가 그 창을 host로 답하고 override 옵션을 내세우며, 창 root가 그 창 자리에 그 요소를 돌려주는 것을 검증한다.

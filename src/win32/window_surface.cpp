@@ -502,6 +502,16 @@ namespace luil::win32 {
         drop_target_ = nullptr;
     }
 
+    std::u8string window_surface::drop_page_at(const float x, const float y)
+    {
+        return context_.webview_drop_page(id_, static_cast<int>(x), static_cast<int>(y));
+    }
+
+    page_drop_receiver* window_surface::page_receiver() noexcept
+    {
+        return context_.webview_drop_receiver();
+    }
+
     bool window_surface::file_drop_open(const float x, const float y) const
     {
         // 놓기와 같은 탐색이다 — 커서가 "받음"을 보인 자리에서 놓기가 사라지지 않는다.
