@@ -180,3 +180,5 @@ inline constexpr std::size_t max_clipboard_image_bytes { 256u * 1024u * 1024u };
 ## macOS
 
 넣기는 한 항목에 PNG(앱이 지어 준 것, 없으면 픽셀을 ImageIO로 지은 것)와 TIFF, HTML, 글을 함께 싣는다. 읽기는 PNG를, 없으면 TIFF를 PNG로 옮겨 `encoded`로 준다 (Skia 코덱에는 TIFF가 없다). 글이 요청의 `max_units`를 넘으면 UTF-8로 옮기지 않고 `text_too_large`와 길이로 답하며 `html`도 싣지 않는다. 그림은 그대로 싣는다. iOS도 같다. `clipboard_image_copy`가 참이다 ([`macos_clipboard.mm`](../src/macos/macos_clipboard.mm)).
+
+iOS의 읽기는 PNG가 없으면 실린 그림 형식(JPEG·HEIC·TIFF 등) 가운데 첫 것을 PNG로 옮긴다. 옮긴 PNG에는 방향 정보를 싣지 않으므로 원본의 방향 태그를 픽셀에 적용해 편다. 같은 사진을 파일로 열 때(디코더가 방향을 지킨다)와 결과가 같아야 한다 ([`ios_clipboard.mm`](../src/ios/ios_clipboard.mm)).
