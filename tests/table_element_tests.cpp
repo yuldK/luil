@@ -4,6 +4,7 @@
 #include "luil/ui/accessibility.h"
 #include "luil/ui/app_message.h"
 #include "luil/ui/draw_primitives.h"
+#include "luil/ui/panel_element.h"
 #include "luil/ui/ui_element.h"
 #include "luil/ui/ui_interaction.h"
 #include "luil/ui/ui_tree.h"
@@ -2635,7 +2636,24 @@ TEST_CASE("Keys from a control inside the table are not the header cursor's", "[
     luil::table_config columns_only { menus };
     columns_only.rows.context_menu = nullptr;
     REQUIRE(message_at<row_menu_intent>(from(std::move(menus), u8"row-a/name", luil::key_code::f10, false, true), 0) != nullptr);
-    REQUIRE(from(std::move(columns_only), u8"row-a/name", luil::key_code::f10, false, true).empty());
+    REQUIRE(from(columns_only, u8"row-a/name", luil::key_code::f10, false, true).empty());
+
+    // 행 메뉴 없는 표의 칸 안 단추에서는 표를 감싼 요소의 메뉴가 열린다. 머리글에 선 본문에서는 열의 메뉴다.
+    auto wrapper { std::make_unique<luil::panel_element>(luil::ui_element_id { kind_editor, u8"wrapper" }, luil::panel_config {}) };
+    wrapper->set_content(std::make_unique<luil::table_element>(columns_only));
+    wrapper->set_action(luil::ui_trigger::right_click, [](const luil::ui_action_context&) -> std::vector<luil::input_action> { return { luil::make_app_action(row_menu_intent { u8"wrapper" }) }; });
+    luil::interaction_controller controller { &policy };
+    controller.set_tree(std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(wrapper), { 0.0f, 0.0f, 200.0f, 300.0f }, 1.0f, {}, &desktop_metrics())));
+    const auto menu_key = [&controller](const luil::ui_element_id& focus) {
+        static_cast<void>(controller.process(luil::access_focus_event { focus, {}, at(5) }));
+        REQUIRE(controller.snapshot().focused == focus);
+        return controller.process(luil::key_pressed_event { luil::key_code::f10, false, true, false, false, at(10) });
+    };
+    const std::vector<luil::input_action> outer { menu_key({ kind_cell, u8"row-a/name" }) };
+    REQUIRE(message_at<row_menu_intent>(outer, 0) != nullptr);
+    CHECK(message_at<row_menu_intent>(outer, 0)->key == u8"wrapper");
+    const std::vector<luil::input_action> own { menu_key({ luil::ui_element_kind::virtual_list, u8"files" }) };
+    CHECK(message_at<menu_intent>(own, 0) != nullptr);
 }
 
 TEST_CASE("The header cursor ring replaces the row cursor ring", "[ui][table][raster][table-header-keys]")
@@ -2667,6 +2685,18 @@ TEST_CASE("The header cursor ring replaces the row cursor ring", "[ui][table][ra
     draw(header_config({}), row_frame);
     REQUIRE(row_frame.count_color(cell, palette.focus_ring) == 0);
     REQUIRE(row_frame.count_color(row, palette.focus_ring) > 0);
+
+    // 행 동작이 없어 머리글 키 때문에 자리가 된 표도 앱이 준 행 커서에는 테를 세운다. ↓는 아무것도 옮기지 않는다
+    // (docs/table-design.md의 한계).
+    luil::testing::raster_frame read_only_frame { 400, 600, palette, 2.0f };
+    draw(read_only_config({}), read_only_frame);
+    CHECK(read_only_frame.count_color(row, palette.focus_ring) > 0);
+    luil::table_config read_only { read_only_config({}) };
+    read_only.rows.cursor = u8"row-b";
+    luil::interaction_controller controller {};
+    controller.set_tree(published(std::move(read_only)));
+    focus_body(controller);
+    CHECK(controller.process(press(luil::key_code::arrow_down, 10)).empty());
 }
 
 TEST_CASE("Assistive technology reads a column position and sets it to reorder", "[ui][table][accessibility][table-access][table-header-keys]")
