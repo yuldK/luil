@@ -7,6 +7,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <limits>
 #include <memory>
@@ -768,4 +769,33 @@ TEST_CASE("An app drop callback that throws while a new tree arrives leaves thro
     REQUIRE(controller.snapshot().drag.has_value());
     REQUIRE(controller.snapshot().drag->hovered_drop_target == luil::ui_element_id { kind_row, u8"target" });
     REQUIRE_THROWS_AS(controller.set_tree(make(true)), std::runtime_error);
+}
+
+TEST_CASE("A long press that takes over a handle stops the flow", "[ui][interaction][auto-scroll][touch]")
+{
+    // 아래쪽 띠 안의 손잡이를 손가락으로 눌러 둔다. 손이 떨려 흐름이 섰지만 손잡이가 낼 이동은 없어 길게 누르기가 남는다.
+    auto root { std::make_unique<panel>(luil::ui_element_id { luil::ui_element_kind::root }) };
+    root->arrange({ { 0.0f, 0.0f, 400.0f, 400.0f }, 1.0f });
+    auto list { make_window({ kind_list, u8"left" }, { 0.0f, 100.0f, 200.0f, 200.0f }) };
+    auto handle_row { std::make_unique<panel>(luil::ui_element_id { kind_row, u8"handle" }) };
+    handle_row->arrange({ { 10.0f, 265.0f, 180.0f, 30.0f }, 1.0f });
+    luil::pointer_drag_target target {};
+    target.auto_scroll = true;
+    target.on_move = [](const luil::ui_action_context&, const luil::ui_action_context&) -> std::vector<luil::input_action> { return {}; };
+    handle_row->set_pointer_drag_target(std::move(target));
+    handle_row->set_action(luil::ui_trigger::right_click, [](const luil::ui_action_context& context) -> std::vector<luil::input_action> { return { luil::make_app_action(released { context.y }) }; });
+    list->add(std::move(handle_row));
+    root->add(std::move(list));
+
+    luil::interaction_controller controller { nullptr, config() };
+    controller.set_tree(std::make_shared<const luil::ui_tree>(std::move(root)));
+    static_cast<void>(controller.process(luil::pointer_pressed_event { .x = 20.0f, .y = 278.0f, .time = at(0), .device = luil::pointer_device::touch, .pointer_id = 1 }));
+    static_cast<void>(controller.process(luil::pointer_moved_event { .x = 20.0f, .y = 288.0f, .time = at(10), .device = luil::pointer_device::touch, .pointer_id = 1, .in_contact = true }));
+    REQUIRE(controller.advance(at(20)).size() == 1u);
+
+    const auto fired { controller.advance(at(700)) };
+    REQUIRE(std::ranges::any_of(fired, [](const luil::input_action& action) { return release_of(action) != nullptr; }));
+    // 손가락은 아직 닿아 있지만 끌기는 끝났다. 열린 메뉴 밑에서 목록이 흐르지 않는다.
+    REQUIRE(controller.next_deadline().has_value() == false);
+    REQUIRE(controller.advance(at(720)).empty());
 }
