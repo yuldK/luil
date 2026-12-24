@@ -10,8 +10,6 @@ namespace selected_nodes {
         // 글과 배치의 id다. 빈 id를 여럿 쓰면 tree의 id가 겹쳐(`ui_tree::duplicate_ids`) 초점·보조 기술이 둘을 가르지 못한다.
         constexpr auto kind_text { luil::application_element_kind(502) };
         constexpr auto kind_layout { luil::application_element_kind(503) };
-        constexpr auto kind_floating_move { luil::application_element_kind(504) };
-        constexpr auto kind_floating_resize { luil::application_element_kind(505) };
         constexpr auto kind_floating_close { luil::application_element_kind(506) };
 
         std::unique_ptr<luil::label_element> label(std::u8string owner, std::u8string text)
@@ -19,14 +17,41 @@ namespace selected_nodes {
             return std::make_unique<luil::label_element>(luil::ui_element_id { kind_text, std::move(owner) }, luil::label_config { .text = std::move(text), .font_size = 14.0f, .color = luil::label_color_role::primary, .wrap = true });
         }
 
-        // 끌어서 떠 있는 패널을 옮기거나 키우는 손잡이다. 도킹은 머리 자리만 내므로 모양과 입력은 여기서 정한다.
+        // 화살표 키 한 번이 손잡이를 옮기는 거리다 (논리 픽셀).
+        constexpr float floating_key_step { 16.0f };
+
+        // 끌거나 화살표 키로 떠 있는 패널을 옮기거나 키우는 손잡이다. 도킹은 머리 자리만 내므로 모양과 입력은 여기서 정한다.
         class floating_handle final : public luil::ui_element
         {
         public:
-            floating_handle(const luil::ui_element_id& id, std::u8string label_owner, std::u8string text, const luil::input_action& raise, std::function<luil::input_action(float, float)> drag)
+            floating_handle(const luil::ui_element_id& id, std::u8string label_owner, std::u8string text, std::u8string access_name, const luil::input_action& raise
+                , std::function<luil::input_action(float, float)> drag)
                 : ui_element { id }
             {
                 add_child(label(std::move(label_owner), std::move(text)));
+                // 키로도 다루는 손잡이다. Tab으로 오면 tree가 초점 테를 얹는다.
+                set_tab_stop(true);
+                set_access_name(std::move(access_name));
+                set_focused_key_handler([this, raise, drag](const luil::key_pressed_event& event) -> std::optional<std::vector<luil::input_action>> {
+                    // 수정 키와 함께면 앱 단축키의 자리다.
+                    if (event.shortcut_modifier_down())
+                        return std::nullopt;
+                    // 끌기와 같은 물리 픽셀로 옮긴다. 배율로 나누기는 dock이 한다.
+                    const float step { floating_key_step * scale_ };
+                    switch (event.key)
+                    {
+                    case luil::key_code::arrow_left:
+                        return std::vector<luil::input_action> { raise, drag(-step, 0.0f) };
+                    case luil::key_code::arrow_right:
+                        return std::vector<luil::input_action> { raise, drag(step, 0.0f) };
+                    case luil::key_code::arrow_up:
+                        return std::vector<luil::input_action> { raise, drag(0.0f, -step) };
+                    case luil::key_code::arrow_down:
+                        return std::vector<luil::input_action> { raise, drag(0.0f, step) };
+                    default:
+                        return std::nullopt;
+                    }
+                });
                 set_cursor(luil::ui_cursor::grab);
                 set_active_cursor(luil::ui_cursor::grabbing);
                 luil::pointer_drag_target target {};
@@ -40,9 +65,15 @@ namespace selected_nodes {
                 set_pointer_drag_target(std::move(target));
             }
 
+            // `set_access_role`은 구조의 역할만 받으므로 손잡이는 자기 역할을 직접 답한다.
+            [[nodiscard]] luil::access_info accessibility() const override
+            {
+                return { .role = luil::access_role::handle, .name = access_name() };
+            }
             void arrange(const luil::arrange_context& context) override
             {
                 set_bounds(context.slot);
+                scale_ = context.scale > 0.0f ? context.scale : 1.0f;
                 const float inset { 8.0f * context.scale };
                 children()[0]->arrange(context.for_child({ context.slot.x + inset, context.slot.y, std::max(0.0f, context.slot.width - inset * 2.0f), context.slot.height }));
             }
@@ -53,9 +84,13 @@ namespace selected_nodes {
                 context.canvas.drawRect(SkRect::MakeXYWH(box.x, box.y, box.width, box.height), luil::solid_paint(context.palette.raised_background));
                 draw_children(context, interaction);
             }
+
+        private:
+            float scale_ { 1.0f };
         };
 
         // 떠 있는 패널의 제목줄이다. 왼쪽을 끌면 옮기고, "크기"를 끌면 오른쪽 위 가장자리가 따라온다.
+        // 둘 다 Tab으로 가서 화살표 키로도 같은 일을 한다.
         std::unique_ptr<luil::ui_element> floating_title(const luil::dock_floating_context& context, const std::vector<luil::dock_panel>& panels)
         {
             const std::u8string key { context.group.key };
@@ -65,12 +100,13 @@ namespace selected_nodes {
             const std::u8string selected { leaf->selected.empty() && leaf->panels.empty() == false ? leaf->panels.front() : leaf->selected };
             const auto panel { std::ranges::find_if(panels, [&](const luil::dock_panel& item) { return item.key == selected; }) };
             const auto raise { luil::make_app_action(luil::dock_command { .operation = luil::dock_operation::raise, .target = key }) };
+            const std::u8string title { panel != panels.end() ? panel->label : selected };
 
             auto row { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"floating/" + key }, luil::stack_config { .direction = luil::stack_direction::row }) };
             row->add_flexible(std::make_unique<floating_handle>(luil::ui_element_id { kind_floating_move, key }, u8"floating-title/" + key
-                , panel != panels.end() ? panel->label : selected, raise, context.move)
+                , title, title + u8" 옮기기", raise, context.move)
             );
-            row->add(std::make_unique<floating_handle>(luil::ui_element_id { kind_floating_resize, key }, u8"floating-size/" + key, u8"크기", raise
+            row->add(std::make_unique<floating_handle>(luil::ui_element_id { kind_floating_resize, key }, u8"floating-size/" + key, u8"크기", title + u8" 크기", raise
                 , [resize = context.resize](const float dx, const float dy) { return resize({ 0.0f, dy, dx, -dy }); }), 52.0f
             );
             auto close { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_floating_close, key }, luil::text_button_config { .text = u8"닫기" }) };
@@ -96,7 +132,7 @@ namespace selected_nodes {
             if (panel == u8"inspector")
                 return label(u8"dock/inspector", u8"탭을 끌어 합치거나 패널 가장자리에 놓아 분할합니다.");
             if (panel == u8"notes")
-                return label(u8"dock/notes", u8"떠 있는 패널입니다. 제목줄을 끌어 옮기고, 탭을 다른 그룹에 놓으면 다시 붙습니다.");
+                return label(u8"dock/notes", u8"떠 있는 패널입니다. 제목줄을 끌거나 Tab으로 가서 화살표 키로 옮기고, 탭을 다른 그룹에 놓으면 다시 붙습니다.");
             return label(u8"dock/" + panel, u8"합자 caret: LUIL_ENABLE_TEXT_SHAPING을 켠 글꼴의 GDEF 좌표를 사용합니다.");
         };
         column->add_flexible(std::make_unique<luil::dock_element>(std::move(dock)));

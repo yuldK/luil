@@ -7,6 +7,9 @@ namespace selected_nodes {
     inline constexpr auto target_minute { static_cast<luil::text_input_target>(501) };
     inline constexpr auto target_sample { static_cast<luil::text_input_target>(502) };
     inline constexpr auto kind_sample { luil::application_element_kind(500) };
+    // 떠 있는 패널의 옮기기·크기 손잡이다. owner는 그 묶음의 key다.
+    inline constexpr auto kind_floating_move { luil::application_element_kind(504) };
+    inline constexpr auto kind_floating_resize { luil::application_element_kind(505) };
 
     [[nodiscard]] inline luil::dock_layout initial_layout()
     {

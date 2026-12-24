@@ -6,6 +6,7 @@
 #include "luil/win32/media_player.h"
 #include "luil/win32/video_frame_player.h"
 #include "host/font_registry.h"
+#include "selected_nodes/scene.h"
 #include "loopback_socket.h"
 #include "ui/ligature_carets.h"
 #include "websocket_test_server.h"
@@ -2555,4 +2556,76 @@ TEST_CASE("media: a video child surface follows set_video_bounds and is destroye
     player->stop();
     CHECK(IsWindow(surface) == FALSE);
     DestroyWindow(parent);
+}
+
+TEST_CASE("example: the floating panel title and size handles of the selected nodes scene work from the keyboard", "[selected][dock][interaction][accessibility]")
+{
+    for (const float scale : { 1.0f, 2.0f })
+    {
+        INFO("scale " << scale);
+        selected_nodes::scene_state state {};
+        REQUIRE(state.dock.floating.size() == 1);
+        const std::u8string key { state.dock.floating[0].group.key };
+        const auto build = [&state, scale] {
+            return std::make_shared<const luil::ui_tree>(
+                luil::make_arranged_tree(selected_nodes::make_scene(state), { 0.0f, 0.0f, 1200.0f * scale, 820.0f * scale }, scale));
+        };
+        const luil::ui_element_id move { selected_nodes::kind_floating_move, key };
+        const luil::ui_element_id resize { selected_nodes::kind_floating_resize, key };
+
+        auto tree { build() };
+        REQUIRE(tree->find(move) != nullptr);
+        REQUIRE(tree->find(resize) != nullptr);
+        CHECK(tree->find(move)->accessibility().role == luil::access_role::handle);
+        CHECK(tree->find(move)->accessibility().name == u8"메모 옮기기");
+        CHECK(tree->find(resize)->accessibility().name == u8"메모 크기");
+
+        luil::interaction_controller controller {};
+        controller.set_tree(tree);
+        const auto tab_to = [&controller](const luil::ui_element_id& id) {
+            for (int count { 0 }; count < 80 && controller.snapshot().focused != id; ++count)
+                static_cast<void>(controller.process(luil::key_pressed_event { luil::key_code::tab }));
+            REQUIRE(controller.snapshot().focused == id);
+        };
+        // 키가 낸 도킹 명령을 예제의 driver처럼 배치에 적용하고 다시 짓는다. 초점은 같은 손잡이에 남는다.
+        const auto press = [&](const luil::key_code code) {
+            int applied { 0 };
+            for (const luil::input_action& action : controller.process(luil::key_pressed_event { code }))
+                if (const auto* const message { std::get_if<luil::app_message>(&action) }; message != nullptr)
+                    if (const auto* const command { message->get<luil::dock_command>() }; command != nullptr)
+                    {
+                        static_cast<void>(luil::apply_dock_command(state.dock, *command));
+                        ++applied;
+                    }
+            tree = build();
+            controller.set_tree(tree);
+            return applied;
+        };
+        const auto box = [&state] { return state.dock.floating[0].bounds; };
+
+        const luil::rect_f start { box() };
+        tab_to(move);
+        // 앞으로 세우는 명령과 옮기는 명령이다.
+        CHECK(press(luil::key_code::arrow_right) == 2);
+        CHECK(box().x == Catch::Approx(start.x + 16.0f));
+        CHECK(press(luil::key_code::arrow_down) == 2);
+        CHECK(box().y == Catch::Approx(start.y + 16.0f));
+        CHECK(press(luil::key_code::arrow_left) == 2);
+        CHECK(press(luil::key_code::arrow_up) == 2);
+        CHECK(box().x == Catch::Approx(start.x));
+        CHECK(box().y == Catch::Approx(start.y));
+        CHECK(box().width == start.width);
+        CHECK(box().height == start.height);
+        CHECK(controller.snapshot().focused == move);
+
+        // 크기 손잡이는 끌기처럼 오른쪽·위 가장자리를 옮긴다.
+        tab_to(resize);
+        CHECK(press(luil::key_code::arrow_right) == 2);
+        CHECK(box().width == Catch::Approx(start.width + 16.0f));
+        CHECK(box().x == Catch::Approx(start.x));
+        CHECK(press(luil::key_code::arrow_up) == 2);
+        CHECK(box().height == Catch::Approx(start.height + 16.0f));
+        CHECK(box().y == Catch::Approx(start.y - 16.0f));
+        CHECK(controller.snapshot().focused == resize);
+    }
 }

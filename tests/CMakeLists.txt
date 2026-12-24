@@ -1146,6 +1146,8 @@ add_executable(luil_tests
     # 데스크톱 데모의 기본 페이지도 <windows.h>와 비밀 저장소를 불러 Windows 전용 test에서 읽는다. 확인 대화의 열기·결과·닫기를 검증한다.
     "${PROJECT_SOURCE_DIR}/examples/demo/basics_page.cpp"
     basics_page_tests.cpp
+    # 선택 노드 예제의 화면 원본이다. 진입점(main.cpp)은 뺀다.
+    "${PROJECT_SOURCE_DIR}/examples/selected_nodes/scene.cpp"
     # 선택 노드 여섯(dock·pager·time_picker·합자 caret·WebSocket·MFPlay)이다. 실제 글꼴·WinHTTP·Media Foundation을 쓰므로 여기다.
     selected_nodes_tests.cpp
     # WinHTTP WebSocket 전송의 upgrade를 test 안의 되돌이 서버로 본다 (loopback_socket_win32.cpp).
@@ -1176,6 +1178,11 @@ target_sources(luil_tests PRIVATE
     "${PROJECT_SOURCE_DIR}/examples/video/scene.cpp"
     video_scene_tests.cpp)
 luil_add_string_table(luil_tests NAME video_strings DIRECTORY "${PROJECT_SOURCE_DIR}/examples/video/strings" BASE ko)
+# video 예제와 선택 노드 예제의 원본이 이름이 같아 모듈 스캔 결과 파일을 가른다 (위의 두 demo와 같은 까닭이다).
+if(CMAKE_GENERATOR MATCHES "^Visual Studio")
+    set_property(SOURCE "${PROJECT_SOURCE_DIR}/examples/selected_nodes/scene.cpp" APPEND PROPERTY VS_SETTINGS
+        "ModuleDependenciesFile=$(IntDir)selected_nodes.scene.cpp.module.json")
+endif()
 target_include_directories(luil_tests
     PRIVATE
         "${LUIL_SOURCE_DIRECTORY}"
