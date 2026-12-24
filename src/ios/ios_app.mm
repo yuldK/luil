@@ -3002,8 +3002,12 @@ namespace luil::ios {
 
         void render()
         {
+            // 그림의 시각과 다음 기한은 그리기를 시작한 때에서 잰다. 그린 뒤에 재면 연속 애니메이션의 간격에 그리는 시간이 더해진다.
+            // 그리기가 간격보다 길면 기한이 이미 지나 있어 시계가 곧바로 울린다.
+            const std::chrono::steady_clock::time_point started { now() };
             prepared_frame prepared {};
             prepare(prepared, true);
+            prepared.state.now = started;
             update_accessibility(prepared.tree);
             update_status_bar(prepared.state.theme);
             const frame_state& state { prepared.state };
@@ -3021,16 +3025,15 @@ namespace luil::ios {
             dirty_ = false;
 
             // 시간이 흘러야 바뀌는 그림(애니메이션·tooltip 지연·caret 깜빡임)의 다음 시각이다.
-            const auto time { now() };
-            const update_context update { .now = time, .reduce_motion = system_.reduce_motion };
+            const update_context update { .now = started, .reduce_motion = system_.reduce_motion };
             update_deadline_ = prepared.tree != nullptr ? prepared.tree->next_update(update, state.interaction) : std::nullopt;
             for (const overlay_layer& layer : prepared.layers)
                 if (layer.tree != nullptr)
                     if (const auto next { layer.tree->next_update(update, layer.interaction) }; next.has_value())
                         if (update_deadline_.has_value() == false || *next < *update_deadline_)
                             update_deadline_ = next;
-            if (update_deadline_.has_value() && *update_deadline_ <= time)
-                update_deadline_ = time + continuous_repaint_interval;
+            if (update_deadline_.has_value() && *update_deadline_ <= started)
+                update_deadline_ = started + continuous_repaint_interval;
         }
 
         struct repeat_state
