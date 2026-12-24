@@ -19,10 +19,6 @@ namespace mobile_demo {
         constexpr std::chrono::milliseconds discovery_window { 3000 };
         // 미리 보기로 적는 글자 수다.
         constexpr std::size_t preview_characters { 160 };
-        // 여러 줄로 나눠 적는 글의 한 줄 폭과 줄 수 상한이다. 폭은 ASCII 한 자를 1, 그 밖(한글 등)을 2로 센 어림이고,
-        // 360 dp 폭의 휴대폰에 맞췄다.
-        constexpr std::size_t detail_line_width { 48 };
-        constexpr std::size_t detail_max_lines { 6 };
 
         [[nodiscard]] std::u8string error_name(const luil::net::smb_error_kind kind)
         {
@@ -117,51 +113,6 @@ namespace mobile_demo {
                 index += length;
             }
             return text;
-        }
-
-        [[nodiscard]] std::size_t glyph_width(const char8_t lead) noexcept
-        {
-            return lead < 0x80u ? 1u : 2u;
-        }
-
-        // UTF-8 글을 어림 폭으로 나눈다. 가능하면 공백에서 끊는다.
-        [[nodiscard]] std::vector<std::u8string> wrap_lines(const std::u8string_view text)
-        {
-            std::vector<std::u8string> lines {};
-            std::u8string line {};
-            std::size_t width { 0 };
-            std::size_t last_space { std::u8string::npos };
-            for (std::size_t index { 0 }; index < text.size() && lines.size() < detail_max_lines;)
-            {
-                const char8_t lead { text[index] };
-                const std::size_t length { lead < 0x80u ? 1u : (lead >> 5) == 0x6u ? 2u : (lead >> 4) == 0xeu ? 3u : 4u };
-                line.append(text.substr(index, length));
-                index += length;
-                width += glyph_width(lead);
-                if (lead == u8' ')
-                    last_space = line.size();
-                if (width < detail_line_width)
-                    continue;
-                // 줄이 찼다. 공백이 있었으면 거기서 끊고 나머지를 다음 줄로 넘긴다.
-                if (last_space != std::u8string::npos && last_space < line.size())
-                {
-                    lines.push_back(line.substr(0, last_space));
-                    line = line.substr(last_space);
-                }
-                else
-                {
-                    lines.push_back(line);
-                    line.clear();
-                }
-                width = 0;
-                for (const char8_t unit : line)
-                    if ((unit & 0xc0u) != 0x80u)
-                        width += glyph_width(unit);
-                last_space = std::u8string::npos;
-            }
-            if (line.empty() == false && lines.size() < detail_max_lines)
-                lines.push_back(line);
-            return lines;
         }
 
         [[nodiscard]] std::unique_ptr<luil::ui_element> make_button(const std::u8string& key, const std::u8string_view label, luil::ui_action action)
@@ -478,8 +429,7 @@ namespace mobile_demo {
             column.note(u8"smb-none-why", u8"Android·iOS에서 LUIL_ENABLE_SMB를 켜고 세운다.");
             return column.finish();
         }
-        column.note(u8"smb-help-1", u8"주소는 \"서버/공유\"다. 서버만 적으면 공유 목록이다.");
-        column.note(u8"smb-help-find", u8"NAS는 찾기로 고르거나 IP·.local 이름으로 적는다.");
+        column.wrapped_note(u8"smb-help-1", u8"주소는 \"서버/공유\"다. 서버만 적으면 공유 목록이다. NAS는 찾기로 고르거나 IP·.local 이름으로 적는다.", width, scale);
         // 로컬 네트워크 권한: Android 17은 앱이 먼저 묻고, iOS는 첫 찾기·연결에서 시스템이 묻는다 (거절하면 "연결하지 못함").
         column.wrapped_note(u8"smb-help-2", u8"Android 17은 기기 페이지에서 권한부터 받는다. iOS는 첫 찾기·연결에서 시스템이 묻는다.", width, scale);
         column.gap(8.0f);
@@ -522,9 +472,9 @@ namespace mobile_demo {
         }
         column.gap(12.0f);
         column.body(u8"smb-status", status_);
-        const std::vector<std::u8string> detail { wrap_lines(detail_) };
-        for (std::size_t index { 0 }; index < detail.size(); ++index)
-            column.note(u8"smb-detail-" + number_text(index), detail[index]);
+        // 오류 글과 파일 앞부분은 길 수 있어 폭에서 줄을 바꾼다. 빈 글은 줄을 만들지 않는다.
+        if (detail_.empty() == false)
+            column.wrapped_note(u8"smb-detail", detail_, width, scale);
         column.gap(8.0f);
 
         // 서버·공유·항목의 행은 누르는 행이다.

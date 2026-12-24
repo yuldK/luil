@@ -144,8 +144,7 @@ namespace mobile_demo {
         std::size_t hidden_shares_ { 0 };
         // 찾기로 찾은 서버다.
         std::vector<luil::net::smb_server_found> servers_ {};
-        // 상태 한 줄과 그 아래 여러 줄로 나눠 적을 글(libsmb2의 오류 글, 파일 앞부분)이다. luil의 라벨은 한 줄이라
-        // 긴 글은 페이지가 줄을 나눈다.
+        // 상태 한 줄과 그 아래 적을 글(libsmb2의 오류 글, 파일 앞부분)이다. 아래 글은 폭에서 줄을 바꾼다.
         std::u8string status_ { u8"주소를 적고 열기를 누른다." };
         std::u8string detail_ {};
     };
