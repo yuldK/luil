@@ -3,6 +3,7 @@
 #include "host/webview_message_gate.h"
 #include "host/webview_origin.h"
 #include "host/webview_rules.h"
+#include "ios/app_call_guard.h"
 #include "macos/webview_post.h"
 
 #import <UIKit/UIGestureRecognizerSubclass.h>
@@ -14,6 +15,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <optional>
 #include <string>
@@ -282,7 +284,9 @@ namespace {
             }
         }
         event.id = target->want.id;
-        luil::app_message message { target->want.on_event(std::move(event)) };
+        // 사건은 WebKit의 콜백에서 난다. 앱의 factory가 던진 것이 콜백 밖으로 나가면 앱이 끝난다.
+        const auto make_message = [&] { return target->want.on_event(std::move(event)); };
+        luil::app_message message { luil::ios::guard_app_call(make_message, [] { std::fputs("luil: The webview event handler threw an exception.\n", stderr); }) };
         if (message.empty() == false)
             (**deliver)(std::move(message));
     }
