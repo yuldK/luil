@@ -23,6 +23,7 @@ namespace luil {
     //  - 알파: 알파 자리가 있으면 곱하지 않은 값으로 읽되, 모든 픽셀의 알파가 0이면 불투명으로 본다. 그 바이트를 비워 두는
     //    앱이 흔해 그대로 읽으면 그림이 사라진다.
     //  - 그림이 없으면(`none`이나 빈 바이트) 빈 그림과 `file_empty`, `image_too_large`면 `input_too_large`다.
+    //    `clipboard_data`는 바이트와 픽셀 가운데 어느 상한에 걸렸는지 싣지 않아 오류 글은 둘을 함께 말한다.
     //  - 성공하면 `error`를 건드리지 않는다 (`decode_image_bytes`와 같은 규약).
     [[nodiscard]] ui_image decode_clipboard_image(const clipboard_data& data, const image_decode_options& options, image_decode_error& error);
 }
