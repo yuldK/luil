@@ -39,13 +39,13 @@ namespace demo {
 
         constexpr std::array feature_notes {
             feature_note { page_controls, u8"토글 · 스위치 · 툴팁 · 슬라이더 · 스피너" },
-            feature_note { page_basics, u8"IME · 여러 줄 편집 · 기본 버튼" },
+            feature_note { page_basics, u8"IME · 여러 줄 편집 · 기본 단추" },
             feature_note { page_lists, u8"순서 바꾸기 · 트리 · 가상 목록 · 고정 머리행" },
             feature_note { page_files, u8"여럿 선택 · 끌어 놓기 · 클립보드" },
             feature_note { page_tabs, u8"순서 이동 · 키보드 전환 · 메뉴" },
             feature_note { page_groups, u8"접이식 섹션 · 배타 선택 · 체크" },
             feature_note { page_toasts, u8"심각도 · 실행 취소 · 만료" },
-            feature_note { page_popups, u8"검색 · 명령 · 컨텍스트 메뉴 · 분할 버튼" },
+            feature_note { page_popups, u8"검색 · 명령 · 컨텍스트 메뉴 · 분할 단추" },
             feature_note { page_windows, u8"보조 창 · 전체 화면 · 창 명령" },
             feature_note { page_images, u8"가져오기 · 애니메이션 · 미리보기" },
             feature_note { page_network, u8"요청 · 취소 · 스트리밍 · 재시도" },
@@ -118,7 +118,7 @@ namespace demo {
                 return luil::make_app_action(navigate_intent { std::u8string { page_theme } });
             if (destination == u8"app:tabs")
                 return luil::make_app_action(navigate_intent { std::u8string { page_tabs } });
-            return luil::make_app_action(toast_request_intent { u8"마크다운 링크를 실행했습니다.", luil::toast_severity::success });
+            return luil::make_app_action(toast_request_intent { u8"마크다운 링크를 실행했다.", luil::toast_severity::success });
         }
 
         [[nodiscard]] std::unique_ptr<luil::text_button_element> button(std::u8string key, std::u8string text, const luil::text_button_visual visual, luil::ui_action action)
@@ -261,7 +261,7 @@ namespace demo {
             // 예약 키는 정하지 않고 그렇다고 보여 준다. 저장할 때는 글로 왕복한다 (shortcut_label·parse_shortcut).
             if (luil::system_reserved_chord(shortcut->chord))
             {
-                shortcut_note_ = u8"시스템 예약 키라 정할 수 없습니다 — " + luil::shortcut_label(shortcut->chord);
+                shortcut_note_ = u8"시스템 예약 키라 정할 수 없다 — " + luil::shortcut_label(shortcut->chord);
                 return true;
             }
             shortcut_ = luil::parse_shortcut(luil::shortcut_label(shortcut->chord)).value_or(luil::key_chord {});
@@ -314,7 +314,7 @@ namespace demo {
     std::unique_ptr<luil::ui_element> gallery_page::build_overview(const float width)
     {
         page_layout page { u8"overview", overview_max_width };
-        page.heading(u8"luil UI 갤러리", u8"기능을 직접 조작하고, 필요한 페이지부터 프로젝트에 가져가세요.");
+        page.heading(u8"luil UI 갤러리", u8"기능을 직접 조작해 보고 필요한 페이지부터 프로젝트에 가져간다.");
         auto actions { row(u8"overview/actions") };
         actions->add_fit(button(u8"overview/start", u8"컨트롤 둘러보기", luil::text_button_visual::accent, luil::make_message_action(navigate_intent { std::u8string { page_controls } })));
         actions->add_fit(button(u8"overview/theme", u8"모양 설정", luil::text_button_visual::normal, luil::make_message_action(navigate_intent { std::u8string { page_theme } })));
@@ -368,12 +368,12 @@ namespace demo {
     std::unique_ptr<luil::ui_element> gallery_page::build_controls()
     {
         page_layout page { u8"controls" };
-        page.heading(std::u8string { navigation_label(page_controls) }, u8"상태가 실제로 바뀌는 공용 컨트롤입니다. 직접 눌러 보세요.");
+        page.heading(std::u8string { navigation_label(page_controls) }, u8"상태가 실제로 바뀌는 공용 컨트롤이다. 직접 눌러 본다.");
 
         page.begin_card(u8"단추");
         auto buttons { row(u8"gallery/buttons") };
         buttons->add_fit(button(u8"gallery/notify", u8"알림 보내기", luil::text_button_visual::accent,
-            luil::make_message_action(toast_request_intent { u8"공용 버튼에서 보낸 알림입니다.", luil::toast_severity::success })));
+            luil::make_message_action(toast_request_intent { u8"공용 단추에서 보낸 알림이다.", luil::toast_severity::success })));
         buttons->add_fit(button(u8"gallery/reset", u8"상태 초기화", luil::text_button_visual::danger, luil::make_message_action(gallery_reset_intent {})));
         buttons->add_fit(button(u8"gallery/theme", u8"모양 설정", luil::text_button_visual::link, luil::make_message_action(navigate_intent { std::u8string { page_theme } })));
         auto disabled { button(u8"gallery/disabled", u8"비활성 단추", luil::text_button_visual::normal, {}) };
@@ -382,7 +382,7 @@ namespace demo {
         page.add(std::move(buttons), luil::text_button_height);
         page.end_card();
 
-        page.begin_card(u8"토글 칩", u8"칩마다 따로 켜고 끕니다.");
+        page.begin_card(u8"토글 칩", u8"칩마다 따로 켜고 끈다.");
         auto toggles { row(u8"gallery/toggles") };
         toggles->add_fit(toggle(u8"bold", u8"굵게", bold_, luil::check_style::toggle_chip));
         toggles->add_fit(toggle(u8"italic", u8"기울임", italic_, luil::check_style::toggle_chip));
@@ -403,7 +403,7 @@ namespace demo {
         page.end_card();
 
         // 굵기마다 진짜 face로 선다. 설치되지 않은 굵기는 가장 가까운 face이고, semibold 이상이 모자라면 획을 덧칠한다.
-        page.begin_card(u8"글 굵기", u8"label의 weight·slant로 고릅니다.");
+        page.begin_card(u8"글 굵기", u8"글자 굵기와 기울임을 골라 그린 견본이다.");
         auto weights { row(u8"gallery/weights") };
         const std::pair<luil::font_weight, std::u8string_view> ladder[] {
             { luil::font_weight::light, u8"Light 가벼움" },
@@ -419,13 +419,13 @@ namespace demo {
             weights->add_fit(std::make_unique<luil::label_element>(luil::ui_element_id { kind_text, key }, std::move(weighted)));
         }
         page.add(std::move(weights), 26.0f);
-        luil::label_config leaning { .text = u8"Italic 기울임 — 기울임 face가 없는 한글은 눕혀 그립니다", .font_size = 14.0f, .slant = luil::font_slant::italic, .color = luil::label_color_role::primary };
+        luil::label_config leaning { .text = u8"Italic 기울임 — 기울임 글꼴이 없는 한글은 눕혀 그린다", .font_size = 14.0f, .slant = luil::font_slant::italic, .color = luil::label_color_role::primary };
         page.add(std::make_unique<luil::label_element>(luil::ui_element_id { kind_text, u8"gallery/weight/italic" }, std::move(leaning)), 26.0f);
         page.end_card();
 
         page.begin_card(u8"즉시 적용 스위치");
         page.add(toggle(u8"autosave", u8"자동 저장", autosave_, luil::check_style::toggle_switch), luil::check_row_height);
-        page.add(make_label({ kind_text, u8"gallery/autosave-status" }, autosave_ ? u8"바뀐 내용을 자동으로 저장합니다." : u8"저장 단추를 눌러야 저장합니다.", 11.0f, luil::label_color_role::dim), 18.0f);
+        page.add(make_label({ kind_text, u8"gallery/autosave-status" }, autosave_ ? u8"바뀐 내용을 자동으로 저장한다." : u8"저장 단추를 눌러야 저장한다.", 11.0f, luil::label_color_role::dim), 18.0f);
         page.end_card();
 
         luil::choice_group_config choices {};
@@ -435,7 +435,7 @@ namespace demo {
         choices.items = { { u8"compact", u8"간결하게" }, { u8"comfortable", u8"여유롭게" }, { u8"wide", u8"넓게" } };
         choices.selected = choice_;
         choices.select = [](const std::u8string& value) { return luil::make_app_action(gallery_choice_intent { value }); };
-        page.begin_card(u8"선택 묶음", u8"여럿 가운데 하나를 고릅니다. 고른 칸만 판이 떠오릅니다.");
+        page.begin_card(u8"선택 묶음", u8"여럿 가운데 하나를 고른다. 고른 칸만 판이 떠오른다.");
         // 기본은 맞춤이다 — 칸이 가장 긴 글에 맞춘 같은 폭이라 화면이 넓어도 고른 칸이 멀어지지 않는다.
         page.add(std::make_unique<luil::choice_group_element>(std::move(choices)), luil::choice_toggle_height);
         page.gap(14.0f);
@@ -475,7 +475,7 @@ namespace demo {
         page.end_card();
 
         // 별점: 정수 별과 반 별은 조작하고 평균은 같은 모양의 표시 전용이다. 줄마다 값을 label로 그려 화면과 보조 기술이 같은 말을 한다.
-        page.begin_card(u8"별점", u8"별을 누르거나 끌고 ← →로 옮깁니다. 같은 별을 다시 누르면 지웁니다. 평균은 표시 전용입니다.");
+        page.begin_card(u8"별점", u8"별을 누르거나 끌고 ← →로 옮긴다. 같은 별을 다시 누르면 지운다. 평균은 표시 전용이다.");
         const auto rating_line = [&page](std::u8string key, std::u8string name, std::u8string title, const float value, const luil::rating_precision precision, const bool editable) {
             luil::rating_config config {};
             config.owner = u8"gallery/rating-" + key;
@@ -501,7 +501,7 @@ namespace demo {
         page.end_card();
 
         // 색 고르기: 판·막대·견본·16진 칸을 한 본체에 담는다. 값은 label로도 그려 화면과 보조 기술이 같은 말을 한다.
-        page.begin_card(u8"색 고르기", u8"판을 누르거나 끌고 막대와 화살표 키로 고릅니다. 16진 칸은 Enter나 칸을 떠날 때 확정합니다.");
+        page.begin_card(u8"색 고르기", u8"판을 누르거나 끌고 막대와 화살표 키로 고른다. 16진 칸은 Enter나 칸을 떠날 때 확정한다.");
         luil::color_picker_config picker {};
         picker.owner = u8"gallery/color";
         picker.value = color_;
@@ -525,7 +525,7 @@ namespace demo {
         page.end_card();
 
         // 자석 막대: 앱이 정한 지점 근처에서 손잡이가 붙고, Ctrl을 누른 채 끌면 자석 없이 놓는다.
-        page.begin_card(u8"자석 막대", u8"표식 근처에서 손잡이가 붙습니다. Ctrl을 누른 채 끌면 자석 없이 놓습니다.");
+        page.begin_card(u8"자석 막대", u8"표식 근처에서 손잡이가 붙는다. Ctrl을 누른 채 끌면 자석 없이 놓는다.");
         const auto magnet_slider = [&page](std::u8string key, std::u8string name, std::u8string caption, const float minimum, const float maximum, const float value, std::vector<float> magnets) {
             page.add(make_label({ kind_text, u8"gallery/" + key + u8"-value" }, std::move(caption), 12.0f, luil::label_color_role::primary), 24.0f);
             luil::slider_config config {};
@@ -545,16 +545,16 @@ namespace demo {
         const int position { static_cast<int>(std::lround(position_)) };
         const int seconds { position % 60 };
         const std::u8string position_text { to_u8(position / 60) + u8":" + (seconds < 10 ? u8"0" : u8"") + to_u8(seconds) + u8" / 24:00" };
-        magnet_slider(u8"volume", u8"볼륨", u8"볼륨  " + to_u8(static_cast<int>(std::lround(volume_))) + u8"% — 100%에 붙습니다", 0.0f, 150.0f, volume_, { 100.0f });
-        magnet_slider(u8"balance", u8"좌우 균형", u8"좌우 균형  " + balance_text + u8" — 가운데에 붙습니다", -100.0f, 100.0f, balance_, { 0.0f });
-        magnet_slider(u8"position", u8"재생 위치", u8"재생 위치  " + position_text + u8" — 장이 시작하는 자리에 붙습니다", 0.0f, 1440.0f, position_, { 192.0f, 580.0f, 905.0f, 1290.0f });
+        magnet_slider(u8"volume", u8"볼륨", u8"볼륨  " + to_u8(static_cast<int>(std::lround(volume_))) + u8"% — 100%에 붙는다", 0.0f, 150.0f, volume_, { 100.0f });
+        magnet_slider(u8"balance", u8"좌우 균형", u8"좌우 균형  " + balance_text + u8" — 가운데에 붙는다", -100.0f, 100.0f, balance_, { 0.0f });
+        magnet_slider(u8"position", u8"재생 위치", u8"재생 위치  " + position_text + u8" — 장이 시작하는 자리에 붙는다", 0.0f, 1440.0f, position_, { 192.0f, 580.0f, 905.0f, 1290.0f });
         page.end_card();
 
-        page.begin_card(u8"마크다운 도움말", u8"도움말 안으로 마우스를 옮겨도 유지됩니다. 링크를 누르거나 Esc로 닫아 보세요.");
+        page.begin_card(u8"마크다운 도움말", u8"도움말 안으로 마우스를 옮겨도 유지된다. 링크를 누르거나 Esc로 닫아 본다.");
 
         // 단축키 잡기 칸: 초점을 가진 동안 Tab·Esc·Alt 조합까지 모든 키가 이 칸의 것이다.
         page.add(make_label({ kind_text, u8"gallery/shortcut-title" }, u8"단축키 잡기", 15.0f, luil::label_color_role::primary), 28.0f);
-        page.add(make_label({ kind_text, u8"gallery/shortcut-help" }, u8"칸을 누르고 키를 누르세요. Tab·Esc도 잡힙니다. 빠져나가려면 다른 곳을 누르세요.", 12.0f, luil::label_color_role::dim), 24.0f);
+        page.add(make_label({ kind_text, u8"gallery/shortcut-help" }, u8"칸을 누르고 키를 누른다. Tab·Esc도 잡힌다. 빠져나가려면 다른 곳을 누른다.", 12.0f, luil::label_color_role::dim), 24.0f);
         auto shortcut_row { row(u8"gallery/shortcut-row") };
         const std::u8string current { luil::shortcut_label(shortcut_) };
         // 눌러서 초점을 받는 자리라 누름 자체는 아무 일도 하지 않는다.
@@ -595,14 +595,14 @@ namespace demo {
         path.current_label = u8"현재 위치";
         path.children_label = u8"하위 항목";
         path.collapsed_label = u8"앞 경로";
-        page.add(make_label({ kind_text, u8"gallery/path-title" }, u8"경로 조각 — 창 폭을 줄이면 앞부터 접힙니다", 12.0f, luil::label_color_role::dim), 24.0f);
+        page.add(make_label({ kind_text, u8"gallery/path-title" }, u8"경로 조각 — 창 폭을 줄이면 앞부터 접힌다", 12.0f, luil::label_color_role::dim), 24.0f);
         page.add(std::make_unique<luil::breadcrumb_element>(std::move(path)), luil::breadcrumb_element::height_for({}));
         page.gap(24.0f);
 
         // 여러 줄 라벨: 폭에서 줄을 바꾸고 두 줄을 넘으면 마지막 줄 끝을 줄인다. 창 폭을 줄여 보세요.
         luil::label_config description {};
-        description.text = u8"설명 글은 칸의 폭에서 줄을 바꿉니다. 공백에서 먼저 바꾸고, 공백이 없는 긴 낱말은 글자 경계에서 바꿉니다. "
-                           u8"두 줄을 넘으면 마지막 줄의 끝을 줄여 아래 내용이 밀리지 않습니다.";
+        description.text = u8"설명 글은 칸의 폭에서 줄을 바꾼다. 공백에서 먼저 바꾸고, 공백이 없는 긴 낱말은 글자 경계에서 바꾼다. "
+                           u8"두 줄을 넘으면 마지막 줄의 끝을 줄여 아래 내용이 밀리지 않는다.";
         description.font_size = 12.0f;
         description.wrap = true;
         description.max_lines = 2;
@@ -632,7 +632,7 @@ namespace demo {
         auto faded_scope { std::make_unique<luil::palette_scope_element>(luil::ui_element_id { kind_layout, u8"gallery/faded" }, std::move(faded)) };
         auto faded_row { row(u8"gallery/faded-row") };
         faded_row->add_fit(button(u8"gallery/faded-primary", u8"옅게 그린 기본 단추", luil::text_button_visual::accent, luil::make_message_action(toast_request_intent { u8"옅은 판 안의 단추" })));
-        faded_row->add_fit(make_label({ kind_text, u8"gallery/faded-text" }, u8"판 안의 글과 강조색이 함께 옅어집니다.", 12.0f, luil::label_color_role::primary));
+        faded_row->add_fit(make_label({ kind_text, u8"gallery/faded-text" }, u8"판 안의 글과 강조색이 함께 옅어진다.", 12.0f, luil::label_color_role::primary));
         faded_scope->set_content(std::move(faded_row));
         page.add(std::move(faded_scope), luil::text_button_height);
         page.gap(24.0f);
@@ -643,7 +643,7 @@ namespace demo {
         strip.border = [](const luil::ui_color_palette& palette) { return palette.divider; };
         strip.border_sides = { .top = true, .right = false, .bottom = true, .left = false };
         auto strip_panel { std::make_unique<luil::panel_element>(luil::ui_element_id { kind_layout, u8"gallery/border-strip" }, std::move(strip)) };
-        strip_panel->set_content(make_label({ kind_text, u8"gallery/border-strip-text" }, u8"위·아래 변만 긋는 판입니다.", 12.0f, luil::label_color_role::primary));
+        strip_panel->set_content(make_label({ kind_text, u8"gallery/border-strip-text" }, u8"위·아래 변만 긋는 판이다.", 12.0f, luil::label_color_role::primary));
         page.add(std::move(strip_panel), 32.0f);
         page.gap(24.0f);
 
@@ -652,14 +652,14 @@ namespace demo {
         card_config.corner_radius = 6.0f;
         card_config.border = [](const luil::ui_color_palette& palette) { return palette.control_border; };
         auto dwell_card { std::make_unique<luil::panel_element>(luil::ui_element_id { kind_layout, u8"gallery/dwell-card" }, std::move(card_config)) };
-        dwell_card->set_content(make_label({ kind_text, u8"gallery/dwell-card-text" }, u8"여기에 포인터를 잠시 머무르세요", 12.0f, luil::label_color_role::primary));
+        dwell_card->set_content(make_label({ kind_text, u8"gallery/dwell-card-text" }, u8"여기에 포인터를 잠시 머무른다", 12.0f, luil::label_color_role::primary));
         dwell_card->set_hover_dwell(luil::hover_dwell_target {
             .delay = std::chrono::milliseconds { 350 },
             .on_dwell = luil::make_message_action(gallery_preview_intent { true }),
             .on_end = luil::make_message_action(gallery_preview_intent { false }),
         });
         page.add(std::move(dwell_card), 36.0f);
-        page.add(make_label({ kind_text, u8"gallery/dwell-preview" }, preview_open_ ? u8"미리보기가 열렸습니다 — 떠나거나 누르면 닫힙니다." : u8"(미리보기 닫힘)", 12.0f,
+        page.add(make_label({ kind_text, u8"gallery/dwell-preview" }, preview_open_ ? u8"미리보기가 열렸다 — 떠나거나 누르면 닫힌다." : u8"(미리보기 닫힘)", 12.0f,
                      preview_open_ ? luil::label_color_role::primary : luil::label_color_role::dim),
             24.0f);
         page.gap();
@@ -673,7 +673,7 @@ namespace demo {
             reveal_row->add_fit(button(u8"gallery/reveal-copy", u8"복사", luil::text_button_visual::normal, luil::make_message_action(toast_request_intent { u8"복사" })));
         }
         else
-            reveal_row->add_fit(make_label({ kind_text, u8"gallery/reveal-hint" }, u8"이 띠 위로 포인터를 올리면 도구 막대가 드러납니다.", 12.0f, luil::label_color_role::dim));
+            reveal_row->add_fit(make_label({ kind_text, u8"gallery/reveal-hint" }, u8"이 띠 위로 포인터를 올리면 도구 막대가 드러난다.", 12.0f, luil::label_color_role::dim));
         reveal_layer->add(std::move(reveal_row));
         auto reveal_region { std::make_unique<luil::layer_element>(luil::ui_element_id { kind_layout, u8"gallery/reveal-region" }) };
         reveal_region->set_hover_region(luil::hover_region_target {
@@ -684,11 +684,11 @@ namespace demo {
         page.add(std::move(reveal_layer), luil::text_button_height);
         page.gap(24.0f);
 
-        luil::ui_action hover_action { luil::make_message_action(toast_request_intent { u8"툴팁 안의 링크도 눌러 보세요." }) };
-        auto hover { button(u8"gallery/hover", u8"여기에 마우스를 올려 보세요", luil::text_button_visual::normal, std::move(hover_action)) };
-        hover->set_tooltip(u8"마크다운 도움말: 팝업 안으로 마우스를 옮겨 링크를 누를 수 있습니다.");
+        luil::ui_action hover_action { luil::make_message_action(toast_request_intent { u8"툴팁 안의 링크도 눌러 본다." }) };
+        auto hover { button(u8"gallery/hover", u8"여기에 마우스를 올려 본다", luil::text_button_visual::normal, std::move(hover_action)) };
+        hover->set_tooltip(u8"마크다운 도움말: 팝업 안으로 마우스를 옮겨 링크를 누를 수 있다.");
         luil::markdown_config markdown {};
-        markdown.text = u8"### 마크다운 hover\n**굵게**, *기울임*, 인라인 코드와 링크를 지원합니다.\n\n- 팝업 위에서도 열린 상태 유지\n- 긴 내용은 휠로 스크롤\n\n[테마 설정](app:theme) · [탭 "
+        markdown.text = u8"### 마크다운 도움말\n**굵게**, *기울임*, 인라인 코드와 링크를 지원한다.\n\n- 팝업 위에서도 열린 상태 유지\n- 긴 내용은 휠로 스크롤\n\n[테마 설정](app:theme) · [탭 "
                         u8"예제](app:tabs) · [링크 실행](app:sample)";
         markdown.activate_link = follow_link;
         hover->set_tooltip_content(luil::make_markdown_tooltip(std::move(markdown), 340.0f, {}, app_style_));

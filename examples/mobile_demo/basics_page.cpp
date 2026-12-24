@@ -387,14 +387,14 @@ namespace mobile_demo {
         column.gap(12.0f);
 
         // 별점이다. 탭이 칸의 값이고 같은 별을 다시 탭하면 지운다. 손가락으로 훑으면 별이 따라온다.
-        column.wrapped_note(u8"rating-title", u8"별점 (탭하거나 훑어서 매기고, 같은 별을 다시 탭하면 지웁니다)", width, scale);
+        column.wrapped_note(u8"rating-title", u8"별점 (탭하거나 훑어서 매기고, 같은 별을 다시 탭하면 지운다)", width, scale);
         column.gap(4.0f);
         const luil::rating_config stars { make_stars_config() };
         column.add(std::make_unique<luil::rating_element>(stars), luil::rating_element::height_for(stars), luil::rating_element::width_for(stars));
         column.body(u8"rating-value", u8"별점: " + rating_text(rating_stars_, 5));
         column.gap(8.0f);
         // 가로로 흐르는 창 안의 별 열이다. 쓸면 창이 흐르고, 잠깐 눌러 창이 흐르지 않게 된 뒤에 옮기면 별이 따라온다.
-        column.note(u8"rating-strip-title", u8"가로로 흐르는 창 안의 별 열 (쓸면 창이 흐릅니다)");
+        column.note(u8"rating-strip-title", u8"가로로 스크롤되는 창 안의 별 열 (쓸면 창이 스크롤된다)");
         column.gap(4.0f);
         const luil::rating_config strip_rating { make_strip_rating_config() };
         rating_scroll_limit_ = std::max(0.0f, luil::rating_element::width_for(strip_rating) - (width - 2.0f * page_padding));
@@ -402,7 +402,7 @@ namespace mobile_demo {
         column.body(u8"rating-strip-value", u8"가로 창 별점: " + rating_text(rating_strip_, 10));
         column.gap(12.0f);
         // 색 고르기다. 판을 탭하면 그 자리 색이고, 잠깐 눌러 옮기면 끈다. 쓸면 페이지가 흐른다.
-        column.wrapped_note(u8"color-title", u8"색 고르기 (판을 탭하거나 잠깐 눌러 끌고, 막대와 16진 칸으로 고릅니다)", width, scale);
+        column.wrapped_note(u8"color-title", u8"색 고르기 (판을 탭하거나 잠깐 눌러 끌고, 막대와 16진 칸으로 고른다)", width, scale);
         column.gap(4.0f);
         const luil::color_picker_config color { make_color_config(width) };
         const luil::size_f color_size { luil::color_picker_element::size_for(color) };
@@ -412,7 +412,7 @@ namespace mobile_demo {
 
         // 서식 있는 글 칸이다 (rich-edit-design.md). 토글이 고른 범위나 다음에 칠 글자의 서식을 켜고 끈다. 토글을 눌러도 초점이
         // 칸에 남아 화면 키보드와 조합이 이어진다. 상태 글은 한 줄에 다 들지 않아 두 줄이다.
-        column.note(u8"rich-title", u8"서식 있는 글 (범위를 골라 토글을 누릅니다)");
+        column.note(u8"rich-title", u8"서식 있는 글 (범위를 골라 토글을 누른다)");
         column.gap(4.0f);
         column.add(rich_text_.make_toolbar(kind_layout, 6.0f), field_height());
         column.gap(6.0f);
@@ -576,7 +576,7 @@ namespace mobile_demo {
         }
         column.gap(24.0f);
 
-        column.wrapped_note(u8"basics-hint", u8"확인 대화 상자는 뒤로 가기나 바깥을 눌러 닫는다. 초기화 대화는 취소에 초점이 선다.", width, scale);
+        column.wrapped_note(u8"basics-hint", u8"확인 대화 상자는 뒤로 가기나 바깥을 눌러 닫는다. 초기화 대화는 취소에 초점이 간다.", width, scale);
         column.gap(8.0f);
         auto open { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_dialog_open }, luil::text_button_config { .text = u8"카운터 초기화" }) };
         open->set_tooltip(u8"확인 대화 상자를 연다");

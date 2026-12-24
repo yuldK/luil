@@ -150,7 +150,7 @@ namespace demo {
 
         [[nodiscard]] std::u8string pick_text() const
         {
-            return u8"집기: " + std::u8string { pick_name(pick_) };
+            return u8"대상: " + std::u8string { pick_name(pick_) };
         }
 
         [[nodiscard]] std::u8string levels_text() const
@@ -185,15 +185,15 @@ namespace demo {
             switch (pick)
             {
             case luil::inspector_pick::hovered:
-                return u8"hovered";
+                return u8"포인터";
             case luil::inspector_pick::focused:
-                return u8"focused";
+                return u8"초점";
             case luil::inspector_pick::pressed:
-                return u8"pressed";
+                return u8"누름";
             case luil::inspector_pick::selected:
-                return u8"selected";
+                return u8"선택";
             case luil::inspector_pick::point:
-                return u8"point";
+                return u8"좌표";
             }
             return u8"";
         }

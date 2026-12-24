@@ -128,7 +128,7 @@ TEST_CASE("Every way to close the reset box sends the one result and the page cl
         deliver_all(page, click(controller, *tree, button(u8"reset", u8"cancel")));
         REQUIRE(page.dialog_open() == false);
         REQUIRE(text_of(page, u8"dialog-result") == u8"마지막 결과: cancel");
-        REQUIRE(counter_of(page) == u8"버튼을 누른 횟수: 2");
+        REQUIRE(counter_of(page) == u8"단추를 누른 횟수: 2");
     }
 
     SECTION("초기화 단추는 카운터를 0으로 되돌리고 닫는다")
@@ -142,7 +142,7 @@ TEST_CASE("Every way to close the reset box sends the one result and the page cl
         deliver_all(page, click(controller, *tree, button(u8"reset", u8"reset")));
         REQUIRE(page.dialog_open() == false);
         REQUIRE(text_of(page, u8"dialog-result") == u8"마지막 결과: reset");
-        REQUIRE(counter_of(page) == u8"버튼을 누른 횟수: 0");
+        REQUIRE(counter_of(page) == u8"단추를 누른 횟수: 0");
     }
 
     SECTION("Esc는 취소의 결과로 닫는다")
@@ -154,7 +154,7 @@ TEST_CASE("Every way to close the reset box sends the one result and the page cl
         deliver_all(page, controller.process(key(luil::key_code::escape)));
         REQUIRE(page.dialog_open() == false);
         REQUIRE(text_of(page, u8"dialog-result") == u8"마지막 결과: cancel");
-        REQUIRE(counter_of(page) == u8"버튼을 누른 횟수: 1");
+        REQUIRE(counter_of(page) == u8"단추를 누른 횟수: 1");
     }
 
     SECTION("뜨자마자 친 Enter는 초점이 선 취소를 누른다")
@@ -167,7 +167,7 @@ TEST_CASE("Every way to close the reset box sends the one result and the page cl
         REQUIRE(page.dialog_open() == false);
         // 카운터가 지워지지 않는다. 기본 버튼의 채움이 초기화에 있던 옛 대화가 하던 일의 반대다.
         REQUIRE(text_of(page, u8"dialog-result") == u8"마지막 결과: cancel");
-        REQUIRE(counter_of(page) == u8"버튼을 누른 횟수: 1");
+        REQUIRE(counter_of(page) == u8"단추를 누른 횟수: 1");
     }
 
     SECTION("바깥을 누르면 같은 결과로 닫는다")
@@ -216,7 +216,7 @@ TEST_CASE("The long box keeps its check separate from the result and closes on i
     REQUIRE(text_of(page, u8"dialog-result") == u8"마지막 결과: ok");
 
     // 둘째 대화의 결과는 카운터를 건드리지 않는다.
-    REQUIRE(counter_of(page) == u8"버튼을 누른 횟수: 0");
+    REQUIRE(counter_of(page) == u8"단추를 누른 횟수: 0");
 }
 
 TEST_CASE("The page builds its dialog settings from one place for the overlay and the open state", "[demo][basics][message-box]")

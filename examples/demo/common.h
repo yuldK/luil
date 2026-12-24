@@ -181,7 +181,7 @@ namespace demo {
 
     inline constexpr navigation_page navigation_pages[] {
         { page_overview, u8"시작 / 기능 색인" },
-        { page_controls, u8"버튼과 컨트롤" },
+        { page_controls, u8"단추와 컨트롤" },
         { page_basics, u8"입력과 다이얼로그" },
         { page_lists, u8"목록" },
         { page_files, u8"파일" },

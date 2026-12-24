@@ -258,7 +258,7 @@ namespace mobile_demo {
         date_field_ = nullptr;
 
         page_column column { u8"popups" };
-        column.wrapped_note(u8"popups-hint", u8"popup은 화면 위에 겹쳐 뜬다. 바깥을 누르거나 뒤로 가기로 닫는다.", width, scale);
+        column.wrapped_note(u8"popups-hint", u8"팝업은 화면 위에 겹쳐 뜬다. 바깥을 누르거나 뒤로 가기로 닫는다.", width, scale);
         column.gap(16.0f);
 
         column.note(u8"dropdown-label", u8"렌더러 (드롭다운)");
@@ -301,9 +301,9 @@ namespace mobile_demo {
 
         // 분할 버튼과 드롭다운 단추다. 본체를 누르면 동작이 나가고, 화살표를 누르면 필드 아래에 메뉴가 뜬다.
         // 열림과 마지막 동작은 label로도 그려 접근성과 자동화가 되읽는다. 손가락으로 누르므로 높이와 화살표 폭을 키웠다.
-        column.note(u8"split-label", u8"분할 버튼과 드롭다운 단추");
+        column.note(u8"split-label", u8"분할 단추와 드롭다운 단추");
 #if defined(__APPLE__)
-        column.note(u8"split-save-help", u8"선택한 렌더러를 luil.txt에 저장합니다. 다른 이름으로 저장은 luil-copy.txt를 만듭니다.");
+        column.note(u8"split-save-help", u8"선택한 렌더러를 luil.txt에 저장한다. 다른 이름으로 저장은 luil-copy.txt를 만든다.");
 #endif
         column.gap(4.0f);
         luil::split_button_config save {};
@@ -340,7 +340,7 @@ namespace mobile_demo {
         column.gap(24.0f);
 
         // 날짜 칸이다. 누르면 아래에 손가락 칸(44)의 달력 popup이 뜬다. 날을 누르면 고르고 닫는다.
-        column.note(u8"date-label", u8"마감 날짜 (달력 popup)");
+        column.note(u8"date-label", u8"마감 날짜 (달력 팝업)");
         column.gap(4.0f);
         luil::date_field_config date {};
         date.owner = std::u8string { date_field_owner };

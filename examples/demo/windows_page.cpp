@@ -319,7 +319,7 @@ namespace demo {
             // 최소화·최대화 버튼이 사라질 뿐 아니라 그 창 스타일도 함께 빠져,
             // 캡션 더블클릭·Win+↑·시스템 메뉴로도 최대화되지 않는다.
             caption.buttons = { .minimize = false, .maximize = false, .close = true };
-            caption.close_tooltip = u8"Close";
+            caption.close_tooltip = u8"닫기";
             return caption;
         }
 
@@ -329,7 +329,7 @@ namespace demo {
             luil::caption_config caption {};
             caption.title = u8"작업 표시줄 창";
             caption.application_icon = luil::codicons::icon_window;
-            caption.close_tooltip = u8"Close";
+            caption.close_tooltip = u8"닫기";
             return caption;
         }
 
@@ -857,7 +857,7 @@ namespace demo {
 
         // 상태 줄은 영역 밖에 고정한다. 흘려도 읽히고, 화면 밖으로 간 구역을 UIA가 찾을 때도 같은 이름이다.
         const float maximum_scroll { std::max(0.0f, content_height - viewport_height) };
-        std::u8string status_text { u8"페이지 흘림: " + to_u8(static_cast<int>(std::lround(scroll_))) + u8" / " + to_u8(static_cast<int>(std::lround(maximum_scroll))) };
+        std::u8string status_text { u8"페이지 스크롤: " + to_u8(static_cast<int>(std::lround(scroll_))) + u8" / " + to_u8(static_cast<int>(std::lround(maximum_scroll))) };
         luil::stack_config status_config {};
         status_config.padding = scroll_status_padding;
         auto status { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"windows-scroll-status" }, status_config) };
@@ -877,7 +877,7 @@ namespace demo {
         config.padding = { page_padding.left, page_padding.top - scroll_status_height, page_padding.right, page_padding.bottom };
         auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"windows" }, config) };
         add_page_header(*column, page_windows, u8"windows-hint", u8"보조 창은 자기 캡션·테두리·DPI를 갖는 진짜 창이다. 열림·닫힘은 앱 상태다.");
-        column->add(make_label(luil::ui_element_id { kind_text, u8"windows-resize-hint" }, u8"창을 끌어 옮기고 가장자리로 크기를 바꿔 본다 — 내용은 metrics 메시지로 다시 배치된다.", 11.0f,
+        column->add(make_label(luil::ui_element_id { kind_text, u8"windows-resize-hint" }, u8"창을 끌어 옮기고 가장자리로 크기를 바꿔 본다 — 내용이 새 크기에 맞춰 다시 배치된다.", 11.0f,
                         luil::label_color_role::dim),
             18.0f);
         column->add_gap(14.0f);
@@ -933,9 +933,9 @@ namespace demo {
         luil::check_config frame_mode {};
         frame_mode.owner = u8"windows-frame-fullscreen";
         frame_mode.style = luil::check_style::checkbox;
-        frame_mode.label = u8"전체 화면을 frame 상태로 정한다";
+        frame_mode.label = u8"전체 화면을 앱 상태로 정한다";
         frame_mode.checked = frame_fullscreen_.has_value();
-        frame_mode.tooltip = u8"켜면 위 단추가 명령 대신 앱 상태를 뒤집고 frame이 그 값을 싣는다. 켜는 순간에는 통상 창을 바란다";
+        frame_mode.tooltip = u8"켜면 위 단추가 명령 대신 앱 상태를 뒤집고 창이 그 값을 따른다. 켜는 순간에는 보통 창이 된다";
         frame_mode.toggle = luil::make_message_action(frame_fullscreen_mode_intent { frame_fullscreen_.has_value() == false });
         column->add(std::make_unique<luil::check_element>(std::move(frame_mode)), luil::check_row_height);
 
@@ -958,7 +958,7 @@ namespace demo {
         // 캡션이 창 맨 위에 보이고, 레이어드 표시에서는 그 frame이 없다.
         column->add_gap(18.0f);
         column->add(make_label(luil::ui_element_id { kind_text, u8"windows-presentation" },
-                        layered_ ? u8"표시 방식: 레이어드 — 배치와 frame을 한 합성에 낸다" : u8"표시 방식: 표준 — --presentation=layered로 켠다", 11.0f, luil::label_color_role::dim),
+                        layered_ ? u8"표시 방식: 레이어드 — 창 위치와 화면을 함께 갱신한다" : u8"표시 방식: 표준 — --presentation=layered로 켠다", 11.0f, luil::label_color_role::dim),
             18.0f);
         column->add_gap(4.0f);
         luil::stack_config edges_config {};
@@ -1435,7 +1435,7 @@ namespace demo {
         luil::stack_config config {};
         config.padding = luil::edge_insets::all(16.0f);
         auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"tool" }, config) };
-        column->add(make_label(luil::ui_element_id { kind_text, u8"tool-hint" }, u8"frame의 windows 목록에 실리면 생기고 빠지면 사라진다.", 11.0f, luil::label_color_role::dim), 18.0f);
+        column->add(make_label(luil::ui_element_id { kind_text, u8"tool-hint" }, u8"앱 상태의 창 목록에 있으면 생기고 빠지면 사라진다.", 11.0f, luil::label_color_role::dim), 18.0f);
         column->add_gap(2.0f);
         column->add(
             make_label(luil::ui_element_id { kind_text, u8"tool-caption-hint" }, u8"캡션에 닫기만 둔 창이다 — 더블클릭·Win+↑로도 최대화되지 않는다.", 11.0f, luil::label_color_role::dim), 18.0f);

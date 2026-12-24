@@ -1201,7 +1201,7 @@ namespace demo {
         freeze_config.label = u8"경로 열 고정";
         freeze_config.checked = freeze_path_;
         freeze_config.toggle = luil::make_message_action(workbench_freeze_intent {});
-        freeze_config.tooltip = u8"가로로 흘려도 경로 열을 제자리에 둔다";
+        freeze_config.tooltip = u8"가로로 스크롤해도 경로 열을 제자리에 둔다";
         row->add_fit(std::make_unique<luil::check_element>(std::move(freeze_config)));
         row->add_fit(std::make_unique<luil::label_element>(workbench_id(u8"workbench-freeze-state"), luil::label_config { .text = freeze_text(), .color = luil::label_color_role::dim }));
         // 끌기 자동 스크롤이 흘린 거리를 되읽는 자리다 (앱이 든 가로 위치, 논리 픽셀).
@@ -1217,7 +1217,7 @@ namespace demo {
     {
         luil::tree_flatten_options options {};
         options.loading_label = u8"불러오는 중…";
-        options.failed_label = u8"목록을 가져오지 못했습니다";
+        options.failed_label = u8"목록을 가져오지 못했다";
         const std::vector<luil::tree_row> rows { luil::flatten_tree(repository_, expanded_, options) };
 
         luil::virtual_list_config list {};

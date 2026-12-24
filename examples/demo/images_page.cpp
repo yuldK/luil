@@ -303,7 +303,7 @@ namespace demo {
         std::u8string error {};
         request.png = luil::encode_png(request.image, error);
         if (request.png.empty())
-            clipboard_copy_ = u8"그림 복사: PNG를 짓지 못해 DIB만 보냈다";
+            clipboard_copy_ = u8"그림 복사: PNG를 만들지 못해 DIB만 보냈다";
         else
             clipboard_copy_ = u8"그림 복사: 보냈다 (" + to_u8(request.image.width()) + u8"×" + to_u8(request.image.height()) + u8", PNG "
                 + to_u8(static_cast<int>((request.png.size() + 1023u) / 1024u)) + u8" KB)";
@@ -397,7 +397,7 @@ namespace demo {
         luil::stack_config config {};
         config.padding = page_padding;
         auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"images" }, config) };
-        add_page_header(*column, page_images, u8"images-hint", u8"그림 파일을 왼쪽 영역에 끌어다 놓거나 눌러서 고르면 오른쪽에 미리 보기가 선다.");
+        add_page_header(*column, page_images, u8"images-hint", u8"그림 파일을 왼쪽 영역에 끌어다 놓거나 눌러서 고르면 오른쪽에 미리 보기가 나타난다.");
         column->add_flexible(std::move(row));
         column->add_gap(10.0f);
         column->add(make_status(), 16.0f);
@@ -503,7 +503,7 @@ namespace demo {
                 return make_label(id, u8"아직 고른 그림이 없다.", 11.0f, luil::label_color_role::dim);
             return make_label(id, u8"그림을 읽지 못했다 — " + picture_name_ + u8": " + picture_error_.message, 11.0f, luil::label_color_role::primary);
         }
-        const std::u8string playback { animation_.animated() ? u8" frame 애니메이션으로 읽었다." : u8" frame으로 읽었다." };
+        const std::u8string playback { animation_.animated() ? u8" 장 애니메이션으로 읽었다." : u8" 장으로 읽었다." };
         const std::u8string measured { to_u8(animation_.width()) + u8"×" + to_u8(animation_.height()) + u8" 픽셀, " + to_u8(static_cast<int>(animation_.frame_count())) };
         const std::u8string read { picture_name_ + u8" — " + measured + playback };
         // 반쪽이라는 사실은 **그림과 함께** 온다. 이 줄이 없으면 잘린 그림이

@@ -2818,7 +2818,7 @@ TEST_CASE("The inspector page starts off and counts the elements of its own tree
     mobile_demo::inspector_page page {};
     const luil::ui_tree tree { inspector_tree(page) };
     REQUIRE(inspector_label(page, u8"inspector-state") == u8"검사기: 끔");
-    REQUIRE(inspector_label(page, u8"inspector-pick") == u8"집기: focused");
+    REQUIRE(inspector_label(page, u8"inspector-pick") == u8"대상: 초점");
     REQUIRE(inspector_label(page, u8"inspector-levels") == u8"조상 단계: 0");
     REQUIRE(inspector_label(page, u8"inspector-selected") == u8"선택: 없음");
     const std::size_t elements { luil::inspect_nodes(tree).size() };
@@ -2871,7 +2871,7 @@ TEST_CASE("The inspector selection buttons walk the page tree in drawing order",
     // 선택이 없을 때 다음은 뿌리(페이지 기둥)다. 집는 길이 선택으로 바뀐다.
     REQUIRE(tap_inspector_button(page, u8"inspector-next") == 1);
     REQUIRE(inspector_label(page, u8"inspector-selected") == u8"선택: layout:inspector-page");
-    REQUIRE(inspector_label(page, u8"inspector-pick") == u8"집기: selected");
+    REQUIRE(inspector_label(page, u8"inspector-pick") == u8"대상: 선택");
     REQUIRE(page.config().pick == luil::inspector_pick::selected);
     REQUIRE(page.config().selected == luil::ui_element_id { mobile_demo::kind_layout, u8"inspector-page" });
 
@@ -2891,7 +2891,7 @@ TEST_CASE("The inspector selection buttons walk the page tree in drawing order",
     REQUIRE(tap_inspector_button(page, u8"inspector-toggle") == 1);
     REQUIRE(tap_inspector_button(page, u8"inspector-toggle") == 1);
     REQUIRE(inspector_label(page, u8"inspector-selected") == u8"선택: 없음");
-    REQUIRE(inspector_label(page, u8"inspector-pick") == u8"집기: focused");
+    REQUIRE(inspector_label(page, u8"inspector-pick") == u8"대상: 초점");
 }
 
 TEST_CASE("The inspector buttons keep the tapped sample focused so the ancestor steps climb from it", "[mobile-demo][inspector]")
@@ -3432,7 +3432,7 @@ TEST_CASE("Scrolling the mobile new feature button away leaves the teaching tip 
         REQUIRE(overlay.find(mobile_tip_root)->accessibility().role == luil::access_role::pane);
     }
     screen = scrolled_toasts(page, 900.0f, 300.0f);
-    REQUIRE(mobile_tip_state(screen) == u8"안내 풍선: 열림(비modal) · 방향: 대상 없음 · 마지막 닫힘: 없음");
+    REQUIRE(mobile_tip_state(screen) == u8"안내 풍선: 열림(비모달) · 방향: 대상 없음 · 마지막 닫힘: 없음");
 
     // 다른 페이지에 있는 동안(설명을 짓지 않는 frame)에는 한 frame을 더 청하지 않는다.
     static_cast<void>(page.make_overlay(nullptr));

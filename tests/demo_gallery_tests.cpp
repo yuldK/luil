@@ -650,7 +650,7 @@ TEST_CASE("Each page body and its scroll bar read the first heading of the page"
 {
     demo::gallery_page gallery {};
     require_body_name(arranged(gallery.build_overview(800.0f)), u8"overview", u8"luil UI 갤러리");
-    require_body_name(arranged(gallery.build_controls()), u8"controls", u8"버튼과 컨트롤");
+    require_body_name(arranged(gallery.build_controls()), u8"controls", u8"단추와 컨트롤");
     demo::popups_page popups {};
     require_body_name(arranged(popups.build(800.0f, 600.0f, 1.0f)), u8"popups", u8"메뉴·팝업");
     demo::rich_text_page rich_text {};
@@ -1411,7 +1411,7 @@ TEST_CASE("The inspector page starts off and counts the elements of its own tree
     demo::inspector_page page {};
     const luil::ui_tree tree { inspector_tree(page) };
     REQUIRE(label_text(tree, u8"inspector-state") == u8"검사기: 끔");
-    REQUIRE(label_text(tree, u8"inspector-pick") == u8"집기: hovered");
+    REQUIRE(label_text(tree, u8"inspector-pick") == u8"대상: 포인터");
     REQUIRE(label_text(tree, u8"inspector-levels") == u8"조상 단계: 0");
     REQUIRE(label_text(tree, u8"inspector-selected") == u8"선택: 없음");
     const std::size_t elements { luil::inspect_nodes(tree).size() };
@@ -1472,7 +1472,7 @@ TEST_CASE("The inspector selection buttons walk the page tree in drawing order",
     // 페이지의 뿌리는 흘리는 창이고 그 안의 흘리는 자리 아래에 줄을 쌓는 `inspector-page`가 있다.
     REQUIRE(press_inspector_button(page, u8"inspector-next") == 1);
     REQUIRE(label_text(inspector_tree(page), u8"inspector-selected") == u8"선택: scroll_area:inspector-page");
-    REQUIRE(label_text(inspector_tree(page), u8"inspector-pick") == u8"집기: selected");
+    REQUIRE(label_text(inspector_tree(page), u8"inspector-pick") == u8"대상: 선택");
     REQUIRE(page.config().pick == luil::inspector_pick::selected);
     REQUIRE(page.config().selected == luil::ui_element_id { luil::ui_element_kind::scroll_area, u8"inspector-page" });
 
@@ -1505,7 +1505,7 @@ TEST_CASE("The inspector selection buttons walk the page tree in drawing order",
     REQUIRE(press_inspector_button(page, u8"inspector-toggle") == 1);
     REQUIRE(press_inspector_button(page, u8"inspector-toggle") == 1);
     REQUIRE(label_text(inspector_tree(page), u8"inspector-selected") == u8"선택: 없음");
-    REQUIRE(label_text(inspector_tree(page), u8"inspector-pick") == u8"집기: hovered");
+    REQUIRE(label_text(inspector_tree(page), u8"inspector-pick") == u8"대상: 포인터");
 }
 
 TEST_CASE("The inspector page scrolls so that the shell status lines are reachable in a low window", "[demo][inspector]")

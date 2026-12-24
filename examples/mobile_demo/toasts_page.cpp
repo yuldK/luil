@@ -34,9 +34,9 @@ namespace mobile_demo {
             case luil::ui_severity::success:
                 return { u8"success", u8"성공", u8"저장했다", u8"변경한 내용을 서버에 올렸다. 다른 기기에서도 곧 볼 수 있다.", u8"열기" };
             case luil::ui_severity::warning:
-                return { u8"warning", u8"경고", u8"저장 공간이 얼마 남지 않았다", u8"남은 공간이 1GB 아래다. 오래된 파일을 정리하거나 저장 공간을 늘려라.", u8"정리" };
+                return { u8"warning", u8"경고", u8"저장 공간이 얼마 남지 않았다", u8"남은 공간이 1GB 아래다. 오래된 파일을 정리하거나 저장 공간을 늘려야 한다.", u8"정리" };
             case luil::ui_severity::error:
-                return { u8"error", u8"오류", u8"동기화하지 못했다", u8"서버에 닿지 않는다. 연결을 확인한 뒤 다시 시도해라.", u8"다시 시도" };
+                return { u8"error", u8"오류", u8"동기화하지 못했다", u8"서버에 닿지 않는다. 연결을 확인한 뒤 다시 시도한다.", u8"다시 시도" };
             case luil::ui_severity::info:
                 break;
             }
@@ -314,14 +314,14 @@ namespace mobile_demo {
     {
         tip_built_ = true;
         column.heading(u8"tip-heading", u8"안내 풍선");
-        column.wrapped_note(u8"tip-hint", u8"새 기능 단추를 꼬리로 가리킨다. 덮개는 바깥 탭과 뒤로 가기로도 닫히고, 비modal은 닫기 단추로만 닫힌다.", width, scale);
+        column.wrapped_note(u8"tip-hint", u8"새 기능 단추를 꼬리로 가리킨다. 덮개는 바깥 탭과 뒤로 가기로도 닫히고, 비모달은 닫기 단추로만 닫힌다.", width, scale);
         column.gap(8.0f);
 
         // 열림, 방향, 마지막 닫힘을 설명으로 그려 되읽는다. 방향은 바라는 방향이고, 지난 frame에 대상을 찾지 못했으면 "대상 없음"이다.
         //  - 풍선은 단추 줄 아래에 서므로 이 설명은 단추 줄 위에 둔다. 아래에 두면 풍선이 열린 동안 풍선에 가려 읽지 못한다.
         std::u8string state { u8"안내 풍선: " };
         if (tip_open_)
-            state += tip_modal_ ? u8"열림(덮개)" : u8"열림(비modal)";
+            state += tip_modal_ ? u8"열림(덮개)" : u8"열림(비모달)";
         else
             state += u8"닫힘";
         state += u8" · 방향: ";
@@ -353,7 +353,7 @@ namespace mobile_demo {
             row->add_flexible(std::move(button));
         };
         add_opener(u8"tip-open-modal", u8"덮개", true);
-        add_opener(u8"tip-open-modeless", u8"비modal", false);
+        add_opener(u8"tip-open-modeless", u8"비모달", false);
         column.add(std::move(row), touch_height);
         column.gap(24.0f);
     }

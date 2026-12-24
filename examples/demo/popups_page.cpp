@@ -471,7 +471,7 @@ namespace demo {
         color_field_ = nullptr;
         date_field_ = nullptr;
         page_layout page { u8"popups" };
-        page.heading(std::u8string { navigation_label(page_popups) }, u8"우클릭 또는 Shift+F10으로 문서 작업을 열고, 선택 결과를 확인하세요.");
+        page.heading(std::u8string { navigation_label(page_popups) }, u8"우클릭 또는 Shift+F10으로 문서 작업을 열고, 선택 결과를 확인한다.");
 
         luil::dropdown_config dropdown {};
         dropdown.owner = u8"presentation";
@@ -496,7 +496,7 @@ namespace demo {
         page.add(std::move(menu_button), luil::text_button_height);
         page.gap();
         if (deleted_)
-            page.add(make_label({ kind_text, u8"card-deleted" }, u8"보고서.md를 지웠습니다. 위 버튼으로 복원할 수 있습니다.", 13.0f, luil::label_color_role::dim), 72.0f);
+            page.add(make_label({ kind_text, u8"card-deleted" }, u8"보고서.md를 지웠다. 위 단추로 복원할 수 있다.", 13.0f, luil::label_color_role::dim), 72.0f);
         else
         {
             luil::panel_config panel {};
@@ -516,7 +516,7 @@ namespace demo {
             body->add(make_label({ kind_text, u8"card-title" }, (pinned_ ? u8"★  " : u8"") + std::u8string { u8"보고서.md" } + (locked_ ? u8"  · 잠김" : u8""), 16.0f, luil::label_color_role::primary),
                 28.0f);
             if (presentation_ == u8"자세히")
-                body->add(make_label({ kind_text, u8"card-description" }, u8"문서 / 보고서.md · 즐겨찾기와 편집 잠금을 메뉴에서 변경할 수 있습니다.", 12.0f, luil::label_color_role::dim), 24.0f);
+                body->add(make_label({ kind_text, u8"card-description" }, u8"문서 / 보고서.md · 즐겨찾기와 편집 잠금을 메뉴에서 변경할 수 있다.", 12.0f, luil::label_color_role::dim), 24.0f);
             card->set_content(std::move(body));
             page.add(std::move(card), presentation_ == u8"자세히" ? 88.0f : 60.0f);
         }
@@ -524,16 +524,16 @@ namespace demo {
         if (preview_ && deleted_ == false)
         {
             luil::markdown_config markdown {};
-            markdown.text = u8"## 보고서 미리 보기\n공용 메뉴에서 **열기**를 실행했습니다.\n\n- 즐겨찾기: 체크 메뉴 상태로 표시\n- 편집 잠금: 지우기 명령의 활성 상태와 연결\n\n표시 방식과 메뉴 "
-                            u8"선택은 페이지를 이동해도 유지됩니다.";
+            markdown.text = u8"## 보고서 미리 보기\n공용 메뉴에서 **열기**를 실행했다.\n\n- 즐겨찾기: 체크 메뉴 상태로 표시\n- 편집 잠금: 지우기 명령의 활성 상태와 연결\n\n표시 방식과 메뉴 "
+                            u8"선택은 페이지를 이동해도 유지된다.";
             page.add(std::make_unique<luil::markdown_element>(luil::ui_element_id { kind_text, u8"document-preview" }, std::move(markdown)), 180.0f);
         }
-        page.add(make_label({ kind_text, u8"popups-help" }, u8"검색 중에는 IME 조합을 지원합니다. Esc 또는 바깥 클릭으로 팝업을 닫을 수 있습니다.", 12.0f, luil::label_color_role::dim), 28.0f);
+        page.add(make_label({ kind_text, u8"popups-help" }, u8"검색 중에는 IME 조합을 지원한다. Esc 또는 바깥 클릭으로 팝업을 닫을 수 있다.", 12.0f, luil::label_color_role::dim), 28.0f);
         page.gap(16.0f);
 
         // 분할 버튼과 드롭다운 단추다. 본체를 누르면 동작이 나가고, 화살표를 누르면(Alt+↓·F4도) 필드 아래에 메뉴가 뜬다.
         // 열림과 마지막 동작은 label로도 그려 보조 기술과 자동화가 되읽는다.
-        page.add(make_label({ kind_text, u8"split-title" }, u8"분할 버튼과 드롭다운 단추", 15.0f, luil::label_color_role::primary), 28.0f);
+        page.add(make_label({ kind_text, u8"split-title" }, u8"분할 단추와 드롭다운 단추", 15.0f, luil::label_color_role::primary), 28.0f);
         luil::split_button_config save {};
         save.owner = u8"save";
         save.look.text = u8"저장";
@@ -541,7 +541,7 @@ namespace demo {
         save.invoke = luil::make_message_action(split_invoke_intent {});
         save.open = open_popup_ == u8"save";
         save.set_open = [](const bool open) { return luil::make_app_action(field_menu_intent { u8"save", open }); };
-        save.tooltip = u8"문서를 저장합니다";
+        save.tooltip = u8"문서를 저장한다";
         save.arrow_tooltip = u8"저장 옵션";
         auto split { std::make_unique<luil::split_button_element>(std::move(save)) };
         split_ = split.get();
@@ -555,7 +555,7 @@ namespace demo {
         send.look.glyph = luil::codicons::icon_send;
         send.open = open_popup_ == u8"send";
         send.set_open = [](const bool open) { return luil::make_app_action(field_menu_intent { u8"send", open }); };
-        send.tooltip = u8"보내는 방법을 고릅니다";
+        send.tooltip = u8"보내는 방법을 고른다";
         auto dropdown_button { std::make_unique<luil::split_button_element>(std::move(send)) };
         send_ = dropdown_button.get();
         page.add(std::move(dropdown_button), luil::stack_item { .length = luil::text_button_height, .cross_length = field_button_width });
@@ -568,7 +568,7 @@ namespace demo {
         page.gap(16.0f);
 
         // 색 칸이다. 누르면(Alt+↓·F4·↓도) 칸 아래에 색 고르기 popup이 뜨고 초점이 판으로 간다. Esc로 닫으면 칸으로 돌아온다.
-        page.add(make_label({ kind_text, u8"color-field-title" }, u8"색 칸 (popup에서 판·막대·16진 칸으로 고르기)", 15.0f, luil::label_color_role::primary), 28.0f);
+        page.add(make_label({ kind_text, u8"color-field-title" }, u8"색 칸 (팝업에서 판·막대·16진 칸으로 고르기)", 15.0f, luil::label_color_role::primary), 28.0f);
         luil::color_field_config color {};
         color.owner = std::u8string { color_field_owner };
         color.value = field_color_;
@@ -584,7 +584,7 @@ namespace demo {
         page.gap(16.0f);
 
         // 날짜 칸이다. 누르면(Alt+↓·F4·↓도) 칸 아래에 달력 popup이 뜨고 초점이 커서 날로 간다. Esc나 날 고르기로 닫으면 칸으로 돌아온다.
-        page.add(make_label({ kind_text, u8"date-field-title" }, u8"날짜 칸 (popup 달력에서 화살표·Page·Home·End로 고르기)", 15.0f, luil::label_color_role::primary), 28.0f);
+        page.add(make_label({ kind_text, u8"date-field-title" }, u8"날짜 칸 (팝업 달력에서 화살표·Page·Home·End로 고르기)", 15.0f, luil::label_color_role::primary), 28.0f);
         luil::date_field_config date {};
         date.owner = std::u8string { date_field_owner };
         date.value = date_value_;
@@ -660,11 +660,11 @@ namespace demo {
         case luil::popup_corner::system:
             break;
         }
-        page.add(make_label({ kind_text, u8"popup-shape-title" }, u8"popup 모양 (드롭다운·문서 작업 메뉴)", 15.0f, luil::label_color_role::primary), 28.0f);
-        page.add(shape_choice(u8"corner", u8"popup 모서리", { { u8"system", u8"OS 기본" }, { u8"round", u8"둥글게" }, { u8"small", u8"작게 둥글게" }, { u8"square", u8"직각" } }, corner_value),
+        page.add(make_label({ kind_text, u8"popup-shape-title" }, u8"팝업 모양 (드롭다운·문서 작업 메뉴)", 15.0f, luil::label_color_role::primary), 28.0f);
+        page.add(shape_choice(u8"corner", u8"팝업 모서리", { { u8"system", u8"OS 기본" }, { u8"round", u8"둥글게" }, { u8"small", u8"작게 둥글게" }, { u8"square", u8"직각" } }, corner_value),
             luil::choice_toggle_height);
         page.gap(4.0f);
-        page.add(shape_choice(u8"border", u8"popup 경계", { { u8"on", u8"경계 있음" }, { u8"off", u8"경계 없음" } }, popup_border_ ? u8"on" : u8"off"), luil::choice_toggle_height);
+        page.add(shape_choice(u8"border", u8"팝업 경계", { { u8"on", u8"경계 있음" }, { u8"off", u8"경계 없음" } }, popup_border_ ? u8"on" : u8"off"), luil::choice_toggle_height);
         const std::u8string radius { to_u8(static_cast<int>(luil::popup_corner_radius(corner_))) };
         page.add(make_label({ kind_text, u8"popup-shape-radius" }, u8"이 OS에서 고른 모서리의 반지름: " + radius + u8" 논리 픽셀", 12.0f, luil::label_color_role::dim), 24.0f);
         return page.finish(scroll_, [](const float delta) { return luil::make_app_action(popups_scroll_intent { delta }); });

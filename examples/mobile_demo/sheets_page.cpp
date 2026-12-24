@@ -37,7 +37,7 @@ namespace mobile_demo {
 
         constexpr std::array<sheet_choice, 4> sheet_choices {
             sheet_choice { u8"bottom", u8"아래 시트", luil::sheet_kind::bottom, true },
-            sheet_choice { u8"bottom-plain", u8"아래 (비modal)", luil::sheet_kind::bottom, false },
+            sheet_choice { u8"bottom-plain", u8"아래 (비모달)", luil::sheet_kind::bottom, false },
             sheet_choice { u8"end", u8"옆 시트", luil::sheet_kind::end, true },
             sheet_choice { u8"start", u8"서랍", luil::sheet_kind::start, true },
         };

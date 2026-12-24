@@ -586,7 +586,7 @@ namespace demo {
             preview_lines_.push_back(u8"앞 16 byte: " + hex_preview(body.data()));
             break;
         case luil::net::http_body_kind::empty:
-            preview_lines_.push_back(u8"몸이 없다.");
+            preview_lines_.push_back(u8"본문이 없다.");
             break;
         }
     }
@@ -603,7 +603,7 @@ namespace demo {
         if (pending_)
             return request_line_ + u8" · 보내는 중…";
         if (has_last_ == false)
-            return u8"아직 보낸 것이 없다 — 과녁 단추를 누르거나 주소를 치고 보내기를 누른다.";
+            return u8"아직 보낸 것이 없다 — 위의 단추를 누르거나 주소를 치고 보내기를 누른다.";
 
         std::u8string line { request_line_ };
         // 4xx·5xx는 오류가 아니라 답이다 — 상태 줄이 그대로 선다 (3.6).
@@ -655,7 +655,7 @@ namespace demo {
         luil::stack_config config {};
         config.padding = page_padding;
         auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"network" }, config) };
-        add_page_header(*column, page_network, u8"network-hint", u8"되돌이 서버가 이 프로세스 안에 서 있다 — 인터넷 없이 돈다. 주소를 고쳐 밖으로 보내도 된다.");
+        add_page_header(*column, page_network, u8"network-hint", u8"내장 서버가 이 프로세스 안에서 돈다 — 인터넷 없이 된다. 주소를 고쳐 밖으로 보내도 된다.");
         column->add(make_address_row(), 28.0f);
         column->add_gap(8.0f);
         column->add(make_preset_strip(), 28.0f);

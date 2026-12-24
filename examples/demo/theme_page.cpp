@@ -47,23 +47,23 @@ namespace demo {
         [[nodiscard]] std::u8string backdrop_status_text(const std::optional<luil::backdrop_report>& report)
         {
             if (report.has_value() == false)
-                return u8"상태: 아직 알림이 없습니다.";
+                return u8"상태: 아직 알림이 없다.";
             switch (report->status)
             {
             case luil::backdrop_status::off:
-                return u8"상태: 효과를 쓰지 않습니다.";
+                return u8"상태: 효과를 쓰지 않는다.";
             case luil::backdrop_status::applied:
-                return u8"상태: 효과가 섰습니다.";
+                return u8"상태: 효과가 켜졌다.";
             case luil::backdrop_status::unsupported_presentation:
-                return u8"상태: 레이어드 표시에서는 이 효과를 쓸 수 없습니다. Acrylic은 됩니다.";
+                return u8"상태: 레이어드 표시에서는 이 효과를 쓸 수 없다. Acrylic은 된다.";
             case luil::backdrop_status::unsupported_system:
-                return u8"상태: 이 Windows는 이 효과를 지원하지 않습니다.";
+                return u8"상태: 이 Windows는 이 효과를 지원하지 않는다.";
             case luil::backdrop_status::transparency_disabled:
-                return u8"상태: Windows 설정의 투명 효과가 꺼져 있습니다.";
+                return u8"상태: Windows 설정의 투명 효과가 꺼져 있다.";
             case luil::backdrop_status::high_contrast:
-                return u8"상태: 고대비에서는 효과를 깔지 않습니다.";
+                return u8"상태: 고대비에서는 효과를 깔지 않는다.";
             case luil::backdrop_status::remote_session:
-                return u8"상태: 원격 데스크톱에서는 효과가 그려지지 않습니다.";
+                return u8"상태: 원격 데스크톱에서는 효과가 그려지지 않는다.";
             }
             return {};
         }
@@ -119,7 +119,7 @@ namespace demo {
             luil::caption_config caption {};
             caption.title = u8"배경 효과 견본";
             caption.buttons = { .minimize = false, .maximize = false, .close = true };
-            caption.close_tooltip = u8"Close";
+            caption.close_tooltip = u8"닫기";
             return caption;
         }
 
@@ -288,7 +288,7 @@ namespace demo {
         luil::stack_config config {};
         config.padding = luil::edge_insets::all(16.0f);
         auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"backdrop-sample" }, config) };
-        column->add(make_label({ kind_text, u8"backdrop-sample-hint" }, u8"창 바탕이 효과를 비춥니다. 아래 칸은 불투명합니다.", 11.0f, luil::label_color_role::dim), 18.0f);
+        column->add(make_label({ kind_text, u8"backdrop-sample-hint" }, u8"창 바탕이 효과를 비춘다. 아래 칸은 불투명하다.", 11.0f, luil::label_color_role::dim), 18.0f);
         column->add_gap(8.0f);
         column->add(make_label({ kind_text, u8"backdrop-sample-status" }, backdrop_status_text(sample_report_), 11.0f, luil::label_color_role::dim), 18.0f);
         column->arrange({ .slot = { 0.0f, caption_height, width, height - caption_height }, .scale = scale, .style = style_.get() });
@@ -304,8 +304,8 @@ namespace demo {
         luil::menu_config menu {};
         menu.owner = u8"backdrop-menu";
         menu.items = {
-            { u8"first", u8"메뉴 몸통이 효과를 비춥니다", luil::codicons::icon_color_mode },
-            { u8"second", u8"항목은 그대로 고를 수 있습니다", luil::codicons::icon_check },
+            { u8"first", u8"메뉴 바탕이 효과를 비춘다", luil::codicons::icon_color_mode },
+            { u8"second", u8"항목은 그대로 고를 수 있다", luil::codicons::icon_check },
             { u8"close", u8"닫기", luil::codicons::icon_close },
         };
         menu.select = [](const std::u8string&) { return luil::make_app_action(sample_menu_toggle_intent { false }); };
@@ -330,7 +330,7 @@ namespace demo {
         // 카드 안의 element가 실제로 받는 폭이다. 테마 카드와 견본은 이 폭으로 줄 수를 정한다.
         const float content_width { page_layout::card_content_width(width) };
         page_layout page { u8"theme" };
-        page.heading(std::u8string { navigation_label(page_theme) }, u8"고른 값은 화면 전체에 바로 적용됩니다.");
+        page.heading(std::u8string { navigation_label(page_theme) }, u8"고른 값은 화면 전체에 바로 적용된다.");
 
         page.begin_card(u8"테마");
         luil::theme_picker_config themes {};
@@ -342,11 +342,11 @@ namespace demo {
         const float themes_height { luil::theme_picker_element::height_for(themes, content_width) };
         page.add(std::make_unique<luil::theme_picker_element>(std::move(themes)), themes_height);
         page.gap(6.0f);
-        page.add(make_label({ kind_text, u8"theme-system-help" }, u8"'시스템'을 고르면 Windows의 앱 모드를 따릅니다.", 11.0f, luil::label_color_role::dim), 18.0f);
+        page.add(make_label({ kind_text, u8"theme-system-help" }, u8"'시스템'을 고르면 Windows의 앱 모드를 따른다.", 11.0f, luil::label_color_role::dim), 18.0f);
         page.end_card();
 
         // 색 테마와 모양 세트는 따로 고른다. 목록이 `default` 하나뿐인 빌드에서도 같은 화면이 선다.
-        page.begin_card(u8"색 테마와 모양", u8"색과 치수를 따로 골라 합칩니다. 보조 창과 메뉴도 같은 스타일로 섭니다.");
+        page.begin_card(u8"색 테마와 모양", u8"색과 치수를 따로 골라 합친다. 보조 창과 메뉴도 같은 스타일을 쓴다.");
         const std::vector<luil::style_preset_info> scheme_list { luil::color_schemes() };
         const std::vector<luil::style_preset_info> shape_list { luil::shape_styles() };
         luil::choice_group_config schemes { preset_choice(u8"color-scheme", u8"색 테마", u8"color-", scheme_list, color_scheme_) };
@@ -383,7 +383,7 @@ namespace demo {
         const float accents_height { luil::accent_picker_element::height_for(accents, content_width, style_->metrics) };
         page.add(std::make_unique<luil::accent_picker_element>(std::move(accents)), accents_height);
         page.gap(6.0f);
-        page.add(make_label({ kind_text, u8"accent-help" }, u8"강조색은 기본 단추 · 선택 · 초점 테에 함께 쓰입니다.", 11.0f,
+        page.add(make_label({ kind_text, u8"accent-help" }, u8"강조색은 기본 단추 · 선택 · 초점 테에 함께 쓰인다.", 11.0f,
                      luil::label_color_role::dim),
             18.0f);
         page.gap(8.0f);
@@ -395,11 +395,11 @@ namespace demo {
         const float button_height { luil::scaled_control_height(style_->metrics.controls.control_height) };
         page.add(std::move(own_button), { .length = button_height, .cross_length = 200.0f });
         page.gap(6.0f);
-        page.add(make_label({ kind_text, u8"app-accent-help" }, u8"실행 중에 더한 색은 색 테마를 바꿔도 남습니다.", 11.0f, luil::label_color_role::dim), 18.0f);
+        page.add(make_label({ kind_text, u8"app-accent-help" }, u8"실행 중에 더한 색은 색 테마를 바꿔도 남는다.", 11.0f, luil::label_color_role::dim), 18.0f);
         page.end_card();
 
         // 주 창 뒤의 배경 효과다. 효과가 선 창만 바탕과 캡션이 옅어지고, 서지 않으면 까닭을 라이브러리가 알린다.
-        page.begin_card(u8"창 배경 효과", u8"창 뒤에 효과를 깝니다. 표면과 입력칸은 그대로 불투명합니다.");
+        page.begin_card(u8"창 배경 효과", u8"창 뒤에 효과를 깐다. 표면과 입력칸은 그대로 불투명하다.");
         luil::choice_group_config backdrops { backdrop_choice(u8"backdrop", u8"창 배경 효과", {}, backdrop_) };
         backdrops.select = [](const std::u8string& value) { return luil::make_app_action(backdrop_intent { backdrop_from_key(value) }); };
         const float backdrops_height { luil::choice_group_element::height_for(backdrops, style_->metrics) };
@@ -409,21 +409,21 @@ namespace demo {
         page.end_card();
 
         // 보조 창과 popup도 같은 값으로 고른다. 길은 표면마다 라이브러리가 정한다 — popup은 활성화되지 않아 Acrylic만 선다.
-        page.begin_card(u8"보조 창 · popup 배경 효과", u8"견본 창과 견본 메뉴에 효과를 겁니다.");
+        page.begin_card(u8"보조 창 · 팝업 배경 효과", u8"견본 창과 견본 메뉴에 효과를 건다.");
         luil::choice_group_config windows { backdrop_choice(u8"backdrop-window", u8"보조 창 배경 효과", u8"window-", sample_window_backdrop_) };
         windows.select = [](const std::u8string& value) { return luil::make_app_action(sample_window_backdrop_intent { backdrop_from_key(value) }); };
         const float windows_height { luil::choice_group_element::height_for(windows, style_->metrics) };
         page.add(std::make_unique<luil::choice_group_element>(std::move(windows)), windows_height);
         page.gap(6.0f);
-        const std::u8string window_status { sample_window_open_ ? u8"견본 창 " + backdrop_status_text(sample_report_) : u8"견본 창을 열면 그 창의 상태가 나옵니다." };
+        const std::u8string window_status { sample_window_open_ ? u8"견본 창 " + backdrop_status_text(sample_report_) : u8"견본 창을 열면 그 창의 상태가 나온다." };
         page.add(make_label({ kind_text, u8"backdrop-window-status" }, window_status, 11.0f, luil::label_color_role::dim), 18.0f);
         page.gap(8.0f);
-        luil::choice_group_config popups { backdrop_choice(u8"backdrop-popup", u8"popup 배경 효과", u8"popup-", sample_popup_backdrop_) };
+        luil::choice_group_config popups { backdrop_choice(u8"backdrop-popup", u8"팝업 배경 효과", u8"popup-", sample_popup_backdrop_) };
         popups.select = [](const std::u8string& value) { return luil::make_app_action(sample_popup_backdrop_intent { backdrop_from_key(value) }); };
         const float popups_height { luil::choice_group_element::height_for(popups, style_->metrics) };
         page.add(std::make_unique<luil::choice_group_element>(std::move(popups)), popups_height);
         page.gap(6.0f);
-        page.add(make_label({ kind_text, u8"backdrop-popup-help" }, u8"popup은 상태를 알리지 않습니다. Mica는 서지 않고 불투명합니다.", 11.0f, luil::label_color_role::dim), 18.0f);
+        page.add(make_label({ kind_text, u8"backdrop-popup-help" }, u8"팝업은 상태를 알리지 않는다. Mica는 적용되지 않고 불투명하다.", 11.0f, luil::label_color_role::dim), 18.0f);
         page.gap(10.0f);
 
         luil::text_button_config window_config {};
