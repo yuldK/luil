@@ -32,5 +32,7 @@ namespace luil {
         // 코덱 없이 픽셀을 옮기는 자리(클립보드 DIB)가 메모리를 잡기 전에 코덱과 같은 상한과 같은 글로 거절하게 한다.
         //  - 정의는 기본 상한을 쥔 image_decode.cpp에 있다.
         [[nodiscard]] bool check_source_pixels(std::uint64_t width, std::uint64_t height, const image_decode_options& options, image_decode_error& error);
+        // 그 상한의 값이다. 문서 하나가 품은 그림의 합을 재는 자리(SVG·Lottie)가 쓴다.
+        [[nodiscard]] std::uint64_t source_pixel_limit(const image_decode_options& options) noexcept;
     }
 }

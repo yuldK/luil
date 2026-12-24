@@ -236,13 +236,6 @@ namespace luil {
             return target;
         }
 
-        // 앱이 정한 상한이 있으면 그것이고, 없으면 라이브러리 기본값이다.
-        // 0이 "정하지 않았다"인 것이 요점이다 — 옆에 `bool`을 두지 않는다.
-        [[nodiscard]] std::uint64_t source_pixel_limit(const image_decode_options& options) noexcept
-        {
-            return options.max_source_pixels > 0 ? options.max_source_pixels : maximum_image_pixels;
-        }
-
         // 기본 상한의 글은 **한 글자도 바꾸지 않는다** — 앱과 test가 이미 그
         // 문장을 읽고 있다. 앱이 제 상한을 걸었을 때만 그 값을 적는다: 그때
         // "64 megapixel"은 참이 아니고, 참이 아닌 진단은 사람을 엉뚱한 데로
@@ -913,6 +906,13 @@ namespace luil {
     }
 
     namespace image_input {
+        // 앱이 정한 상한이 있으면 그것이고, 없으면 라이브러리 기본값이다.
+        // 0이 "정하지 않았다"인 것이 요점이다 — 옆에 `bool`을 두지 않는다.
+        std::uint64_t source_pixel_limit(const image_decode_options& options) noexcept
+        {
+            return options.max_source_pixels > 0 ? options.max_source_pixels : maximum_image_pixels;
+        }
+
         bool check_source_pixels(const std::uint64_t width, const std::uint64_t height, const image_decode_options& options, image_decode_error& error)
         {
             if (width == 0 || height == 0)
