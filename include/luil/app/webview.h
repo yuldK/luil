@@ -76,6 +76,7 @@ namespace luil {
         //  - `post message: invalid target origin` — `post_origin`이 `http`·`https`의 출처도 `file://`도 아니다.
         //  - `post message: navigation in progress` — 주 문서가 새 문서로 옮겨 가는 중이다.
         //  - `post message: origin mismatch` — 주 문서의 출처가 `post_origin`과 다르다.
+        //  - `post message: invalid JSON` — `post_message`가 JSON이 아니다. 출처의 까닭이 있으면 그것을 먼저 알린다.
         //  - `post_revision`마다 한 번이다. 페이지가 일으킨 사건이 아니라 상한(`maximum_events_per_second`)을 지나지 않는다.
         post_message_dropped,
     };
@@ -255,6 +256,7 @@ namespace luil {
         std::u8string navigate_url {};
 
         // 페이지로 보낼 JSON이다. **revision이 바뀐 frame에만** 보낸다.
+        //  - 글 하나를 보낼 때도 따옴표가 있는 JSON 문자열이다. JSON이 아니면 보내지 않고 `post_message_dropped`로 알린다.
         //  - 다리는 이것 하나다. 호스트 객체(`AddHostObjectToScript`)는 열지 않는다 —
         //    "요청 하나에 답 하나"가 `http_client`가 이미 쓰는 어휘이고, 일반 proxy를
         //    여는 것은 그 어휘를 버리고 공격 표면을 넓히는 일이다.

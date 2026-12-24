@@ -36,6 +36,8 @@ namespace luil {
         navigation_in_progress,
         // 지금 문서의 출처가 다르다. `file://`을 적었는데 `file:` 문서가 아닌 것도 든다.
         origin_mismatch,
+        // 보내려는 글이 JSON이 아니다. 글은 host가 보낼 때 읽으므로 `judge_webview_post`는 이 값을 돌려주지 않는다.
+        invalid_message,
     };
 
     // `post_origin`은 앱이 적은 값이고 `document_url`은 지금 주 문서의 주소다.

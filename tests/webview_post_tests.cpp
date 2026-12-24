@@ -260,6 +260,31 @@ TEST_CASE("A posted message reaches only a document of the named origin", "[win3
     page.require_drop(u8"post message: invalid target origin");
     REQUIRE_FALSE(page.echoed(value, a));
 
+    // JSON이 아닌 글은 보내지 않고 알린다. 글 속의 NUL 뒤를 잘라 앞만 보내지도 않는다.
+    for (const std::u8string& text : {
+             std::u8string {}, std::u8string { u8"hello" }, std::u8string { u8"{got:1}" }, std::u8string { u8"[1" }, std::u8string { u8"1 2" },
+             std::u8string { u8'"', static_cast<char8_t>(0xFF), u8'"' }, std::u8string { u8"91\0", 3 }, std::u8string { u8"91\0{}", 5 },
+         })
+    {
+        CAPTURE(narrow(text));
+        page.post(a, text);
+        page.require_drop(u8"post message: invalid JSON");
+    }
+    REQUIRE_FALSE(page.echoed(91, a));
+    // 받을 출처가 틀렸으면 그 까닭이 먼저다.
+    page.post(b, u8"hello");
+    page.require_drop(u8"post message: origin mismatch");
+    // JSON이면 문자열과 null도 간다. 버린 뒤에도 다음 글은 그대로 간다.
+    for (const std::u8string& text : { std::u8string { u8"\"글\"" }, std::u8string { u8"null" }, std::u8string { u8" [1, 2.5] " } })
+    {
+        CAPTURE(narrow(text));
+        from = page.mark();
+        page.post(a, text);
+        page.publish();
+        REQUIRE(page.deliver_eventually(value, a));
+        CHECK(page.since(from, webview_event_kind::post_message_dropped).empty());
+    }
+
     // 앱이 옮기는 중에는 앞 문서의 출처를 적어도, 갈 곳의 출처를 적어도 보내지 않는다.
     for (const std::u8string& origin : { b, a })
     {

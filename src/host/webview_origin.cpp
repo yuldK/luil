@@ -184,6 +184,8 @@ namespace luil {
             return u8"post message: navigation in progress";
         case webview_post_verdict::origin_mismatch:
             return u8"post message: origin mismatch";
+        case webview_post_verdict::invalid_message:
+            return u8"post message: invalid JSON";
         }
         return {};
     }
