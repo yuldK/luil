@@ -431,7 +431,9 @@ endif()
 
 set(output_text "#pragma once\n\n")
 string(APPEND output_text "// 스타일 JSON에서 생성된 파일이다. 직접 고치지 않는다.\n")
-string(APPEND output_text "// 원본: ${INPUT_FILE}\n\n")
+# 파일 이름만 적는다. 이 헤더는 설치되므로, 경로를 적으면 빌드한 사람의 폴더가 따라가고 같은 소스의 산출물이 갈린다.
+get_filename_component(input_name "${INPUT_FILE}" NAME)
+string(APPEND output_text "// 원본: ${input_name}\n\n")
 string(APPEND output_text "#include \"luil/theme/ui_style.h\"\n\n")
 string(APPEND output_text "namespace luil::generated {\n")
 string(APPEND output_text "${controls_text}")

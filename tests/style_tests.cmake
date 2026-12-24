@@ -48,6 +48,13 @@ foreach(needle
     endif()
 endforeach()
 
+# 원본은 파일 이름만 적는다. 설치되는 헤더에 빌드한 기계의 경로가 들어가지 않는다.
+string(FIND "${header}" "원본: style.json" name_position)
+string(FIND "${header}" "${BINARY_DIR}" path_position)
+if(name_position EQUAL -1 OR NOT path_position EQUAL -1)
+    message(FATAL_ERROR "The generated header must name its source file without the build machine's path")
+endif()
+
 # 소비자가 바꿀 자리 — 색은 알파를 받고 숫자는 정수·실수 둘 다 받는다.
 string(JSON custom SET "${style}" dark windowBackground "\"#1a1b26\"")
 string(JSON custom SET "${custom}" light divider "\"#10203080\"")
