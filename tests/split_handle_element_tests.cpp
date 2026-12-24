@@ -218,6 +218,81 @@ TEST_CASE("A split handle key step is a whole resize that ends at once", "[ui][s
     REQUIRE(handle.key_step()->on_step(luil::value_step::minimum).has_value() == false);
 }
 
+TEST_CASE("A split handle reports and takes a length only when the app gives a range", "[ui][split][accessibility]")
+{
+    struct set_length_intent
+    {
+        float value { 0.0f };
+    };
+    const auto access_set = [](const luil::split_handle_element& handle, const float value) {
+        return handle.access_actions({ .command = luil::access_command::set_value, .value = value });
+    };
+    const auto length_of = [](const luil::input_action& action) {
+        const auto* const message { std::get_if<luil::app_message>(&action) };
+        REQUIRE(message != nullptr);
+        const auto* const intent { message->get<set_length_intent>() };
+        REQUIRE(intent != nullptr);
+        return intent->value;
+    };
+
+    luil::split_handle_config config {};
+    config.resize = make_resize_factory();
+    config.finish = make_finish_factory();
+    // 주지 않으면 값도 값 정하기도 없다.
+    const luil::split_handle_element silent { luil::ui_element_id { kind_handle }, config };
+    REQUIRE(silent.accessibility().range.has_value() == false);
+    REQUIRE(access_set(silent, 100.0f).has_value() == false);
+
+    config.grows = luil::split_grows::toward_start;
+    config.key_step = 4.0f;
+    config.range = luil::split_handle_range { .value = 200.0f, .minimum = 120.0f, .maximum = 320.0f };
+    // 메시지가 없으면 읽기만 한다.
+    const luil::split_handle_element readonly { luil::ui_element_id { kind_handle }, config };
+    const std::optional<luil::access_range> read { readonly.accessibility().range };
+    REQUIRE(read.has_value());
+    REQUIRE(read->value == 200.0f);
+    REQUIRE(read->minimum == 120.0f);
+    REQUIRE(read->maximum == 320.0f);
+    REQUIRE(read->step == 4.0f);
+    REQUIRE(read->page == luil::split_handle_key_page_step);
+    REQUIRE(access_set(readonly, 210.0f).has_value() == false);
+
+    config.range->change_to = [](const float value) { return luil::input_action { luil::app_message { set_length_intent { value } } }; };
+    const luil::split_handle_element handle { luil::ui_element_id { kind_handle }, config };
+    // 값은 자라는 쪽과 상관없이 판의 길이 그대로이고, 바로 뒤에 끝이 온다.
+    const auto set { access_set(handle, 250.0f) };
+    REQUIRE(set.has_value());
+    REQUIRE(set->size() == 2u);
+    REQUIRE(length_of((*set)[0]) == 250.0f);
+    REQUIRE(count_finish(*set) == 1u);
+    // 범위 밖은 끝으로 다듬고, 지금 길이를 다시 정하면 할 일이 없다.
+    REQUIRE(length_of(access_set(handle, 1000.0f)->front()) == 320.0f);
+    REQUIRE(length_of(access_set(handle, 0.0f)->front()) == 120.0f);
+    REQUIRE(access_set(handle, 200.0f)->empty());
+    REQUIRE(access_set(handle, std::numeric_limits<float>::quiet_NaN()).has_value() == false);
+
+    // 지금 길이가 범위 밖이면 알리는 범위를 지금 길이까지 넓힌다.
+    config.range->value = 400.0f;
+    const luil::split_handle_element over { luil::ui_element_id { kind_handle }, config };
+    REQUIRE(over.accessibility().range->maximum == 400.0f);
+    REQUIRE(access_set(over, 400.0f)->empty());
+
+    // 어긋난 범위는 없는 것이다.
+    config.range->maximum = 100.0f;
+    const luil::split_handle_element inverted { luil::ui_element_id { kind_handle }, config };
+    REQUIRE(inverted.accessibility().range.has_value() == false);
+    config.range->maximum = std::numeric_limits<float>::infinity();
+    const luil::split_handle_element unbounded { luil::ui_element_id { kind_handle }, config };
+    REQUIRE(unbounded.accessibility().range.has_value() == false);
+
+    // 끌 수 없는 손잡이는 값 정하기도 받지 않는다.
+    config.range->maximum = 500.0f;
+    config.resize = nullptr;
+    const luil::split_handle_element fixed { luil::ui_element_id { kind_handle }, config };
+    REQUIRE(fixed.accessibility().range.has_value());
+    REQUIRE(access_set(fixed, 250.0f).has_value() == false);
+}
+
 TEST_CASE("A split handle without a resize factory ignores its finish factory", "[ui][split]")
 {
     luil::split_handle_config config {};

@@ -3,6 +3,8 @@
 #include "luil/ui/ui_element.h"
 
 #include <functional>
+#include <optional>
+#include <vector>
 
 namespace luil {
     // 손잡이를 끄는 축이다. 커서도 여기서 나온다.
@@ -33,10 +35,24 @@ namespace luil {
     using split_finish_message_factory = std::function<input_action()>;
 
     // 키 한 번이 옮기는 거리다 (논리 픽셀).
-    // 손잡이는 자기 범위를 모르므로 Home/End에 답할 값이 없다 — 그 둘은 키를
-    // 그대로 흘려보낸다 (value-step-design.md).
+    // Home/End는 답하지 않고 키를 그대로 흘려보낸다 (value-step-design.md).
     inline constexpr float split_handle_key_step { 8.0f };
     inline constexpr float split_handle_key_page_step { 64.0f };
+
+    // 손잡이가 바꾸는 판의 지금 길이와 범위다 (논리 픽셀). 보조 기술이 길이를 읽고 정하는 자리다.
+    //  - 끌기와 키는 이것을 보지 않고 지금처럼 `resize`의 변화량만 낸다. 길이의 범위 다듬기도 지금처럼 앱의 몫이다.
+    //  - 값 셋이 유한하지 않거나 `maximum < minimum`이면 없는 것으로 본다.
+    //  - 지금 길이가 범위 밖이면(창이 줄어 상한이 좁아진 때) 알리는 범위를 지금 길이까지 넓힌다.
+    struct split_handle_range
+    {
+        float value { 0.0f };
+        float minimum { 0.0f };
+        float maximum { 0.0f };
+        // 길이를 `value`로 정하자는 메시지다. 보조 기술의 값 정하기만 부른다.
+        //  - 변화량이 아니라 절대값이다. 다시 빌드되기 전의 tree에 같은 요청이 두 번 닿아도 두 번 옮겨지지 않는다.
+        //  - 비어 있거나 `resize`가 없으면 읽기 전용이다. 낸 바로 뒤에 `finish`를 낸다.
+        std::function<input_action(float value)> change_to {};
+    };
 
     struct split_handle_config
     {
@@ -70,6 +86,9 @@ namespace luil {
         // `split_handle_key_step`·`split_handle_key_page_step`이다.
         float key_step { 0.0f };
         float key_page_step { 0.0f };
+        // 지금 길이와 범위다. 비어 있으면 손잡이는 값을 알리지 않는다.
+        //  - 주면 접근 정보에 범위가 선다 (UIA RangeValue, iOS Adjustable). 걸음은 키 거리다.
+        std::optional<split_handle_range> range {};
     };
 
     // 끌어서 옆 판의 길이를 바꾸는 손잡이다.
@@ -81,9 +100,10 @@ namespace luil {
     //    (`strip_element`) 안에서는 바깥 절반이 hit test에서 조용히 빠지므로, 그런
     //    자리에서는 판 사이의 한 칸으로 담는다.
     //
-    // **길이를 담지 않고 변화량만 나른다.**
+    // **끌기와 키는 길이를 보지 않고 변화량만 나른다.**
     //  - 좌표 변화량은 지금 tree의 상태를 읽지 않으므로 tree가 frame마다 다시
     //    지어져도 끌기가 이어진다.
+    //  - 지금 길이는 보조 기술에 알릴 때만 앱에게서 받는다 (`split_handle_config::range`).
     //  - 길이의 하한·상한은 그 길이를 가진 쪽에 남는다. "길이는 담을 때 정한다"와
     //    "배치가 길이를 다시 흥정하지 않는다"가 그대로 성립한다.
     //
@@ -101,8 +121,13 @@ namespace luil {
         void arrange(const arrange_context& context) override;
         void draw(draw_context& context, const interaction_snapshot& interaction) const override;
         [[nodiscard]] access_info accessibility() const override;
+        // 값 정하기(`access_command::set_value`)는 `split_handle_range::change_to`로 낸다. 그 밖의 명령은 기본 구현이다.
+        [[nodiscard]] std::optional<std::vector<input_action>> access_actions(const access_request& request) const override;
 
     private:
+        // 알릴 수 있는 범위다. 없거나 값이 어긋나면 비어 있다.
+        [[nodiscard]] std::optional<access_range> reported_range() const noexcept;
+
         split_handle_config config_ {};
         float scale_ { 1.0f };
     };

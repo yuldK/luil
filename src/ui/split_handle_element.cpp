@@ -6,6 +6,7 @@
 #include "include/core/SkPaint.h"
 #include "include/core/SkRect.h"
 
+#include <algorithm>
 #include <cmath>
 #include <utility>
 
@@ -82,8 +83,8 @@ namespace luil {
                 break;
             case value_step::minimum:
             case value_step::maximum:
-                // 손잡이는 길이를 담지 않아 "끝"이 어디인지 모른다.
-                // 답할 값이 없으므로 그 키는 내 것이 아니다 — 그대로 흐른다.
+                // 키는 변화량만 말한다. "끝"으로 가라는 메시지가 없으므로 그 키는 내 것이 아니다 — 그대로 흐른다.
+                // 앱이 범위를 주어도(`range`) 키의 계약은 같다.
                 return std::nullopt;
             }
             // 끌기와 같은 부호 규약이다 — 앱은 언제나 "+ = 그 판이 넓어진다"만 안다.
@@ -124,10 +125,44 @@ namespace luil {
         else
             context.canvas.drawRect(SkRect::MakeXYWH(box.x, box.y + (box.height - line) / 2.0f, box.width, line), solid_paint(context.palette.accent));
     }
+
+    std::optional<access_range> split_handle_element::reported_range() const noexcept
+    {
+        if (config_.range.has_value() == false)
+            return std::nullopt;
+        const split_handle_range& range { *config_.range };
+        if (std::isfinite(range.value) == false || std::isfinite(range.minimum) == false
+            || std::isfinite(range.maximum) == false || range.maximum < range.minimum)
+            return std::nullopt;
+        return access_range { .minimum = std::min(range.minimum, range.value)
+            , .maximum = std::max(range.maximum, range.value)
+            , .value = range.value
+            , .step = step_or(config_.key_step, split_handle_key_step)
+            , .page = step_or(config_.key_page_step, split_handle_key_page_step)
+        };
+    }
+
     access_info split_handle_element::accessibility() const
     {
-        // 범위가 없다 — 손잡이는 자기 범위를 모른다. Home/End를 흘려보내는 것과
-        // 같은 이유다 (value-step-design.md).
-        return { .role = access_role::handle, .name = access_name() };
+        // 손잡이는 길이를 담지 않는다. 범위는 앱이 준 때에만 알린다 (value-step-design.md).
+        return { .role = access_role::handle, .name = access_name(), .range = reported_range() };
+    }
+
+    std::optional<std::vector<input_action>> split_handle_element::access_actions(const access_request& request) const
+    {
+        if (request.command != access_command::set_value)
+            return ui_element::access_actions(request);
+        const std::optional<access_range> range { reported_range() };
+        if (range.has_value() == false || config_.resize == nullptr || config_.range->change_to == nullptr
+            || std::isfinite(request.value) == false)
+            return std::nullopt;
+        const float target { std::clamp(request.value, range->minimum, range->maximum) };
+        if (target == range->value)
+            return std::vector<input_action> {};
+        std::vector<input_action> actions { config_.range->change_to(target) };
+        // 키 한 번처럼 값 정하기 한 번이 곧 한 번의 바꾸기다.
+        if (config_.finish != nullptr)
+            actions.push_back(config_.finish());
+        return actions;
     }
 }
