@@ -6,6 +6,7 @@
 #include "luil/app/app_host.h"
 #include "luil/ui/caption_metrics.h"
 
+#include <algorithm>
 #include <cstdint>
 
 // 창의 모습(`window_display_mode`)으로 Win32가 정하는 것들이다.
@@ -212,4 +213,35 @@ namespace luil::win32 {
     //  - 최대화된 창의 보이는 크기는 복원 크기로 쓸 수 없어 `normal`을 그대로 둔다.
     [[nodiscard]] screen_area fullscreen_restore_area(
         const screen_area& normal, const screen_area& visible, const screen_area& monitor, const screen_area& work, bool maximized) noexcept;
+
+    // 자동 숨김 appbar(작업 표시줄)가 있는 가장자리에서 최대화한 창이 비우는 두께다 (물리 픽셀).
+    //  - 자동 숨김 appbar는 작업 영역을 줄이지 않아, 작업 영역대로 최대화한 창은 모니터를 빈틈없이 덮는다. 셸은 모니터를
+    //    덮은 창을 전체 화면으로 보고 appbar를 그 아래에 두므로, 화면 끝에 포인터를 대도 올라오지 않는다.
+    inline constexpr int autohide_reveal_pixels { 2 };
+
+    // 모니터의 가장자리마다 자동 숨김 appbar가 있는가다.
+    struct autohide_edges
+    {
+        bool left { false };
+        bool top { false };
+        bool right { false };
+        bool bottom { false };
+    };
+
+    // 최대화한 창이 설 사각형이다 (화면 좌표). 작업 영역이되, 자동 숨김 appbar가 있는 가장자리는 모니터 끝에서
+    // `autohide_reveal_pixels`만큼은 비운다.
+    //  - 그 가장자리를 다른 appbar가 이미 그보다 넓게 비웠으면 더 줄이지 않는다.
+    [[nodiscard]] constexpr screen_area maximized_area_for(const screen_area& monitor, const screen_area& work, const autohide_edges& edges) noexcept
+    {
+        screen_area area { work };
+        if (edges.left)
+            area.left = std::max(area.left, monitor.left + autohide_reveal_pixels);
+        if (edges.top)
+            area.top = std::max(area.top, monitor.top + autohide_reveal_pixels);
+        if (edges.right)
+            area.right = std::min(area.right, monitor.right - autohide_reveal_pixels);
+        if (edges.bottom)
+            area.bottom = std::min(area.bottom, monitor.bottom - autohide_reveal_pixels);
+        return area;
+    }
 }
