@@ -84,6 +84,12 @@ Body가 있으면 `content_type`이 `Content-Type` header가 된다. 비어 있�
 
 Connect, send, receive timeout은 각 단계의 inactivity를 제한한다. `receive_timeout`은 전체 request 제한이 아니라 수신 조각 사이의 간격 제한이다. 시작부터 body 완료까지의 경과 시간은 `total_timeout`이 제한하며, 계속 소량의 byte를 보내는 server를 멈출 수 있는 유일한 설정이다. 0이면 total deadline을 끈다.
 
+구간을 재는 자리는 백엔드마다 다르다.
+
+- **Windows**는 WinHTTP의 구간 시한에 맡긴다. 다만 상대가 몸을 읽지 않는 upload는 `send_timeout`이 아니라 `receive_timeout`에 끝날 수 있다.
+- **Android**는 플랫폼의 연결·읽기 시한을 쓰고 보내기만 engine이 잰다 ([Android 백엔드](#android-백엔드)).
+- **macOS·iOS**의 `NSURLSession`은 구간 시한이 하나뿐이라 engine이 잰다. 몸의 첫 조각이 나가기까지가 연결, 조각이 나갈 때마다 다시 서는 것이 보내기, 몸을 다 보냈거나 답이 오기 시작한 뒤가 받기다. 몸 없는 요청은 연결이 선 때를 알려 주는 callback이 없어 첫 답까지를 `connect_timeout`과 `receive_timeout`의 합으로 본다. 둘 중 하나만 걸면 따로였다면 허락했을 요청이 끊기기 때문이다. `timeoutInterval`에는 셋의 합을 뒷받침으로 건다.
+
 Total deadline은 단일 processing thread가 검사하므로 긴 parsing이나 다른 callback이 관측을 조금 늦출 수 있다. 이는 실시간 interrupt가 아니라 deadline policy다.
 
 Body 없는 request는 기본적으로 `max_redirects`까지 redirect를 따른다. HTTPS에서 HTTP로의 downgrade는 따르지 않는다. 계약은 그 한 걸음을 `none`과 같이 다루는 것이다. 3xx가 답이고 `Location`에 `http` 주소가 남으며 `error`가 아니다. 서버의 답은 온전히 왔고 무엇을 할지는 앱이 정한다. Android와 macOS·iOS backend는 직접 판정하고, Windows backend는 이 판정을 WinHTTP의 `WINHTTP_OPTION_REDIRECT_POLICY_DISALLOW_HTTPS_TO_HTTP`에 맡긴다. WinHTTP는 그 3xx를 재지정 알림이나 오류 없이 보통의 답으로 넘긴다. `http`·`https`가 아닌 곳으로 가는 재지정도 따라가지 않으며 그 3xx가 답이다. Windows에서는 WinHTTP가 이 걸음을 `ERROR_WINHTTP_REDIRECT_FAILED`로 끝내므로 받은 상태 줄과 헤더를 답으로 잡고, 몸은 읽을 수 없어 비어 있다. 같은 오류라도 따라갈 수 있는 곳에서 난 것은 오류로 남는다 (`refused_redirect_is_answer`). `http_redirect_policy::none`은 `Location` header를 포함한 3xx response를 반환한다.

@@ -206,6 +206,15 @@ namespace luil::net {
         }
     };
 
+    // 두 구간을 가를 수 없을 때의 상한이다. 따로였다면 허락했을 요청을 끊지 않게 합으로 본다. 어느 하나라도
+    // 0 이하(재지 않음)면 합도 재지 않고, 넘치면 가장 큰 값이다.
+    [[nodiscard]] inline std::chrono::milliseconds combined_timeout(const std::chrono::milliseconds left, const std::chrono::milliseconds right) noexcept
+    {
+        if (left <= std::chrono::milliseconds::zero() || right <= std::chrono::milliseconds::zero())
+            return std::chrono::milliseconds::zero();
+        return left > std::chrono::milliseconds::max() - right ? std::chrono::milliseconds::max() : left + right;
+    }
+
     [[nodiscard]] inline bool is_scheme_character(const char8_t byte) noexcept
     {
         return (byte >= u8'a' && byte <= u8'z') || (byte >= u8'A' && byte <= u8'Z') || (byte >= u8'0' && byte <= u8'9') || byte == u8'+' || byte == u8'-' || byte == u8'.';
