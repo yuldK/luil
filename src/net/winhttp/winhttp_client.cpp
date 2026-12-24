@@ -147,6 +147,73 @@ namespace luil::net {
                 finish_and_close(current, make_winhttp_error(GetLastError(), current.secure_flags));
         }
 
+        // 요청을 보낸다. 거짓이면 콜백이 오지 않는다.
+        //
+        // 큰 몸은 헤더만 먼저 보내고 `write_next_chunk`가 이어 쓴다. 통째로 넘기면 WinHTTP는 답이 오기 시작할 때까지
+        // 아무 알림도 주지 않고 그 시간을 받기 시한으로 재므로, 멈춘 보내기도 나아가는 보내기도 가를 수 없다.
+        [[nodiscard]] bool send_request(request_context& current, const HINTERNET handle)
+        {
+            const DWORD total { static_cast<DWORD>(current.upload.size()) };
+            const bool whole { current.upload.size() <= http_whole_upload_bytes };
+            LPVOID const optional { whole && total != 0 ? current.upload.data() : WINHTTP_NO_REQUEST_DATA };
+            return WinHttpSendRequest(handle, WINHTTP_NO_ADDITIONAL_HEADERS, 0, optional, whole ? total : 0u, total, static_cast<DWORD_PTR>(current.id)) != FALSE;
+        }
+
+        void receive_response(request_context& current)
+        {
+            const HINTERNET live { borrow_handle(current) };
+            if (live == nullptr)
+                return;
+
+            set_phase(current, request_phase::receiving);
+            if (WinHttpReceiveResponse(live, nullptr) == FALSE)
+                finish_and_close(current, make_winhttp_error(GetLastError(), current.secure_flags));
+        }
+
+        // 몸의 다음 조각을 쓴다. 다 썼으면 보내기 구간을 닫고 답을 기다린다.
+        //  - 다 썼다는 것은 소켓이 몸을 모두 받았다는 뜻이다. 송신 버퍼에 남은 것이 나가는 시간은 받기 구간에 든다.
+        void write_next_chunk(request_context& current)
+        {
+            const std::size_t remaining { current.upload.size() - current.upload_sent };
+            if (remaining == 0)
+            {
+                {
+                    std::lock_guard lock { current.guard };
+                    current.send_watch.stop();
+                }
+                receive_response(current);
+                return;
+            }
+
+            const HINTERNET live { borrow_handle(current) };
+            if (live == nullptr)
+                return;
+
+            const std::size_t size { std::min(remaining, http_send_chunk_bytes) };
+            const std::uint8_t* const chunk { current.upload.data() + current.upload_sent };
+            // 쓰기가 돌아오기 전에 완료 알림이 올 수 있어 먼저 센다.
+            current.upload_sent += size;
+            if (WinHttpWriteData(live, chunk, static_cast<DWORD>(size), nullptr) == FALSE)
+                finish_and_close(current, make_winhttp_error(GetLastError(), current.secure_flags));
+        }
+
+        // 인증 협상이 요청을 처음부터 다시 청했다. 나눠 쓴 몸은 WinHTTP가 들고 있지 않아 우리가 다시 보낸다.
+        void resend_request(request_context& current)
+        {
+            const HINTERNET live { borrow_handle(current) };
+            if (live == nullptr)
+                return;
+
+            ++current.upload_resends;
+            {
+                std::lock_guard lock { current.guard };
+                current.send_watch.stop();
+                current.phase = request_phase::sending;
+            }
+            if (send_request(current, live) == false)
+                finish_and_close(current, make_winhttp_error(GetLastError(), current.secure_flags));
+        }
+
         // 알림 하나에 전이 하나다. 여기서 파싱도 디코딩도 큰 할당도 대기도 하지 않는다.
         void dispatch_status(const std::uint64_t id, const DWORD status, LPVOID information, const DWORD length)
         {
@@ -164,13 +231,27 @@ namespace luil::net {
             switch (status)
             {
             case WINHTTP_CALLBACK_STATUS_SENDREQUEST_COMPLETE: {
-                const HINTERNET live { borrow_handle(current) };
-                if (live == nullptr)
+                if (current.upload.size() <= http_whole_upload_bytes)
+                {
+                    receive_response(current);
                     return;
+                }
 
-                set_phase(current, request_phase::receiving);
-                if (WinHttpReceiveResponse(live, nullptr) == FALSE)
-                    finish_and_close(current, make_winhttp_error(GetLastError(), current.secure_flags));
+                // 헤더만 나갔다. 협상이 다시 청한 걸음도 여기로 오므로 몸을 처음부터 쓴다.
+                current.upload_sent = 0;
+                {
+                    std::lock_guard lock { current.guard };
+                    current.send_watch.start(current.request.send_timeout, u8"The request exceeded send_timeout.", std::chrono::steady_clock::now());
+                }
+                write_next_chunk(current);
+                return;
+            }
+            case WINHTTP_CALLBACK_STATUS_WRITE_COMPLETE: {
+                {
+                    std::lock_guard lock { current.guard };
+                    current.send_watch.progress(std::chrono::steady_clock::now());
+                }
+                write_next_chunk(current);
                 return;
             }
             case WINHTTP_CALLBACK_STATUS_HEADERS_AVAILABLE: {
@@ -272,6 +353,11 @@ namespace luil::net {
                 if (code == static_cast<unsigned long>(ERROR_WINHTTP_REDIRECT_FAILED) && capture_refused_redirect(current))
                 {
                     finish_and_close(current, http_error {});
+                    return;
+                }
+                if (code == static_cast<unsigned long>(ERROR_WINHTTP_RESEND_REQUEST) && current.upload.size() > http_whole_upload_bytes && current.upload_resends < http_max_upload_resends)
+                {
+                    resend_request(current);
                     return;
                 }
                 // 취소로 온 것이면 걸쇠에 이미 적힌 사유가 이긴다 (걸쇠가 스스로 그렇게 한다).
@@ -612,17 +698,21 @@ namespace luil::net {
             return entry == in_flight_.end() ? nullptr : entry->second;
         }
 
+        // 살아 있는 문맥들의 사본이다. 문맥의 잠금은 지도 잠금 **밖**에서 잡는다.
+        [[nodiscard]] std::vector<std::shared_ptr<request_context>> live_requests() const
+        {
+            std::vector<std::shared_ptr<request_context>> live {};
+            std::lock_guard lock { in_flight_mutex_ };
+            live.reserve(in_flight_.size());
+            for (const auto& entry : in_flight_)
+                live.push_back(entry.second);
+            return live;
+        }
+
         // 살아 있는 문맥 전부에 사유를 걸고 닫는다. 닫기는 지도 잠금 **밖**이다.
         void abort_all(const http_error& reason) noexcept
         {
-            std::vector<std::shared_ptr<request_context>> live {};
-            {
-                std::lock_guard lock { in_flight_mutex_ };
-                live.reserve(in_flight_.size());
-                for (const auto& entry : in_flight_)
-                    live.push_back(entry.second);
-            }
-            for (const std::shared_ptr<request_context>& context : live)
+            for (const std::shared_ptr<request_context>& context : live_requests())
                 finish_and_close(*context, reason);
         }
 
@@ -816,6 +906,7 @@ namespace luil::net {
                 finish_and_close(*context, outcome);
             };
 
+            // 나눠 쓰는 몸의 보내기 시한은 engine이 잰다 (`send_watch`). WinHTTP의 시한은 헤더를 보내는 동안과 뒷받침이다.
             static_cast<void>(WinHttpSetTimeouts(handle, timeout_value(context->request.connect_timeout), timeout_value(context->request.connect_timeout), timeout_value(context->request.send_timeout),
                 timeout_value(context->request.receive_timeout)));
 
@@ -882,9 +973,7 @@ namespace luil::net {
                 return true;
             }
 
-            const DWORD upload_size { static_cast<DWORD>(context->upload.size()) };
-            LPVOID upload { context->upload.empty() ? WINHTTP_NO_REQUEST_DATA : context->upload.data() };
-            if (WinHttpSendRequest(handle, WINHTTP_NO_ADDITIONAL_HEADERS, 0, upload, upload_size, upload_size, context_value) == FALSE)
+            if (send_request(*context, handle) == false)
             {
                 // 비동기에서 `FALSE`는 "콜백이 오지 않는다"는 뜻이다. 그 자리에서 접는다.
                 settle(make_winhttp_error(GetLastError(), 0));
@@ -955,6 +1044,7 @@ namespace luil::net {
                 }
                 swept = std::chrono::steady_clock::now();
                 expire_deadlines();
+                expire_stalls();
                 fire_schedules();
             }
         }
@@ -973,6 +1063,12 @@ namespace luil::net {
                 for (const auto& entry : schedules_)
                     if (entry.second.in_flight_id == 0)
                         limit = std::min(limit, entry.second.next);
+            }
+            for (const std::shared_ptr<request_context>& context : live_requests())
+            {
+                std::lock_guard lock { context->guard };
+                if (context->send_watch.armed)
+                    limit = std::min(limit, now + std::min(context->send_watch.remaining(now), pump_idle_wait));
             }
             if (limit <= now)
                 return 0ms;
@@ -1073,6 +1169,26 @@ namespace luil::net {
                 const std::shared_ptr<request_context> live { borrow_request(id) };
                 if (live != nullptr)
                     finish_and_close(*live, make_http_error(http_error_kind::timed_out, u8"The request exceeded total_timeout.", 0));
+            }
+        }
+
+        // 보내기가 상한만큼 멈춘 요청을 끊는다.
+        void expire_stalls()
+        {
+            const auto now { std::chrono::steady_clock::now() };
+            for (const std::shared_ptr<request_context>& context : live_requests())
+            {
+                std::u8string_view message {};
+                {
+                    std::lock_guard lock { context->guard };
+                    if (context->send_watch.expired(now))
+                    {
+                        message = context->send_watch.message;
+                        context->send_watch.stop();
+                    }
+                }
+                if (message.empty() == false)
+                    finish_and_close(*context, make_http_error(http_error_kind::timed_out, message, 0));
             }
         }
 

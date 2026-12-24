@@ -238,6 +238,12 @@ namespace luil::testing {
         stall_bodies_.store(true, std::memory_order_release);
     }
 
+    void loopback_http_server::throttle_request_bodies(const std::size_t bytes, const std::chrono::milliseconds pause) noexcept
+    {
+        throttle_pause_.store(pause.count(), std::memory_order_release);
+        throttle_bytes_.store(bytes, std::memory_order_release);
+    }
+
     std::vector<loopback_request> loopback_http_server::requests() const
     {
         std::lock_guard<std::mutex> lock { requests_mutex_ };
@@ -482,10 +488,19 @@ namespace luil::testing {
         const std::string_view leftover { std::string_view { buffer }.substr(header_end + 4) };
         const std::size_t taken { std::min(content_length, leftover.size()) };
         request.body = loopback_bytes(leftover.substr(0, taken));
+        const std::size_t throttle_bytes { throttle_bytes_.load(std::memory_order_acquire) };
+        const std::chrono::milliseconds throttle_pause { throttle_pause_.load(std::memory_order_acquire) };
+        std::size_t next_pause { throttle_bytes };
         while (request.body.size() < content_length)
         {
             if (stopping())
                 return false;
+            if (throttle_bytes != 0 && request.body.size() >= next_pause)
+            {
+                next_pause += throttle_bytes;
+                if (wait_for_stop(throttle_pause))
+                    return false;
+            }
             std::array<char, 4096> block {};
             const std::size_t wanted { std::min<std::size_t>(block.size(), content_length - request.body.size()) };
             const loopback_socket::receive_result received { loopback_socket::receive(client, block.data(), wanted) };

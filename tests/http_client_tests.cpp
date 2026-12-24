@@ -800,17 +800,108 @@ TEST_CASE("http client gives up when the server stops reading the request body",
     // 양쪽 소켓 버퍼를 채우고도 남는 크기다.
     request.body.assign(12u * 1024u * 1024u, std::uint8_t { 0x42 });
     request.send_timeout = 1s;
-    request.receive_timeout = 5s;
+    request.receive_timeout = 60s;
     request.total_timeout = 0ms;
     std::u8string error {};
     REQUIRE(static_cast<bool>(client->send(std::move(request), error)));
     REQUIRE(sink.wait_for(1, 20s));
 
     CHECK(sink.at(0).error.kind == http_error_kind::timed_out);
-#if !defined(_WIN32)
-    // 받기 시한이 아니라 보내기 시한이 끊었다. Windows(WinHTTP)는 이 멈춤이 receive_timeout에 끝난다.
-    CHECK(sink.at(0).elapsed < 5s);
-#endif
+    // 받기 시한이 아니라 보내기 시한이 끊었다. 플랫폼의 시한이 아니라 engine의 시계가 낸 글이다.
+    CHECK(sink.at(0).error.message == u8"The request exceeded send_timeout.");
+    CHECK(sink.at(0).elapsed >= 1s);
+}
+
+// 구간 시한은 그 구간의 길이가 아니라 아무 일도 없는 시간의 상한이다. 몸을 보내는 동안에는 받기 시한도 흐르지 않는다.
+TEST_CASE("http client keeps a slow upload alive while it progresses", "[net][client]")
+{
+    loopback_http_server server {};
+    REQUIRE(server.port() != 0);
+    server.throttle_request_bodies(128u * 1024u, 60ms);
+    server.set_handler([](const loopback_request&) { return canned("text/plain", "ok"); });
+
+    collector sink {};
+    const std::unique_ptr<http_client> client { make_client(sink) };
+
+    std::vector<std::uint8_t> body {};
+    body.resize(12u * 1024u * 1024u);
+    for (std::size_t index { 0 }; index < body.size(); ++index)
+        body[index] = static_cast<std::uint8_t>((index * 31u + index / 4099u) & 0xffu);
+
+    http_request request {};
+    request.method = http_method::post;
+    request.url = server.url("/upload");
+    request.body = body;
+    request.send_timeout = 2s;
+    request.receive_timeout = 2s;
+    request.total_timeout = 0ms;
+    std::u8string error {};
+    REQUIRE(static_cast<bool>(client->send(std::move(request), error)));
+    REQUIRE(sink.wait_for(1, 60s));
+
+    CHECK(sink.at(0).error.kind == http_error_kind::none);
+    CHECK(sink.at(0).status_code == 200);
+    // 두 시한을 더한 것보다 오래 걸렸어야 이 시험이 뜻을 갖는다.
+    CHECK(sink.at(0).elapsed > 4s);
+    const std::vector<loopback_request> requests { server.requests() };
+    REQUIRE(requests.size() == 1);
+    CHECK((requests[0].body == body));
+}
+
+// 몸이 소켓 버퍼에 다 들어가면 상대가 읽지 않아도 보내기는 곧 끝난다. 그 뒤의 침묵은 받기 시한이 잰다.
+TEST_CASE("http client measures the wait after a buffered upload with the receive timeout", "[net][client]")
+{
+    const std::size_t size { GENERATE(std::size_t { 1000u }, std::size_t { 96u * 1024u }) };
+    CAPTURE(size);
+    loopback_http_server server {};
+    REQUIRE(server.port() != 0);
+    server.stall_request_bodies();
+
+    collector sink {};
+    const std::unique_ptr<http_client> client { make_client(sink) };
+
+    http_request request {};
+    request.method = http_method::post;
+    request.url = server.url("/upload");
+    request.body.assign(size, std::uint8_t { 0x42 });
+    request.send_timeout = 500ms;
+    request.receive_timeout = 2s;
+    request.total_timeout = 0ms;
+    std::u8string error {};
+    REQUIRE(static_cast<bool>(client->send(std::move(request), error)));
+    REQUIRE(sink.wait_for(1, 20s));
+
+    CHECK(sink.at(0).error.kind == http_error_kind::timed_out);
+    CHECK(sink.at(0).error.message != u8"The request exceeded send_timeout.");
+    CHECK(sink.at(0).elapsed > 1500ms);
+}
+
+TEST_CASE("http client cancels an upload whose body is stuck", "[net][client]")
+{
+    loopback_http_server server {};
+    REQUIRE(server.port() != 0);
+    server.stall_request_bodies();
+
+    collector sink {};
+    const std::unique_ptr<http_client> client { make_client(sink) };
+
+    http_request request {};
+    request.method = http_method::post;
+    request.url = server.url("/upload");
+    request.body.assign(12u * 1024u * 1024u, std::uint8_t { 0x42 });
+    request.total_timeout = 0ms;
+    std::u8string error {};
+    const http_ticket ticket { client->send(std::move(request), error) };
+    REQUIRE(static_cast<bool>(ticket));
+    // 소켓 버퍼가 차서 쓰기가 막힐 틈을 준다.
+    std::this_thread::sleep_for(500ms);
+    REQUIRE(sink.size() == 0);
+
+    client->cancel(ticket);
+    REQUIRE(sink.wait_for(1, 10s));
+    CHECK(sink.at(0).error.kind == http_error_kind::cancelled);
+    std::this_thread::sleep_for(500ms);
+    CHECK(sink.size() == 1);
 }
 
 TEST_CASE("http client gives up when the server never answers within the receive timeout", "[net][client]")
@@ -1400,6 +1491,48 @@ TEST_CASE("http client answers an NTLM challenge with the logon credentials only
     CHECK((requests.size() == 1) == (enabled == false));
 }
 
+// 조각으로 나눠 보내는 큰 몸은 협상의 걸음마다 처음부터 다시 보내야 한다.
+TEST_CASE("http client sends a large body again when an NTLM challenge asks for it", "[net][client]")
+{
+    const bool enabled { GENERATE(false, true) };
+    loopback_http_server server {};
+    REQUIRE(server.port() != 0);
+    challenge_with_ntlm(server);
+
+    collector sink {};
+    http_client_config configuration {};
+    configuration.use_system_proxy = false;
+    configuration.use_integrated_authentication = enabled;
+    configuration.deliver = [&sink](http_response response) { sink.add(std::move(response)); };
+    std::u8string error {};
+    const std::unique_ptr<http_client> client { http_client::create(std::move(configuration), error) };
+    REQUIRE(client != nullptr);
+
+    const std::vector<std::uint8_t> body(300u * 1024u, std::uint8_t { 0x42 });
+    http_request request {};
+    request.method = http_method::post;
+    request.url = challenge_url("http", "localhost", server.port());
+    request.headers.push_back({ u8"X-Upload", u8"1" });
+    request.body = body;
+    REQUIRE(static_cast<bool>(client->send(std::move(request), error)));
+    REQUIRE(sink.wait_for(1, 20000ms));
+    CHECK(sink.at(0).error.kind == http_error_kind::none);
+    CHECK(sink.at(0).status_code == 401);
+
+    const std::vector<loopback_request> requests { server.requests() };
+    CAPTURE(enabled, requests.size());
+    REQUIRE(requests.empty() == false);
+    // 첫 걸음의 몸은 온전하다. 협상만 하는 걸음은 WinHTTP가 몸 없이 보낸다.
+    CHECK((requests[0].body == body));
+    CHECK((requests.size() == 1) == (enabled == false));
+    CHECK((authorized_requests(requests) != 0) == enabled);
+    for (const loopback_request& received : requests)
+    {
+        CHECK(received.method == "POST");
+        CHECK(header_count(received, "x-upload") == 1);
+    }
+}
+
 TEST_CASE("a WebSocket upgrade answers an NTLM challenge with the logon credentials only when asked", "[net][client][websocket]")
 {
     const char* const host { GENERATE("127.0.0.1", "localhost") };
@@ -1453,6 +1586,9 @@ TEST_CASE("Only headers that carry no secret cross origins on a redirect", "[net
 
 TEST_CASE("http client never follows a redirect for a request with a body", "[net][client]")
 {
+    // 통째로 넘기는 몸과 조각으로 나눠 보내는 몸이 같아야 한다.
+    const std::size_t size { GENERATE(std::size_t { 7u }, std::size_t { 300u * 1024u }) };
+    CAPTURE(size);
     loopback_http_server server {};
     REQUIRE(server.port() != 0);
     server.set_handler([&server](const loopback_request&) {
@@ -1470,7 +1606,7 @@ TEST_CASE("http client never follows a redirect for a request with a body", "[ne
     request.url = server.url("/start");
     request.method = http_method::post;
     request.content_type = u8"text/plain";
-    request.body = request_bytes("payload");
+    request.body.assign(size, std::uint8_t { 0x42 });
     std::u8string error {};
     REQUIRE(static_cast<bool>(client->send(std::move(request), error)));
     REQUIRE(sink.wait_for(1, 10s));

@@ -86,7 +86,9 @@ Connect, send, receive timeout은 각 단계의 inactivity를 제한한다. `rec
 
 구간을 재는 자리는 백엔드마다 다르다.
 
-- **Windows**는 WinHTTP의 구간 시한에 맡긴다. 다만 상대가 몸을 읽지 않는 upload는 `send_timeout`이 아니라 `receive_timeout`에 끝날 수 있다.
+- **Windows**는 연결과 받기를 WinHTTP의 구간 시한에 맡기고, 몸 보내기는 engine이 잰다. `WinHttpSendRequest`에 몸을 통째로 넘기면 WinHTTP가 답이 오기 시작할 때까지 완료를 알리지 않고 그 시간을 받기 시한으로 재기 때문이다. 그러면 멈춘 upload가 `send_timeout`에 걸리지 않고, 느리지만 나아가는 upload가 `receive_timeout`에 끊긴다. 그래서 64 KiB가 넘는 몸은 헤더만 먼저 보내고 `WinHttpWriteData`로 16 KiB씩 쓴다. 쓰기가 끝날 때마다 시계를 다시 세우고, 상한만큼 진척이 없으면 processing thread가 `timed_out`으로 끊는다. 마지막 조각까지 넘긴 뒤가 받기 구간이다. 64 KiB까지의 몸은 송신 버퍼에 곧바로 들어가므로 통째로 넘기고 받기 시한이 잰다. WinHTTP의 시한은 눈금이 거칠어 설정한 값보다 몇 초 늦게 끊을 수 있다.
+  - 통합 인증을 켠 client에서 서버가 협상을 청하면 WinHTTP는 나눠 쓴 몸을 다시 보내 주지 못한다 (`ERROR_WINHTTP_RESEND_REQUEST`). engine이 요청과 몸을 처음부터 다시 보내며, 횟수에 상한이 있다.
+  - 나눠 쓰는 동안에는 답을 읽지 않는다. 서버가 몸을 다 읽지 않은 채 413 같은 답을 보내고 연결을 끊으면 그 답 대신 `connection_lost`가, 읽기만 멈추면 `timed_out`이 올 수 있다. 몸의 나머지를 읽어 버리는 서버의 답은 그대로 온다.
 - **Android**는 플랫폼의 연결·읽기 시한을 쓰고 보내기만 engine이 잰다 ([Android 백엔드](#android-백엔드)).
 - **macOS·iOS**의 `NSURLSession`은 구간 시한이 하나뿐이라 engine이 잰다. 몸의 첫 조각이 나가기까지가 연결, 조각이 나갈 때마다 다시 서는 것이 보내기, 몸을 다 보냈거나 답이 오기 시작한 뒤가 받기다. 몸 없는 요청은 연결이 선 때를 알려 주는 callback이 없어 첫 답까지를 `connect_timeout`과 `receive_timeout`의 합으로 본다. 둘 중 하나만 걸면 따로였다면 허락했을 요청이 끊기기 때문이다. `timeoutInterval`에는 셋의 합을 뒷받침으로 건다.
 
