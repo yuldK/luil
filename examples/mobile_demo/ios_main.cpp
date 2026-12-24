@@ -81,7 +81,7 @@ namespace {
             host.post_app_message(luil::app_message { mobile_demo::local_network_intent { host.permission(luil::app_permission::local_network) } });
             host.post_app_message(luil::app_message { mobile_demo::notification_permission_intent { host.permission(luil::app_permission::notifications) } });
             luil::net::smb_client_config config {};
-            config.deliver = [&host](luil::net::smb_response response) { host.post_app_message(luil::app_message { mobile_demo::smb_result_intent { std::move(response) } }); };
+            config.deliver = [&host](luil::net::smb_response response) { host.post_app_message_holding(luil::app_message { mobile_demo::smb_result_intent { std::move(response) } }, {}); };
             std::u8string error {};
             smb_ = luil::net::smb_client::create(std::move(config), error);
             if (smb_ != nullptr)
