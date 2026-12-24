@@ -1,6 +1,7 @@
 #include "luil/ui/image_decode.h"
 
 #include "host/font_registry.h"
+#include "ui/embedded_images.h"
 #include "ui/image_backing.h"
 #include "ui/image_codecs.h"
 #include "ui/image_source.h"
@@ -15,18 +16,24 @@
 #include "include/core/SkRefCnt.h"
 #include "include/core/SkSize.h"
 #include "include/core/SkStream.h"
-#include "modules/skresources/include/SkResources.h"
 #include "modules/skshaper/include/SkShaper_factory.h"
 #include "modules/svg/include/SkSVGDOM.h"
 #include "modules/svg/include/SkSVGRenderContext.h"
 #include "modules/svg/include/SkSVGSVG.h"
 
+#include <algorithm>
+#include <charconv>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
+#include <system_error>
+#include <unordered_map>
 #include <utility>
+#include <vector>
 
 // SVG를 켠 구성이다 (`LUIL_ENABLE_SVG`). 이 파일이 Skia SVG 모듈을 끌어온다 — 앱이 SVG 진입점을
 // 부르지 않으면 이 파일도, 모듈도 실행 파일에 들어오지 않는다 (docs/vector-image-design.md).
@@ -76,23 +83,598 @@ namespace luil {
             return std::isfinite(extent) && extent > 0.0f && extent <= maximum_svg_extent;
         }
 
+        // 문서를 풀기 전에 재는 상한이다.
+        //
+        // Skia SVG 모듈은 문서 tree도 참조(`<use>`, `url(#…)`)도 재귀로 따라간다. 깊게 겹치거나 길게
+        // 이어 부른 문서는 작은 파일로도 stack을 넘치게 하고 — 잡을 수 있는 실패가 아니다 —, 서로를 두
+        // 번씩 부르는 사슬은 그리는 수가 단마다 두 배가 된다. 그리는 안에서는 접을 자리도 없다.
+        //  - 깊이는 요소가 겹친 수이고 참조를 따라간 것까지 잇는다. 요소 수는 참조를 펼쳐, 그릴 때
+        //    거치는 만큼 센다.
+        constexpr std::uint32_t maximum_svg_depth { 256 };
+        constexpr std::uint64_t maximum_svg_elements { 1'000'000 };
+        // 훑는 동안 접었는지를 묻는 간격이다 (요소 수).
+        constexpr std::size_t svg_scan_cancel_elements { 4096 };
+        constexpr std::uint32_t no_svg_index { 0xFFFFFFFFu };
+
+        enum class svg_reference_kind
+        {
+            // 이 자리의 내용이 되거나(`<use href>`) 그릴 때 한 번 거친다 (`clip-path`·`mask`·`filter`,
+            // gradient·pattern의 `href`).
+            content,
+            // `fill`·`stroke`다. 자손이 이어받으므로 pattern은 그리는 도형마다 다시 그려진다.
+            fill,
+            stroke,
+        };
+
+        struct svg_reference
+        {
+            std::uint32_t name { no_svg_index };
+            svg_reference_kind kind { svg_reference_kind::content };
+            std::uint32_t next { no_svg_index };
+        };
+
+        struct svg_element
+        {
+            std::uint32_t first_child { no_svg_index };
+            std::uint32_t next_sibling { no_svg_index };
+            std::uint32_t first_reference { no_svg_index };
+            bool pattern { false };
+        };
+
+        struct svg_structure
+        {
+            std::vector<svg_element> elements {};
+            std::vector<svg_reference> references {};
+            // 이름마다의 번호와, 그 이름을 `id`로 쓴 요소들이다. 같은 이름을 여러 요소가 쓰면 Skia가
+            // 어느 것을 부를지 따지지 않고 모두를 잰다 — 모듈이 세우지 않는 요소의 `id`는 부르지 않는다.
+            std::unordered_map<std::string, std::uint32_t> names {};
+            std::vector<std::vector<std::uint32_t>> definitions {};
+        };
+
+        [[nodiscard]] bool xml_space(const char character) noexcept
+        {
+            return character == ' ' || character == '\t' || character == '\r' || character == '\n';
+        }
+
+        // 이름의 번호다. 처음 보는 이름이면 새로 낸다. 빈칸은 버려, 빈칸만 다르게 적은 이름은 같은 것으로 본다.
+        [[nodiscard]] std::uint32_t name_index(svg_structure& structure, const std::string_view id)
+        {
+            std::string key {};
+            for (const char character : id)
+                if (xml_space(character) == false)
+                    key.push_back(character);
+            if (key.empty())
+                return no_svg_index;
+            const auto [found, added] { structure.names.try_emplace(std::move(key), static_cast<std::uint32_t>(structure.definitions.size())) };
+            if (added)
+                structure.definitions.emplace_back();
+            return found->second;
+        }
+
+        [[nodiscard]] std::string_view trimmed(std::string_view text) noexcept
+        {
+            while (text.empty() == false && xml_space(text.front()))
+                text.remove_prefix(1);
+            while (text.empty() == false && xml_space(text.back()))
+                text.remove_suffix(1);
+            return text;
+        }
+
+        [[nodiscard]] std::string_view local_name(const std::string_view name) noexcept
+        {
+            const std::size_t colon { name.rfind(':') };
+            return colon == std::string_view::npos ? name : name.substr(colon + 1);
+        }
+
+        void append_utf8(std::string& output, const std::uint32_t code)
+        {
+            if (code < 0x80)
+            {
+                output.push_back(static_cast<char>(code));
+            }
+            else if (code < 0x800)
+            {
+                output.push_back(static_cast<char>(0xC0 | (code >> 6)));
+                output.push_back(static_cast<char>(0x80 | (code & 0x3F)));
+            }
+            else if (code < 0x10000)
+            {
+                output.push_back(static_cast<char>(0xE0 | (code >> 12)));
+                output.push_back(static_cast<char>(0x80 | ((code >> 6) & 0x3F)));
+                output.push_back(static_cast<char>(0x80 | (code & 0x3F)));
+            }
+            else
+            {
+                output.push_back(static_cast<char>(0xF0 | ((code >> 18) & 0x07)));
+                output.push_back(static_cast<char>(0x80 | ((code >> 12) & 0x3F)));
+                output.push_back(static_cast<char>(0x80 | ((code >> 6) & 0x3F)));
+                output.push_back(static_cast<char>(0x80 | (code & 0x3F)));
+            }
+        }
+
+        // XML 해석기는 UTF-16도 읽는다. 표식을 한 벌로 찾도록 UTF-8로 옮긴다. UTF-16이 아니면 빈 값이다.
+        [[nodiscard]] std::string utf8_from_utf16(const std::string_view bytes)
+        {
+            std::string output {};
+            if (bytes.size() < 2)
+                return output;
+            const std::uint8_t first { static_cast<std::uint8_t>(bytes[0]) };
+            const std::uint8_t second { static_cast<std::uint8_t>(bytes[1]) };
+            const bool big { (first == 0xFE && second == 0xFF) || first == 0 };
+            const bool little { (first == 0xFF && second == 0xFE) || second == 0 };
+            if (big == false && little == false)
+                return output;
+            output.reserve(bytes.size() / 2);
+            for (std::size_t index { 0 }; index + 1 < bytes.size(); index += 2)
+            {
+                const std::uint32_t high { static_cast<std::uint8_t>(bytes[big ? index : index + 1]) };
+                const std::uint32_t low { static_cast<std::uint8_t>(bytes[big ? index + 1 : index]) };
+                const std::uint32_t unit { (high << 8) | low };
+                if (unit != 0xFEFF)
+                    append_utf8(output, unit);
+            }
+            return output;
+        }
+
+        // 속성 값의 문자 참조를 푼다. `&#35;a`처럼 적은 참조가 검사를 비켜 가지 않게 한다. 문서가
+        // 선언한 entity는 Skia가 거절하므로 XML이 미리 정한 다섯과 번호만 본다.
+        [[nodiscard]] std::string unescaped(const std::string_view value)
+        {
+            std::string output {};
+            output.reserve(value.size());
+            for (std::size_t position { 0 }; position < value.size(); ++position)
+            {
+                // `;`는 가까운 데서만 찾는다. `&`만 이어지는 값에서 훑는 시간이 길이의 제곱이 되지 않게 한다.
+                const std::size_t length { value[position] == '&' ? value.substr(position, 13).find(';') : std::string_view::npos };
+                if (length == std::string_view::npos)
+                {
+                    output.push_back(value[position]);
+                    continue;
+                }
+                const std::size_t end { position + length };
+                const std::string_view name { value.substr(position + 1, length - 1) };
+                std::uint32_t code { 0 };
+                if (name == "amp")
+                {
+                    code = '&';
+                }
+                else if (name == "lt")
+                {
+                    code = '<';
+                }
+                else if (name == "gt")
+                {
+                    code = '>';
+                }
+                else if (name == "quot")
+                {
+                    code = '"';
+                }
+                else if (name == "apos")
+                {
+                    code = '\'';
+                }
+                else if (name.size() > 1 && name[0] == '#')
+                {
+                    const bool hexadecimal { name[1] == 'x' };
+                    const std::string_view digits { name.substr(hexadecimal ? 2 : 1) };
+                    const std::from_chars_result parsed { std::from_chars(digits.data(), digits.data() + digits.size(), code, hexadecimal ? 16 : 10) };
+                    if (parsed.ec != std::errc {})
+                        code = 0;
+                }
+                if (code == 0)
+                {
+                    output.push_back(value[position]);
+                    continue;
+                }
+                append_utf8(output, code);
+                position = end;
+            }
+            return output;
+        }
+
+        void add_reference(svg_structure& structure, const std::uint32_t element, const std::string_view id, const svg_reference_kind kind)
+        {
+            // 상한을 하나 넘긴 데서 멈춘다. 그만큼 참조를 적은 문서는 훑는 쪽이 거절한다.
+            if (structure.references.size() > maximum_svg_elements)
+                return;
+            const std::uint32_t name { name_index(structure, id) };
+            if (name == no_svg_index)
+                return;
+            structure.references.push_back({ name, kind, structure.elements[element].first_reference });
+            structure.elements[element].first_reference = static_cast<std::uint32_t>(structure.references.size() - 1);
+        }
+
+        // 값 안의 `url(#id)`를 모두 참조로 더한다. 읽은 이름은 다시 훑지 않는다 — 닫지 않은 `url(`이
+        // 이어지는 값에서 훑는 시간이 길이의 제곱이 되지 않게 한다.
+        void add_url_references(svg_structure& structure, const std::uint32_t element, const std::string_view value, const svg_reference_kind kind)
+        {
+            std::size_t position { value.find("url(") };
+            while (position != std::string_view::npos)
+            {
+                std::size_t next { position + 4 };
+                while (next < value.size() && (xml_space(value[next]) || value[next] == '"' || value[next] == '\''))
+                    ++next;
+                if (next < value.size() && value[next] == '#')
+                {
+                    const std::size_t start { ++next };
+                    while (next < value.size() && value[next] != ')' && value[next] != '"' && value[next] != '\'')
+                        ++next;
+                    add_reference(structure, element, value.substr(start, next - start), kind);
+                }
+                position = value.find("url(", next);
+            }
+        }
+
+        void add_property_references(svg_structure& structure, const std::uint32_t element, const std::string_view property, const std::string_view value)
+        {
+            if (property == "fill")
+                add_url_references(structure, element, value, svg_reference_kind::fill);
+            else if (property == "stroke")
+                add_url_references(structure, element, value, svg_reference_kind::stroke);
+            else if (property == "clip-path" || property == "mask" || property == "filter")
+                add_url_references(structure, element, value, svg_reference_kind::content);
+        }
+
+        void add_attribute(svg_structure& structure, const std::uint32_t element, const std::string_view element_name, const std::string_view name, const std::string_view raw)
+        {
+            const std::string value { unescaped(raw) };
+            if (name == "id")
+            {
+                if (const std::uint32_t index { name_index(structure, value) }; index != no_svg_index)
+                    structure.definitions[index].push_back(element);
+            }
+            else if (local_name(name) == "href")
+            {
+                // 다른 요소의 `href`(`<a>` 따위)는 그리면서 따라가지 않는다.
+                const std::string_view target { trimmed(value) };
+                if (target.starts_with('#') == false)
+                    return;
+                if (element_name == "use")
+                    add_reference(structure, element, target.substr(1), svg_reference_kind::content);
+                else if (element_name == "linearGradient" || element_name == "radialGradient" || element_name == "pattern" || element_name == "filter" || element_name == "textPath")
+                    add_reference(structure, element, target.substr(1), svg_reference_kind::content);
+            }
+            else if (name == "style")
+            {
+                std::string_view rest { value };
+                while (rest.empty() == false)
+                {
+                    const std::size_t semicolon { rest.find(';') };
+                    const std::string_view declaration { rest.substr(0, semicolon) };
+                    if (const std::size_t colon { declaration.find(':') }; colon != std::string_view::npos)
+                        add_property_references(structure, element, trimmed(declaration.substr(0, colon)), declaration.substr(colon + 1));
+                    rest = semicolon == std::string_view::npos ? std::string_view {} : rest.substr(semicolon + 1);
+                }
+            }
+            else
+            {
+                add_property_references(structure, element, name, value);
+            }
+        }
+
+        // `position`부터 `marker`를 지난 자리다. 없으면 끝이다.
+        [[nodiscard]] std::size_t skip_past(const std::string_view text, const std::size_t position, const std::string_view marker) noexcept
+        {
+            const std::size_t found { text.find(marker, position) };
+            return found == std::string_view::npos ? text.size() : found + marker.size();
+        }
+
+        // `<!DOCTYPE …>`을 내부 subset까지 건너뛴다. 따옴표와 주석 안의 `]`·`>`는 표식이 아니다.
+        [[nodiscard]] std::size_t skip_declaration(const std::string_view text, std::size_t position) noexcept
+        {
+            int brackets { 0 };
+            while (position < text.size())
+            {
+                const std::string_view rest { text.substr(position) };
+                const char character { text[position] };
+                if (rest.starts_with("<!--"))
+                {
+                    position = skip_past(text, position + 4, "-->");
+                    continue;
+                }
+                if (rest.starts_with("<?"))
+                {
+                    position = skip_past(text, position + 2, "?>");
+                    continue;
+                }
+                if (character == '"' || character == '\'')
+                {
+                    position = skip_past(text, position + 1, std::string_view { &text[position], 1 });
+                    continue;
+                }
+                if (character == '[')
+                    ++brackets;
+                else if (character == ']')
+                    --brackets;
+                else if (character == '>' && brackets <= 0)
+                    return position + 1;
+                ++position;
+            }
+            return text.size();
+        }
+
+        // XML을 재귀 없이 훑어 요소 tree와 참조를 모은다. 문법은 Skia의 해석기가 본다. 겹친 깊이나 요소
+        // 수가 여기서 이미 넘거나 앱이 접었으면 거짓이다.
+        [[nodiscard]] bool scan_svg(const std::string_view text, const image_decode_options& options, svg_structure& structure)
+        {
+            struct open_element
+            {
+                std::uint32_t index { 0 };
+                std::uint32_t last_child { no_svg_index };
+            };
+
+            std::vector<open_element> open {};
+            std::size_t position { text.find('<') };
+            for (; position != std::string_view::npos; position = text.find('<', position))
+            {
+                const std::string_view rest { text.substr(position) };
+                if (rest.starts_with("<!--"))
+                {
+                    position = skip_past(text, position + 4, "-->");
+                }
+                else if (rest.starts_with("<![CDATA["))
+                {
+                    position = skip_past(text, position + 9, "]]>");
+                }
+                else if (rest.starts_with("<?"))
+                {
+                    position = skip_past(text, position + 2, "?>");
+                }
+                else if (rest.starts_with("<!"))
+                {
+                    position = skip_declaration(text, position + 2);
+                }
+                else if (rest.starts_with("</"))
+                {
+                    position = skip_past(text, position + 2, ">");
+                    if (open.empty() == false)
+                        open.pop_back();
+                }
+                else
+                {
+                    if (structure.elements.size() >= maximum_svg_elements || open.size() >= maximum_svg_depth)
+                        return false;
+                    if (structure.elements.size() % svg_scan_cancel_elements == 0 && decode_cancelled(options))
+                        return false;
+
+                    std::size_t end { position + 1 };
+                    const auto read_name = [&text, &end] {
+                        const std::size_t start { end };
+                        while (end < text.size() && xml_space(text[end]) == false && text[end] != '/' && text[end] != '>' && text[end] != '=')
+                            ++end;
+                        return text.substr(start, end - start);
+                    };
+                    const auto skip_spaces = [&text, &end] {
+                        while (end < text.size() && xml_space(text[end]))
+                            ++end;
+                    };
+
+                    const std::string_view element_name { local_name(read_name()) };
+                    const std::uint32_t index { static_cast<std::uint32_t>(structure.elements.size()) };
+                    structure.elements.push_back({ .pattern = element_name == "pattern" });
+                    if (open.empty() == false)
+                    {
+                        open_element& parent { open.back() };
+                        if (parent.last_child == no_svg_index)
+                            structure.elements[parent.index].first_child = index;
+                        else
+                            structure.elements[parent.last_child].next_sibling = index;
+                        parent.last_child = index;
+                    }
+
+                    bool has_content { true };
+                    while (end < text.size())
+                    {
+                        skip_spaces();
+                        if (end >= text.size() || text[end] == '>')
+                            break;
+                        if (text[end] == '/' || text[end] == '=')
+                        {
+                            has_content = text[end] != '/';
+                            ++end;
+                            continue;
+                        }
+                        has_content = true;
+                        const std::string_view name { read_name() };
+                        skip_spaces();
+                        if (end >= text.size() || text[end] != '=')
+                            continue;
+                        ++end;
+                        skip_spaces();
+                        if (end >= text.size() || (text[end] != '"' && text[end] != '\''))
+                            continue;
+                        const std::size_t close { text.find(text[end], end + 1) };
+                        if (close == std::string_view::npos)
+                        {
+                            end = text.size();
+                            break;
+                        }
+                        add_attribute(structure, index, element_name, name, text.substr(end + 1, close - end - 1));
+                        end = close + 1;
+                    }
+                    if (structure.references.size() > maximum_svg_elements)
+                        return false;
+                    if (has_content)
+                        open.push_back({ index, no_svg_index });
+                    position = end;
+                }
+            }
+            return true;
+        }
+
+        // 참조를 펼친 요소 수와 깊이가 상한 안인가. 자기를 다시 거치는 참조는 거짓이다.
+        [[nodiscard]] bool expansion_within_limits(const svg_structure& structure)
+        {
+            enum class visit
+            {
+                none,
+                open,
+                done,
+            };
+            struct measure
+            {
+                visit state { visit::none };
+                std::uint32_t depth { 0 };
+                // 펼친 요소 수와, 이것을 그릴 때의 도형 그리기 수다.
+                std::uint64_t elements { 0 };
+                std::uint64_t shapes { 0 };
+                bool pattern { false };
+            };
+
+            if (structure.elements.empty())
+                return true;
+            // 번호가 요소 수 아래면 요소이고 그 위는 이름이다. 이름은 그 이름을 쓴 요소들 가운데 가장 큰 값이다.
+            const std::uint32_t element_count { static_cast<std::uint32_t>(structure.elements.size()) };
+            std::vector<measure> measured(structure.elements.size() + structure.definitions.size());
+            std::vector<std::uint32_t> pending { 0 };
+            // 자식, 참조한 이름, 이름을 쓴 요소를 하나씩 넘긴다.
+            const auto for_each_target = [&structure, element_count](const std::uint32_t index, const auto& visit_target) {
+                if (index >= element_count)
+                {
+                    for (const std::uint32_t definition : structure.definitions[index - element_count])
+                        visit_target(definition, svg_reference_kind::content);
+                    return;
+                }
+                const svg_element& element { structure.elements[index] };
+                for (std::uint32_t child { element.first_child }; child != no_svg_index; child = structure.elements[child].next_sibling)
+                    visit_target(child, svg_reference_kind::content);
+                for (std::uint32_t reference { element.first_reference }; reference != no_svg_index; reference = structure.references[reference].next)
+                    visit_target(element_count + structure.references[reference].name, structure.references[reference].kind);
+            };
+            const auto capped = [](const std::uint64_t value) {
+                return std::min(value, maximum_svg_elements + 1);
+            };
+
+            while (pending.empty() == false)
+            {
+                const std::uint32_t index { pending.back() };
+                measure& own { measured[index] };
+                if (own.state == visit::none)
+                {
+                    // 가리키는 것을 먼저 잰다. 열려 있는 것을 다시 만나면 순환이다.
+                    own.state = visit::open;
+                    bool cycle { false };
+                    for_each_target(index, [&measured, &pending, &cycle](const std::uint32_t target, const svg_reference_kind) {
+                        if (measured[target].state == visit::open)
+                            cycle = true;
+                        else if (measured[target].state == visit::none)
+                            pending.push_back(target);
+                    });
+                    if (cycle)
+                        return false;
+                    continue;
+                }
+                pending.pop_back();
+                if (own.state == visit::done)
+                    continue;
+                own.state = visit::done;
+
+                if (index >= element_count)
+                {
+                    for_each_target(index, [&measured, &own](const std::uint32_t target, const svg_reference_kind) {
+                        const measure& other { measured[target] };
+                        own.depth = std::max(own.depth, other.depth);
+                        own.elements = std::max(own.elements, other.elements);
+                        own.shapes = std::max(own.shapes, other.shapes);
+                        own.pattern = own.pattern || other.pattern;
+                    });
+                    continue;
+                }
+
+                // pattern 칠은 자손이 이어받는다. 가장 깊은 도형에서 pattern으로 들어갈 수 있어 깊이를
+                // 잇고, pattern 안의 도형도 다른 쪽 칠(`fill`·`stroke`)을 이어받아 그만큼 더 그린다.
+                std::uint64_t elements { 1 };
+                std::uint64_t shapes { 0 };
+                std::uint32_t depth { 0 };
+                std::uint32_t paint_depth { 0 };
+                std::uint32_t fill_depth { 0 };
+                std::uint32_t stroke_depth { 0 };
+                std::uint64_t fill_shapes { 0 };
+                std::uint64_t stroke_shapes { 0 };
+                for_each_target(index, [&](const std::uint32_t target, const svg_reference_kind kind) {
+                    const measure& other { measured[target] };
+                    if (kind == svg_reference_kind::content)
+                    {
+                        depth = std::max(depth, other.depth);
+                        elements = capped(elements + other.elements);
+                        shapes = capped(shapes + other.shapes);
+                    }
+                    else if (other.pattern == false)
+                    {
+                        // gradient는 내용을 그리지 않아 이어지지 않는다.
+                        paint_depth = std::max(paint_depth, other.depth);
+                        elements = capped(elements + other.elements);
+                    }
+                    else if (kind == svg_reference_kind::fill)
+                    {
+                        fill_depth = std::max(fill_depth, other.depth);
+                        fill_shapes = capped(fill_shapes + other.shapes);
+                    }
+                    else
+                    {
+                        stroke_depth = std::max(stroke_depth, other.depth);
+                        stroke_shapes = capped(stroke_shapes + other.shapes);
+                    }
+                });
+                shapes = std::max<std::uint64_t>(shapes, 1);
+                // pattern의 내용은 그것으로 칠하는 도형마다 다시 그려진다.
+                for_each_target(index, [&](const std::uint32_t target, const svg_reference_kind kind) {
+                    const measure& other { measured[target] };
+                    if (kind == svg_reference_kind::content || other.pattern == false)
+                        return;
+                    const std::uint64_t times { capped(shapes * (1 + (kind == svg_reference_kind::fill ? stroke_shapes : fill_shapes))) };
+                    elements = capped(elements + other.elements * times);
+                });
+                depth = std::max(depth + fill_depth + stroke_depth, paint_depth);
+                if (elements > maximum_svg_elements || depth >= maximum_svg_depth)
+                    return false;
+                own.elements = elements;
+                own.shapes = capped(capped(shapes * (1 + fill_shapes)) * (1 + stroke_shapes));
+                own.depth = depth + 1;
+                own.pattern = structure.elements[index].pattern;
+            }
+            return true;
+        }
+
+        [[nodiscard]] bool within_svg_limits(const std::string_view text, const image_decode_options& options)
+        {
+            const std::string converted { utf8_from_utf16(text) };
+            svg_structure structure {};
+            return scan_svg(converted.empty() ? text : std::string_view { converted }, options, structure) && expansion_within_limits(structure);
+        }
+
         // 읽은 바이트를 SVG로 세워 한 번 기록한다.
         //
         // DOM이 아니라 기록한 그림(`SkPicture`)을 내준다. DOM은 그릴 때마다 상태를 바꾸지만
         // 그림은 만들어진 뒤 바뀌지 않아 thread 사이로 나눠 그려도 된다 (image_backing.h).
         //  - 밖의 자원은 열지 않는다. `<image href>`의 파일·네트워크 경로는 SVG 파일 하나를
         //    여는 일이 디스크와 네트워크를 건드리는 길이 된다 — 그래서 `data:` URI만 푼다.
-        //    그것도 지금 미리 풀어(`kPreDecode`) 그림에 픽셀로 담는다. 그릴 때 풀면 UI
-        //    thread가 코덱을 돈다.
+        //    그것도 픽셀 상한을 건 뒤 지금 미리 풀어(`kPreDecode`) 그림에 픽셀로 담는다
+        //    (`embedded_images.h`). 그릴 때 풀면 UI thread가 코덱을 돈다.
         //  - 글자는 시스템 글꼴로 그린다. 모양 잡기는 텍스트 기능을 켠 구성만 HarfBuzz이고,
         //    끈 구성은 모듈의 기본(primitive)이다 (`text_shaping.h`).
         [[nodiscard]] ui_image decode_svg(sk_sp<SkData> data, const image_decode_options& options, image_decode_error& error)
         {
             register_optional_image_decoders();
+            const bool within { within_svg_limits({ static_cast<const char*>(data->data()), data->size() }, options) };
+            // 문서를 풀기 **전에** 묻는다. 훑다가 접은 것도 여기서 `cancelled`가 된다.
+            if (decode_cancelled(options))
+            {
+                error = cancelled_error();
+                return {};
+            }
+            if (within == false)
+            {
+                error = make_error(image_decode_error_kind::unsupported_format, u8"The SVG nests or repeats its elements beyond the decode limit.");
+                return {};
+            }
+
             const sk_sp<SkFontMgr> fonts { platform_font_source().make_uncached_manager() };
+            const sk_sp<image_input::embedded_image_provider> resources { sk_make_sp<image_input::embedded_image_provider>(fonts, options, false) };
             SkSVGDOM::Builder builder {};
             builder.setFontManager(fonts);
-            builder.setResourceProvider(skresources::DataURIResourceProviderProxy::Make(nullptr, skresources::ImageDecodeStrategy::kPreDecode, fonts));
+            builder.setResourceProvider(resources);
             if (sk_sp<SkShapers::Factory> shaping { text_shaping_factory() }; shaping != nullptr)
                 builder.setTextShapingFactory(std::move(shaping));
 
@@ -130,6 +712,17 @@ namespace luil {
             canvas->scale(static_cast<float>(size.width) / intrinsic.width(), static_cast<float>(size.height) / intrinsic.height());
             document->render(canvas);
             sk_sp<SkPicture> picture { recorder.finishRecordingAsPicture() };
+            if (decode_cancelled(options))
+            {
+                error = cancelled_error();
+                return {};
+            }
+            // 내장 그림은 그리면서 연다. 거절했으면 그 그림만 빠진 기록이라 문서를 통째로 거절한다.
+            if (resources->failure().empty() == false)
+            {
+                error = resources->failure();
+                return {};
+            }
             ui_image image { image_access::picture_image(std::move(picture), size.width, size.height) };
             if (image.valid() == false)
                 error = make_error(image_decode_error_kind::internal_error, u8"Failed to record the SVG.");

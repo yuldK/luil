@@ -324,6 +324,7 @@ luil_add_source_filter(luil_core_files "ui/image"
     ui/image_source.cpp
     ui/image_source.h
     ui/image_codecs.h
+    ui/embedded_images.h
     "${luil_image_codecs_source}"
     "${luil_svg_decode_source}"
     "${luil_lottie_decode_source}"

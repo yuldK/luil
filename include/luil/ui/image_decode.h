@@ -95,6 +95,8 @@ namespace luil {
         //  - 상한은 **원본**에 건다. `max_width`로 줄여 받아도 우회하지 못한다 —
         //    png는 코덱이 줄여 주지 못해(`SkPngCodecBase`가 `onGetScaledDimensions`를
         //    재정의하지 않는다) 실제로 원본을 펴기 때문이다.
+        //  - SVG와 Lottie에서는 `data:`로 품은 그림에 건다. 한 장도, 문서가 품은 그림을 모두
+        //    합한 것도 이 값을 넘으면 문서를 `too_many_pixels`로 거절한다.
         std::uint64_t max_source_pixels { 0 };
 
         // 자료가 그림보다 먼저 끝났을 때의 규칙이다.
@@ -198,6 +200,7 @@ namespace luil {
         //    낮추면 통과한다 — 상한이 줄인 크기에 걸리므로 그 조언이 실제로 통한다.
         //  - 합성하며 거쳐 갈 픽셀(원본 크기 × 장 수)이 4 G 픽셀을 넘었다. 원본에 걸리는 값이라
         //    줄여 받아도 그대로다.
+        //  - Lottie가 품은 움직이는 그림의 장이 1024개를 넘어도 이 갈래다.
         animation_too_large,
         // 장 하나가 코덱에서 실패했다. 몇 번째인지는 `frame`에 있다.
         frame_failed,
@@ -367,10 +370,13 @@ namespace luil {
     //  - 크기(`width`·`height`)는 뿌리 `<svg>`의 고유 크기다. `width`·`height`가 절대
     //    단위면 그것이고, 퍼센트이거나 없으면 `viewBox`의 비율로 채운다. 둘 다 없으면
     //    `no_pixels`다.
-    //  - `image_decode_options`에서 보는 것은 셋이다. `max_width`·`max_height`는 그 크기를
+    //  - `image_decode_options`에서 보는 것은 넷이다. `max_width`·`max_height`는 그 크기를
     //    비율대로 줄이고(벡터라 픽셀을 아끼는 값이 아니라 칸 맞추기와 조각의 좌표계다),
-    //    `cancelled`는 읽는 중과 문서를 푼 뒤에 묻는다. 픽셀 상한(`max_source_pixels`)과
-    //    `incomplete`는 뜻이 없다 — 잘린 XML은 문서가 아니라 `unsupported_format`이다.
+    //    `max_source_pixels`는 `data:`로 품은 그림에 걸며, `cancelled`는 읽는 중, 문서를 풀기
+    //    전과 뒤, 품은 그림을 펴기 전, 그린 뒤에 묻는다. `incomplete`는 뜻이 없다 — 잘린 XML은
+    //    문서가 아니라 `unsupported_format`이다.
+    //  - 요소가 256단 넘게 겹치거나(참조를 따라간 것까지), 참조를 펼친 요소가 100만을 넘거나,
+    //    참조가 자기를 다시 거치는 문서는 `unsupported_format`이다.
     //  - **밖의 자원을 열지 않는다.** `<image href>`의 파일·네트워크 경로는 그리지 않고,
     //    `data:` URI만 디코딩 때 미리 풀어 담는다. SVG 하나를 여는 일이 디스크와
     //    네트워크를 건드리는 길이 되지 않게 하는 규칙이다.
@@ -396,9 +402,14 @@ namespace luil {
     //  - **`LUIL_ENABLE_LOTTIE`를 켠 구성에서만 읽는다.** 끈 구성은 언제나 빈 값과
     //    `unsupported_format`이다.
     //  - 크기는 Lottie의 `w`·`h`이고 `max_width`·`max_height`가 그것을 비율대로 줄인다
-    //    (`load_svg_file`과 같은 뜻이다). `cancelled`는 읽는 중과 장면을 지은 뒤에 묻는다.
+    //    (`load_svg_file`과 같은 뜻이다). `cancelled`는 읽는 중, 장면을 짓기 전, 품은 그림을
+    //    펴기 전, 장면을 지은 뒤에 묻는다.
     //  - 길이나 장 빠르기가 없는 파일은 `no_pixels`다.
-    //  - 밖의 자원 규칙과 글자 레이어의 모양 잡기는 `load_svg_file`과 같다.
+    //  - JSON이 256단 넘게 겹치거나(`refId`를 따라간 것까지), `refId`를 펼친 객체가 100만을
+    //    넘거나, precomp가 자기를 다시 부르는 파일은 `unsupported_format`이다.
+    //  - 밖의 자원 규칙, 품은 그림의 픽셀 상한(`max_source_pixels`), 글자 레이어의 모양 잡기는
+    //    `load_svg_file`과 같다. 품은 움직이는 그림은 장을 모두 들 수 있어 장 수를 곱해 세고,
+    //    장이 1024개를 넘으면 `animation_too_large`다.
     //  - 표현식(expressions)과 Skottie가 지원하지 않는 효과는 그리지 않는다.
     [[nodiscard]] ui_lottie load_lottie_file(std::u8string_view path, image_decode_error& error);
     [[nodiscard]] ui_lottie load_lottie_file(std::u8string_view path, const image_decode_options& options, image_decode_error& error);

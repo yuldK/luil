@@ -36,7 +36,7 @@ API는 [`include/luil/ui/image_decode.h`](../include/luil/ui/image_decode.h)의 
 
 고유 크기는 컨테이너 크기를 0으로 두고 잰다. 그래야 퍼센트가 0이 되어 "적지 않았다"와 같은 갈래로 온다. 한 변이 100만을 넘는 SVG는 단위를 잘못 적은 파일로 보고 거절한다.
 
-`image_decode_options`의 `max_width`·`max_height`는 그 크기를 비율대로 줄인다. 벡터라 메모리를 아끼는 값은 아니고, 그림 자신의 좌표계(칸 맞추기의 비율, `image_config::source`의 좌표)를 정한다. 기록은 줄인 크기로 늘이거나 줄여 그린다. `max_source_pixels`와 `incomplete`는 뜻이 없다. 잘린 XML은 반쪽 그림이 아니라 문서가 아니므로 `unsupported_format`이다.
+`image_decode_options`의 `max_width`·`max_height`는 그 크기를 비율대로 줄인다. 벡터라 메모리를 아끼는 값은 아니고, 그림 자신의 좌표계(칸 맞추기의 비율, `image_config::source`의 좌표)를 정한다. 기록은 줄인 크기로 늘이거나 줄여 그린다. `max_source_pixels`는 문서가 품은 그림에 건다(아래 상한 절). `incomplete`는 뜻이 없다. 잘린 XML은 반쪽 그림이 아니라 문서가 아니므로 `unsupported_format`이다.
 
 ### 기록
 
@@ -57,7 +57,7 @@ API는 [`include/luil/ui/image_decode.h`](../include/luil/ui/image_decode.h)의 
 
 ### 자원과 글자
 
-- **밖의 자원을 열지 않는다.** `<image href>`의 파일·네트워크 경로는 그리지 않는다. SVG 하나를 여는 일이 디스크와 네트워크를 건드리는 길이 되면 안 된다. `data:` URI만 풀고, 그것도 디코딩 때 미리 풀어(`kPreDecode`) 기록에 픽셀로 담는다. 그릴 때 풀면 UI thread가 코덱을 돈다.
+- **밖의 자원을 열지 않는다.** `<image href>`의 파일·네트워크 경로는 그리지 않는다. SVG 하나를 여는 일이 디스크와 네트워크를 건드리는 길이 되면 안 된다. `data:` URI만 풀고, 그것도 픽셀 상한을 건 뒤 디코딩 때 미리 풀어(`kPreDecode`) 기록에 픽셀로 담는다. 그릴 때 풀면 UI thread가 코덱을 돈다.
 - `<text>`는 플랫폼의 글꼴 관리자(`platform_font_source().make_uncached_manager()`)로 그린다. 모양 잡기는 아래 텍스트 절을 본다.
 
 ### 범위
@@ -91,7 +91,43 @@ HTTP 응답의 `image/svg+xml`은 image가 아니라 bytes 갈래다 ([HTTP clie
 
 그리기는 SVG와 같이 목적 사각형으로 자르고 장면을 그림 자신의 좌표(`{0, 0, width, height}`)에 그린다.
 
-자원 규칙(밖의 경로를 열지 않고 `data:` URI만 미리 푼다)과 글자 레이어의 모양 잡기는 SVG와 같다. 표현식(expressions)과 Skottie가 지원하지 않는 효과는 그리지 않는다.
+자원 규칙(밖의 경로를 열지 않고 `data:` URI만 상한을 걸어 미리 푼다)과 글자 레이어의 모양 잡기는 SVG와 같다. 구조와 품은 그림의 상한은 아래 상한 절을 본다. 표현식(expressions)과 Skottie가 지원하지 않는 효과는 그리지 않는다.
+
+## 상한
+
+SVG와 Lottie는 받은 파일을 그대로 열 수 있어야 한다. 파일 크기 상한(256 MiB)만으로는 작은 파일 하나가 메모리와 stack을 다 쓰는 것을 막지 못하므로, 아래를 더 건다. 상한을 넘은 문서는 일부를 빼고 그리지 않고 통째로 거절한다. 반쯤 그린 그림은 원래 그런 그림과 구별되지 않는다.
+
+### 품은 그림
+
+`data:image/...;base64,`로 품은 래스터 그림은 luil의 provider(`src/ui/embedded_images.h`)가 연다. Skia의 `DataURIResourceProviderProxy`에 그림을 맡기면 머리에 적힌 크기 그대로 펴서, 픽셀 상한이 닿지 않는다. 잘 눌린 큰 그림은 작은 문서로도 그만큼의 메모리를 잡는다.
+
+- 코덱으로 머리만 읽어 `max_source_pixels`(기본 64 million 픽셀)를 보고, 넘지 않으면 그 코덱으로 편다.
+- **문서가 품은 그림을 모두 합한 픽셀에도 같은 상한을 건다.** 한 장씩만 보면 상한 바로 아래의 그림을 여러 장 담아 넘긴다. 같은 URI는 한 번만 펴고 한 번만 센다.
+- Lottie는 움직이는 그림의 장을 재생하며 모두 들 수 있어 장 수를 곱해 세고, 장이 1024개를 넘으면 거절한다. Skia의 장 재생기가 뒤쪽 장을 청받으면 앞 장을 재귀로 풀 수 있기 때문이다. SVG는 첫 장만 그린다.
+- 넘으면 `too_many_pixels`(장 수는 `animation_too_large`)다. 읽지 못하는 그림은 실패가 아니라 그리지 않는다.
+- 펴기 전마다 취소를 묻는다. SVG는 그리면서 그림을 열므로 그린 뒤에도 묻는다.
+
+### 문서의 구조
+
+Skia의 SVG 모듈과 Skottie는 문서를 재귀로 짓고 그린다. 깊이에 상한이 없으면 작은 파일 하나가 잡을 수 없는 stack 넘침으로 앱을 끝내고, 같은 것을 두 번씩 부르는 사슬은 단마다 시간이 두 배가 된다. 그리는 안에서는 접을 자리도 없다. 그래서 Skia에 넘기기 **전에** 바이트를 재귀 없이 한 번 훑는다.
+
+| | SVG | Lottie |
+| --- | --- | --- |
+| 깊이 256 | 겹친 요소에 `<use href>`, `url(#…)`, gradient·pattern·filter의 `href`를 따라간 것을 잇는다 | 겹친 `{`·`[`에 `refId`를 따라간 것을 잇는다 |
+| 100만 | 참조를 펼친 요소 수. `fill`·`stroke`의 pattern은 이어받는 도형마다 센다 | `refId`를 펼친 객체 수 |
+| 순환 | 자기를 다시 거치는 참조는 거절 | 자기를 다시 부르는 precomp는 거절 |
+
+넘으면 `unsupported_format`이다. 상한은 Skia가 실제로 거치는 것보다 작게 재지 않도록 잡는다.
+
+- **같은 `id`를 여럿이 쓰면 가장 큰 것을 잰다.** 어느 것이 불릴지는 모듈이 그 요소를 세우는지에 달렸다. 하나를 골라 재면 얕은 것 뒤에 깊은 사슬이 숨는다. 그 가운데 하나라도 자기를 다시 거치면 순환이다.
+- **pattern 칠은 이어받는다.** pattern 안의 도형이 바깥 `<g>`의 `fill`·`stroke`를 받아 다음 pattern으로 들어가므로, pattern으로 칠한 요소의 깊이는 안의 겹침에 pattern의 깊이를 **더한** 것이다. gradient는 내용을 그리지 않아 더하지 않는다.
+
+훑는 것은 상한을 재는 데 필요한 만큼만 읽고 문법은 Skia가 본다. XML은 UTF-16도 읽고, 속성 값의 문자 참조와 JSON 이름의 escape를 푼다. 문서가 선언한 entity는 Skia의 XML 해석기가 거절한다.
+
+### 남는 위험
+
+- 걸리는 시간은 상한 안에서도 문서의 내용에 달렸다. 큰 filter, 많은 path 점, 큰 글은 이 상한이 재지 않는다. 받은 문서는 worker thread에서 연다.
+- 품은 글꼴(`data:font/...`)은 플랫폼의 글꼴 해석기에 그대로 간다.
 
 ## 텍스트 모양 잡기
 
@@ -109,6 +145,6 @@ SVG의 `<text>`와 Lottie의 글자 레이어는 공장(`SkShapers::Factory`)을
 ## 검증
 
 - [`tests/image_animation_tests.cpp`](../tests/image_animation_tests.cpp)는 `lottie_frame_at`의 장 고르기·예고·끝·빈 값을 순수 함수로 잠그고, Skottie 대신 시각으로 색을 고르는 가짜 장면(`painted_scene`)으로 그리기·우선순위·`next_update`를 잠근다. 손으로 기록한 `SkPicture`로 벡터 그림이 칸 배율로 다시 그려지는 것(경계가 섞이지 않는 것)과 조각 밖이 잘리는 것도 같은 파일에서 본다. 어느 구성에서나 돈다.
-- [`tests/vector_image_tests.cpp`](../tests/vector_image_tests.cpp)는 켠 구성에서 실제 SVG·Lottie 견본을 읽어 크기·실패 갈래·취소·그린 픽셀을 보고, 끈 구성에서 `unsupported_format`을 본다.
+- [`tests/vector_image_tests.cpp`](../tests/vector_image_tests.cpp)는 켠 구성에서 실제 SVG·Lottie 견본을 읽어 크기·실패 갈래·취소·그린 픽셀을 보고, 끈 구성에서 `unsupported_format`을 본다. 품은 그림의 픽셀 상한과 합, 깊이 상한 바로 아래 문서가 그려지는 것, 겹치거나 두 배로 부르는 문서·같은 이름 뒤에 숨긴 사슬·이어받은 pattern 칠의 거절도 여기서 본다.
 - [`tests/embedded_assets_tests.cpp`](../tests/embedded_assets_tests.cpp)는 고지가 켠 기능의 구성요소(Expat·HarfBuzz·libgrapheme·libavif)만 담는지를 본다.
 - [`tests/text_shaping_tests.cpp`](../tests/text_shaping_tests.cpp)는 별도 실행 파일에서 ICU를 끈 뒤 luil의 공장을 연다. fallback을 켜면 ZWJ 이모지의 글자소 경계와 아랍어의 RTL 방향이 유지되고, 끄면 primitive 공장인지 본다. Windows와 Android에서 같은 시험이 돈다.
