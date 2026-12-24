@@ -54,6 +54,8 @@ config.initial_placement = saved_placement;
 
 양수가 아닌 크기, 대상 모니터의 DPI로 계산한 최소 크기 미만, 좌표 덧셈 오버플로, 연결된 모니터와 겹치지 않는 배치는 **전체를 무시**한다. 이때 `initial_position`·`initial_width`·`initial_height`를 사용한다. 초기 배치를 생략한 경우도 같은 기본 배치다. 실행 중 frame의 복원 요청은 기존 `window_placement_revision` 경로를 사용한다.
 
+저장 배치를 쓰지 않는 창은 만든 뒤 그 모니터의 배율로 `initial_width`·`initial_height`를 곱해 크기를 잡는다. 곱한 크기가 작업 영역을 넘으면 작업 영역으로 줄이고, 창이 작업 영역을 벗어나면 안으로 민다. `initial_position`으로 정한 자리도 같다. 여기서 작업 영역은 최대화한 창이 서는 사각형이라, 자동 숨김 appbar가 있는 가장자리는 비운다. 그러지 않으면 배율이 높은 화면에서 첫 화면의 아래쪽이 작업 표시줄 뒤로 나간다. 저장 배치는 사용자가 둔 자리라 다듬지 않는다.
+
 저장 상태를 첫 표시부터 유지하되 `STARTUPINFO`의 비활성·최소화·숨김 정책을 함께 따른다. `SW_SHOWNOACTIVATE`와 `SW_SHOWMINNOACTIVE` 실행은 초점을 가져오지 않는다. 초기 배치가 없으면 기존 `SW_SHOWDEFAULT` 표시 경로를 사용한다.
 
 초기 배치가 없거나 무시된 실행도 첫 표시 직후 **실제 배치를 한 번 알린다**(`make_window_placement_message`). 저장한 배치가 없는 첫 실행에서 앱이 사용자가 창을 움직이거나 끝낼 때까지 저장할 값을 모르면, 그 사이에 비정상 종료한 다음 실행도 또 기본 배치다. 초기 배치가 있는 실행은 첫 `make_frame()` 전의 초기 메시지가 이미 그 값을 알렸다.
