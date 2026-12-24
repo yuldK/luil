@@ -480,12 +480,12 @@ namespace luil {
                 return fill_row_.has_value() && hover_fill_shown(interaction, *fill_row_, enabled());
             }
 
-            // 고대비의 채움 위에서 자식을 그린다. 삼각형은 표의 부품이라 짝 색의 팔레트를 받고, 앱이 지은 칸과 편집기는
-            // 앱의 것이라 그대로다.
+            // 고대비의 채움 위에서 자식을 그린다. 삼각형과 체크 상자는 표의 부품이라 짝 색의 팔레트를 받고, 앱이 지은 칸과
+            // 편집기는 앱의 것이라 그대로다.
             //  - 흐르는 열의 부품은 레인의 자식이라, 행이 부품을 하나씩 그리며 레인이 자르는 자리를 함께 좁힌다.
             void draw_parts_on_fill(draw_context& context, const interaction_snapshot& interaction) const
             {
-                const ui_color_palette paired { paired_glyph_palette(context.palette) };
+                const ui_color_palette paired { paired_part_palette(context.palette) };
                 draw_context marked { derive_draw_context(context, paired, context.scale) };
                 const std::size_t split { lane_ != nullptr ? lane_split(table_->config()) : 0u };
                 for (const part_place& place : places_)

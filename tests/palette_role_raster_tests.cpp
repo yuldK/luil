@@ -1266,3 +1266,71 @@ TEST_CASE("High contrast draws table rows in the highlight pair while something 
     CHECK(passing.count_color(triangle->bounds(), colors.highlight_foreground) > 0);
     CHECK(passing.count_color(triangle->bounds(), colors.window_foreground) == 0);
 }
+
+namespace {
+    [[nodiscard]] float contrast_of(const luil::ui_color first, const luil::ui_color second)
+    {
+        const float a { luil::relative_luminance(first) };
+        const float b { luil::relative_luminance(second) };
+        return (std::max(a, b) + 0.05f) / (std::min(a, b) + 0.05f);
+    }
+}
+
+TEST_CASE("The check box of a filled table row follows the row ink", "[ui][raster][high-contrast][table]")
+{
+    const luil::high_contrast_colors colors { system_colors() };
+    const luil::ui_color_palette contrast { luil::high_contrast_palette_for(colors) };
+
+    // `frozen`이면 첫 열이 고정이라 체크 칸은 레인에 선다.
+    for (const bool frozen : { false, true })
+    {
+        CAPTURE(frozen);
+        luil::table_config config { tree_table(frozen) };
+        config.rows.selected.clear();
+        config.check_column = u8"name";
+        config.check_state_of = [](const luil::virtual_list_item& row, std::size_t) { return row.key == u8"doc" ? luil::check_state::checked : luil::check_state::unchecked; };
+        config.toggle_check = [](const std::u8string&) -> luil::input_action { return luil::make_app_action(0); };
+        const luil::ui_tree tree { arranged(std::make_unique<luil::table_element>(std::move(config)), table_slot) };
+
+        for (const char8_t* const key : { u8"src", u8"doc" })
+        {
+            const luil::ui_element_id row { luil::virtual_list_row_id(u8"table", key) };
+            const luil::ui_element* const box { tree.find({ luil::ui_element_kind::check, std::u8string { u8"table\u001f" } + key }) };
+            REQUIRE(box != nullptr);
+            const bool checked { std::u8string_view { key } == u8"doc" };
+            // 네모는 줄 왼쪽에서 4 떨어져 세로 가운데에 선다.
+            const float side { desktop_metrics().controls.check_size * raster_scale };
+            const luil::rect_f mark { box->bounds().x + 4.0f * raster_scale, box->bounds().y + (box->bounds().height - side) / 2.0f, side, side };
+
+            luil::interaction_snapshot hovering {};
+            hovering.hovered = row;
+            // 가리키는 행, 끄며 지나는 행, 놓을 자리로 선 행이다.
+            for (const luil::interaction_snapshot& interaction : { hovering, dragging_over(row, table_body, u8"elsewhere"), dropping_on(row) })
+            {
+                const luil::testing::raster_frame frame { draw_with_glyphs(tree, contrast, luil::color_theme::high_contrast, interaction) };
+                // 가장자리는 tree가 놓을 자리에 두르는 테의 자리라 안쪽만 본다.
+                const luil::rect_f area { inner(box->bounds(), 4.0f) };
+                CHECK(frame.count_color(area, colors.highlight_foreground) > 0);
+                CHECK(frame.count_color(area, colors.window_foreground) == 0);
+                CHECK(frame.count_color(area, colors.emphasis) == 0);
+                // 채운 네모 위의 체크는 채움 바탕색으로 판다.
+                if (checked)
+                    CHECK(frame.count_color(inner(mark, 4.0f), colors.highlight_background) > 0);
+            }
+
+            // 기본 테마의 상자는 쉼의 색 그대로이고 hover 채움 위에서 3:1을 넘는다. 빈 상자의 테를 잰다.
+            for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
+            {
+                CAPTURE(static_cast<int>(theme));
+                luil::ui_color_palette palette { luil::color_palette_for(theme) };
+                const luil::testing::raster_frame frame { draw_with_glyphs(tree, palette, theme, hovering) };
+                const int middle { static_cast<int>(mark.y + mark.height / 2.0f) };
+                const luil::ui_color fill { frame.pixel_at(static_cast<int>(mark.x) - 4, middle) };
+                if (checked == false)
+                    CHECK(contrast_of(frame.pixel_at(static_cast<int>(mark.x), middle), fill) >= 3.0f);
+                palette.button_hover_foreground = marker;
+                CHECK(draw_with_glyphs(tree, palette, theme, hovering).count_color(box->bounds(), marker) == 0);
+            }
+        }
+    }
+}

@@ -39,4 +39,15 @@ namespace luil {
         paired.secondary_foreground = palette.button_hover_foreground;
         return paired;
     }
+
+    // 고대비의 highlight 채움 위에 선 표 행의 부품(삼각형, 체크 상자)에게 줄 팔레트다. 부품은 행의 채움을 보지 못하고
+    // 쉼의 색으로 그린다. 글리프, 상자의 테, 채운 상자는 짝 글자색이 되고 채운 상자 위의 체크는 채움 바탕색으로 판다.
+    [[nodiscard]] inline ui_color_palette paired_part_palette(const ui_color_palette& palette) noexcept
+    {
+        ui_color_palette paired { paired_glyph_palette(palette) };
+        paired.control_border = palette.button_hover_foreground;
+        paired.accent = palette.button_hover_foreground;
+        paired.accent_foreground = palette.button_hover_background;
+        return paired;
+    }
 }
