@@ -865,6 +865,41 @@ namespace luil::macos {
     return [self luilPerform:luil::macos::ax_action::show_menu];
 }
 
+// 한 자리씩 옮길 수 있는 항목은 지금 옮길 수 있는 쪽을 사용자 지정 동작으로 낸다 (VoiceOver의 동작 목록에서 고른다).
+- (NSArray<NSAccessibilityCustomAction*>*)accessibilityCustomActions
+{
+    const auto found { [self luilResolve] };
+    if (found.element == nullptr)
+        return nil;
+    const luil::access_info info { luil::access_info_of(*found.element) };
+    NSMutableArray<NSAccessibilityCustomAction*>* const actions { [NSMutableArray array] };
+    for (const bool next : { false, true })
+    {
+        if (luil::macos::ax_move_request(info, next).has_value() == false)
+            continue;
+        NSString* const name { luil::macos::ns_string(luil::macos::ax_move_name(*info.move, next)) };
+        // 보조 기술이 동작을 쥐고 있어도 요소를 붙잡지 않는다.
+        __weak LuilAccessibilityElement* const weak_self { self };
+        [actions addObject:[[NSAccessibilityCustomAction alloc] initWithName:name handler:^BOOL {
+            LuilAccessibilityElement* const element { weak_self };
+            return element != nil ? [element luilMove:next] : NO;
+        }]];
+    }
+    return actions.count != 0 ? actions : nil;
+}
+
+// 동작을 내준 뒤 앱이 순서를 바꿨으면 지금 것을 따른다. 끝에 닿아 그쪽 자리가 없으면 거절이다.
+- (BOOL)luilMove:(BOOL)next
+{
+    const auto found { [self luilResolve] };
+    if (found.element == nullptr)
+        return NO;
+    const std::optional<luil::access_request> request { luil::macos::ax_move_request(luil::access_info_of(*found.element), next == YES) };
+    if (request.has_value() == false)
+        return NO;
+    return _state->perform(_surface, _identity, *request) ? YES : NO;
+}
+
 // --- 텍스트 칸 ---
 // 문서는 요소가 내주는 표시 문서다 (확정 글, 조합 중에는 조합 글). offset은 UTF-8 byte로 들고 경계에서 UTF-16으로 옮긴다.
 
@@ -1051,6 +1086,8 @@ namespace luil::macos {
         return [self luilAllows:luil::macos::ax_action::cancel];
     if (selector == @selector(accessibilityPerformShowMenu))
         return [self luilAllows:luil::macos::ax_action::show_menu];
+    if (selector == @selector(accessibilityCustomActions))
+        return luil::macos::ax_move_request(info, false).has_value() || luil::macos::ax_move_request(info, true).has_value() ? YES : NO;
     if (selector == @selector(setAccessibilityValue:))
     {
         if (luil::macos::text_role(info.role) && found.element->text_input().has_value())

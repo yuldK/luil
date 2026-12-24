@@ -686,6 +686,7 @@ if(LUIL_PLATFORM STREQUAL "macos")
         macos_single_instance_tests.cpp
         macos_tray_host_tests.mm
         secret_store_tests.cpp)
+    # 생성 헤더는 언어를 되돌리는 guard가 읽는 라이브러리 문자열 표다.
     target_include_directories(luil_macos_platform_tests
         PRIVATE
             "${LUIL_SOURCE_DIRECTORY}"

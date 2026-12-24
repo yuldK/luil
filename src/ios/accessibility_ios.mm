@@ -907,17 +907,26 @@ namespace luil::ios {
     [self luilStep:luil::macos::ax_action::decrement];
 }
 
-// 계층의 줄은 두 번 탭이 고르기라 펼치기·접기를 사용자 지정 동작으로 낸다 (VoiceOver의 위·아래 쓸기에서 고른다).
+// 두 번 탭이 하지 않는 일을 사용자 지정 동작으로 낸다 (VoiceOver의 위·아래 쓸기에서 고른다).
+//  - 계층의 줄은 두 번 탭이 고르기라 펼치기·접기를 낸다.
+//  - 한 자리씩 옮길 수 있는 항목은 지금 옮길 수 있는 쪽을 낸다.
 - (NSArray<UIAccessibilityCustomAction*>*)accessibilityCustomActions
 {
     const auto found { [self luilResolve] };
     if (found.element == nullptr)
         return nil;
-    const std::optional<bool> expand { luil::macos::ax_row_disclosure(luil::access_info_of(*found.element)) };
-    if (expand.has_value() == false)
-        return nil;
-    const auto name { *expand ? luil::library_text::key::accessibility_expand : luil::library_text::key::accessibility_collapse };
-    return @[ [[UIAccessibilityCustomAction alloc] initWithName:luil::ios::ns_string(luil::ios::library_word(name)) target:self selector:@selector(luilDisclose:)] ];
+    const luil::access_info info { luil::access_info_of(*found.element) };
+    NSMutableArray<UIAccessibilityCustomAction*>* const actions { [NSMutableArray array] };
+    if (const std::optional<bool> expand { luil::macos::ax_row_disclosure(info) }; expand.has_value())
+    {
+        const auto name { *expand ? luil::library_text::key::accessibility_expand : luil::library_text::key::accessibility_collapse };
+        [actions addObject:[[UIAccessibilityCustomAction alloc] initWithName:luil::ios::ns_string(luil::ios::library_word(name)) target:self selector:@selector(luilDisclose:)]];
+    }
+    if (luil::macos::ax_move_request(info, false).has_value())
+        [actions addObject:[[UIAccessibilityCustomAction alloc] initWithName:luil::ios::ns_string(luil::macos::ax_move_name(*info.move, false)) target:self selector:@selector(luilMovePrevious:)]];
+    if (luil::macos::ax_move_request(info, true).has_value())
+        [actions addObject:[[UIAccessibilityCustomAction alloc] initWithName:luil::ios::ns_string(luil::macos::ax_move_name(*info.move, true)) target:self selector:@selector(luilMoveNext:)]];
+    return actions.count != 0 ? actions : nil;
 }
 
 // 지금 상태의 반대쪽이다. 그 사이 앱이 바꿨으면 지금 것을 따른다.
@@ -932,6 +941,30 @@ namespace luil::ios {
     if (expand.has_value() == false)
         return NO;
     const std::optional<luil::access_request> request { luil::macos::ax_disclosure_request(info, *expand) };
+    if (request.has_value() == false)
+        return NO;
+    return _state->perform(_surface, _identity, *request) ? YES : NO;
+}
+
+- (BOOL)luilMovePrevious:(UIAccessibilityCustomAction*)action
+{
+    static_cast<void>(action);
+    return [self luilMove:NO];
+}
+
+- (BOOL)luilMoveNext:(UIAccessibilityCustomAction*)action
+{
+    static_cast<void>(action);
+    return [self luilMove:YES];
+}
+
+// 동작을 내준 뒤 앱이 순서를 바꿨으면 지금 것을 따른다. 끝에 닿아 그쪽 자리가 없으면 거절이다.
+- (BOOL)luilMove:(BOOL)next
+{
+    const auto found { [self luilResolve] };
+    if (found.element == nullptr)
+        return NO;
+    const std::optional<luil::access_request> request { luil::macos::ax_move_request(luil::access_info_of(*found.element), next == YES) };
     if (request.has_value() == false)
         return NO;
     return _state->perform(_surface, _identity, *request) ? YES : NO;
