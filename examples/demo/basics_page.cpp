@@ -340,7 +340,7 @@ namespace demo {
         code_spans_ = highlighter_.spans();
 
         page_layout page { u8"basics" };
-        page.heading(u8"입력과 다이얼로그", u8"IME 조합 · 여러 줄 편집 · 기본 버튼과 확인 흐름");
+        page.heading(std::u8string { navigation_label(page_basics) }, u8"IME 조합 · 여러 줄 편집 · 기본 버튼과 확인 흐름");
         page.add(make_counter_row(), 32.0f);
         page.gap(16.0f);
         // 숫자 칸의 오류 줄 자리를 늘 잡아 둔다 — 오류가 생겨도 아래 줄이 밀리지 않는다.

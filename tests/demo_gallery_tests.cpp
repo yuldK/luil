@@ -614,13 +614,45 @@ TEST_CASE("The palette offers every sidebar page under the same name", "[demo][g
     }
 }
 
+TEST_CASE("Pages that share the window and pages that scroll put the title at the same place", "[demo][layout]")
+{
+    const auto require_title = [](const luil::ui_tree& tree, const std::u8string_view page) {
+        const std::u8string key { page };
+        CAPTURE(key);
+        const luil::ui_element* const title { tree.find({ demo::kind_text, key + u8"/heading/0" }) };
+        REQUIRE(title != nullptr);
+        REQUIRE(title->accessibility().name == demo::navigation_label(page));
+        REQUIRE(title->bounds().x == demo::page_padding.left);
+        REQUIRE(title->bounds().y == demo::page_padding.top);
+        REQUIRE(title->bounds().height == demo::page_title_height);
+    };
+
+    demo::gallery_page gallery {};
+    require_title(arranged(gallery.build_controls()), demo::page_controls);
+    demo::lists_page lists {};
+    require_title(arranged(lists.build(800.0f, 600.0f, 1.0f)), demo::page_lists);
+    demo::tabs_page tabs {};
+    require_title(arranged(tabs.build(800.0f, 600.0f, 1.0f)), demo::page_tabs);
+    demo::zoom_page zoom {};
+    require_title(arranged(zoom.build(800.0f, 600.0f, 1.0f)), demo::page_zoom);
+    demo::inspector_page inspector {};
+    require_title(arranged(inspector.build(800.0f, 600.0f, 1.0f)), demo::page_inspector);
+
+    demo::workbench_page workbench {};
+    const luil::ui_tree tree { arranged(workbench.build(800.0f, 700.0f, 1.0f), 800.0f, 700.0f) };
+    const luil::ui_element* const title { tree.find({ demo::kind_workbench, u8"title" }) };
+    REQUIRE(title != nullptr);
+    REQUIRE(title->bounds().x == demo::page_padding.left);
+    REQUIRE(title->accessibility().name == demo::navigation_label(demo::page_workbench));
+}
+
 TEST_CASE("Each page body and its scroll bar read the first heading of the page", "[demo][scroll]")
 {
     demo::gallery_page gallery {};
     require_body_name(arranged(gallery.build_overview(800.0f)), u8"overview", u8"luil UI 갤러리");
     require_body_name(arranged(gallery.build_controls()), u8"controls", u8"버튼과 컨트롤");
     demo::popups_page popups {};
-    require_body_name(arranged(popups.build(800.0f, 600.0f, 1.0f)), u8"popups", u8"메뉴와 팝업");
+    require_body_name(arranged(popups.build(800.0f, 600.0f, 1.0f)), u8"popups", u8"메뉴·팝업");
     demo::rich_text_page rich_text {};
     require_body_name(arranged(rich_text.build(800.0f, 600.0f, 1.0f)), u8"rich-text", u8"서식 있는 글");
     demo::theme_page theme {};
@@ -1449,6 +1481,10 @@ TEST_CASE("The inspector selection buttons walk the page tree in drawing order",
     REQUIRE(press_inspector_button(page, u8"inspector-child") == 1);
     REQUIRE(label_text(inspector_tree(page), u8"inspector-selected") == u8"선택: layout:inspector-page");
     REQUIRE(press_inspector_button(page, u8"inspector-child") == 1);
+    REQUIRE(label_text(inspector_tree(page), u8"inspector-selected") == u8"선택: layout:inspector/header");
+    REQUIRE(press_inspector_button(page, u8"inspector-child") == 1);
+    REQUIRE(label_text(inspector_tree(page), u8"inspector-selected") == u8"선택: text:inspector/heading/0");
+    REQUIRE(press_inspector_button(page, u8"inspector-next") == 1);
     REQUIRE(label_text(inspector_tree(page), u8"inspector-selected") == u8"선택: text:inspector-help");
     REQUIRE(press_inspector_button(page, u8"inspector-next") == 1);
     REQUIRE(label_text(inspector_tree(page), u8"inspector-selected") == u8"선택: layout:inspector-status");
@@ -1476,11 +1512,11 @@ TEST_CASE("The inspector page scrolls so that the shell status lines are reachab
 {
     demo::inspector_page page {};
     const luil::ui_element_id last { demo::kind_text, u8"page-transition-state" };
-    // 높은 창에서는 내용이 처음부터 다 보인다. 마지막 줄 아래에는 여백 16이 남는다.
+    // 높은 창에서는 내용이 처음부터 다 보인다. 마지막 줄 아래에는 바깥 여백 32가 남는다.
     {
         const auto tree { arranged(page.build(1000.0f, 700.0f, 1.0f), 1000.0f, 700.0f) };
         const luil::rect_f line { tree.find(last)->bounds() };
-        REQUIRE(line.y + line.height == Catch::Approx(384.0f));
+        REQUIRE(line.y + line.height == Catch::Approx(440.0f));
     }
 
     const auto low { arranged(page.build(1000.0f, 200.0f, 1.0f), 1000.0f, 200.0f) };
@@ -1499,7 +1535,7 @@ TEST_CASE("The inspector page scrolls so that the shell status lines are reachab
     const auto scrolled { arranged(page.build(1000.0f, 200.0f, 1.0f), 1000.0f, 200.0f) };
     const luil::rect_f line { scrolled.find(last)->bounds() };
     REQUIRE(line.y >= 0.0f);
-    REQUIRE(line.y + line.height == Catch::Approx(184.0f));
+    REQUIRE(line.y + line.height == Catch::Approx(168.0f));
     send(page, demo::inspector_scroll_intent { -10.0f });
     const auto back { arranged(page.build(1000.0f, 200.0f, 1.0f), 1000.0f, 200.0f) };
     REQUIRE(back.find(last)->bounds().y == Catch::Approx(line.y + 10.0f));

@@ -29,8 +29,8 @@ namespace demo {
         static_cast<void>(width);
         static_cast<void>(height);
         static_cast<void>(scale);
-        auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"ink-page" }, luil::stack_config { .spacing = row_spacing, .padding = luil::edge_insets::all(16.0f) }) };
-        column->add(make_label({ kind_text, u8"ink-help" }, u8"펜으로 그린다 / 지우개 끝이나 지우개 도구로 닿은 획을 지운다 / 손가락은 켜기 전까지 그리지 않는다", 12.0f, luil::label_color_role::dim), 20.0f);
+        auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"ink-page" }, luil::stack_config { .spacing = row_spacing, .padding = page_padding }) };
+        add_page_header(*column, page_ink, u8"ink-help", u8"펜으로 그린다 / 지우개 끝이나 지우개 도구로 닿은 획을 지운다 / 손가락은 켜기 전까지 그리지 않는다", row_spacing);
 
         luil::stack_config status_config {};
         status_config.direction = luil::stack_direction::row;

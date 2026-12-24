@@ -327,7 +327,7 @@ namespace demo {
         static_cast<void>(height);
         page_root_ = nullptr;
         page_layout page { u8"toasts" };
-        page.heading(u8"토스트", u8"토스트는 오른쪽 아래에 쌓이고, 시간이 다 되면 흐려집니다.");
+        page.heading(std::u8string { navigation_label(page_toasts) }, u8"토스트는 오른쪽 아래에 쌓이고, 시간이 다 되면 흐려집니다.");
         add_tip_card(page);
 
         // 심각도별 트리거다. 단추의 글리프가 토스트에 붙을 글리프와 같다.

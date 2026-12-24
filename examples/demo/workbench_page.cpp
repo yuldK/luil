@@ -1077,7 +1077,7 @@ namespace demo {
         refresh_diff();
         author_combo_ = nullptr;
         luil::stack_config config {};
-        config.padding = luil::edge_insets::all(16.0f);
+        config.padding = page_padding;
         config.spacing = 12.0f;
         auto root { std::make_unique<luil::stack_element>(workbench_id(u8"root"), config) };
         // 머리 줄과 양식은 내용 크기로 담는다 — 버튼 글·라벨 폭이 언어와 글꼴에 따라 바뀌어도 손으로 고칠 길이가 없다.
@@ -1109,7 +1109,8 @@ namespace demo {
         config.spacing = 12.0f;
         config.cross_alignment = luil::stack_alignment::center;
         auto row { std::make_unique<luil::stack_element>(workbench_id(u8"header"), config) };
-        row->add_fit(std::make_unique<luil::label_element>(workbench_id(u8"title"), luil::label_config { .text = u8"변경 작업대", .font_size = 16.0f, .color = luil::label_color_role::primary }));
+        row->add_fit(std::make_unique<luil::label_element>(
+            workbench_id(u8"title"), luil::label_config { .text = std::u8string { navigation_label(page_workbench) }, .font_size = page_title_font, .color = luil::label_color_role::primary }));
         row->add_flexible_gap();
 
         // 패치 파일은 공용 파일 대화상자로 고른다. 요청과 결과는 셸이 frame으로 나른다 (file-dialog-design.md).
@@ -1150,7 +1151,12 @@ namespace demo {
             layer->add(std::make_unique<luil::badge_element>(workbench_id(u8"commit-count"), luil::badge_config { .text = to_u8(static_cast<int>(staged)), .tone = luil::badge_tone::accent }),
                 { .horizontal = luil::layout_alignment::end, .vertical = luil::layout_alignment::start, .margin = { 0.0f, -8.0f, -8.0f, 0.0f } });
         row->add_fit(std::move(layer));
-        return row;
+
+        // 제목 줄 아래의 설명이다. 단추가 제목과 한 줄이라 `add_page_header`를 쓰지 않고 같은 두 줄을 세운다.
+        auto header { std::make_unique<luil::stack_element>(workbench_id(u8"header-block"), luil::stack_config {}) };
+        header->add_fit(std::move(row));
+        header->add(make_label({ kind_text, u8"workbench-hint" }, u8"저장소 트리, 변경 표, 차이 보기, 커밋 양식을 한 화면에 조립했다.", page_description_font, luil::label_color_role::dim), page_description_height);
+        return header;
     }
 
     std::unique_ptr<luil::ui_element> workbench_page::make_history_bar()
