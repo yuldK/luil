@@ -27,6 +27,7 @@
 #include "macos/app_menu_macos.h"
 #include "macos/cpu_skia_renderer.h"
 #include "macos/dock_macos.h"
+#include "macos/drag_format_rules.h"
 #include "macos/file_dialog_macos.h"
 #include "macos/frame_capture.h"
 #include "macos/hotkey_macos.h"
@@ -5055,9 +5056,10 @@ static luil::pointer_button luil_other_mouse_button(NSEvent* event) noexcept
     for (NSURL* const url in urls)
         if (url.fileURL && url.path != nil)
             files.push_back(luil::macos::from_ns_string(url.path));
-    std::vector<std::u8string> formats {};
+    std::vector<std::u8string> types {};
     for (NSPasteboardType const type in board.types)
-        formats.push_back(luil::macos::from_ns_string(type));
+        types.push_back(luil::macos::from_ns_string(type));
+    std::vector<std::u8string> formats { luil::macos::drag_formats_of(types, files.empty() == false) };
     // 받는 쪽이 놓기를 복사로 본다 (Win32와 같다). 원본은 끄는 쪽이 지우지 않는다.
     return self.owner->drag_entered(*self.surface, [self luilDragPoint:info], std::move(files), std::move(formats)) ? NSDragOperationCopy : NSDragOperationNone;
 }

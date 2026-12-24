@@ -1,4 +1,5 @@
 #include "luil/win32/drop_data.h"
+#include "macos/drag_format_rules.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -29,4 +30,17 @@ TEST_CASE("macOS drop data helpers read the drag pasteboard and map Win32 format
     REQUIRE(luil::win32::drop_virtual_files(data).empty());
     REQUIRE(luil::win32::drop_data_text(nullptr, u8"CF_UNICODETEXT").has_value() == false);
     [board releaseGlobally];
+}
+
+// 대응표는 AppKit을 모르므로 UTI를 글자로 적는다. 그 글이 AppKit의 형식 상수와 같은지 여기서 본다.
+TEST_CASE("macOS drag format table names the AppKit pasteboard types", "[macos][dragdrop]")
+{
+    const auto type_of = [](const std::u8string_view win32) {
+        const std::u8string_view uti { luil::macos::pasteboard_type_of(win32) };
+        return [[NSString alloc] initWithBytes:uti.data() length:uti.size() encoding:NSUTF8StringEncoding];
+    };
+    REQUIRE([type_of(u8"CF_UNICODETEXT") isEqualToString:NSPasteboardTypeString]);
+    REQUIRE([type_of(u8"UniformResourceLocatorW") isEqualToString:NSPasteboardTypeURL]);
+    REQUIRE([type_of(u8"HTML Format") isEqualToString:NSPasteboardTypeHTML]);
+    REQUIRE([type_of(u8"PNG") isEqualToString:NSPasteboardTypePNG]);
 }
