@@ -707,9 +707,24 @@ TEST_CASE("A group reads its title and collapse state", "[ui][access]")
     REQUIRE(open.children()[0]->accessibility().role == luil::access_role::button);
     REQUIRE(open.children()[0]->accessibility().name == u8"고급");
 
+    // `toggle`만 있으면 제목 줄에는 펼침이 없다 — 실으면 누를 길이 사라진다.
+    REQUIRE(open.children()[0]->accessibility().expanded.has_value() == false);
+
+    // 접을 길이 없는 묶음은 펼침을 알리지 않는다.
     const luil::group_element still { { .owner = u8"fixed", .title = u8"고정", .collapsed = true } };
-    REQUIRE(still.accessibility().expanded == false);
+    REQUIRE(still.accessibility().expanded.has_value() == false);
     REQUIRE(still.children()[0]->accessibility().role == luil::access_role::static_text);
+    REQUIRE(still.children()[0]->accessibility().expanded.has_value() == false);
+
+    // 절대 메시지가 있으면 초점이 서는 제목 줄도 같은 펼침을 알린다.
+    const auto set_collapsed = [](const bool next) { return luil::make_app_action(access_state_intent { u8"advanced", next }); };
+    for (const bool collapsed : { false, true })
+    {
+        const luil::group_element section { { .owner = u8"advanced", .title = u8"고급", .collapsed = collapsed, .set_collapsed = set_collapsed } };
+        REQUIRE(section.accessibility().expanded == (collapsed == false));
+        REQUIRE(section.children()[0]->accessibility().role == luil::access_role::button);
+        REQUIRE(section.children()[0]->accessibility().expanded == (collapsed == false));
+    }
 }
 
 TEST_CASE("A caption reads as the title bar and its window buttons carry tooltips", "[ui][access]")
@@ -881,11 +896,17 @@ TEST_CASE("A group collapses through an absolute message and an open group does 
     REQUIRE(first.state == true);
     const access_state_intent again { state_of(luil::plan_access_request(open, { luil::access_command::collapse })) };
     REQUIRE(again.state == first.state);
+    // 초점이 서는 제목 줄도 같은 두 명령을 절대 메시지로 받는다.
+    const luil::ui_element& open_header { *open.children().front() };
+    require_nothing_to_do(luil::plan_access_request(open_header, { luil::access_command::expand }));
+    REQUIRE(state_of(luil::plan_access_request(open_header, { luil::access_command::collapse })).state == true);
 
     // 절대 메시지가 없으면 토글 클릭으로 물러서지 않는다 — 그 길이 곧 겹쳐
     // 뒤집히는 길이라, 이 자리에서 할 수 없는 일로 거절된다.
     const luil::group_element toggle_only { { .owner = u8"legacy", .title = u8"옛", .toggle = tagged_action(u8"legacy") } };
     REQUIRE(luil::plan_access_request(toggle_only, { luil::access_command::collapse }).has_value() == false);
+    // 그런 제목 줄은 누르는 단추로 남는다.
+    REQUIRE(tag_of(luil::plan_access_request(*toggle_only.children().front(), { luil::access_command::invoke })) == u8"legacy");
     // 토글 없이 절대 메시지만 있으면 머리행의 클릭이 그 factory에서 나온다.
     const luil::group_element absolute_only { { .owner = u8"advanced", .title = u8"고급", .collapsed = true, .set_collapsed = set_collapsed } };
     const luil::ui_element& header { *absolute_only.children().front() };

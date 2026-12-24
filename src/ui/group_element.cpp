@@ -15,6 +15,7 @@
 #include "include/core/SkTypeface.h"
 
 #include <algorithm>
+#include <functional>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -23,13 +24,15 @@ namespace luil {
     namespace {
         // 접이식 섹션의 제목 줄이다.
         // 펼침 표시 글리프와 제목을 그리고, 토글이 있으면 줄 전체가 눌린다.
+        // 초점이 서는 자리라 펼침 상태와 펼치기·접기도 여기서 답한다.
         class group_header_element final : public ui_element
         {
         public:
-            group_header_element(std::u8string owner, std::u8string title, const bool collapsed, const ui_action& toggle)
+            group_header_element(std::u8string owner, std::u8string title, const bool collapsed, const ui_action& toggle, std::function<input_action(bool collapsed)> set_collapsed)
                 : ui_element { ui_element_id { ui_element_kind::group_header, std::move(owner) } }
                 , title_ { std::move(title) }
                 , collapsed_ { collapsed }
+                , set_collapsed_ { std::move(set_collapsed) }
             {
                 if (toggle == nullptr)
                     return;
@@ -66,12 +69,29 @@ namespace luil {
             [[nodiscard]] access_info accessibility() const override
             {
                 // 누를 수 있으면 접기 단추이고, 아니면 제목 글일 뿐이다.
-                return { .role = action(ui_trigger::left_click) != nullptr ? access_role::button : access_role::static_text, .name = title_ };
+                access_info info { .role = action(ui_trigger::left_click) != nullptr ? access_role::button : access_role::static_text, .name = title_ };
+                // 펼침은 절대 메시지가 있을 때만 싣는다. 펼침을 실으면 보조 기술은 이 단추를 누르는 대신 펼치고
+                // 접으므로, `toggle`만 있는 줄에 실으면 누를 길이 사라진다.
+                if (set_collapsed_ != nullptr)
+                    info.expanded = collapsed_ == false;
+                return info;
+            }
+
+            [[nodiscard]] std::optional<std::vector<input_action>> access_actions(const access_request& request) const override
+            {
+                if (request.command == access_command::expand || request.command == access_command::collapse)
+                {
+                    if (set_collapsed_ == nullptr)
+                        return std::nullopt;
+                    return std::vector<input_action> { set_collapsed_(request.command == access_command::collapse) };
+                }
+                return ui_element::access_actions(request);
             }
 
         private:
             std::u8string title_ {};
             bool collapsed_ { false };
+            std::function<input_action(bool collapsed)> set_collapsed_ {};
         };
     }
 
@@ -87,7 +107,7 @@ namespace luil {
             const bool target { config_.collapsed == false };
             toggle = [this, target](const ui_action_context&) -> std::vector<input_action> { return { config_.set_collapsed(target) }; };
         }
-        auto header { std::make_unique<group_header_element>(config_.owner, config_.title, config_.collapsed, toggle) };
+        auto header { std::make_unique<group_header_element>(config_.owner, config_.title, config_.collapsed, toggle, config_.set_collapsed) };
         header_ = header.get();
         add_child(std::move(header));
 
@@ -138,7 +158,11 @@ namespace luil {
     {
         // 접힌 그룹의 내용은 tree에 아예 없다 — "접혀 있지만 존재하는 자식"이
         // 아니라 접힘이 곧 없음이다 (accessibility-design.md).
-        return { .role = access_role::group, .name = config_.title, .expanded = config_.collapsed == false };
+        access_info info { .role = access_role::group, .name = config_.title };
+        // 접을 길이 없는 묶음에는 펼침이 없다. 실으면 접을 수 있는 것처럼 알리고 접기는 거절된다.
+        if (config_.toggle != nullptr || config_.set_collapsed != nullptr)
+            info.expanded = config_.collapsed == false;
+        return info;
     }
 
     std::optional<std::vector<input_action>> group_element::access_actions(const access_request& request) const
