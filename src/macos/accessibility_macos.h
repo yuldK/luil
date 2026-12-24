@@ -41,6 +41,8 @@ namespace luil::macos {
     struct accessibility_update
     {
         // 이 view의 표면 표식이다 (주 창은 빈 것, 보조 창·도킹 판은 그 id).
+        //  - popup 판은 자기 tree를 겹으로 건네므로 판이 붙은 앵커 표면의 표식을 싣고 `tree`는 비운다. 요소는 표식으로 tree를
+        //    찾으므로, 겹의 표식을 여기에도 실으면 tree 없는 이 자리가 먼저 잡혀 판의 요소가 모두 비어 보인다.
         std::u8string surface {};
         // 이 view가 그리는 tree다. 없으면(첫 frame 전) 자식이 없다.
         std::shared_ptr<const ui_tree> tree {};

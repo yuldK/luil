@@ -3317,8 +3317,9 @@ namespace luil::macos {
             if (surface.accessibility == nullptr || host_ == nullptr)
                 return;
             accessibility_update update {};
-            update.surface = surface.id;
-            // popup 판은 판 하나를 덮는 겹 하나로 건넨다. 흘린 양을 다리가 함께 본다.
+            // popup 판은 판 하나를 덮는 겹 하나로 건넨다. 흘린 양을 다리가 함께 본다. 표면 표식은 앵커의 것이다 —
+            // 판의 표식을 두 자리에 실으면 요소가 겹의 tree를 찾지 못한다 (`accessibility_update::surface`).
+            update.surface = surface.popup.has_value() ? surface.popup->anchor : surface.id;
             if (surface.popup.has_value())
                 update.overlays.push_back(accessibility_overlay { surface.id, tree,
                     rect_f { 0.0f, 0.0f, static_cast<float>(surface.width), static_cast<float>(surface.height) }, surface.popup->scroll_y });
