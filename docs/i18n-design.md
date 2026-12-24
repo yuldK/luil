@@ -147,7 +147,7 @@ label.text = app_strings::format(strings_, app_strings::key::files_selected, cou
 
 - 원본은 `assets/strings/ko.json`·`en.json`이고 기본 언어는 `ko`다. 키는 `default_text` 함수 이름이다([default-text-design.md](default-text-design.md). 키 목록은 흡수 문서).
 - 생성 헤더는 내부 표라 설치하지 않는 자리(`LUIL_GENERATED_PRIVATE_INCLUDE_DIRECTORY`, [CMakeLists.txt](../CMakeLists.txt) 73~76행)에 둔다. 경로는 `luil/generated/library_text.h`이고 이름 공간은 `luil::library_text`다. `luil_core`만 include한다. 함수와 키의 짝은 `string_table_tests`가 잠그고 글자 기대값은 `default_text_tests`가 든다.
-- `LUIL_STRINGS` 캐시 변수(폴더, 기본 `assets/strings`)로 소비자가 통째로 바꾼다(`LUIL_STYLE` 선례, 68~71행, 결정 5). 키 집합은 저장소의 `assets/strings/ko.json`과 같아야 하고 기본 언어는 `ko` 그대로다. 생성기의 `REFERENCE_FILE` 인자가 이 일치를 본다. 언어 파일은 더해도 된다. `ja.json`을 더하면 라이브러리 기본 문구에 일본어가 선다.
+- `LUIL_STRINGS` 캐시 변수(폴더, 기본 `assets/strings`)로 소비자가 통째로 바꾼다(`LUIL_STYLE` 선례, 68~71행, 결정 5). 키 집합은 저장소의 `assets/strings/ko.json`과 같아야 하고 기본 언어는 `ko` 그대로다. 생성기의 `REFERENCE_FILE` 인자가 이 일치를 본다. 키마다 모든 언어의 꼴(글·복수형)도 저장소 파일과 같아야 하고, 자리 값은 저장소 파일이 그 키에 밝힌 이름(없으면 그 글이 쓴 이름)만 쓸 수 있다. 값을 넘기는 코드가 저장소 파일을 보므로, 바꿔친 표가 스스로 밝힌 `arguments`로는 이름을 늘리지 못한다. 그 밖의 이름을 받으면 화면과 화면 읽기에 `{이름}`이 글자 그대로 나온다. 언어 파일은 더해도 된다. `ja.json`을 더하면 라이브러리 기본 문구에 일본어가 선다.
 
 **앱 표.**
 
