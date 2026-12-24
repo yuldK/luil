@@ -439,8 +439,10 @@ namespace luil {
             return [change, factor](const ui_action_context&) -> std::vector<input_action> { return { change(factor, {}) }; };
         };
         button(ui_element_kind::zoom_decrease, config.decrease_label, default_text::zoom_decrease(), zoom_action(1.0f / 1.2f), config.view.zoom_by != nullptr && config.view.zoom > config.view.minimum_zoom);
-        std::string percent { std::to_string(std::round(static_cast<double>(std::clamp(config.view.zoom, config.view.minimum_zoom, config.view.maximum_zoom)) * 100.0)) };
-        percent.resize(percent.find('.'));
+        // 정수로 옮겨 적는다. 실수를 글로 바꾸면 소수점이 앱의 C 로캘을 따라 '.'이 아닐 수 있다.
+        //  - 정수에 담을 수 없는 배율은 상한에서 멈춘다.
+        const double scaled { static_cast<double>(std::clamp(config.view.zoom, config.view.minimum_zoom, config.view.maximum_zoom)) * 100.0 };
+        std::string percent { std::to_string(std::llround(std::min(scaled, 1.0e18))) };
         percent += "%";
         add_child(std::make_unique<label_element>(ui_element_id { ui_element_kind::zoom_label, config.view.owner }, label_config { .text = std::u8string { percent.begin(), percent.end() } }));
         button(ui_element_kind::zoom_increase, config.increase_label, default_text::zoom_increase(), zoom_action(1.2f), config.view.zoom_by != nullptr && config.view.zoom < config.view.maximum_zoom);

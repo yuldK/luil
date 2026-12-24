@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <chrono>
+#include <clocale>
 #include <limits>
 #include <memory>
 #include <stdexcept>
@@ -1348,6 +1349,31 @@ TEST_CASE("Zoom control buttons are named in the default language and the app ca
     controls.increase_label.clear();
     controls.fit_label = u8"Fit";
     REQUIRE(button_names(controls) == std::vector<std::u8string> { u8"축소", u8"확대", u8"Fit" });
+}
+
+TEST_CASE("Zoom controls write the percent without a decimal point in a comma decimal locale", "[zoom]")
+{
+    // C 로캘은 process 전체의 것이라 끝나면 되돌린다.
+    struct numeric_locale
+    {
+        std::string previous { std::setlocale(LC_NUMERIC, nullptr) };
+
+        ~numeric_locale()
+        {
+            static_cast<void>(std::setlocale(LC_NUMERIC, previous.c_str()));
+        }
+    };
+
+    const numeric_locale restore {};
+    if (std::setlocale(LC_NUMERIC, "de-DE") == nullptr && std::setlocale(LC_NUMERIC, "de_DE.UTF-8") == nullptr)
+        SKIP("No comma decimal locale");
+    if (std::to_string(1.5).find(',') == std::string::npos)
+        SKIP("The locale does not change the decimal point");
+
+    auto settings { config() };
+    settings.zoom = 1.256f;
+    const luil::zoom_controls_element element { { .view = settings } };
+    REQUIRE(element.children()[1]->accessibility().name == u8"126%");
 }
 
 TEST_CASE("Zoom controls without content bounds leave the fit label unused and keep the other buttons named", "[zoom][default-text]")
