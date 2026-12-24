@@ -659,6 +659,8 @@ luil_add_source_filter(luil_files "win32/surface"
     win32/dpi_scale.h
     win32/docked_surface.cpp
     win32/docked_surface.h
+    win32/main_surface.cpp
+    win32/main_surface.h
     win32/secondary_surface.cpp
     win32/secondary_surface.h
     win32/system_appearance_win32.cpp
