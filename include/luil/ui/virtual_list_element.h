@@ -32,9 +32,8 @@ namespace luil {
         // 이 행의 높이다 (논리 픽셀).
         // 0이면 `virtual_list_config::row_height`다 — "없음은 언제나 0으로
         // 말한다"는 `stack_item`의 규칙 그대로다.
-        //  - 값이 섞여 있어도 된다. 창에 걸치는 범위는 앞에서부터 더한 합으로
-        //    찾으므로 항목 수에 비례한 일이 한 번 생기는데, 그것은 **더하기뿐**이라
-        //    행을 짓는 것과 견줄 비용이 아니다.
+        //  - 값이 섞여 있어도 된다. 목록은 만들 때 앞에서부터 한 번 더해 행의 시작점을 남기므로 항목 수에 비례한 일이
+        //    element마다 한 번 생기는데, 그것은 **더하기뿐**이라 행을 짓는 것과 견줄 비용이 아니다.
         float height { 0.0f };
         // 거짓이면 흐리게 그리고 고를 수 없다 (키보드도 건너뛴다).
         bool enabled { true };
@@ -511,6 +510,9 @@ namespace luil {
         scroll_area_element* area_ { nullptr };
         ui_element* lane_ { nullptr };
         float content_height_ { 0.0f };
+        // 행의 시작점이다 (모델 차례, 마지막은 전체 높이). 만들 때 한 번 더해 두고 배치·행 짓기·되살리기가 읽는다.
+        // 격자는 줄 수로 재므로 비어 있다.
+        std::vector<float> offsets_ {};
         virtual_list_range realized_ {};
         // 행을 이미 지었는가.
         //

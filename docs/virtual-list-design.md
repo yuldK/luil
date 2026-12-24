@@ -56,7 +56,7 @@
 | `enabled` | 거짓이면 흐리게 그리고 키보드도 건너뛴다 |
 | `role` | 비면 항목이다. `header`·`group`·`static_text`·`separator`면 항목이 아닌 줄(묶음 제목·구분 줄)이다 |
 
-`height`가 0이 "없음"인 것은 `stack_item`과 같은 규칙이다. 값이 섞여 있어도 되고, 그때 창에 걸치는 범위는 앞에서부터 더한 합으로 찾는다. 항목 수에 비례한 일이 한 번 생기지만 그것은 **더하기뿐**이라 행을 짓는 것과 견줄 비용이 아니다.
+`height`가 0이 "없음"인 것은 `stack_item`과 같은 규칙이다. 값이 섞여 있어도 되고, 그때 창에 걸치는 범위는 앞에서부터 더한 합으로 찾는다. 목록은 그 합을 만들 때 한 번만 한다 ([모델 크기와 비용](#모델-크기와-비용)). 항목 수에 비례한 일이 한 번 생기지만 그것은 **더하기뿐**이라 행을 짓는 것과 견줄 비용이 아니다.
 
 ### 제목 줄과 구분 줄
 
@@ -378,13 +378,17 @@ config.selection_view = state.all_selected
 
 ## 모델 크기와 비용
 
-걸치는 구간(`virtual_list_visible_range`)·행 자리(`virtual_list_row_span`)·내용 높이(`virtual_list_content_height`)는 앞에서부터 높이를 더해 답하므로 frame마다 **모델 크기에 비례**한다. 더하기뿐이라 행을 짓는 것보다 훨씬 싸서 누적 높이 캐시를 두지 않았다. 캐시를 둔다면 `shared_items`의 동일성(같은 `shared_ptr`)에 묶고, frame 사이에 살 자리는 `text_area_wrap_cache`처럼 앱이 넘긴다.
+내용 높이를 알려면 모델의 높이를 모두 더해야 하므로 frame마다 **모델 크기에 비례**하는 일이 있다. 목록은 그 일을 **한 번만** 한다. element를 만들 때 한 번 더해 행의 시작점을 남기고, 걸치는 구간은 시작점의 이분 탐색으로, 행 자리는 색인으로 답한다. 배치·행 짓기·되살리기는 높이를 처음부터 다시 더하지 않는다. 격자는 줄 수로 재므로 더하는 일이 없다.
+
+순수 함수(`virtual_list_visible_range`·`virtual_list_row_span`·`virtual_list_content_height`)는 부를 때마다 앞에서부터 더한다. 구간 함수는 창 아래에 닿으면 멈춘다.
+
+frame 사이에 남는 누적 높이 캐시는 두지 않는다. 더하기뿐이라 행을 짓는 것보다 훨씬 싸다. 둔다면 `shared_items`의 동일성(같은 `shared_ptr`)에 묶고, frame 사이에 살 자리는 `text_area_wrap_cache`처럼 앱이 넘긴다.
 
 [virtual_list_benchmark_tests.cpp](../tests/virtual_list_benchmark_tests.cpp)가 세 함수와 "끝자락에서 frame 하나 짓고 배치하기"의 시간을 잰다. 기본 실행에서는 숨는 태그(`[.]`)다.
 
 ## 검증 지침
 
-[virtual_list_element_tests.cpp](../tests/virtual_list_element_tests.cpp)는 다섯 순수 함수(내용 높이·행 자리·걸치는 구간·걸음·글자 탐색)를 창도 tree도 없이 검증하고, 그 위에서 만 줄 모델의 실현 범위, 창 밖 커서 행, 막대까지 뺀 단일 Tab 자리(`activate`만 든 목록이 자리인 것과 둘 다 없으면 자리가 아닌 것을 함께), 커스텀 행의 소유 경계, 방향키·Page·Home/End의 메시지 짝, Space·Enter가 내는 커서 행의 실행과 행 아래 빈 자리를 누른 것이 아무것도 내지 않는 것, 행 누름이 내는 `select`+`move` 짝, 모델 전체를 도는 글자 탐색과 한글 이름에서 같은 글자가 후보를 도는 것, 범위 밖 스크롤의 다듬기를 확인한다.
+[virtual_list_element_tests.cpp](../tests/virtual_list_element_tests.cpp)는 다섯 순수 함수(내용 높이·행 자리·걸치는 구간·걸음·글자 탐색)를 창도 tree도 없이 검증하고, 그 위에서 만 줄 모델의 실현 범위, 창 밖 커서 행, 막대까지 뺀 단일 Tab 자리(`activate`만 든 목록이 자리인 것과 둘 다 없으면 자리가 아닌 것을 함께), 커스텀 행의 소유 경계, 방향키·Page·Home/End의 메시지 짝, Space·Enter가 내는 커서 행의 실행과 행 아래 빈 자리를 누른 것이 아무것도 내지 않는 것, 행 누름이 내는 `select`+`move` 짝, 모델 전체를 도는 글자 탐색과 한글 이름에서 같은 글자가 후보를 도는 것, 범위 밖 스크롤의 다듬기를 확인한다. 목록을 짓고 배치할 때 행 높이를 읽는 횟수가 모델 한 번과 지은 행만큼인 것도 여기서 센다.
 
 [virtual_list_access_tests.cpp](../tests/virtual_list_access_tests.cpp)는 천 줄 모델에서 지어지지 않은 항목의 id·색인·이름, 창 밖 상한보다 많은 선택 읽기, 따로 지은 행의 상태·실행과 `build_row`를 부르지 않는 것, 들이기의 스크롤 양, 평평한 목록과 계층의 형제 자리, 같은 키를 보이는 두 목록의 행 자리표가 갈리고 각 모델이 제 행만 아는 것을 확인한다. UIA 쪽(찾기·읽기·들이기와 들인 뒤 같은 provider가 tree의 행으로 답하는 것)은 [uia_provider_tests.cpp](../tests/uia_provider_tests.cpp)다.
 

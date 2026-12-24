@@ -6,6 +6,7 @@
 #include "luil/ui/text_block.h"
 #include "ui/hover_ink.h"
 #include "ui/tree_expander.h"
+#include "ui/virtual_list_probe.h"
 
 #include "include/core/SkCanvas.h"
 #include "include/core/SkFont.h"
@@ -24,10 +25,14 @@
 
 namespace luil {
     namespace {
+        // 행 높이를 읽은 횟수다 (`virtual_list_height_reads_for_test`).
+        thread_local std::size_t height_reads { 0 };
+
         // 항목 하나가 차지하는 높이다 (논리 픽셀).
         // 0은 "없음"이라 기본값으로 물러선다 (`stack_item`과 같은 규칙).
         [[nodiscard]] float item_height(const virtual_list_item& item, const float row_height) noexcept
         {
+            ++height_reads;
             return item.height > 0.0f ? item.height : row_height;
         }
 
@@ -41,6 +46,27 @@ namespace luil {
         [[nodiscard]] constexpr bool structural_item_role(const access_role role) noexcept
         {
             return role == access_role::header || role == access_role::group || role == access_role::static_text || role == access_role::separator;
+        }
+
+        // 창 `[top, top + viewport_height)`에 걸치는 행에 overscan을 더한 구간이다. `offsets`는 행의 시작점을 모델 차례로
+        // 담고 마지막이 전체 높이다. 높이를 다시 읽지 않고 이분 탐색으로 찾는다.
+        //  - 걸침의 판정은 `virtual_list_visible_range`와 같다 (반열린 구간, 높이 0인 행은 걸치지 않는다).
+        [[nodiscard]] virtual_list_range range_within(
+            const std::vector<float>& offsets, const float scroll_offset, const float viewport_height, const int overscan) noexcept
+        {
+            if (offsets.size() < 2u || viewport_height <= 0.0f)
+                return {};
+            const std::size_t count { offsets.size() - 1u };
+            const float top { scroll_offset > 0.0f ? scroll_offset : 0.0f };
+            // 첫 행은 아래 끝이 창 위를 넘는 것이고, 끝은 시작점이 창 아래(또는 내용 끝)에 닿는 첫 행이다.
+            const auto first_bottom { std::upper_bound(offsets.begin() + 1, offsets.end(), top) };
+            const std::size_t begin { static_cast<std::size_t>(first_bottom - (offsets.begin() + 1)) };
+            const float bottom { std::min(top + viewport_height, offsets.back()) };
+            const std::size_t end { static_cast<std::size_t>(std::lower_bound(offsets.begin(), offsets.end(), bottom) - offsets.begin()) };
+            if (begin >= end)
+                return {};
+            const std::size_t margin { overscan > 0 ? static_cast<std::size_t>(overscan) : 0u };
+            return { begin > margin ? begin - margin : 0u, end + margin < count ? end + margin : count };
         }
 
         // `from`에서 시작해 `direction` 방향으로 `count`칸 옮긴 활성 항목이다.
@@ -408,6 +434,11 @@ namespace luil {
         return scroll_offset + luil::scroll_delta_to_reveal(begin, length, scroll_offset, viewport_height);
     }
 
+    std::size_t virtual_list_height_reads_for_test() noexcept
+    {
+        return height_reads;
+    }
+
     float virtual_list_content_height(const std::span<const virtual_list_item> items, const float row_height) noexcept
     {
         float total { 0.0f };
@@ -482,6 +513,9 @@ namespace luil {
                 end = index + 1u;
             }
             offset = row_bottom;
+            // 창 아래에서 시작하는 행부터는 걸칠 것이 없다.
+            if (offset >= bottom)
+                break;
         }
         if (begin >= end)
             return {};
@@ -561,7 +595,18 @@ namespace luil {
             content_height_ = static_cast<float>(grid_rows(model().size(), columns_)) * config_.row_height;
         }
         else
-            content_height_ = virtual_list_content_height(model(), config_.row_height);
+        {
+            // 모델의 높이를 읽는 것은 여기 한 번이다. 행의 시작점을 남겨 배치·행 짓기·되살리기가 다시 더하지 않는다.
+            offsets_.reserve(model().size() + 1u);
+            float total { 0.0f };
+            offsets_.push_back(total);
+            for (const virtual_list_item& item : model())
+            {
+                total += item_height(item, config_.row_height);
+                offsets_.push_back(total);
+            }
+            content_height_ = total;
+        }
 
         // 커서는 앱이 이름 댄 항목이고, 없으면 고른 항목이며, 그것도 없으면
         // 첫 활성 항목이다. 세 단계가 한곳에 있어야 키보드·그리기·접근성이
@@ -840,7 +885,11 @@ namespace luil {
     virtual_list_span virtual_list_element::span_of(const std::size_t index) const noexcept
     {
         if (grid() == false)
-            return virtual_list_row_span(model(), config_.row_height, index);
+        {
+            if (index >= model().size())
+                return {};
+            return { offsets_[index], item_height(model()[index], config_.row_height) };
+        }
         if (index >= model().size())
             return {};
         return { static_cast<float>(index / columns_) * config_.row_height, config_.row_height };
@@ -1030,7 +1079,7 @@ namespace luil {
                     realized_ = {};
             }
             else
-                realized_ = virtual_list_visible_range(model(), config_.row_height, offset, viewport_height_, config_.overscan);
+                realized_ = range_within(offsets_, offset, viewport_height_, config_.overscan);
             build_rows();
         }
         // 이름은 안쪽 영역을 지나 막대까지 이어진다 (`list_element`와 같은 줄).
@@ -1191,14 +1240,14 @@ namespace luil {
     void virtual_list_element::build_rows()
     {
         auto* const lane { static_cast<virtual_lane_element*>(lane_) };
-        const auto realize = [this, lane](const std::size_t index, const float begin) {
+        const auto realize = [this, lane](const std::size_t index) {
             const virtual_list_item& item { model()[index] };
             const bool selected { chosen(item) };
             // 격자는 줄 안의 칸 자리를 함께 준다. 줄의 위는 색인에서 바로 나온다.
             if (grid())
                 lane->add_row(make_row(index, selected, true), span_of(index), index % columns_, columns_);
             else
-                lane->add_row(make_row(index, selected, true), { begin, item_height(item, config_.row_height) });
+                lane->add_row(make_row(index, selected, true), span_of(index));
         };
 
         // 창에 걸치지 않아도 짓는 행이다.
@@ -1242,20 +1291,15 @@ namespace luil {
         }
         std::sort(offscreen.begin(), offscreen.end());
 
-        // 행은 모델 차례로 짓는다 — 보조 기술이 형제를 따라 읽는 차례가 화면의 차례와 같다.
-        // 앞부분의 합은 한 번만 더한다. 매 행마다 0부터 더하면 목록 끝의 수십 행을 짓는 비용이 제곱으로 는다.
-        const std::size_t last { std::max(realized_.end, offscreen.empty() ? std::size_t { 0 } : offscreen.back() + 1u) };
+        // 행은 모델 차례로 짓는다 — 보조 기술이 형제를 따라 읽는 차례가 화면의 차례와 같다. 창 밖의 행은 창의 앞뒤에
+        // 나뉘어 선다 (위에서 모은 것은 창의 구간과 겹치지 않는다).
         auto next_offscreen { offscreen.begin() };
-        float begin { 0.0f };
-        for (std::size_t index = 0; index < last; ++index)
-        {
-            const bool in_window { index >= realized_.begin && index < realized_.end };
-            if (in_window || (next_offscreen != offscreen.end() && *next_offscreen == index))
-                realize(index, begin);
-            if (next_offscreen != offscreen.end() && *next_offscreen == index)
-                ++next_offscreen;
-            begin += item_height(model()[index], config_.row_height);
-        }
+        for (; next_offscreen != offscreen.end() && *next_offscreen < realized_.begin; ++next_offscreen)
+            realize(*next_offscreen);
+        for (std::size_t index = realized_.begin; index < realized_.end && index < model().size(); ++index)
+            realize(index);
+        for (; next_offscreen != offscreen.end(); ++next_offscreen)
+            realize(*next_offscreen);
     }
 
     void virtual_list_element::draw(draw_context& context, const interaction_snapshot& interaction) const
