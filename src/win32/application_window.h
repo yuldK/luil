@@ -203,7 +203,7 @@ namespace luil::win32 {
         [[nodiscard]] bool rounded_popups() const noexcept;
         void publish_platform();
 
-        // --- popup 오버레이 ---
+        // --- popup 오버레이: application_window_popups.cpp ---
         // popup 창이 화면에 서는 자리와 보이는 높이다 (물리 픽셀).
         struct popup_screen_area
         {
