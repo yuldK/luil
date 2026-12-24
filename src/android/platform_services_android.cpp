@@ -3,6 +3,7 @@
 
 #include "android/android_locale.h"
 #include "android/android_text_input.h"
+#include "android/atomic_file_rules.h"
 #include "android/errno_text.h"
 #include "android/java_vm.h"
 #include "host/font_registry.h"
@@ -10,13 +11,16 @@
 #include <jni.h>
 
 #include <cerrno>
+#include <climits>
 #include <cstdlib>
+#include <optional>
 #include <string>
 #include <utility>
 
 #include <fcntl.h>
 #include <sys/file.h>
 #include <sys/resource.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 // 플랫폼 도구의 Android 쪽이다 (platform-services-design.md). 뜻이 있는 것은 POSIX 호출로 같은 일을 하고,
@@ -110,6 +114,39 @@ namespace luil {
             }
             return true;
         }
+
+        // `android::follow_links`에 넘기는 읽기다. 링크가 아니거나 없는 경로면 빈 값, 링크인데 읽지 못했으면 빈 글이다.
+        [[nodiscard]] std::optional<std::string> read_link(const std::string& path)
+        {
+            struct stat information {};
+            if (::lstat(path.c_str(), &information) != 0 || S_ISLNK(information.st_mode) == false)
+                return std::nullopt;
+            char link[PATH_MAX] {};
+            const ssize_t length { ::readlink(path.c_str(), link, sizeof(link)) };
+            if (length < 0)
+                return std::string {};
+            if (static_cast<std::size_t>(length) >= sizeof(link))
+            {
+                errno = ENAMETOOLONG;
+                return std::string {};
+            }
+            return std::string { link, static_cast<std::size_t>(length) };
+        }
+
+        // 이름 바꾸기로 놓는 파일은 임시 파일의 권한(0600)을 갖는다. 바꾸기 전에 대상의 그룹과 권한을 옮겨, 저장할 때마다
+        // 다른 사용자·도구의 접근이 끊기거나 실행 비트가 사라지지 않게 한다. 옮기지 못해도 저장은 한다.
+        void carry_over_permissions(const struct stat& existing, const int file) noexcept
+        {
+            unsigned int permissions { static_cast<unsigned int>(existing.st_mode) & 0777u };
+            // 남의 소유는 바꿀 권한이 없으면 지금 사용자가 갖는다.
+            if (::fchown(file, existing.st_uid, existing.st_gid) != 0 && ::fchown(file, static_cast<uid_t>(-1), existing.st_gid) != 0)
+            {
+                struct stat made {};
+                if (::fstat(file, &made) != 0 || made.st_gid != existing.st_gid)
+                    permissions = android::permissions_without_group(permissions);
+            }
+            static_cast<void>(::fchmod(file, static_cast<mode_t>(permissions)));
+        }
     }
 
     bool reset_file_save_revision(const std::u8string_view path)
@@ -133,14 +170,23 @@ namespace luil {
     {
         if (path.empty())
             return { platform_status::failed, u8"The file path is empty.", std::nullopt };
-        const std::string target { narrow(path) };
+        const std::optional<std::string> resolved { android::follow_links(narrow(path), read_link) };
+        if (resolved.has_value() == false)
+            return errno_failure(u8"Failed to follow the symbolic link");
+        const std::string& target { *resolved };
+        struct stat existing {};
+        const bool replacing { ::stat(target.c_str(), &existing) == 0 && S_ISREG(existing.st_mode) };
+        // `mkstemp`의 파일은 0600이라, 권한을 옮기기 전까지 소유자만 새 내용을 읽는다. 새 문서는 그 권한 그대로 둔다.
         std::string temporary { target + ".tmp.XXXXXX" };
         const int file { ::mkstemp(temporary.data()) };
         if (file < 0)
             return errno == ENOENT ? platform_result { platform_status::failed, u8"The folder of the file does not exist.", std::nullopt } : errno_failure(u8"Failed to create the temporary file");
         static_cast<void>(::fcntl(file, F_SETFD, FD_CLOEXEC));
         // 다 쓰고 디스크까지 내린 뒤에만 이름을 바꾼다. 그 앞에서 끊기면 옛 파일이 그대로다.
-        const bool written { write_all(file, contents) && ::fsync(file) == 0 };
+        bool written { write_all(file, contents) };
+        if (written && replacing)
+            carry_over_permissions(existing, file);
+        written = written && ::fsync(file) == 0;
         const platform_result failed_write { written ? success() : errno_failure(u8"Failed to write the temporary file") };
         const int closed { ::close(file) };
         if (closed != 0 && written)

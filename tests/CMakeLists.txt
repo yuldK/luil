@@ -195,10 +195,12 @@ add_executable(luil_core_tests
     string_table_tests.cpp)
 # IME 연결은 OS 헤더를 쓰지 않아 Windows에서도 지연·선택 회귀를 실행할 수 있다.
 # 기기 요청의 값 변환(Java 상수를 옮길 뿐이다)과 실행 중 실패를 앱에 내는 차례도 같다.
+# 원자적 파일 교체는 대상을 고르는 규칙(헤더만 있다)을 어디서나 보고, 실제 파일의 권한과 링크는 기기에서만 본다.
 target_sources(luil_core_tests PRIVATE
     "${LUIL_SOURCE_DIRECTORY}/android/android_text_input.cpp"
     "${LUIL_SOURCE_DIRECTORY}/android/device_request.cpp"
     "${LUIL_SOURCE_DIRECTORY}/android/runtime_failure_queue.cpp"
+    android_atomic_file_tests.cpp
     android_runtime_failure_tests.cpp
     android_text_input_tests.cpp
     device_request_tests.cpp)
