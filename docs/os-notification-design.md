@@ -113,7 +113,7 @@ namespace luil::win32 {
 
 쓰기에 실패하면 시작은 이어지고 `notification_status()`가 `unsupported`, `show_notification`이 그 오류 글로 `failed`다. 라이브러리는 항목을 스스로 지우지 않는다. 앱이 꺼진 뒤에도 알림 센터의 알림이 앱을 가리켜야 해서다. 지우는 것은 앱의 제거 길(`unregister_app_identity`)이다. 실행 파일을 옮기면 다음 실행이 경로를 고쳐 쓴다. `run_application_window` 전에 `show_notification`을 부르면 식별이 아직 없어 `unsupported`다.
 
-**COM 활성화기.** `run()`이 `on_started` 뒤, 사건 받는 창을 단 다음에 `CoRegisterClassObject(clsid, CLSCTX_LOCAL_SERVER, REGCLS_MULTIPLEUSE)`로 `INotificationActivationCallback`을 짓는 클래스 개체를 건다(`register_notification_activator`). `window_environment::instance`가 있고 첫째가 아니면 걸지 않는다. 둘째가 걸면 COM이 어느 쪽으로 보낼지 모른다. host를 거두기 전에 `CoRevokeClassObject`로 푼다. 푸는 자리는 사건 받는 창을 떼는 `detach_notification_window` 안이라 `host_.reset()` 세 자리의 줄이 하나씩이다. 걸지 못하면 떠 있는 동안의 눌림은 `Activated`로 받는다. UI thread STA(`run_application_window`가 세운다)에서 건 개체라 `Activate`가 UI thread의 메시지 펌프로 온다. `Activate`는 `invokedArgs`의 `luil:<id>`를 읽어 큐에 넣고 곧 돌아온다. 활성화기를 걸면 `Activated`는 잇지 않는다. 같은 눌림이 두 길로 오지 않게 하려는 것이다. 명령 줄에 `-luil-notification`이나 COM이 덧붙이는 `-Embedding`(`/Embedding`도, 대소문자 무시)이 있으면 `notification_launch`가 참이고, 그 실행의 첫 눌림은 `launched`다. `run_application_window`가 식별을 세울 때 명령 줄을 읽어 둔다.
+**COM 활성화기.** `run()`이 `on_started` 뒤, 사건 받는 창을 단 다음에 `CoRegisterClassObject(clsid, CLSCTX_LOCAL_SERVER, REGCLS_MULTIPLEUSE)`로 `INotificationActivationCallback`을 짓는 클래스 개체를 건다(`register_notification_activator`). `window_environment::instance`가 있고 첫째가 아니면 걸지 않는다. 둘째가 걸면 COM이 어느 쪽으로 보낼지 모른다. host를 거두기 전에 `CoRevokeClassObject`로 푼다. 푸는 자리는 사건 받는 창을 떼는 `detach_notification_window` 안이라 host를 멈추는 세 자리의 줄이 하나씩이다. 걸지 못하면 떠 있는 동안의 눌림은 `Activated`로 받는다. UI thread STA(`run_application_window`가 세운다)에서 건 개체라 `Activate`가 UI thread의 메시지 펌프로 온다. `Activate`는 `invokedArgs`의 `luil:<id>`를 읽어 큐에 넣고 곧 돌아온다. 활성화기를 걸면 `Activated`는 잇지 않는다. 같은 눌림이 두 길로 오지 않게 하려는 것이다. 명령 줄에 `-luil-notification`이나 COM이 덧붙이는 `-Embedding`(`/Embedding`도, 대소문자 무시)이 있으면 `notification_launch`가 참이고, 그 실행의 첫 눌림은 `launched`다. `run_application_window`가 식별을 세울 때 명령 줄을 읽어 둔다.
 
 **그림.** Windows는 `encode_png`([image_encode.h](../include/luil/ui/image_encode.h) 30줄)로 `%TEMP%\luil-notifications\<AUMID>\<id>-<번호>.png`에 쓴다. 같은 id를 바꾸거나 거두면 옛 파일을 지운다. 시작할 때 `ToastNotificationHistory::GetHistory`에 없는 id의 파일을 지운다. 알림 센터에 남은 알림이 그림을 잃지 않게 종료 때는 지우지 않는다. Android는 `Bitmap.createBitmap(int[], w, h, ARGB_8888)`로 `setLargeIcon`에 싣는다. 256 px 상한은 바인더 거래 크기를 넘지 않게 하려는 것이다.
 
@@ -161,7 +161,7 @@ namespace luil::win32 {
 ### Win32
 
 - `notification_win32.cpp`가 공개 함수를 정의한다. `IToastNotificationManagerStatics`로 `CreateToastNotifierWithId(aumid)`, `IToastNotificationFactory`로 토스트를 짓고 `put_Tag`·`put_Group` 뒤 `Show`다. 거두기는 `IToastNotificationManagerStatics2::get_History`의 `Remove(tag, group, aumid)`·`Clear(aumid)`다. 링크에 `runtimeobject`를 더한다([src/CMakeLists.txt](../src/CMakeLists.txt) 646~667줄 목록).
-- [win32_window.cpp](../src/win32/win32_window.cpp)에서 잇는 자리는 `run_application_window`의 식별 적용, `run()`의 `on_started` 뒤 사건 받는 곳(주 창 `HWND`) 등록과 활성화기 등록, `handle_window_message`의 `notification_event_message` case와 `snapshot_wake_message`의 다시 내기, `host_.reset()` 세 자리 앞의 해제, `publish_platform()`의 `notifications` 한 줄이다. 능력은 식별이 서고 팩토리를 얻었을 때 참이다.
+- [win32_window.cpp](../src/win32/win32_window.cpp)에서 잇는 자리는 `run_application_window`의 식별 적용, `run()`의 `on_started` 뒤 사건 받는 곳(주 창 `HWND`) 등록과 활성화기 등록, `handle_window_message`의 `notification_event_message` case와 `snapshot_wake_message`의 다시 내기, host를 멈추는 세 자리 앞의 해제, `publish_platform()`의 `notifications` 한 줄이다. 능력은 식별이 서고 팩토리를 얻었을 때 참이다.
 - 레이어드 표시와 Direct3D 합성 창은 같다. 창을 그리지 않는다.
 
 ### Android
