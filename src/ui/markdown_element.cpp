@@ -573,6 +573,11 @@ namespace luil {
             const auto& placed { layouts_[index] };
             const zoom_point origin { bounds().x + placed.origin.x, bounds().y + placed.origin.y };
             const rect_f box { bounds().x + placed.box.x, bounds().y + placed.box.y, placed.box.width, placed.box.height };
+            // 보이지 않는 블록은 그리지 않는다. 긴 문서를 흘리면 대부분이 화면 밖이다.
+            //  - 인용 줄과 글자 획은 상자를 조금 벗어난다. 줄 하나만큼 넉넉히 본다.
+            const float margin { std::max(config_.line_height, 10.0f) * scale };
+            if (context.canvas.quickReject(SkRect::MakeXYWH(box.x - margin, box.y - margin, box.width + margin * 2.0f, box.height + margin * 2.0f)))
+                continue;
             if (block.code)
                 context.canvas.drawRect(SkRect::MakeXYWH(box.x, box.y, box.width, box.height), solid_paint(context.palette.input_background));
             if (block.rule || block.quote)
