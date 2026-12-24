@@ -271,6 +271,37 @@ TEST_CASE("macOS WebSocket keeps an idle connection open past connect_timeout", 
     client->stop();
 }
 
+// 1분 넘게 걸려 평소에는 돌지 않는다. `luil_net_tests "[.websocket-keepalive-live]"`로 올린다.
+//  - `/noread`는 upgrade에만 답하고 읽지 않으므로 ping에도 답하지 않는다. `/patient`는 답한다.
+//  - 언제 묻고 언제 끊는지의 셈은 macos_websocket_keepalive_tests.cpp가 본다.
+TEST_CASE("Live: macOS WebSocket gives up on a peer that answers no ping and keeps one that does", "[.websocket-keepalive-live]")
+{
+    websocket_test_server server {};
+    REQUIRE(server.port() != 0);
+    event_log quiet_log {};
+    event_log dead_log {};
+    auto quiet { connect(quiet_log, server.url("/patient")) };
+    auto dead { connect(dead_log, server.url("/noread")) };
+    REQUIRE(quiet_log.wait(opened_or_closed));
+    REQUIRE(dead_log.wait(opened_or_closed));
+    REQUIRE(has_kind(dead_log.snapshot(), websocket_event_kind::opened));
+
+    const auto started { std::chrono::steady_clock::now() };
+    REQUIRE(dead_log.wait(closed, 75s));
+    CHECK(std::chrono::steady_clock::now() - started > 55s);
+    const websocket_event last { dead_log.snapshot().back() };
+    CHECK(last.close_code == 1006);
+    CHECK(last.error.kind == http_error_kind::timed_out);
+
+    std::this_thread::sleep_for(10s);
+    CHECK_FALSE(closed(quiet_log.snapshot()));
+    REQUIRE(quiet->send_text(u8"still here"));
+    REQUIRE(quiet_log.wait([](const auto& events) { return messages(events).empty() == false || closed(events); }));
+    CHECK(messages(quiet_log.snapshot()).size() == 1u);
+    quiet->stop();
+    dead->stop();
+}
+
 // NSURLSession은 로컬 Close를 보내고 곧 task를 접는다. 상대가 답하지 않아도 보낸 코드로 깨끗하게 닫힌다
 // (Windows는 `close_timeout`까지 답을 기다린다 — net/macos/websocket_transport.mm의 머리 주석).
 TEST_CASE("macOS WebSocket finishes a local close without waiting for a silent peer", "[macos][net][websocket]")
