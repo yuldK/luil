@@ -889,7 +889,9 @@ namespace luil {
 
                 // 열 사이의 세로 선이다. 끌 수 있는 경계가 어디인지 보인다 (`table_config::header_separators`).
                 if (separator_)
-                    context.canvas.drawRect(SkRect::MakeXYWH(box.x + box.width - scale, box.y + 4.0f * scale, scale, box.height - 8.0f * scale), solid_paint(context.palette.divider));
+                    context.canvas.drawRect(SkRect::MakeXYWH(box.x + box.width - scale, box.y + 4.0f * scale, scale, box.height - 8.0f * scale),
+                        solid_paint(ink_over_hover_fill(context, filled, context.palette.divider))
+                    );
 
                 // 정렬 화살표는 칸의 끝에 선다. 그만큼 글 자리가 준다.
                 rect_f text_box { box };
@@ -1054,6 +1056,7 @@ namespace luil {
                 draw_children(context, interaction);
                 // 머리글과 본문 사이의 선이다.
                 context.canvas.drawRect(SkRect::MakeXYWH(box.x, box.y + box.height - scale, box.width, scale), solid_paint(context.palette.divider));
+                draw_line_on_fill(context, interaction, scale);
             }
 
             [[nodiscard]] access_info accessibility() const override
@@ -1062,6 +1065,30 @@ namespace luil {
             }
 
         private:
+            // 아래 선 가운데 hover 채움이 깔린 머리 칸을 지나는 구간을 채움의 짝 색으로 덧긋는다. 선은 칸들 위에 긋는 것이라
+            // 칸이 긋지 못한다.
+            //  - 짝 색이 선의 색과 같은 테마에서는 덧긋지 않는다. 반투명한 선을 두 번 겹치면 진해진다.
+            void draw_line_on_fill(draw_context& context, const interaction_snapshot& interaction, const float scale) const
+            {
+                const ui_color ink { ink_over_hover_fill(context, true, context.palette.divider) };
+                if (ink == context.palette.divider)
+                    return;
+                const rect_f box { bounds() };
+                const std::size_t split { lane_ != nullptr ? lane_split(table_->config()) : 0u };
+                for (const part_place& place : places_)
+                {
+                    const ui_element& part { *place.part };
+                    if (place.grip || part.action(ui_trigger::left_click) == nullptr || hover_fill_shown(interaction, part.id(), part.enabled()) == false)
+                        continue;
+                    // 흐르는 칸의 선은 레인 밖으로 나간 만큼 자른다.
+                    const rect_f zone { split > 0u && place.column >= split ? lane_->bounds() : box };
+                    const float left { std::max(part.bounds().x, zone.x) };
+                    const float right { std::min(part.bounds().x + part.bounds().width, zone.x + zone.width) };
+                    if (right > left)
+                        context.canvas.drawRect(SkRect::MakeXYWH(left, box.y + box.height - scale, right - left, scale), solid_paint(ink));
+                }
+            }
+
             // 부품 하나가 선 열과 쓰임이다. 흐르는 열의 부품은 레인의 자식이라 부품을 직접 든다.
             struct part_place
             {

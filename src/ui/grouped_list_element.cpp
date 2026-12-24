@@ -51,14 +51,15 @@ namespace luil {
                 // 지나가는 행이 비쳐 글자가 겹쳐 보인다. 위에 겹쳐 칠한다.
                 context.canvas.drawRect(body, solid_paint(context.palette.raised_background));
                 draw_hover_fill(context, box, id(), interaction, enabled());
-                context.canvas.drawRect(SkRect::MakeXYWH(box.x, box.y + box.height - scale, box.width, scale), solid_paint(context.palette.divider));
+                // 고대비의 hover 채움은 highlight라 그 위의 아래 선과 제목은 짝 색이다.
+                const bool filled { hover_fill_shown(interaction, id(), enabled()) };
+                context.canvas.drawRect(SkRect::MakeXYWH(box.x, box.y + box.height - scale, box.width, scale), solid_paint(ink_over_hover_fill(context, filled, context.palette.divider)));
 
                 const float inset { 8.0f * scale };
                 const float text_width { box.width - 2.0f * inset };
                 if (text_width > 0.0f && title_.empty() == false)
                 {
                     const SkFont font { make_text_font(context, { .size = context.metrics.small_font_size, .weight = context.metrics.font_weights.small_text }) };
-                    const bool filled { hover_fill_shown(interaction, id(), enabled()) };
                     const SkPaint foreground { solid_paint(ink_over_hover_fill(context, filled, context.palette.secondary_foreground)) };
                     static_cast<void>(draw_text_within(context.canvas, title_, box.x + inset, box.y + centered_text_baseline(font, box.height), text_width, font, foreground));
                 }
