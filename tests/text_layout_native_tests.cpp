@@ -1324,3 +1324,39 @@ TEST_CASE("A palette filled by hand without the text and line roles still draws 
     done.severity = luil::ui_severity::success;
     CHECK(draw(std::make_unique<luil::info_bar_element>(std::move(done)), luil::interaction_snapshot {}).count_color(slot, accent) > 0);
 }
+
+TEST_CASE("A long markdown body with a cache is not shaped again when the tree is rebuilt", "[ui][text-layout][native][markdown][cache]")
+{
+    if (luil::ui_text_shaping_enabled() == false)
+        SKIP("Text shaping is disabled");
+
+    // 전역 배치 cache(512항목)보다 많은 블록이다.
+    std::u8string text {};
+    for (int count { 0 }; count < 600; ++count)
+    {
+        const std::string number { std::to_string(count) };
+        text += u8"cached paragraph " + std::u8string { number.begin(), number.end() } + u8"\n\n";
+    }
+    const auto build = [&text](const std::shared_ptr<luil::markdown_cache>& cache) {
+        luil::markdown_config config { .text = text };
+        config.cache = cache;
+        luil::markdown_element markdown { { luil::application_element_kind(1), u8"long" }, std::move(config) };
+        static_cast<void>(markdown.preferred_size({}, 300.0f));
+        markdown.arrange({ .slot = { 0.0f, 0.0f, 300.0f, 20000.0f }, .scale = 1.0f });
+    };
+    const auto shaped_by = [&build](const std::shared_ptr<luil::markdown_cache>& cache) {
+        const std::uint64_t before { luil::text_layout_cache_usage().misses };
+        build(cache);
+        return luil::text_layout_cache_usage().misses - before;
+    };
+
+    luil::clear_text_layout_cache();
+    build({});
+    // cache가 없으면 앞 블록이 밀려나 다시 지을 때마다 모두 다시 shape한다.
+    CHECK(shaped_by({}) > 0);
+
+    const auto cache { std::make_shared<luil::markdown_cache>() };
+    build(cache);
+    CHECK(shaped_by(cache) == 0);
+    luil::clear_text_layout_cache();
+}

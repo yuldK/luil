@@ -15,6 +15,7 @@
 #include <array>
 #include <chrono>
 #include <memory>
+#include <string>
 
 namespace {
     using namespace std::chrono_literals;
@@ -577,4 +578,61 @@ TEST_CASE("An oversized hover scrolls without passing wheel or clicks to the und
     REQUIRE(controller.snapshot().tooltip->hovered.owner == u8"bottom-link");
     static_cast<void>(controller.process(luil::pointer_pressed_event { .x = 35.0f, .y = 260.0f, .time = started + 504ms }));
     REQUIRE(activated(controller.process(luil::pointer_released_event { .x = 35.0f, .y = 260.0f, .time = started + 505ms })) == u8"bottom");
+}
+
+TEST_CASE("A markdown cache reuses the parsed blocks and their layouts across trees", "[ui][markdown][cache]")
+{
+    constexpr std::size_t paragraphs { 600 };
+    std::u8string text {};
+    for (std::size_t count { 0 }; count < paragraphs; ++count)
+    {
+        const std::string number { std::to_string(count) };
+        text += u8"paragraph " + std::u8string { number.begin(), number.end() } + u8"\n\n";
+    }
+    int measured { 0 };
+    const auto count_width = [&measured](const std::u8string_view value, float) {
+        ++measured;
+        return static_cast<float>(value.size()) * 5.0f;
+    };
+    const luil::text_measurer counting { count_width };
+    const auto cache { std::make_shared<luil::markdown_cache>() };
+    // tree를 새로 지을 때처럼 요소를 새로 세워 재고 배치한다.
+    const auto build = [&](const std::u8string& body, const float width, const std::shared_ptr<luil::markdown_cache>& held) {
+        luil::markdown_config config { .text = body };
+        config.cache = held;
+        luil::markdown_element markdown { owner, std::move(config) };
+        static_cast<void>(markdown.preferred_size({ .measurer = &counting }, width));
+        markdown.arrange({ .slot = { 0.0f, 0.0f, width, 20000.0f }, .scale = 1.0f, .measurer = &counting });
+        return markdown.blocks().size();
+    };
+
+    measured = 0;
+    REQUIRE(build(text, 300.0f, nullptr) == paragraphs);
+    const int uncached { measured };
+    measured = 0;
+    build(text, 300.0f, nullptr);
+    CHECK(measured == uncached);
+
+    REQUIRE(build(text, 300.0f, cache) == paragraphs);
+    CHECK(cache->parse_count() == 1);
+    CHECK(cache->block_layout_count() == paragraphs);
+    measured = 0;
+    build(text, 300.0f, cache);
+    CHECK(cache->parse_count() == 1);
+    CHECK(cache->block_layout_count() == paragraphs);
+    // 표본 글의 폭만 다시 잰다 (`preferred_size`와 `arrange`에 하나씩).
+    CHECK(measured == 2);
+
+    // 폭이 다르면 다시 배치하고, 두 벌까지는 번갈아 물어도 다시 배치하지 않는다.
+    build(text, 200.0f, cache);
+    CHECK(cache->block_layout_count() == paragraphs * 2);
+    build(text, 300.0f, cache);
+    build(text, 200.0f, cache);
+    CHECK(cache->block_layout_count() == paragraphs * 2);
+    CHECK(cache->parse_count() == 1);
+
+    // 글이 바뀌면 해석과 배치를 다시 한다.
+    CHECK(build(text + u8"tail", 300.0f, cache) == paragraphs + 1);
+    CHECK(cache->parse_count() == 2);
+    CHECK(cache->block_layout_count() == paragraphs * 3 + 1);
 }
