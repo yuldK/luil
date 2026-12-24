@@ -393,20 +393,17 @@ namespace luil::android {
 
     VkResult vulkan_device::wait_fence(const VkFence fence) noexcept
     {
-        for (std::uint32_t waited_ms { 0 };;)
-        {
-            const std::uint32_t slice_ms { next_fence_wait_slice(waited_ms) };
-            if (slice_ms == 0)
-                return VK_TIMEOUT;
-            const VkResult result { functions_.wait_for_fences(device_, 1, &fence, VK_TRUE, slice_ms * nanoseconds_per_millisecond) };
-            if (result != VK_TIMEOUT)
-            {
-                if (result == VK_ERROR_DEVICE_LOST)
-                    mark_lost();
-                return result;
+        VkResult result { VK_TIMEOUT };
+        wait_in_fence_slices(
+            [this, &fence, &result](const std::uint32_t slice_ms) {
+                result = functions_.wait_for_fences(device_, 1, &fence, VK_TRUE, slice_ms * nanoseconds_per_millisecond);
+                return result != VK_TIMEOUT;
             }
-            waited_ms += slice_ms;
-        }
+            , [] { return false; }
+        );
+        if (result == VK_ERROR_DEVICE_LOST)
+            mark_lost();
+        return result;
     }
 
     void vulkan_device::release_resources() noexcept
