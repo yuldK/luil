@@ -1,13 +1,39 @@
 #include "luil/ui/time_picker_element.h"
 
-#include "luil/ui/label_element.h"
+#include "luil/ui/draw_primitives.h"
 #include "luil/ui/number_input.h"
 #include "luil/ui/stack_element.h"
+#include "luil/ui/text_block.h"
 #include "ui/default_text.h"
+
+#include "include/core/SkPaint.h"
 
 #include <utility>
 
 namespace luil {
+    namespace {
+        // 시와 분 사이의 ':'이다. 두 칸의 이름이 시와 분을 말하므로 그리기만 하고 접근 tree에는 서지 않는다
+        // (`label_element`는 글로 읽힌다).
+        class time_separator final : public ui_element
+        {
+        public:
+            explicit time_separator(ui_element_id id)
+                : ui_element { std::move(id) }
+            {
+            }
+
+            void arrange(const arrange_context& context) override
+            {
+                set_bounds(context.slot);
+            }
+
+            void draw(draw_context& context, const interaction_snapshot&) const override
+            {
+                static_cast<void>(draw_text_block(context, u8":", bounds(), {}, solid_paint(context.palette.secondary_foreground)));
+            }
+        };
+    }
+
     std::optional<time_of_day> read_time_picker(const std::u8string_view hour, const std::u8string_view minute, const bool twelve_hour, const bool pm)
     {
         const auto hours { check_number_input(hour, { .minimum = twelve_hour ? 1.0 : 0.0, .maximum = twelve_hour ? 12.0 : 23.0 }) };
@@ -33,7 +59,8 @@ namespace luil {
         if (config.minute_name.empty()) config.minute_name = default_text::time_minute();
         if (config.am_label.empty()) config.am_label = default_text::time_am();
         if (config.pm_label.empty()) config.pm_label = default_text::time_pm();
-        auto row { std::make_unique<stack_element>(ui_element_id {}, stack_config { .direction = stack_direction::row, .spacing = 4.0f }) };
+        // 부품의 id는 owner로 가른다. 빈 id끼리는 한 tree 안에서 모두 겹친다.
+        auto row { std::make_unique<stack_element>(ui_element_id { ui_element_kind::time_picker, config.owner + u8"/row" }, stack_config { .direction = stack_direction::row, .spacing = 4.0f }) };
         const auto field = [&](const bool hour) {
             text_input_config input {};
             input.invalid = config.invalid;
@@ -57,7 +84,7 @@ namespace luil {
             return element;
         };
         row->add(field(true), 64.0f);
-        row->add(std::make_unique<label_element>(ui_element_id {}, label_config { .text = u8":" }), 12.0f);
+        row->add(std::make_unique<time_separator>(ui_element_id { ui_element_kind::time_picker, config.owner + u8"/separator" }), 12.0f);
         row->add(field(false), 64.0f);
         if (config.twelve_hour)
         {
