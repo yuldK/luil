@@ -799,6 +799,9 @@ namespace luil::ios {
                 // 입력 초점이 풀린다.
                 if (webviews_ == nullptr || webviews_->has_keyboard_focus() == false)
                     [view_ becomeFirstResponder];
+                // 벗어날 때 논리 초점은 거뒀다. 페이지가 아직 첫 응답자면 그 자리표에 되돌린다 (페이지를 눌렀을 때의 길이다).
+                else if (webview_focus_at_resign_.kind == ui_element_kind::webview)
+                    host_->post_raw_input(access_focus_event { webview_focus_at_resign_, {}, now() });
                 check_clipboard();
                 deliver_notification_events();
             }
@@ -808,6 +811,7 @@ namespace luil::ios {
                     ime_->commit_composition();
                 cancel_key_repeat();
                 static_cast<void>(dismiss_popups(popup_dismiss_reason::activation_changed));
+                webview_focus_at_resign_ = last_webview_focus_;
                 host_->post_raw_input(surface_focus_lost_event {});
             }
             dirty_ = true;
@@ -927,7 +931,7 @@ namespace luil::ios {
             {
                 if (touch.type == UITouchTypeIndirectPointer)
                 {
-                    mouse_touch(touch, event, phase);
+                    mouse_touch(touch, event, phase, time_of(touch));
                     continue;
                 }
                 const auto key { (__bridge const void*)touch };
@@ -957,7 +961,8 @@ namespace luil::ios {
         }
 
         // 트랙패드·마우스의 누름이다 (`UIApplicationSupportsIndirectInputEvents`). 두 번째 단추는 우클릭이다.
-        void mouse_touch(UITouch* const touch, UIEvent* const event, const pointer_phase phase)
+        //  - `time`은 터치가 난 때다 (`touches`의 `time_of`). hover는 사건의 시각이 없어 처리하는 때를 쓴다.
+        void mouse_touch(UITouch* const touch, UIEvent* const event, const pointer_phase phase, const std::chrono::steady_clock::time_point time)
         {
             const auto key { (__bridge const void*)touch };
             const CGPoint point { [touch locationInView:view_] };
@@ -975,7 +980,7 @@ namespace luil::ios {
                 pressed.x = x;
                 pressed.y = y;
                 pressed.button = button;
-                pressed.time = now();
+                pressed.time = time;
                 pressed.device = pointer_device::mouse;
                 pressed.scale = scale_;
                 pressed.control = control;
@@ -993,7 +998,7 @@ namespace luil::ios {
                 pointer_moved_event moved {};
                 moved.x = x;
                 moved.y = y;
-                moved.time = now();
+                moved.time = time;
                 moved.device = pointer_device::mouse;
                 moved.in_contact = true;
                 moved.scale = scale_;
@@ -1008,7 +1013,7 @@ namespace luil::ios {
             released.x = x;
             released.y = y;
             released.button = button;
-            released.time = now();
+            released.time = time;
             released.device = pointer_device::mouse;
             released.control = control;
             released.shift = shift;
@@ -3137,6 +3142,8 @@ namespace luil::ios {
         std::unique_ptr<webview_host> webviews_ {};
         std::vector<pixel_rect> webview_holes_ {};
         ui_element_id last_webview_focus_ {};
+        // 활성을 잃을 때 주 표면의 논리 초점이다. 그 뒤의 frame이 `last_webview_focus_`를 비워 따로 둔다.
+        ui_element_id webview_focus_at_resign_ {};
         std::unique_ptr<accessibility_bridge> accessibility_ {};
         macos::frame_recorder recorder_ {};
         // 녹화를 시작한 파일 경로다. 멈추다 실패하면 앱에 알린다.
