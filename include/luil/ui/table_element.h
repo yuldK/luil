@@ -268,8 +268,10 @@ namespace luil {
         //  - 초점은 본문에 남는다. 머리글은 Tab의 자리가 아니고 본문 하나가 자리다. 행 동작(`rows.move`·`move_with`·
         //    `activate`)이 없어 본문이 자리가 아니던 표도 열이 있으면 본문이 자리가 된다. 그 본문에서는 어디서든 ↑가
         //    머리글로 들어간다.
-        //  - **앱은 행 커서를 옮기거나 행을 고르는 메시지(`rows.move`·`move_with`·`select`·`pick`)를 받으면
-        //    `header_column`을 비운다.** 초점이 표를 떠나면 표가 빈 키를 낸다. 편집 중(`editing`)에는 서지 않는다.
+        //  - 커서가 머리글에 선 채 본문의 행을 누르면 행 메시지 뒤에 빈 키를 함께 낸다. 이미 커서가 선 행이라 행 메시지가
+        //    없어도 낸다. 눌러도 초점이 본문에 남는 행 안의 부품(체크 상자·삼각형)도 같다. 초점이 표를 떠나도 빈 키를 낸다.
+        //  - **앱은 그 밖의 길로 행 커서를 옮기거나 행을 고르면(앱 명령, 화면 밖 행을 고르는 보조 기술)
+        //    `header_column`도 비운다.** 편집 중(`editing`)에는 서지 않는다.
         table_column_message_factory move_header_column {};
     };
 
@@ -428,6 +430,8 @@ namespace luil {
         bool header_keys_ { false };
         // 머리글 커서가 선 열이다. 비면 커서는 본문에 있다.
         std::optional<std::size_t> header_cursor_ {};
+        // 본문의 누름에 머리글 커서를 돌려보내는 메시지를 달았는가다 (`arrange`).
+        bool body_presses_ { false };
         ui_element* header_ { nullptr };
         virtual_list_element* body_ { nullptr };
         scrollbar_element* horizontal_bar_ { nullptr };

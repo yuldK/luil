@@ -2105,6 +2105,15 @@ namespace {
         return config;
     }
 
+    // 그 자리를 누르고 뗀다. 두 이벤트가 낸 것을 차례로 담는다.
+    [[nodiscard]] std::vector<luil::input_action> click(luil::interaction_controller& controller, const float x, const float y)
+    {
+        std::vector<luil::input_action> actions { controller.process(luil::pointer_pressed_event { x, y, luil::pointer_button::left, at(20) }) };
+        for (luil::input_action& action : controller.process(luil::pointer_released_event { x, y, luil::pointer_button::left, at(25) }))
+            actions.push_back(std::move(action));
+        return actions;
+    }
+
     // 낸 것이 머리글 커서를 `column`으로 옮기자는 메시지인가.
     [[nodiscard]] bool moves_header(const std::vector<luil::input_action>& actions, const std::u8string& column)
     {
@@ -2511,6 +2520,58 @@ TEST_CASE("Focus leaving the table sends the header cursor back", "[ui][table][k
     const std::vector<luil::input_action> left { controller.process(luil::pointer_pressed_event { 500.0f, 500.0f, luil::pointer_button::left, at(10) }) };
     REQUIRE(controller.snapshot().focused == luil::ui_element_id {});
     REQUIRE(moves_header(left, u8""));
+}
+
+TEST_CASE("Pressing a body row sends the header cursor back", "[ui][table][keys][table-header-keys]")
+{
+    // 첫 행(커서)의 가운데는 머리글(28) 아래 10이다.
+    const auto pressed = [](luil::table_config config, const float x = 100.0f, const float y = 38.0f) {
+        luil::interaction_controller controller {};
+        controller.set_tree(published(std::move(config)));
+        focus_body(controller);
+        return click(controller, x, y);
+    };
+
+    // 이미 커서가 선 행이라 행 메시지가 없다. 그래도 머리글 커서는 돌아온다.
+    const std::vector<luil::input_action> same { pressed(header_config(u8"name")) };
+    REQUIRE(same.size() == 1u);
+    REQUIRE(moves_header(same, u8""));
+
+    // 다른 행이면 행 메시지가 먼저다.
+    const std::vector<luil::input_action> other { pressed(header_config(u8"name"), 100.0f, 58.0f) };
+    REQUIRE(other.size() == 2u);
+    REQUIRE(message_at<move_intent>(other, 0) != nullptr);
+    REQUIRE(message_at<header_intent>(other, 1) != nullptr);
+    REQUIRE(message_at<header_intent>(other, 1)->column.empty());
+
+    // 커서가 본문에 있으면 지금과 같다.
+    REQUIRE(pressed(header_config({})).empty());
+
+    // 초점을 본문에 두는 행 안의 부품도 같다.
+    luil::table_config checks { header_config(u8"name") };
+    checks.check_column = u8"name";
+    checks.check_state_of = [](const luil::virtual_list_item&, std::size_t) { return luil::check_state::unchecked; };
+    checks.toggle_check = [](const std::u8string& row) { return luil::make_app_action(resize_end_intent { row }); };
+    const luil::rect_f box { find(*published(checks), { luil::ui_element_kind::check, part(u8"row-a") }).bounds() };
+    const std::vector<luil::input_action> toggled { pressed(std::move(checks), box.x + 10.0f, box.y + box.height / 2.0f) };
+    REQUIRE(toggled.size() == 2u);
+    REQUIRE(message_at<resize_end_intent>(toggled, 0) != nullptr);
+    REQUIRE(message_at<header_intent>(toggled, 1) != nullptr);
+
+    // 한 번 누르는 것에 메시지가 없는 행도 초점이 본문에 남으면 같다.
+    luil::table_config opens { read_only_config(u8"name") };
+    opens.rows.double_click = [](const std::u8string& row) { return luil::make_app_action(move_intent { row }); };
+    REQUIRE(moves_header(pressed(std::move(opens)), u8""));
+    // 누를 것이 없는 행은 초점이 표를 떠나므로 그때 돌아온다.
+    REQUIRE(moves_header(pressed(read_only_config(u8"name")), u8""));
+
+    // 표를 두 번 배치해도 메시지는 하나다.
+    auto twice { std::make_unique<luil::table_element>(header_config(u8"name")) };
+    twice->arrange(desktop_slot({ 0.0f, 0.0f, 200.0f, 300.0f }));
+    luil::interaction_controller controller {};
+    controller.set_tree(std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(twice), { 0.0f, 0.0f, 200.0f, 300.0f }, 1.0f, {}, &desktop_metrics())));
+    focus_body(controller);
+    REQUIRE(click(controller, 100.0f, 38.0f).size() == 1u);
 }
 
 TEST_CASE("The header cursor ring replaces the row cursor ring", "[ui][table][raster][table-header-keys]")
