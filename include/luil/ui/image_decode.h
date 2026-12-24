@@ -80,11 +80,11 @@ namespace luil {
 
         // 원본 **한 장**의 픽셀 수 상한이다. 0이면 라이브러리 기본값(64 M 픽셀)이다.
         //
-        // **세 상한 중 이것만 앱이 정한다.** 앱은 자기가 무엇을 열려는지 안다 —
+        // **상한 가운데 이것만 앱이 정한다.** 앱은 자기가 무엇을 열려는지 안다 —
         // 목록의 섬네일을 짓는 자리는 4 M 픽셀이면 넉넉하고, 사진을 다루는 앱은
-        // 64 M을 넘는 원본을 여는 것이 제 일이다. 반대로 **줄인 장의 합**(움직이는
-        // 그림)과 **인코딩 바이트**의 상한은 손잡이로 내지 않았다: 그 둘은 앱의
-        // 쓰임이 아니라 프로세스를 지키는 값이라 앱이 올려서 얻는 것이 없고,
+        // 64 M을 넘는 원본을 여는 것이 제 일이다. 반대로 **줄인 장의 합**과 **합성
+        // 작업량**(움직이는 그림), **인코딩 바이트**의 상한은 손잡이로 내지 않았다:
+        // 앱의 쓰임이 아니라 프로세스를 지키는 값이라 앱이 올려서 얻는 것이 없고,
         // 잘못 올리면 그 그림 하나가 아니라 프로세스가 죽는다.
         //  - 요청 하나에 붙는 상한이라는 뜻에서 `http_request::max_body_bytes`와
         //    같은 자리다 (http_message.h:88-93). 기본값은 라이브러리가 대고, 이
@@ -193,9 +193,11 @@ namespace luil {
         no_pixels,
         // 원본 한 장이 `max_source_pixels`(기본 64 M 픽셀)를 넘었다.
         too_many_pixels,
-        // **줄인 뒤의** 장을 전부 합한 것이 64 M 픽셀을 넘었다.
-        // `max_width`·`max_height`를 낮추면 통과한다 — 상한이 줄인 크기에 걸리므로
-        // 그 조언이 실제로 통한다.
+        // 움직이는 그림이 장 때문에 상한을 넘었다. 갈래가 둘이고 `message`가 가른다.
+        //  - **줄인 뒤의** 장을 전부 합한 것이 64 M 픽셀을 넘었다. `max_width`·`max_height`를
+        //    낮추면 통과한다 — 상한이 줄인 크기에 걸리므로 그 조언이 실제로 통한다.
+        //  - 합성하며 거쳐 갈 픽셀(원본 크기 × 장 수)이 4 G 픽셀을 넘었다. 원본에 걸리는 값이라
+        //    줄여 받아도 그대로다.
         animation_too_large,
         // 장 하나가 코덱에서 실패했다. 몇 번째인지는 `frame`에 있다.
         frame_failed,
@@ -293,12 +295,14 @@ namespace luil {
     //    (`SkCodec.h`의 `getPixels` 주석). 합성은 원본 크기로 하고, 다 된 장을
     //    우리가 줄인다. 그래서 `image_decode_options`는 여기서 **펴는 동안의**
     //    메모리가 아니라 **들고 있을** 크기를 정하는 값이다.
-    //  - 상한이 **둘**이다. 하나는 위와 같은 원본 한 장의 `max_source_pixels`이고,
-    //    또 하나는 **줄인 뒤의 장을 전부 합한** 64 M 픽셀이다. 뒤엣것이 없으면
-    //    작은 gif 파일 하나가 장 수만큼 곱해져 같은 폭탄이 된다. 뒤엣것에 걸리면
-    //    `error`가 `max_width`·`max_height`로 줄여 받으라고 적는다 — 그 상한은
-    //    **줄인 크기에 걸리므로** 그 말이 실제로 통한다. 뒤엣것만은 앱이 바꾸지
-    //    못한다 (`max_source_pixels`가 그 이유를 든다).
+    //  - 상한이 **셋**이다. 하나는 위와 같은 원본 한 장의 `max_source_pixels`이고,
+    //    둘째는 **줄인 뒤의 장을 전부 합한** 64 M 픽셀이다. 둘째가 없으면 작은 gif
+    //    파일 하나가 장 수만큼 곱해져 같은 폭탄이 된다. 둘째에 걸리면 `error`가
+    //    `max_width`·`max_height`로 줄여 받으라고 적는다 — 그 상한은 **줄인 크기에
+    //    걸리므로** 그 말이 실제로 통한다.
+    //  - 셋째는 걸리는 시간을 막는 **원본 크기 × 장 수** 4 G 픽셀이다. 합성이 원본
+    //    크기라 줄여 받아도 낮아지지 않는다. 둘째와 셋째는 `animation_too_large`이고
+    //    앱이 바꾸지 못한다 (`max_source_pixels`가 그 이유를 든다).
     //  - EXIF orientation은 모든 장에 같이 걸린다.
     //  - **접는 값이 가장 큰 자리가 여기다.** 장마다 한 번씩 갈고리를 물으므로
     //    200장짜리도 장 하나를 푸는 시간 안에 멈춘다.
@@ -343,12 +347,12 @@ namespace luil {
     [[nodiscard]] image_frame_table read_image_frames_bytes(std::span<const std::uint8_t> bytes, const image_decode_options& options, image_decode_error& error);
 
     // `index`번 장 하나를 합성까지 마친 그림으로 읽는다.
-    //  - 코덱이 그 장에 필요한 앞 장들을 스스로 먼저 푼다. 그래서 뒤쪽 장일수록 오래 걸린다 — 여러 장을 차례로 볼
-    //    앱은 `load_animated_image_file`이 낫다.
+    //  - 그 장에 필요한 앞 장들을 가장 앞의 것부터 한 버퍼에 겹쳐 푼다. 그래서 뒤쪽 장일수록 오래 걸린다 —
+    //    여러 장을 차례로 볼 앱은 `load_animated_image_file`이 낫다.
     //  - 원본 크기로 펴고 다 된 장을 상한에 맞춰 줄인다 (움직이는 그림의 규칙). 들고 있는 것이 한 장이라 장을
-    //    합한 상한(`animation_too_large`)은 걸리지 않는다.
-    //  - 장 수 밖의 번호는 빈 값과 `frame_out_of_range`다. `cancelled`는 펴기 전과 직후에 묻는다 — 코덱 안의
-    //    앞 장 풀기는 중간에 끊지 못한다.
+    //    합한 상한은 걸리지 않는다. 원본 크기 × 풀 장 수가 4 G 픽셀을 넘으면 `animation_too_large`다.
+    //  - 장 수 밖의 번호는 빈 값과 `frame_out_of_range`다. `cancelled`는 앞 장 하나하나를 풀기 전과 다 푼 뒤에
+    //    묻는다.
     //  - 실패·thread·EXIF 규칙은 `load_image_file`과 같다.
     [[nodiscard]] ui_image load_image_frame_file(std::u8string_view path, std::size_t index, const image_decode_options& options, image_decode_error& error);
     [[nodiscard]] ui_image decode_image_frame_bytes(std::span<const std::uint8_t> bytes, std::size_t index, const image_decode_options& options, image_decode_error& error);

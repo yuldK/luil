@@ -72,7 +72,7 @@ frame 구간은 반열림이다. 0번 frame이 100 ms라면 정확히 100 ms에�
 
 Skia decoder는 public 값을 만들기 전에 frame dependency, blend, disposal을 해결한다. 무조건 직전 frame을 쓰지 않고 각 frame이 요구하는 predecessor를 사용한다. “restore previous” disposal에는 필요한 합성 상태를 보존한다.
 
-움직이는 입력은 원본 크기로 합성한 뒤 완성된 frame을 축소한다. 모든 frame에 같은 EXIF orientation을 적용한다. 큰 애니메이션에는 원본 frame별 상한과 축소 후 전체 frame 픽셀 상한이 모두 적용된다.
+움직이는 입력은 원본 크기로 합성한 뒤 완성된 frame을 축소한다. 모든 frame에 같은 EXIF orientation을 적용한다. 큰 애니메이션에는 원본 frame별 상한, 축소 후 전체 frame 픽셀 상한, 합성 작업량(원본 크기 × 장 수) 상한이 모두 적용된다.
 
 frame 하나가 실패하면 전체를 거절하는 것은 **기본값이지 유일한 규칙이 아니다.** `image_decode_options::incomplete`를 `accept`로 두면 첫 실패 앞까지의 frame이 값이 되고, 잘렸다는 사실은 오류로 함께 온다. 그때 `error.frame`이 어디서 끊겼는지를 든다. 한 장도 풀지 못했으면 그때도 실패다. frame이 없는 애니메이션은 값이 아니기 때문이다. 어느 쪽이든 **돌려주는 frame은 온전한 frame이다.** 반쯤 합성된 장은 목록에 들어가지 않는다. 자세한 것은 [이미지 디코딩](image-decode-design.md)의 잘린 입력 정책을 본다.
 

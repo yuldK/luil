@@ -54,9 +54,9 @@ namespace luil {
         // 40000×40000으로 펴지면 6 GB를 잡으려 든다(압축 폭탄). 축소를 청해도
         // 상한은 **원본**에 건다: png는 코덱이 줄여 주지 못해(`SkPngCodecBase`가
         // `onGetScaledDimensions`를 재정의하지 않는다) 실제로 원본을 펴기 때문이다.
-        //  - **셋 중 이것만 앱이 갈아 끼운다** (`max_source_pixels`). 앱은 자기가
-        //    무엇을 열려는지 알고, 그 판단은 그림 하나에서 끝난다 — 왜 나머지
-        //    둘은 열지 않았는지는 image_decode.h가 든다.
+        //  - **상한 가운데 이것만 앱이 갈아 끼운다** (`max_source_pixels`). 앱은 자기가
+        //    무엇을 열려는지 알고, 그 판단은 그림 하나에서 끝난다 — 왜 나머지는
+        //    열지 않았는지는 image_decode.h가 든다.
         constexpr std::uint64_t maximum_image_pixels { 64u * 1024u * 1024u };
 
         // **들고 있을** 픽셀의 합 상한이다 (같은 64 M 픽셀).
@@ -68,6 +68,14 @@ namespace luil {
         //  - 앱이 바꾸는 값으로 열지 않는다. 이것은 그림 하나가 아니라 프로세스를
         //    지키는 값이다 (`max_dropped_paths`와 같은 성격의 정책값이다).
         constexpr std::uint64_t maximum_animation_pixels { 64u * 1024u * 1024u };
+
+        // **합성하며 거쳐 가는** 픽셀의 상한이다 (원본 크기 × 장 수, 4 G 픽셀).
+        //
+        // 움직이는 그림은 원본 크기로 합성하므로 위의 두 상한을 지켜도 걸리는 시간은 원본 크기에
+        // 장 수를 곱한 만큼 는다. 작은 파일 하나가 수만 장을 담아 디코딩 thread를 몇 분씩 붙드는
+        // 자리를 막는다. Full HD 2천 장까지가 든다.
+        //  - 원본에 걸리는 값이라 `max_width`·`max_height`로는 낮아지지 않는다.
+        constexpr std::uint64_t maximum_decode_work_pixels { 4ull * 1024u * 1024u * 1024u };
 
         // 코덱이 말한 이유를 오류 글에 그대로 붙인다. Skia가 내주는 것도, 장
         // 번호도 ASCII라 한 바이트씩 옮기면 그만이다 (`make_hresult_error`가 이미
@@ -253,6 +261,16 @@ namespace luil {
         {
             const auto side = [](const int value) { return value > 0 ? static_cast<std::uint64_t>(value) : std::uint64_t { 0 }; };
             return image_input::check_source_pixels(side(native.width()), side(native.height()), options, error);
+        }
+
+        // 원본 크기의 장을 `frames`장 합성해도 작업량 상한 안인가. `native`는 위의 검사를 지난 크기다.
+        [[nodiscard]] bool check_decode_work(const SkISize native, const std::size_t frames, image_decode_error& error)
+        {
+            const std::uint64_t pixels { static_cast<std::uint64_t>(native.width()) * static_cast<std::uint64_t>(native.height()) };
+            if (static_cast<std::uint64_t>(frames) <= maximum_decode_work_pixels / pixels)
+                return true;
+            error = make_error(image_decode_error_kind::animation_too_large, u8"The animation needs more than the 4 gigapixel decode work limit (source size times frames).");
+            return false;
         }
 
         [[nodiscard]] SkImageInfo premultiplied_info(const SkISize size)
@@ -535,6 +553,9 @@ namespace luil {
                 error = make_error(image_decode_error_kind::no_pixels, u8"The image has no frames.");
                 return {};
             }
+            // 목록을 걷거나 장을 펴기 전에 거절한다.
+            if (check_decode_work(native, static_cast<std::size_t>(count), error) == false)
+                return {};
             std::vector<SkCodec::FrameInfo> infos(static_cast<std::size_t>(count));
             bool has_info { true };
             // 목록 걷기도 장 수에 비례한다. 픽셀을 하나도 펴지 않은 마지막 자리라
@@ -805,6 +826,28 @@ namespace luil {
             const int frame { static_cast<int>(index) };
             const oriented_target target { measure_target(*codec, options) };
 
+            // 이 장에 필요한 앞 장들을 뒤에서부터 모은다. 코덱에게 맡기면(`fPriorFrame = kNoFrame`) 앞 장을
+            // 재귀로 풀어, 사슬이 길면 stack이 넘치고 그동안 접지도 못한다.
+            std::vector<int> steps { frame };
+            for (;;)
+            {
+                SkCodec::FrameInfo info {};
+                // 정지 파일은 목록이 없다.
+                if (codec->getFrameInfo(steps.back(), &info) == false || info.fRequiredFrame == SkCodec::kNoFrame)
+                    break;
+                if (info.fRequiredFrame < 0 || info.fRequiredFrame >= steps.back())
+                {
+                    error = frame_failure(frame, image_decode_error_kind::frame_failed, "invalid required frame");
+                    return {};
+                }
+                steps.push_back(info.fRequiredFrame);
+            }
+            if (check_decode_work(native, steps.size(), error) == false)
+            {
+                error = at_frame(std::move(error), frame);
+                return {};
+            }
+
             // **native 크기로만 편다.** 움직이는 그림을 코덱이 줄이면 옳지 않을 수 있다 (`decode_animation`).
             const SkImageInfo work { premultiplied_info(native) };
             SkBitmap decoded {};
@@ -814,16 +857,23 @@ namespace luil {
                 return {};
             }
             decoded.eraseColor(SK_ColorTRANSPARENT);
-            // 앞 장을 주지 않는다(`fPriorFrame = kNoFrame`). 그러면 코덱이 이 장에 필요한 앞 장들을 같은 버퍼에 먼저
-            // 푼다 (SkCodec.h의 `fPriorFrame` 주석) — 사슬을 우리가 들지 않아 들고 있는 것이 한 장이다.
-            SkCodec::Options decode_options {};
-            decode_options.fFrameIndex = frame;
-            if (decode_cancelled(options))
+            // 가장 앞의 장부터 같은 버퍼에 겹쳐 푼다. 앞 장이 버퍼에 있다고 알리므로(`fPriorFrame`) 코덱은
+            // 한 장만 풀고, 들고 있는 것도 한 장이다.
+            SkCodec::Result result { SkCodec::kSuccess };
+            int prior { SkCodec::kNoFrame };
+            for (auto step { steps.rbegin() }; step != steps.rend() && result == SkCodec::kSuccess; ++step)
             {
-                error = cancelled_error();
-                return {};
+                if (decode_cancelled(options))
+                {
+                    error = cancelled_error();
+                    return {};
+                }
+                SkCodec::Options decode_options {};
+                decode_options.fFrameIndex = *step;
+                decode_options.fPriorFrame = prior;
+                result = codec->getPixels(work, decoded.getPixels(), decoded.rowBytes(), &decode_options);
+                prior = *step;
             }
-            const SkCodec::Result result { codec->getPixels(work, decoded.getPixels(), decoded.rowBytes(), &decode_options) };
             if (decode_cancelled(options))
             {
                 error = cancelled_error();
