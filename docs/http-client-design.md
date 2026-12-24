@@ -175,6 +175,17 @@ Transport error와 HTTP error status는 recovery 관측을 위해 heartbeat를 �
 
 `cancel_all()`은 모든 active request와 idle heartbeat에 같은 규칙을 적용한다. Worker shutdown 전에 `logic_driver::cancel()`에서 호출하면 최종 종료가 빨라진다. Cancellation race에서는 request에 처음 기록된 terminal reason만 이기며, handle을 닫은 뒤 결과 하나를 publish한다.
 
+### WinHTTP handle을 닫는 차례
+
+취소, 정지, 마감은 앱의 thread와 processing thread에서 오고, request handle은 보내는 thread와 WinHTTP의 callback thread가 쓴다. WinHTTP는 어떤 호출이 쓰는 중인 handle을 닫지 말고, 닫은 뒤의 값을 어느 thread에서도 다시 넘기지 말라고 정한다. 닫힌 값은 다음 request의 handle로 다시 쓰일 수 있어, 어기면 남의 request에 작업을 걸게 된다. 그래서 handle은 [`winhttp_handle`](../src/net/winhttp/winhttp_handle.h) 하나가 쥐고 다음 차례를 지킨다.
+
+1. 결말을 먼저 적는다. 닫기가 부르는 `ERROR_WINHTTP_OPERATION_CANCELLED`가 취소, 마감, 몸 상한의 사유를 덮지 않는다.
+2. 쓰는 쪽은 handle을 빌린다. 보내는 thread는 request를 꾸미기 시작할 때부터 `WinHttpSendRequest`가 돌아올 때까지, callback은 알림 하나를 다루는 동안 빌린다. 빌린 동안에는 누구도 닫지 않는다.
+3. 닫기를 청한 뒤에는 새로 빌리지 못한다. 늦게 온 callback은 WinHTTP를 부르지 않고 돌아간다.
+4. 빌린 쪽이 없으면 청한 thread가, 있으면 마지막으로 돌려주는 thread가 닫는다. 비동기 호출은 곧 돌아오므로 닫기는 그만큼만 늦는다.
+5. 답은 `WINHTTP_CALLBACK_STATUS_HANDLE_CLOSING`이 낸다. 그 handle의 마지막 알림이라 버퍼와 request 상태는 그때까지 산다.
+6. Connection과 session handle은 request handle이 모두 닫힌 뒤 `stop()`이 닫는다.
+
 ## 정지와 파괴
 
 `stop()`은 멱등적이며 concurrent caller 사이에서 직렬화된다. 먼저 admission을 닫고 heartbeat schedule을 제거하며 delivery를 비활성화한다. 이어 processing thread를 닫고 join하고, active WinHTTP request를 stopped로 취소하고, handle-close callback을 `stop_budget`까지 기다린 뒤 session을 닫는다.
@@ -225,6 +236,6 @@ Android의 `http_client`는 JNI로 `java.net.HttpURLConnection`을 부른다 ([`
 
 ## 검증
 
-[`tests/http_media_type_tests.cpp`](../tests/http_media_type_tests.cpp)는 media parsing, classification, conservative sniffing을 검증한다. [`tests/http_body_tests.cpp`](../tests/http_body_tests.cpp)는 JSON 제한, utf-16 변환, HTML, image, raw byte 보존, parse 실패를, [`tests/http_text_transcode_tests.cpp`](../tests/http_text_transcode_tests.cpp)는 Windows의 코드 페이지 변환을 검증한다. [`tests/http_client_tests.cpp`](../tests/http_client_tests.cpp)는 [`tests/loopback_http_server.cpp`](../tests/loopback_http_server.cpp)를 사용해 method, header, body, redirect, 제한, timeout, cancellation, heartbeat sequencing, admission backpressure, callback thread, concurrent send, shutdown 보장을 반복 검증한다. 확장 메서드는 token 규칙, 이름과 값의 짝, 재지정 표(단위), 선에 실린 이름(대소문자 포함), PROPFIND(`Depth: 1`, XML 몸)와 207 왕복, 301·302·307·308을 같은 동사와 `Depth`로 따라가고 303은 답으로 돌려주는 것, 몸 있는 확장 메서드의 3xx, 거절된 이름이 선에 닿지 않는 것, Android에서 https의 확장 메서드 거절을 본다.
+[`tests/http_media_type_tests.cpp`](../tests/http_media_type_tests.cpp)는 media parsing, classification, conservative sniffing을 검증한다. [`tests/http_body_tests.cpp`](../tests/http_body_tests.cpp)는 JSON 제한, utf-16 변환, HTML, image, raw byte 보존, parse 실패를, [`tests/http_text_transcode_tests.cpp`](../tests/http_text_transcode_tests.cpp)는 Windows의 코드 페이지 변환을 검증한다. [`tests/http_client_tests.cpp`](../tests/http_client_tests.cpp)는 [`tests/loopback_http_server.cpp`](../tests/loopback_http_server.cpp)를 사용해 method, header, body, redirect, 제한, timeout, cancellation, heartbeat sequencing, admission backpressure, callback thread, concurrent send, shutdown 보장을 반복 검증한다. [`tests/winhttp_handle_tests.cpp`](../tests/winhttp_handle_tests.cpp)는 빌린 WinHTTP handle이 다른 thread의 닫기에도 열려 있는지를 본다. 확장 메서드는 token 규칙, 이름과 값의 짝, 재지정 표(단위), 선에 실린 이름(대소문자 포함), PROPFIND(`Depth: 1`, XML 몸)와 207 왕복, 301·302·307·308을 같은 동사와 `Depth`로 따라가고 303은 답으로 돌려주는 것, 몸 있는 확장 메서드의 3xx, 거절된 이름이 선에 닿지 않는 것, Android에서 https의 확장 메서드 거절을 본다.
 
 Android에서는 같은 test를 기기에서 돌린다. Loopback 서버가 POSIX 소켓으로 서고 ([`loopback_socket_posix.cpp`](../tests/loopback_socket_posix.cpp)), test는 공유 라이브러리로 세워 adb 셸의 `app_process`가 띄운 JVM 안에서 돈다 ([`adb_run.cmake`](../cmake/android/adb_run.cmake)의 `JVM_DEX`). 셸 권한으로 돌아 매니페스트 권한과 평문 정책이 끼지 않는다.

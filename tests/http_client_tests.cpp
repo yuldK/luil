@@ -1717,6 +1717,66 @@ TEST_CASE("http client answers a cancelled request exactly once", "[net][client]
     CHECK(sink.size() == 1);
 }
 
+// 취소는 부른 thread에서, 답은 전송의 thread에서 온다. 취소한 요청의 손잡이나 버퍼가 다음 요청에 섞이면 곁에서 끝까지 가는
+// 요청의 몸이 상한다.
+TEST_CASE("http client keeps other requests whole while many are cancelled at every stage", "[net][client]")
+{
+    std::vector<std::uint8_t> body {};
+    body.resize(300u * 1024u);
+    for (std::size_t index { 0 }; index < body.size(); ++index)
+        body[index] = static_cast<std::uint8_t>((index * 31u + index / 4099u) & 0xffu);
+
+    loopback_http_server server {};
+    REQUIRE(server.port() != 0);
+    server.set_handler([&body](const loopback_request&) {
+        loopback_response response {};
+        response.headers.push_back(std::pair<std::string, std::string> { "Content-Type", "application/octet-stream" });
+        response.body = body;
+        response.framing = loopback_framing::chunked;
+        response.chunk_size = 8u * 1024u;
+        return response;
+    });
+
+    collector sink {};
+    const std::unique_ptr<http_client> client { make_client(sink) };
+    std::set<std::uint64_t> victims {};
+    std::set<std::uint64_t> survivors {};
+    constexpr int round_count { 60 };
+    constexpr int victims_per_round { 4 };
+    for (int round { 0 }; round < round_count; ++round)
+    {
+        std::vector<http_ticket> cancelled {};
+        for (int index { 0 }; index < victims_per_round; ++index)
+            cancelled.push_back(send_to(*client, server.url("/victim")));
+        survivors.insert(send_to(*client, server.url("/survivor")).value);
+        // 연결 전부터 몸을 읽는 중까지 취소가 닿는 자리를 흩는다. 어디에 닿든 아래 판정은 같다.
+        for (int index { 0 }; index < round * 20; ++index)
+            std::this_thread::yield();
+        for (const http_ticket ticket : cancelled)
+        {
+            victims.insert(ticket.value);
+            client->cancel(ticket);
+        }
+        survivors.insert(send_to(*client, server.url("/survivor")).value);
+        REQUIRE(sink.wait_for(victims.size() + survivors.size(), 20s));
+    }
+    REQUIRE(victims.size() == static_cast<std::size_t>(round_count * victims_per_round));
+    REQUIRE(survivors.size() == static_cast<std::size_t>(round_count * 2));
+    client->stop();
+
+    std::set<std::uint64_t> answered {};
+    for (const http_response& response : sink.snapshot())
+    {
+        CHECK(answered.insert(response.ticket.value).second);
+        const bool whole { response.error.empty() && response.status_code == 200 && response.body.bytes != nullptr && *response.body.bytes == body };
+        if (survivors.contains(response.ticket.value))
+            CHECK(whole);
+        else
+            CHECK((whole || response.error.kind == http_error_kind::cancelled));
+    }
+    CHECK(answered.size() == victims.size() + survivors.size());
+}
+
 TEST_CASE("cancelling a heartbeat mid round yields exactly one final response", "[net][client]")
 {
     loopback_http_server server {};
