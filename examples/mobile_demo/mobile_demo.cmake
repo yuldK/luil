@@ -66,7 +66,5 @@ function(luil_mobile_demo_sources out_var)
             VERBATIM)
         list(APPEND sources "${output}")
     endforeach()
-    # 테마 페이지의 스타일 파일 견본의 바탕이다. 이 빌드가 구운 파일(LUIL_STYLE)을 그대로 싣는다.
-    # 테마 페이지의 마크업 묶음이 처음 읽는 견본 글이다. 데스크톱 demo와 같은 파일이다.
     set(${out_var} ${sources} PARENT_SCOPE)
 endfunction()

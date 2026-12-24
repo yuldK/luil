@@ -21,7 +21,7 @@ namespace {
     class mobile_delegate final : public luil::app_delegate
     {
     public:
-        // 파일 감시 페이지와 테마 페이지의 파일 감시 묶음이 볼 앱 전용 폴더다 (`internalDataPath`).
+        // 파일 감시 페이지가 볼 앱 전용 폴더다 (`internalDataPath`).
         explicit mobile_delegate(std::filesystem::path files_directory)
             : files_directory_ { std::move(files_directory) }
         {
