@@ -51,7 +51,10 @@ namespace {
                 return;
             }
             if (message.get<ping_intent>() != nullptr)
+            {
+                handled_on.store(std::this_thread::get_id());
                 pings.fetch_add(1);
+            }
         }
 
         [[nodiscard]] std::shared_ptr<const luil::win32::ui_frame> make_frame() override
@@ -76,8 +79,13 @@ namespace {
         void stop_workers() override
         {
             workers_stopped.store(true);
+            if (on_stop_workers)
+                on_stop_workers();
         }
 
+        // host를 세우기 전에 넣는다. `stop_workers` 안에서 돈다.
+        std::function<void()> on_stop_workers {};
+        std::atomic<std::thread::id> handled_on {};
         std::atomic<bool> started { false };
         std::atomic<bool> closed { false };
         std::atomic<bool> workers_stopped { false };
@@ -289,6 +297,28 @@ TEST_CASE("Shutting down the host follows the close-first order", "[win32][host]
     }
     REQUIRE(driver.closed.load());
     REQUIRE(driver.workers_stopped.load());
+}
+
+TEST_CASE("Workers are stopped on the shutting down thread while the logic thread still handles messages", "[win32][host][shutdown]")
+{
+    counting_driver driver {};
+    luil::win32::app_host host { luil::win32::app_host::config {}, driver, nullptr };
+    REQUIRE(wait_until([&] { return driver.started.load(); }));
+
+    std::thread::id stopped_on {};
+    bool handled_during_stop { false };
+    driver.on_stop_workers = [&] {
+        stopped_on = std::this_thread::get_id();
+        const int before { driver.pings.load() };
+        host.post_app_message(luil::app_message { ping_intent { u8"late" } });
+        // 여기서 기다리는 동안 처리되면 `handle`이 `stop_workers`와 겹쳐 돈 것이다.
+        handled_during_stop = wait_until([&] { return driver.pings.load() > before; });
+    };
+    host.shutdown();
+
+    CHECK(stopped_on == std::this_thread::get_id());
+    CHECK(handled_during_stop);
+    CHECK(driver.handled_on.load() != std::this_thread::get_id());
 }
 
 namespace {

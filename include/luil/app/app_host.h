@@ -705,8 +705,9 @@ namespace luil {
     };
 
     // 앱이 logic thread에 꽂는 구동기다.
-    // 모든 메서드는 app_host의 logic thread에서 불린다 (shutdown_completed·
-    // make_close_message·cancel은 UI thread에서도 불리므로 thread-safe해야 한다).
+    // `start`·`handle`·`make_frame`·`tick`처럼 상태를 다루는 메서드는 app_host의 logic thread에서 불린다.
+    //  - `cancel`·`make_close_message`·`shutdown_completed`·`stop_workers`는 `shutdown()`을 부른 thread(플랫폼 host의 UI thread)에서
+    //    logic thread가 도는 동안 불리므로 thread-safe해야 한다.
     //
     // 예외는 오류 전달 수단이 아니다. 콜백이 던지면 logic thread가 그 예외를
     // 삼키고 `app_host::faulted()`에 기록한 뒤 멈춘다 — frame 게시와 메시지
@@ -753,6 +754,9 @@ namespace luil {
 
         // 종료 순서 중 worker pool을 멈출 시점이다.
         // worker가 없으면 비워 둔다.
+        //  - logic thread가 아니라 `shutdown()`을 부른 thread에서, logic thread를 합류하기 전에 불린다. 그동안 `handle`·`tick`·
+        //    `make_frame`이 함께 돌 수 있다. 둘이 같이 쓰는 객체는 동기화하고, logic thread에 묶인 객체는 여기서 없애지 않는다.
+        //  - 돌아온 뒤에도 logic은 inbox에 남은 메시지를 처리한다. 멈춘 worker에 그때 내는 일은 거절하거나 버려야 한다.
         virtual void stop_workers()
         {
         }
