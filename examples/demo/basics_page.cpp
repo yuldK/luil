@@ -539,7 +539,8 @@ namespace demo {
         config.spacing = 24.0f;
         auto row { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"inputs" }, config) };
         // 숫자 칸이다 (number-input-design.md). 0–3600을 5씩, ↑↓·PageUp/PageDown·스핀 단추로 늘리고 줄인다.
-        //  - 붙여넣기·IME 확정은 `number_input_filter`가 거르고(전각 숫자는 ASCII로), 범위 밖은 칸 아래 오류 줄로 보인다.
+        //  - 거르기(`number_input_filter`)는 친 글자 하나만 거른다(전각 숫자는 ASCII로). 붙여넣기와 IME 확정 조각은 그대로 들어가고,
+        //    읽을 수 없는 글과 범위 밖의 값은 칸 아래 오류 줄로 보인다.
         luil::text_input_config number {};
         number.placeholder = u8"0–3600";
         number.error = number_error(luil::check_number_input(number_.text, number_range()));
