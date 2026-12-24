@@ -580,31 +580,15 @@ TEST_CASE("Visible native text ranges preserve gaps in bidirectional rows", "[ui
 }
 
 namespace {
-    // 여러 줄 칸을 그린 그림과 그 첫 줄의 글자 자리다. 좌표는 물리 픽셀이다.
+    // 입력 칸을 그린 그림과 그 첫 줄의 글자 자리다. 좌표는 물리 픽셀이다.
     //  - 글자마다 가운데 열을 본다. 바탕은 글자가 닿지 않는 줄 맨 위에서, 밑줄은 기준선 아래의 제 자리에서 읽는다.
-    struct drawn_text_area
+    struct drawn_row
     {
         static constexpr float scale { 2.0f };
 
-        drawn_text_area(luil::text_input_view view, luil::text_area_config config, const luil::ui_color_palette& palette)
+        explicit drawn_row(const luil::ui_color_palette& palette)
             : frame { 500, 200, palette, scale }
         {
-            config.font_size = 20.0f;
-            config.wrap = false;
-            const std::u8string text { view.displayed_text() };
-            const std::u8string first { text.substr(0, text.find(u8'\n')) };
-            std::vector<luil::text_layout_style> styles {};
-            if (config.spans != nullptr)
-                for (const auto& span : *config.spans)
-                    if (span.code)
-                        styles.push_back({ span.begin, std::min(span.end, first.size()), false, false, true });
-
-            tree.emplace(luil::make_arranged_tree(
-                std::make_unique<luil::text_area_element>(luil::ui_element_id { luil::application_element_kind(1), u8"mixed" }, std::move(view), std::move(config)),
-                { 0.0f, 0.0f, 500.0f, 200.0f }, scale));
-            row = *static_cast<const luil::text_area_element&>(*tree->root()).line_rect(0);
-            layout = luil::make_text_layout({ .text = first, .font_size = luil::scaled_font_size(20.0f, scale), .line_height = row.height, .styles = std::move(styles) });
-            frame.draw(*tree, luil::interaction_snapshot {});
         }
 
         [[nodiscard]] int column(const luil::text_layout_cluster& cluster) const
@@ -635,6 +619,49 @@ namespace {
         luil::rect_f row {};
         luil::text_layout layout {};
         luil::testing::raster_frame frame;
+    };
+
+    struct drawn_text_area : drawn_row
+    {
+        drawn_text_area(luil::text_input_view view, luil::text_area_config config, const luil::ui_color_palette& palette)
+            : drawn_row { palette }
+        {
+            config.font_size = 20.0f;
+            config.wrap = false;
+            const std::u8string text { view.displayed_text() };
+            const std::u8string first { text.substr(0, text.find(u8'\n')) };
+            std::vector<luil::text_layout_style> styles {};
+            if (config.spans != nullptr)
+                for (const auto& span : *config.spans)
+                    if (span.code)
+                        styles.push_back({ span.begin, std::min(span.end, first.size()), false, false, true });
+
+            tree.emplace(luil::make_arranged_tree(
+                std::make_unique<luil::text_area_element>(luil::ui_element_id { luil::application_element_kind(1), u8"mixed" }, std::move(view), std::move(config)),
+                { 0.0f, 0.0f, 500.0f, 200.0f }, scale));
+            row = *static_cast<const luil::text_area_element&>(*tree->root()).line_rect(0);
+            layout = luil::make_text_layout({ .text = first, .font_size = luil::scaled_font_size(20.0f, scale), .line_height = row.height, .styles = std::move(styles) });
+            frame.draw(*tree, luil::interaction_snapshot {});
+        }
+    };
+
+    // 글이 칸 안에 다 드는 한 줄 칸이다. 줄의 왼쪽 끝은 글 처음의 caret 자리에서 거꾸로 구한다.
+    struct drawn_text_input : drawn_row
+    {
+        drawn_text_input(luil::text_input_view view, luil::text_input_config config, const luil::ui_color_palette& palette)
+            : drawn_row { palette }
+        {
+            config.font_size = 20.0f;
+            const std::u8string text { view.displayed_text() };
+            tree.emplace(luil::make_arranged_tree(
+                std::make_unique<luil::text_input_element>(luil::ui_element_id { luil::application_element_kind(1), u8"mixed" }, std::move(view), std::move(config)),
+                { 0.0f, 0.0f, 500.0f, 80.0f }, scale));
+            row = *tree->root()->text_span_bounds({ text, 0, 0, 0 }, luil::default_text_measurer());
+            layout = luil::make_text_layout({ .text = text, .font_size = luil::scaled_font_size(20.0f, scale), .line_height = row.height });
+            row.x -= layout.caret_rect(0).x;
+            row.width = layout.size().width;
+            frame.draw(*tree, luil::interaction_snapshot {});
+        }
     };
 
     [[nodiscard]] luil::ui_color_palette range_palette()
@@ -752,6 +779,35 @@ TEST_CASE("Text area links and underlines follow their glyphs in a bidirectional
                 CAPTURE(begin, end, cluster.begin, cluster.left, cluster.right);
                 CHECK((underline.line(cluster, 1.0f) == palette.link_foreground) == inside(cluster));
                 CHECK((composition.line(cluster, 2.0f) == palette.accent) == inside(cluster));
+            }
+        });
+}
+
+TEST_CASE("Text input links and composition underlines follow their glyphs in a bidirectional row", "[ui][text-layout][native][bidi][text-field][link][raster]")
+{
+    if (luil::ui_text_shaping_enabled() == false)
+        SKIP("Text shaping is disabled");
+
+    const auto palette { range_palette() };
+    for (const auto& text : direction_rows)
+        for_each_range(text, [&](const std::size_t begin, const std::size_t end) {
+            const auto inside = [&](const luil::text_layout_cluster& cluster) { return cluster.begin >= begin && cluster.begin < end; };
+
+            // 링크는 글자색, 밑줄, 누르는 자리가 모두 같은 글자에 선다.
+            luil::text_input_config linked {};
+            linked.links = shared_list<luil::text_link>({ { begin, end, u8"https://a.b" } });
+            const drawn_text_input link { { .text = text }, std::move(linked), palette };
+            const drawn_text_input composition { { .composing = true, .composition_text = text, .composing_begin = begin, .composing_end = end }, {}, palette };
+            for (const auto& cluster : link.layout.clusters())
+            {
+                CAPTURE(begin, end, cluster.begin, cluster.left, cluster.right);
+                CHECK(link.on_link(cluster) == inside(cluster));
+                CHECK((link.line(cluster, 1.0f) == palette.link_foreground) == inside(cluster));
+                CHECK((composition.line(cluster, 2.0f) == palette.accent) == inside(cluster));
+                if (text[cluster.begin] == u8' ')
+                    continue;
+                CHECK((link.ink(cluster, palette.link_foreground) > 0) == inside(cluster));
+                CHECK((link.ink(cluster, palette.primary_foreground) > 0) == (inside(cluster) == false));
             }
         });
 }

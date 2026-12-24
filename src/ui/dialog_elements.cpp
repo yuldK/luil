@@ -747,7 +747,10 @@ namespace luil {
             const text_link& link { (*config_.links)[index] };
             std::vector<rect_f> fragments {};
             if (value_.composing == false && link.end <= text.size())
-                fragments.push_back({ left + position(link.begin), area.y, position(link.end) - position(link.begin), area.height });
+            {
+                for (const auto& piece : text_row_pieces(layout, link.begin, link.end, position))
+                    fragments.push_back({ left + piece.left, area.y, piece.right - piece.left, area.height });
+            }
             element->set_enabled(enabled());
             element->place(std::move(fragments), clip);
         }
@@ -961,29 +964,29 @@ namespace luil {
             else
                 draw_text(context.canvas, text, left - scroll, baseline, font, foreground);
             context.canvas.restore();
-            // 링크는 링크색 글자와 밑줄이다. 조각은 배치가 링크 자식에 놓은 그대로다.
+            // 링크는 링크색 글자와 밑줄이다. 조각은 배치가 링크 자식에 놓은 그대로다. 두 방향이 섞인 글에서는 링크 하나가 여러 조각이다.
             for (const auto& [index, element] : link_elements_)
             {
-                const rect_f part { element->bounds() };
-                if (part.width <= 0.0f)
-                    continue;
-                if (enabled())
+                for (const rect_f& part : element->fragments())
                 {
-                    context.canvas.save();
-                    context.canvas.clipRect(SkRect::MakeXYWH(part.x, part.y, part.width, part.height));
-                    if (selected_text)
+                    if (enabled())
                     {
-                        for (const auto& piece : selection)
-                            context.canvas.clipRect(piece, SkClipOp::kDifference);
+                        context.canvas.save();
+                        context.canvas.clipRect(SkRect::MakeXYWH(part.x, part.y, part.width, part.height));
+                        if (selected_text)
+                        {
+                            for (const auto& piece : selection)
+                                context.canvas.clipRect(piece, SkClipOp::kDifference);
+                        }
+                        if (layout.valid())
+                            draw_text_layout(context.canvas, layout, { left - scroll, box.y }, solid_paint(context.palette.link_foreground));
+                        else
+                            draw_text(context.canvas, text, left - scroll, baseline, font, solid_paint(context.palette.link_foreground));
+                        context.canvas.restore();
                     }
-                    if (layout.valid())
-                        draw_text_layout(context.canvas, layout, { left - scroll, box.y }, solid_paint(context.palette.link_foreground));
-                    else
-                        draw_text(context.canvas, text, left - scroll, baseline, font, solid_paint(context.palette.link_foreground));
-                    context.canvas.restore();
+                    context.canvas.drawRect(SkRect::MakeXYWH(part.x, baseline + 1.0f * scale, part.width, (element->emphasized(interaction) ? 2.0f : 1.0f) * scale),
+                        solid_paint(enabled() ? context.palette.link_foreground : context.palette.disabled_foreground));
                 }
-                context.canvas.drawRect(SkRect::MakeXYWH(part.x, baseline + 1.0f * scale, part.width, (element->emphasized(interaction) ? 2.0f : 1.0f) * scale),
-                    solid_paint(enabled() ? context.palette.link_foreground : context.palette.disabled_foreground));
             }
             // 고른 구간의 글자는 그 바탕의 짝이다. 링크가 없는 칸은 옅은 바탕에서 본문 글자와 같은 값이라 덧그리지 않고,
             // 고대비에서만 highlight 글자로 바뀐다. 링크 밑줄은 고른 구간 안에서도 남는다.
@@ -1009,10 +1012,13 @@ namespace luil {
             const std::size_t shown_end { shown_offset(value_.composition_text, value_.composing_end) };
             const std::size_t underline_begin { shown_begin < text.size() ? shown_begin : text.size() };
             const std::size_t underline_end { shown_end < text.size() ? shown_end : text.size() };
-            const float from { left - scroll + position(underline_begin) };
-            const float to { left - scroll + position(underline_end) };
             const float underline_top { baseline + 2.0f * scale };
-            context.canvas.drawRect(SkRect::MakeXYWH(from, underline_top, to - from, 1.0f * scale), solid_paint(context.palette.accent));
+            for (const auto& piece : text_row_pieces(layout, underline_begin, underline_end, position))
+            {
+                const float from { left - scroll + piece.left };
+                const float to { left - scroll + piece.right };
+                context.canvas.drawRect(SkRect::MakeXYWH(from, underline_top, to - from, 1.0f * scale), solid_paint(context.palette.accent));
+            }
         }
 
         // caret은 초점을 받은 동안 caret 자리에서 깜빡인다.

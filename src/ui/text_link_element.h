@@ -33,6 +33,11 @@ namespace luil {
         }
         // 화면 조각과 그것을 자를 창이다 (물리 픽셀).
         void place(std::vector<rect_f> fragments, const rect_f& clip);
+        // 배치가 놓고 창으로 자른 조각이다. `bounds()`는 이것을 모두 품은 상자라, 조각이 갈라진 링크에서는 사이의 남의 글도 덮는다.
+        [[nodiscard]] const std::vector<rect_f>& fragments() const noexcept
+        {
+            return fragments_;
+        }
         // 밑줄을 굵게 그릴 때다. 포인터가 올라와 있고 지금 누르면 열린다 (편집 칸이면 Ctrl을 누른 채다).
         [[nodiscard]] bool emphasized(const interaction_snapshot& interaction) const noexcept;
 
