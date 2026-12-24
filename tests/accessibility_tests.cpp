@@ -9,6 +9,7 @@
 #include "luil/ui/color_picker_element.h"
 #include "luil/ui/dialog_elements.h"
 #include "luil/ui/dropdown_element.h"
+#include "luil/ui/glyph_element.h"
 #include "luil/ui/group_element.h"
 #include "luil/ui/grouped_list_element.h"
 #include "luil/ui/image_element.h"
@@ -475,6 +476,54 @@ TEST_CASE("An image reads as an image only when described", "[ui][access]")
     // 설명이 없으면 장식이라 접근 tree에서 접힌다 (HTML alt=""의 관례).
     const luil::image_element decorative { luil::ui_element_id { kind_item, u8"deco" }, { .image = luil::make_rgba_image(1, 1, pixels) } };
     REQUIRE(decorative.accessibility().role == luil::access_role::none);
+}
+
+TEST_CASE("A pressable picture reads as a button and takes the invoke", "[ui][access]")
+{
+    const std::vector<std::uint8_t> pixels(4, 255);
+    const luil::image_config drawn { .image = luil::make_rgba_image(1, 1, pixels) };
+    const auto require_button = [](luil::ui_element& element, const std::u8string_view name) {
+        element.set_action(luil::ui_trigger::left_click, tagged_action(u8"press"));
+        REQUIRE(element.accessibility().role == luil::access_role::button);
+        REQUIRE(element.accessibility().name == name);
+        REQUIRE(tag_of(luil::plan_access_request(element, { luil::access_command::invoke })) == u8"press");
+    };
+
+    luil::image_config described { drawn };
+    described.description = u8"홈 그림";
+    luil::image_element image { luil::ui_element_id { kind_item, u8"home" }, described };
+    require_button(image, u8"홈 그림");
+    // 앱이 단 이름은 설명보다 앞선다.
+    image.set_access_name(u8"홈으로");
+    require_button(image, u8"홈으로");
+
+    // 설명이 없어도 이름을 달았거나 tooltip이 있으면 단추다.
+    luil::image_element named { luil::ui_element_id { kind_item, u8"named" }, drawn };
+    named.set_access_name(u8"닫기");
+    require_button(named, u8"닫기");
+    luil::image_element hinted { luil::ui_element_id { kind_item, u8"hinted" }, drawn };
+    hinted.set_tooltip(u8"새로 고침");
+    require_button(hinted, u8"새로 고침");
+    // 설명은 tooltip보다 앞선다.
+    luil::image_element both { luil::ui_element_id { kind_item, u8"both" }, described };
+    both.set_tooltip(u8"처음 화면");
+    require_button(both, u8"홈 그림");
+
+    // 이름이 하나도 없으면 다른 element처럼 단추로 세우지 않는다.
+    luil::image_element nameless { luil::ui_element_id { kind_item, u8"nameless" }, drawn };
+    nameless.set_action(luil::ui_trigger::left_click, noop_action());
+    REQUIRE(nameless.accessibility().role == luil::access_role::none);
+
+    luil::glyph_element glyph { luil::ui_element_id { kind_item, u8"add" }, { .glyph = U'+', .description = u8"추가" } };
+    require_button(glyph, u8"추가");
+    glyph.set_access_name(u8"항목 추가");
+    require_button(glyph, u8"항목 추가");
+    luil::glyph_element quiet { luil::ui_element_id { kind_item, u8"quiet" }, { .glyph = U'+' } };
+    quiet.set_tooltip(u8"더하기");
+    require_button(quiet, u8"더하기");
+    luil::glyph_element silent { luil::ui_element_id { kind_item, u8"silent" }, { .glyph = U'+' } };
+    silent.set_action(luil::ui_trigger::left_click, noop_action());
+    REQUIRE(silent.accessibility().role == luil::access_role::none);
 }
 
 TEST_CASE("Choice items read selection whichever style draws them", "[ui][access]")

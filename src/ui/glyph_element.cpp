@@ -44,6 +44,14 @@ namespace luil {
 
     access_info glyph_element::accessibility() const
     {
+        // 누를 수 있으면 그림이 아니라 단추다. 이름의 순서는 `image_element`와 같다.
+        if (action(ui_trigger::left_click) != nullptr)
+        {
+            const std::u8string& name { explicit_access_name().empty() && config_.description.empty() == false ? config_.description : access_name() };
+            if (name.empty())
+                return {};
+            return { .role = access_role::button, .name = name };
+        }
         if (config_.description.empty())
             return {};
         return { .role = access_role::image, .name = config_.description };

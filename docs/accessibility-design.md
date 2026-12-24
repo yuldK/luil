@@ -20,6 +20,8 @@ Luil은 각 Win32 surface를 UI Automation fragment로 공개한다. Element는 
 
 Application element는 가장 가까운 semantic role과 실제로 유지할 수 있는 상태만 반환해야 한다. 설명 없는 image와 구조 전용 layout panel은 일반적으로 `access_role::none`을 반환한다.
 
+**누를 수 있는 그림은 단추다.** 왼쪽 클릭 액션을 건 `image_element`·`glyph_element`는 image가 아니라 button으로 선다. image 역할에는 누름이 없어(Invoke·AXPress가 서지 않는다) 그림 단추가 보조 기술에서 눌리지 않고, 설명이 없으면 Tab은 닿는데 읽을 요소가 없다. 이름은 `set_access_name`, `description`, `access_name()`(검색 글, tooltip) 순이다. 하나도 없으면 다른 element의 기본 규칙처럼 접근 tree에 세우지 않는다.
+
 **이름의 원천은 한 술어다.** 자기 글을 그리는 element(button, label, list row)는 그 글이 곧 이름이다. 글을 세우지 않는 element(list, grouped list, menu, tab bar, scroll bar, slider, progress, split handle, 라벨 없는 check)는 `ui_element::access_name()`이 답한다. `set_access_name` → `search_label` → tooltip 순서다. Tooltip을 이름으로 쓰려면 화면에 글 상자가 떠야 하므로, 화면에 뜨지 않는 이름의 자리를 따로 둔다. Container가 자기 안에 세우는 부품(list와 scroll area의 막대, table의 머리글·본문·두 막대, text area의 두 막대)은 application이 손댈 수 없으므로 container의 이름을 물려받는다. Text area는 이름이 없으면 안내 글로 읽히므로 막대도 그 글을 읽고, 둘 다 없으면 빈 이름이다. 사이드바의 폭 손잡이는 물려받을 이름이 없어 `sidebar_config::handle_access_name`이 이름이다. 비면 빈 이름이고 기본 문구를 넣지 않는다. 키보드 초점을 받는 부품이므로 `resize`를 주는 앱은 이름도 준다.
 
 **앱이 단 이름은 보이는 글보다 앞선다.** 보이는 글이 줄었거나("a-rea…view ×") 맥락 없이 짧을 때("체크", "열기") 보조 기술에는 완전한 이름("a-area-review 필터 풀기", "파일 3 선택")을 준다. 글자 단추·체크·라디오·토글·드롭다운은 `set_access_name`이 있으면 그것을 이름으로 쓰고(`ui_element::explicit_access_name`), 없으면 지금처럼 보이는 글이다. 물러서는 원천(`search_label`·tooltip)은 보이는 글보다 앞서지 않는다. 드롭다운은 이름을 받으면 안내 글(placeholder)을 도움말로 물린다 — tooltip이 있으면 그것이 도움말이다. 안에 닫기 단추를 짓는 합성 요소(dialog 캡션·info bar·teaching tip)는 `close_access_name`으로 단추의 이름을 툴팁과 따로 받는다. "이름은 동작, 툴팁은 이름 + 단축키"(이름 "설정 닫기", 툴팁 "닫기 (Esc)")를 지키는 자리다.

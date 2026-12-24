@@ -640,6 +640,16 @@ namespace luil {
 
     access_info image_element::accessibility() const
     {
+        // 누를 수 있으면 그림이 아니라 단추다 — image 역할은 보조 기술이 누를 수 없다.
+        //  - 이름은 앱이 단 이름(`set_access_name`), 설명, 물려받는 이름(`access_name`: 검색 글·tooltip) 순이다.
+        //    하나도 없으면 기본 규칙처럼 단추로 세우지 않는다.
+        if (action(ui_trigger::left_click) != nullptr)
+        {
+            const std::u8string& name { explicit_access_name().empty() && config_.description.empty() == false ? config_.description : access_name() };
+            if (name.empty())
+                return {};
+            return { .role = access_role::button, .name = name };
+        }
         // 설명이 없으면 장식이다 — 접근 tree에서 접힌다 (HTML alt=""의 관례,
         // "이름 없는 단추는 소음"과 같은 문장).
         if (config_.description.empty())
