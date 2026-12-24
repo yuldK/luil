@@ -268,7 +268,7 @@ current_style = luil::with_accents(luil::compose_style(chosen_colors, chosen_sha
 | `success_accent` | 중립 색 `successAccent` | 링크 색 (`emphasis`) |
 | `caption.inactive_foreground` | 중립 색 `caption.inactiveForeground`. 없으면 캡션의 글자색과 바탕을 섞은 색 | `disabled_foreground` |
 
-- 요소는 역할만 읽는다. 링크 단추, 마크다운 링크, 글 칸의 링크 구간, `text_color_role::accent`가 `link_foreground`를 쓴다. 한 줄·여러 줄 입력 칸은 알파를 곱하지 않고 `placeholder_foreground`를 쓴다. tree의 초점 테는 `focus_ring`을 쓴다.
+- 요소는 역할만 읽는다. 링크 단추, 마크다운 링크, 글 칸의 링크 구간, `text_color_role::accent`가 `link_foreground`를 쓴다. 한 줄·여러 줄 입력 칸은 알파를 곱하지 않고 `placeholder_foreground`를 쓴다. tree의 초점 테와 한 줄·여러 줄 입력 칸의 초점 테두리는 `focus_ring`을 쓴다.
 - `focus_ring`을 테마 이름으로 고르지 않는다. 합성은 자기가 어두운 쪽인지 모르고, 앱은 `dark`에 밝은 바탕을 둘 수 있다.
 - 성공 알림(`ui_severity::success`)과 추가된 줄의 바탕이 `success_accent`를 쓴다. 강조색이 붉어도 추가와 삭제가 갈린다.
 
