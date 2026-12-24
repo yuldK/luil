@@ -43,6 +43,13 @@ namespace demo {
             return luil::window_backdrop::none;
         }
 
+        // 설정 파일에 적는 테마 선호의 이름이다.
+        constexpr std::pair<luil::theme_preference, std::u8string_view> theme_keys[] {
+            { luil::theme_preference::system, u8"system" },
+            { luil::theme_preference::light, u8"light" },
+            { luil::theme_preference::dark, u8"dark" },
+        };
+
         // 라이브러리가 알린 상태를 사람의 말로 옮긴다. 서지 않은 까닭은 사용자가 할 수 있는 일과 함께 적는다.
         [[nodiscard]] std::u8string backdrop_status_text(const std::optional<luil::backdrop_report>& report)
         {
@@ -155,6 +162,71 @@ namespace demo {
             style = luil::with_accents(*style, own);
         }
         style_ = std::move(style);
+    }
+
+    std::u8string theme_page::settings_text() const
+    {
+        std::u8string text {};
+        const auto add = [&text](const std::u8string_view name, const std::u8string_view value) {
+            text += name;
+            text += u8'=';
+            text += value;
+            text += u8'\n';
+        };
+        for (const auto& [theme, key] : theme_keys)
+            if (theme == appearance_.theme)
+                add(u8"theme", key);
+        add(u8"accent", appearance_.accent_id);
+        add(u8"color_scheme", color_scheme_);
+        add(u8"shape_style", shape_style_);
+        add(u8"app_accent", app_accent_added_ ? u8"1" : u8"0");
+        return text;
+    }
+
+    void theme_page::restore_settings(std::u8string_view text)
+    {
+        while (text.empty() == false)
+        {
+            const std::size_t end { text.find(u8'\n') };
+            std::u8string_view line { text.substr(0, end) };
+            text.remove_prefix(end == std::u8string_view::npos ? text.size() : end + 1);
+            // 편집기가 CRLF로 다시 저장한 파일도 읽는다.
+            if (line.empty() == false && line.back() == u8'\r')
+                line.remove_suffix(1);
+
+            const std::size_t separator { line.find(u8'=') };
+            if (separator == std::u8string_view::npos)
+                continue;
+            const std::u8string_view name { line.substr(0, separator) };
+            const std::u8string_view value { line.substr(separator + 1) };
+            if (name == u8"theme")
+            {
+                for (const auto& [theme, key] : theme_keys)
+                    if (value == key)
+                        appearance_.theme = theme;
+            }
+            else if (name == u8"accent")
+            {
+                // 모르는 강조색 id도 둔다. 화면에는 테마의 기본색이 서고 그 색이 다시 생기면 고른 색이 선다.
+                appearance_.accent_id = value;
+            }
+            else if (name == u8"color_scheme")
+            {
+                if (luil::find_color_scheme(value) != nullptr)
+                    color_scheme_ = value;
+            }
+            else if (name == u8"shape_style")
+            {
+                if (luil::find_shape_style(value) != nullptr)
+                    shape_style_ = value;
+            }
+            else if (name == u8"app_accent")
+            {
+                if (value == u8"0" || value == u8"1")
+                    app_accent_added_ = value == u8"1";
+            }
+        }
+        compose_style();
     }
 
     bool theme_page::handle(const luil::app_message& message)

@@ -13,6 +13,8 @@ luil_demo를 열면 기능 색인에서 각 예제로 바로 이동할 수 있�
     build\vs2026-examples-debug\examples\Debug\luil_demo.exe --page=windows --caption=bottom --presentation=layered
     build\vs2026-examples-debug\examples\Debug\luil_demo.exe --page=theme --backdrop=acrylic
 
+데모는 닫을 때 창 배치(`placement.txt`)와 테마 설정(`settings.txt`: 테마 선호, 키 컬러, 색 테마, 모양 세트, 앱 강조색)을 사용자 폴더에 저장하고 다음 실행에 되돌린다. 앱 설정을 저장하는 본보기다. 저장은 파일을 통째로 바꾸고([플랫폼 서비스](platform-services-design.md)), 읽을 때 망가진 줄과 모르는 값은 버리고 기본값을 둔다([테마 페이지](../examples/demo/theme_page.cpp)의 `settings_text`·`restore_settings`). `--smoke-test`는 설정 파일을 읽지도 쓰지도 않는다.
+
 `--presentation=layered`는 주 창을 레이어드 표시로 띄운다([레이어드 표시](layered-presentation-design.md)).
 `--caption=bottom`은 캡션을 창 아래에 두고 시작한다. 창 페이지의 끝 옮기기 단추(위로 키우기·위에서 줄이기·
 왼쪽으로 키우기·왼쪽에서 줄이기)를 누르거나 위·왼쪽 테두리를 끌어, 표준 표시에서는 크기를 바꾼 직후 한 합성

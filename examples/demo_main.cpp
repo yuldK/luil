@@ -33,6 +33,7 @@
 //       --send-to-first (둘째 실행이 창을 띄우지 않고, 이 플래그를 뺀 나머지 인자와 작업 폴더를 먼저 뜬 데모에 보내고 끝낸다.
 //                       종료 코드는 받았으면 0, 먼저 뜬 데모가 없으면 3, 그 밖의 실패는 4다. 받은 인자는 창 페이지의 "둘째 인스턴스 인자" 줄에 보인다)
 //       --unregister-app-identity (창을 띄우지 않고 데모의 앱 식별 `luil.Demo`의 HKCU 항목을 지우고 끝낸다. 지웠으면 0, 없으면 3, 실패는 4다)
+//  - 창 배치(placement.txt)와 테마 설정(settings.txt)은 사용자 폴더에 저장해 다음 실행에 되돌린다. --smoke-test는 settings.txt를 읽지도 쓰지도 않는다.
 //  - 데모는 시작할 때마다 앱 식별 `luil.Demo`를 HKCU에 쓴다 (토스트 페이지의 OS 알림 구역, os-notification-design.md).
 //    꺼진 데모의 알림을 누르면 COM이 `-luil-notification`(과 `-Embedding`)을 붙여 데모를 띄운다. 그 표식은 인자 읽기에서 거른다.
 
@@ -215,18 +216,53 @@ namespace demo {
             return parse_placement(std::u8string_view { reinterpret_cast<const char8_t*>(line.data()), line.size() });
         }
 
-        void save_placement(const luil::window_placement& placement)
+        // 사용자 폴더의 파일 하나를 쓴다. 경로가 비었거나 폴더를 만들지 못하면 저장이 빠진다.
+        void save_user_file(const std::filesystem::path& path, const std::string_view text)
         {
-            const std::filesystem::path path { placement_file_path() };
             if (path.empty())
                 return;
             std::error_code error {};
             std::filesystem::create_directories(path.parent_path(), error);
             if (error)
                 return;
-            // 통째로 바꾼다 — 종료하다 끊겨도 지난 배치 파일이 반쪽으로 남지 않는다 (platform-services-design.md).
-            const std::string text { format_placement(placement) };
+            // 통째로 바꾼다 — 종료하다 끊겨도 지난 파일이 반쪽으로 남지 않는다 (platform-services-design.md).
             static_cast<void>(luil::replace_file_atomically(path.u8string(), { reinterpret_cast<const std::uint8_t*>(text.data()), text.size() }));
+        }
+
+        void save_placement(const luil::window_placement& placement)
+        {
+            save_user_file(placement_file_path(), format_placement(placement));
+        }
+
+        // --- 테마 설정의 저장·복원 ---
+        // 배치 파일 옆에 따로 둔다. 글의 꼴과 망가진 값을 거르는 일은 테마 페이지가 맡는다 (`theme_page::restore_settings`).
+        [[nodiscard]] std::filesystem::path settings_file_path()
+        {
+            const std::filesystem::path directory { user_data_directory() };
+            if (directory.empty())
+                return {};
+            return directory / L"settings.txt";
+        }
+
+        // 파일이 없거나 읽지 못하면 빈 글이라 기본 설정으로 시작한다.
+        [[nodiscard]] std::u8string load_settings()
+        {
+            const std::filesystem::path path { settings_file_path() };
+            if (path.empty())
+                return {};
+            std::ifstream file { path, std::ios::binary };
+            if (file.is_open() == false)
+                return {};
+            // 설정은 몇 줄이다. 그보다 긴 파일은 이 데모가 적은 것이 아니므로 앞부분만 읽는다.
+            std::u8string text(4096, u8'\0');
+            file.read(reinterpret_cast<char*>(text.data()), static_cast<std::streamsize>(text.size()));
+            text.resize(static_cast<std::size_t>(file.gcount()));
+            return text;
+        }
+
+        void save_settings(const std::u8string_view text)
+        {
+            save_user_file(settings_file_path(), { reinterpret_cast<const char*>(text.data()), text.size() });
         }
 
         // 같은 사용자 세션에서 먼저 뜬 데모가 있으면 제목에 그 사실을 적는다 (`single_instance`).
@@ -287,6 +323,13 @@ namespace demo {
                 windows_.set_caption_at_bottom(caption_bottom);
                 windows_.set_layered_presentation(layered);
                 theme_.set_backdrop(backdrop);
+            }
+
+            // 지난 실행의 테마 설정을 되돌리고, 닫을 때 다시 저장한다. smoke test는 부르지 않아 사용자의 파일을 건드리지 않는다.
+            void keep_settings(const std::u8string_view saved)
+            {
+                theme_.restore_settings(saved);
+                keeps_settings_ = true;
             }
 
             // 창과 host가 준비된 직후 UI thread가 알려 주는 자리다.
@@ -503,6 +546,8 @@ namespace demo {
                     // placement_는 닫히던 순간의 값이다.
                     if (placement_.valid())
                         save_placement(placement_);
+                    if (keeps_settings_)
+                        save_settings(theme_.settings_text());
                     closed_.store(true);
                     return;
                 }
@@ -1285,6 +1330,8 @@ namespace demo {
             std::uint64_t seen_toasts_focus_ { 0 };
             std::uint64_t toasts_focus_id_ { 0 };
             theme_page theme_ {};
+            // 참이면 닫을 때 테마 설정을 저장한다 (`keep_settings`).
+            bool keeps_settings_ { false };
             webview_page webview_ {};
             workbench_page workbench_ {};
             rich_text_page rich_text_ {};
@@ -1746,6 +1793,8 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPWSTR, _In_ int)
     demo::demo_driver driver { start_page, instance.primary() };
     driver.set_window_options(caption_bottom, config.presentation == luil::window_presentation::layered, backdrop);
     driver.set_page_transition(std::move(page_transition), page_transition_length);
+    if (config.smoke_test == false)
+        driver.keep_settings(demo::load_settings());
     demo::demo_policy policy {};
     demo::demo_delegate delegate { driver };
 

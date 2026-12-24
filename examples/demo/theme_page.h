@@ -136,6 +136,12 @@ namespace demo {
             sample_menu_open_ = false;
         }
 
+        // 다음 실행에 되돌릴 설정이다 (테마 선호·키 컬러·색 테마·모양 세트·앱 강조색). 한 줄에 `이름=값` 하나다.
+        // 배경 효과는 명령 줄 인자(`--backdrop=`)가 처음 값을 정해 싣지 않는다.
+        [[nodiscard]] std::u8string settings_text() const;
+        // `settings_text`를 되읽는다. 글이 망가졌거나 모르는 값이면 그 줄만 버리고 지금 값을 둔다.
+        void restore_settings(std::u8string_view text);
+
     private:
         [[nodiscard]] std::shared_ptr<const luil::ui_tree> make_sample_tree() const;
         void compose_style();
