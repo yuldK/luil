@@ -53,6 +53,8 @@ public final class WebSocketTransport {
     private volatile long wroteAt;
     private volatile boolean pingSent;
     private volatile long pingedAt;
+    // 세운 ping이 아직 나가지 않았다. 앞선 송신에 막혀 있는 동안 ping thread를 더 세우지 않는다.
+    private volatile boolean pinging;
     private volatile boolean closing;
 
     // extra is a block of "Name: value\r\n" lines already checked by the native client.
@@ -253,8 +255,11 @@ public final class WebSocketTransport {
                     askedAfter = quiet;
                     askedAt = now;
                     pingSent = false;
-                    // ping의 쓰기는 막힐 수 있어 이 thread에서 하지 않는다.
-                    spawn("luil-websocket-ping", this::ping);
+                    // ping의 쓰기는 막힐 수 있어 이 thread에서 하지 않는다. 앞서 세운 것이 아직 나가지 못했으면 그것을 기다린다.
+                    if (!pinging) {
+                        pinging = true;
+                        spawn("luil-websocket-ping", this::ping);
+                    }
                 }
                 // ping을 보냈으면 답을, 아직 못 보냈으면 앞을 막은 쓰기가 나아가기를 기다린다.
                 long waited = pingSent ? now - pingedAt : writing ? Math.min(now - askedAt, now - wroteAt) : 0;
@@ -419,6 +424,9 @@ public final class WebSocketTransport {
             if (opcode == 8) closing = true;
             if (opcode == 9) {
                 pingedAt = System.nanoTime();
+                // `keepAlive`는 `pingSent`를 내린 뒤에 `pinging`을 본다. 여기서 먼저 내려야 새 물음의 ping이 빠지지 않는다.
+                // 나가지 못한 ping(쓰기 실패, Close 뒤)은 내리지 않는다. 그 뒤의 ping도 나갈 수 없다.
+                pinging = false;
                 pingSent = true;
             }
         }
