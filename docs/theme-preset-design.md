@@ -272,7 +272,7 @@ current_style = luil::with_accents(luil::compose_style(chosen_colors, chosen_sha
 - `focus_ring`을 테마 이름으로 고르지 않는다. 합성은 자기가 어두운 쪽인지 모르고, 앱은 `dark`에 밝은 바탕을 둘 수 있다.
 - 성공 알림(`ui_severity::success`)과 추가된 줄의 바탕이 `success_accent`를 쓴다. 강조색이 붉어도 추가와 삭제가 갈린다.
 
-아래 중립 색 키는 선택이고, 빠진 필드의 값은 0(완전히 투명)이다. 합성이 0을 만나면 다음으로 물러선다. 생성기가 아니라 합성이 하므로 JSON과 손으로 채운 `ui_style`이 같은 규칙을 따른다. 물러섬은 합성에만 있다. `ui_color_palette`를 합성 없이 손으로 채우는 코드는 이 역할들도 채워야 한다.
+아래 중립 색 키는 선택이고, 빠진 필드의 값은 0(완전히 투명)이다. 합성이 0을 만나면 다음으로 물러선다. 생성기가 아니라 합성이 하므로 JSON과 손으로 채운 `ui_style`이 같은 규칙을 따른다. `ui_color_palette`를 합성 없이 손으로 채우는 코드는 이 역할들도 채워야 한다. `caption.inactive_foreground`만은 그리는 자리에서도 물러선다(`disabled_foreground`, 그것도 0이면 `caption.foreground`). 이 역할은 창이 뒤로 갔을 때만 쓰여, 비운 것을 앱이 알아채기 전에 제목과 창 단추가 사라지기 때문이다.
 
 | 키 | 빠지면 |
 | --- | --- |
