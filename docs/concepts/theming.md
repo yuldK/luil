@@ -37,19 +37,13 @@ high contrast는 이 파생 역할도 알파 없이 highlight 짝으로 접는�
 
 accent 카탈로그는 `assets/accents.json`에서 빌드 시 생성된다. `system` accent는 OS key color를 실행 시점에 `make_system_accent()`로 합성하고 `set_system_accent()`의 atomic 값으로 교체한다. 정적 `accent_catalog()`에는 넣지 않고 `system_accent()`가 optional 값으로 반환한다. `accent_for()`는 값으로 반환하므로 정적 카탈로그나 실행 시점 합성 결과의 수명이 호출자에게 새지 않는다. 항목의 이름은 `accent_label()`이 라이브러리 언어(`set_text_languages`)로 고른다.
 
-고를 수 있는 강조색은 색 테마마다 다를 수 있다. `ui_style::accents`가 그 목록이고, 비우면 카탈로그를 따른다. 실행 중에는 사본에 `add_accent()`·`remove_accent()`를 불러 새 포인터로 싣는다. 색 하나(`accent_key`)만 주면 그 테마의 밝기 사다리로 네 역할을 짓고, 글이 읽히지 않는 색은 밝기를 옮긴다. 화면에 적용되는 색은 `accent_for(style, id)`이고, `accent_picker_config::style`에 같은 포인터를 주면 고르개에도 그 목록이 선다. 목록은 테마마다 따로이므로 앱의 색은 테마를 바꿀 때 `with_accents()`로 다시 싣는다 ([강조색](../theme-preset-design.md#강조색)).
-
-```cpp
-const std::vector<luil::accent_key> own { { u8"brand", u8"브랜드", luil::make_ui_color(200, 69, 44) } };
-current_style = luil::with_accents(*current_style, own);
-appearance.accent_id = u8"brand";
-```
+고를 수 있는 강조색은 색 테마마다 다를 수 있고 실행 중에 더하고 뺄 수 있다 ([강조색 더하기와 빼기](#강조색-더하기와-빼기)).
 
 입력 칸과 컨트롤의 경계(`input_border`·`control_border`)는 반투명 색이다. 두 내장 테마에서 그 색을 `surface_background`·`window_background` 위에 합성한 값은 바탕과 3:1 이상이다 (WCAG 1.4.11 비글자 대비, `tests/ui_theme_tests.cpp`의 `[border-contrast]`). 라이트의 `inputBorder`는 `#1f1f1f80`이다.
 
 ## 스타일 — 앱이 정하는 중립 색과 치수
 
-키 컬러는 사용자 설정이지만 바탕·표면·글자·구분선 같은 **중립 색**은 앱의 것이다. [`ui_style`](../../include/luil/theme/ui_style.h)이 그 자리다: 두 테마의 `neutral_color_palette`, `accent_tones`, 그리고 그리기 안에 박혀 있던 치수 `ui_metrics`(본문·작은 글자 크기, 컨트롤·행 모서리, 컴포넌트 글의 굵기 `font_weights`)다. 굵기는 JSON의 `metrics.fontWeights`이고 빠져도 된다 ([글꼴 굵기와 기울임](../font-style-design.md)).
+키 컬러는 사용자 설정이지만 바탕·표면·글자·구분선 같은 **중립 색**은 앱의 것이다. [`ui_style`](../../include/luil/theme/ui_style.h)이 그 자리다: 두 테마의 `neutral_color_palette`, `accent_tones`, 치수 `ui_metrics`(본문·작은 글자 크기, 컨트롤·행 모서리, 컴포넌트 글의 굵기 `font_weights`, [컨트롤 크기](#컨트롤-크기)), 컴포넌트 칸, 강조색 목록이다. 굵기는 JSON의 `metrics.fontWeights`이고 빠져도 된다 ([글꼴 굵기와 기울임](../font-style-design.md)).
 
 내장값은 `assets/style.json`에서 빌드 시 생성되며 `default_ui_style()`이 돌려준다. 앱이 손대는 길은 둘이다.
 
@@ -107,13 +101,58 @@ auto style { std::make_shared<const luil::ui_style>(
 
 나눠서 다시 합친 값은 처음 스타일과 같다. 고대비는 색 테마만 무시하고 모양 세트는 그대로 쓴다. 나눈 까닭과 버린 대안은 [색 테마, 모양 세트, 강조색](../theme-preset-design.md#형)에 있다.
 
+### 프리셋
+
+라이브러리는 이름 붙은 색 테마와 모양 세트를 싣고 앱이 자기 것을 더 등록할 수 있다. 고르개는 id를 코드에 적지 않고 `color_schemes()`·`shape_styles()`가 주는 목록(`id`, `label`, `description`)으로 짓는다. 맨 앞은 언제나 `default`(`default_ui_style()`)다.
+
+```cpp
+for (const luil::style_preset_info& scheme : luil::color_schemes())
+    choices.items.push_back({ scheme.id, scheme.label });
+
+// 고를 때 한 번 합쳐 두고 배치마다 같은 포인터를 넘긴다
+if (auto style { luil::style_preset(color_id, shape_id) }; style != nullptr)
+    current_style = std::move(style);
+```
+
+- 모르는 id는 빈 포인터다. 저장해 둔 id가 사라졌는지를 앱이 알 수 있다.
+- `register_color_scheme()`·`register_shape_style()`로 등록한 것도 같은 목록에 선다. 내장 id와 `default`는 거절한다.
+- 라이브러리를 `LUIL_STYLE_PRESETS`가 빈 값인 구성으로 지으면 목록에 `default`만 선다. 위의 코드는 그대로 돈다.
+
+프리셋 파일의 형식과 색 규칙은 [색 테마, 모양 세트, 강조색](../theme-preset-design.md#프리셋)에 있고, 고르는 화면의 본보기는 데모의 [모양과 색](../../examples/demo/theme_page.cpp) 페이지다.
+
+### 강조색 더하기와 빼기
+
+고를 수 있는 강조색의 목록은 `ui_style::accents`(색 테마의 `accents`)다. 비어 있으면 라이브러리 카탈로그를 따른다. 스타일은 `shared_ptr<const ui_style>`로 thread를 건너므로 제자리에서 고치지 않고, 사본에 `add_accent()`·`remove_accent()`를 불러 새 포인터로 싣는다. 색 하나(`accent_key`)만 주면 그 테마의 밝기 사다리로 네 역할을 짓고, 글이 읽히지 않는 색은 밝기를 옮긴다.
+
+목록은 색 테마마다 따로이므로 앱의 색은 테마를 바꿀 때 `with_accents()`로 다시 싣는다.
+
+```cpp
+const std::vector<luil::accent_key> own { { u8"brand", u8"브랜드", luil::make_ui_color(200, 69, 44) } };
+current_style = luil::with_accents(*chosen_preset, own);   // 더한다
+appearance.accent_id = u8"brand";
+
+current_style = chosen_preset;                             // 뺀다
+```
+
+화면에 적용되는 색은 `accent_for(style, id)`다. 고른 색이 목록에서 빠지면 그 테마의 기본 강조색으로 보이고, 저장된 id는 지우지 않으므로 다시 더하면 돌아온다. `accent_picker_config::style`과 `theme_picker_config::style`에 화면에 싣는 것과 같은 포인터를 주면 고르개에도 그 목록이 선다. 목록의 계약은 [강조색](../theme-preset-design.md#강조색)에 있다.
+
+### 컨트롤 크기
+
+단추·체크·선택 묶음·메뉴 줄·강조색 견본 같은 컨트롤의 크기는 `ui_metrics::controls`(`ui_control_sizes`, JSON `metrics.controls`)에 있다. 내장 기본은 플랫폼마다 달라 데스크톱은 마우스, iOS와 Android는 손가락에 맞는 크기다.
+
+- 앱이 stack의 길이를 정하는 산수에는 `check_element::height_for(config, metrics)` 같은 높이 함수를 쓰고, 배치에 싣는 스타일의 치수를 준다.
+- `check_row_height` 같은 `inline constexpr`는 데스크톱의 기본값이다. 그것으로 잡은 자리가 스타일의 크기보다 작으면 컨트롤이 자리에 맞춰 줄어든다.
+- 작은 요소의 누름 자리는 `min_hit_size`가 그림과 따로 넓힌다.
+
+표와 플랫폼별 값은 [컨트롤 크기](../theme-preset-design.md#컨트롤-크기)에 있다.
+
 ### 컴포넌트 칸 — 공용 스타일
 
 앱이 화면 전체에서 통일하고 싶은 **모양의 선택**은 컴포넌트마다 `ui_style`의 한 칸에 둔다. 첫 칸은 탭 막대의 `ui_style::tab_bar`(모양·닫기 단추 보이기·상태 표시 자리·바탕 역할)다. popup 창의 모서리(`ui_style::popup`)도 같은 모양의 칸이지만 tree가 아니라 host가 만드는 창이라 `ui_popup::corner`가 비면 host가 그 popup tree의 스타일, `ui_frame::style`의 차례로 읽는다. popup 도우미는 config의 `style`에서 읽어 `ui_popup::corner`를 채운다 ([popup 오버레이](../popup-overlay-design.md#모서리그림자테두리)). 한 줄 글의 줄바꿈 처리(`ui_style::text`, JSON `text.lineBreak`: `space`·`symbol`·`paragraphs`, 기본 `space`)도 host가 그리는 표면의 스타일(그 tree의 것, `ui_frame::style`의 차례)에서 읽어 한 줄 도우미(`draw_text`·`measure_text`)에 건다 — 도우미에 문맥 인자가 없어서다 ([한 줄 도우미의 줄바꿈](../text-layout-design.md#한-줄-도우미의-줄바꿈)). 칸의 값은 enum과 `palette_role`뿐이라 비교되고 JSON(`tabBar`)에 적힌다. 컴포넌트는 그 칸을 **배치 문맥**(`arrange_context::style`, `make_arranged_tree`의 `style`)에서 읽고, 컴포넌트 config의 `std::optional` 칸이 그 막대 하나만 덮는다. 앱이 한 번 적으면 config에 모양을 적지 않은 모든 막대가 따른다. 자세한 규칙과 다음 컴포넌트를 늘리는 모양은 [탭 막대 스타일과 공용 스타일](../tab-bar-style-design.md)에 있다.
 
 여러 줄 글의 줄 나눔 정책도 `ui_style::text`의 한 칸이다(`text.wrap_policy`: `hangul_words`·`unicode`, 기본 `hangul_words`. 스타일 JSON에는 이 키가 없어 값은 코드에서 정한다). label·markdown·여러 줄 칸·`text_block_style`의 `line_break`가 비면 이 값이고, config에 적은 값이 앞선다. 배치·측정은 배치 문맥의 `style`(`measure_context::style`로 이어진다)에서, 배치한 줄 없이 그리는 글은 `draw_context::wrap_policy`에서 읽는다. 스타일을 실행 중에 바꾸는 앱은 `make_arranged_tree`에 `shared_ptr`로 넘기면 배치와 그리기에 함께 닿는다 ([줄 나눔 정책 스타일 키](../wrap-policy-key-design.md)).
 
-`ui_metrics`는 배치에서 `measure_context::style_metrics()`, 그리기에서 `draw_context::metrics`로 element에 닿는다. 단추·체크·메뉴 줄 같은 컨트롤의 크기도 여기(`ui_metrics::controls`)에 있다. 내장 기본은 플랫폼마다 달라 데스크톱은 마우스, iOS와 Android는 손가락에 맞는 크기다. 앱이 tree를 짓는 산수에는 `check_element::height_for(config, metrics)` 같은 높이 함수를 쓴다. `check_row_height` 같은 `inline constexpr`는 데스크톱의 기본값이고, 그것으로 잡은 자리에서는 컨트롤이 자리에 맞춰 줄어든다 ([컨트롤 크기](../theme-preset-design.md#컨트롤-크기)). config에 이미 열린 값(`label_config::font_size`·`button_config::corner_radius`)은 담지 않는다. 텍스트 입력의 글꼴 크기도 담지 않는다 — 포인터를 caret으로 옮기는 계산이 그리기 밖에서 같은 글꼴을 재기 때문이다. 입력 칸의 글자는 config로 준다(`text_input_config::font_size`·`text_area_config::font_size`, 0이면 11). 본문 크기를 키운 앱은 입력 칸에도 같은 값을 준다.
+`ui_metrics`는 배치에서 `measure_context::style_metrics()`, 그리기에서 `draw_context::metrics`로 element에 닿는다. element 하나만 다르게 하는 값(`label_config::font_size`·`button_config::corner_radius`·`panel_config::corner_radius`)은 그 config에 적고 `ui_metrics`에 따로 칸을 두지 않는다. 텍스트 입력의 글꼴 크기도 담지 않는다 — 포인터를 caret으로 옮기는 계산이 그리기 밖에서 같은 글꼴을 재기 때문이다. 입력 칸의 글자는 config로 준다(`text_input_config::font_size`·`text_area_config::font_size`, 0이면 11). 본문 크기를 키운 앱은 입력 칸에도 같은 값을 준다.
 
 ## 색은 역할로 말한다
 
