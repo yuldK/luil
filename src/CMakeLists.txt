@@ -659,6 +659,8 @@ luil_add_source_filter(luil_files "win32/surface"
     win32/docked_surface.h
     win32/secondary_surface.cpp
     win32/secondary_surface.h
+    win32/system_appearance_win32.cpp
+    win32/system_appearance_win32.h
     win32/text_scale.cpp
     win32/text_scale.h
     "${luil_webview_host_source}"
