@@ -58,6 +58,9 @@ config.floating_header = [](const luil::dock_floating_context& context) -> std::
 - 손잡이는 `pointer_drag_target::follows_pointer`를 켜고, id는 `context.group.key`로 짓는다. 손잡이가 끄는 대로 옮겨 가고
   앞으로 올라오며 차례가 바뀌어도 끌기가 이어지는 근거다.
 - 머리 위의 누름과 놓기는 아래 묶음으로 새지 않는다. 그 위에 놓은 탭은 붙지도 새로 뜨지도 않는다.
+- `floating_header`를 준 dock에서 탭을 떼어 내면 `detach` 명령의 `bounds.y`는 머리 높이(`floating_header_height`, 0
+  이하면 스타일의 `controls.header_height`)만큼 위에서 시작한다. 머리 아래의 탭이 놓은 자리에 서게 하려는 것이다. 새
+  묶음은 떼어 내기 전에는 없어 factory에 미리 물을 수 없으므로, factory가 그 묶음에 `nullptr`를 돌려주어도 올림은 같다.
 
 
 페이지 offset의 단위는 페이지다. `1.25`는 두 번째 장에서 다음 장으로 1/4만큼 간 자리다.
