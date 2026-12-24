@@ -92,7 +92,17 @@ namespace luil {
         //  - 깊이는 요소가 겹친 수이고 참조를 따라간 것까지 잇는다. 요소 수는 참조를 펼쳐, 그릴 때
         //    거치는 만큼 세고, 상한은 앱이 바꾼다(`max_document_elements`). 깊이는 stack을 지키는 값이라
         //    고정이다.
+        //  - 깊이 상한은 stack 512 KB인 thread에서 짓고 그려도 여유가 남는 값이다. 그 안에서 단마다 드는
+        //    stack이 비슷하도록, 한 단에 많이 쓰는 자리는 여러 단으로 센다. 상한 하나를 가장 비싼 자리에
+        //    맞춰 낮추면 평범하게 겹친 문서까지 거절된다.
         constexpr std::uint32_t maximum_svg_depth { 256 };
+        // pattern은 그것으로 칠한 도형을 그리는 도중에 그리기 한 벌이 안에서 다시 돈다.
+        constexpr std::uint32_t svg_pattern_depth { 12 };
+        // `clip-path`와 `mask`는 그리는 도중에 다른 요소의 내용을 짓고, 글은 겹친 단마다 문맥을 따로 든다.
+        constexpr std::uint32_t svg_clip_depth { 2 };
+        constexpr std::uint32_t svg_text_depth { 2 };
+        // filter의 primitive는 앞 primitive의 결과를 입력으로 들어, 이어진 만큼 재귀해 그려진다.
+        constexpr std::uint32_t svg_filter_primitive_depth { 8 };
         // 훑는 동안 접었는지를 묻는 간격이다 (요소 수).
         constexpr std::size_t svg_scan_cancel_elements { 4096 };
         constexpr std::uint32_t no_svg_index { 0xFFFFFFFFu };
@@ -105,6 +115,23 @@ namespace luil {
             // `fill`·`stroke`다. 자손이 이어받으므로 pattern은 그리는 도형마다 다시 그려진다.
             fill,
             stroke,
+            // filter primitive의 `in`·`in2`다. 이름은 `id`가 아니라 같은 filter 안의 `result`이고, 이름이
+            // 없으면 그리는 요소 자신(`SourceGraphic`)이다.
+            input,
+        };
+
+        enum class svg_element_kind
+        {
+            other,
+            pattern,
+            clip,
+            text,
+            filter,
+            // 입력이 하나인 primitive와 둘인 primitive다.
+            primitive,
+            primitive_of_two,
+            merge,
+            merge_node,
         };
 
         struct svg_reference
@@ -119,7 +146,9 @@ namespace luil {
             std::uint32_t first_child { no_svg_index };
             std::uint32_t next_sibling { no_svg_index };
             std::uint32_t first_reference { no_svg_index };
-            bool pattern { false };
+            // filter primitive가 결과에 붙인 이름이다.
+            std::uint32_t result { no_svg_index };
+            svg_element_kind kind { svg_element_kind::other };
         };
 
         struct svg_structure
@@ -167,6 +196,34 @@ namespace luil {
         {
             const std::size_t colon { name.rfind(':') };
             return colon == std::string_view::npos ? name : name.substr(colon + 1);
+        }
+
+        [[nodiscard]] svg_element_kind element_kind(const std::string_view name) noexcept
+        {
+            if (name == "pattern")
+                return svg_element_kind::pattern;
+            if (name == "clipPath" || name == "mask")
+                return svg_element_kind::clip;
+            if (name == "text" || name == "tspan" || name == "textPath")
+                return svg_element_kind::text;
+            if (name == "filter")
+                return svg_element_kind::filter;
+            if (name == "feBlend" || name == "feComposite" || name == "feDisplacementMap")
+                return svg_element_kind::primitive_of_two;
+            if (name == "feMerge")
+                return svg_element_kind::merge;
+            if (name == "feMergeNode")
+                return svg_element_kind::merge_node;
+            return name.starts_with("fe") ? svg_element_kind::primitive : svg_element_kind::other;
+        }
+
+        [[nodiscard]] std::uint32_t depth_cost(const svg_element_kind kind) noexcept
+        {
+            if (kind == svg_element_kind::pattern)
+                return svg_pattern_depth;
+            if (kind == svg_element_kind::clip)
+                return svg_clip_depth;
+            return kind == svg_element_kind::text ? svg_text_depth : 1;
         }
 
         void append_utf8(std::string& output, const std::uint32_t code)
@@ -282,7 +339,7 @@ namespace luil {
             if (structure.references.size() > structure.element_limit)
                 return;
             const std::uint32_t name { name_index(structure, id) };
-            if (name == no_svg_index)
+            if (name == no_svg_index && kind != svg_reference_kind::input)
                 return;
             structure.references.push_back({ name, kind, structure.elements[element].first_reference });
             structure.elements[element].first_reference = static_cast<std::uint32_t>(structure.references.size() - 1);
@@ -337,6 +394,15 @@ namespace luil {
                     add_reference(structure, element, target.substr(1), svg_reference_kind::content);
                 else if (element_name == "linearGradient" || element_name == "radialGradient" || element_name == "pattern" || element_name == "filter" || element_name == "textPath")
                     add_reference(structure, element, target.substr(1), svg_reference_kind::content);
+            }
+            else if (structure.elements[element].kind >= svg_element_kind::primitive && (name == "in" || name == "in2" || name == "result"))
+            {
+                if (name == "result")
+                    structure.elements[element].result = name_index(structure, value);
+                else if (value == "SourceGraphic" || value == "SourceAlpha")
+                    add_reference(structure, element, {}, svg_reference_kind::input);
+                else if (trimmed(value).empty() == false)
+                    add_reference(structure, element, value, svg_reference_kind::input);
             }
             else if (name == "style")
             {
@@ -455,7 +521,7 @@ namespace luil {
 
                     const std::string_view element_name { local_name(read_name()) };
                     const std::uint32_t index { static_cast<std::uint32_t>(structure.elements.size()) };
-                    structure.elements.push_back({ .pattern = element_name == "pattern" });
+                    structure.elements.push_back({ .kind = element_kind(element_name) });
                     if (open.empty() == false)
                     {
                         open_element& parent { open.back() };
@@ -506,6 +572,57 @@ namespace luil {
             return true;
         }
 
+        // filter 안에서 primitive가 가장 길게 이어진 깊이다.
+        //
+        // 요소는 나란히 적히지만 입력을 적지 않은 primitive는 바로 앞의 결과를 받으므로, 겹치지 않은 문서도
+        // 이어진 만큼 재귀한다. 그림자를 여럿 더한 filter처럼 갈래가 나란한 것은 가장 긴 갈래만 센다.
+        //  - 이름을 모르는 입력은 바로 앞의 결과를 받는 것으로 본다. 같은 이름을 거듭 쓰면 긴 쪽이다.
+        [[nodiscard]] std::uint32_t filter_chain_depth(const svg_structure& structure, const svg_element& filter)
+        {
+            std::unordered_map<std::uint32_t, std::uint32_t> results {};
+            std::uint32_t previous { 0 };
+            std::uint32_t longest { 0 };
+            for (std::uint32_t child { filter.first_child }; child != no_svg_index; child = structure.elements[child].next_sibling)
+            {
+                const svg_element& primitive { structure.elements[child] };
+                std::uint32_t before { 0 };
+                const auto follow = [&](const svg_element& element, const int needed) {
+                    int inputs { 0 };
+                    for (std::uint32_t index { element.first_reference }; index != no_svg_index; index = structure.references[index].next)
+                    {
+                        const svg_reference& reference { structure.references[index] };
+                        if (reference.kind != svg_reference_kind::input)
+                            continue;
+                        ++inputs;
+                        if (reference.name == no_svg_index)
+                            continue;
+                        const auto found { results.find(reference.name) };
+                        before = std::max(before, found == results.end() ? previous : found->second);
+                    }
+                    if (inputs < needed)
+                        before = std::max(before, previous);
+                };
+                if (primitive.kind == svg_element_kind::merge)
+                {
+                    for (std::uint32_t node { primitive.first_child }; node != no_svg_index; node = structure.elements[node].next_sibling)
+                        follow(structure.elements[node], 1);
+                }
+                else
+                {
+                    follow(primitive, primitive.kind == svg_element_kind::primitive_of_two ? 2 : 1);
+                }
+
+                previous = std::min(before, maximum_svg_depth) + svg_filter_primitive_depth;
+                longest = std::max(longest, previous);
+                if (primitive.result != no_svg_index)
+                {
+                    std::uint32_t& result { results[primitive.result] };
+                    result = std::max(result, previous);
+                }
+            }
+            return longest;
+        }
+
         // 참조를 펼친 요소 수와 깊이가 상한 안인가. 자기를 다시 거치는 참조는 거짓이다.
         [[nodiscard]] bool expansion_within_limits(const svg_structure& structure)
         {
@@ -543,7 +660,8 @@ namespace luil {
                 for (std::uint32_t child { element.first_child }; child != no_svg_index; child = structure.elements[child].next_sibling)
                     visit_target(child, svg_reference_kind::content);
                 for (std::uint32_t reference { element.first_reference }; reference != no_svg_index; reference = structure.references[reference].next)
-                    visit_target(element_count + structure.references[reference].name, structure.references[reference].kind);
+                    if (structure.references[reference].kind != svg_reference_kind::input)
+                        visit_target(element_count + structure.references[reference].name, structure.references[reference].kind);
             };
             const auto capped = [limit = structure.element_limit](const std::uint64_t value) {
                 return std::min(value, limit + 1);
@@ -630,12 +748,16 @@ namespace luil {
                     elements = capped(elements + other.elements * times);
                 });
                 depth = std::max(depth + fill_depth + stroke_depth, paint_depth);
-                if (elements > structure.element_limit || depth >= maximum_svg_depth)
+                const svg_element_kind own_kind { structure.elements[index].kind };
+                if (own_kind == svg_element_kind::filter)
+                    depth += filter_chain_depth(structure, structure.elements[index]);
+                depth += depth_cost(own_kind);
+                if (elements > structure.element_limit || depth > maximum_svg_depth)
                     return false;
                 own.elements = elements;
                 own.shapes = capped(capped(shapes * (1 + fill_shapes)) * (1 + stroke_shapes));
-                own.depth = depth + 1;
-                own.pattern = structure.elements[index].pattern;
+                own.depth = depth;
+                own.pattern = own_kind == svg_element_kind::pattern;
             }
             return true;
         }

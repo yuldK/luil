@@ -22,6 +22,14 @@
 #include <utility>
 #include <vector>
 
+#if defined(_WIN32)
+#include <windows.h>
+
+#include <process.h>
+#else
+#include <pthread.h>
+#endif
+
 // SVG·Lottie 진입점이다 (docs/vector-image-design.md).
 //
 // 켠 구성은 실제 Skia 모듈로 읽어 그린 픽셀을 보고, 끈 구성은 "지원 안 함"으로 답하는지를 본다.
@@ -163,6 +171,76 @@ namespace {
         luil::testing::raster_frame frame { size, size, palette, 1.0f };
         frame.draw(tree, luil::interaction_snapshot {}, now);
         return frame;
+    }
+
+    // 문서를 여는 thread의 stack 계약이다.
+    constexpr std::size_t promised_stack { 512u * 1024u };
+
+    // sanitizer는 함수마다 드는 stack을 몇 배로 늘려 계약의 크기를 잴 수 없다. 그 구성은 여는 것을 건너뛰고
+    // 거절만 본다.
+#if defined(__SANITIZE_ADDRESS__)
+    constexpr bool stack_is_inflated { true };
+#elif defined(__has_feature)
+#if __has_feature(address_sanitizer)
+    constexpr bool stack_is_inflated { true };
+#else
+    constexpr bool stack_is_inflated { false };
+#endif
+#else
+    constexpr bool stack_is_inflated { false };
+#endif
+
+    // `work`를 stack이 그만큼인 thread에서 끝까지 돌린다. `std::thread`는 stack 크기를 정하지 못한다.
+    // stack이 넘치면 잡을 수 없이 프로세스가 끝나므로, 넘치지 않는 것이 곧 통과다.
+    void run_on_promised_stack(std::function<void()> work)
+    {
+#if defined(_WIN32)
+        const auto entry = [](void* const argument) -> unsigned {
+            (*static_cast<std::function<void()>*>(argument))();
+            return 0;
+        };
+        const auto thread { reinterpret_cast<HANDLE>(_beginthreadex(nullptr, static_cast<unsigned>(promised_stack), entry, &work, STACK_SIZE_PARAM_IS_A_RESERVATION, nullptr)) };
+        REQUIRE(thread != nullptr);
+        REQUIRE(WaitForSingleObject(thread, INFINITE) == WAIT_OBJECT_0);
+        CloseHandle(thread);
+#else
+        const auto entry = [](void* const argument) -> void* {
+            (*static_cast<std::function<void()>*>(argument))();
+            return nullptr;
+        };
+        pthread_attr_t attributes {};
+        REQUIRE(pthread_attr_init(&attributes) == 0);
+        REQUIRE(pthread_attr_setstacksize(&attributes, promised_stack) == 0);
+        pthread_t thread {};
+        REQUIRE(pthread_create(&thread, &attributes, entry, &work) == 0);
+        REQUIRE(pthread_join(thread, nullptr) == 0);
+        pthread_attr_destroy(&attributes);
+#endif
+    }
+
+    struct opened_document
+    {
+        luil::image_decode_error error {};
+        bool valid { false };
+        // 8×8 칸에 채워 그린 뒤의 빨간 픽셀 수다.
+        std::size_t red { 0 };
+    };
+
+    // 문서 하나를 그 stack에서 풀고, 그리고, 놓는다. 셋 다 문서의 깊이만큼 재귀한다.
+    template <typename Decode>
+    [[nodiscard]] opened_document open_on_promised_stack(const Decode& decode)
+    {
+        opened_document opened {};
+        run_on_promised_stack([&opened, &decode] {
+            luil::image_config config {};
+            config.fit = luil::image_fit::fill;
+            config.playback.started = std::chrono::steady_clock::time_point {};
+            decode(config, opened.error);
+            opened.valid = config.image.valid() || config.lottie.valid();
+            if (opened.valid)
+                opened.red = static_cast<std::size_t>(draw_config(config, 8).count_color({ 0.0f, 0.0f, 8.0f, 8.0f }, colour_red));
+        });
+        return opened;
     }
 #endif
 }
@@ -396,6 +474,61 @@ namespace {
         return svg_with(content);
     }
 
+    // `first` 뒤에 `level`이 짓는 단을 `length`개 잇고 `last`로 그린다.
+    [[nodiscard]] std::string chain_svg(const int length, const std::string_view first, const std::function<std::string(const std::string& own, const std::string& previous)>& level, const std::function<std::string(const std::string& name)>& last)
+    {
+        std::string content { "<defs>" };
+        content += first;
+        for (int index { 1 }; index <= length; ++index)
+            content += level("a" + std::to_string(index), "a" + std::to_string(index - 1));
+        return svg_with(content + "</defs>" + last("a" + std::to_string(length)));
+    }
+
+    // `clip-path`가 걸린 도형이 다음 `clipPath`의 내용인 사슬이다.
+    [[nodiscard]] std::string clipped_clip_svg(const int length)
+    {
+        return chain_svg(length, R"(<clipPath id="a0"><rect width="4" height="4"/></clipPath>)", [](const std::string& own, const std::string& previous) {
+            return "<clipPath id=\"" + own + "\"><rect width=\"4\" height=\"4\" clip-path=\"url(#" + previous + ")\"/></clipPath>";
+        }, [](const std::string& name) {
+            return "<rect width=\"4\" height=\"4\" fill=\"#ff0000\" clip-path=\"url(#" + name + ")\"/>";
+        });
+    }
+
+    // `mask` 자신에 앞의 `mask`가 걸린 사슬이다.
+    [[nodiscard]] std::string masked_mask_svg(const int length)
+    {
+        return chain_svg(length, R"(<mask id="a0"><rect width="4" height="4" fill="#ffffff"/></mask>)", [](const std::string& own, const std::string& previous) {
+            return "<mask id=\"" + own + "\" mask=\"url(#" + previous + ")\"><rect width=\"4\" height=\"4\" fill=\"#ffffff\"/></mask>";
+        }, [](const std::string& name) {
+            return "<rect width=\"4\" height=\"4\" fill=\"#ff0000\" mask=\"url(#" + name + ")\"/>";
+        });
+    }
+
+    // pattern의 도형이 앞의 pattern으로 바로 칠해지는 사슬이다.
+    [[nodiscard]] std::string painted_pattern_svg(const int length)
+    {
+        return chain_svg(length, R"(<pattern id="a0" width="1" height="1"><rect width="4" height="4" fill="#ff0000"/></pattern>)", [](const std::string& own, const std::string& previous) {
+            return "<pattern id=\"" + own + "\" width=\"1\" height=\"1\"><rect width=\"4\" height=\"4\" fill=\"url(#" + previous + ")\"/></pattern>";
+        }, [](const std::string& name) {
+            return "<rect width=\"4\" height=\"4\" fill=\"url(#" + name + ")\"/>";
+        });
+    }
+
+    // filter 하나가 primitive를 `count`개 나란히 적은 문서다.
+    [[nodiscard]] std::string filter_svg(const int count, const std::function<std::string(int index)>& primitive)
+    {
+        std::string content { R"(<defs><filter id="f">)" };
+        for (int index { 0 }; index < count; ++index)
+            content += primitive(index);
+        return svg_with(content + "</filter></defs><rect width=\"4\" height=\"4\" fill=\"#ff0000\" filter=\"url(#f)\"/>");
+    }
+
+    // 입력을 적지 않아 앞의 결과를 받는 primitive다. 색 공간이 엇갈려 단마다 변환이 하나씩 더 선다.
+    [[nodiscard]] std::string colour_primitive(const int index)
+    {
+        return index % 2 == 0 ? R"(<feColorMatrix type="saturate" values="0.5" color-interpolation-filters="sRGB"/>)" : R"(<feColorMatrix type="saturate" values="0.5"/>)";
+    }
+
     [[nodiscard]] std::vector<std::uint8_t> utf16_of(const std::string_view text)
     {
         std::vector<std::uint8_t> bytes { 0xFF, 0xFE };
@@ -415,24 +548,75 @@ namespace {
     }
 }
 
-TEST_CASE("An svg at the depth limit still decodes and draws", "[ui][image][svg][raster]")
+TEST_CASE("An svg at the depth limit decodes and draws on the promised stack", "[ui][image][svg][raster]")
 {
-    // 상한(256) 바로 아래의 문서다. 재귀가 가장 깊은 갈래들이 stack 안에서 끝나야 한다.
-    const std::array<std::string, 4> documents { nested_svg(254), use_chain_svg(125, 1), clip_chain_svg(250), mask_chain_svg(120) };
-    for (const std::string& text : documents)
+    // 상한이 통과시키는 가장 깊은 문서와, 한 단 더 이어 거절되는 문서다. 갈래마다 한 단에 드는 stack이 다르다.
+    struct boundary
     {
-        CAPTURE(text.substr(0, 200));
-        luil::image_decode_error error {};
-        luil::image_config config {};
-        config.image = luil::decode_svg_bytes(bytes_of(text), error);
-        config.fit = luil::image_fit::fill;
-        REQUIRE(error.empty());
-        REQUIRE(config.image.valid());
-        REQUIRE(draw_config(config, 8).count_color({ 0.0f, 0.0f, 8.0f, 8.0f }, colour_red) == 8 * 8);
+        std::string deepest {};
+        std::string beyond {};
+        bool keeps_red { true };
+    };
+    const std::vector<boundary> documents {
+        { nested_svg(254), nested_svg(255) },
+        { use_chain_svg(126, 1), use_chain_svg(127, 1) },
+        { clip_chain_svg(125), clip_chain_svg(126) },
+        { clipped_clip_svg(83), clipped_clip_svg(84) },
+        { mask_chain_svg(83), mask_chain_svg(84) },
+        { masked_mask_svg(125), masked_mask_svg(126) },
+        { pattern_chain_svg(17, 1), pattern_chain_svg(18, 1) },
+        { painted_pattern_svg(18), painted_pattern_svg(19) },
+        { filter_svg(31, colour_primitive), filter_svg(32, colour_primitive), false },
+    };
+    for (const boundary& document : documents)
+    {
+        CAPTURE(document.deepest.substr(0, 200));
+        require_svg_refused(bytes_of(document.beyond));
+        if constexpr (stack_is_inflated == false)
+        {
+            const opened_document opened { open_on_promised_stack([&document](luil::image_config& config, luil::image_decode_error& error) { config.image = luil::decode_svg_bytes(bytes_of(document.deepest), error); }) };
+            REQUIRE(opened.error.empty());
+            REQUIRE(opened.valid);
+            if (document.keeps_red)
+                REQUIRE(opened.red == 8 * 8);
+        }
     }
-    luil::image_decode_error error {};
-    REQUIRE(luil::decode_svg_bytes(bytes_of(pattern_chain_svg(60, 1)), error).valid());
-    REQUIRE(error.empty());
+
+    // 겹친 글도 한 단에 stack을 많이 쓴다. 이 시험 프로그램에는 글꼴이 없어 거절만 본다.
+    std::string text { "<text>" };
+    for (int index { 0 }; index < 127; ++index)
+        text += "<tspan>";
+    text += "a";
+    for (int index { 0 }; index < 127; ++index)
+        text += "</tspan>";
+    require_svg_refused(bytes_of(svg_with(text + "</text>")));
+}
+
+TEST_CASE("The svg depth limit follows how filter primitives feed each other", "[ui][image][svg]")
+{
+    const auto opens = [](const std::string& text) {
+        luil::image_decode_error error {};
+        const bool valid { luil::decode_svg_bytes(bytes_of(text), error).valid() };
+        REQUIRE(error.kind == (valid ? luil::image_decode_error_kind::none : luil::image_decode_error_kind::unsupported_format));
+        return valid;
+    };
+    const auto numbered = [](const char* const name, const int index) { return name + std::to_string(index); };
+
+    // 요소는 겹치지 않았지만 결과를 이어받아 재귀한다. 입력을 적지 않아도, 이름으로 적어도 같다.
+    REQUIRE(opens(filter_svg(5'000, [](int) { return std::string { R"(<feOffset dx="0"/>)" }; })) == false);
+    REQUIRE(opens(filter_svg(5'000, [&numbered](const int index) { return "<feOffset in=\"" + numbered("r", index - 1) + "\" result=\"" + numbered("r", index) + "\"/>"; })) == false);
+    REQUIRE(opens(filter_svg(5'000, [](int) { return std::string { R"(<feMerge><feMergeNode in="SourceGraphic"/><feMergeNode/></feMerge>)" }; })) == false);
+    // 둘째 입력을 빠뜨린 것도 앞의 결과를 받는다. 이름 둘레의 빈칸은 다른 이름을 만들지 못한다.
+    REQUIRE(opens(filter_svg(5'000, [](int) { return std::string { R"(<feBlend in="SourceGraphic"/>)" }; })) == false);
+    REQUIRE(opens(filter_svg(5'000, [&numbered](const int index) { return "<feOffset in=\" " + numbered("r", index - 1) + "\" result=\"" + numbered("r", index) + " \"/>"; })) == false);
+
+    // 모두 원본에서 갈라지면 몇이든 이어지지 않는다.
+    REQUIRE(opens(filter_svg(500, [](int) { return std::string { R"(<feOffset in="SourceAlpha" dx="0"/>)" }; })));
+    // 그림자를 여럿 겹친 filter다. 그림자마다 primitive가 다섯이지만 이어지는 것은 겹치는 걸음 하나다.
+    REQUIRE(opens(filter_svg(20, [&numbered](const int index) {
+        return R"(<feColorMatrix in="SourceAlpha" type="saturate" values="1" result="alpha"/><feOffset dx="1"/><feGaussianBlur stdDeviation="1"/><feComposite in2="alpha" operator="out"/>)"
+            "<feBlend in2=\"" + (index == 0 ? std::string { "SourceGraphic" } : numbered("shadow", index - 1)) + "\" result=\"" + numbered("shadow", index) + "\"/>";
+    })));
 }
 
 TEST_CASE("An svg that nests or repeats beyond the limit is refused before it is read", "[ui][image][svg]")
@@ -649,6 +833,50 @@ namespace {
         return text + "],\"layers\":[" + reference(length, 1) + "]}";
     }
 
+    // 레이어 `count`개가 나란한 문서다. `layer`는 번호를 받아 레이어의 끝에 더할 글을 짓는다.
+    [[nodiscard]] std::string layered_lottie(const int count, const std::function<std::string(int index)>& layer)
+    {
+        std::string text { lottie_head };
+        text += R"("layers":[)";
+        for (int index { 1 }; index <= count; ++index)
+            text += (index == 1 ? "{" : ",{") + ("\"ind\":" + std::to_string(index)) + layer(index) + R"(,"ty":1,"sc":"#ff0000","sw":4,"sh":4,"ip":0,"op":10,"st":0,"ks":{}})";
+        return text + "]}";
+    }
+
+    // 레이어마다 다음 레이어를 부모로 삼은 사슬이다. 부모는 `count - 1`번 이어진다.
+    [[nodiscard]] std::string parented_lottie(const int count)
+    {
+        return layered_lottie(count, [count](const int index) { return index < count ? ",\"parent\":" + std::to_string(index + 1) : std::string {}; });
+    }
+
+    // 사각형 하나 뒤에 `item`을 `count`번 나란히 적은 모양 레이어다.
+    [[nodiscard]] std::string shaped_lottie(const int count, const std::string_view item)
+    {
+        std::string text { lottie_head };
+        text += R"("layers":[{"ty":4,"ind":1,"ip":0,"op":10,"st":0,"ks":{},"shapes":[{"ty":"rc","p":{"a":0,"k":[2,2]},"s":{"a":0,"k":[4,4]},"r":{"a":0,"k":0}})";
+        for (int index { 0 }; index < count; ++index)
+            (text += ",") += item;
+        return text + R"(,{"ty":"fl","c":{"a":0,"k":[1,0,0,1]},"o":{"a":0,"k":100}}]}]})";
+    }
+
+    // 단색 레이어 하나에 효과를 `count`개 나란히 건 문서다.
+    [[nodiscard]] std::string affected_lottie(const int count, const std::string_view effect)
+    {
+        return layered_lottie(1, [count, effect](int) {
+            std::string text { R"(,"ef":[)" };
+            for (int index { 0 }; index < count; ++index)
+                (text += index == 0 ? "" : ",") += effect;
+            return text + "]";
+        });
+    }
+
+    // 레이어를 무늬로 깔아 다시 그리는 효과와, 표현식이 읽을 뿐 그리는 것이 없는 조절 값이다.
+    constexpr std::string_view tile_effect {
+        R"({"ty":5,"mn":"ADBE Tile","ef":[{"ty":3,"v":{"a":0,"k":[2,2]}},{"ty":0,"v":{"a":0,"k":50}},{"ty":0,"v":{"a":0,"k":50}},{"ty":0,"v":{"a":0,"k":100}},)"
+        R"({"ty":0,"v":{"a":0,"k":100}},{"ty":7,"v":{"a":0,"k":0}},{"ty":0,"v":{"a":0,"k":0}},{"ty":7,"v":{"a":0,"k":0}}]})",
+    };
+    constexpr std::string_view slider_effect { R"({"ty":5,"mn":"ADBE Slider Control","ef":[{"ty":0,"v":{"a":0,"k":1}}]})" };
+
     void require_lottie_refused(const std::string& text)
     {
         luil::image_decode_error error {};
@@ -657,21 +885,60 @@ namespace {
     }
 }
 
-TEST_CASE("A Lottie at the depth limit still decodes and draws", "[ui][image][lottie][raster]")
+TEST_CASE("A Lottie at the depth limit decodes and draws on the promised stack", "[ui][image][lottie][raster]")
 {
-    const std::array<std::string, 2> documents { grouped_lottie(124), precomp_lottie(83, 1) };
-    for (const std::string& text : documents)
+    // 상한이 통과시키는 가장 깊은 문서와, 한 단 더 이어 거절되는 문서다. 뒤의 셋은 나란히 적었지만 재귀로 이어진다.
+    constexpr std::string_view merge { R"({"ty":"mm","mm":1})" };
+    const std::vector<std::pair<std::string, std::string>> documents {
+        { grouped_lottie(124), grouped_lottie(125) },
+        { precomp_lottie(83, 1), precomp_lottie(84, 1) },
+        { parented_lottie(254), parented_lottie(255) },
+        { shaped_lottie(249, merge), shaped_lottie(250, merge) },
+        { affected_lottie(30, tile_effect), affected_lottie(31, tile_effect) },
+    };
+    for (const auto& [deepest, beyond] : documents)
     {
-        CAPTURE(text.substr(0, 200));
-        luil::image_decode_error error {};
-        luil::image_config config {};
-        config.lottie = luil::decode_lottie_bytes(bytes_of(text), error);
-        config.fit = luil::image_fit::fill;
-        config.playback.started = std::chrono::steady_clock::time_point {};
-        REQUIRE(error.empty());
-        REQUIRE(config.lottie.valid());
-        REQUIRE(draw_config(config, 8, {}).count_color({ 0.0f, 0.0f, 8.0f, 8.0f }, colour_red) == 8 * 8);
+        CAPTURE(deepest.substr(0, 200));
+        require_lottie_refused(beyond);
+        if constexpr (stack_is_inflated == false)
+        {
+            const opened_document opened { open_on_promised_stack([&text = deepest](luil::image_config& config, luil::image_decode_error& error) { config.lottie = luil::decode_lottie_bytes(bytes_of(text), error); }) };
+            REQUIRE(opened.error.empty());
+            REQUIRE(opened.valid);
+            REQUIRE(opened.red == 8 * 8);
+        }
     }
+}
+
+TEST_CASE("The Lottie depth limit counts side by side items only where they wrap each other", "[ui][image][lottie]")
+{
+    const auto opens = [](const std::string& text) {
+        luil::image_decode_error error {};
+        const bool valid { luil::decode_lottie_bytes(bytes_of(text), error).valid() };
+        REQUIRE(error.empty() == valid);
+        return valid;
+    };
+    // 한 레이어를 부모로 둔 것, 그냥 나란한 모양, 조절 값은 몇이든 깊어지지 않는다.
+    REQUIRE(opens(layered_lottie(1'000, [](const int index) { return index == 1 ? std::string {} : std::string { ",\"parent\":1" }; })));
+    REQUIRE(opens(shaped_lottie(1'000, R"({"ty":"rc","p":{"a":0,"k":[2,2]},"s":{"a":0,"k":[4,4]},"r":{"a":0,"k":0}})")));
+    REQUIRE(opens(affected_lottie(1'000, slider_effect)));
+
+    require_lottie_refused(parented_lottie(5'000));
+    require_lottie_refused(affected_lottie(1'000, tile_effect));
+    // 번호가 겹치거나 정수가 아니면 어느 레이어인지 알 수 없어, 부모를 적은 레이어를 모두 잇는다. 순환도 같다.
+    require_lottie_refused(layered_lottie(5'000, [](const int index) { return ",\"parent\":[" + std::to_string(index + 1) + ".0]"; }));
+    require_lottie_refused(layered_lottie(5000, [](const int index) { return ",\"parent\":" + std::to_string(index % 5000 + 1); }));
+    REQUIRE(opens(layered_lottie(3, [](const int index) { return ",\"parent\":" + std::to_string(index % 3 + 1); })));
+
+    // 효과는 그 레이어가 부르는 precomp까지 감싼다.
+    std::string wrapped { precomp_lottie(20, 1) };
+    REQUIRE(opens(wrapped));
+    std::string effects { ",\"ef\":[" };
+    ((effects += tile_effect) += ",") += tile_effect;
+    effects += "]";
+    for (std::size_t found { wrapped.find(R"("ty":0)") }; found != std::string::npos; found = wrapped.find(R"("ty":0)", found + effects.size() + 6))
+        wrapped.insert(found + 6, effects);
+    require_lottie_refused(wrapped);
 }
 
 TEST_CASE("A Lottie that nests or repeats beyond the limit is refused before it is built", "[ui][image][lottie]")
