@@ -62,4 +62,4 @@ row->add(std::move(search), luil::stack_item { .length = 200.0f });
 - `tests/breadcrumb_detail_tests.cpp`: 고정 조각이 접히지 않고 "…" 단추가 그 뒤에 서는 것, 접힌 키가 고정 조각을 빼는 것, `width_for`·`preferred_size`의 접힌 폭, 줄어드는 맞춤 항목 안에서 막대가 접힌 폭에 서는 것, 글리프의 폭과 접근 이름, 지금 자리 칩의 칠.
 - `tests/palette_role_raster_tests.cpp`: 단추가 없는 접은 자리에도 말줄임 글리프가 칠해지는 것.
 - `tests/uia_provider_tests.cpp`: navigation 역할의 Group과 랜드마크.
-- 데모 "버튼과 컨트롤" 페이지의 경로 막대(창 폭을 줄이면 앞부터 접힌다).
+- 데모 "단추와 컨트롤" 페이지의 경로 막대(창 폭을 줄이면 앞부터 접힌다).

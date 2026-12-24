@@ -80,9 +80,9 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPWSTR, _In_ int)
     luil::win32::window_config config {};
     config.class_name = L"Luil.MobileDemo.Window";
     config.caption.title = u8"luil mobile demo";
-    config.caption.minimize_tooltip = u8"Minimize";
-    config.caption.maximize_tooltip = u8"Maximize or restore";
-    config.caption.close_tooltip = u8"Close";
+    config.caption.minimize_tooltip = u8"최소화";
+    config.caption.maximize_tooltip = u8"최대화 / 복원";
+    config.caption.close_tooltip = u8"닫기";
     // 휴대폰 세로에 가까운 창으로 시작한다. 넓히면 두 판이 된다.
     config.initial_width = 420;
     config.initial_height = 860;

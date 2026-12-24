@@ -56,16 +56,16 @@ namespace mobile_demo {
             switch (*outcome)
             {
             case save_outcome::saved:
-                popups_.set_save_status(u8"텍스트 파일을 저장했습니다.");
+                popups_.set_save_status(u8"텍스트 파일을 저장했다.");
                 break;
             case save_outcome::exists:
                 popups_.set_save_status(u8"기존 파일 교체 확인 중");
                 break;
             case save_outcome::failed:
-                popups_.set_save_status(u8"저장하지 못했습니다. 파일 이름과 폴더 권한을 확인하세요.");
+                popups_.set_save_status(u8"저장하지 못했다. 파일 이름과 폴더 권한을 확인한다.");
                 break;
             case save_outcome::cancelled:
-                popups_.set_save_status(u8"저장을 취소했습니다.");
+                popups_.set_save_status(u8"저장을 취소했다.");
                 break;
             }
         }
@@ -257,9 +257,9 @@ namespace mobile_demo {
         {
             luil::caption_config caption {};
             caption.title = u8"luil mobile demo";
-            caption.minimize_tooltip = u8"Minimize";
-            caption.maximize_tooltip = u8"Maximize or restore";
-            caption.close_tooltip = u8"Close";
+            caption.minimize_tooltip = u8"최소화";
+            caption.maximize_tooltip = u8"최대화 / 복원";
+            caption.close_tooltip = u8"닫기";
             const float caption_height { luil::caption_element::height_for(caption) * scale };
             auto element { std::make_unique<luil::caption_element>(std::move(caption)) };
             element->arrange({ .slot = { 0.0f, 0.0f, width, caption_height }, .scale = scale, .style = style });
@@ -347,7 +347,7 @@ namespace mobile_demo {
                 luil::message_box_config box {};
                 box.owner = u8"replace-sample";
                 box.title = u8"기존 파일을 교체할까요?";
-                box.body = pending->paths.front() + u8"\n교체하면 기존 내용이 사라집니다.";
+                box.body = pending->paths.front() + u8"\n교체하면 기존 내용이 사라진다.";
                 box.severity = luil::ui_severity::warning;
                 box.control_size = touch_height;
                 box.buttons = { luil::message_box_cancel(), luil::message_box_button { .key = u8"replace", .text = u8"교체", .role = luil::message_box_role::destructive } };

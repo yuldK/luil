@@ -242,9 +242,9 @@ namespace demo {
             caption.application_icon_color = [](const luil::ui_color_palette& palette) { return palette.accent; };
             // 앱 단추는 창 버튼보다 좁은 칸이다. 창 버튼의 자리와 판정은 그대로다.
             caption.metrics.app_button_width = 36;
-            caption.minimize_tooltip = u8"Minimize";
-            caption.maximize_tooltip = u8"Maximize or restore";
-            caption.close_tooltip = u8"Close";
+            caption.minimize_tooltip = u8"최소화";
+            caption.maximize_tooltip = u8"최대화 / 복원";
+            caption.close_tooltip = u8"닫기";
             // 창 전체의 명령을 caption에 둔다. 그 자리는 창을 끄는 자리가 아니라 눌리는 단추다.
             caption.app_buttons.push_back(luil::caption_app_button {
                 .key = u8"settings",
@@ -356,7 +356,7 @@ namespace demo {
                     luil::notification value {};
                     value.id = std::u8string { os_notification_id };
                     value.title = u8"luil 데모";
-                    value.body = action == os_notification_action::send ? u8"알림 센터에 올린 알림입니다. 누르면 데모가 앞으로 옵니다." : u8"같은 id로 바꾼 알림입니다. 소리 없이 올렸습니다.";
+                    value.body = action == os_notification_action::send ? u8"알림 센터에 올린 알림이다. 누르면 데모가 앞으로 온다." : u8"같은 id로 바꾼 알림이다. 소리 없이 올렸다.";
                     value.silent = action == os_notification_action::replace;
                     if (action == os_notification_action::send)
                     {
@@ -621,9 +621,9 @@ namespace demo {
                         || focus_report->id == main_focus_id_)
                         return;
                     if (focus_report->outcome == luil::focus_request_outcome::fulfilled)
-                        static_cast<void>(toasts_.handle(luil::app_message { toast_request_intent { u8"도구 창 메모 칸으로 초점을 옮겼습니다.", luil::toast_severity::success } }));
+                        static_cast<void>(toasts_.handle(luil::app_message { toast_request_intent { u8"도구 창 메모 칸으로 초점을 옮겼다.", luil::toast_severity::success } }));
                     else if (focus_report->outcome == luil::focus_request_outcome::expired)
-                        static_cast<void>(toasts_.handle(luil::app_message { toast_request_intent { u8"메모 칸이 제때 서지 않아 초점을 옮기지 못했습니다.", luil::toast_severity::warning } }));
+                        static_cast<void>(toasts_.handle(luil::app_message { toast_request_intent { u8"메모 칸이 제때 나타나지 않아 초점을 옮기지 못했다.", luil::toast_severity::warning } }));
                     return;
                 }
 
@@ -792,7 +792,7 @@ namespace demo {
                     luil::command_palette_entry_config search_config {
                         .owner = u8"caption/search",
                         .text = u8"명령 찾기…",
-                        .tooltip = u8"명령 팔레트를 엽니다",
+                        .tooltip = u8"명령 팔레트를 연다",
                         .shortcut = palette_shortcut,
                         .open = luil::make_message_action(palette_open_intent {}),
                     };
@@ -1032,7 +1032,7 @@ namespace demo {
                 outgoing.method = request.post ? luil::net::http_method::post : luil::net::http_method::get;
                 if (request.post)
                 {
-                    outgoing.body = luil::net::http_text_body(u8"데모가 보낸 몸이다.");
+                    outgoing.body = luil::net::http_text_body(u8"데모가 보낸 본문이다.");
                     outgoing.content_type = u8"text/plain; charset=utf-8";
                 }
                 // **밖에서 오는 그림에는 상한을 건다** (http_body.h의 그 문단).

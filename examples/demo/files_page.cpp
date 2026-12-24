@@ -470,8 +470,14 @@ namespace demo {
                         u8"고른 것 " + count_text(selection_.size()) + u8": " +
                             [this] {
                                 std::u8string text {};
+                                // 목록에 보이는 이름을 적는다. 키는 화면에 없는 글이다.
                                 for (std::size_t index = 0; index < selection_.size() && index < 6u; ++index)
-                                    text += (index == 0 ? u8"" : u8", ") + selection_[index];
+                                    for (const luil::virtual_list_item& item : items_)
+                                        if (item.key == selection_[index])
+                                        {
+                                            text += (index == 0 ? u8"" : u8", ") + item.label;
+                                            break;
+                                        }
                                 if (selection_.size() > 6u)
                                     text += u8", …";
                                 return text;

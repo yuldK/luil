@@ -103,7 +103,7 @@ namespace {
     // 상태 줄이 말해야 할 글이다: 흘린 양 / 흘릴 수 있는 최대 (논리 픽셀, 반올림).
     [[nodiscard]] std::u8string scroll_status_of(const float offset, const float maximum)
     {
-        return u8"페이지 흘림: " + demo::to_u8(static_cast<int>(std::lround(offset))) + u8" / " + demo::to_u8(static_cast<int>(std::lround(maximum)));
+        return u8"페이지 스크롤: " + demo::to_u8(static_cast<int>(std::lround(offset))) + u8" / " + demo::to_u8(static_cast<int>(std::lround(maximum)));
     }
 
     // 첫 input_action에서 창 페이지의 흘림 메시지를 꺼낸다.
@@ -919,7 +919,7 @@ TEST_CASE("The frame fullscreen mode makes the page own the state and the shell 
     const auto tree { page_tree(page) };
     const luil::ui_element* const mode { tree.find({ luil::ui_element_kind::check, u8"windows-frame-fullscreen" }) };
     REQUIRE(mode != nullptr);
-    REQUIRE(mode->accessibility().name == u8"전체 화면을 frame 상태로 정한다");
+    REQUIRE(mode->accessibility().name == u8"전체 화면을 앱 상태로 정한다");
 
     deliver(page, demo::frame_fullscreen_mode_intent { false });
     REQUIRE(page.frame_fullscreen().has_value() == false);

@@ -340,7 +340,7 @@ namespace demo {
         code_spans_ = highlighter_.spans();
 
         page_layout page { u8"basics" };
-        page.heading(std::u8string { navigation_label(page_basics) }, u8"IME 조합 · 여러 줄 편집 · 기본 버튼과 확인 흐름");
+        page.heading(std::u8string { navigation_label(page_basics) }, u8"IME 조합 · 여러 줄 편집 · 기본 단추와 확인 흐름");
         page.add(make_counter_row(), 32.0f);
         page.gap(16.0f);
         // 숫자 칸의 오류 줄 자리를 늘 잡아 둔다 — 오류가 생겨도 아래 줄이 밀리지 않는다.
@@ -437,7 +437,7 @@ namespace demo {
         button->set_action(luil::ui_trigger::left_click, luil::make_message_action(increment_intent {}));
         row->add(std::move(button), 32.0f);
 
-        row->add_flexible(make_label(luil::ui_element_id { kind_counter_label }, u8"버튼을 누른 횟수: " + to_u8(clicks_), 14.0f, luil::label_color_role::primary));
+        row->add_flexible(make_label(luil::ui_element_id { kind_counter_label }, u8"단추를 누른 횟수: " + to_u8(clicks_), 14.0f, luil::label_color_role::primary));
         return row;
     }
 

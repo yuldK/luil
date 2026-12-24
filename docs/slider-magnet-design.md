@@ -77,4 +77,4 @@
 
 - `tests/slider_element_tests.cpp`의 `[magnet]` test가 붙는 거리 안·밖, 따라잡는 구간의 연속, 배율, 이웃 간격으로 자르기, 범위 밖 지점 버리기, 끄는 도중 Ctrl을 누르고 뗄 때의 델타, 절대 메시지로 붙기, 키에 자석이 없음을 고정한다. 범위 밖에서 돌아오기는 `A slider keeps the knob at the end until the pointer returns`가 본다.
 - `tests/raster_draw_tests.cpp`의 `Slider magnets paint a mark and a ring while the knob holds on`이 표식 자리·채운 쪽 홈 색·누르는 동안의 고리를 픽셀로 고정한다.
-- 데모의 "버튼과 컨트롤" 페이지에 볼륨(100%)·좌우 균형(가운데)·재생 위치(장 경계) 막대가 있다.
+- 데모의 "단추와 컨트롤" 페이지에 볼륨(100%)·좌우 균형(가운데)·재생 위치(장 경계) 막대가 있다.

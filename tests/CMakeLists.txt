@@ -1155,6 +1155,10 @@ add_executable(luil_tests
 target_sources(luil_tests PRIVATE
     "${PROJECT_SOURCE_DIR}/examples/demo/network_page.cpp"
     demo_network_page_tests.cpp)
+# 데스크톱 데모의 파일 페이지 원본이다. 고른 것을 적는 줄이 목록의 이름을 쓰는지 본다.
+target_sources(luil_tests PRIVATE
+    "${PROJECT_SOURCE_DIR}/examples/demo/files_page.cpp"
+    demo_files_page_tests.cpp)
 # widgets 예제의 화면 원본이다. 진입점(main.cpp)은 뺀다.
 target_sources(luil_tests PRIVATE
     "${PROJECT_SOURCE_DIR}/examples/widgets/app.cpp"

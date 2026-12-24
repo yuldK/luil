@@ -33,15 +33,15 @@ namespace demo {
             switch (severity)
             {
             case luil::ui_severity::success:
-                return { u8"success", u8"성공", u8"저장했습니다", u8"변경한 내용을 서버에 올렸습니다. 다른 기기에서도 곧 볼 수 있습니다.", u8"열기" };
+                return { u8"success", u8"성공", u8"저장했다", u8"변경한 내용을 서버에 올렸다. 다른 기기에서도 곧 볼 수 있다.", u8"열기" };
             case luil::ui_severity::warning:
-                return { u8"warning", u8"경고", u8"저장 공간이 얼마 남지 않았습니다", u8"남은 공간이 1GB 아래입니다. 오래된 파일을 정리하거나 저장 공간을 늘리세요.", u8"정리" };
+                return { u8"warning", u8"경고", u8"저장 공간이 얼마 남지 않았다", u8"남은 공간이 1GB 아래다. 오래된 파일을 정리하거나 저장 공간을 늘려야 한다.", u8"정리" };
             case luil::ui_severity::error:
-                return { u8"error", u8"오류", u8"동기화하지 못했습니다", u8"서버에 닿지 않습니다. 연결을 확인한 뒤 다시 시도하세요.", u8"다시 시도" };
+                return { u8"error", u8"오류", u8"동기화하지 못했다", u8"서버에 닿지 않는다. 연결을 확인한 뒤 다시 시도한다.", u8"다시 시도" };
             case luil::ui_severity::info:
                 break;
             }
-            return { u8"info", u8"정보", u8"새 버전이 있습니다", u8"지금 설치하면 작업 중인 문서를 저장한 뒤 다시 엽니다. 설치하는 동안에는 앱을 쓸 수 없습니다.", u8"설치" };
+            return { u8"info", u8"정보", u8"새 버전이 있다", u8"지금 설치하면 작업 중인 문서를 저장한 뒤 다시 연다. 설치하는 동안에는 앱을 쓸 수 없다.", u8"설치" };
         }
 
         [[nodiscard]] std::size_t bar_index(const luil::ui_severity severity) noexcept
@@ -231,7 +231,7 @@ namespace demo {
         }
         if (message.get<tip_target_intent>() != nullptr)
         {
-            push({ .text = u8"새 기능을 눌렀습니다." });
+            push({ .text = u8"새 기능을 눌렀다." });
             return true;
         }
         if (message.get<info_bar_reopen_intent>() != nullptr)
@@ -327,11 +327,11 @@ namespace demo {
         static_cast<void>(height);
         page_root_ = nullptr;
         page_layout page { u8"toasts" };
-        page.heading(std::u8string { navigation_label(page_toasts) }, u8"토스트는 오른쪽 아래에 쌓이고, 시간이 다 되면 흐려집니다.");
+        page.heading(std::u8string { navigation_label(page_toasts) }, u8"토스트는 오른쪽 아래에 쌓이고, 시간이 다 되면 흐려진다.");
         add_tip_card(page);
 
         // 심각도별 트리거다. 단추의 글리프가 토스트에 붙을 글리프와 같다.
-        page.begin_card(u8"심각도", u8"바탕은 모두 같은 중립 판입니다. 심각도는 글리프와 그 색이 말합니다.");
+        page.begin_card(u8"심각도", u8"바탕은 모두 같은 중립 색이다. 심각도는 아이콘과 그 색이 말한다.");
         luil::stack_config row_config {};
         row_config.direction = luil::stack_direction::row;
         row_config.spacing = 8.0f;
@@ -347,16 +347,16 @@ namespace demo {
                 switch (severity)
                 {
                 case luil::toast_severity::success:
-                    text = u8"저장했습니다.";
+                    text = u8"저장했다.";
                     break;
                 case luil::toast_severity::warning:
-                    text = u8"저장 공간이 얼마 남지 않았습니다.";
+                    text = u8"저장 공간이 얼마 남지 않았다.";
                     break;
                 case luil::toast_severity::error:
-                    text = u8"저장하지 못했습니다.";
+                    text = u8"저장하지 못했다.";
                     break;
                 case luil::toast_severity::info:
-                    text = u8"새 버전이 있습니다.";
+                    text = u8"새 버전이 있다.";
                     break;
                 }
                 return { luil::make_app_action(toast_request_intent { std::move(text), severity }) };
@@ -371,7 +371,7 @@ namespace demo {
         page.end_card();
 
         // "실행 취소"가 있는 토스트다. 계속 남는 것(duration 0)의 단추는 Tab 자리고, 사라지는 것의 단추에는 명령으로 들어간다.
-        page.begin_card(u8"실행 취소 토스트", u8"남는 토스트의 단추에는 Tab이 닿고, 사라지는 토스트에는 F8로 들어가 Esc로 돌아옵니다. 다루는 동안에는 사라지지 않습니다.");
+        page.begin_card(u8"실행 취소 토스트", u8"남는 토스트의 단추에는 Tab이 닿고, 사라지는 토스트에는 F8로 들어가 Esc로 돌아온다. 다루는 동안에는 사라지지 않는다.");
         luil::stack_config undo_row_config {};
         undo_row_config.direction = luil::stack_direction::row;
         undo_row_config.spacing = 8.0f;
@@ -382,8 +382,8 @@ namespace demo {
             button->set_action(luil::ui_trigger::left_click, std::move(action));
             undo_row->add_fit(std::move(button));
         };
-        add_undo(u8"sticky", u8"남는 토스트", luil::make_message_action(toast_request_intent { u8"항목을 지웠습니다.", luil::toast_severity::info, std::chrono::milliseconds { 0 } }));
-        add_undo(u8"expiring", u8"사라지는 토스트", luil::make_message_action(toast_request_intent { u8"항목을 옮겼습니다.", luil::toast_severity::info, std::chrono::milliseconds { 6000 }, true }));
+        add_undo(u8"sticky", u8"남는 토스트", luil::make_message_action(toast_request_intent { u8"항목을 지웠다.", luil::toast_severity::info, std::chrono::milliseconds { 0 } }));
+        add_undo(u8"expiring", u8"사라지는 토스트", luil::make_message_action(toast_request_intent { u8"항목을 옮겼다.", luil::toast_severity::info, std::chrono::milliseconds { 6000 }, true }));
         add_undo(u8"focus-toasts", u8"토스트로 초점 옮기기", [](const luil::ui_action_context&) -> std::vector<luil::input_action> {
             return { luil::input_action { luil::ui_command::focus_toasts } };
         });
@@ -392,7 +392,7 @@ namespace demo {
 
         // 정보 막대다. 토스트와 달리 닫기 전까지 남고, 본문은 폭에서 줄을 바꾼다.
         // 높이가 폭에 달려 있어 맞춤 항목으로 담는다. 페이지 높이를 세려고 같은 폭에서 한 번 잰다.
-        page.begin_card(u8"정보 막대", u8"닫기 전까지 남습니다. 본문은 폭에서 줄을 바꾸고, 글 폭이 좁으면 동작 단추가 글 아래로 내려갑니다.");
+        page.begin_card(u8"정보 막대", u8"닫기 전까지 남는다. 본문은 폭에서 줄을 바꾸고, 글 폭이 좁으면 동작 단추가 글 아래로 내려간다.");
         const float bar_width { page_layout::card_content_width(width) };
         for (const luil::ui_severity severity : bar_severities)
         {
@@ -436,7 +436,7 @@ namespace demo {
 
     void toasts_page::add_tip_card(page_layout& page)
     {
-        page.begin_card(u8"안내 풍선", u8"새 기능 단추를 꼬리로 가리킵니다. 덮개는 바깥 누름과 Esc로도 닫히고, 비modal은 닫기 단추로만 닫힙니다.");
+        page.begin_card(u8"안내 풍선", u8"새 기능 단추를 꼬리로 가리킨다. 덮개는 바깥 누름과 Esc로도 닫히고, 비모달은 닫기 단추로만 닫힌다.");
         luil::stack_config row_config {};
         row_config.direction = luil::stack_direction::row;
         row_config.spacing = 8.0f;
@@ -455,14 +455,14 @@ namespace demo {
             row->add_fit(std::move(button));
         };
         add_opener(u8"toasts/tip-open-modal", u8"덮개로 열기", true);
-        add_opener(u8"toasts/tip-open-modeless", u8"비modal로 열기", false);
+        add_opener(u8"toasts/tip-open-modeless", u8"비모달로 열기", false);
         page.add(std::move(row), luil::text_button_height);
         page.gap(8.0f);
 
         // 열림, 방향, 마지막 닫힘을 label로 그려 UIA가 되읽는다. 방향은 바라는 방향이고, 지난 frame에 대상을 찾지 못했으면 "대상 없음"이다.
         std::u8string state { u8"안내 풍선: " };
         if (tip_open_)
-            state += tip_modal_ ? u8"열림(덮개)" : u8"열림(비modal)";
+            state += tip_modal_ ? u8"열림(덮개)" : u8"열림(비모달)";
         else
             state += u8"닫힘";
         state += u8" · 방향: ";
@@ -515,7 +515,7 @@ namespace demo {
 
     void toasts_page::add_os_notification_card(page_layout& page) const
     {
-        page.begin_card(u8"OS 알림", u8"앱 창 밖 OS 알림 센터에 올립니다. 알림을 누르면 데모가 앞으로 오고 사건 줄이 바뀝니다.");
+        page.begin_card(u8"OS 알림", u8"앱 창 밖 OS 알림 센터에 올린다. 알림을 누르면 데모가 앞으로 오고 사건 줄이 바뀐다.");
         luil::stack_config row_config {};
         row_config.direction = luil::stack_direction::row;
         row_config.spacing = 8.0f;
@@ -538,10 +538,10 @@ namespace demo {
         page.add(make_label({ kind_text, u8"os-notification-permission" }, u8"OS 알림 권한: " + permission_text(os_permission_), 12.0f, luil::label_color_role::dim), 22.0f);
 #ifdef _WIN32
         // 데모는 시작할 때마다 앱 식별 `luil.Demo`를 HKCU에 쓴다. 지우는 길을 함께 적는다.
-        page.add(make_label({ kind_text, u8"os-notification-hint" }, u8"앱 식별 luil.Demo를 HKCU에 씁니다. 지우려면 luil_demo.exe --unregister-app-identity로 띄웁니다.", 11.0f, luil::label_color_role::dim), 22.0f);
+        page.add(make_label({ kind_text, u8"os-notification-hint" }, u8"앱 식별 luil.Demo를 HKCU에 쓴다. 지우려면 luil_demo.exe --unregister-app-identity로 띄운다.", 11.0f, luil::label_color_role::dim), 22.0f);
 #else
         // macOS는 앱 번들에서만 알림 센터가 서고, 처음 한 번 권한을 묻는다.
-        page.add(make_label({ kind_text, u8"os-notification-hint" }, u8"앱 번들(luil_demo.app)에서만 섭니다. 보내기 전에 알림 권한을 한 번 묻습니다.", 11.0f, luil::label_color_role::dim), 22.0f);
+        page.add(make_label({ kind_text, u8"os-notification-hint" }, u8"앱 번들(luil_demo.app)에서만 올라간다. 보내기 전에 알림 권한을 한 번 묻는다.", 11.0f, luil::label_color_role::dim), 22.0f);
 #endif
         page.end_card();
     }
@@ -581,7 +581,7 @@ namespace demo {
         config.side = luil::field_popup_side::below;
         config.modal = tip_modal_;
         config.title = u8"새 기능";
-        config.body = u8"새 기능 단추로 바로 시작할 수 있습니다. 덮개 풍선은 바깥을 누르거나 Esc를 치면 닫힙니다.";
+        config.body = u8"새 기능 단추로 바로 시작할 수 있다. 덮개 풍선은 바깥을 누르거나 Esc를 치면 닫힌다.";
         config.primary = luil::teaching_tip_button { u8"써 보기", luil::make_message_action(tip_action_intent { true }) };
         config.secondary = luil::teaching_tip_button { u8"나중에", luil::make_message_action(tip_action_intent { false }) };
         config.dismiss = [](const luil::teaching_tip_dismiss_reason reason) { return luil::make_app_action(tip_dismiss_intent { reason }); };
@@ -619,7 +619,7 @@ namespace demo {
                 toast.action = [id](const luil::ui_action_context&) -> std::vector<luil::input_action> {
                     return {
                         luil::make_app_action(toast_undo_intent { id }),
-                        luil::make_app_action(toast_request_intent { u8"되돌렸습니다.", luil::toast_severity::success }),
+                        luil::make_app_action(toast_request_intent { u8"되돌렸다.", luil::toast_severity::success }),
                     };
                 };
             }

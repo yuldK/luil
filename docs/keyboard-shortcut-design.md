@@ -76,4 +76,4 @@ Windows는 Alt 조합의 `WM_SYSKEYDOWN` 뒤에 `WM_SYSCHAR`와 `WM_SYSKEYUP`을
 
 - `tests/keyboard_shortcut_tests.cpp`: 이름 있는 89개 키 × 수정자 8조합의 왕복, 구두점·키패드·별칭 해석과 거절, Win32·Android 표가 같은 이름으로 모임, 여러 단축키의 맞춤·사용자 재정의·충돌, tooltip 글, 예약 키, 키 잡기 칸이 Tab·Esc·단축키를 먼저 받고 글자를 버림, 잡기를 떠나면 끝남, 텍스트 칸의 Backspace가 앱 단축키로 새지 않음.
 - `tests/surface_input_tests.cpp`: Win32 가상 키에서 구두점·키패드·Backspace의 매핑과 키 잡기 모드의 글자 키.
-- 데모 "버튼과 컨트롤" 페이지의 "단축키 잡기" 칸.
+- 데모 "단추와 컨트롤" 페이지의 "단축키 잡기" 칸.

@@ -37,4 +37,4 @@ scope->set_content(std::move(panel));
 ## 검증
 
 - `tests/raster_draw_tests.cpp`: 가지 안과 밖의 기본 버튼 채움, 중첩, 고대비의 기본 무시와 `in_high_contrast`, `derive_draw_context`가 나머지 필드를 그대로 옮김.
-- 데모 "버튼과 컨트롤" 페이지의 옅게 그린 판.
+- 데모 "단추와 컨트롤" 페이지의 옅게 그린 판.

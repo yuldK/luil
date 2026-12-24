@@ -121,7 +121,7 @@ namespace demo {
         };
         state_ = luil::zoom_about(config(), viewport_, 1.0f, {});
         auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"zoom-page" }, luil::stack_config { .spacing = row_spacing, .padding = page_padding }) };
-        add_page_header(*column, page_zoom, u8"zoom-help", u8"휠·두 손가락: 확대·회전 / 빈 곳 끌기: 이동 / 초점에서 +, -, 0, 화살표, Page, Shift+←→·Home: 회전 / 멈추면 커서가 숨습니다", row_spacing);
+        add_page_header(*column, page_zoom, u8"zoom-help", u8"휠·두 손가락: 확대·회전 / 빈 곳 끌기: 이동 / 초점에서 +, -, 0, 화살표, Page, Shift+←→·Home: 회전 / 멈추면 커서가 숨는다", row_spacing);
         // 축 맞춤 단추 둘이다 (image-frames-scaling-design.md). 계산은 라이브러리의 `zoom_fit_actions`이고 단추 글은 앱이 단다.
         //  - 맞추지 않는 축은 지금 창 가운데에 있는 도면 자리를 지킨다.
         luil::stack_config controls_config {};

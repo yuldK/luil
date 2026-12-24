@@ -321,7 +321,7 @@ namespace mobile_demo {
         }
         else
         {
-            column->add(make_label(luil::ui_element_id { kind_text, u8"lists-hint" }, u8"순서를 바꾸는 목록, 접는 tree, 만 줄의 가상 목록이다.", note_text_size, luil::label_color_role::dim),
+            column->add(make_label(luil::ui_element_id { kind_text, u8"lists-hint" }, u8"순서를 바꾸는 목록, 접는 트리, 만 줄의 가상 목록이다.", note_text_size, luil::label_color_role::dim),
                 note_line_height);
             column->add_gap(8.0f);
             header_height = note_line_height + 8.0f;
@@ -352,7 +352,7 @@ namespace mobile_demo {
 
         column->add(make_top_row(width, panel_height - 2.0f * panel_inset), panel_height);
         column->add(make_split_handle(), split_handle_height);
-        column->add(make_label(luil::ui_element_id { kind_text, u8"grouped-hint" }, u8"머리행은 흘리는 동안 위에 붙는다.", note_text_size, luil::label_color_role::dim), note_line_height);
+        column->add(make_label(luil::ui_element_id { kind_text, u8"grouped-hint" }, u8"머리행은 스크롤하는 동안 위에 붙는다.", note_text_size, luil::label_color_role::dim), note_line_height);
         column->add_gap(6.0f);
         column->add(make_grouped_section(grouped_height), grouped_height);
         return column;

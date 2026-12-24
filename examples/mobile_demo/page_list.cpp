@@ -54,11 +54,11 @@ namespace mobile_demo {
 
         constexpr std::array entries {
             page_entry { page_basics, u8"기본", u8"단추, 글 칸, 그림, dialog", luil::codicons::icon_home },
-            page_entry { page_lists, u8"목록", u8"순서 바꾸기, tree, 가상 목록", luil::codicons::icon_list_unordered },
+            page_entry { page_lists, u8"목록", u8"순서 바꾸기, 트리, 가상 목록", luil::codicons::icon_list_unordered },
             page_entry { page_tabs, u8"탭", u8"쓸어 넘기기, 넘침 메뉴", luil::codicons::icon_files },
             page_entry { page_groups, u8"그룹", u8"접는 섹션, 선택 묶음", luil::codicons::icon_group_by_ref_type },
             page_entry { page_toasts, u8"토스트", u8"알림과 실행 취소", luil::codicons::icon_bell },
-            page_entry { page_popups, u8"메뉴·팝업", u8"드롭다운, 분할 버튼, 길게 눌러 메뉴", luil::codicons::icon_menu },
+            page_entry { page_popups, u8"메뉴·팝업", u8"드롭다운, 분할 단추, 길게 눌러 메뉴", luil::codicons::icon_menu },
             page_entry { page_zoom, u8"확대 보기", u8"두 손가락 확대와 이동", luil::codicons::icon_zoom_in },
             page_entry { page_ink, u8"잉크", u8"스타일러스 필압 그리기와 지우개", luil::codicons::icon_pencil },
             page_entry { page_inspector, u8"검사기", u8"탭한 요소의 윤곽과 정보", luil::codicons::icon_inspect },

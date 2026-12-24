@@ -47,15 +47,15 @@ namespace demo {
         constexpr float floating_title_height { 24.0f };
 
         // 웹뷰가 떠 있는 판으로 옮겨 간 HTML 탭의 본문에 서는 글이다. 판 아래에도 우리 element가 그대로 있음을 보인다.
-        constexpr std::u8string_view floating_document { u8"이 탭의 문서는 떠 있는 판 안의 웹뷰가 그린다. 이 글은 그 아래에서 label_element가 그린다." };
+        constexpr std::u8string_view floating_document { u8"이 탭의 문서는 떠 있는 판 안의 웹뷰가 그린다. 이 글은 그 아래에서 앱이 그린다." };
 
         // 네이티브로 그리는 글 문서다.
         // 웹뷰가 푸는 HTML과 나란히 두어 무엇이 무엇을 그리는지 보이게 한다.
         constexpr std::u8string_view text_document {
-            u8"이 탭은 웹뷰가 아니다. 글은 label_element가 그린다.\n"
-            u8"탭 막대도, 이 아래 알림 줄도 우리 tree의 것이다.\n"
+            u8"이 탭은 웹뷰가 아니다. 글은 앱이 직접 그린다.\n"
+            u8"탭 막대도, 이 아래 알림 줄도 앱이 그린 것이다.\n"
             u8"\n"
-            u8"탭을 오갈 때마다 웹뷰는 자리표가 tree에서 빠져 감춰지고 돌아오면 다시 선다.\n"
+            u8"탭을 오갈 때마다 웹뷰는 놓일 자리가 없어져 감춰지고 돌아오면 다시 나타난다.\n"
             u8"그 왕복이 화면에 구멍을 남기지 않는 것이 이 페이지가 지키는 계약이다.",
         };
 
@@ -194,8 +194,8 @@ namespace demo {
         if (tabs_.empty())
         {
             tabs_.push_back({ u8"doc", u8"문서 (HTML)", u8"/page" });
-            tabs_.push_back({ u8"text", u8"글 (우리 element)", {} });
-            tabs_.push_back({ u8"image", u8"그림 (우리 element)", {} });
+            tabs_.push_back({ u8"text", u8"글 (앱이 그림)", {} });
+            tabs_.push_back({ u8"image", u8"그림 (앱이 그림)", {} });
             tabs_.push_back({ u8"notes", u8"메모 (HTML)", u8"/page?tab=notes" });
         }
         if (base_url_.empty() == false && requested_url_.empty())
@@ -267,7 +267,7 @@ namespace demo {
         luil::caption_config caption {};
         caption.title = u8"웹뷰 창";
         caption.buttons = { .minimize = false, .maximize = false, .close = true };
-        caption.close_tooltip = u8"Close";
+        caption.close_tooltip = u8"닫기";
 
         // metrics가 오기 전(창이 만들어지는 그 frame)에는 요청 크기로 배치한다.
         const float scale { window_metrics_.scale > 0.0f ? window_metrics_.scale : 1.0f };
@@ -284,7 +284,7 @@ namespace demo {
         luil::webview_config placeholder {};
         placeholder.webview = webview_id();
         placeholder.name = u8"문서 미리 보기";
-        placeholder.placeholder = base_url_.empty() ? u8"되돌이 서버를 기다린다" : u8"웹뷰가 서지 않았다";
+        placeholder.placeholder = base_url_.empty() ? u8"내장 서버를 기다린다" : u8"웹뷰를 만들지 못했다";
         auto slot { std::make_unique<luil::webview_element>(luil::ui_element_id { luil::ui_element_kind::webview, webview_id() }, std::move(placeholder)) };
         slot->arrange({ .slot = { 0.0f, caption_height, width, height - caption_height }, .scale = scale, .style = style.get() });
         root->add(std::move(slot));
@@ -327,7 +327,7 @@ namespace demo {
         luil::stack_config config {};
         config.padding = page_padding;
         auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"webview" }, config) };
-        add_page_header(*column, page_webview, u8"webview-hint", u8"탭마다 그리는 쪽이 다르다 — HTML은 웹뷰가, 글과 그림은 우리 element가 그린다.");
+        add_page_header(*column, page_webview, u8"webview-hint", u8"탭마다 그리는 쪽이 다르다 — HTML은 웹뷰가, 글과 그림은 앱이 그린다.");
         column->add(std::make_unique<luil::tab_bar_element>(std::move(bar)), 34.0f);
         column->add_gap(6.0f);
 
@@ -347,9 +347,9 @@ namespace demo {
         luil::check_config layer {};
         layer.owner = u8"webview-layer";
         layer.style = luil::check_style::checkbox;
-        layer.label = u8"페이지를 자리표 위에 얹는다 (위층)";
+        layer.label = u8"웹뷰를 앱 화면 위에 얹는다 (위층)";
         layer.checked = overlay_;
-        layer.tooltip = u8"꺼져 있으면 자리표를 투명하게 비우고 그 아래에 깐다 (아래층, 기본값). 같은 웹뷰가 층만 옮긴다";
+        layer.tooltip = u8"꺼져 있으면 웹뷰 자리를 투명하게 비우고 그 아래에 깐다 (아래층, 기본값). 같은 웹뷰가 층만 옮긴다";
         layer.toggle = luil::make_message_action(webview_layer_toggle_intent { overlay_ == false });
         column->add(std::make_unique<luil::check_element>(std::move(layer)), luil::check_row_height);
         column->add_gap(6.0f);
@@ -367,7 +367,7 @@ namespace demo {
         floating.style = luil::check_style::checkbox;
         floating.label = u8"웹뷰를 본문 위에 떠 있는 판에 붙인다";
         floating.checked = floating_;
-        floating.tooltip = u8"판은 같은 tree의 element라 창 밖으로 나가지 못한다. 웹뷰는 판 안의 자리표를 따라가고, 어느 탭에서든 본문 위에 떠 있다";
+        floating.tooltip = u8"판은 앱 화면의 일부라 창 밖으로 나가지 못한다. 웹뷰는 판 안의 자리를 따라가고, 어느 탭에서든 본문 위에 떠 있다";
         floating.toggle = luil::make_message_action(webview_floating_toggle_intent { floating_ == false });
         column->add(std::make_unique<luil::check_element>(std::move(floating)), luil::check_row_height);
         column->add_gap(6.0f);
@@ -396,7 +396,7 @@ namespace demo {
         detached.style = luil::check_style::checkbox;
         detached.label = u8"웹뷰를 따로 띄운 창에 둔다";
         detached.checked = window_open_;
-        detached.tooltip = u8"웹뷰가 보조 창의 자리표에 선다. 창을 닫으면 본문으로 돌아온다";
+        detached.tooltip = u8"웹뷰가 보조 창에 나타난다. 창을 닫으면 본문으로 돌아온다";
         detached.toggle = luil::make_message_action(webview_window_toggle_intent { window_open_ == false });
         column->add(std::make_unique<luil::check_element>(std::move(detached)), luil::check_row_height);
         column->add_gap(6.0f);
@@ -413,7 +413,7 @@ namespace demo {
             luil::webview_config placeholder {};
             placeholder.webview = webview_id();
             placeholder.name = u8"문서 미리 보기";
-            placeholder.placeholder = base_url_.empty() ? u8"되돌이 서버를 기다린다" : u8"웹뷰가 서지 않았다 — 런타임이 없거나 CPU 렌더러다";
+            placeholder.placeholder = base_url_.empty() ? u8"내장 서버를 기다린다" : u8"웹뷰를 만들지 못했다 — 런타임이 없거나 CPU 렌더러다";
             return std::make_unique<luil::webview_element>(luil::ui_element_id { luil::ui_element_kind::webview, webview_id() }, std::move(placeholder));
         };
 
