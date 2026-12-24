@@ -21,6 +21,11 @@ namespace luil::win32 {
     webview_host::webview_host() = default;
     webview_host::~webview_host() = default;
 
+    bool webview_host::built() noexcept
+    {
+        return false;
+    }
+
     HRESULT webview_host::start_environment(const wchar_t*, environment_completion)
     {
         return E_NOTIMPL;

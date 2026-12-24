@@ -69,6 +69,9 @@ namespace luil::win32 {
         using environment_completion = std::function<void(HRESULT, ICoreWebView2Environment*)>;
         using environment_factory = std::function<HRESULT(const wchar_t*, environment_completion)>;
 
+        // 이 실행 파일에 WebView2 host가 들었는가다 (`ui_platform_capabilities::webviews`). stub은 거짓이다.
+        [[nodiscard]] static bool built() noexcept;
+
         // 로더의 동기 실패와 비동기 완료를 같은 전달 경로에서 따로 검증할 수 있다.
         static HRESULT start_environment(const wchar_t* folder, environment_completion complete);
         void set_environment_factory(environment_factory factory)

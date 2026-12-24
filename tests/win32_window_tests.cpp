@@ -1,10 +1,12 @@
 #include "luil/ui/root_element.h"
 #include "luil/ui/dialog_elements.h"
+#include "luil/ui/ui_platform.h"
 #include "luil/ui/ui_tree.h"
 #include "luil/win32/win32_window.h"
 #include "win32/caption_surface.h"
 #include "win32/error_box.h"
 #include "win32/notification_win32.h"
+#include "win32/skia_renderer.h"
 #include "win32/window_messages.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -634,6 +636,25 @@ TEST_CASE("Frame fullscreen waits while the window is minimized and applies afte
         REQUIRE(EqualRect(&again, &monitor.rcMonitor));
     };
     probe.run(saved, std::make_shared<luil::ui_frame>());
+}
+
+TEST_CASE("A Windows host says which window and surface features it has", "[win32][window][platform]")
+{
+    const MONITORINFO monitor { test_monitor() };
+    live_placement_delegate probe {};
+    probe.exercise = [&](luil::app_host&) {
+        const luil::ui_platform_capabilities capabilities { luil::current_ui_platform().capabilities };
+        const bool webviews { LUIL_TESTS_WEBVIEW != 0 && luil::win32::direct3d_renderer_built() };
+        CHECK(capabilities.webviews == webviews);
+        CHECK(capabilities.webview_profile_isolation == webviews);
+        CHECK(capabilities.screen_capture);
+        CHECK(capabilities.topmost);
+        CHECK(capabilities.fullscreen);
+    };
+    // 앞 test가 남긴 값을 보지 않게 처음 값에서 연다.
+    luil::set_ui_platform({});
+    probe.run(saved_test_placement(monitor), std::make_shared<luil::ui_frame>());
+    luil::set_ui_platform({});
 }
 
 TEST_CASE("Frame topmost moves the main window and the windows it owns", "[win32][window][live-placement][topmost]")

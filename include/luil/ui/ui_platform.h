@@ -10,10 +10,12 @@ namespace luil {
         mobile,
     };
 
-    // 플랫폼이 실제로 해 주는 기기 기능이다 (device-request-design.md).
-    // 앱의 요청(`ui_frame::device`)은 어느 플랫폼에서나 실을 수 있고, 하지 못하는 플랫폼은 받기만 하고
-    // 아무 일도 하지 않는다. 앱은 이것으로 그 기능의 설정 항목을 화면에 둘지 고른다.
-    //  - 기본값이 전부 거짓이다. 플랫폼 host가 할 수 있는 것만 켠다.
+    // 플랫폼이 실제로 해 주는 기능이다 (device-request-design.md).
+    // 앱의 요청(`ui_frame::device`·`ui_frame::webviews`·`capture_request` 따위)은 어느 플랫폼에서나 실을 수 있고, 하지 못하는
+    // 플랫폼은 그 일을 하지 않는다. 앱은 이것으로 그 기능의 단추와 설정 항목을 화면에 둘지 고른다.
+    //  - 기본값이 거짓인 칸은 플랫폼 host가 할 수 있는 것만 켠다.
+    //  - 창과 표면의 넷(`webviews`·`screen_capture`·`topmost`·`fullscreen`)은 기본값이 참이고 하지 못하는 host가 끈다. 값을
+    //    적지 않은 host가 되는 기능을 안 된다고 말하지 않게 한다.
     struct ui_platform_capabilities
     {
         // 화면 방향을 요청할 수 있다 (`device_request::orientation`).
@@ -53,6 +55,25 @@ namespace luil {
         // popup을 시스템 항목(알림 영역 아이콘)에 붙일 수 있다 (`ui_popup::system_anchor`, popup-system-anchor-design.md).
         //  - macOS가 참이다 (메뉴 막대의 상태 항목). 거짓인 플랫폼(Win32·Android·iOS)은 그런 popup을 만들지 않는다.
         bool system_item_popups { false };
+        // 웹뷰를 세울 수 있다 (`ui_frame::webviews`, webview-composition-design.md). 참은 이 실행 파일에 웹뷰 host가 있다는
+        // 뜻이다. 웹뷰가 실제로 섰는지는 `creation_failed` 사건이 말한다 (런타임이 없는 기계도 참이다).
+        //  - 거짓인 곳은 Android와, 웹뷰나 Direct3D를 뺀 구성(`LUIL_ENABLE_WEBVIEW`·`LUIL_ENABLE_DIRECT3D`)의 Windows다.
+        bool webviews { true };
+        // 화면을 남기고 녹화할 수 있다 (`capture_request`·`record_request`). Android가 거짓이다.
+        //  - 참이어도 요청이 실패할 수 있다. 실패는 `app_delegate::on_runtime_failure`가 `capture_failed`로 알린다.
+        bool screen_capture { true };
+        // 주 창을 다른 앱의 창 위에 늘 띄울 수 있다 (`ui_frame::topmost`). Windows와 macOS가 한다. Android가 거짓이다.
+        //  - iOS는 값을 적지 않아 참이지만 읽지 않는다. 화면 형태(`ui_platform::form_factor`)로 가른다.
+        bool topmost { true };
+        // 주 창을 전체 화면으로 바꿀 수 있다 (`ui_frame::fullscreen`, `ui_command::window_toggle_fullscreen`,
+        // `window_placement::fullscreen`). Windows와 macOS가 한다. Android가 거짓이다. 시스템 막대를 숨기는 것은 `system_bars`다.
+        //  - iOS는 값을 적지 않아 참이지만 읽지 않는다. 화면 형태(`ui_platform::form_factor`)로 가른다.
+        bool fullscreen { true };
+        // `ui_webview::user_data_folder`마다 cookie·저장소·cache를 따로 둔다. **참일 때만 격리를 약속한다.**
+        //  - 웹뷰를 세우는 Windows가 참이다.
+        //  - macOS 13 이하와 iOS 16 이하의 WKWebView는 자리를 달리 적어도 저장소 하나를 함께 쓴다. macOS·iOS host는 값을
+        //    적지 않아 어느 판에서나 거짓이다.
+        bool webview_profile_isolation { false };
 
         [[nodiscard]] bool operator==(const ui_platform_capabilities&) const noexcept = default;
     };

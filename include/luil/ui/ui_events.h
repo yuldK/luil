@@ -858,6 +858,7 @@ namespace luil {
     //    가려져 있거나 최소화되어 있어도, 다른 desktop에 있어도 같은 그림이다.
     //  - 웹뷰는 합성이 우리 아래에 얹는 층이라 담기지 않는다.
     //  - 저장하지 못하면 `app_delegate::on_runtime_failure`가 이 경로와 함께 알린다. 성공은 알리지 않는다.
+    //  - 남기기와 녹화를 하는 플랫폼인지는 `ui_platform_capabilities::screen_capture`가 말한다. 앱은 거짓이면 그 단추를 감춘다.
     struct capture_request
     {
         // 남길 파일 경로다 (UTF-8). 이미 있으면 덮어쓴다.

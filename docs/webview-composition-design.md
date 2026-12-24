@@ -257,7 +257,7 @@ macOS host는 같은 공개 계약(`ui_webview`, `webview_element`, `webview_pol
 | 확대·스와이프 | `allowsMagnification`, `allowsBackForwardNavigationGestures` |
 | 브라우저 단축키 | WKWebView에는 F12·Ctrl+F 같은 브라우저 단축키가 없어 다룰 것이 없다 |
 
-**프로필.** macOS 14부터는 `user_data_folder`에서 이름 기반 UUID를 지어 `WKWebsiteDataStore dataStoreForIdentifier:`로 자리마다 저장소를 가른다. 13 이하에서는 기본 저장소 하나를 함께 쓴다. 폴더 경로 자체에 파일을 쓰지는 않는다. 비어 있으면 웹뷰를 만들지 않고 `creation_failed`(`environment_failed`)로 알린다.
+**프로필.** macOS 14부터는 `user_data_folder`에서 이름 기반 UUID를 지어 `WKWebsiteDataStore dataStoreForIdentifier:`로 자리마다 저장소를 가른다. 13 이하에서는 기본 저장소 하나를 함께 쓴다 (iOS는 17부터 가른다). OS 판에 따라 다르므로 앱은 `ui_platform_capabilities::webview_profile_isolation`으로 격리를 묻고, Apple host는 이 칸을 적지 않아 어느 판에서나 거짓이다. 폴더 경로 자체에 파일을 쓰지는 않는다. 비어 있으면 웹뷰를 만들지 않고 `creation_failed`(`environment_failed`)로 알린다.
 
 **프로세스 실패.** `webViewWebContentProcessDidTerminate`가 `render_process_failed`이고 Windows처럼 10초 안의 두 번째는 다시 읽지 않는다. 브라우저 프로세스의 갈래는 없다.
 
