@@ -8,6 +8,7 @@
 #include "luil/ui/ui_tree.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <chrono>
@@ -356,6 +357,43 @@ TEST_CASE("One move is sent per published tree", "[ui][list][keyboard][reorder]"
 
     controller.set_tree(list_tree(make_list({ u8"b", u8"a", u8"c" })));
     require_reorder(controller.process(chord(luil::key_code::arrow_down)), u8"a", u8"c");
+}
+
+TEST_CASE("Key repeat waits for a tree that carries the move", "[ui][list][keyboard][reorder]")
+{
+    luil::interaction_controller controller {};
+    controller.set_tree(list_tree(make_list({ u8"a", u8"b", u8"c", u8"d" })));
+    focus(controller, row_id(u8"b"));
+
+    luil::key_pressed_event repeat { chord(luil::key_code::arrow_down) };
+    repeat.repeat = true;
+    require_reorder(controller.process(chord(luil::key_code::arrow_down)), u8"b", u8"c");
+    CHECK(controller.process(repeat).empty());
+
+    // 옮기기 전에 지은 tree가 끼었다. 여기서 다시 보내면 앱이 둘을 차례로 적용해 첫 번째가 되돌아간다.
+    for (int stale { 0 }; stale < 2; ++stale)
+    {
+        controller.set_tree(list_tree(make_list({ u8"a", u8"b", u8"c", u8"d" })));
+        CHECK(controller.follow_moved_item().empty());
+        CHECK(controller.process(repeat).empty());
+        CHECK(controller.last_key_handled());
+    }
+
+    SECTION("the moved tree lets the held key go on")
+    {
+        controller.set_tree(list_tree(make_list({ u8"a", u8"c", u8"b", u8"d" })));
+        // 입력 pump는 tree를 받을 때마다 따라가기를 부른다. 부르지 않는 host에서도 같다.
+        const bool pumped { GENERATE(false, true) };
+        if (pumped)
+            CHECK(controller.follow_moved_item().empty());
+        require_reorder(controller.process(repeat), u8"b", u8"d");
+    }
+
+    SECTION("a new press asks again for a move the app refused")
+    {
+        require_reorder(controller.process(chord(luil::key_code::arrow_down)), u8"b", u8"c");
+        CHECK(controller.process(repeat).empty());
+    }
 }
 
 TEST_CASE("A moved row that left the window is brought back into view", "[ui][list][keyboard][reorder]")
