@@ -2680,7 +2680,7 @@ namespace luil::ios {
                 entry.bounds.y = insets_.top + y;
                 areas.push_back(overlay_area {
                     entry.id, { static_cast<float>(x), static_cast<float>(y), static_cast<float>(entry.bounds.width), static_cast<float>(entry.bounds.height) }, entry.scroll_y,
-                    entry.max_scroll_y, entry.tree.get(), scale_ });
+                    entry.max_scroll_y, entry.tree.get(), scale_, overlay_frame_ != nullptr ? overlay_frame_->style : nullptr });
                 if (entry.placed != nullptr && host_ != nullptr)
                 {
                     // 자식 popup의 기준은 부모의 보이는 판이 아니라 스크롤을 적용한 내용 원점이다.
