@@ -204,6 +204,20 @@ namespace luil {
             return value.has_value() && value->read_only == false ? owner : hit;
         }
 
+        // 지금 조작을 쥔 접촉을 시스템이 거둔 것으로 본 취소다. 쥔 접촉이 없으면 nullopt다.
+        //  - 새 누름의 인계와 입력 큐 유실에도 뗀 자리가 없어 시스템 취소와 끝이 같다. 같은 취소로 바꿔 `process_cancel` 한
+        //    곳에서 끝을 알리고 거둔다.
+        //  - 터치와 마우스·펜은 함께 쥐지 않는다. 손가락이 손잡이를 쥐면 접촉은 터치의 것이다.
+        template<typename touch_type, typename pointer_type>
+        [[nodiscard]] std::optional<pointer_cancelled_event> cancel_of_held(const std::optional<touch_type>& touch, const std::optional<pointer_type>& pointer)
+        {
+            if (touch.has_value())
+                return pointer_cancelled_event { pointer_device::touch, touch->id, touch->surface };
+            if (pointer.has_value())
+                return pointer_cancelled_event { pointer->device, pointer->id, pointer->surface };
+            return std::nullopt;
+        }
+
         // 길게 누름의 임자다. 링크를 길게 누르면 읽기 전용 칸이어도 그 칸의 편집 메뉴다 (주소 복사·링크 열기가 거기 선다).
         [[nodiscard]] const ui_element* long_press_target(const ui_tree& tree, const ui_element* const target)
         {
@@ -1592,15 +1606,9 @@ namespace luil {
         // 취소된 접촉의 나머지 이벤트는 id가 맞는 접촉이 없어 삼켜진다.
         //  - 끝을 듣는 손잡이·컨테이너에는 시스템의 취소처럼 마지막 이동의 값으로 먼저 알린다. 알리지 않으면 시트가
         //    끌던 자리에 남는다. 알림의 액션이 새 누름의 액션보다 앞선다.
-        if (touch_.has_value() || pointer_drag_id_ != ui_element_id {})
+        if (const auto held { cancel_of_held(touch_, pointer_contact_) }; held.has_value())
         {
-            std::vector<input_action> actions {
-                touch_.has_value() ? end_touch_drag(*touch_, touch_->last_x, touch_->last_y, {}) : end_pointer_drag(pointer_drag_x_, pointer_drag_y_, {}, pointer_drag_modifiers_)
-            };
-            if (touch_.has_value())
-                cancel_touch();
-            else
-                cancel_pointer_gesture();
+            std::vector<input_action> actions { process_cancel(*held) };
             for (input_action& action : process_press(event))
                 actions.push_back(std::move(action));
             return actions;
@@ -5742,11 +5750,12 @@ namespace luil {
         inertia_.reset();
         // 그리던 획은 받은 표본까지로 닫는다 (`end`+`interrupted`). 유실분에 뗌이 있었을 수 있어 남은 이벤트는 삼킨다.
         std::vector<input_action> actions { close_ink(ink_phase::end, true) };
-        // 유실분에 뗌이 있었어도 끌던 시트가 그 자리에 남지 않게 끝을 알린다. 터치 손잡이도 `pointer_drag_id_`를 쓰므로
-        // 터치 접촉이 있으면 그쪽으로 한 번만 알린다.
-        for (input_action& action : touch_.has_value() ? end_touch_drag(*touch_, touch_->last_x, touch_->last_y, {}) : end_pointer_drag(pointer_drag_x_, pointer_drag_y_, {}, pointer_drag_modifiers_))
-            actions.push_back(std::move(action));
-        // 터치 접촉도 거둔다. 남은 손가락의 이벤트는 쥔 접촉이 없어 삼켜진다.
+        // 유실분에 뗌이 있었어도 끌던 시트가 그 자리에 남지 않게 끝을 알린다. 거둔 접촉의 남은 이벤트는 쥔 접촉이 없어
+        // 삼켜진다.
+        if (const auto held { cancel_of_held(touch_, pointer_contact_) }; held.has_value())
+            for (input_action& action : process_cancel(*held))
+                actions.push_back(std::move(action));
+        // 쥔 접촉 없이 남는 것도 거둔다 (가운데 누름, 확대 보기의 직전 탭).
         cancel_touch();
         cancel_pointer_gesture();
         // OS 파일 끌기의 강조도 거둔다. 유실분에 떠남이 있었으면 거둘 이벤트가 더 오지 않는다.
