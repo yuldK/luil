@@ -68,6 +68,7 @@ worker 정지, 그리기 실패, 화면 남기기 요청은 모두 `app_delegate
 앱 host는 AGDK의 GameActivity 위에 선다. 한글 조합을 받으려면 `View.onCreateInputConnection`을 재정의해야 하는데, 클래스를 재정의하는 일은 JNI로 할 수 없다. GameActivity와 GameTextInput이 그 부분을 컴파일된 AAR로 준다. NativeActivity에는 그 길이 없다.
 
 - luil 라이브러리는 Gradle 없이 CMake만으로 선다. GameActivity의 정적 라이브러리도 prefab을 거치지 않고 CMake가 직접 링크한다. Gradle은 세워진 네이티브 라이브러리와 AAR을 APK로 싸기만 한다.
+- GameActivity의 두 절반은 핀(`third_party/game-activity-prep.json`) 하나의 판이어야 한다. Java 절반은 Gradle이 핀의 판번으로 받고, 네이티브 절반은 configure가 설치본의 `VERSION.json`(판번과 아카이브 SHA-256)을 핀과 대조해 다르면 멈춘다. 파일이 있는지만 보면 핀을 올리고 다시 받지 않은 빌드가 성공하고 실행 중에야 JNI 서명이 어긋난다.
 - Skia 패키지가 정한 ABI(arm64-v8a), API 하한, 정적 libc++와 어긋나면 링크는 되어도 기기에서 깨진다. configure가 먼저 검사한다.
 - 창은 홈, 화면 끄기, 다른 앱으로 갈 때마다 사라졌다 다시 생긴다. 창이 사라지면 표면만 버리고 logic과 GPU 장치는 남긴다.
 - 회전·크기·밀도·어두운 모드 변경은 매니페스트의 `configChanges`로 받아 Activity를 다시 만들지 않는다. 다시 만들면 네이티브 상태가 처음부터 다시 선다.
