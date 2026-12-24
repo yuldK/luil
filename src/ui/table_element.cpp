@@ -857,7 +857,7 @@ namespace luil {
                 // 머리글 커서의 테다. 셀 커서처럼 **본문에 키보드 초점이 있을 때만** 선다.
                 if (cursor_ == false || interaction.focus_visible == false || interaction.focused != body_)
                     return;
-                SkPaint ring { solid_paint(context.palette.focus_ring) };
+                SkPaint ring { solid_paint(ink_over_hover_fill(context, filled, context.palette.focus_ring)) };
                 ring.setStyle(SkPaint::kStroke_Style);
                 ring.setStrokeWidth(2.0f * scale);
                 context.canvas.drawRect(SkRect::MakeXYWH(box.x + scale, box.y + scale, box.width - 2.0f * scale, box.height - 2.0f * scale), ring);

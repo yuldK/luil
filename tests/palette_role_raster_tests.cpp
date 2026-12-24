@@ -606,6 +606,31 @@ TEST_CASE("Row and cell cursor outlines use the focus ring color", "[ui][raster]
         const luil::rect_f side { row->bounds().x, row->bounds().y + 8.0f, 4.0f, row->bounds().height - 16.0f };
         CHECK(contrast.count_color(side, colors.highlight_foreground) > 0);
     }
+
+    SECTION("a table header cell")
+    {
+        luil::table_config config {};
+        config.owner = u8"table";
+        config.columns = { { .key = u8"name", .header = u8"name", .width = 150.0f } };
+        config.rows.items = { { .key = u8"src", .label = u8"src" } };
+        config.sort_request = [](const std::u8string&) -> luil::input_action { return luil::make_app_action(0); };
+        config.header_column = u8"name";
+        config.move_header_column = [](const std::u8string&) -> luil::input_action { return luil::make_app_action(0); };
+        const luil::ui_tree tree { arranged(std::make_unique<luil::table_element>(std::move(config)), slot) };
+        const luil::ui_element* const header { tree.find({ luil::ui_element_kind::table_header_cell, u8"table\u001fname" }) };
+        REQUIRE(header != nullptr);
+        // 테는 칸의 왼쪽 끝에서 두 논리 픽셀 안에 선다. 글은 그 안에 없다.
+        const luil::rect_f side { header->bounds().x, header->bounds().y + 8.0f, 4.0f, header->bounds().height - 16.0f };
+        const luil::testing::raster_frame frame { draw_tree(tree, palette, luil::color_theme::dark, focused(u8"table")) };
+        CHECK(frame.count_color(side, marker) > 0);
+
+        // 정렬하는 칸에 포인터가 오르면 고대비의 채움이 초점 색과 같다.
+        luil::interaction_snapshot hovering { focused(u8"table") };
+        hovering.hovered = header->id();
+        const luil::high_contrast_colors colors { system_colors() };
+        const luil::testing::raster_frame contrast { draw_tree(tree, luil::high_contrast_palette_for(colors), luil::color_theme::high_contrast, hovering) };
+        CHECK(contrast.count_color(side, colors.highlight_foreground) > 0);
+    }
 }
 
 TEST_CASE("High contrast keeps the trailing text of a filled button readable", "[ui][raster][high-contrast]")
