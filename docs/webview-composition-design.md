@@ -253,7 +253,7 @@ macOS host는 같은 공개 계약(`ui_webview`, `webview_element`, `webview_pol
 | 스킴·`javascript:` | 주 문서 항해를 `decidePolicyForNavigationAction`에서 Windows와 같은 규칙으로 거른다. 앱이 여는 주소도 같다 |
 | 새 창 | `targetFrame`이 없는 항해다. 두 번째 창은 만들지 않는다. 정책이 열면 주 문서가 사용자 손짓으로 낸 요청만 이 웹뷰에서 연다. 손짓은 링크 누름(`WKNavigationTypeLinkActivated`)으로 읽는다. 판정과 막은 까닭의 글은 Windows와 같다 |
 | 내려받기 | `shouldPerformDownload`(11.3), `Content-Disposition: attachment`, 보일 수 없는 MIME을 취소하고 알린다 |
-| 권한 | 카메라·마이크(`requestMediaCapturePermission`, 12.0)는 거절하고 알린다. 위치는 공개 API가 없어 WebKit이 스스로 거절한다(페이지는 거부를 받는다). 이 거절은 `permission_denied`로 알리지 못한다 |
+| 권한 | 카메라·마이크(`requestMediaCapturePermission`, 12.0)는 거절하고 알린다. 위치는 macOS 27부터 delegate(`requestGeolocationPermission`)가 와서 거절하고 알린다. 그 아래에서는 공개 API가 없어 WebKit이 스스로 거절하며(페이지는 거부를 받는다) `permission_denied`로 알리지 못한다 |
 | 스크립트 | 항해마다 `WKWebpagePreferences.allowsContentJavaScript`로 싣는다 (다음 항해부터 든다) |
 | 개발자 도구 | `inspectable`(13.3) |
 | 기본 메뉴 | 정책이 닫으면 `willOpenMenu:`에서 항목을 비운다 |
