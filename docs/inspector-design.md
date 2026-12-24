@@ -170,7 +170,7 @@ elements 214  dup 0  unarranged 0
 
 ### Win32
 
-- 모든 표면(주 창, 보조 창, popup)이 `window_surface::build_frame`의 `apply_frame_appearance`(window_surface.cpp 811행, win32_window.cpp 2038행)를 지난다. 그 함수의 `state.style` 옆 한 줄(`state.inspector = frame != nullptr ? &frame->inspector : nullptr;`)이 모든 표면에 선다.
+- 모든 표면(주 창, 보조 창, popup)이 `window_surface::build_frame`의 `apply_frame_appearance`(application_window_appearance.cpp)를 지난다. 그 함수의 `state.style` 옆 한 줄(`state.inspector = frame != nullptr ? &frame->inspector : nullptr;`)이 모든 표면에 선다.
 - 표면마다 자기 tree와 걸러진 interaction으로 따로 그린다. 작은 popup 창(메뉴)에는 윤곽만 선다. 캡처와 녹화도 `draw_frame`을 지나므로 overlay가 사진에 찍힌다. 앱이 켠 채 찍지 않는 것은 앱의 몫이다.
 - 고대비는 시스템 색을 읽은 팔레트라 윤곽은 hotlight와 창 글자색으로 선다. UIA provider는 tree만 읽으므로 켜도 달라지지 않는다. 별도 창은 없다(결정 1).
 

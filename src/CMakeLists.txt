@@ -579,6 +579,7 @@ luil_add_source_filter(luil_files "umbrella"
 # 옛 경로의 app_host·renderer_policy·webview 헤더는 `luil/app/`을 가리키는 별칭이다.
 luil_add_source_filter(luil_files "win32/host"
     win32/application_window.h
+    win32/application_window_appearance.cpp
     win32/application_window_failures.cpp
     win32/application_window_placement.cpp
     win32/application_window_repaint.cpp

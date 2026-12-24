@@ -189,7 +189,7 @@ namespace luil::win32 {
         void refresh_control_cursors();
         void update_drag_ghost();
 
-        // --- OS 외양과 플랫폼 성질 ---
+        // --- OS 외양과 플랫폼 성질: application_window_appearance.cpp ---
         [[nodiscard]] sk_sp<SkTypeface> apply_frame_appearance(frame_state& state, const ui_frame* frame) override;
         void apply_surface_appearance(const std::u8string& surface, const frame_state& state) override;
         [[nodiscard]] app_message observe_appearance() noexcept;
