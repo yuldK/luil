@@ -722,6 +722,26 @@ TEST_CASE("macOS accessibility turns snapshot changes into notifications")
         REQUIRE(luil::macos::ax_live_text(after, item(u8"bar")) == u8"4 items");
     }
 
+    SECTION("a live region does not repeat a link its paragraph already reads")
+    {
+        access_info region { info_of(access_role::group) };
+        region.live = luil::access_live::polite;
+        access_info link { info_of(access_role::link, u8"docs") };
+        link.value = u8"app:docs";
+        link.mirrors_text = true;
+        const luil::access_snapshot snapshot {
+            {
+                entry(u8"region", {}, region),
+                entry(u8"paragraph", u8"region", info_of(access_role::static_text, u8"see docs")),
+                entry(u8"link", u8"region", link),
+                entry(u8"next", u8"region", info_of(access_role::static_text, u8"done")),
+            }
+        };
+        REQUIRE(luil::macos::ax_live_text(snapshot, item(u8"region")) == u8"see docs done");
+        // 읽힐 요소 자신이면 그 글이 읽을 것의 전부다.
+        REQUIRE(luil::macos::ax_live_text(snapshot, item(u8"link")) == u8"docs app:docs");
+    }
+
     SECTION("no change, no notification")
     {
         const luil::access_snapshot same { { entry(u8"ok", {}, info_of(access_role::button, u8"OK")) } };
