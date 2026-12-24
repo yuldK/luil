@@ -1292,6 +1292,32 @@ namespace luil {
         std::vector<hover_region_entry> hover_regions_ {};
         // 마지막 키를 누가 받았는가 (`last_key_handled`).
         bool key_handled_ { false };
+
+        // 토스트 (info-bar-design.md의 토스트).
+        // `ui_command::focus_toasts`를 `actions`에서 걷어 내고 초점을 옮긴다. 그 명령은 controller의 것이라 밖으로 내지 않는다.
+        void take_toast_focus(std::vector<input_action>& actions, std::optional<std::chrono::steady_clock::time_point> time);
+        // 토스트에 들어오기 전 자리로 초점을 돌린다. 그 자리가 없으면 초점을 거둔다.
+        void leave_toasts(std::optional<std::chrono::steady_clock::time_point> time);
+        // 사용자가 다루는 중인 토스트를 다시 세고, 바뀐 것의 `toast_config::attention`을 `actions`에 더한다.
+        void update_toast_attention(std::vector<input_action>& actions);
+        // 시간이 차서 하는 판정이다 (`advance`의 몸).
+        [[nodiscard]] std::vector<input_action> advance_timers(std::chrono::steady_clock::time_point now);
+        // 명령으로 토스트에 들어와 있는 동안의 돌아갈 자리다. 없으면 명령으로 들어온 것이 아니다.
+        //  - 그 동안의 Tab은 토스트 단추 사이를 돌고 Esc와 초점 단추의 사라짐은 이 자리로 돌려보낸다.
+        struct toast_return
+        {
+            ui_element_id target {};
+            std::u8string surface {};
+        };
+        std::optional<toast_return> toast_return_ {};
+        // 지금 다루는 중이라고 알린 토스트들이다. 끝은 받은 때의 사본으로 알린다 (토스트가 먼저 사라질 수 있다).
+        struct attended_toast
+        {
+            ui_element_id id {};
+            std::u8string surface {};
+            std::function<input_action(bool)> notify {};
+        };
+        std::vector<attended_toast> attended_toasts_ {};
     };
 
     // input thread의 소비 루프다.

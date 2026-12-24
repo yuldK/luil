@@ -241,6 +241,8 @@ namespace demo {
         luil::toast_severity severity { luil::toast_severity::info };
         // 0이면 계속 남는 토스트다.
         std::chrono::milliseconds duration { 3000 };
+        // 사라지는 토스트에도 "실행 취소" 단추를 단다. 계속 남는 토스트는 늘 단다.
+        bool undoable { false };
     };
 
     // --- 공용 도우미 ---

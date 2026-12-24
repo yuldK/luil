@@ -170,7 +170,7 @@ namespace demo {
     {
         if (const auto* const request { message.get<toast_request_intent>() }; request != nullptr)
         {
-            push(request->text, request->severity, request->duration);
+            push(*request);
             return true;
         }
         if (const auto* const scroll { message.get<toasts_scroll_intent>() }; scroll != nullptr)
@@ -231,7 +231,7 @@ namespace demo {
         }
         if (message.get<tip_target_intent>() != nullptr)
         {
-            push(u8"새 기능을 눌렀습니다.", luil::toast_severity::info, toast_request_intent {}.duration);
+            push({ .text = u8"새 기능을 눌렀습니다." });
             return true;
         }
         if (message.get<info_bar_reopen_intent>() != nullptr)
@@ -242,28 +242,58 @@ namespace demo {
         }
         if (const auto* const undo { message.get<toast_undo_intent>() }; undo != nullptr)
         {
-            for (auto position = toasts_.begin(); position != toasts_.end(); ++position)
-            {
-                if (position->id != undo->id)
-                    continue;
-                toasts_.erase(position);
-                break;
-            }
+            remove(undo->id);
+            return true;
+        }
+        if (const auto* const close { message.get<toast_close_intent>() }; close != nullptr)
+        {
+            remove(close->id);
+            return true;
+        }
+        if (const auto* const attention { message.get<toast_attention_intent>() }; attention != nullptr)
+        {
+            attend(attention->id, attention->attended);
             return true;
         }
         return false;
     }
 
-    void toasts_page::push(std::u8string text, const luil::toast_severity severity, const std::chrono::milliseconds duration)
+    void toasts_page::push(const toast_request_intent& request)
     {
         prune();
         toast_entry entry {};
         entry.id = u8"toast-" + to_u8(++next_id_);
-        entry.text = std::move(text);
-        entry.severity = severity;
+        entry.text = request.text;
+        entry.severity = request.severity;
         entry.shown_at = std::chrono::steady_clock::now();
-        entry.duration = duration;
+        entry.duration = request.duration;
+        entry.undoable = request.undoable || request.duration.count() == 0;
         toasts_.push_back(std::move(entry));
+    }
+
+    void toasts_page::remove(const std::u8string_view id)
+    {
+        std::erase_if(toasts_, [id](const toast_entry& entry) { return entry.id == id; });
+    }
+
+    void toasts_page::attend(const std::u8string_view id, const bool attended)
+    {
+        // 지운 토스트의 끝 알림은 흘려보낸다.
+        const auto found { std::find_if(toasts_.begin(), toasts_.end(), [id](const toast_entry& entry) { return entry.id == id; }) };
+        if (found == toasts_.end())
+            return;
+        const std::chrono::steady_clock::time_point now { std::chrono::steady_clock::now() };
+        if (attended)
+        {
+            if (found->paused_at.has_value() == false)
+                found->paused_at = now;
+            return;
+        }
+        if (found->paused_at.has_value())
+        {
+            found->shown_at += now - *found->paused_at;
+            found->paused_at.reset();
+        }
     }
 
     void toasts_page::prune()
@@ -272,7 +302,7 @@ namespace demo {
         // 만료 시각은 next_expiry가 driver의 next_tick으로 예고하므로
         // 메시지가 없어도 그 시각의 tick이 이 함수를 불러 목록이 실제로 준다.
         const std::chrono::steady_clock::time_point now { std::chrono::steady_clock::now() };
-        std::erase_if(toasts_, [now](const toast_entry& entry) { return entry.duration.count() > 0 && now >= entry.shown_at + entry.duration; });
+        std::erase_if(toasts_, [now](const toast_entry& entry) { return entry.paused_at.has_value() == false && entry.duration.count() > 0 && now >= entry.shown_at + entry.duration; });
     }
 
     std::optional<std::chrono::steady_clock::time_point> toasts_page::next_expiry() const
@@ -283,7 +313,7 @@ namespace demo {
         std::optional<std::chrono::steady_clock::time_point> next {};
         for (const toast_entry& entry : toasts_)
         {
-            if (entry.duration.count() == 0)
+            if (entry.duration.count() == 0 || entry.paused_at.has_value())
                 continue;
             const std::chrono::steady_clock::time_point at { entry.shown_at + entry.duration };
             if (next.has_value() == false || at < *next)
@@ -340,16 +370,24 @@ namespace demo {
         page.add(std::move(row), luil::text_button_height);
         page.end_card();
 
-        // 액션 버튼이 있는 계속 남는 토스트다 (duration 0).
-        page.begin_card(u8"계속 남는 토스트", u8"동작 단추가 있는 토스트는 저절로 사라지지 않습니다.");
-        auto sticky { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_toast_trigger, u8"sticky" }, luil::text_button_config { .text = u8"실행 취소가 있는 토스트" }) };
-        sticky->set_cursor(luil::ui_cursor::hand);
-        sticky->set_action(luil::ui_trigger::left_click, luil::make_message_action(toast_request_intent { u8"항목을 지웠습니다.", luil::toast_severity::info, std::chrono::milliseconds { 0 } }));
-        luil::stack_config sticky_row_config {};
-        sticky_row_config.direction = luil::stack_direction::row;
-        auto sticky_row { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"toast-sticky-row" }, sticky_row_config) };
-        sticky_row->add_fit(std::move(sticky));
-        page.add(std::move(sticky_row), luil::text_button_height);
+        // "실행 취소"가 있는 토스트다. 계속 남는 것(duration 0)의 단추는 Tab 자리고, 사라지는 것의 단추에는 명령으로 들어간다.
+        page.begin_card(u8"실행 취소 토스트", u8"남는 토스트의 단추에는 Tab이 닿고, 사라지는 토스트에는 F8로 들어가 Esc로 돌아옵니다. 다루는 동안에는 사라지지 않습니다.");
+        luil::stack_config undo_row_config {};
+        undo_row_config.direction = luil::stack_direction::row;
+        undo_row_config.spacing = 8.0f;
+        auto undo_row { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"toast-sticky-row" }, undo_row_config) };
+        const auto add_undo = [&undo_row](std::u8string owner, std::u8string label, luil::ui_action action) {
+            auto button { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_toast_trigger, std::move(owner) }, luil::text_button_config { .text = std::move(label) }) };
+            button->set_cursor(luil::ui_cursor::hand);
+            button->set_action(luil::ui_trigger::left_click, std::move(action));
+            undo_row->add_fit(std::move(button));
+        };
+        add_undo(u8"sticky", u8"남는 토스트", luil::make_message_action(toast_request_intent { u8"항목을 지웠습니다.", luil::toast_severity::info, std::chrono::milliseconds { 0 } }));
+        add_undo(u8"expiring", u8"사라지는 토스트", luil::make_message_action(toast_request_intent { u8"항목을 옮겼습니다.", luil::toast_severity::info, std::chrono::milliseconds { 6000 }, true }));
+        add_undo(u8"focus-toasts", u8"토스트로 초점 옮기기", [](const luil::ui_action_context&) -> std::vector<luil::input_action> {
+            return { luil::input_action { luil::ui_command::focus_toasts } };
+        });
+        page.add(std::move(undo_row), luil::text_button_height);
         page.end_card();
 
         // 정보 막대다. 토스트와 달리 닫기 전까지 남고, 본문은 폭에서 줄을 바꾼다.
@@ -570,11 +608,13 @@ namespace demo {
             toast.severity = entry.severity;
             toast.shown_at = entry.shown_at;
             toast.duration = entry.duration;
-            // 계속 남는 토스트만 액션 버튼을 갖는다.
-            //  - 흐려져 보이지 않는 토스트의 버튼이 눌리는 유령을 만들지 않는다.
-            if (entry.duration.count() == 0)
+            toast.paused = entry.paused_at.has_value();
+            const std::u8string id { entry.id };
+            toast.dismiss = luil::make_message_action(toast_close_intent { id });
+            toast.attention = [id](const bool attended) { return luil::make_app_action(toast_attention_intent { id, attended }); };
+            // 만료 뒤의 누름은 라이브러리가 버리므로 사라지는 토스트에도 단추를 단다.
+            if (entry.undoable)
             {
-                const std::u8string id { entry.id };
                 toast.action_label = u8"실행 취소";
                 toast.action = [id](const luil::ui_action_context&) -> std::vector<luil::input_action> {
                     return {

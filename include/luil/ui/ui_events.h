@@ -610,6 +610,11 @@ namespace luil {
         //  - `window_close`는 주 창을 닫자는 **요청**이라 훅이 있으면 훅으로 간다. 훅을 단 앱이 정말로 끝낼 때
         //    이것을 낸다 (multi-window-design.md).
         application_exit,
+        // 토스트의 단추로 초점을 옮긴다. 창 조작이 아니라 입력 명령이다 (docs/info-bar-design.md).
+        //  - interaction_controller가 입력을 처리하며 내는 액션(정책의 키 처리, tree의 누름)에서 받아 쓰고 UI thread로 넘기지
+        //    않는다. `app_host::post_ui_command`와 플랫폼이 UI thread에서 바로 실행하는 액션(tray 메뉴 등)에 실은 것은
+        //    controller를 거치지 않아 아무 일도 하지 않는다.
+        focus_toasts,
     };
 
     // UI thread에서 실행해야 하는 **앱 정의** 명령이다 (파일 dialog, 클립보드 밖의 shell 실행 등).

@@ -5,6 +5,7 @@
 
 #include <chrono>
 #include <cstddef>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -29,6 +30,9 @@ namespace luil {
         //  - duration이 있으면 그 시각이 지난 뒤의 누름은 액션을 부르지 않는다. 다 흐려져 보이지 않는 단추가 눌리지 않게 한다.
         //    견주는 시각은 누름을 처리하는 순간의 `std::chrono::steady_clock::now()`다 (누름에는 시각이 실리지 않는다).
         //    그리기 문맥의 `now`를 따로 흘리는 앱(멈춘 시계로 찍는 화면)도 `shown_at`만은 실제 시계의 값이어야 눌린다.
+        //    시계를 멈춘(`paused`) 토스트의 누름은 시각을 보지 않고 받는다.
+        //  - duration이 0이면 단추가 Tab 자리다. 만료가 있는 토스트의 단추는 Tab이 서지 않고 `ui_command::focus_toasts`로
+        //    들어간다 (초점이 얹힌 채 토스트가 사라지면 그 초점이 갈 곳을 잃는다).
         std::u8string action_label {};
         ui_action action {};
         // 표시를 시작한 시각과 보여 줄 시간이다.
@@ -45,6 +49,18 @@ namespace luil {
         std::size_t max_lines { 1 };
         // 동작 단추의 툴팁이다. 비면 없다. 보조 기술에는 도움말로 읽히고 이름은 그대로 `action_label`이다.
         std::u8string action_tooltip {};
+        // 닫기 단추의 동작이다. 있으면 오른쪽 끝에 닫기 단추가 선다. 목록에서 지우는 것은 앱이다. Tab 자리 규칙은 동작 단추와 같다.
+        ui_action dismiss {};
+        // 닫기 단추의 툴팁이자 접근 이름이다. 비면 라이브러리의 닫기 글이다 (정보 막대의 닫기 단추와 같은 글).
+        std::u8string close_tooltip {};
+        // 사용자가 이 토스트를 읽거나 다루는 중인가가 바뀔 때 interaction_controller가 낸다. 참은 시작이고 거짓은 끝이다.
+        //  - 마우스·펜 포인터가 토스트 위에 있거나, 토스트를 누르고 있거나, 초점이 그 단추에 있으면 "중"이다. 셋이 겹쳐도 한 번이다.
+        //  - 만료의 주인은 앱이다. 앱은 참에서 `paused`를 세우고, 거짓에서 `shown_at`을 멈춘 만큼 뒤로 민 뒤 내린다.
+        //  - "중"인 토스트가 tree에서 사라져도 거짓이 한 번 온다. 이미 지운 id의 것은 흘려보낸다.
+        //  - 창이 뒤로 가 controller가 초점을 거두면 초점 쪽의 "중"도 끝난다.
+        std::function<input_action(bool attended)> attention {};
+        // 만료 시계를 멈췄다. 흐려지지 않고 다음 갱신을 예고하지 않는다. duration이 0인 토스트에는 뜻이 없다.
+        bool paused { false };
     };
 
     // 토스트를 쌓을 모서리다.
@@ -76,11 +92,13 @@ namespace luil {
     // 토스트 한 장의 높이와 액션 버튼의 폭이다 (논리 픽셀).
     inline constexpr float toast_height { 40.0f };
     inline constexpr float toast_action_width { 64.0f };
+    // 닫기 단추의 한 변이다.
+    inline constexpr float toast_close_size { 24.0f };
     // 끝나기 전 흐려지는 데 쓰는 시간이다.
     inline constexpr std::chrono::milliseconds toast_fade { 300 };
 
     // 잠깐 나타났다 사라지는 알림 한 장이다.
-    // 심각도는 팔레트의 역할색으로 그리고, 액션 버튼은 설정이 있을 때만 만든다.
+    // 심각도는 팔레트의 역할색으로 그리고, 액션 버튼과 닫기 단추는 설정이 있을 때만 만든다.
     // duration이 있으면 next_update로 흐려지기 시작하는 시각을 예고해 그때까지는 다시 그리지 않는다.
     class toast_element final : public ui_element
     {
@@ -93,9 +111,11 @@ namespace luil {
         [[nodiscard]] static float height_for(const toast_config& config, const measure_context& context, float width);
 
         // `now` 시점의 불투명도다 [0, 1].
-        // duration이 0이면 항상 1이고, 남은 시간이 toast_fade 아래로 내려가면 비례해 줄어든다.
+        // duration이 0이거나 멈췄으면(`paused`) 항상 1이고, 남은 시간이 toast_fade 아래로 내려가면 비례해 줄어든다.
         // 시각만의 함수라 어느 frame에 그려도 같은 값이 나온다 (spinner와 같은 규칙).
         [[nodiscard]] float opacity_at(std::chrono::steady_clock::time_point now) const noexcept;
+        // 설정의 `attention`이다. interaction_controller가 바뀜을 알릴 때 쓴다.
+        [[nodiscard]] const std::function<input_action(bool attended)>& attention() const noexcept;
 
         void arrange(const arrange_context& context) override;
         void draw(draw_context& context, const interaction_snapshot& interaction) const override;
@@ -107,6 +127,7 @@ namespace luil {
     private:
         toast_config config_ {};
         ui_element* action_ { nullptr };
+        ui_element* close_ { nullptr };
     };
 
     // 토스트 여러 장을 slot의 한 모서리에 쌓는 컨테이너다.

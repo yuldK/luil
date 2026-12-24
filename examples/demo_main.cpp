@@ -1438,11 +1438,15 @@ namespace demo {
                 static const luil::app_command shell_shortcuts[] {
                     { .id = u8"palette", .shortcut = palette_shortcut },
                     { .id = u8"inspector", .shortcut = inspector_shortcut },
+                    { .id = u8"toasts", .shortcut = luil::key_chord { luil::key_code::f8 } },
                 };
                 if (const auto shell { luil::match_command(shell_shortcuts, event, luil::command_scope::window) }; shell.has_value())
                 {
                     if (*shell == u8"palette")
                         return { luil::make_app_action(palette_open_intent {}) };
+                    // 어느 페이지에서든 토스트의 단추로 간다. 입력 쪽 명령이라 logic을 거치지 않는다.
+                    if (*shell == u8"toasts")
+                        return { luil::input_action { luil::ui_command::focus_toasts } };
                     return { luil::make_app_action(inspector_command_intent { inspector_command::toggle }) };
                 }
                 // 팔레트 명령의 단축키(Ctrl+B)다. 팔레트에 보이는 단축키 열과 같은 명령표로 맞춘다.

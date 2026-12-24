@@ -83,6 +83,8 @@ namespace luil {
             return u8"menu_item";
         case ui_element_kind::menu_header:
             return u8"menu_header";
+        case ui_element_kind::toast_close:
+            return u8"toast_close";
         case ui_element_kind::dropdown:
             return u8"dropdown";
         case ui_element_kind::text_input_clear:

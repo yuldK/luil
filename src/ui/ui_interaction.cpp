@@ -5,6 +5,7 @@
 #include "luil/text/case_fold.h"
 #include "luil/text/text_change.h"
 #include "luil/ui/menu_bar_element.h"
+#include "luil/ui/toast_element.h"
 #include "luil/ui/zoom_view_element.h"
 #include "ui/access_key.h"
 #include "ui/lateral_focus.h"
@@ -26,6 +27,29 @@
 
 namespace luil {
     namespace {
+        [[nodiscard]] bool is_toast_button(const ui_element_id& id) noexcept
+        {
+            return id.kind == ui_element_kind::toast_action || id.kind == ui_element_kind::toast_close;
+        }
+
+        // 초점을 받을 수 있는 토스트 단추를 그리는 순서로 모은다.
+        // 만료가 있는 토스트의 단추는 Tab 자리가 아니라 `ui_tree::focus_order`에 없다.
+        void collect_toast_buttons(const ui_tree& tree, const ui_element& element, std::vector<ui_element_id>& found)
+        {
+            if (is_toast_button(element.id()) && element.enabled() && tree.visibly_contains(element.id()) && tree.within_focus_trap(element.id()))
+                found.push_back(element.id());
+            for (const auto& child : element.children())
+                collect_toast_buttons(tree, *child, found);
+        }
+
+        [[nodiscard]] std::vector<ui_element_id> toast_buttons(const ui_tree* const tree)
+        {
+            std::vector<ui_element_id> found {};
+            if (tree != nullptr && tree->root() != nullptr)
+                collect_toast_buttons(*tree, *tree->root(), found);
+            return found;
+        }
+
         const menu_element* menu_in_element(const ui_element* element) noexcept
         {
             if (element == nullptr)
@@ -550,6 +574,14 @@ namespace luil {
             event);
         if (rest_menu_bar.has_value())
             actions.insert(actions.begin(), std::move(*rest_menu_bar));
+        // 토스트로 가는 명령은 여기서 쓴다. 아래의 가지 떠남과 되살리기가 그 이동도 함께 센다.
+        const auto event_time = [](const auto& value) -> std::optional<std::chrono::steady_clock::time_point> {
+            if constexpr (requires { value.time; })
+                return value.time;
+            else
+                return std::nullopt;
+        };
+        take_toast_focus(actions, std::visit(event_time, event));
 
         // 가지를 떠난 초점도 되살리기와 같은 전후 비교 한 곳에서 센다 (`ui_element::focus_leave_action`).
         // Tab·묶음·글자 탐색·누름·보조 기술이 초점을 옮기는 자리마다 심으면 언젠가 하나를 빠뜨린다.
@@ -582,6 +614,10 @@ namespace luil {
                     actions.push_back(std::move(action));
         // 끌기가 끝났으면(뗌·취소·Esc) 가장자리 흐름도 멈춘다.
         settle_auto_scroll();
+        // 초점이 다른 길로 토스트를 떠났으면 돌아갈 자리를 잊는다.
+        if (is_toast_button(snapshot_.focused) == false)
+            toast_return_.reset();
+        update_toast_attention(actions);
         // 플랫폼이 읽는 키 잡기 표식이다. 초점이 옮는 자리마다 세우지 않고 여기 한 곳에서 다시 센다.
         snapshot_.key_capture = focused_key_capture() != nullptr;
         return actions;
@@ -2479,6 +2515,8 @@ namespace luil {
         update_dwell(nullptr, actions);
         if (pointer_inside_)
             update_hover_regions(pointer_moved_event { last_pointer_x_, last_pointer_y_, last_pointer_time_, last_pointer_surface_ }, actions, false);
+        // 새 tree에서 초점 단추나 다루던 토스트가 사라졌을 수 있다.
+        update_toast_attention(actions);
         return actions;
     }
 
@@ -2647,6 +2685,21 @@ namespace luil {
     }
 
     std::vector<input_action> interaction_controller::advance(const std::chrono::steady_clock::time_point now)
+    {
+        std::vector<input_action> actions { advance_timers(now) };
+        // 길게 누른 메뉴의 액션이 토스트로 가는 명령일 수 있다.
+        const ui_element_id focused_before { snapshot_.focused };
+        const std::u8string focused_surface_before { snapshot_.focused_surface };
+        take_toast_focus(actions, now);
+        for (input_action& action : focus_leave_actions(focused_before, focused_surface_before))
+            actions.push_back(std::move(action));
+        if (is_toast_button(snapshot_.focused) == false)
+            toast_return_.reset();
+        update_toast_attention(actions);
+        return actions;
+    }
+
+    std::vector<input_action> interaction_controller::advance_timers(const std::chrono::steady_clock::time_point now)
     {
         // 가장자리 흐름은 터치 판정과 따로 간다 (손가락으로 끄는 동안에도 흐른다).
         std::vector<input_action> actions { advance_auto_scroll(now) };
@@ -4016,6 +4069,14 @@ namespace luil {
             return {};
         }
 
+        // 명령으로 토스트에 들어온 동안의 Esc는 온 자리로 돌아간다. 토스트는 닫지 않는다. 초점이 선 자리의 것이라 감싼
+        // 키 처리기보다 앞이다.
+        if (event.key == key_code::escape && event.shortcut_modifier_down() == false && toast_return_.has_value() && is_toast_button(snapshot_.focused))
+        {
+            leave_toasts(event.time);
+            return {};
+        }
+
         // 위의 소비자들이 갖지 않은 키는 초점에서 root 쪽으로 흐른다 (key-propagation-design.md).
         //  - **가장 작은 단위가 먼저다.** 행 안의 부품에 초점이 있어도 그 부품이 쓰지 않는 Ctrl+A는 목록이 받는다.
         //  - **가둠의 Esc와 기본 버튼보다 앞이다.** dialog 안에서 목록을 연 콤보는 Esc로 목록만 닫아야 하고,
@@ -4777,10 +4838,12 @@ namespace luil {
         const ui_tree* const tree { surface_tree(surface) };
         if (tree == nullptr)
             return false;
-        std::vector<ui_element_id> order { tree->focus_order() };
+        // 명령으로 토스트에 들어온 동안의 Tab은 토스트 단추 사이를 돈다. 앱의 순서(`order_focus`)는 묻지 않는다.
+        const bool in_toasts { toast_return_.has_value() && is_toast_button(snapshot_.focused) };
+        std::vector<ui_element_id> order { in_toasts ? toast_buttons(tree) : tree->focus_order() };
         // 순서는 앱이 다시 정할 수 있다 (걸러 내기도 한다).
         // 기본은 그리기 순서 그대로다.
-        if (policy_ != nullptr)
+        if (policy_ != nullptr && in_toasts == false)
             order = policy_->order_focus(*tree, std::move(order));
         if (order.empty())
             return false;
@@ -5146,11 +5209,17 @@ namespace luil {
                 }
                 const std::u8string surface { snapshot_.focused_surface };
                 const bool visible { snapshot_.focus_visible };
-                clear_focus();
-                if (successor.has_value())
+                // 명령으로 들어온 토스트가 닫히면 가까운 자리가 아니라 온 자리다.
+                if (toast_return_.has_value() && is_toast_button(snapshot_.focused))
+                    leave_toasts(std::nullopt);
+                else
                 {
-                    set_keyboard_focus(surface, *successor, std::nullopt);
-                    snapshot_.focus_visible = visible;
+                    clear_focus();
+                    if (successor.has_value())
+                    {
+                        set_keyboard_focus(surface, *successor, std::nullopt);
+                        snapshot_.focus_visible = visible;
+                    }
                 }
             }
         }
@@ -5347,6 +5416,95 @@ namespace luil {
                 snapshot_.menu_surface = bar_menu_surface;
                 break;
             }
+    }
+
+    void interaction_controller::take_toast_focus(std::vector<input_action>& actions, const std::optional<std::chrono::steady_clock::time_point> time)
+    {
+        const auto is_command = [](const input_action& action) {
+            const ui_command* const command { std::get_if<ui_command>(&action) };
+            return command != nullptr && *command == ui_command::focus_toasts;
+        };
+        if (std::erase_if(actions, is_command) == 0)
+            return;
+
+        if (is_toast_button(snapshot_.focused))
+        {
+            // 이미 들어와 있으면 그대로다 (돌아갈 자리를 토스트로 덮지 않는다). Tab이나 누름으로 선 단추면 그 자리에서
+            // 들어간다 — 그래야 Tab이 만료가 있는 토스트의 단추에도 닿는다.
+            if (toast_return_.has_value() == false)
+            {
+                toast_return_ = toast_return { snapshot_.focused, snapshot_.focused_surface };
+                snapshot_.focus_visible = true;
+            }
+            return;
+        }
+
+        // 사용자가 보는 창의 토스트가 먼저이고, 없으면 주 창의 것이다.
+        std::u8string surface { active_surface_ };
+        std::vector<ui_element_id> buttons { toast_buttons(surface_tree(surface)) };
+        if (buttons.empty() && surface.empty() == false)
+        {
+            surface.clear();
+            buttons = toast_buttons(surface_tree(surface));
+        }
+        if (buttons.empty())
+            return;
+
+        toast_return_ = toast_return { snapshot_.focused, snapshot_.focused_surface };
+        set_keyboard_focus(surface, buttons.front(), time);
+    }
+
+    void interaction_controller::leave_toasts(const std::optional<std::chrono::steady_clock::time_point> time)
+    {
+        if (toast_return_.has_value() == false)
+            return;
+        const toast_return back { std::move(*toast_return_) };
+        toast_return_.reset();
+        clear_focus();
+        const ui_tree* const tree { surface_tree(back.surface) };
+        const ui_element* const element { tree != nullptr && back.target != ui_element_id {} ? tree->find(back.target) : nullptr };
+        // 초점을 쥐고 있을 수 있는 조건(`update_focus`)과 같다. 그 사이 사라졌거나 가둠 밖이 됐으면 돌려놓지 않는다.
+        if (element != nullptr && element->enabled() && tree->visibly_contains(back.target) && tree->within_focus_trap(back.target))
+            set_keyboard_focus(back.surface, back.target, time);
+    }
+
+    void interaction_controller::update_toast_attention(std::vector<input_action>& actions)
+    {
+        std::vector<attended_toast> current {};
+        const auto same = [](const attended_toast& left, const attended_toast& right) { return left.id == right.id && left.surface == right.surface; };
+        const auto contains = [&same](const std::vector<attended_toast>& list, const attended_toast& value) {
+            return std::any_of(list.begin(), list.end(), [&](const attended_toast& entry) { return same(entry, value); });
+        };
+        const auto note = [&current, &contains](const std::u8string& surface, const ui_element* const element) {
+            if (element == nullptr || element->id().kind != ui_element_kind::toast)
+                return;
+            const toast_element* const toast { dynamic_cast<const toast_element*>(element) };
+            if (toast == nullptr || toast->attention() == nullptr)
+                return;
+            if (attended_toast entry { element->id(), surface, toast->attention() }; contains(current, entry) == false)
+                current.push_back(std::move(entry));
+        };
+        // 누름과 초점은 토스트의 몸이나 단추에 선다. 단추는 조상까지 본다. 다른 kind는 tree를 걷지 않는다.
+        const auto note_path = [this, &note](const std::u8string& surface, const ui_element_id& id) {
+            const ui_tree* const tree { id.kind == ui_element_kind::toast || is_toast_button(id) ? surface_tree(surface) : nullptr };
+            if (tree != nullptr)
+                for (const ui_element* const element : tree->ancestry_of(id))
+                    note(surface, element);
+        };
+        // 포인터 쪽은 hover 영역의 장부를 그대로 쓴다 (끌고 나가도 뗄 때까지 안으로 친다).
+        for (const hover_region_entry& region : hover_regions_)
+            if (const ui_tree* const tree { region.id.kind == ui_element_kind::toast ? surface_tree(region.surface) : nullptr }; tree != nullptr)
+                note(region.surface, tree->find(region.id));
+        note_path(snapshot_.pressed_surface, snapshot_.pressed);
+        note_path(snapshot_.focused_surface, snapshot_.focused);
+
+        for (const attended_toast& old : attended_toasts_)
+            if (contains(current, old) == false)
+                actions.push_back(old.notify(false));
+        for (const attended_toast& entry : current)
+            if (contains(attended_toasts_, entry) == false)
+                actions.push_back(entry.notify(true));
+        attended_toasts_ = std::move(current);
     }
 
     void interaction_controller::clear_focus() noexcept

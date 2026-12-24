@@ -160,6 +160,7 @@ add_executable(luil_core_tests
     breadcrumb_detail_tests.cpp
     virtual_list_item_role_tests.cpp
     toast_element_tests.cpp
+    toast_interaction_tests.cpp
     touch_input_tests.cpp
     transition_tests.cpp
     tree_style_tests.cpp
