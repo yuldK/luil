@@ -46,7 +46,9 @@ namespace widgets {
         sort.set_open = [](const bool open) { return luil::make_app_action(sort_open_intent { open }); };
         auto field { std::make_unique<luil::dropdown_element>(std::move(sort)) };
         *dropdown = field.get();
-        column->add(std::move(field), { .length = luil::dropdown_height, .cross_length = dropdown_width });
+        // 칸의 높이는 상수가 아니라 스타일의 크기와 시스템 글자 배율을 따른다.
+        const float field_height { luil::scaled_control_height(luil::default_ui_style().metrics.controls.control_height) };
+        column->add(std::move(field), { .length = field_height, .cross_length = dropdown_width });
 
         // 누르거나 우클릭(터치는 길게 누르기)하면 컨텍스트 메뉴를 여는 카드다. 이름과 왼쪽 누름이 있어야 Tab으로 닿고
         // 보조 기술에 단추로 읽히며, 초점이 선 카드의 Shift+F10·메뉴 키는 우클릭의 액션을 낸다.
@@ -71,7 +73,7 @@ namespace widgets {
         constexpr float card_height { 48.0f };
         column->add(std::move(card), card_height);
 
-        return { std::move(column), title_height + 8.0f + luil::dropdown_height + 8.0f + card_height };
+        return { std::move(column), title_height + 8.0f + field_height + 8.0f + card_height };
     }
 
     std::vector<luil::ui_popup> build_popups(const app_state& state, const luil::ui_element* const dropdown, const luil::rect_f& surface, const float scale)
