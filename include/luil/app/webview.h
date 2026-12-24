@@ -217,6 +217,8 @@ namespace luil {
     // **자리는 여기 없다** — tree의 `webview_element`가 정한다. 앱은 `arrange` 결과를
     // 미리 모르고, 흘리는 창 안의 잘림은 tree만 아는 답이기 때문이다
     // (webview-composition-design.md).
+    //  - Windows에서 페이지가 끌어 놓기(파일을 끌어다 올리는 자리 등)를 받으려면 `win32::window_config::accept_file_drop`을
+    //    켠다. 기본은 끈 값이고, 끈 application의 페이지는 아무 끌기도 받지 않는다.
     struct ui_webview
     {
         // 같은 frame의 웹뷰를 구분하는 앱 정의 키다.
