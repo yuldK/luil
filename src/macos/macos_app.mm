@@ -354,6 +354,8 @@ namespace luil::macos {
         // 제목 막대가 없는 창의 확대다. 시스템 확대(`isZoomed`)는 제목 막대가 없는 창에서 거짓 참을 내므로 host가 직접 든다.
         bool zoomed { false };
         std::optional<NSRect> restore_frame {};
+        // 제목 막대가 있는 보조 창이 확대를 풀면 돌아갈 자리다. 시스템 확대는 그 자리를 알려 주지 않는다 (`report_placement`).
+        zoom_memory zoom_return {};
         // 시스템 제목 막대에 세운 caption 앱 단추다 (`caption_config::app_buttons`). 마지막으로 세운 단추들의 모양을 견준다.
         NSTitlebarAccessoryViewController* titlebar { nil };
         LuilTitlebarTarget* titlebar_target { nil };
@@ -2472,7 +2474,7 @@ namespace luil::macos {
 
         // 창의 자리를 앱에 알린다. 같은 값이면 다시 알리지 않는다.
         //  - 보조 창은 `ui_window::placement`, 주 창은 delegate의 `win32::window_delegate::make_window_placement_message`다.
-        //  - 주 창이 확대(zoom)됐거나 전체 화면이면 x·y·크기는 지금 사각형이 아니라 돌아갈 자리다 (`window_placement`의 약속).
+        //  - 창이 확대(zoom)됐거나 주 창이 전체 화면이면 x·y·크기는 지금 사각형이 아니라 돌아갈 자리다 (`window_placement`의 약속).
         //    그 자리는 마지막으로 보통 상태였을 때의 사각형이다.
         //  - 전체 화면으로 드나드는 동안의 크기 변화는 알리지 않는다. 다 들어가고 나온 뒤에 한 번 알린다.
         void report_placement(native_surface& surface)
@@ -2511,6 +2513,13 @@ namespace luil::macos {
             {
                 placement = content_placement_of(*surface.restore_frame, surface.window);
                 placement.maximized = true;
+            }
+            else if (has_title_bar(surface.window))
+            {
+                // 보조 창의 배치에는 전체 화면을 적을 칸이 없다. 화면을 덮은 크기를 돌아갈 자리로 쥐거나 알리지 않는다.
+                if (in_fullscreen(surface))
+                    return;
+                placement = placement_to_return(surface.zoom_return, placement);
             }
             if (surface.want.placement == nullptr || surface.reported_placement == placement)
                 return;
@@ -2628,21 +2637,38 @@ namespace luil::macos {
         //  - 확대가 서지 않는 경우(이미 화면을 채운 창)에 붙든 채 남지 않게 잠시 뒤 푼다.
         void on_will_zoom(native_surface& surface)
         {
-            if (surface.main() == false || surface.window.zoomed || fullscreen_transition_)
+            if (surface.popup.has_value() || surface.window.zoomed || in_fullscreen(surface))
                 return;
-            normal_placement_ = content_placement_of(surface.window.frame, surface.window);
-            zooming_in_ = true;
+            const window_placement normal { content_placement_of(surface.window.frame, surface.window) };
+            if (surface.main())
+            {
+                normal_placement_ = normal;
+                zooming_in_ = true;
+            }
+            else
+            {
+                surface.zoom_return.normal = normal;
+                surface.zoom_return.zooming_in = true;
+            }
+            // 그사이 보조 창이 닫힐 수 있다. 창을 붙들지 않고 id로 다시 찾는다.
+            const std::u8string id { surface.id };
             const std::shared_ptr<wake_state> state { wake_ };
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 1'000'000'000), dispatch_get_main_queue(), ^{
               if (state->target != nullptr)
-                  state->target->zoom_settled();
+                  state->target->zoom_settled(id);
             });
         }
 
-        void zoom_settled()
+        void zoom_settled(const std::u8string& id)
         {
-            zooming_in_ = false;
-            report_placement(main_);
+            native_surface* const surface { find_surface(id) };
+            if (surface == nullptr)
+                return;
+            if (surface->main())
+                zooming_in_ = false;
+            else
+                surface->zoom_return.zooming_in = false;
+            report_placement(*surface);
         }
 
         // 최소화됐다. 닫히지 않고 남은 popup은 앵커 창과 함께 숨긴다 (`present_popup`).
@@ -3785,7 +3811,11 @@ namespace luil::macos {
             }
             // `zoom:`을 직접 부르지 않는다. 제목 막대가 없는 창의 확대는 host가 드는 값이라 `set_zoomed`를 거쳐야 선다.
             if (want.initial_placement.has_value() && want.initial_placement->maximized)
+            {
+                // 저장 배치의 사각형이 돌아갈 자리다. 그 사각형이 이미 화면을 채워 확대가 새로 일어나지 않아도 쥔다.
+                surface.zoom_return.normal = content_placement_of(surface.window.frame, surface.window);
                 set_zoomed(surface, true);
+            }
             read_surface_size(surface);
             create_renderer(surface);
             create_webviews(surface);
