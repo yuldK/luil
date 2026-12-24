@@ -203,6 +203,7 @@ test는 빌드한 기계에서 그대로 돈다. Windows 프리셋은 Windows �
 | 파일 감시 | 감시마다 FSEvents stream 하나(파일 단위 이벤트)다. 쌓이는 표지는 지금 있는지·파일 번호·본 이름으로 가른다 ([파일 감시](../file-watch-design.md#macos)) |
 | 단일 인스턴스 | 사용자 임시 폴더의 잠금 파일(`flock`)이 첫째를 가린다. 둘째는 그 옆의 Unix 소켓으로 인자와 작업 폴더를 보낸다. 첫째는 배경 thread가 받아 메인 thread의 받는 함수에 건넨다. host는 `application_environment::instance`가 첫째면 받은 인자를 `window_delegate::on_instance_arguments`로 넘긴다 ([인자 넘기기](../single-instance-args-design.md#macos)) |
 | 동영상 | `win32::media_player`는 AVPlayer와 내용 view 맨 위의 AVPlayerLayer view(`parent_window`는 `NSWindow*`), `win32::video_frame_player`는 AVPlayerItemVideoOutput의 BGRA 장이다. AVFoundation·CoreMedia·CoreVideo를 링크한다 ([동영상 재생](../video-playback-design.md#macos)) |
+| 플랫폼 도구 | 파일 관리자에서 보이기는 `NSWorkspace`의 `activateFileViewerSelectingURLs:`(Finder에서 고른 채로), 외부 프로그램 실행은 `posix_spawnp`다. 막힌 동기 I/O 취소는 `unsupported`다 ([플랫폼 도구](../platform-services-design.md)) |
 
 개발용 환경 변수 둘이 있다. 화면 기록·손쉬운 사용 권한 없이 host를 확인하는 길이다. 둘 다 `LUIL_ENABLE_APPLE_DEVELOPMENT_HOOKS`를 켠 구성에만 있다. **기본은 끈다** — 그 구성은 해당 소스(`input_script.mm`, `frame_capture.mm`)를 넣지 않아, 배포한 앱이 환경 변수로 입력을 받거나 화면을 파일로 내놓지 않는다. `macos-arm64-core`와 그것을 잇는 `macos-arm64` preset이 켠다. iOS preset은 켜지 않고, iOS에서 켜면 frame 갈무리만 선다.
 
@@ -265,3 +266,4 @@ xcrun simctl launch --console booted io.github.yuldk.luil.mobile-demo
 | OS 알림·HTTP·비밀 저장소·동영상 장 복사 | macOS와 같은 파일이다 (UserNotifications, NSURLSession, Keychain, AVPlayerItemVideoOutput) |
 | 파일 감시 | FSEvents가 없어 kqueue(`EVFILT_VNODE`)다. 폴더마다 이름 → 파일 번호 표를 두고 견줘 바뀜·이름 바꿈을 가른다 ([`file_watcher_ios.cpp`](../../src/ios/file_watcher_ios.cpp)) |
 | 단일 인스턴스 | 늘 첫째다 (Android와 같다) |
+| 플랫폼 도구 | 파일 관리자에서 보이기·외부 프로그램 실행·막힌 동기 I/O 취소는 `unsupported`다 ([플랫폼 도구](../platform-services-design.md)) |
