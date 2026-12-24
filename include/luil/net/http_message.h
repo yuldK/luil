@@ -140,9 +140,15 @@ namespace luil::net {
         //    그래도 압축해 온 답은 푼 바이트로 온다.
         bool decompress { true };
 
-        // 각 구간의 상한이다.
+        // 각 구간의 상한이다. 요청 전체를 묶는 것은 아래의 `total_timeout`이다. 연결 구간은 플랫폼마다 다르게 잰다.
+        //  - Android는 주소 하나의 연결을 시도하는 상한이다. 이름 풀이와 TLS 핸드셰이크에는 이 시한이 걸리지 않는다
+        //    (그 상한은 플랫폼이 정한다).
+        //  - macOS·iOS의 몸 없는 요청은 연결이 선 때를 알 수 없어, 첫 답까지를 `connect_timeout`과 `receive_timeout`의
+        //    합으로 본다.
         std::chrono::milliseconds connect_timeout { 10000 };
         // 몸을 보내는 동안 진척이 없는 시간의 상한이다. 느려도 나아가는 upload는 끊지 않는다.
+        //  - 모든 플랫폼에서 engine이 잰다. Windows는 64 KiB가 넘는 몸을 나눠 쓰며 재고, 그 아래의 몸은 송신 버퍼에
+        //    곧바로 넘어가 `receive_timeout`이 잰다.
         //  - 진척은 소켓이 몸의 조각을 받는 것이다. 송신 버퍼에 다 들어가는 작은 몸은 상대가 읽지 않아도 이 구간이
         //    곧 끝나고, 그 뒤의 침묵은 `receive_timeout`이 잰다.
         std::chrono::milliseconds send_timeout { 30000 };
