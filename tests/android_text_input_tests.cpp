@@ -688,6 +688,18 @@ TEST_CASE("Text with line breaks from the IME keeps its first line in a single l
         REQUIRE(host.edits.back().text == u8"lineline");
         REQUIRE(host.edits.back().offset == 4u);
     }
+    SECTION("a first line that shares its leading bytes with the replaced character")
+    {
+        // 두 글자는 UTF-8의 앞 두 바이트가 같다. 바이트로 찾은 구간이 글자를 가르지 않는다.
+        host.committed = { u8"가", 0, 3 };
+        session.synchronize();
+        session.accept({ u8"각\rx", { 3, 3 }, {} });
+        REQUIRE(host.edits.size() == 1u);
+        REQUIRE(host.edits.back().text == u8"각");
+        REQUIRE(host.edits.back().offset == 3u);
+        REQUIRE(platform.sent.back().text == u8"각");
+        REQUIRE(platform.sent.back().selection == luil::android::ime_span { 1, 1 });
+    }
     SECTION("a leading break puts nothing in")
     {
         host.committed = { u8"ab", 2, 2 };
