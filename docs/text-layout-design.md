@@ -62,10 +62,18 @@ RTL 묶음 쪽을 쓴다. 좌우 이동은 그 줄의 시각적 이웃을 찾고
 UAX #14 줄 나눔은 별도 단계로
 [줄 나눔 규칙](line-break-design.md)에서 구현했다.
 
+### 탭
+
+탭(U+0009)은 글꼴의 glyph로 그리지 않는다. 글꼴에 따라 빈 상자나 0폭이 되고, 어느 글꼴도 열을 맞추지 않는다. 배치는 문단(또는 접은 줄)을 탭에서 갈라 조각마다 shape하고, 탭 뒤의 조각은 **다음 탭 멈춤**에서 시작한다.
+
+- 멈춤 간격은 주 글꼴의 공백 네 칸이고 앱이 바꾸는 값은 없다. 멈춤은 줄의 처음에서 센다 — 접은 뒷줄도 그 줄의 처음부터다. 멈춤에 정확히 선 자리의 탭은 다음 멈춤까지 간다.
+- 탭은 glyph 없이 멈춤까지의 폭을 가진 cluster 하나다. caret·선택·hit test는 다른 글자소와 같다.
+- 끈 구성의 한 줄 도우미도 같은 간격을 쓴다. 규칙은 `src/ui/tab_stops.h` 하나다.
+
 ## 옵션과 실패 처리
 
 `LUIL_ENABLE_TEXT_SHAPING=OFF`에서는 현재 `drawSimpleText`·측정 경로를 유지한다.
-공유 layout의 primitive 구현을 위해 끈 구성의 glyph·폭을 바꾸지 않는다. 글자소 경계 보강은 유지한다.
+공유 layout의 primitive 구현을 위해 끈 구성의 glyph·폭을 바꾸지 않는다 ([탭](#탭)만 두 구성에서 같이 멈춤으로 간다). 글자소 경계 보강은 유지한다.
 켜진 구성은 기존 공장의 플랫폼 ICU → 설정된 fallback → primitive 정책을 재사용한다.
 실제 backend를 진단값으로 제공하여 fallback을 shaping 성공으로 오인하지 않게 한다.
 동일 layout을 그리는 도중 다른 backend로 바꾸지 않는다. OS별 링크 대상·고지는 기존 옵션을 따른다.
@@ -171,3 +179,5 @@ CRLF·빈 줄, 선택, 동일 x 경계와 동시 읽기를 확인한다. 합자 
 
 `text_layout_native_tests.cpp`는 실제 글꼴·glyph 그리기, 방향이 섞인 줄과 합자의 부분 그리기, 공용 측정의 폭,
 입력/문서 질의, cache 재사용·revision·상한과 발행된 글꼴 참조를 확인하는 Windows 실행 시험이다.
+
+`single_line_text_tests.cpp`는 지어낸 글꼴로 탭 멈춤의 폭·caret·선택·hit test와 접은 줄의 멈춤을 확인한다.

@@ -1,4 +1,5 @@
 #include "ui/single_line_text.h"
+#include "ui/text_layout_skia.h"
 
 #include "luil/theme/ui_style.h"
 #include "luil/ui/draw_primitives.h"
@@ -142,4 +143,39 @@ TEST_CASE("measure_text follows the installed line break the same way drawing do
     }
 
     REQUIRE(luil::single_line_break_mode() == luil::single_line_break::space);
+}
+
+TEST_CASE("A tab advances a single line to the next stop of four spaces", "[ui][text][tab]")
+{
+    // 크기 10에서 글자는 5, 공백은 10이라 멈춤 간격은 40이다. 탭 글리프의 폭 5는 쓰지 않는다.
+    const SkFont font { distinct_advance_font() };
+    REQUIRE(luil::measure_text(u8"\t", font) == 40.0f);
+    REQUIRE(luil::measure_text(u8"a\tb", font) == 45.0f);
+    REQUIRE(luil::measure_text(u8"abcdefg\t", font) == 40.0f);
+    // 멈춤에 정확히 선 자리의 탭은 다음 멈춤까지 간다.
+    REQUIRE(luil::measure_text(u8"abcdefgh\t", font) == 80.0f);
+    REQUIRE(luil::measure_text(u8"\t\t", font) == 80.0f);
+}
+
+TEST_CASE("A laid out tab is one blank cluster that ends at the tab stop", "[ui][text][tab]")
+{
+    const SkFont font { distinct_advance_font() };
+    const auto layout { luil::make_font_text_layout({ .text = u8"a\tb", .font_size = 10.0f }, font) };
+    REQUIRE(layout.size().width == 45.0f);
+    REQUIRE(layout.caret_rect(1).x == 5.0f);
+    REQUIRE(layout.caret_rect(2).x == 40.0f);
+    REQUIRE(layout.caret_rect(3).x == 45.0f);
+    // 탭의 왼쪽 절반은 앞 자리, 오른쪽 절반은 뒤 자리를 고른다.
+    REQUIRE(layout.hit_test({ 12.0f, 1.0f }).offset == 1u);
+    REQUIRE(layout.hit_test({ 30.0f, 1.0f }).offset == 2u);
+    const auto selected { layout.selection_rects(1u, 2u) };
+    REQUIRE(selected.size() == 1u);
+    REQUIRE(selected.front().x == 5.0f);
+    REQUIRE(selected.front().width == 35.0f);
+
+    // 접은 뒷줄의 탭은 그 줄의 처음에서 멈춤을 센다.
+    const auto wrapped { luil::make_font_text_layout({ .text = u8"aaaa\tb c\td", .font_size = 10.0f, .width = 50.0f, .wrap = true }, font) };
+    REQUIRE(wrapped.lines().size() == 2u);
+    REQUIRE(wrapped.lines()[0].width == 45.0f);
+    REQUIRE(wrapped.lines()[1].width == 45.0f);
 }
