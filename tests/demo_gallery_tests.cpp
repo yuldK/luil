@@ -10,9 +10,13 @@
 #include "demo/text_targets.h"
 #include "demo/theme_page.h"
 #include "demo/toasts_page.h"
+#include "demo/workbench_page.h"
 #include "demo/zoom_page.h"
 
+#include "luil/app/app_host.h"
+#include "luil/app/frame_render.h"
 #include "luil/text/string_table.h"
+#include "luil/theme/ui_style.h"
 #include "luil/ui/accessibility.h"
 #include "luil/ui/app_message.h"
 #include "luil/ui/calendar_element.h"
@@ -26,6 +30,11 @@
 #include "luil/ui/ui_inspect.h"
 #include "luil/ui/ui_interaction.h"
 #include "luil/ui/ui_tree.h"
+
+#include "ui/image_backing.h"
+
+#include "include/core/SkImage.h"
+#include "include/core/SkImageInfo.h"
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -2290,4 +2299,262 @@ TEST_CASE("The toasts page stops a toast's clock while it is attended and remove
     REQUIRE(page.make_overlay() == nullptr);
     // 지운 토스트의 늦은 알림은 흘려보낸다.
     REQUIRE(page.handle(luil::app_message { demo::toast_attention_intent { u8"toast-1", false } }));
+}
+
+namespace {
+    // 크기가 눈에 띄게 다른 모양 세트를 잠깐 등록한다. 내장 프리셋이 없는 빌드에서도 크기 비교가 선다.
+    class scoped_large_shape
+    {
+    public:
+        scoped_large_shape()
+        {
+            luil::ui_shape_style shape { *luil::find_shape_style(u8"default") };
+            shape.metrics.controls.menu_item_height = 40.0f;
+            shape.metrics.controls.control_height = 40.0f;
+            shape.metrics.controls.choice_height = 38.0f;
+            shape.metrics.controls.row_height = 36.0f;
+            shape.metrics.body_font_size = 18.0f;
+            REQUIRE(luil::register_shape_style({ .id = u8"demo-test-large", .label = u8"시험용 큰 모양" }, std::move(shape)));
+        }
+
+        ~scoped_large_shape()
+        {
+            luil::unregister_shape_style(u8"demo-test-large");
+        }
+
+        scoped_large_shape(const scoped_large_shape&) = delete;
+        scoped_large_shape& operator=(const scoped_large_shape&) = delete;
+    };
+
+    [[nodiscard]] bool has_accent(const luil::ui_style& style, const std::u8string_view id)
+    {
+        for (const luil::accent_definition& accent : luil::accents_of(style))
+            if (accent.id == id)
+                return true;
+        return false;
+    }
+
+    [[nodiscard]] luil::ui_color pixel_of(const luil::ui_image& image, const int x, const int y)
+    {
+        std::uint8_t rgba[4] {};
+        const SkImageInfo info { SkImageInfo::Make(1, 1, kRGBA_8888_SkColorType, kUnpremul_SkAlphaType) };
+        REQUIRE(image.backing()->image->readPixels(info, rgba, 4, x, y));
+        return luil::make_ui_color(rgba[0], rgba[1], rgba[2], rgba[3]);
+    }
+
+    [[nodiscard]] luil::ui_tree styled(std::unique_ptr<luil::ui_element> root, const std::shared_ptr<const luil::ui_style>& style, const float width = 900.0f, const float height = 700.0f)
+    {
+        return luil::make_arranged_tree(std::move(root), { 0.0f, 0.0f, width, height }, 1.0f, {}, style);
+    }
+}
+
+TEST_CASE("The theme page composes the chosen color scheme, shape set and app accent into one style", "[demo][theme][theme-switcher]")
+{
+    const scoped_large_shape large {};
+    demo::theme_page page {};
+    REQUIRE(page.style() != nullptr);
+    REQUIRE(*page.style() == *luil::style_preset(u8"default"));
+
+    // 목록에 있는 것은 모두 고를 수 있고, 색과 모양은 서로를 바꾸지 않는다.
+    for (const luil::style_preset_info& scheme : luil::color_schemes())
+    {
+        INFO("color scheme " << std::string(reinterpret_cast<const char*>(scheme.id.c_str())));
+        send(page, demo::color_scheme_intent { scheme.id });
+        REQUIRE(page.style()->dark == luil::find_color_scheme(scheme.id)->dark);
+        REQUIRE(page.style()->light == luil::find_color_scheme(scheme.id)->light);
+        REQUIRE(page.style()->metrics == luil::find_shape_style(u8"default")->metrics);
+    }
+    send(page, demo::color_scheme_intent { u8"default" });
+    for (const luil::style_preset_info& shape : luil::shape_styles())
+    {
+        INFO("shape style " << std::string(reinterpret_cast<const char*>(shape.id.c_str())));
+        send(page, demo::shape_style_intent { shape.id });
+        REQUIRE(page.style()->metrics == luil::find_shape_style(shape.id)->metrics);
+        REQUIRE(page.style()->dark == luil::find_color_scheme(u8"default")->dark);
+    }
+
+    // 모르는 id는 지금 것을 둔다.
+    const std::shared_ptr<const luil::ui_style> kept { page.style() };
+    send(page, demo::color_scheme_intent { u8"no-such-scheme" });
+    send(page, demo::shape_style_intent { u8"no-such-shape" });
+    REQUIRE(page.style() == kept);
+
+    // 화면의 선택지는 라이브러리 목록 그대로다.
+    const luil::ui_tree tree { styled(page.build(900.0f, 700.0f, 1.0f), page.style()) };
+    for (const luil::style_preset_info& scheme : luil::color_schemes())
+        REQUIRE(tree.find({ luil::ui_element_kind::choice, u8"color-" + scheme.id }) != nullptr);
+    for (const luil::style_preset_info& shape : luil::shape_styles())
+        REQUIRE(tree.find({ luil::ui_element_kind::choice, u8"shape-" + shape.id }) != nullptr);
+}
+
+TEST_CASE("The theme page adds and removes an app accent while running", "[demo][theme][theme-switcher]")
+{
+    demo::theme_page page {};
+    REQUIRE(has_accent(*page.style(), demo::app_accent_id) == false);
+
+    send(page, demo::app_accent_intent { true });
+    REQUIRE(has_accent(*page.style(), demo::app_accent_id));
+    send(page, demo::accent_intent { std::u8string { demo::app_accent_id } });
+    // 색 테마를 바꿔도 앱의 색은 남고 고른 채다.
+    for (const luil::style_preset_info& scheme : luil::color_schemes())
+    {
+        send(page, demo::color_scheme_intent { scheme.id });
+        REQUIRE(has_accent(*page.style(), demo::app_accent_id));
+        REQUIRE(luil::accent_for(*page.style(), page.appearance().accent_id).id == demo::app_accent_id);
+    }
+
+    // 빼면 화면에는 다른 색이 서고, 고른 id는 남아 다시 더하면 돌아온다.
+    send(page, demo::app_accent_intent { false });
+    REQUIRE(has_accent(*page.style(), demo::app_accent_id) == false);
+    REQUIRE(page.appearance().accent_id == demo::app_accent_id);
+    REQUIRE(luil::accent_for(*page.style(), page.appearance().accent_id).id != demo::app_accent_id);
+    send(page, demo::app_accent_intent { true });
+    REQUIRE(luil::accent_for(*page.style(), page.appearance().accent_id).id == demo::app_accent_id);
+}
+
+TEST_CASE("The demo popups, menus and secondary windows carry the chosen style", "[demo][theme][theme-switcher]")
+{
+    const scoped_large_shape large {};
+    demo::theme_page theme {};
+    send(theme, demo::shape_style_intent { u8"demo-test-large" });
+    send(theme, demo::app_accent_intent { true });
+    const std::shared_ptr<const luil::ui_style> style { theme.style() };
+
+    // 테마 페이지의 견본 창과 견본 메뉴다.
+    send(theme, demo::sample_window_toggle_intent { true });
+    send(theme, demo::sample_menu_toggle_intent { true });
+    const auto theme_tree { styled(theme.build(900.0f, 700.0f, 1.0f), style) };
+    const auto sample_windows { theme.make_windows() };
+    REQUIRE(sample_windows.size() == 1u);
+    REQUIRE(sample_windows.front().tree->style() == style);
+    const auto sample_menu { theme.make_popups(1.0f) };
+    REQUIRE(sample_menu.size() == 1u);
+    REQUIRE(sample_menu.front().tree->style() == style);
+
+    // popups 페이지의 popup 여섯이다. 한 번에 하나만 떠 있다.
+    demo::popups_page popups {};
+    const auto popups_tree { styled(popups.build(900.0f, 2000.0f, 1.0f), style, 900.0f, 2000.0f) };
+    const luil::rect_f surface { 0.0f, 0.0f, 900.0f, 2000.0f };
+    const auto require_styled {
+        [&](const std::u8string_view id) {
+            const auto open { popups.make_popups(1.0f, surface, style) };
+            REQUIRE(open.size() == 1u);
+            REQUIRE(open.front().id == id);
+            REQUIRE(open.front().tree->style() == style);
+        }
+    };
+    send(popups, demo::field_menu_intent { u8"save", true });
+    require_styled(u8"save-menu");
+    send(popups, demo::field_menu_intent { u8"send", true });
+    require_styled(u8"send-menu");
+    send(popups, demo::dropdown_toggle_intent { true });
+    require_styled(u8"dropdown");
+    send(popups, demo::color_field_intent { true });
+    require_styled(u8"color-popup");
+    send(popups, demo::date_field_intent { true });
+    require_styled(u8"date-popup");
+
+    // 문서 작업 메뉴의 높이는 고른 모양의 줄 높이로 선다.
+    send(popups, demo::card_menu_intent { 50.0f, 60.0f });
+    require_styled(u8"card-menu");
+    REQUIRE(popups.make_popups(1.0f, surface, style).front().height > popups.make_popups(1.0f, surface).front().height);
+
+    // 탭 메뉴, 분리된 탭 창, 탭 페이지의 막대다.
+    demo::tabs_page tab_page {};
+    tab_page.set_app_style(style);
+    send(tab_page, demo::tab_setting_intent { u8"variant", u8"flat" });
+    send(tab_page, demo::tab_menu_intent { u8"tab-1", 10.0f, 10.0f });
+    const auto tab_menu { tab_page.make_popups(1.0f) };
+    REQUIRE(tab_menu.size() == 1u);
+    REQUIRE(tab_menu.front().tree->style() == style);
+    send(tab_page, demo::tab_detach_intent { u8"tab-2", luil::window_screen_anchor { { 600, 300 }, 40.0f, 20.0f } });
+    const auto tab_windows { tab_page.make_windows() };
+    REQUIRE(tab_windows.size() == 1u);
+    // 분리된 창은 앱 스타일에 이 페이지에서 고른 막대 모양을 얹은 사본을 싣는다.
+    REQUIRE(tab_windows.front().tree->style()->metrics == style->metrics);
+    REQUIRE(tab_windows.front().tree->style()->dark == style->dark);
+    REQUIRE(tab_windows.front().tree->style()->tab_bar.variant == luil::tab_bar_variant::flat);
+
+    // 변경 작업대의 행 메뉴와 하위 메뉴다.
+    demo::workbench_page workbench {};
+    const auto workbench_tree { styled(workbench.build(900.0f, 700.0f, 1.0f), style) };
+    send(workbench, demo::workbench_menu_intent { u8"src/main.cpp", 100.0f, 100.0f });
+    send(workbench, demo::workbench_submenu_intent { u8"sort" });
+    const auto row_menu { workbench.make_popups(1.0f, style) };
+    REQUIRE(row_menu.size() == 2u);
+    REQUIRE(row_menu.front().tree->style() == style);
+    REQUIRE(row_menu.back().tree->style() == style);
+    REQUIRE(row_menu.back().y > workbench.make_popups(1.0f).back().y);
+
+    // 메뉴 막대의 메뉴다.
+    demo::shell_menu menu {};
+    REQUIRE(menu.handle(luil::app_message { demo::shell_menu_state_intent { { u8"edit", true, true } } }));
+    const luil::ui_tree bar { styled(menu.make_bar(), style, 900.0f, 40.0f) };
+    const auto bar_menu { menu.make_popups(*luil::active_menu_bar(bar), 1.0f, { 0.0f, 0.0f, 900.0f, 700.0f }, true, luil::theme_preference::dark, {}, style) };
+    REQUIRE(bar_menu.size() == 1u);
+    REQUIRE(bar_menu.front().tree->style() == style);
+}
+
+TEST_CASE("Every demo page arranges and draws with each color scheme and shape set", "[demo][theme][theme-switcher]")
+{
+    demo::theme_page theme {};
+    demo::gallery_page gallery {};
+    demo::inspector_page inspector {};
+    demo::lists_page lists {};
+    demo::tabs_page tab_page {};
+    demo::popups_page popups {};
+    demo::rich_text_page rich_text {};
+    demo::toasts_page toasts {};
+    demo::zoom_page zoom {};
+    demo::workbench_page workbench {};
+
+    const auto draw_all {
+        [&] {
+            const std::shared_ptr<const luil::ui_style> style { theme.style() };
+            tab_page.set_app_style(style);
+            inspector.set_style(style);
+            std::vector<std::unique_ptr<luil::ui_element>> pages {};
+            pages.push_back(theme.build(900.0f, 700.0f, 1.0f));
+            pages.push_back(gallery.build_overview(900.0f));
+            pages.push_back(gallery.build_controls());
+            pages.push_back(inspector.build(900.0f, 700.0f, 1.0f));
+            pages.push_back(lists.build(900.0f, 700.0f, 1.0f));
+            pages.push_back(tab_page.build(900.0f, 700.0f, 1.0f));
+            pages.push_back(popups.build(900.0f, 700.0f, 1.0f));
+            pages.push_back(rich_text.build(900.0f, 700.0f, 1.0f));
+            pages.push_back(toasts.build(900.0f, 700.0f, 1.0f));
+            pages.push_back(zoom.build(900.0f, 700.0f, 1.0f));
+            pages.push_back(workbench.build(900.0f, 700.0f, 1.0f));
+            const luil::ui_color_palette palette { luil::color_palette_for(*style, luil::color_theme::dark, luil::accent_for(*style, theme.appearance().accent_id)) };
+            for (std::size_t index = 0; index < pages.size(); ++index)
+            {
+                INFO("page " << index);
+                luil::ui_frame frame {};
+                frame.tree = std::make_shared<const luil::ui_tree>(styled(std::move(pages[index]), style));
+                frame.appearance = theme.appearance();
+                luil::render_options options {};
+                options.width = 900;
+                options.height = 700;
+                options.theme = luil::color_theme::dark;
+                const luil::ui_image image { luil::render_frame(frame, options) };
+                REQUIRE(image.valid());
+                // 페이지 가장자리의 빈 자리는 고른 색 테마의 창 바탕이다.
+                REQUIRE((pixel_of(image, 2, 2) & 0x00FFFFFFU) == (palette.window_background & 0x00FFFFFFU));
+            }
+        }
+    };
+
+    for (const luil::style_preset_info& scheme : luil::color_schemes())
+    {
+        INFO("color scheme " << std::string(reinterpret_cast<const char*>(scheme.id.c_str())));
+        send(theme, demo::color_scheme_intent { scheme.id });
+        draw_all();
+    }
+    send(theme, demo::color_scheme_intent { u8"default" });
+    for (const luil::style_preset_info& shape : luil::shape_styles())
+    {
+        INFO("shape style " << std::string(reinterpret_cast<const char*>(shape.id.c_str())));
+        send(theme, demo::shape_style_intent { shape.id });
+        draw_all();
+    }
 }

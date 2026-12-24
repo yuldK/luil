@@ -739,7 +739,7 @@ namespace demo {
         return box;
     }
 
-    void basics_page::add_overlay(luil::root_element& root, const float width, const float height, const float scale)
+    void basics_page::add_overlay(luil::root_element& root, const float width, const float height, const float scale, const std::shared_ptr<const luil::ui_style>& style)
     {
         if (dialog_open() == false)
             return;
@@ -747,7 +747,7 @@ namespace demo {
         // 크기는 내용에서 나온다. 앱은 높이도 창 크기도 넘기지 않고 배치만 한다.
         // scrim·초점 가둠·Esc·바깥 누름은 host의 몫이고 앱이 정하는 것은 "무엇을 닫는가"를 받는 결과 메시지 하나뿐이다.
         auto host { luil::make_message_box(make_dialog_config()) };
-        host->arrange({ { 0.0f, 0.0f, width, height }, scale });
+        host->arrange({ .slot = { 0.0f, 0.0f, width, height }, .scale = scale, .style = style.get() });
         root.add(std::move(host));
     }
 }

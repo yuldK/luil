@@ -787,10 +787,11 @@ namespace demo {
                 const float width { metrics_.width > 0.0f ? metrics_.width : 1280.0f };
                 const float height { metrics_.height > 0.0f ? metrics_.height : 720.0f };
 
+                // 모양과 색 페이지에서 고른 스타일이다. 배치와 tree, popup, 보조 창이 이 포인터 하나를 본다.
+                const std::shared_ptr<const luil::ui_style> app_style { theme_.style() };
+                const luil::ui_style* const style { app_style.get() };
                 auto root { std::make_unique<luil::root_element>() };
-                root->arrange({ { 0.0f, 0.0f, width, height }, scale });
-                // 창의 요소를 배치할 때 주는 스타일이다. 비워 두어 내장 스타일로 배치하고 그린다.
-                const luil::ui_style* const style { nullptr };
+                root->arrange({ .slot = { 0.0f, 0.0f, width, height }, .scale = scale, .style = style });
 
                 // 높이는 height_for가 미리 알려 준다 (미리 arrange해 보는 우회가 필요 없다).
                 //
@@ -825,7 +826,7 @@ namespace demo {
                         .open = luil::make_message_action(palette_open_intent {}),
                     };
                     auto search { luil::make_command_palette_entry(std::move(search_config)) };
-                    search->arrange({ { (width - search_width * scale) / 2.0f, row_top + search_inset * scale, search_width * scale, row_height - search_inset * 2.0f * scale }, scale });
+                    search->arrange({ .slot = { (width - search_width * scale) / 2.0f, row_top + search_inset * scale, search_width * scale, row_height - search_inset * 2.0f * scale }, .scale = scale, .style = style });
                     root->add(std::move(search));
                 };
                 if (placement_.fullscreen == false)
@@ -873,7 +874,7 @@ namespace demo {
                     add_search(menu_bar_top, menu_bar_row);
 
                 // 오버레이들: dialog는 화면을 덮고 토스트는 오른쪽 아래에 쌓인다.
-                basics_.add_overlay(*root, width, height, scale);
+                basics_.add_overlay(*root, width, height, scale, app_style);
                 if (auto toasts { toasts_.make_overlay() }; toasts != nullptr)
                 {
                     // 풍선은 배치 때 글을 잰다. 그릴 때와 같은 스타일로 배치해야 잰 줄과 그린 글이 맞는다.
@@ -882,7 +883,8 @@ namespace demo {
                 }
 
                 auto frame { std::make_shared<luil::win32::ui_frame>() };
-                frame->tree = std::make_shared<const luil::ui_tree>(std::move(root));
+                // 스타일은 tree에만 싣는다. host가 이것으로 주 창을 그리고 스타일 없는 popup에도 같은 색을 쓴다.
+                frame->tree = std::make_shared<const luil::ui_tree>(std::move(root), app_style);
                 frame->appearance = theme_.appearance();
                 frame->backdrop = theme_.backdrop();
                 // 검사기는 페이지의 상태 하나로 켠다. 어느 페이지를 보든 켠 채 다른 페이지를 들여다볼 수 있다.
@@ -911,29 +913,30 @@ namespace demo {
                 for (luil::ui_popup& popup : tabs_.make_popups(scale))
                     frame->popups.push_back(std::move(popup));
                 // 필드 메뉴는 창 client 안에서 아래가 모자라면 위로 뒤집힌다.
-                for (luil::ui_popup& popup : popups_.make_popups(scale, { 0.0f, 0.0f, width, height }))
+                for (luil::ui_popup& popup : popups_.make_popups(scale, { 0.0f, 0.0f, width, height }, app_style))
                     frame->popups.push_back(std::move(popup));
-                for (luil::ui_popup& popup : workbench_.make_popups(scale))
+                for (luil::ui_popup& popup : workbench_.make_popups(scale, app_style))
                     frame->popups.push_back(std::move(popup));
                 for (luil::ui_popup& popup : theme_.make_popups(scale))
                     frame->popups.push_back(std::move(popup));
                 // 메뉴 막대의 메뉴는 이번 frame에 배치한 항목 아래에 선다. 보기 메뉴는 사이드바와 테마의 지금 상태를 그린다.
                 if (menu_bar != nullptr)
-                    for (luil::ui_popup& popup : shell_menu_.make_popups(*menu_bar, scale, { 0.0f, 0.0f, width, height }, sidebar_collapsed_ == false, theme_.appearance().theme, page_transition_mode_))
+                    for (luil::ui_popup& popup :
+                        shell_menu_.make_popups(*menu_bar, scale, { 0.0f, 0.0f, width, height }, sidebar_collapsed_ == false, theme_.appearance().theme, page_transition_mode_, app_style))
                         frame->popups.push_back(std::move(popup));
                 // 도구 창은 페이지의 일부가 아니라 어느 페이지에서든 열려 있다.
                 for (luil::ui_window& window : tabs_.make_windows())
                     frame->windows.push_back(std::move(window));
-                for (luil::win32::ui_window& window : windows_.make_windows())
+                for (luil::win32::ui_window& window : windows_.make_windows(app_style))
                     frame->windows.push_back(std::move(window));
                 // 테마 페이지의 배경 효과 견본 창이다.
                 for (luil::win32::ui_window& window : theme_.make_windows())
                     frame->windows.push_back(std::move(window));
                 // 웹뷰 페이지가 웹뷰를 옮겨 둔 창이다. 웹뷰는 그 창을 앵커로 싣는다.
-                for (luil::win32::ui_window& window : webview_.make_windows())
+                for (luil::win32::ui_window& window : webview_.make_windows(app_style))
                     frame->windows.push_back(std::move(window));
                 // 창 페이지의 도킹 표면이다. 페이지를 옮겨도 화면 가장자리에 남는다.
-                frame->docked_surfaces = windows_.make_docked_surfaces();
+                frame->docked_surfaces = windows_.make_docked_surfaces(app_style);
                 // 모니터 목록이다. 도킹 표면 구역이 주 모니터의 크기·배율을 보인다.
                 frame->displays = [](const std::vector<luil::display_info>& displays) { return luil::app_message { demo::displays_intent { displays } }; };
                 // 웹뷰도 어느 페이지에서든 실려 있다. 페이지를 떠났다고 목록에서
@@ -943,10 +946,11 @@ namespace demo {
                     frame->webviews.push_back(std::move(*view));
                 // 도구 창 안의 메뉴다. 앵커가 그 창이라 자리도 그 창 기준이고,
                 // 창 tree를 만든 뒤라야 메뉴 버튼의 자리를 안다.
-                for (luil::ui_popup& popup : windows_.make_popups())
+                for (luil::ui_popup& popup : windows_.make_popups(app_style))
                     frame->popups.push_back(std::move(popup));
                 // 명령 팔레트는 어느 페이지에서든 내용 영역 맨 위 가운데에 뜬다 (캡션이 위면 제목 표시줄 바로 아래).
-                for (luil::ui_popup& popup : palette_.make_popups(width / scale, content_top / scale + 8.0f, scale, page_ == page_workbench ? workbench_.undo_state() : luil::undo_command_state { u8"실행 취소", u8"다시 실행", false, false }))
+                for (luil::ui_popup& popup : palette_.make_popups(width / scale, content_top / scale + 8.0f, scale,
+                         page_ == page_workbench ? workbench_.undo_state() : luil::undo_command_state { u8"실행 취소", u8"다시 실행", false, false }, app_style))
                     frame->popups.push_back(std::move(popup));
                 frame->file_dialog = file_dialog_;
                 // 주 창 작업 표시줄 단추의 진행률과 오버레이다. 독립 창의 것은 그 창(`ui_window::taskbar`)에 실린다.
@@ -1201,8 +1205,8 @@ namespace demo {
                     return {};
                 const float scale { content_scale_ };
                 auto prior { build_page(content_slot_.width / scale, content_slot_.height / scale, scale) };
-                const luil::ui_style* const style { nullptr };
-                auto tree { std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(prior), content_slot_, scale, {}, nullptr, style)) };
+                const std::shared_ptr<const luil::ui_style> style { theme_.style() };
+                auto tree { std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(prior), content_slot_, scale, {}, style)) };
                 return luil::start_page_transition(std::move(tree), page_style_for(next), std::chrono::steady_clock::now(), metrics_.reduce_motion);
             }
 
@@ -1229,6 +1233,9 @@ namespace demo {
 
             [[nodiscard]] std::unique_ptr<luil::ui_element> build_page(const float width, const float height, const float scale)
             {
+                // 스타일을 스스로 읽는 페이지에는 짓기 전에 넘긴다.
+                tabs_.set_app_style(theme_.style());
+                inspector_.set_style(theme_.style());
                 if (page_ == page_overview)
                     return gallery_.build_overview(width);
                 if (page_ == page_controls)

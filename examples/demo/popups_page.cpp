@@ -88,8 +88,8 @@ namespace demo {
         }
 
         // 필드 아래에 놓는 메뉴 popup이다. 자리는 `below`가 메뉴 크기를 잰 뒤에 정하고, 아래가 창 밖으로 넘치면 위로 뒤집힌다.
-        [[nodiscard]] luil::ui_popup make_field_menu(
-            std::u8string owner, std::vector<luil::menu_item_config> items, const luil::rect_f& field, const luil::rect_f& surface, const float scale, const luil::popup_corner corner, const bool border)
+        [[nodiscard]] luil::ui_popup make_field_menu(std::u8string owner, std::vector<luil::menu_item_config> items, const luil::rect_f& field, const luil::rect_f& surface, const float scale,
+            const luil::popup_corner corner, const bool border, const std::shared_ptr<const luil::ui_style>& style)
         {
             luil::menu_config menu {};
             menu.owner = owner;
@@ -105,6 +105,7 @@ namespace demo {
             popup.dismiss = [owner](const luil::popup_dismiss_reason) { return luil::make_app_action(field_menu_intent { owner, false }); };
             popup.corner = corner;
             popup.border = border;
+            popup.style = style;
             return luil::make_menu_popup(std::move(menu), std::move(popup));
         }
     }
@@ -668,7 +669,7 @@ namespace demo {
         page.add(make_label({ kind_text, u8"popup-shape-radius" }, u8"이 OS에서 고른 모서리의 반지름: " + radius + u8" 논리 픽셀", 12.0f, luil::label_color_role::dim), 24.0f);
         return page.finish(scroll_, [](const float delta) { return luil::make_app_action(popups_scroll_intent { delta }); });
     }
-    std::vector<luil::ui_popup> popups_page::make_popups(const float scale, const luil::rect_f& surface) const
+    std::vector<luil::ui_popup> popups_page::make_popups(const float scale, const luil::rect_f& surface, const std::shared_ptr<const luil::ui_style>& style) const
     {
         std::vector<luil::ui_popup> popups {};
 
@@ -699,10 +700,10 @@ namespace demo {
             luil::ui_popup popup {};
             popup.id = u8"dropdown";
             popup.width = dropdown_width;
-            popup.height = search_menu_height(menu);
+            popup.height = search_menu_height(menu, metrics_of(style));
             popup.x = field.x / scale;
             popup.y = (field.y + field.height) / scale + 2.0f;
-            popup.tree = make_search_menu_tree(std::move(menu), kind_dropdown_search_input, search, u8"검색", popup.width, scale);
+            popup.tree = make_search_menu_tree(std::move(menu), kind_dropdown_search_input, search, u8"검색", popup.width, scale, style);
             popup.corner = corner_;
             popup.border = popup_border_;
             popup.dismiss = [](const luil::popup_dismiss_reason reason) {
@@ -719,14 +720,14 @@ namespace demo {
             std::vector<luil::menu_item_config> items {};
             items.push_back({ u8"save", u8"저장", luil::codicons::icon_save });
             items.push_back({ u8"save-as", u8"다른 이름으로 저장…", luil::codicons::icon_save_as });
-            popups.push_back(make_field_menu(u8"save", std::move(items), split_->bounds(), surface, scale, corner_, popup_border_));
+            popups.push_back(make_field_menu(u8"save", std::move(items), split_->bounds(), surface, scale, corner_, popup_border_, style));
         }
         if (open_popup_ == u8"send" && send_ != nullptr)
         {
             std::vector<luil::menu_item_config> items {};
             items.push_back({ u8"mail", u8"메일로 보내기", luil::codicons::icon_mail });
             items.push_back({ u8"link", u8"링크 복사", luil::codicons::icon_link });
-            popups.push_back(make_field_menu(u8"send", std::move(items), send_->bounds(), surface, scale, corner_, popup_border_));
+            popups.push_back(make_field_menu(u8"send", std::move(items), send_->bounds(), surface, scale, corner_, popup_border_, style));
         }
 
         if (open_popup_ == color_owner && color_field_ != nullptr)
@@ -754,6 +755,7 @@ namespace demo {
                 return luil::make_app_action(color_field_dismiss_intent { reason });
             };
             popup.corner = corner_;
+            popup.style = style;
             popups.push_back(luil::make_color_picker_popup(std::move(picker), std::move(popup)));
         }
 
@@ -772,6 +774,7 @@ namespace demo {
             // 글 칸이 없어 글을 치는 popup이 아니다. 창 이동·활성 전환을 포함한 모든 계기에 닫는다.
             popup.dismiss = [](const luil::popup_dismiss_reason reason) { return luil::make_app_action(date_field_dismiss_intent { reason }); };
             popup.corner = corner_;
+            popup.style = style;
             popups.push_back(luil::make_date_picker_popup(std::move(calendar), std::move(popup)));
         }
 
@@ -802,6 +805,7 @@ namespace demo {
             popup.dismiss = [](const luil::popup_dismiss_reason) { return luil::make_app_action(card_menu_close_intent {}); };
             popup.corner = corner_;
             popup.border = popup_border_;
+            popup.style = style;
             popups.push_back(luil::make_menu_popup(std::move(menu), std::move(popup)));
         }
         return popups;

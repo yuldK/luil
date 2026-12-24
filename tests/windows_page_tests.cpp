@@ -1,5 +1,6 @@
 #include "demo/windows_page.h"
 
+#include "luil/theme/ui_style.h"
 #include "luil/ui/scroll_area_element.h"
 #include "luil/ui/ui_interaction.h"
 #include "luil/ui/ui_platform.h"
@@ -922,4 +923,31 @@ TEST_CASE("The frame fullscreen mode makes the page own the state and the shell 
 
     deliver(page, demo::frame_fullscreen_mode_intent { false });
     REQUIRE(page.frame_fullscreen().has_value() == false);
+}
+
+TEST_CASE("The secondary windows, tool menu and docked surface of the windows page carry the chosen style", "[windows-page][theme-switcher]")
+{
+    luil::ui_style larger { luil::default_ui_style() };
+    larger.metrics.controls.menu_item_height = 40.0f;
+    const auto style { std::make_shared<const luil::ui_style>(std::move(larger)) };
+
+    demo::windows_page page {};
+    deliver(page, demo::tool_window_toggle_intent { true });
+    deliver(page, demo::taskbar_window_toggle_intent { true });
+    deliver(page, demo::tool_menu_toggle_intent { true });
+    // 도구 창 메뉴는 창 tree의 단추 자리를 쓰므로 창 목록을 쥐고 있는 동안 짓는다.
+    const std::vector<luil::win32::ui_window> windows { page.make_windows(style) };
+    REQUIRE(windows.size() == 2u);
+    for (const luil::win32::ui_window& window : windows)
+        REQUIRE(window.tree->style() == style);
+    const std::vector<luil::ui_popup> menu { page.make_popups(style) };
+    REQUIRE(menu.size() == 1u);
+    REQUIRE(menu.front().tree->style() == style);
+    REQUIRE(menu.front().height > page.make_popups().front().height);
+
+    deliver(page, demo::docked_toggle_intent { true });
+    deliver(page, demo::docked_metrics_intent { 320.0f, 120.0f, 1.0f });
+    const std::vector<luil::ui_docked_surface> surfaces { page.make_docked_surfaces(style) };
+    REQUIRE(surfaces.size() == 1u);
+    REQUIRE(surfaces.front().tree->style() == style);
 }

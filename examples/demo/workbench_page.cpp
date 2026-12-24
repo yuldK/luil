@@ -1417,7 +1417,7 @@ namespace demo {
         return form;
     }
 
-    std::vector<luil::ui_popup> workbench_page::make_popups(const float scale) const
+    std::vector<luil::ui_popup> workbench_page::make_popups(const float scale, const std::shared_ptr<const luil::ui_style>& style) const
     {
         std::vector<luil::ui_popup> popups {};
         // 작성자 후보 popup은 이번 frame에 배치한 콤보의 자리를 따라 선다.
@@ -1455,7 +1455,7 @@ namespace demo {
                 submenu_y += luil::menu_separator_height;
             if (item.key == sort_submenu)
                 break;
-            submenu_y += luil::menu_row_height();
+            submenu_y += luil::menu_row_height(metrics_of(style));
         }
 
         const auto dismiss = [](luil::popup_dismiss_reason) { return luil::make_app_action(workbench_menu_close_intent {}); };
@@ -1467,7 +1467,7 @@ namespace demo {
             return luil::make_app_action(workbench_menu_close_intent {});
         };
         popups.push_back(luil::make_menu_popup(
-            std::move(menu), { .id = u8"workbench-menu", .x = menu_x_ / scale, .y = menu_y_ / scale, .width = workbench_menu_width, .scale = scale, .dismiss = dismiss }));
+            std::move(menu), { .id = u8"workbench-menu", .x = menu_x_ / scale, .y = menu_y_ / scale, .width = workbench_menu_width, .scale = scale, .dismiss = dismiss, .style = style }));
         if (submenu_ == sort_submenu)
         {
             luil::menu_config child {};
@@ -1479,7 +1479,7 @@ namespace demo {
             child.parent_surface = u8"workbench-menu";
             child.anchor_key = std::u8string { sort_submenu };
             popups.push_back(luil::make_menu_popup(std::move(child),
-                { .id = u8"workbench-sort-menu", .anchor = u8"workbench-menu", .x = workbench_menu_width, .y = submenu_y - luil::menu_padding, .scale = scale, .dismiss = child_dismiss }));
+                { .id = u8"workbench-sort-menu", .anchor = u8"workbench-menu", .x = workbench_menu_width, .y = submenu_y - luil::menu_padding, .scale = scale, .dismiss = child_dismiss, .style = style }));
         }
         return popups;
     }

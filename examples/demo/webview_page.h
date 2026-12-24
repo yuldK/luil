@@ -94,7 +94,8 @@ namespace demo {
         //    (webview.h의 `browser_process_failed`).
         [[nodiscard]] std::optional<luil::win32::ui_webview> webview() const;
         // 웹뷰를 따로 띄운 창이다. 켜 둔 동안 웹뷰는 그 창의 자리표에 선다.
-        [[nodiscard]] std::vector<luil::win32::ui_window> make_windows() const;
+        //  - `style`은 셸이 주 tree에 실은 스타일이다. 창 tree에 싣는다. 비었으면 내장 스타일이다.
+        [[nodiscard]] std::vector<luil::win32::ui_window> make_windows(const std::shared_ptr<const luil::ui_style>& style = {}) const;
 
     private:
         // 탭 하나다.

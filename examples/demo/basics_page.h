@@ -133,7 +133,8 @@ namespace demo {
 
         // dialog가 열려 있으면 창 전체를 덮는 modal host를 root에 얹는다.
         // 어느 페이지가 보이든 dialog는 창 전체를 덮는다.
-        void add_overlay(luil::root_element& root, float width, float height, float scale);
+        //  - `style`은 셸이 주 tree에 실은 스타일이다. 대화 상자를 같은 치수로 배치한다. 비었으면 내장 스타일이다.
+        void add_overlay(luil::root_element& root, float width, float height, float scale, const std::shared_ptr<const luil::ui_style>& style = {});
 
         [[nodiscard]] bool dialog_open() const noexcept
         {

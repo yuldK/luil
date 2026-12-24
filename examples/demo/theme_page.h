@@ -1,14 +1,18 @@
 #pragma once
 
-// 테마 페이지다: 테마 선호 셋과 키 컬러 카탈로그.
-// 고른 값은 frame에 실려 가고 실제 팔레트 선택은 UI thread가 한다.
+// 테마 페이지다: 테마 선호 셋, 색 테마와 모양 세트, 키 컬러.
+// 테마 선호와 키 컬러는 frame에 실려 가고 실제 팔레트 선택은 UI thread가 한다. 색 테마와 모양 세트를 합친 스타일은 셸이
+// 배치·tree·popup·보조 창에 싣는다 (`theme_page::style`).
 
 #include "demo/common.h"
 #include "luil/theme/appearance.h"
+#include "luil/theme/ui_style.h"
 #include "luil/win32/win32_window.h"
 
 #include <memory>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <vector>
 
 namespace demo {
@@ -27,6 +31,26 @@ namespace demo {
     {
         std::u8string id {};
     };
+
+    // 색 테마와 모양 세트는 따로 고른다. 값은 `luil::color_schemes()`·`luil::shape_styles()`의 id다.
+    struct color_scheme_intent
+    {
+        std::u8string id {};
+    };
+
+    struct shape_style_intent
+    {
+        std::u8string id {};
+    };
+
+    // 앱이 자기 강조색(`app_accent_id`)을 목록에 더하거나 뺀다.
+    struct app_accent_intent
+    {
+        bool added { false };
+    };
+
+    // 실행 중에 더해 보이는 앱 강조색의 id다.
+    inline constexpr std::u8string_view app_accent_id { u8"demo-plum" };
 
     // 주 창의 배경 효과를 고른다. 셸이 frame에 싣는다 (`ui_frame::backdrop`).
     struct backdrop_intent
@@ -72,8 +96,17 @@ namespace demo {
     class theme_page
     {
     public:
+        theme_page();
+
         bool handle(const luil::app_message& message);
         [[nodiscard]] std::unique_ptr<luil::ui_element> build(float width, float height, float scale);
+
+        // 고른 색 테마·모양 세트·앱 강조색을 합친 스타일이다. 고른 값이 바뀔 때만 새로 짓는다. 셸은 이 포인터 하나를
+        // 배치·tree·popup·보조 창에 싣는다.
+        [[nodiscard]] const std::shared_ptr<const luil::ui_style>& style() const noexcept
+        {
+            return style_;
+        }
 
         // 셸이 frame에 싣는 유효 선호다.
         [[nodiscard]] const luil::appearance_settings& appearance() const noexcept
@@ -105,8 +138,13 @@ namespace demo {
 
     private:
         [[nodiscard]] std::shared_ptr<const luil::ui_tree> make_sample_tree() const;
+        void compose_style();
 
         luil::appearance_settings appearance_ {};
+        std::u8string color_scheme_ { u8"default" };
+        std::u8string shape_style_ { u8"default" };
+        bool app_accent_added_ { false };
+        std::shared_ptr<const luil::ui_style> style_ {};
         luil::window_backdrop backdrop_ { luil::window_backdrop::none };
         // 마지막으로 알린 상태다. 알림이 오기 전에는 비어 있다.
         std::optional<luil::win32::backdrop_report> report_ {};

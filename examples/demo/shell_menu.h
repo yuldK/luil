@@ -2,6 +2,7 @@
 
 #include "luil/app/app_host.h"
 #include "luil/theme/appearance.h"
+#include "luil/theme/ui_style.h"
 #include "luil/ui/app_message.h"
 #include "luil/ui/menu_bar_element.h"
 
@@ -70,8 +71,9 @@ namespace demo {
         // 열린 메뉴와 하위 메뉴다. `bar`는 이번 frame에 배치한 막대이고 `limit`은 주 창 client(물리 픽셀)다.
         //  - 보기 메뉴의 체크와 라디오는 셸 상태(`sidebar_visible`, `theme`, `page_transition`)를 그대로 그린다.
         //  - `page_transition`은 고른 페이지 전환의 키다 (`shell_menu_page_transition_slide` 같은 것). 비면 어느 것도 고르지 않은 것이다.
-        [[nodiscard]] std::vector<luil::ui_popup> make_popups(
-            const luil::menu_bar_element& bar, float scale, const luil::rect_f& limit, bool sidebar_visible, luil::theme_preference theme, std::u8string_view page_transition = {}) const;
+        //  - `style`은 셸이 주 tree에 실은 스타일이다. 메뉴 폭을 재고 popup tree에 싣는다. 비었으면 내장 스타일이다.
+        [[nodiscard]] std::vector<luil::ui_popup> make_popups(const luil::menu_bar_element& bar, float scale, const luil::rect_f& limit, bool sidebar_visible, luil::theme_preference theme,
+            std::u8string_view page_transition = {}, const std::shared_ptr<const luil::ui_style>& style = {}) const;
 
     private:
         luil::menu_bar_state state_ {};

@@ -98,6 +98,9 @@ namespace demo {
 
         // 넘침 메뉴가 열려 있으면 탭 막대 오른쪽 아래에 popup을 단다.
         // 같은 frame에서 build가 만든 element의 자리(bounds)를 쓰므로 build 뒤에 불러야 한다.
+        // 셸이 고른 앱 스타일이다. 이 페이지의 막대·분리된 창·메뉴가 그 색과 치수를 쓰고, 여기서 고른 막대 모양만 얹는다.
+        // 비었으면 내장 스타일이다. 같은 포인터를 다시 주면 아무것도 바꾸지 않는다.
+        void set_app_style(const std::shared_ptr<const luil::ui_style>& style);
         [[nodiscard]] std::vector<luil::ui_popup> make_popups(float scale) const;
         [[nodiscard]] std::vector<luil::ui_window> make_windows() const;
         [[nodiscard]] static std::vector<luil::input_action> route_key(const luil::ui_tree* tree, const luil::key_pressed_event& event);
@@ -142,6 +145,12 @@ namespace demo {
         // 이 페이지가 앱 스타일로 쓰는 값이다. 탭 막대는 config에 모양을 적지 않고 배치 문맥에서 이 값을 읽는다 —
         // 본 막대와 분리된 창의 막대가 한 번 고른 모양으로 함께 바뀐다 (공용 스타일).
         luil::ui_style style_ { luil::default_ui_style() };
+        // 셸이 고른 스타일과, 이 페이지에서 고른 막대 모양이다. 고르지 않은 칸은 앱 스타일의 값이 선다.
+        std::shared_ptr<const luil::ui_style> app_style_ {};
+        std::optional<luil::tab_bar_variant> variant_ {};
+        std::optional<luil::tab_close_visibility> close_visibility_ {};
+        std::optional<luil::tab_indicator_placement> indicator_ {};
+        void compose_style();
         // 한 탭씩 넘기기와 자리가 모자라면 줄이기다.
         bool step_overflow_ { false };
         bool shrink_ { false };

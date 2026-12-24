@@ -208,21 +208,37 @@ namespace demo {
         }
         if (const auto* const setting { message.get<tab_setting_intent>() }; setting != nullptr)
         {
-            luil::tab_bar_style& style { style_.tab_bar };
             if (setting->setting == u8"variant")
-                style.variant = setting->value == u8"connected" ? luil::tab_bar_variant::connected : setting->value == u8"flat" ? luil::tab_bar_variant::flat : luil::tab_bar_variant::underline;
+                variant_ = setting->value == u8"connected" ? luil::tab_bar_variant::connected : setting->value == u8"flat" ? luil::tab_bar_variant::flat : luil::tab_bar_variant::underline;
             else if (setting->setting == u8"close")
-                style.close_visibility = setting->value == u8"hover" ? luil::tab_close_visibility::selected_or_hovered : luil::tab_close_visibility::always;
+                close_visibility_ = setting->value == u8"hover" ? luil::tab_close_visibility::selected_or_hovered : luil::tab_close_visibility::always;
             else if (setting->setting == u8"indicator")
-                style.indicator_placement = setting->value == u8"slot" ? luil::tab_indicator_placement::close_slot : luil::tab_indicator_placement::icon_corner;
+                indicator_ = setting->value == u8"slot" ? luil::tab_indicator_placement::close_slot : luil::tab_indicator_placement::icon_corner;
             else if (setting->setting == u8"overflow")
                 step_overflow_ = setting->value == u8"step";
             else if (setting->setting == u8"width")
                 shrink_ = setting->value == u8"shrink";
+            compose_style();
             reveal_selected();
             return true;
         }
         return false;
+    }
+
+    void tabs_page::set_app_style(const std::shared_ptr<const luil::ui_style>& style)
+    {
+        if (style == app_style_)
+            return;
+        app_style_ = style;
+        compose_style();
+    }
+
+    void tabs_page::compose_style()
+    {
+        style_ = app_style_ != nullptr ? *app_style_ : luil::default_ui_style();
+        style_.tab_bar.variant = variant_.value_or(style_.tab_bar.variant);
+        style_.tab_bar.close_visibility = close_visibility_.value_or(style_.tab_bar.close_visibility);
+        style_.tab_bar.indicator_placement = indicator_.value_or(style_.tab_bar.indicator_placement);
     }
 
     std::unique_ptr<luil::ui_element> tabs_page::make_settings() const
@@ -464,6 +480,7 @@ namespace demo {
             popup.y = menu_y_ / scale;
             popup.scale = scale;
             popup.dismiss = [](luil::popup_dismiss_reason) { return luil::make_app_action(tab_menu_close_intent {}); };
+            popup.style = app_style_;
             return { luil::make_menu_popup(std::move(menu), std::move(popup)) };
         }
 
@@ -494,6 +511,7 @@ namespace demo {
         popup.x = (bar_bounds.x + bar_bounds.width) / scale - overflow_menu_width;
         popup.y = (bar_bounds.y + bar_bounds.height) / scale + 2.0f;
         popup.dismiss = [](luil::popup_dismiss_reason) { return luil::make_app_action(tab_overflow_intent { false }); };
+        popup.style = app_style_;
         return { luil::make_menu_popup(std::move(menu), std::move(popup)) };
     }
 
