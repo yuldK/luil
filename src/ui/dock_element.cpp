@@ -137,10 +137,15 @@ namespace luil {
                     case dock_placement::bottom: preview.y += preview.height * 0.5f; preview.height *= 0.5f; break;
                     case dock_placement::center: break;
                     }
+                    const float scale { context.scale > 0.0f ? context.scale : 1.0f };
+                    const float inset { 2.0f * scale };
                     SkPaint paint { solid_paint(context.palette.accent) };
                     paint.setStyle(SkPaint::kStroke_Style);
-                    paint.setStrokeWidth(3.0f);
-                    context.canvas.drawRect(SkRect::MakeXYWH(preview.x + 2.0f, preview.y + 2.0f, std::max(0.0f, preview.width - 4.0f), std::max(0.0f, preview.height - 4.0f)), paint);
+                    paint.setStrokeWidth(3.0f * scale);
+                    context.canvas.drawRect(SkRect::MakeXYWH(preview.x + inset, preview.y + inset
+                        , std::max(0.0f, preview.width - inset * 2.0f), std::max(0.0f, preview.height - inset * 2.0f))
+                        , paint
+                    );
                 }
             }
 

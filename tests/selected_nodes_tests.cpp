@@ -8,6 +8,10 @@
 #include "ui/ligature_carets.h"
 #include "win32/media_player_events.h"
 
+#include "include/core/SkBitmap.h"
+#include "include/core/SkCanvas.h"
+#include "include/core/SkColor.h"
+
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
@@ -634,6 +638,45 @@ TEST_CASE("dock: content is built only for selected panels and names are exposed
             INFO("kind " << static_cast<int>(element->id().kind) << " owner " << s8(element->id().owner));
             CHECK(info.name.empty() == false);
         }
+    }
+}
+
+TEST_CASE("dock: the drop preview stroke and inset follow the scale", "[selected][dock][raster]")
+{
+    const luil::ui_color_palette palette { luil::color_palette_for(luil::color_theme::light) };
+    for (const int scale : { 1, 2, 3 })
+    {
+        dock_fixture fixture {};
+        fixture.layout = three_groups();
+        const float factor { static_cast<float>(scale) };
+        auto tree { fixture.build(factor) };
+        const auto* group { find_id(*tree->root(), { luil::ui_element_kind::dock_group, u8"d/" + group_of(fixture.layout, u8"editor")->key }) };
+        REQUIRE(group != nullptr);
+        const auto box { group->bounds() };
+
+        SkBitmap bitmap {};
+        bitmap.allocN32Pixels(1000 * scale, 600 * scale);
+        SkCanvas canvas { bitmap };
+        canvas.clear(SK_ColorWHITE);
+        luil::draw_context draw { .canvas = canvas, .palette = palette, .scale = factor };
+        luil::interaction_snapshot interaction {};
+        // 가운데에 겨눈 끌기라 미리 보기는 묶음 전체다.
+        interaction.drag = luil::drag_visual { .x = box.x + box.width / 2.0f, .y = box.y + box.height / 2.0f, .hovered_drop_target = group->id() };
+        group->draw(draw, interaction);
+
+        // 왼쪽 선을 가로지르며 강조색으로 꽉 찬 픽셀을 센다. 배율 1의 선은 [0.5, 3.5]라 꽉 찬 것이 둘이고,
+        // 배율 s의 선은 [0.5s, 3.5s]다.
+        const int row { static_cast<int>(box.y + box.height / 2.0f) };
+        std::vector<int> filled {};
+        for (int offset { 0 }; offset < 12 * scale; ++offset)
+            if ((bitmap.getColor(static_cast<int>(box.x) + offset, row) & 0x00ffffffU) == (palette.accent & 0x00ffffffU))
+                filled.push_back(offset);
+        INFO("scale " << scale);
+        const int first { (scale + 1) / 2 };
+        const int last { 7 * scale / 2 };
+        REQUIRE(filled.size() == static_cast<std::size_t>(last - first));
+        CHECK(filled.front() == first);
+        CHECK(filled.back() == last - 1);
     }
 }
 
