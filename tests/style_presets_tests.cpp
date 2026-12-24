@@ -17,6 +17,11 @@
 #include <vector>
 
 namespace {
+    // 저장소의 프리셋(assets/styles)으로 지은 구성인가다. 프리셋 폴더를 비우거나 바꾼 구성에서는 그 파일들의 약속
+    // (설명과 두 언어의 이름, `touch`)을 보지 않는다. 실행 중에 프리셋이 있는지로 가리면 저장소 구성에서 프리셋이
+    // 빠져도 조용히 지나가므로 빌드가 알려 준다.
+    constexpr bool repository_presets { LUIL_TESTS_REPOSITORY_PRESETS != 0 };
+
     [[nodiscard]] std::string narrow(const std::u8string_view text)
     {
         return { text.begin(), text.end() };
@@ -68,7 +73,9 @@ TEST_CASE("The preset lists start with the default and continue in id order", "[
             CAPTURE(narrow(info.id));
             CHECK(info.built_in);
             CHECK(info.label.empty() == false);
-            CHECK(info.description.empty() == false);
+            // 설명은 프리셋 파일의 선택 키다. 기본과 저장소의 프리셋은 모두 적는다.
+            if (repository_presets || info.id == u8"default")
+                CHECK(info.description.empty() == false);
         }
     }
 }
@@ -187,6 +194,9 @@ TEST_CASE("Preset and accent names follow the library language", "[theme][preset
         for (std::size_t index { 0 }; index < korean.size(); ++index)
         {
             CAPTURE(narrow(korean[index].id));
+            // 다른 폴더의 프리셋은 이름을 한 언어로만 적어도 된다.
+            if (repository_presets == false && korean[index].id != u8"default")
+                continue;
             CHECK(korean[index].label != english[index].label);
             CHECK(korean[index].description != english[index].description);
         }
@@ -197,6 +207,8 @@ TEST_CASE("Preset and accent names follow the library language", "[theme][preset
     // 카탈로그 밖의 강조색 이름도 프리셋의 표에서 찾는다.
     for (const luil::style_preset_info& info : english_colors)
     {
+        if (repository_presets == false && info.id != u8"default")
+            continue;
         const std::shared_ptr<const luil::ui_color_scheme> scheme { luil::find_color_scheme(info.id) };
         for (const luil::accent_definition& accent : luil::accents_of(*scheme))
         {
@@ -209,6 +221,8 @@ TEST_CASE("Preset and accent names follow the library language", "[theme][preset
 
 TEST_CASE("The touch shape uses the finger sizes and only resizes the default look", "[theme][presets][control-sizes]")
 {
+    if (repository_presets == false)
+        SKIP("The touch shape is one of the repository presets.");
     const std::shared_ptr<const luil::ui_shape_style> touch { luil::find_shape_style(u8"touch") };
     REQUIRE(touch != nullptr);
     CHECK(luil::find_color_scheme(u8"touch") == nullptr);
@@ -323,9 +337,10 @@ TEST_CASE("Registering a color scheme moves only the unreadable accents", "[them
         },
     });
     REQUIRE(luil::color_scheme_issues(scheme).empty() == false);
-    REQUIRE(luil::register_color_scheme({ .id = u8"brand", .label = u8"Brand" }, scheme));
+    // 프리셋 폴더를 바꾼 구성의 내장 id와 겹치지 않는 이름이다. 내장 id로는 등록하지 못한다.
+    REQUIRE(luil::register_color_scheme({ .id = u8"test-brand", .label = u8"Brand" }, scheme));
 
-    const std::shared_ptr<const luil::ui_color_scheme> kept { luil::find_color_scheme(u8"brand") };
+    const std::shared_ptr<const luil::ui_color_scheme> kept { luil::find_color_scheme(u8"test-brand") };
     REQUIRE(kept != nullptr);
     CHECK(luil::color_scheme_issues(*kept).empty());
     CHECK(kept->accents.default_id() == u8"murky");
@@ -339,8 +354,8 @@ TEST_CASE("Registering a color scheme moves only the unreadable accents", "[them
 
     // 카탈로그를 따르는 색 테마는 등록한 뒤에도 카탈로그를 따른다.
     scheme.accents = {};
-    REQUIRE(luil::register_color_scheme({ .id = u8"brand", .label = u8"Brand" }, scheme));
-    CHECK(luil::find_color_scheme(u8"brand")->accents == luil::accent_list {});
+    REQUIRE(luil::register_color_scheme({ .id = u8"test-brand", .label = u8"Brand" }, scheme));
+    CHECK(luil::find_color_scheme(u8"test-brand")->accents == luil::accent_list {});
 }
 
 TEST_CASE("The preset registry serves several threads at once", "[theme][presets]")
