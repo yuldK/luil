@@ -29,6 +29,10 @@
 # -Symbols는 Release 구성을 심볼 자산(핀의 ReleaseSymbols)으로 받는다. 같은 코드를
 # /Z7로 세운 아카이브라 앱을 /DEBUG로 링크하면 Skia의 심볼이 PDB에 들어가고,
 # /DEBUG 없이 링크한 실행 파일은 기본 자산과 같다. win-x64에만 있다.
+#
+# 요청하지 않은 구성도 핀과 맞고 온전하면 그대로 둔다. 구성 하나를 더 받는다고 다른 구성이
+# 사라지지 않는다. 설치 자리는 새 패키지를 모두 풀어 검사한 뒤에 바꾸며, 비어 있지 않은
+# 폴더는 이 스크립트가 만든 설치본일 때만 바꾼다 (fetch_common.ps1).
 
 [CmdletBinding()]
 param(
@@ -52,6 +56,8 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 # 진행 막대는 Invoke-WebRequest를 몇 배 느리게 만든다.
 $ProgressPreference = 'SilentlyContinue'
+
+. (Join-Path $PSScriptRoot 'fetch_common.ps1')
 
 $repository_root = Split-Path -Parent $PSScriptRoot
 # win-x64는 대상 이름이 없는 옛 경로를 그대로 쓴다. CI와 기존 소비자가 그 경로를 본다.
@@ -95,24 +101,6 @@ function Get-FileHashText {
     return (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
 }
 
-# manifest에 없는 것을 물어도 $null로 답한다.
-# StrictMode에서 없는 속성을 읽으면 예외가 난다. 판번이 다른 설치본
-# (도구사슬을 적지 않던 r1)을 "다르다"로 판정하려면 이 자리가 필요하다 —
-# 예외로 죽는 것과 다시 설치하는 것은 다른 일이다.
-function Get-ManifestValue {
-    param($manifest, [string]$path)
-
-    $current = $manifest
-    foreach ($segment in $path.Split('.')) {
-        if ($null -eq $current -or
-            @($current.PSObject.Properties.Name) -notcontains $segment) {
-            return $null
-        }
-        $current = $current.$segment
-    }
-    return $current
-}
-
 foreach ($field in @('skia_commit', 'png_codec', 'target', 'package_revision', 'toolchain')) {
     if ($null -eq (Get-ManifestValue -manifest $pin -path $field)) {
         throw @"
@@ -124,7 +112,7 @@ commit - the same commit gets packaged more than once. See docs/skia-build.md.
 }
 
 # 핀이 다른 대상의 것이면 받지 않는다. 다른 대상의 패키지를 설치 자리에 풀면
-# configure의 검사가 잡기는 하지만, 그 전에 수백 MB를 받고 기존 설치를 지운다.
+# configure의 검사가 잡기는 하지만, 그 전에 수백 MB를 받고 기존 설치를 바꾼다.
 if ($pin.target -ne $Target) {
     throw @"
 The pin file is for $($pin.target), not $($Target): $PinFile
@@ -180,56 +168,96 @@ function Get-PackageIdentity {
 #  3. 구성마다, 산출물이 그대로 있는가. args.gn은 구성 계약이라 체크섬까지 보고
 #     라이브러리는 크기까지 본다 — 700 MB를 다시 해싱하지 않고도 잘려 나간
 #     설치가 걸린다.
-function Test-Installed {
-    $version_file = Join-Path $Destination 'VERSION.json'
-    if (-not (Test-Path -LiteralPath $version_file -PathType Leaf)) {
-        return $false
-    }
-    try {
-        $installed = Get-Content -Raw -LiteralPath $version_file | ConvertFrom-Json
-    }
-    catch {
-        return $false
-    }
+function Get-BuildName {
+    param([string]$name)
+
+    return 'skia-ui-{0}' -f $name.ToLowerInvariant()
+}
+
+function Test-Identity {
+    param($installed)
+
     foreach ($check in (Get-PackageIdentity -manifest $installed)) {
         if ($check.actual -ne $check.expected) {
             return $false
         }
     }
-    foreach ($name in $configurations) {
-        $record = Get-ManifestValue -manifest $installed -path "configurations.$name"
-        if ($null -eq $record) {
-            return $false
-        }
-        if ((Get-ManifestValue -manifest $record -path 'archive_sha256') -ne
-            $pin.assets.(Get-AssetName -name $name).sha256.ToLowerInvariant()) {
-            return $false
-        }
+    return $true
+}
 
-        $build_directory = Join-Path $Destination ('out\skia-ui-{0}' -f $name.ToLowerInvariant())
-        $arguments_file = Join-Path $build_directory 'args.gn'
-        if (-not (Test-Path -LiteralPath $arguments_file -PathType Leaf)) {
-            return $false
-        }
-        if ((Get-FileHashText -path $arguments_file) -ne
-            (Get-ManifestValue -manifest $record -path 'args_sha256')) {
-            return $false
-        }
+# 설치본의 구성 하나가 $accepted_hashes의 아카이브에서 왔고 그대로 남아 있는지 본다.
+function Test-Configuration {
+    param($installed, [string]$name, [string[]]$accepted_hashes)
 
-        $files = Get-ManifestValue -manifest $record -path 'files'
-        if ($null -eq $files) {
+    $record = Get-ManifestValue -manifest $installed -path "configurations.$name"
+    if ($null -eq $record) {
+        return $false
+    }
+    if ($accepted_hashes -notcontains (Get-ManifestValue -manifest $record -path 'archive_sha256')) {
+        return $false
+    }
+
+    $build_directory = Join-Path $Destination ('out\{0}' -f (Get-BuildName -name $name))
+    $arguments_file = Join-Path $build_directory 'args.gn'
+    if (-not (Test-Path -LiteralPath $arguments_file -PathType Leaf)) {
+        return $false
+    }
+    if ((Get-FileHashText -path $arguments_file) -ne
+        (Get-ManifestValue -manifest $record -path 'args_sha256')) {
+        return $false
+    }
+
+    $files = Get-ManifestValue -manifest $record -path 'files'
+    if ($null -eq $files) {
+        return $false
+    }
+    foreach ($entry in $files.PSObject.Properties) {
+        $installed_file = Get-Item -ErrorAction Ignore `
+            -LiteralPath (Join-Path $build_directory $entry.Name)
+        if ($null -eq $installed_file -or $installed_file.Length -ne
+            (Get-ManifestValue -manifest $entry.Value -path 'size')) {
             return $false
-        }
-        foreach ($entry in $files.PSObject.Properties) {
-            $installed_file = Get-Item -ErrorAction Ignore `
-                -LiteralPath (Join-Path $build_directory $entry.Name)
-            if ($null -eq $installed_file -or $installed_file.Length -ne
-                (Get-ManifestValue -manifest $entry.Value -path 'size')) {
-                return $false
-            }
         }
     }
     return $true
+}
+
+function Test-Installed {
+    $installed = Read-InstallManifest -destination $Destination
+    if ($null -eq $installed -or
+        (Get-ManifestValue -manifest $installed -path 'incomplete') -or
+        -not (Test-Identity -installed $installed)) {
+        return $false
+    }
+    foreach ($name in $configurations) {
+        $hash = $pin.assets.(Get-AssetName -name $name).sha256
+        if (-not (Test-Configuration -installed $installed -name $name -accepted_hashes @($hash))) {
+            return $false
+        }
+    }
+    return $true
+}
+
+# 요청하지 않은 구성 가운데 그대로 둘 것이다. 지금 핀의 패키지이고, 핀의 자산(기본이든
+# 심볼이든)에서 왔고, 온전한 것만이다. 판번이 다른 것은 새 헤더와 어긋나므로 남기지 않는다.
+function Get-KeptConfiguration {
+    $installed = Read-InstallManifest -destination $Destination
+    if ($null -eq $installed -or -not (Test-Identity -installed $installed)) {
+        return
+    }
+    foreach ($name in @('Debug', 'Release')) {
+        if ($configurations -contains $name) {
+            continue
+        }
+        $hashes = @(foreach ($asset_name in @($name, "${name}Symbols")) {
+            if (@($pin.assets.PSObject.Properties.Name) -contains $asset_name) {
+                $pin.assets.$asset_name.sha256
+            }
+        })
+        if (Test-Configuration -installed $installed -name $name -accepted_hashes $hashes) {
+            Write-Output $name
+        }
+    }
 }
 
 if ((Test-Installed) -and -not $Force) {
@@ -239,6 +267,14 @@ if ((Test-Installed) -and -not $Force) {
     Write-Output "  configurations : $($configurations -join ', ')"
     Write-Output 'Give -Force to install it again.'
     return
+}
+
+# 받기 전에 본다. 바꿀 수 없는 자리를 받은 뒤에 알리지 않는다.
+Assert-InstallDestination -destination $Destination -is_installation {
+    param($manifest)
+
+    $null -ne (Get-ManifestValue -manifest $manifest -path 'skia.commit') -and
+    $null -ne (Get-ManifestValue -manifest $manifest -path 'configurations')
 }
 
 # 자산 하나를 확보한다.
@@ -351,12 +387,49 @@ if ($Symbols) {
 Write-Output "Destination    : $Destination"
 
 # 아카이브를 먼저 모두 확보한다.
-# 설치본을 지우는 것은 그 뒤다 — 받지 못할 것을 미리 알면 이미 서 있는
+# 설치본을 바꾸는 것은 그 뒤다 — 받지 못할 것을 미리 알면 이미 서 있는
 # 패키지를 잃지 않는다. 설치 생략 판정이 엄격해진 만큼 이 자리를 지나는 일이
 # 잦아졌고, 실패가 "Skia가 아예 없는 트리"로 끝나서는 안 된다.
 $archives = [ordered]@{}
 foreach ($name in $configurations) {
     $archives[$name] = Resolve-Asset -name $name
+}
+
+# 지금 설치본에서 남길 것과 버릴 것을 바꾸기 전에 정한다.
+$previous = Read-InstallManifest -destination $Destination
+$kept = @(Get-KeptConfiguration)
+$kept_records = [ordered]@{}
+foreach ($name in $kept) {
+    $kept_records[$name] = Get-ManifestValue -manifest $previous -path "configurations.$name"
+}
+foreach ($name in @('Debug', 'Release')) {
+    if ($configurations -notcontains $name -and $kept -notcontains $name -and
+        $null -ne (Get-ManifestValue -manifest $previous -path "configurations.$name")) {
+        Write-Output "dropped        : $name (it does not match the pin file or is not whole)"
+    }
+}
+
+# 합쳐 놓은 것을 그대로 말하는 VERSION.json이다.
+# zip마다 들어 있던 것은 자기 구성 하나만 알고 있다.
+function New-MergedManifest {
+    param($source, $records)
+
+    return [ordered]@{
+        schema                 = 2
+        package_revision       = $pin.package_revision
+        packaged_at            = $source.packaged_at
+        installed_at           = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+        skia                   = [ordered]@{
+            commit    = $pin.skia_commit
+            milestone = $pin.skia_milestone
+            patches   = $source.skia.patches
+        }
+        png_codec              = $pin.png_codec
+        toolchain              = $source.toolchain
+        target                 = $pin.target
+        include_vendor_headers = [bool]$source.include_vendor_headers
+        configurations         = $records
+    }
 }
 
 $staging_root = Join-Path $repository_root 'build\skia-prep-staging'
@@ -365,90 +438,83 @@ if (Test-Path -LiteralPath $staging_root) {
 }
 New-Item -ItemType Directory -Force -Path $staging_root | Out-Null
 
-if (Test-Path -LiteralPath $Destination) {
-    Remove-Item -LiteralPath $Destination -Recurse -Force
-}
-New-Item -ItemType Directory -Force -Path $Destination | Out-Null
+$installed_items = @()
+try {
+    # 모두 풀어 검사한 뒤에야 설치 자리를 건드린다. 어긋난 아카이브가 하나라도 있으면
+    # 이미 서 있는 패키지가 그대로 남는다.
+    $versions = [ordered]@{}
+    foreach ($name in $configurations) {
+        $staging = Join-Path $staging_root $name
+        Expand-Archive -LiteralPath $archives[$name] -DestinationPath $staging -Force
+        $versions[$name] = Test-Package -staging $staging -name $name
+    }
 
-# 구성마다 다른 zip이지만 헤더·고지는 같은 것이 들어 있다.
-# 공통 부분은 처음 한 번만 옮기고, 그 뒤로는 out/ 만 더한다.
-$shared_installed = $false
-$configuration_records = [ordered]@{}
-$packaged_at = ''
-$patches = @()
-$toolchain = $null
-$include_vendor_headers = $false
-foreach ($name in $configurations) {
-    $staging = Join-Path $staging_root $name
-    Expand-Archive -LiteralPath $archives[$name] -DestinationPath $staging -Force
-    $version = Test-Package -staging $staging -name $name
+    # 헤더·고지는 어느 구성의 zip에나 같은 것이 들어 있어 첫 것에서 한 번만 옮긴다.
+    $first_name = $configurations[0]
+    $first_version = $versions[$first_name]
+    $incomplete = New-MergedManifest -source $first_version -records $kept_records
+    $incomplete['incomplete'] = $true
+    Clear-Installation -destination $Destination -incomplete_manifest $incomplete `
+        -kept_builds @($kept | ForEach-Object { Get-BuildName -name $_ })
 
-    if (-not $shared_installed) {
-        foreach ($item in Get-ChildItem -LiteralPath $staging -Force) {
-            if ($item.PSIsContainer -and $item.Name -eq 'out') {
-                continue
-            }
-            Copy-Item -LiteralPath $item.FullName -Destination $Destination -Recurse -Force
+    foreach ($item in Get-ChildItem -LiteralPath (Join-Path $staging_root $first_name) -Force) {
+        if ($item.Name -eq 'VERSION.json' -or ($item.PSIsContainer -and $item.Name -eq 'out')) {
+            continue
         }
-        $shared_installed = $true
-        $packaged_at = $version.packaged_at
-        $patches = $version.skia.patches
-        $toolchain = $version.toolchain
-        $include_vendor_headers = $version.include_vendor_headers
+        Copy-Item -LiteralPath $item.FullName -Destination $Destination -Recurse -Force
+        $installed_items += Join-Path $Destination $item.Name
     }
 
-    $build_name = 'skia-ui-{0}' -f $name.ToLowerInvariant()
     New-Item -ItemType Directory -Force -Path (Join-Path $Destination 'out') | Out-Null
-    Copy-Item -LiteralPath (Join-Path $staging "out\$build_name") `
-        -Destination (Join-Path $Destination "out\$build_name") -Recurse -Force
-    # 이 구성을 어느 아카이브가 설치했는지 함께 적는다.
-    # 다음 실행의 설치 생략 판정이 그 값을 핀과 맞댄다. Resolve-Asset이 이미
-    # 그 해시로 아카이브를 검사했으므로 다시 재지 않는다.
-    $asset = $pin.assets.(Get-AssetName -name $name)
-    $record = [ordered]@{
-        archive        = $asset.file
-        archive_sha256 = $asset.sha256.ToLowerInvariant()
-    }
-    foreach ($entry in $version.configurations.$name.PSObject.Properties) {
-        $record[$entry.Name] = $entry.Value
-    }
-    $configuration_records[$name] = $record
-    Write-Output "installed      : $name"
-}
+    $configuration_records = [ordered]@{}
+    foreach ($name in @('Debug', 'Release')) {
+        if ($kept -contains $name) {
+            $configuration_records[$name] = $kept_records[$name]
+            Write-Output "kept           : $name"
+            continue
+        }
+        if ($configurations -notcontains $name) {
+            continue
+        }
 
-# 합쳐 놓은 것을 그대로 말하는 VERSION.json을 다시 쓴다.
-# zip마다 들어 있던 것은 자기 구성 하나만 알고 있다.
-$merged = [ordered]@{
-    schema                 = 2
-    package_revision       = $pin.package_revision
-    packaged_at            = $packaged_at
-    installed_at           = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
-    skia                   = [ordered]@{
-        commit    = $pin.skia_commit
-        milestone = $pin.skia_milestone
-        patches   = $patches
-    }
-    png_codec              = $pin.png_codec
-    toolchain              = $toolchain
-    target                 = $pin.target
-    include_vendor_headers = [bool]$include_vendor_headers
-    configurations         = $configuration_records
-}
-Set-Content -LiteralPath (Join-Path $Destination 'VERSION.json') `
-    -Value ($merged | ConvertTo-Json -Depth 8) -Encoding UTF8
+        $build_name = Get-BuildName -name $name
+        $build_destination = Join-Path $Destination "out\$build_name"
+        Copy-Item -LiteralPath (Join-Path $staging_root "$name\out\$build_name") `
+            -Destination $build_destination -Recurse -Force
+        $installed_items += $build_destination
 
-Remove-Item -LiteralPath $staging_root -Recurse -Force
+        # 이 구성을 어느 아카이브가 설치했는지 함께 적는다.
+        # 다음 실행의 설치 생략 판정이 그 값을 핀과 맞댄다. Resolve-Asset이 이미
+        # 그 해시로 아카이브를 검사했으므로 다시 재지 않는다.
+        $asset = $pin.assets.(Get-AssetName -name $name)
+        $record = [ordered]@{
+            archive        = $asset.file
+            archive_sha256 = $asset.sha256.ToLowerInvariant()
+        }
+        foreach ($entry in $versions[$name].configurations.$name.PSObject.Properties) {
+            $record[$entry.Name] = $entry.Value
+        }
+        $configuration_records[$name] = $record
+        Write-Output "installed      : $name"
+    }
+
+    Write-InstallManifest -destination $Destination `
+        -manifest (New-MergedManifest -source $first_version -records $configuration_records)
+    $installed_items += Join-Path $Destination 'VERSION.json'
+}
+finally {
+    Remove-Item -LiteralPath $staging_root -Recurse -Force
+}
 
 # 재현 가능한 zip의 수정 시각은 패키지 빌드 시각으로 고정되어 있다. 그 시각이
 # 소비자의 기존 산출물보다 오래되면 Ninja가 바뀐 헤더·라이브러리를 다시 쓰지 않는다.
-# 실제 설치를 마친 파일만 지금 시각으로 갱신한다. 설치 생략 경로는 여기에 오지 않는다.
-$installed_files = @(Get-ChildItem -LiteralPath $Destination -Recurse -File)
+# 실제 설치를 마친 파일만 지금 시각으로 갱신한다. 남긴 구성과 설치 생략 경로는 그대로다.
 $installed_timestamp = [DateTime]::UtcNow
-foreach ($installed_file in $installed_files) {
+foreach ($installed_file in Get-ChildItem -LiteralPath $installed_items -Recurse -File -Force) {
     $installed_file.LastWriteTimeUtc = $installed_timestamp
 }
 
-$size = ($installed_files | Measure-Object -Property Length -Sum).Sum
+$size = (Get-ChildItem -LiteralPath $Destination -Recurse -File -Force | Measure-Object -Property Length -Sum).Sum
 Write-Output ''
 Write-Output ('Skia package ready: {0} ({1:N1} MB)' -f $Destination, ($size / 1MB))
 Write-Output 'Configure luil next - it checks the package on its own:'

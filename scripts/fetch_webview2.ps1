@@ -6,6 +6,8 @@
 # -Offline을 주면 nupkg가 없어도 받으러 가지 않고 실패한다.
 # 페이지 실행에 필요한 Evergreen Runtime은 별도로 설치한다
 # (docs/concepts/consumer-contract.md).
+# 설치 자리는 패키지를 풀어 검사한 뒤에 바꾸며, 비어 있지 않은 폴더는 이 스크립트가 만든
+# 설치본일 때만 바꾼다 (fetch_common.ps1).
 
 [CmdletBinding()]
 param(
@@ -22,6 +24,8 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 # 진행 막대는 Invoke-WebRequest를 몇 배 느리게 만든다.
 $ProgressPreference = 'SilentlyContinue'
+
+. (Join-Path $PSScriptRoot 'fetch_common.ps1')
 
 $repository_root = Split-Path -Parent $PSScriptRoot
 if (-not $PinFile) {
@@ -46,19 +50,12 @@ function Get-FileHashText {
 }
 
 # 이미 이 판번이 설치되어 있는지 본다.
-# 판번이 같고 설치 목록이 모두 있으면 아무것도 하지 않는다.
+# 판번과 아카이브 SHA-256이 핀과 같고 설치 목록이 모두 있으면 아무것도 하지 않는다.
 function Test-Installed {
-    $version_file = Join-Path $Destination 'VERSION.json'
-    if (-not (Test-Path -LiteralPath $version_file -PathType Leaf)) {
-        return $false
-    }
-    try {
-        $installed = Get-Content -Raw -LiteralPath $version_file | ConvertFrom-Json
-    }
-    catch {
-        return $false
-    }
-    if ($installed.version -ne $pin.version) {
+    $installed = Read-InstallManifest -destination $Destination
+    if ($null -eq $installed -or
+        (Get-ManifestValue -manifest $installed -path 'version') -ne $pin.version -or
+        (Get-ManifestValue -manifest $installed -path 'sha256') -ne $pin.asset.sha256) {
         return $false
     }
     foreach ($name in $pin.install.PSObject.Properties.Name) {
@@ -75,6 +72,16 @@ if ((Test-Installed) -and -not $Force) {
     Write-Output "  WebView2 SDK   : $($pin.version)"
     Write-Output 'Give -Force to install it again.'
     return
+}
+
+# 받기 전에 본다. 바꿀 수 없는 자리를 받은 뒤에 알리지 않는다.
+# source까지 맞대는 것은 다른 스크립트의 설치본을 덮지 않기 위해서다.
+Assert-InstallDestination -destination $Destination -is_installation {
+    param($manifest)
+
+    $null -ne (Get-ManifestValue -manifest $manifest -path 'version') -and
+    $null -ne (Get-ManifestValue -manifest $manifest -path 'sha256') -and
+    (Get-ManifestValue -manifest $manifest -path 'source') -eq $pin.source
 }
 
 # nupkg를 확보한다.
@@ -157,39 +164,47 @@ if (Test-Path -LiteralPath $staging) {
 }
 New-Item -ItemType Directory -Force -Path $staging | Out-Null
 
-# nupkg는 zip이다. 확장자를 바꾸지 않아도 -LiteralPath로 그대로 풀린다.
-Expand-Archive -LiteralPath $archive -DestinationPath $staging -Force
+try {
+    # nupkg는 zip이다. 확장자를 바꾸지 않아도 -LiteralPath로 그대로 풀린다.
+    Expand-Archive -LiteralPath $archive -DestinationPath $staging -Force
 
-if (Test-Path -LiteralPath $Destination) {
-    Remove-Item -LiteralPath $Destination -Recurse -Force
-}
-New-Item -ItemType Directory -Force -Path $Destination | Out-Null
-
-# 패키지 안에는 .NET 어셈블리와 WinRT 투영 도구까지 들어 있다.
-# 네이티브 C++ 소비자에게 필요한 것만 평평하게 옮긴다 — 무엇을 옮길지는 핀이 정한다.
-foreach ($name in $pin.install.PSObject.Properties.Name) {
-    $source = Join-Path $staging ($name -replace '/', '\')
-    if (-not (Test-Path -LiteralPath $source -PathType Leaf)) {
-        throw @"
+    # 핀이 달라는 파일이 모두 있는지 본 뒤에야 설치 자리를 건드린다.
+    foreach ($name in $pin.install.PSObject.Properties.Name) {
+        $source = Join-Path $staging ($name -replace '/', '\')
+        if (-not (Test-Path -LiteralPath $source -PathType Leaf)) {
+            throw @"
 The WebView2 SDK package is missing a file the pin file asks for:
   $name
 The package may not be the one the pin describes: $($pin.asset.file)
 "@
+        }
     }
-    Copy-Item -LiteralPath $source -Destination (Join-Path $Destination $pin.install.$name) -Force
-}
 
-Remove-Item -LiteralPath $staging -Recurse -Force
+    # 설치된 판번을 남긴다. 다음 실행이 이것을 보고 건너뛴다.
+    $version = [ordered]@{
+        version = $pin.version
+        target  = $pin.target
+        source  = $pin.source
+        sha256  = $pin.asset.sha256
+    }
+    Clear-Installation -destination $Destination -incomplete_manifest ([ordered]@{
+            version = ''
+            target  = $pin.target
+            source  = $pin.source
+            sha256  = ''
+        })
 
-# 설치된 판번을 남긴다. 다음 실행이 이것을 보고 건너뛴다.
-$version = [ordered]@{
-    version = $pin.version
-    target  = $pin.target
-    source  = $pin.source
-    sha256  = $pin.asset.sha256
+    # 패키지 안에는 .NET 어셈블리와 WinRT 투영 도구까지 들어 있다.
+    # 네이티브 C++ 소비자에게 필요한 것만 평평하게 옮긴다 — 무엇을 옮길지는 핀이 정한다.
+    foreach ($name in $pin.install.PSObject.Properties.Name) {
+        Copy-Item -LiteralPath (Join-Path $staging ($name -replace '/', '\')) `
+            -Destination (Join-Path $Destination $pin.install.$name) -Force
+    }
+    Write-InstallManifest -destination $Destination -manifest $version
 }
-$version_json = $version | ConvertTo-Json -Depth 4
-Set-Content -LiteralPath (Join-Path $Destination 'VERSION.json') -Value $version_json -Encoding utf8NoBOM
+finally {
+    Remove-Item -LiteralPath $staging -Recurse -Force
+}
 
 $installed_bytes = (Get-ChildItem -LiteralPath $Destination -File -Recurse | Measure-Object -Property Length -Sum).Sum
 Write-Output ('Installed      : {0:N1} MB' -f ($installed_bytes / 1MB))
