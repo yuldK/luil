@@ -5747,12 +5747,9 @@ namespace luil {
         for (input_action& action : touch_.has_value() ? end_touch_drag(*touch_, touch_->last_x, touch_->last_y, {}) : end_pointer_drag(pointer_drag_x_, pointer_drag_y_, {}, pointer_drag_modifiers_))
             actions.push_back(std::move(action));
         // 터치 접촉도 거둔다. 남은 손가락의 이벤트는 쥔 접촉이 없어 삼켜진다.
-        touch_.reset();
-        last_view_tap_.reset();
-        view_drag_.reset();
-        pointer_contact_.reset();
-        middle_press_.reset();
-        clear_press();
+        cancel_touch();
+        cancel_pointer_gesture();
+        // OS 파일 끌기의 강조도 거둔다. 유실분에 떠남이 있었으면 거둘 이벤트가 더 오지 않는다.
         abandon_drag();
         auto_scroll_.reset();
         return actions;
