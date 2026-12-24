@@ -103,7 +103,8 @@ namespace luil {
             factor *= shrink;
             const int width { std::max(1, static_cast<int>(std::lround(static_cast<float>(source.width()) * factor))) };
             const int height { std::max(1, static_cast<int>(std::lround(static_cast<float>(source.height()) * factor))) };
-            if (std::max(width, height) < options.minimum_side)
+            // 1×1은 더 줄지 않는다. `minimum_side`가 1 이하면 이 갈래가 없으면 끝나지 않는다.
+            if (std::max(width, height) < options.minimum_side || (current.width() == 1 && current.height() == 1))
             {
                 error = u8"The image does not fit in ";
                 append_number(error, options.maximum_bytes);
