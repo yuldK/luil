@@ -118,6 +118,12 @@ namespace luil::macos {
                 abandon_context_pending_ = true;
             }
 
+            void release_gpu_resources() noexcept override
+            {
+                if (context_ != nullptr && context_->abandoned() == false)
+                    context_->freeGpuResources();
+            }
+
             [[nodiscard]] bool resize(const int width, const int height, std::u8string& error) override
             {
                 static_cast<void>(error);
