@@ -48,7 +48,7 @@ namespace hello {
         }
     }
 
-    std::shared_ptr<const luil::win32::ui_frame> hello_driver::make_frame()
+    std::shared_ptr<const luil::ui_frame> hello_driver::make_frame()
     {
         // 배치 단위 규칙: 설정·길이는 논리 픽셀(96 DPI 기준)이고,
         // arrange의 slot 좌표는 물리 픽셀이다. scale이 그 사이를 잇는다.
@@ -108,7 +108,7 @@ namespace hello {
 
         // 4) frame으로 묶어 게시한다.
         //    frame은 화면의 전부다: tree, (있다면) popup·보조 창, 외양 선호.
-        auto frame { std::make_shared<luil::win32::ui_frame>() };
+        auto frame { std::make_shared<luil::ui_frame>() };
         frame->tree = std::make_shared<const luil::ui_tree>(std::move(root));
         return frame;
     }

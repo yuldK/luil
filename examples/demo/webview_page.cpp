@@ -60,9 +60,9 @@ namespace demo {
         };
 
         // 사건의 이름이다 (상태 줄에 찍힌다).
-        [[nodiscard]] std::u8string_view kind_name(const luil::win32::webview_event_kind kind)
+        [[nodiscard]] std::u8string_view kind_name(const luil::webview_event_kind kind)
         {
-            using luil::win32::webview_event_kind;
+            using luil::webview_event_kind;
             switch (kind)
             {
             case webview_event_kind::navigation_started:
@@ -96,10 +96,10 @@ namespace demo {
         }
 
         // 사건 한 줄이다: 이름 · 주소 · 까닭 · 메시지(앞부분만).
-        [[nodiscard]] std::u8string describe(const luil::win32::webview_event& event)
+        [[nodiscard]] std::u8string describe(const luil::webview_event& event)
         {
             std::u8string line { kind_name(event.kind) };
-            if (event.kind == luil::win32::webview_event_kind::presentation_changed)
+            if (event.kind == luil::webview_event_kind::presentation_changed)
                 line += event.presentation_available ? u8" 가능" : u8" 불가";
             if (event.url.empty() == false)
                 line += u8" · " + event.url;
@@ -144,7 +144,7 @@ namespace demo {
             // 브라우저 프로세스가 죽으면 그 웹뷰는 목록에서 사라진 것과 같다.
             // 다른 id로 다시 실으면 라이브러리가 새로 세운다 (webview.h) — 같은 id를
             // 한 frame 뺐다가 다시 싣는 것과 같은 일을 한 frame에 한다.
-            if (report->event.kind == luil::win32::webview_event_kind::browser_process_failed)
+            if (report->event.kind == luil::webview_event_kind::browser_process_failed)
             {
                 ++generation_;
                 ++navigate_revision_;
@@ -236,12 +236,12 @@ namespace demo {
         return id;
     }
 
-    std::optional<luil::win32::ui_webview> webview_page::webview() const
+    std::optional<luil::ui_webview> webview_page::webview() const
     {
         if (user_data_folder_.empty())
             return std::nullopt;
 
-        luil::win32::ui_webview view {};
+        luil::ui_webview view {};
         view.id = webview_id();
         view.layer = overlay_ ? luil::webview_layer::overlay : luil::webview_layer::underlay;
         view.user_data_folder = user_data_folder_;
@@ -252,16 +252,16 @@ namespace demo {
         view.policy.open_new_windows_here = open_new_windows_here_;
         view.navigate_revision = navigate_revision_;
         view.navigate_url = requested_url_;
-        view.on_event = [](luil::win32::webview_event event) { return luil::app_message { webview_report_intent { std::move(event) } }; };
+        view.on_event = [](luil::webview_event event) { return luil::app_message { webview_report_intent { std::move(event) } }; };
         // 따로 띄운 창에 둘 때는 그 창이 앵커다. 앵커가 바뀌면 웹뷰는 새 창에 다시 서고 문서를 다시 연다.
         if (window_open_)
             view.anchor = std::u8string { webview_window_id };
         return view;
     }
 
-    std::vector<luil::win32::ui_window> webview_page::make_windows(const std::shared_ptr<const luil::ui_style>& style) const
+    std::vector<luil::ui_window> webview_page::make_windows(const std::shared_ptr<const luil::ui_style>& style) const
     {
-        std::vector<luil::win32::ui_window> windows {};
+        std::vector<luil::ui_window> windows {};
         if (window_open_ == false)
             return windows;
         luil::caption_config caption {};
@@ -289,7 +289,7 @@ namespace demo {
         slot->arrange({ .slot = { 0.0f, caption_height, width, height - caption_height }, .scale = scale, .style = style.get() });
         root->add(std::move(slot));
 
-        luil::win32::ui_window window {};
+        luil::ui_window window {};
         window.id = std::u8string { webview_window_id };
         window.caption = std::move(caption);
         window.x = 120.0f;

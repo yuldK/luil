@@ -245,11 +245,11 @@ namespace widgets {
     [[nodiscard]] std::unique_ptr<luil::ui_element> build_toast_overlay(const app_state& state);
 
     // --- logic thread ---
-    class widgets_driver final : public luil::win32::logic_driver
+    class widgets_driver final : public luil::logic_driver
     {
     public:
         void handle(luil::app_message message) override;
-        [[nodiscard]] std::shared_ptr<const luil::win32::ui_frame> make_frame() override;
+        [[nodiscard]] std::shared_ptr<const luil::ui_frame> make_frame() override;
         [[nodiscard]] luil::app_message make_close_message() override;
         [[nodiscard]] bool shutdown_completed() const override;
 
@@ -284,7 +284,7 @@ namespace widgets {
     };
 
     // --- UI thread ---
-    class widgets_delegate final : public luil::win32::window_delegate
+    class widgets_delegate final : public luil::window_delegate
     {
     public:
         [[nodiscard]] luil::app_message make_window_metrics_message(float width, float height, float scale) override;

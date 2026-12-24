@@ -73,7 +73,7 @@ namespace selected_nodes {
             luil::input_action make_text_composition_action(const luil::text_composition_event& event) const override { return luil::make_app_action(event); }
         };
 
-        class delegate final : public luil::win32::window_delegate
+        class delegate final : public luil::window_delegate
         {
         public:
             luil::app_message make_window_metrics_message(const float width, const float height, const float scale) override

@@ -320,7 +320,7 @@ TEST_CASE("The author suggestions say when no author matches", "[demo][workbench
     page.tick(later());
     // popup은 이번에 배치한 콤보를 읽으므로 그 tree를 쥔 채로 묻는다.
     const luil::ui_tree tree { published(page) };
-    const std::vector<luil::win32::ui_popup> popups { page.make_popups(1.0f) };
+    const std::vector<luil::ui_popup> popups { page.make_popups(1.0f) };
     REQUIRE(popups.size() == 1u);
     REQUIRE(popups.front().tree != nullptr);
     const std::u8string id { popups.front().id };
@@ -334,7 +334,7 @@ TEST_CASE("A row menu acts on the row it opened on", "[demo][workbench]")
 {
     demo::workbench_page page {};
     REQUIRE(page.handle(luil::app_message { demo::workbench_menu_intent { u8"trunk/CMakeLists.txt", 10.0f, 20.0f } }));
-    const std::vector<luil::win32::ui_popup> popups { page.make_popups(1.0f) };
+    const std::vector<luil::ui_popup> popups { page.make_popups(1.0f) };
     REQUIRE(popups.size() == 1u);
     REQUIRE(popups.front().tree->duplicate_ids().empty());
     REQUIRE(page.handle(luil::app_message { demo::workbench_menu_select_intent { u8"stage" } }));

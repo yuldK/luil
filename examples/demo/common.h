@@ -5,6 +5,7 @@
 //  - 셸 수준 메시지 (종료·창 크기·페이지 이동·사이드바·팝업 닫기·토스트 요청)
 //  - 페이지들이 같이 쓰는 작은 element와 도우미
 
+#include "luil/app/app_host.h"
 #include "luil/app/file_dialog.h"
 #include "luil/text/text_edit.h"
 #include "luil/theme/ui_style.h"
@@ -19,7 +20,6 @@
 #include "luil/ui/ui_element.h"
 #include "luil/ui/ui_interaction.h"
 #include "luil/ui/ui_tree.h"
-#include "luil/win32/app_host.h"
 
 #include <chrono>
 #include <cstdint>
@@ -187,7 +187,7 @@ namespace demo {
     // 셸이 마지막 값을 들고 있다가 종료 저장에 쓴다.
     struct placement_intent
     {
-        luil::win32::window_placement placement {};
+        luil::window_placement placement {};
     };
 
     struct navigate_intent

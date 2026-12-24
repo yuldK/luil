@@ -8,6 +8,7 @@
 // 라이브러리 부품만으로 버전 관리 도구의 한 화면을 조립하는 것이 이 페이지의 목적이다.
 
 #include "demo/common.h"
+#include "luil/app/app_host.h"
 #include "luil/app/file_dialog.h"
 #include "luil/text/text_edit.h"
 #include "luil/ui/combo_box_element.h"
@@ -19,7 +20,6 @@
 #include "luil/ui/ui_interaction.h"
 #include "luil/ui/undo_commands.h"
 #include "luil/ui/undo_stack.h"
-#include "luil/win32/app_host.h"
 
 #include <chrono>
 #include <cstddef>

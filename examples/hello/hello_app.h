@@ -54,7 +54,7 @@ namespace hello {
     // 모든 메서드는 라이브러리가 만든 logic thread에서 불린다.
     // 예외는 둘뿐이다: make_close_message·shutdown_completed는 종료 절차 중
     // UI thread에서도 불리므로 atomic으로 지킨다.
-    class hello_driver final : public luil::win32::logic_driver
+    class hello_driver final : public luil::logic_driver
     {
     public:
         // app inbox에 든 메시지 1건을 처리한다.
@@ -64,7 +64,7 @@ namespace hello {
         // 처리 후 게시할 화면이다.
         // element tree를 매번 새로 만들어 불변 값으로 게시한다.
         // (tree는 만들고 나면 아무도 고치지 않으므로 세 스레드가 lock 없이 읽는다.)
-        [[nodiscard]] std::shared_ptr<const luil::win32::ui_frame> make_frame() override;
+        [[nodiscard]] std::shared_ptr<const luil::ui_frame> make_frame() override;
 
         // 종료 신호로 쓸 메시지다. 창이 닫힐 때 라이브러리가 inbox에 넣는다.
         [[nodiscard]] luil::app_message make_close_message() override;
@@ -81,7 +81,7 @@ namespace hello {
     };
 
     // --- UI thread: 창 사건을 메시지로 ---
-    class hello_delegate final : public luil::win32::window_delegate
+    class hello_delegate final : public luil::window_delegate
     {
     public:
         // 창 크기·DPI가 바뀌면 라이브러리가 부른다.

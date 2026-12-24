@@ -201,26 +201,26 @@ namespace demo {
             }
         }
 
-        [[nodiscard]] std::u8string taskbar_status_text(const luil::win32::taskbar_status status)
+        [[nodiscard]] std::u8string taskbar_status_text(const luil::taskbar_status status)
         {
             switch (status)
             {
-            case luil::win32::taskbar_status::waiting:
+            case luil::taskbar_status::waiting:
                 return u8"대기 중";
-            case luil::win32::taskbar_status::applied:
+            case luil::taskbar_status::applied:
                 return u8"적용됨";
-            case luil::win32::taskbar_status::unavailable:
+            case luil::taskbar_status::unavailable:
                 return u8"쓸 수 없음";
-            case luil::win32::taskbar_status::failed:
+            case luil::taskbar_status::failed:
                 return u8"실패";
-            case luil::win32::taskbar_status::off:
+            case luil::taskbar_status::off:
             default:
                 return u8"꺼짐";
             }
         }
 
         // 보고를 한 줄로 옮긴다. 요청이 기본값이던 단추는 보고가 없다.
-        [[nodiscard]] std::u8string taskbar_report_text(const std::optional<luil::win32::taskbar_report>& report)
+        [[nodiscard]] std::u8string taskbar_report_text(const std::optional<luil::taskbar_report>& report)
         {
             if (report.has_value() == false)
                 return u8"아직 보고 없음";
@@ -258,23 +258,23 @@ namespace demo {
         }
 
         // 보고를 한 줄로 옮긴다. 셸에 낸 일이 없으면 보고가 없다.
-        [[nodiscard]] std::u8string jump_list_report_text(const std::optional<luil::win32::jump_list_report>& report)
+        [[nodiscard]] std::u8string jump_list_report_text(const std::optional<luil::jump_list_report>& report)
         {
             if (report.has_value() == false)
                 return u8"아직 보고 없음";
             std::u8string text {};
             switch (report->status)
             {
-            case luil::win32::jump_list_status::applied:
+            case luil::jump_list_status::applied:
                 text = u8"적용됨 · 작업 " + to_u8(static_cast<int>(report->tasks)) + u8"개";
                 break;
-            case luil::win32::jump_list_status::removed:
+            case luil::jump_list_status::removed:
                 text = u8"지움";
                 break;
-            case luil::win32::jump_list_status::unavailable:
+            case luil::jump_list_status::unavailable:
                 text = u8"쓸 수 없음";
                 break;
-            case luil::win32::jump_list_status::failed:
+            case luil::jump_list_status::failed:
             default:
                 text = u8"실패";
                 break;
@@ -357,23 +357,23 @@ namespace demo {
             return luil::make_rgba_image(size, size, pixels);
         }
 
-        [[nodiscard]] std::u8string tray_report_text(const std::optional<luil::win32::tray_report>& report)
+        [[nodiscard]] std::u8string tray_report_text(const std::optional<luil::tray_report>& report)
         {
             if (report.has_value() == false)
                 return u8"아직 보고 없음";
             std::u8string text {};
             switch (report->status)
             {
-            case luil::win32::tray_status::waiting:
+            case luil::tray_status::waiting:
                 text = u8"대기 중";
                 break;
-            case luil::win32::tray_status::shown:
+            case luil::tray_status::shown:
                 text = u8"보임";
                 break;
-            case luil::win32::tray_status::failed:
+            case luil::tray_status::failed:
                 text = u8"실패";
                 break;
-            case luil::win32::tray_status::off:
+            case luil::tray_status::off:
             default:
                 text = u8"끔";
                 break;
@@ -394,31 +394,31 @@ namespace demo {
         constexpr std::u8string_view hotkey_extra_id { u8"demo-extra" };
 
         // 보고 하나의 상태를 한마디로 옮긴다. 실패의 영문 진단은 부르는 쪽이 덧붙인다.
-        [[nodiscard]] std::u8string hotkey_status_text(const luil::win32::hotkey_status status)
+        [[nodiscard]] std::u8string hotkey_status_text(const luil::hotkey_status status)
         {
             switch (status)
             {
-            case luil::win32::hotkey_status::registered:
+            case luil::hotkey_status::registered:
                 return u8"등록됨";
-            case luil::win32::hotkey_status::conflict:
+            case luil::hotkey_status::conflict:
                 return u8"충돌";
-            case luil::win32::hotkey_status::reserved:
+            case luil::hotkey_status::reserved:
                 return u8"예약된 조합";
-            case luil::win32::hotkey_status::needs_modifier:
+            case luil::hotkey_status::needs_modifier:
                 return u8"수정자 필요";
-            case luil::win32::hotkey_status::invalid_key:
+            case luil::hotkey_status::invalid_key:
                 return u8"쓸 수 없는 키";
-            case luil::win32::hotkey_status::invalid_id:
+            case luil::hotkey_status::invalid_id:
                 return u8"쓸 수 없는 id";
-            case luil::win32::hotkey_status::failed:
+            case luil::hotkey_status::failed:
             default:
                 return u8"실패";
             }
         }
 
-        [[nodiscard]] const luil::win32::hotkey_report* hotkey_report_of(const std::vector<luil::win32::hotkey_report>& reports, const std::u8string_view id)
+        [[nodiscard]] const luil::hotkey_report* hotkey_report_of(const std::vector<luil::hotkey_report>& reports, const std::u8string_view id)
         {
-            for (const luil::win32::hotkey_report& report : reports)
+            for (const luil::hotkey_report& report : reports)
             {
                 if (report.id == id)
                     return &report;
@@ -428,17 +428,17 @@ namespace demo {
 
         // 반영 줄의 글이다: `등록됨`. 충돌 시험 중이고 둘째 id의 보고가 있으면 ` · 충돌 (demo-extra)`가 이어진다. 끈 동안은 `끔`이다.
         //  - 보고는 끌 때 지우지 않아 지난 충돌 시험의 둘째 id 보고가 남을 수 있다. 시험이 꺼져 있으면 그 보고는 그리지 않는다.
-        [[nodiscard]] std::u8string hotkey_report_text(const bool on, const bool conflict, const std::vector<luil::win32::hotkey_report>& reports)
+        [[nodiscard]] std::u8string hotkey_report_text(const bool on, const bool conflict, const std::vector<luil::hotkey_report>& reports)
         {
             if (on == false)
                 return u8"끔";
-            const luil::win32::hotkey_report* const main_report { hotkey_report_of(reports, hotkey_main_id) };
+            const luil::hotkey_report* const main_report { hotkey_report_of(reports, hotkey_main_id) };
             if (main_report == nullptr)
                 return u8"아직 보고 없음";
             std::u8string text { hotkey_status_text(main_report->status) };
             if (main_report->error.empty() == false)
                 text += u8" (" + main_report->error + u8")";
-            if (const luil::win32::hotkey_report* const extra { conflict ? hotkey_report_of(reports, hotkey_extra_id) : nullptr }; extra != nullptr)
+            if (const luil::hotkey_report* const extra { conflict ? hotkey_report_of(reports, hotkey_extra_id) : nullptr }; extra != nullptr)
                 text += u8" · " + hotkey_status_text(extra->status) + u8" (" + std::u8string { hotkey_extra_id } + u8")";
             return text;
         }
@@ -728,7 +728,7 @@ namespace demo {
             else if (menu->key == u8"hide")
             {
                 // 아이콘이 서 있을 때만 숨긴다. 메뉴 항목도 그때만 켜져 있다.
-                if (tray_report_.has_value() && tray_report_->status == luil::win32::tray_status::shown)
+                if (tray_report_.has_value() && tray_report_->status == luil::tray_status::shown)
                     tray_hidden_ = true;
                 tray_event_ = u8"메뉴: 주 창 숨기기";
             }
@@ -738,7 +738,7 @@ namespace demo {
         {
             tray_report_ = report->report;
             // 아이콘이 내려가면 숨은 주 창을 되살린다.
-            if (report->report.status != luil::win32::tray_status::shown)
+            if (report->report.status != luil::tray_status::shown)
                 tray_hidden_ = false;
             return true;
         }
@@ -780,7 +780,7 @@ namespace demo {
             // 끈 뒤에 늦게 온 보고는 버린다. 항목마다 마지막 보고만 둔다.
             if (hotkey_on_ == false)
                 return true;
-            const auto found { std::find_if(hotkey_reports_.begin(), hotkey_reports_.end(), [report](const luil::win32::hotkey_report& item) { return item.id == report->report.id; }) };
+            const auto found { std::find_if(hotkey_reports_.begin(), hotkey_reports_.end(), [report](const luil::hotkey_report& item) { return item.id == report->report.id; }) };
             if (found != hotkey_reports_.end())
                 *found = report->report;
             else
@@ -1126,7 +1126,7 @@ namespace demo {
         luil::tray_icon icon {};
         icon.icon = tray_pictures_[static_cast<std::size_t>(tray_picture_)];
         icon.tooltip = u8"luil 데모 · 그림 " + to_u8(tray_picture_ + 1);
-        const bool shown { tray_report_.has_value() && tray_report_->status == luil::win32::tray_status::shown };
+        const bool shown { tray_report_.has_value() && tray_report_->status == luil::tray_status::shown };
         luil::menu_config menu {};
         menu.owner = u8"tray";
         menu.items.push_back({ .key = u8"show", .label = u8"창 보이기" });
@@ -1335,13 +1335,13 @@ namespace demo {
         return std::make_shared<const luil::ui_tree>(std::move(root), style);
     }
 
-    std::vector<luil::win32::ui_window> windows_page::make_windows(const std::shared_ptr<const luil::ui_style>& style)
+    std::vector<luil::ui_window> windows_page::make_windows(const std::shared_ptr<const luil::ui_style>& style)
     {
         tool_menu_button_ = nullptr;
-        std::vector<luil::win32::ui_window> windows {};
+        std::vector<luil::ui_window> windows {};
         if (tool_open_)
         {
-            luil::win32::ui_window tool {};
+            luil::ui_window tool {};
             tool.id = u8"tool";
             tool.caption = make_tool_caption();
             tool.x = tool_initial_x;
@@ -1358,7 +1358,7 @@ namespace demo {
         if (taskbar_window_open_)
         {
             // 독립 창이다. 주 창에 매이지 않고 작업 표시줄에 따로 서므로 단추도 따로 있다.
-            luil::win32::ui_window taskbar {};
+            luil::ui_window taskbar {};
             taskbar.id = std::u8string { taskbar_window_id };
             taskbar.caption = make_taskbar_window_caption();
             taskbar.x = taskbar_window_initial_x;
