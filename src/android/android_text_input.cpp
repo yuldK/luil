@@ -350,18 +350,17 @@ namespace luil::android {
             accept_clean(original);
             return;
         }
-        // 한 줄 칸이다. IME가 완료 동작 대신 줄바꿈을 글로 넣으면(키보드의 Enter) 그 글자를
-        // 걷어 내고 Enter로 보낸다. 안드로이드의 한 줄 EditText가 하는 일과 같다.
+        // 한 줄 칸이다. 새로 들어온 글에는 붙여넣기와 같은 규칙을 건다. IME가 완료 동작 대신 줄 바꿈 하나를 글로 넣으면
+        // (키보드의 Enter) 그 글자를 걷어 내고 Enter로 보낸다. 다른 글과 함께 온 줄 바꿈은 붙여 넣은 것이라 확정하지 않는다.
         ime_state state { original };
-        const bool newline { strip_newlines(state) };
+        const single_line_change change { fit_single_line(composing_ ? composed_.text : document_.text, state) };
         accept_clean(state);
-        if (newline)
-        {
-            // IME의 글에서도 걷어 낸다. 다음 동기화가 같은 글이라 넘기지 않으므로 여기서 넘긴다.
-            send(composing_ ? composed_ : document_);
-            if (platform_.submit)
-                platform_.submit();
-        }
+        if (change == single_line_change::none)
+            return;
+        // IME의 글에서도 걷어 낸다. 다음 동기화가 같은 글이라 넘기지 않으므로 여기서 넘긴다.
+        send(document_);
+        if (change == single_line_change::enter && platform_.submit)
+            platform_.submit();
     }
 
     void ime_session::reject_oversized()
@@ -409,31 +408,42 @@ namespace luil::android {
         }
     }
 
-    bool ime_session::strip_newlines(ime_state& state)
+    ime_session::single_line_change ime_session::fit_single_line(const std::u8string_view before, ime_state& state)
     {
-        if (state.text.find(u8'\n') == std::u8string::npos && state.text.find(u8'\r') == std::u8string::npos)
-            return false;
-        // 범위는 UTF-16 단위다. 줄바꿈 글자는 하나가 한 단위라, 그 앞에서 걷어 낸 수만큼 당긴다.
+        const std::u8string_view after { state.text };
+        // IME는 넣은 글이 아니라 글 전체를 보낸다. 그대로 자르면 넣은 자리 뒤의 글까지 사라지므로 새로 들어온 구간
+        // [begin, end)를 먼저 찾는다.
+        //  - 넣은 글은 caret 앞에서 끝난다. caret 뒤가 앞 글의 꼬리와 같으면 그것을 꼬리로 잡는다. 넣은 글이 둘레의
+        //    글과 같은 글자로 시작하거나 끝나도 자리가 밀리지 않는다.
+        const std::size_t caret { utf8_offset_from_utf16(after, state.selection.end) };
+        std::size_t tail { after.size() - caret };
+        if (before.ends_with(after.substr(caret)) == false)
+            tail = static_cast<std::size_t>(std::mismatch(after.rbegin(), after.rend(), before.rbegin(), before.rend()).first - after.rbegin());
+        const std::u8string_view head { after.substr(0, after.size() - tail) };
+        const std::u8string_view before_head { before.substr(0, before.size() - tail) };
+        const std::size_t begin { static_cast<std::size_t>(std::mismatch(head.begin(), head.end(), before_head.begin(), before_head.end()).first - head.begin()) };
+        std::size_t end { head.size() };
+        // 바이트로 견준 꼬리는 글자 가운데에서 시작할 수 있다. 그 글자는 넣은 구간에 둔다.
+        while (end < after.size() && (static_cast<unsigned char>(after[end]) & 0xC0u) == 0x80u)
+            ++end;
+
+        const std::u8string_view inserted { after.substr(begin, end - begin) };
+        const std::size_t kept { single_line_paste_text(inserted).size() };
+        if (kept == inserted.size())
+            return single_line_change::none;
+        const single_line_change change { inserted == u8"\n" ? single_line_change::enter : single_line_change::cut };
+
+        // 범위는 UTF-16 단위다. 버린 구간 뒤의 것은 그만큼 당기고 안의 것은 남긴 글의 끝에 둔다.
+        const std::int32_t first { utf16_offset_from_utf8(after, begin + kept) };
+        const std::int32_t removed { utf16_offset_from_utf8(after, end) - first };
         const auto shift = [&](const std::int32_t index) {
-            if (index < 0)
-                return index;
-            std::int32_t removed { 0 };
-            std::int32_t units { 0 };
-            for (std::size_t offset { 0 }; offset < state.text.size() && units < index; ++offset)
-            {
-                const auto byte { static_cast<unsigned char>(state.text[offset]) };
-                if ((byte & 0xC0u) == 0x80u)
-                    continue;
-                if (byte == '\n' || byte == '\r')
-                    ++removed;
-                units += byte >= 0xF0u ? 2 : 1;
-            }
-            return index - removed;
+            return index <= first ? index : std::max(first, index - removed);
         };
         state.selection = { shift(state.selection.start), shift(state.selection.end) };
-        state.composing = state.composing.defined() ? ime_span { shift(state.composing.start), shift(state.composing.end) } : ime_span {};
-        std::erase_if(state.text, [](const char8_t value) { return value == u8'\n' || value == u8'\r'; });
-        return true;
+        // 다듬은 글은 확정한다. 조합을 남기면 그 글이 초안에 없는 채로 Enter가 가고, IME에 되넘기는 상태에는 조합 범위가 없다.
+        state.composing = {};
+        state.text.erase(begin + kept, end - begin - kept);
+        return change;
     }
 
     void ime_session::detach()

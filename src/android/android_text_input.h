@@ -130,11 +130,23 @@ namespace luil::android {
         [[nodiscard]] std::optional<text_input_target> target() const noexcept;
 
     private:
+        // 한 줄 칸에 온 IME 상태를 다듬은 결과다.
+        enum class single_line_change
+        {
+            // 새로 들어온 글에 줄 바꿈도 탭도 없다. 그대로 받는다.
+            none,
+            // 붙여 넣은 글처럼 첫 줄만 남겼다.
+            cut,
+            // 줄 바꿈 하나만 들어왔다. Enter다.
+            enter,
+        };
+
         void accept_clean(const ime_state& state);
         // 키보드를 이 상태로 둔다. 이미 그 상태면(띄운 것이면 종류까지 같으면) 부르지 않는다.
         void update_keyboard(bool show);
-        // 줄바꿈을 글과 범위에서 걷어 낸다. 걷어 낸 것이 있으면 참이다.
-        [[nodiscard]] static bool strip_newlines(ime_state& state);
+        // IME의 앞 글(`before`)에 견주어 새로 들어온 구간에 붙여넣기와 같은 규칙(`single_line_paste_text`)을 걸고 범위를
+        // 맞춘다. 다듬었으면 조합 범위를 거둔다.
+        [[nodiscard]] static single_line_change fit_single_line(std::u8string_view before, ime_state& state);
         // 조합을 지금 글로 확정하고 조합 표시를 거둔다.
         void finish_composition();
         void send(const text_input_document& document);

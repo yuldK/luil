@@ -588,6 +588,116 @@ TEST_CASE("A newline from the IME becomes Enter in a single line box", "[android
     REQUIRE(platform.sent.back().selection == luil::android::ime_span { 2, 2 });
 }
 
+TEST_CASE("Text with line breaks from the IME keeps its first line in a single line box and does not submit", "[android][ime]")
+{
+    fake_host host {};
+    fake_platform platform {};
+    int submitted { 0 };
+    luil::android::ime_session::platform hooks { platform.hooks() };
+    hooks.submit = [&submitted] { ++submitted; };
+    luil::android::ime_session session { host, std::move(hooks) };
+    host.target = note;
+
+    SECTION("in the middle of the text, keeping what follows")
+    {
+        host.committed = { u8"앞뒤", 3, 3 };
+        session.synchronize();
+        session.accept({ u8"앞one\r\ntwo뒤", { 9, 9 }, {} });
+        REQUIRE(host.edits.size() == 1u);
+        REQUIRE(host.edits.back().text == u8"앞one뒤");
+        REQUIRE(host.edits.back().offset == 6u);
+        REQUIRE(host.edits.back().anchor == 6u);
+        REQUIRE(platform.sent.back().text == u8"앞one뒤");
+        REQUIRE(platform.sent.back().selection == luil::android::ime_span { 4, 4 });
+    }
+    SECTION("a trailing break after a password or an address")
+    {
+        session.synchronize();
+        // GameTextInput의 한 줄 거르개는 LF만 지우므로 CRLF는 CR로 온다.
+        session.accept({ u8"secret\r", { 7, 7 }, {} });
+        REQUIRE(host.edits.size() == 1u);
+        REQUIRE(host.edits.back().text == u8"secret");
+        REQUIRE(platform.sent.back().selection == luil::android::ime_span { 6, 6 });
+    }
+    SECTION("a trailing line feed")
+    {
+        session.synchronize();
+        session.accept({ u8"secret\n", { 7, 7 }, {} });
+        REQUIRE(host.edits.back().text == u8"secret");
+    }
+    SECTION("a tab ends the line too")
+    {
+        session.synchronize();
+        session.accept({ u8"name\tvalue", { 10, 10 }, {} });
+        REQUIRE(host.edits.back().text == u8"name");
+    }
+    SECTION("pasted text that begins like the text after it")
+    {
+        host.committed = { u8"line", 0, 0 };
+        session.synchronize();
+        session.accept({ u8"line\rfooline", { 8, 8 }, {} });
+        REQUIRE(host.edits.back().text == u8"lineline");
+        REQUIRE(host.edits.back().offset == 4u);
+    }
+    SECTION("a leading break puts nothing in")
+    {
+        host.committed = { u8"ab", 2, 2 };
+        session.synchronize();
+        session.accept({ u8"ab\r\nfoo", { 7, 7 }, {} });
+        REQUIRE(host.edits.empty());
+        REQUIRE(platform.sent.back().text == u8"ab");
+        REQUIRE(platform.sent.back().selection == luil::android::ime_span { 2, 2 });
+    }
+
+    REQUIRE(submitted == 0);
+}
+
+TEST_CASE("A break already in a single line draft does not submit when the text changes", "[android][ime]")
+{
+    fake_host host {};
+    fake_platform platform {};
+    int submitted { 0 };
+    luil::android::ime_session::platform hooks { platform.hooks() };
+    hooks.submit = [&submitted] { ++submitted; };
+    luil::android::ime_session session { host, std::move(hooks) };
+    host.target = note;
+    host.committed = { u8"a\nb", 3, 3 };
+    session.synchronize();
+
+    // 앱이 담아 둔 줄 바꿈은 새로 들어온 것이 아니다.
+    session.accept({ u8"a\nbc", { 4, 4 }, {} });
+    REQUIRE(host.edits.back().text == u8"a\nbc");
+    // caret만 옮긴 상태도 같다.
+    session.accept({ u8"a\nbc", { 0, 0 }, {} });
+    REQUIRE(host.edits.back().text == u8"a\nbc");
+    REQUIRE(host.edits.back().offset == 0u);
+    REQUIRE(submitted == 0);
+}
+
+TEST_CASE("Enter from the IME while composing commits the composed text before submitting", "[android][ime]")
+{
+    fake_host host {};
+    fake_platform platform {};
+    std::size_t edits_at_submit { 0 };
+    int submitted { 0 };
+    luil::android::ime_session::platform hooks { platform.hooks() };
+    hooks.submit = [&] {
+        ++submitted;
+        edits_at_submit = host.edits.size();
+    };
+    luil::android::ime_session session { host, std::move(hooks) };
+    host.target = note;
+    session.synchronize();
+
+    session.accept({ u8"한", { 1, 1 }, { 0, 1 } });
+    REQUIRE(session.composing());
+    session.accept({ u8"한\n", { 2, 2 }, { 0, 1 } });
+    REQUIRE(session.composing() == false);
+    REQUIRE(submitted == 1);
+    REQUIRE(edits_at_submit == 1u);
+    REQUIRE(host.edits.back().text == u8"한");
+}
+
 TEST_CASE("A dismissed keyboard comes back when the box is pressed again", "[android][ime]")
 {
     fake_host host {};
