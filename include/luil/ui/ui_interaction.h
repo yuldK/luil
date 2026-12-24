@@ -1244,6 +1244,9 @@ namespace luil {
         bool submenu_opened_by_key_ { false };
         // 지난번에 본 메뉴 막대의 깊이 0 메뉴의 owner(항목 키)다. 바뀌면(←/→·hover·Alt+글자) 새 메뉴라 강조를 다시 세운다.
         std::u8string menu_bar_menu_ {};
+        // 강조한 항목이 사라져 기본 항목으로 옮긴 강조다. 그동안은 기본 항목이 바뀌면 강조도 따라간다. ↑↓·접근 키가
+        // 강조를 다시 옮기면 거짓이 된다.
+        bool menu_highlight_follows_default_ { false };
 
         // 마지막으로 본 포인터 위치·시각·표면이다.
         // 포인터가 머문 채 내용만 스크롤되면 (휠) 새

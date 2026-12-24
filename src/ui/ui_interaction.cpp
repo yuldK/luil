@@ -4205,6 +4205,8 @@ namespace luil {
             const std::vector<ui_element_id> items { tree.ids_of_kind(kinds.item) };
             if (items.empty())
                 return std::vector<input_action> {};
+            // 사람이 강조를 옮긴다. 기본 항목을 따라가지 않는다.
+            menu_highlight_follows_default_ = false;
 
             // 현재 강조 위치다.
             // 없으면 아래는 처음부터, 위는 끝부터 시작한다.
@@ -4274,6 +4276,7 @@ namespace luil {
                 matches.push_back({ kinds.item, item.key });
         if (matches.empty())
             return std::nullopt;
+        menu_highlight_follows_default_ = false;
 
         // 여럿이면 지금 강조 다음의 것으로 강조만 옮긴다. 끝에서 처음으로 돈다.
         if (matches.size() > 1)
@@ -5211,6 +5214,7 @@ namespace luil {
             context_menu_open_ = menu_open;
             snapshot_.menu_highlight = {};
             snapshot_.menu_surface.clear();
+            menu_highlight_follows_default_ = false;
         }
         if (menu_open == false)
         {
@@ -5251,6 +5255,26 @@ namespace luil {
         menu_depth_ = depth;
         menu_anchor_ = deepest.menu != nullptr ? deepest.menu->config().anchor_key : std::u8string {};
         menu_parent_surface_ = deepest.menu != nullptr ? deepest.menu->config().parent_surface : std::u8string {};
+
+        // 강조한 항목이 그 표면의 새 tree에서 사라졌다 (질의로 다시 거른 명령 팔레트, 바뀐 항목 목록). 남겨 두면 화면은
+        // 기본 항목을 강조처럼 그리는데 화면 읽기는 없는 항목을 가리켜 아무것도 읽지 않는다.
+        //  - Enter가 고를 것과 같은 것을 가리킨다: 가장 깊은 메뉴에 고를 수 있는 기본 항목이 있으면 그것, 없으면 지운다.
+        //  - 그렇게 옮긴 강조는 기본 항목을 따라간다. 다음 거름에서 기본 항목이 바뀌면 함께 옮긴다.
+        if (const ui_tree* const held { surface_tree(snapshot_.menu_surface) }; held != nullptr && snapshot_.menu_highlight != ui_element_id {})
+        {
+            ui_element_id fallback {};
+            if (deepest.menu != nullptr && snapshot_.menu_surface == deepest.surface)
+                for (const menu_item_config& item : deepest.menu->config().items)
+                    if (item.key == deepest.menu->config().default_key && menu_item_selectable(item))
+                        fallback = { menu->item, item.key };
+            const bool gone { held->find(snapshot_.menu_highlight) == nullptr };
+            if (gone)
+                menu_highlight_follows_default_ = fallback != ui_element_id {};
+            if (gone || (menu_highlight_follows_default_ && fallback != ui_element_id {}))
+                snapshot_.menu_highlight = fallback;
+            if (snapshot_.menu_highlight == ui_element_id {})
+                snapshot_.menu_surface.clear();
+        }
 
         // 막대의 깊이 0 메뉴가 섰거나 바뀌었다 (←/→·hover·Alt+글자). 바뀐 메뉴는 새 메뉴라 옛 강조를 버린다.
         //  - 키보드로 연 막대(`state.keyboard`)의 메뉴는 첫 활성 항목을 강조한다. 포인터로 연 메뉴는 지금처럼 강조 없이 선다.
