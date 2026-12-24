@@ -861,6 +861,48 @@ TEST_CASE("A text store leaves the document alone when it cannot take the text",
     REQUIRE(host.edits.empty());
 }
 
+// surrogate 쌍은 갈라지지 않으므로 그 가운데를 가리킨 구간은 글자 시작으로 당겨진다. 받은 자리를 그대로 답하면
+// TIP이 아는 글과 문서가 한 단위씩 어긋난다.
+TEST_CASE("A text store reports the range it changed when an end falls inside a surrogate pair", "[win32][tsf]")
+{
+    struct expectation
+    {
+        LONG start;
+        LONG end;
+        std::wstring_view inserted;
+        TS_TEXTCHANGE change;
+        std::u8string_view text;
+    };
+    // "a😀b"는 ACP로 a(0) 😀(1, 2) b(3)다.
+    const expectation cases[] {
+        { 2, 3, L"x", { 1, 3, 2 }, u8"axb" },
+        { 1, 2, L"x", { 1, 1, 2 }, u8"ax😀b" },
+        { 2, 2, L"😁", { 1, 1, 3 }, u8"a😁😀b" },
+        { 1, 3, L"xy", { 1, 3, 3 }, u8"axyb" },
+    };
+    for (const expectation& expected : cases)
+    {
+        stub_host host {};
+        counting_sink sink {};
+        const store_pointer store { luil::win32::create_text_store_for_test(host) };
+        REQUIRE(store->AdviseSink(IID_ITextStoreACPSink, &sink, TS_AS_ALL_SINKS) == S_OK);
+        luil::win32::reset_text_store_document_for_test(*store, luil::text_input_target { 1 }, { u8"a😀b", 0u, 0u });
+
+        TS_TEXTCHANGE change { -1, -1, -1 };
+        sink.on_lock = [&]() -> HRESULT {
+            return store->SetText(0, expected.start, expected.end, expected.inserted.data(), static_cast<ULONG>(expected.inserted.size()), &change);
+        };
+        HRESULT result { E_FAIL };
+        REQUIRE(store->RequestLock(TS_LF_SYNC | TS_LF_READWRITE, &result) == S_OK);
+        REQUIRE(result == S_OK);
+        CHECK(change.acpStart == expected.change.acpStart);
+        CHECK(change.acpOldEnd == expected.change.acpOldEnd);
+        CHECK(change.acpNewEnd == expected.change.acpNewEnd);
+        REQUIRE(host.edits.size() == 1u);
+        CHECK(host.edits[0].text == expected.text);
+    }
+}
+
 // 앱의 글에 잘못된 바이트가 섞여도 읽는 글과 알린 길이가 같아야 한다.
 TEST_CASE("A text store reads broken UTF-8 as replacement characters of the same length", "[win32][tsf]")
 {

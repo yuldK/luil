@@ -544,14 +544,18 @@ namespace luil::win32 {
                 if (const HRESULT read { read_inserted_text(pchText, cch, inserted) }; FAILED(read))
                     return read;
 
+                // 받은 끝이 surrogate 쌍 가운데면 글자 시작으로 당겨진다. TIP에는 실제로 바꾼 구간을 알린다.
+                const LONG changed_start { acp_from_utf8(document_.text, begin) };
+                const LONG changed_end { acp_from_utf8(document_.text, finish) };
+
                 document_.text.replace(begin, finish - begin, inserted);
                 document_.caret = begin + inserted.size();
                 document_.anchor = document_.caret;
                 dirty_ = true;
 
-                pChange->acpStart = acpStart;
-                pChange->acpOldEnd = acpEnd;
-                pChange->acpNewEnd = acpStart + static_cast<LONG>(cch);
+                pChange->acpStart = changed_start;
+                pChange->acpOldEnd = changed_end;
+                pChange->acpNewEnd = changed_start + acp_length(inserted);
                 return S_OK;
             }
 
