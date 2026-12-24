@@ -145,7 +145,8 @@ namespace luil {
         // SVG의 요소 수와 Lottie의 객체 수 상한이다. 0이면 라이브러리 기본값(100만)이다.
         //
         // 참조(`<use>`, `url(#…)`, `refId`)를 펼쳐 센 수이고, 참조를 적은 수도 같은 값으로 막는다.
-        // 넘으면 `unsupported_format`이다.
+        // 적은 양보다 일이 불어나는 것(같은 결과를 거듭 받는 filter, 윤곽을 합치는 `clipPath`·offset·merge,
+        // 도형을 되풀이하는 repeater)은 요소 몇 개만큼의 일인지로 바꿔 더한다. 넘으면 `unsupported_format`이다.
         //  - 지도나 도면처럼 정말로 큰 문서를 여는 앱이 올리고, 받은 아이콘만 여는 앱이 내린다.
         //  - **올리면 메모리와 시간은 앱의 책임이다.** 둘 다 이 수에 비례해 늘고, 문서를 짓고 그리는
         //    동안에는 `cancelled`를 물을 자리가 없다.
@@ -400,7 +401,7 @@ namespace luil {
     //    `max_source_pixels`는 `data:`로 품은 그림에 걸며, `cancelled`는 읽는 중, 문서를 풀기
     //    전과 뒤, 품은 그림을 펴기 전, 그린 뒤에 묻는다. `max_document_elements`는 아래 요소 수의
     //    상한이다. `incomplete`는 뜻이 없다 — 잘린 XML은 문서가 아니라 `unsupported_format`이다.
-    //  - 요소가 256단 넘게 겹치거나(참조를 따라간 것까지), 참조를 펼친 요소가
+    //  - 요소가 256단 넘게 겹치거나(참조를 따라간 것까지), 참조를 펼친 요소와 불어나는 일의 합이
     //    `max_document_elements`(기본 100만)를 넘거나, 참조가 자기를 다시 거치는 문서는
     //    `unsupported_format`이다. 깊이는 stack을 많이 쓰는 자리를 여러 단으로 센다: pattern은
     //    12단, 이어받는 filter primitive는 하나에 8단, `clip-path`·`mask`·글 요소는 2단이다.
@@ -436,7 +437,7 @@ namespace luil {
     //    (`load_svg_file`과 같은 뜻이다). `cancelled`는 읽는 중, 장면을 짓기 전, 품은 그림을
     //    펴기 전, 장면을 지은 뒤에 묻는다.
     //  - 길이나 장 빠르기가 없는 파일은 `no_pixels`다.
-    //  - JSON이 256단 넘게 겹치거나(`refId`를 따라간 것까지), `refId`를 펼친 객체가
+    //  - JSON이 256단 넘게 겹치거나(`refId`를 따라간 것까지), `refId`를 펼친 객체와 불어나는 일의 합이
     //    `max_document_elements`(기본 100만)를 넘거나, precomp가 자기를 다시 부르는 파일은
     //    `unsupported_format`이다. 나란히 적었어도 재귀로 이어지는 것은 깊이로 센다: 레이어의 효과는
     //    하나에 8단, 레이어 스타일과 도형을 바꾸는 항목(trim path 따위), `parent`로 이은 부모는 1단이다.

@@ -141,6 +141,18 @@ namespace luil {
         // 문서가 품은 셰이더 효과 하나가 읽는 그림과 레이어의 상한이다. 까닭은 같고, 그 그리기에는 가위의
         // mask와 바탕만 더 들어 둘을 남긴다.
         constexpr std::size_t maximum_lottie_shader_children { 6 };
+        // 문서에 적은 양보다 일이 훨씬 많아지는 도형 항목의 셈이다. 객체 몇 개만큼의 일인가로 바꾸어 객체 수에
+        // 더하므로 상한은 `max_document_elements` 하나다.
+        //
+        // offset과 merge는 윤곽을 합친다. 그 일은 선들이 서로 가로지르는 자리의 수의 제곱인데, 점은 키프레임을
+        // 따라 움직이므로 모든 선이 가로지르는 것으로 본다 — 점 수의 네제곱이다.
+        constexpr double lottie_joined_points_per_object { 262144.0 };
+        // 점마다 한 번 거치는 일이다.
+        constexpr double lottie_points_per_object { 4.0 };
+        // 키프레임이 정하는 수는 읽은 값 가운데 가장 큰 것으로 보고, 알 수 없으면 Skottie가 멈추는 값이다.
+        constexpr double maximum_lottie_copies { 1024.0 };
+        constexpr double maximum_lottie_star_points { 100000.0 };
+        constexpr double lottie_box_points { 8.0 };
         // 훑는 동안 접었는지를 묻는 간격이다.
         constexpr std::size_t lottie_scan_cancel_bytes { 1u << 20 };
 
@@ -358,6 +370,143 @@ namespace luil {
             return static_cast<int>(*value);
         }
 
+        // 도형 배열의 항목이다. 한 객체에 `ty`를 거듭 적으면 적은 것을 모두 센다.
+        enum lottie_item : unsigned int
+        {
+            lottie_item_path = 1u << 0,
+            lottie_item_box = 1u << 1,
+            lottie_item_star = 1u << 2,
+            lottie_item_paint = 1u << 3,
+            lottie_item_trim = 1u << 4,
+            lottie_item_round = 1u << 5,
+            lottie_item_pucker = 1u << 6,
+            lottie_item_offset = 1u << 7,
+            lottie_item_merge = 1u << 8,
+            lottie_item_repeater = 1u << 9,
+        };
+
+        [[nodiscard]] unsigned int item_of(const std::string_view type) noexcept
+        {
+            if (type == "sh")
+                return lottie_item_path;
+            if (type == "rc" || type == "el")
+                return lottie_item_box;
+            if (type == "sr")
+                return lottie_item_star;
+            if (type == "fl" || type == "st" || type == "gf" || type == "gs")
+                return lottie_item_paint;
+            if (type == "tm")
+                return lottie_item_trim;
+            if (type == "rd")
+                return lottie_item_round;
+            if (type == "pb")
+                return lottie_item_pucker;
+            if (type == "op")
+                return lottie_item_offset;
+            if (type == "mm")
+                return lottie_item_merge;
+            return type == "rp" ? lottie_item_repeater : 0u;
+        }
+
+        // 도형 배열에 모인 윤곽들의 점이다.
+        struct lottie_outlines
+        {
+            double points { 0.0 };
+            // 처음 적은 점과, pucker를 한 번 걸 때 더해지는 점이다.
+            double written { 0.0 };
+            double ends { 0.0 };
+            // 윤곽마다 점 수의 네제곱을 더한 것과, 칠마다 그때까지의 점을 모두 합쳐 네제곱한 것을 더한 것이다.
+            double each { 0.0 };
+            double joined { 0.0 };
+            // 윤곽이 둘 이상인가. 하나는 합칠 것이 없다.
+            bool several { false };
+        };
+
+        struct lottie_shapes
+        {
+            // 뒤에 올 칠이 받을 윤곽과, 이미 적은 칠들이 받은 윤곽이다. 도형을 바꾸는 항목은 앞에 적은 칠에도 걸린다.
+            lottie_outlines open {};
+            lottie_outlines painted {};
+            // 그리는 수다. repeater가 곱한다.
+            double drawn { 0.0 };
+            // 윤곽을 바꾸고 합치는 일이다.
+            double work { 0.0 };
+        };
+
+        [[nodiscard]] double fourth_power(const double value) noexcept
+        {
+            return value * value * value * value;
+        }
+
+        // 다른 묶음의 것을 더한다. 둘 다 윤곽이 있어 여럿이 되는지는 부르는 쪽이 본다 — 칠끼리는 합쳐지지 않는다.
+        void add_outlines(lottie_outlines& target, const lottie_outlines& other) noexcept
+        {
+            target.points += other.points;
+            target.written += other.written;
+            target.ends += other.ends;
+            target.each += other.each;
+            target.joined += other.joined;
+            target.several = target.several || other.several;
+        }
+
+        // 점이 `added`만큼 는 윤곽이다. 네제곱은 늘어난 비율로 어림한다.
+        void grow_outlines(lottie_outlines& outlines, const double added) noexcept
+        {
+            if (outlines.points <= 0.0)
+                return;
+            const double ratio { fourth_power((outlines.points + added) / outlines.points) };
+            outlines.points += added;
+            outlines.each *= ratio;
+            outlines.joined *= ratio;
+        }
+
+        // 항목 하나를 적은 순서대로 도형 배열에 더한다. `points`는 경로에 적은 점, `amount`는 별의 꼭짓점이나
+        // repeater의 사본 수, `joins`는 merge가 이어 붙이지 않고 합치는가다.
+        void add_item(lottie_shapes& shapes, const unsigned int items, const double points, const double amount, const bool joins) noexcept
+        {
+            const auto add_outline = [&shapes](const double count) {
+                add_outlines(shapes.open, { .points = count, .written = count, .ends = 2.0, .each = fourth_power(count), .several = shapes.open.points > 0.0 });
+            };
+            if ((items & lottie_item_path) != 0u)
+                add_outline(points);
+            if ((items & lottie_item_box) != 0u)
+                add_outline(lottie_box_points);
+            if ((items & lottie_item_star) != 0u)
+                add_outline(2.0 * std::clamp(amount, 1.0, maximum_lottie_star_points));
+            if ((items & lottie_item_paint) != 0u)
+            {
+                shapes.drawn += 1.0 + shapes.open.points / lottie_points_per_object;
+                lottie_outlines painted { shapes.open };
+                painted.joined = fourth_power(painted.points);
+                add_outlines(shapes.painted, painted);
+            }
+
+            if ((items & (lottie_item_trim | lottie_item_round | lottie_item_pucker | lottie_item_offset | lottie_item_merge)) != 0u)
+                shapes.work += (shapes.open.points + shapes.painted.points) / lottie_points_per_object;
+            if ((items & lottie_item_offset) != 0u)
+                shapes.work += (shapes.open.each + shapes.painted.each) / lottie_joined_points_per_object;
+            for (lottie_outlines* const outlines : { &shapes.open, &shapes.painted })
+            {
+                if ((items & (lottie_item_round | lottie_item_offset)) != 0u)
+                    grow_outlines(*outlines, outlines->written);
+                if ((items & lottie_item_pucker) != 0u)
+                {
+                    grow_outlines(*outlines, outlines->ends);
+                    outlines->ends *= 2.0;
+                }
+                if ((items & lottie_item_merge) != 0u)
+                {
+                    const double joined { outlines == &shapes.open ? fourth_power(outlines->points) : outlines->joined };
+                    if (joins && outlines->several)
+                        shapes.work += joined / lottie_joined_points_per_object;
+                    outlines->each = joined;
+                    outlines->several = false;
+                }
+            }
+            if ((items & lottie_item_repeater) != 0u)
+                shapes.drawn *= std::clamp(amount + 0.5, 1.0, maximum_lottie_copies);
+        }
+
         // 앞의 도형을 감싸는 항목인가 (merge, trim, 모서리 둥글리기, offset, pucker, repeater, zigzag).
         [[nodiscard]] bool shape_modifier(const std::string_view type) noexcept
         {
@@ -398,6 +547,10 @@ namespace luil {
                 style,
                 shapes,
                 shape,
+                // 도형 항목의 수 하나(별의 `pt`, repeater의 `c`)와 그 키프레임이다.
+                amount,
+                masks,
+                mask,
             };
             struct json_frame
             {
@@ -431,6 +584,13 @@ namespace luil {
                 bool shader { false };
                 bool displacement { false };
                 std::optional<int> displaced {};
+                // 이 안에 적은 경로의 점과, `amount`에서 읽은 가장 큰 수다. 도형 항목과 마스크까지 올라간다.
+                double points { 0.0 };
+                double amount { 0.0 };
+                // `shape`의 항목과 merge가 합치는가, 그리고 도형 배열이나 묶음에 모인 것이다.
+                unsigned int items { 0 };
+                bool joins { false };
+                lottie_shapes shapes {};
             };
 
             std::vector<json_frame> stack {};
@@ -442,10 +602,16 @@ namespace luil {
                 if (stack.empty())
                     return json_role::other;
                 const json_frame& parent { stack.back() };
+                if (parent.role == json_role::amount)
+                    return json_role::amount;
                 if (object)
                 {
                     switch (parent.role)
                     {
+                    case json_role::shape:
+                        return parent.key == "pt" || parent.key == "c" ? json_role::amount : json_role::other;
+                    case json_role::masks:
+                        return json_role::mask;
                     case json_role::layers:
                         return json_role::layer;
                     case json_role::effects:
@@ -470,6 +636,8 @@ namespace luil {
                     return json_role::shapes;
                 if (parent.role == json_role::layer && parent.key == "ef")
                     return json_role::effects;
+                if (parent.role == json_role::layer && parent.key == "masksProperties")
+                    return json_role::masks;
                 if (parent.role == json_role::effect && parent.key == "ef")
                     return json_role::properties;
                 return parent.role == json_role::layer && parent.key == "sy" ? json_role::styles : json_role::other;
@@ -500,6 +668,19 @@ namespace luil {
                 json_frame frame { std::move(stack.back()) };
                 stack.pop_back();
                 lottie_unit& unit { structure.units[current] };
+                // 셈이 넘쳐 수가 아니게 된 것도 상한을 넘은 것이다.
+                const auto count_work = [&unit, limit = structure.object_limit](const double work) {
+                    unit.objects += work <= static_cast<double>(limit) ? static_cast<std::uint64_t>(work) : limit + 1;
+                };
+                // 묶음의 윤곽과 칠은 바깥 배열의 뒤에 오는 항목도 받는다.
+                const auto add_group = [](lottie_shapes& shapes, const lottie_shapes& group) {
+                    const bool several { shapes.open.points > 0.0 && group.open.points > 0.0 };
+                    add_outlines(shapes.open, group.open);
+                    shapes.open.several = shapes.open.several || several;
+                    add_outlines(shapes.painted, group.painted);
+                    shapes.drawn += group.drawn;
+                    shapes.work += group.work;
+                };
                 if (frame.role == json_role::layer)
                 {
                     frame.link.unit = current;
@@ -529,6 +710,37 @@ namespace luil {
                 else if (frame.role == json_role::style)
                 {
                     ++stack[stack.size() - 2].wraps;
+                }
+                else if (frame.role == json_role::shape)
+                {
+                    add_group(stack.back().shapes, frame.shapes);
+                    add_item(stack.back().shapes, frame.items, frame.points, frame.amount, frame.joins);
+                }
+                else if (frame.role == json_role::shapes)
+                {
+                    // 한 묶음에 `it`을 거듭 적으면 어느 것이 그려질지 따지지 않고 모두 센다.
+                    if (stack.back().role == json_role::shape)
+                        add_group(stack.back().shapes, frame.shapes);
+                    else
+                        count_work(frame.shapes.drawn + frame.shapes.work);
+                }
+                else if (frame.role == json_role::mask)
+                {
+                    add_item(stack.back().shapes, lottie_item_path, frame.points, 0.0, false);
+                }
+                else if (frame.role == json_role::masks)
+                {
+                    // 마스크가 여럿이면 merge처럼 합친다.
+                    add_item(frame.shapes, lottie_item_merge, 0.0, 0.0, true);
+                    count_work(frame.shapes.work);
+                }
+                if (stack.empty() == false && frame.role != json_role::shape && frame.role != json_role::mask)
+                {
+                    json_frame& outer { stack.back() };
+                    const bool vertices { frame.object == false && outer.object && outer.key == "v" };
+                    outer.points = std::max({ outer.points, frame.points, vertices ? static_cast<double>(frame.children) : 0.0 });
+                    if (frame.role == json_role::amount)
+                        outer.amount = std::max(outer.amount, frame.amount);
                 }
                 // 감싸는 것은 이 안에서 부른 precomp도 감싼다.
                 if (frame.wraps > 0)
@@ -564,8 +776,12 @@ namespace luil {
                     std::string value { read_json_string(text, position) };
                     if (stack.empty() || stack.back().object == false)
                         continue;
-                    if (stack.back().role == json_role::shape && stack.back().expects_key == false && stack.back().key == "ty" && shape_modifier(value))
-                        ++stack[stack.size() - 2].wraps;
+                    if (stack.back().role == json_role::shape && stack.back().expects_key == false && stack.back().key == "ty")
+                    {
+                        if (shape_modifier(value))
+                            ++stack[stack.size() - 2].wraps;
+                        stack.back().items |= item_of(value);
+                    }
                     if (stack.back().role == json_role::effect && stack.back().expects_key == false && stack.back().key == "mn")
                     {
                         json_frame& effect { stack.back() };
@@ -573,6 +789,13 @@ namespace luil {
                         effect.tables = std::max(effect.tables, effect_tables(value));
                         effect.shader = effect.shader || value == "SkSL Shader";
                         effect.displacement = effect.displacement || value == "ADBE Displacement Map";
+                    }
+                    // 값을 문서의 다른 자리(`slots`)에서 가져온다. 그 값을 찾아가지 않고 가장 큰 것으로 본다. 경로면 문서가
+                    // 담을 수 있는 만큼의 점(`[0,0],`)이다.
+                    if (stack.back().expects_key && value == "sid")
+                    {
+                        stack.back().amount = std::numeric_limits<double>::max();
+                        stack.back().points = static_cast<double>(text.size()) / 6.0;
                     }
                     if (stack.back().expects_key)
                         stack.back().key = std::move(value);
@@ -588,7 +811,7 @@ namespace luil {
                     const bool object { character == '{' };
                     const bool asset { object && stack.size() == 2 && stack[0].key == "assets" && stack[1].object == false };
                     json_frame frame { .object = object, .expects_key = object, .role = role_of(object), .first_layer = layers.size(), .unit_root = stack.empty(), .asset = asset, .outer_unit = current, .outer_base = base };
-                    if (object && stack.empty() == false)
+                    if (stack.empty() == false)
                         ++stack.back().children;
                     if (asset || frame.role == json_role::layer)
                     {
@@ -648,6 +871,25 @@ namespace luil {
                         // 셰이더에 넘기는 그림(98)과 레이어 자신(99)이다.
                         if (const std::optional<int> type { read_json_integer(text, position) }; type == 98 || type == 99)
                             ++stack[stack.size() - 3].shader_children;
+                    }
+                    else if (character == ':' && frame.role == json_role::shape && frame.key == "mm")
+                    {
+                        frame.joins = frame.joins || read_json_integer(text, position) != 1;
+                    }
+                    else if (character == ':' && frame.role == json_role::shape && (frame.key == "pt" || frame.key == "c"))
+                    {
+                        frame.amount = std::max(frame.amount, read_json_number(text, position).value_or(0.0));
+                    }
+                    else if (character == ':' && frame.role == json_role::amount && (frame.key == "k" || frame.key == "s" || frame.key == "e"))
+                    {
+                        frame.amount = std::max(frame.amount, read_json_number(text, position).value_or(0.0));
+                    }
+                    else if (character == ':' && frame.role == json_role::amount && frame.key == "y")
+                    {
+                        // 키프레임 사이의 곡선이 양 끝의 값을 넘어선다.
+                        const double overshoot { read_json_number(text, position).value_or(0.0) };
+                        if (overshoot < 0.0 || overshoot > 1.0)
+                            frame.amount = std::numeric_limits<double>::max();
                     }
                     else if (character == ':' && frame.role == json_role::first_value && frame.key == "k")
                     {

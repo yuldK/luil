@@ -354,6 +354,10 @@ configure가 멈춘다. `NOTICE.json`이 없는 앞 판번은 전처럼 `NOTICE.
      여덟 그대로인지, 색 표를 텍스처로 더하는 필터가 늘었는지 본다. SVG는 `element_kind`의
      `feComponentTransfer`, Lottie는 `effect_tables`가 센다
      ([그리기 하나에 모이는 텍스처](vector-image-design.md#그리기-하나에-모이는-텍스처)).
+   - 윤곽을 합치거나 점과 그리기를 불리는 것이 늘었는지 본다. SVG는 `clipPath`의 자식을 합치는 자리
+     (`join_outlines`)와 도형 요소(`outline_kind`), Lottie는 도형 항목(`item_of`, `add_item`)이다.
+     repeater의 사본과 별의 꼭짓점에 Skottie가 거는 끝값도 견준다
+     ([불어나는 일](vector-image-design.md#불어나는-일)).
 6. Debug와 Release를 모두 빌드하고 테스트를 돌린다. 이미지 디코딩, 래스터 그리기,
    Direct3D를 포함한 렌더러 스모크, 설치본 소비자 테스트가 관문이다.
 

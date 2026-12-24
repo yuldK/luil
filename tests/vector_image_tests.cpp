@@ -11,6 +11,7 @@
 
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -540,10 +541,10 @@ namespace {
         return bytes;
     }
 
-    void require_svg_refused(const std::span<const std::uint8_t> bytes)
+    void require_svg_refused(const std::span<const std::uint8_t> bytes, const luil::image_decode_options& options = {})
     {
         luil::image_decode_error error {};
-        REQUIRE(luil::decode_svg_bytes(bytes, error).valid() == false);
+        REQUIRE(luil::decode_svg_bytes(bytes, options, error).valid() == false);
         REQUIRE(error.kind == luil::image_decode_error_kind::unsupported_format);
     }
 }
@@ -568,13 +569,15 @@ TEST_CASE("An svg at the depth limit decodes and draws on the promised stack", "
         { painted_pattern_svg(18), painted_pattern_svg(19) },
         { filter_svg(31, colour_primitive), filter_svg(32, colour_primitive), false },
     };
+    // 깊이만 본다. 겹친 `clip-path`는 단마다 윤곽을 다시 합쳐 요소 수의 상한에 먼저 닿으므로 그 상한은 끝까지 올린다.
+    const luil::image_decode_options options { .max_document_elements = std::numeric_limits<std::uint64_t>::max() };
     for (const boundary& document : documents)
     {
         CAPTURE(document.deepest.substr(0, 200));
-        require_svg_refused(bytes_of(document.beyond));
+        require_svg_refused(bytes_of(document.beyond), options);
         if constexpr (stack_is_inflated == false)
         {
-            const opened_document opened { open_on_promised_stack([&document](luil::image_config& config, luil::image_decode_error& error) { config.image = luil::decode_svg_bytes(bytes_of(document.deepest), error); }) };
+            const opened_document opened { open_on_promised_stack([&document, &options](luil::image_config& config, luil::image_decode_error& error) { config.image = luil::decode_svg_bytes(bytes_of(document.deepest), options, error); }) };
             REQUIRE(opened.error.empty());
             REQUIRE(opened.valid);
             if (document.keeps_red)
@@ -784,6 +787,135 @@ TEST_CASE("A feImage href names a picture, not an element to draw", "[ui][image]
     luil::image_decode_error error {};
     REQUIRE(luil::decode_svg_bytes(bytes_of(svg_with(content)), error).valid());
     REQUIRE(error.empty());
+}
+
+TEST_CASE("Svg content whose work outgrows what is written is refused by count", "[ui][image][svg]")
+{
+    // 모두 요소 몇 개만큼의 일인가로 바꿔 `max_document_elements`에 더한다. 시간이 아니라 수로 본다.
+    const auto opens = [](const std::string& text, const std::uint64_t limit = 0) {
+        luil::image_decode_error error {};
+        const bool valid { luil::decode_svg_bytes(bytes_of(text), { .max_document_elements = limit }, error).valid() };
+        REQUIRE(error.kind == (valid ? luil::image_decode_error_kind::none : luil::image_decode_error_kind::unsupported_format));
+        return valid;
+    };
+
+    SECTION("a filter result read twice at every step doubles the drawing")
+    {
+        for (const std::string_view primitive : { "feBlend", "feComposite", "feDisplacementMap", "feMerge" })
+        {
+            CAPTURE(primitive);
+            const auto doubled = [primitive](const int length, const int users) {
+                const auto step = [primitive](const int index) {
+                    const std::string input { index == 0 ? std::string { "SourceGraphic" } : "r" + std::to_string(index - 1) };
+                    const std::string open { "<" + std::string { primitive } + " result=\"r" + std::to_string(index) + "\"" };
+                    if (primitive == "feMerge")
+                        return open + "><feMergeNode in=\"" + input + "\"/><feMergeNode in=\"" + input + "\"/></feMerge>";
+                    return open + " in=\"" + input + "\" in2=\"" + input + "\"/>";
+                };
+                std::string text { filter_svg(length, step) };
+                for (int index { 1 }; index < users; ++index)
+                    text.insert(text.rfind("</svg>"), R"svg(<rect width="4" height="4" filter="url(#f)"/>)svg");
+                return text;
+            };
+            REQUIRE(opens(doubled(14, 1)));
+            REQUIRE(opens(doubled(15, 1)) == false);
+            REQUIRE(opens(doubled(31, 1)) == false);
+            // 쓰는 요소마다 다시 그린다.
+            REQUIRE(opens(doubled(10, 30)));
+            REQUIRE(opens(doubled(10, 31)) == false);
+        }
+        // primitive를 한 번씩 그리는 filter는 아무리 여럿이 써도 요소 수만 센다.
+        const auto shadow = [](const int index) {
+            return "<feGaussianBlur in=\"SourceAlpha\" stdDeviation=\"1\" result=\"b\"/><feBlend in2=\"" + (index == 0 ? "SourceGraphic" : "s" + std::to_string(index - 1)) + "\" result=\"s" + std::to_string(index) + "\"/>";
+        };
+        std::string shadows { filter_svg(20, shadow) };
+        std::string users {};
+        for (int index { 0 }; index < 1000; ++index)
+            users += R"svg(<rect width="4" height="4" filter="url(#f)"/>)svg";
+        shadows.insert(shadows.rfind("</svg>"), users);
+        REQUIRE(opens(shadows));
+    }
+
+    const auto clipped = [](const std::string& content, const int users = 1) {
+        std::string text { "<defs><clipPath id=\"c\">" + content + "</clipPath></defs>" };
+        for (int index { 0 }; index < users; ++index)
+            text += R"svg(<rect width="4" height="4" clip-path="url(#c)"/>)svg";
+        return svg_with(text);
+    };
+    const auto ring = [](const int points) {
+        std::string data {};
+        for (int index { 0 }; index < points; ++index)
+        {
+            const double angle { 6.283185307 * index / points };
+            data += (index == 0 ? "M" : "L") + std::to_string(2.0 + 1.9 * std::cos(angle)) + " " + std::to_string(2.0 + 1.9 * std::sin(angle));
+        }
+        return data + "Z";
+    };
+
+    SECTION("clip outlines are joined one after another")
+    {
+        const auto tiles = [&clipped](const int count, const int users = 1) {
+            std::string content {};
+            for (int index { 0 }; index < count; ++index)
+                content += "<rect x=\"" + std::to_string(index % 25 * 5) + "\" y=\"" + std::to_string(index / 25 * 5) + "\" width=\"4\" height=\"4\"/>";
+            return clipped(content, users);
+        };
+        REQUIRE(opens(tiles(85), 10000));
+        REQUIRE(opens(tiles(86), 10000) == false);
+        REQUIRE(opens(tiles(1000)) == false);
+        // 자르는 요소마다 다시 합친다.
+        REQUIRE(opens(tiles(20, 60), 10000));
+        REQUIRE(opens(tiles(20, 90), 10000) == false);
+
+        // 부르거나 묶거나 `style`에 적어도 같은 윤곽이다.
+        const std::string shape { "<path d=\"" + ring(1000) + "\"/>" };
+        REQUIRE(opens(clipped(shape), 10000));
+        REQUIRE(opens(clipped(shape + shape), 10000) == false);
+        const std::string defined { "<defs>" + ("<path id=\"p\" style=\"fill:red;d:" + ring(1000)) + "\"/></defs>" };
+        const auto with_definition = [&defined](std::string text) { return text.insert(text.find("<defs>"), defined); };
+        REQUIRE(opens(with_definition(clipped(R"(<use xlink:href="#p"/>)")), 10000));
+        REQUIRE(opens(with_definition(clipped(R"(<g><use xlink:href="#p"/></g><use xlink:href="#p"/>)")), 10000) == false);
+    }
+
+    SECTION("crossing outlines cost far more than the points alone")
+    {
+        // 가로로 오가는 선과 세로로 오가는 선이 한 경로에 있다. 점의 수는 같고 가로지르는 자리만 다르다.
+        const auto comb = [](const int teeth, const bool crossed) {
+            std::string data { "M0 0" };
+            for (int index { 0 }; index < teeth; ++index)
+                data += (index % 2 == 0 ? "H100V" : "H0V") + std::to_string(index + 1);
+            data += "H0V0";
+            for (int index { 0 }; index < teeth; ++index)
+                data += (index % 2 == 0 ? (crossed ? "V1000H" : "V-900H") : "V0H") + std::to_string(index * 100.0 / teeth);
+            return "<path d=\"" + data + "\"/>";
+        };
+        REQUIRE(opens(clipped(comb(600, false))));
+        REQUIRE(opens(clipped(comb(600, true))) == false);
+
+        // 글자는 놓인 자리를 재지 않아 모두 겹친 것으로 본다. 이 시험 프로그램에는 글꼴이 없어 거절만 본다.
+        REQUIRE(opens(clipped("<text>" + std::string(2000, 'a') + "</text>")) == false);
+        REQUIRE(opens(clipped("<text><tspan><![CDATA[" + std::string(2000, 'a') + "]]></tspan></text>")) == false);
+
+        // 떨어져 놓인 것을 알면 서로 가로지르지 않는 것으로 본다. 모르면 모두 가로지르는 것으로 본다.
+        const std::string data { ring(600) };
+        const auto beside = [&data, &clipped](const std::string_view transform) {
+            return clipped("<path d=\"" + data + "\"/><path transform=\"" + std::string { transform } + "\" d=\"" + data + "\"/>");
+        };
+        REQUIRE(opens(beside("translate(5 0)")));
+        REQUIRE(opens(beside("matrix(1,0,0,1,0,5)")));
+        REQUIRE(opens(beside("translate(1 0)")) == false);
+        REQUIRE(opens(beside("rotate(0) translate(5 0)")) == false);
+    }
+
+    SECTION("ordinary clips open")
+    {
+        REQUIRE(opens(clipped(R"(<rect width="4" height="4"/>)", 10000)));
+        REQUIRE(opens(clipped("<path d=\"" + ring(3000) + "\"/>")));
+        std::string circles {};
+        for (int index { 0 }; index < 40; ++index)
+            circles += "<circle cx=\"" + std::to_string(index % 5) + "\" cy=\"" + std::to_string(index % 7) + "\" r=\"2\"/>";
+        REQUIRE(opens(clipped(circles)));
+    }
 }
 
 TEST_CASE("The svg structure limit counts only elements that are read", "[ui][image][svg]")
@@ -1083,6 +1215,119 @@ TEST_CASE("A Lottie that nests or repeats beyond the limit is refused before it 
     for (int index { 0 }; index <= 1'000'000; ++index)
         repeated += R"("refId":"a",)";
     require_lottie_refused(repeated + R"("ty":0}]})");
+}
+
+TEST_CASE("Lottie shapes whose work outgrows what is written are refused by count", "[ui][image][lottie]")
+{
+    // 모두 객체 몇 개만큼의 일인가로 바꿔 `max_document_elements`에 더한다. 시간이 아니라 수로 본다.
+    const auto opens = [](const std::string& text, const std::uint64_t limit = 0) {
+        luil::image_decode_error error {};
+        const bool valid { luil::decode_lottie_bytes(bytes_of(text), { .max_document_elements = limit }, error).valid() };
+        REQUIRE(error.kind == (valid ? luil::image_decode_error_kind::none : luil::image_decode_error_kind::unsupported_format));
+        return valid;
+    };
+    const auto shapes = [](const std::string& items) {
+        return std::string { lottie_head } + R"("layers":[{"ty":4,"ind":1,"ip":0,"op":10,"st":0,"ks":{},"shapes":[)" + items + "]}]}";
+    };
+    const auto repeated = [](const std::string_view item, const int count) {
+        std::string text {};
+        for (int index { 0 }; index < count; ++index)
+            (text += index == 0 ? "" : ",") += item;
+        return text;
+    };
+    const auto outline = [](const int points) {
+        std::string vertices {};
+        std::string tangents {};
+        for (int index { 0 }; index < points; ++index)
+        {
+            const double angle { 6.283185307 * index / points };
+            const std::string comma { index == 0 ? "" : "," };
+            vertices += comma + "[" + std::to_string(2.0 + 1.9 * std::cos(angle)) + "," + std::to_string(2.0 + 1.9 * std::sin(angle)) + "]";
+            tangents += comma + "[0,0]";
+        }
+        return R"({"c":true,"v":[)" + vertices + R"(],"i":[)" + tangents + R"(],"o":[)" + tangents + "]}";
+    };
+    const auto path = [&outline](const int points) { return R"({"ty":"sh","ks":{"a":0,"k":)" + outline(points) + "}}"; };
+    const std::string rectangle { R"({"ty":"rc","p":{"a":0,"k":[2,2]},"s":{"a":0,"k":[4,4]},"r":{"a":0,"k":0}})" };
+    const std::string fill { R"({"ty":"fl","c":{"a":0,"k":[1,0,0,1]},"o":{"a":0,"k":100}})" };
+
+    SECTION("a repeater multiplies what is drawn before it")
+    {
+        const auto copies = [](const std::string& count) {
+            return R"({"ty":"rp","c":)" + count + R"(,"o":{"a":0,"k":0},"m":1,"tr":{"ty":"tr","p":{"a":0,"k":[0.1,0]},"a":{"a":0,"k":[0,0]},"s":{"a":0,"k":[100,100]},"r":{"a":0,"k":0},"so":{"a":0,"k":100},"eo":{"a":0,"k":100}}})";
+        };
+        const auto constant = [&copies](const int count) { return copies(R"({"a":0,"k":)" + std::to_string(count) + "}"); };
+        const std::string drawn { rectangle + "," + fill + "," };
+        REQUIRE(opens(shapes(drawn + constant(1000000000))));
+        REQUIRE(opens(shapes(drawn + constant(1024) + "," + constant(325))));
+        REQUIRE(opens(shapes(drawn + constant(1024) + "," + constant(326))) == false);
+        // 겹친 묶음도, 키프레임의 가장 큰 값도, 문서의 다른 자리에서 가져온 값도 같다.
+        REQUIRE(opens(shapes(R"({"ty":"gr","it":[)" + drawn + constant(1024) + "]}," + constant(1024))) == false);
+        REQUIRE(opens(shapes(drawn + constant(1024) + "," + copies(R"({"a":1,"k":[{"t":0,"s":[1]},{"t":5,"s":[1024]},{"t":9,"s":[1]}]})"))) == false);
+        REQUIRE(opens(shapes(drawn + constant(1024) + "," + copies(R"({"a":1,"k":[{"t":0,"s":[1],"i":{"x":[0.5],"y":[9]},"o":{"x":[0.5],"y":[0]}},{"t":9,"s":[2]}]})"))) == false);
+        REQUIRE(opens(shapes(drawn + constant(1024) + "," + copies(R"({"sid":"many"})"))) == false);
+        // 뒤에 적은 칠은 곱하지 않는다.
+        REQUIRE(opens(shapes(rectangle + "," + constant(1024) + "," + constant(1024) + "," + fill)));
+    }
+
+    SECTION("a pucker doubles the points it adds")
+    {
+        const std::string pucker { R"({"ty":"pb","a":{"a":0,"k":20}})" };
+        REQUIRE(opens(shaped_lottie(10, pucker)));
+        REQUIRE(opens(shaped_lottie(30, pucker)) == false);
+        REQUIRE(opens(shaped_lottie(200, pucker), std::numeric_limits<std::uint64_t>::max()) == false);
+        REQUIRE(opens(shapes(rectangle + "," + fill + "," + repeated(pucker, 30))) == false);
+    }
+
+    SECTION("an offset joins each outline with its own edge")
+    {
+        const std::string offset { R"({"ty":"op","a":{"a":0,"k":0.1},"lj":1,"ml":{"a":0,"k":4}})" };
+        REQUIRE(opens(shapes(path(225) + "," + offset + "," + fill), 10000));
+        REQUIRE(opens(shapes(path(226) + "," + offset + "," + fill), 10000) == false);
+        REQUIRE(opens(shapes(path(3000) + "," + offset + "," + fill)) == false);
+        REQUIRE(opens(shapes(path(3000) + "," + fill)));
+        // 앞에 적은 칠마다 따로 걸리고, 바깥 묶음의 항목은 안쪽 칠에도 걸린다.
+        REQUIRE(opens(shapes(path(100) + "," + offset + "," + repeated(fill, 40)), 10000));
+        REQUIRE(opens(shapes(path(100) + "," + repeated(fill, 40) + "," + offset), 10000) == false);
+        REQUIRE(opens(shapes(R"({"ty":"gr","it":[)" + path(100) + "," + repeated(fill, 40) + "]}," + offset), 10000) == false);
+        // 한 객체에 같은 키를 거듭 적어도 숨지 않는다.
+        const std::string heavy { path(1000) + "," + offset + "," + fill };
+        REQUIRE(opens(shapes(R"({"ty":"gr","it":[)" + heavy + R"(],"it":[]})")) == false);
+        REQUIRE(opens(shapes(R"({"ty":"gr","it":[],"it":[)" + heavy + "]}")) == false);
+        // 별은 꼭짓점의 수로, 다른 자리에서 가져온 경로는 문서가 담을 수 있는 만큼으로 센다.
+        const std::string star { R"({"ty":"sr","sy":1,"d":1,"p":{"a":0,"k":[2,2]},"r":{"a":0,"k":0},"pt":{"a":0,"k":1000},"or":{"a":0,"k":2},"ir":{"a":0,"k":1},"os":{"a":0,"k":0},"is":{"a":0,"k":0}})" };
+        REQUIRE(opens(shapes(star + "," + fill)));
+        REQUIRE(opens(shapes(star + "," + offset + "," + fill)) == false);
+    }
+
+    SECTION("a merge joins every outline at once")
+    {
+        const auto merge = [](const int mode) { return R"({"ty":"mm","mm":)" + std::to_string(mode) + "}"; };
+        REQUIRE(opens(shapes(repeated(rectangle, 28) + "," + merge(2) + "," + fill), 10000));
+        REQUIRE(opens(shapes(repeated(rectangle, 29) + "," + merge(2) + "," + fill), 10000) == false);
+        for (const int mode : { 0, 2, 3, 4, 5, 9 })
+        {
+            CAPTURE(mode);
+            REQUIRE(opens(shapes(repeated(rectangle, 100) + "," + merge(mode) + "," + fill)) == false);
+        }
+        // 이어 붙이기만 하는 것과 합칠 것이 하나뿐인 것은 센 만큼이다.
+        REQUIRE(opens(shapes(repeated(rectangle, 1000) + "," + merge(1) + "," + fill)));
+        REQUIRE(opens(shapes(path(3000) + "," + fill + "," + fill + "," + merge(2) + "," + fill)));
+    }
+
+    SECTION("masks on one layer are joined the same way")
+    {
+        const auto masked = [&outline](const int points, const int count) {
+            std::string masks {};
+            for (int index { 0 }; index < count; ++index)
+                masks += (index == 0 ? "" : ",") + (R"({"mode":"a","inv":false,"o":{"a":0,"k":100},"pt":{"a":0,"k":)" + outline(points)) + "}}";
+            return layered_lottie(1, [&masks](int) { return ",\"masksProperties\":[" + masks + "]"; });
+        };
+        REQUIRE(opens(masked(110, 2), 10000));
+        REQUIRE(opens(masked(114, 2), 10000) == false);
+        REQUIRE(opens(masked(3000, 1)));
+        REQUIRE(opens(masked(3000, 2)) == false);
+    }
 }
 
 TEST_CASE("The app moves the Lottie object limit", "[ui][image][lottie]")
