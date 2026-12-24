@@ -16,6 +16,7 @@ import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.Locale;
@@ -96,6 +97,10 @@ public final class WebSocketTransport {
                         .createSocket(raw, host, port, true);
                 SSLParameters parameters = tls.getSSLParameters();
                 parameters.setEndpointIdentificationAlgorithm("HTTPS");
+                // Android 9까지의 기본 socket은 TLS 1.0·1.1도 켜 둔다. 켜진 것에서 빼기만 하고 더하지 않는다.
+                parameters.setProtocols(Arrays.stream(parameters.getProtocols())
+                        .filter(name -> "TLSv1.2".equals(name) || "TLSv1.3".equals(name))
+                        .toArray(String[]::new));
                 tls.setSSLParameters(parameters);
                 synchronized (this) {
                     if (stopped) { tls.close(); throw new IOException("WebSocket stopped"); }
