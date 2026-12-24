@@ -215,6 +215,8 @@ namespace luil::win32 {
         bool report_surface { false };
         bool has_layer { false };
         webview_layer layer { webview_layer::underlay };
+        // 앵커 표면이 준 바닥색이다 (`set_surface_background`). 표면이 아직 그리지 않았으면 비어 있다.
+        std::optional<ui_color> surface_background {};
         std::optional<bool> reported_presentation {};
         UINT pressed_buttons { 0 };
         // `CursorChanged`를 한 번이라도 받았다. 받기 전의 `get_Cursor`가 무엇을 주는지는 문서에 없어, 그동안은
@@ -1041,16 +1043,14 @@ namespace luil::win32 {
 
     void webview_host::set_surface_background(const std::u8string& anchor, const ui_color color)
     {
-        const auto stored { std::find_if(surface_backgrounds_.begin(), surface_backgrounds_.end(), [&anchor](const auto& item) { return item.first == anchor; }) };
-        if (stored == surface_backgrounds_.end())
-            surface_backgrounds_.emplace_back(anchor, color);
-        else if (stored->second == color)
-            return;
-        else
-            stored->second = color;
         for (const std::unique_ptr<entry>& current : entries_)
-            if (current->anchor == anchor && current->controller != nullptr)
+        {
+            if (current->anchor != anchor || current->surface_background == color)
+                continue;
+            current->surface_background = color;
+            if (current->controller != nullptr)
                 apply_default_background(*current);
+        }
     }
 
     void webview_host::apply_default_background(entry& target) const
@@ -1058,8 +1058,7 @@ namespace luil::win32 {
         ComPtr<ICoreWebView2Controller2> controller2 {};
         if (FAILED(target.controller.As(&controller2)) || controller2 == nullptr)
             return;
-        const auto stored { std::find_if(surface_backgrounds_.begin(), surface_backgrounds_.end(), [&target](const auto& item) { return item.first == target.anchor; }) };
-        const ui_color color { stored != surface_backgrounds_.end() ? stored->second : default_background_ };
+        const ui_color color { target.surface_background.value_or(default_background_) };
         // 위층의 초기 빈 문서는 투명하게 둔다. 항해 후에는 자체 배경이 없는 페이지도 읽을 수 있게 한다.
         const auto channel = [color](const int shift) { return static_cast<BYTE>((color >> shift) & 0xFFu); };
         const bool transparent { target.layer == webview_layer::overlay && target.navigation_finished == false };

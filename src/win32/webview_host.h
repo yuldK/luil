@@ -98,9 +98,11 @@ namespace luil::win32 {
         // 창이 매 frame 팔레트의 창 바탕을 준다. 같은 값이면 아무 일도 하지 않고,
         // 바뀌면 서 있는 웹뷰 전부와 앞으로 설 웹뷰에 적용한다.
         void set_default_background(ui_color color);
-        // 표면 하나(`anchor`)의 바닥색이다. 그 표면의 웹뷰는 이 값을 쓰고, 받은 적 없는 표면의 웹뷰는
+        // 표면 하나(`anchor`)의 바닥색이다. 그 표면에 있는 웹뷰가 받아 두고, 아직 받지 못한 웹뷰는
         // `set_default_background`의 값을 쓴다. 창이 표면을 그릴 때마다 그 표면 팔레트의 창 바탕을 준다 — 표면의
         // tree마다 스타일이 다를 수 있다. 같은 값이면 아무 일도 하지 않는다.
+        //  - 웹뷰가 없는 표면의 값은 두지 않는다. 뒤에 온 웹뷰는 보이기 전에 받는다 — 자리는 그 표면의 그리기에서만
+        //    얻고(`apply_layout`), 같은 그리기가 이 값을 먼저 준다.
         void set_surface_background(const std::u8string& anchor, ui_color color);
 
         // 생성자도 .cpp에 둔다 — 헤더에서 만들면 unwind 경로가 `entry`의 소멸을
@@ -269,8 +271,6 @@ namespace luil::win32 {
         std::function<void(const std::u8string&)> cursor_reporter_ {};
         // 브라우저의 기본과 같은 흰색에서 시작한다. 창이 첫 frame에서 팔레트 값으로 바꾼다.
         ui_color default_background_ { make_ui_color(255, 255, 255) };
-        // 표면마다 받은 바닥색이다 (`set_surface_background`).
-        std::vector<std::pair<std::u8string, ui_color>> surface_backgrounds_ {};
         void apply_default_background(entry& target) const;
         std::vector<std::unique_ptr<environment>> environments_ {};
         std::vector<std::unique_ptr<entry>> entries_ {};
