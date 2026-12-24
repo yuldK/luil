@@ -111,6 +111,9 @@ namespace luil {
         //  - 여덟에서 둘을 뺀 값이다. 결과를 자리에 놓는 그리기에 가위의 mask와, 섞을 때 읽는 바탕이 더 들 수 있다.
         //  - 도구가 지키는 값이라 앱이 바꾸지 못한다.
         constexpr std::uint32_t maximum_filter_textures { 6 };
+        // `style`의 선언으로 다시 `style`을 적은 겹침의 상한이다. 모듈은 겹친 만큼 재귀로 읽는다. CSS에는 없는
+        // 적기라 정상 문서는 하나도 쓰지 않는다.
+        constexpr int maximum_style_nesting { 16 };
         // 훑는 동안 접었는지를 묻는 간격이다 (요소 수).
         constexpr std::size_t svg_scan_cancel_elements { 4096 };
         constexpr std::uint32_t no_svg_index { 0xFFFFFFFFu };
@@ -126,6 +129,7 @@ namespace luil {
             // filter primitive의 `in`·`in2`다. 이름은 `id`가 아니라 같은 filter 안의 `result`이고, 이름이
             // 없으면 그리는 요소 자신(`SourceGraphic`)이다.
             input,
+            second_input,
         };
 
         enum class svg_element_kind
@@ -170,6 +174,8 @@ namespace luil {
             // 어느 것을 부를지 따지지 않고 모두를 잰다 — 모듈이 세우지 않는 요소의 `id`는 부르지 않는다.
             std::unordered_map<std::string, std::uint32_t> names {};
             std::vector<std::vector<std::uint32_t>> definitions {};
+            // `style` 안에 `style`을 상한보다 많이 겹쳐 적었는가 (`maximum_style_nesting`).
+            bool nested_style { false };
         };
 
         [[nodiscard]] bool xml_space(const char character) noexcept
@@ -350,7 +356,7 @@ namespace luil {
             if (structure.references.size() > structure.element_limit)
                 return;
             const std::uint32_t name { name_index(structure, id) };
-            if (name == no_svg_index && kind != svg_reference_kind::input)
+            if (name == no_svg_index && kind < svg_reference_kind::input)
                 return;
             structure.references.push_back({ name, kind, structure.elements[element].first_reference });
             structure.elements[element].first_reference = static_cast<std::uint32_t>(structure.references.size() - 1);
@@ -387,15 +393,39 @@ namespace luil {
                 add_url_references(structure, element, value, svg_reference_kind::content);
         }
 
-        void add_attribute(svg_structure& structure, const std::uint32_t element, const std::string_view element_name, const std::string_view name, const std::string_view raw)
+        // `style`의 선언을 `visit(이름, 값)`으로 하나씩 넘긴다. 선언의 이름이 다시 `style`이면 벗겨 안의 것을
+        // 넘긴다. 너무 많이 겹쳤으면 거짓이다.
+        [[nodiscard]] bool visit_style(std::string_view style, const auto& visit)
         {
-            const std::string value { unescaped(raw) };
-            if (name == "id")
+            while (style.empty() == false)
             {
-                if (const std::uint32_t index { name_index(structure, value) }; index != no_svg_index)
-                    structure.definitions[index].push_back(element);
+                const std::size_t semicolon { style.find(';') };
+                std::string_view declaration { style.substr(0, semicolon) };
+                for (int nesting { 0 };; ++nesting)
+                {
+                    const std::size_t colon { declaration.find(':') };
+                    if (colon == std::string_view::npos)
+                        break;
+                    const std::string_view name { trimmed(declaration.substr(0, colon)) };
+                    declaration.remove_prefix(colon + 1);
+                    if (name != "style")
+                    {
+                        visit(name, trimmed(declaration));
+                        break;
+                    }
+                    if (nesting >= maximum_style_nesting)
+                        return false;
+                }
+                style = semicolon == std::string_view::npos ? std::string_view {} : style.substr(semicolon + 1);
             }
-            else if (local_name(name) == "href")
+            return true;
+        }
+
+        // 속성 하나나 `style`의 선언 하나에서 참조를 모은다. 모듈은 `style`의 선언을 이름이 같은 속성과 똑같이 읽어,
+        // CSS에 없는 `in`이나 `result`도 거기에 적을 수 있다.
+        void add_property(svg_structure& structure, const std::uint32_t element, const std::string_view element_name, const std::string_view name, const std::string_view value)
+        {
+            if (local_name(name) == "href")
             {
                 // 다른 요소의 `href`(`<a>` 따위)는 그리면서 따라가지 않는다.
                 const std::string_view target { trimmed(value) };
@@ -408,28 +438,40 @@ namespace luil {
             }
             else if (structure.elements[element].kind >= svg_element_kind::primitive && (name == "in" || name == "in2" || name == "result"))
             {
+                const svg_reference_kind kind { name == "in2" ? svg_reference_kind::second_input : svg_reference_kind::input };
                 if (name == "result")
                     structure.elements[element].result = name_index(structure, value);
                 else if (value == "SourceGraphic" || value == "SourceAlpha")
-                    add_reference(structure, element, {}, svg_reference_kind::input);
+                    add_reference(structure, element, {}, kind);
                 else if (trimmed(value).empty() == false)
-                    add_reference(structure, element, value, svg_reference_kind::input);
-            }
-            else if (name == "style")
-            {
-                std::string_view rest { value };
-                while (rest.empty() == false)
-                {
-                    const std::size_t semicolon { rest.find(';') };
-                    const std::string_view declaration { rest.substr(0, semicolon) };
-                    if (const std::size_t colon { declaration.find(':') }; colon != std::string_view::npos)
-                        add_property_references(structure, element, trimmed(declaration.substr(0, colon)), declaration.substr(colon + 1));
-                    rest = semicolon == std::string_view::npos ? std::string_view {} : rest.substr(semicolon + 1);
-                }
+                    add_reference(structure, element, value, kind);
             }
             else
             {
                 add_property_references(structure, element, name, value);
+            }
+        }
+
+        void add_attribute(svg_structure& structure, const std::uint32_t element, const std::string_view element_name, const std::string_view name, const std::string_view raw)
+        {
+            const std::string value { unescaped(raw) };
+            if (name == "id")
+            {
+                if (const std::uint32_t index { name_index(structure, value) }; index != no_svg_index)
+                    structure.definitions[index].push_back(element);
+            }
+            else if (name == "style")
+            {
+                const bool shallow {
+                    visit_style(value, [&](const std::string_view property, const std::string_view declared) {
+                        add_property(structure, element, element_name, property, declared);
+                    }),
+                };
+                structure.nested_style = structure.nested_style || shallow == false;
+            }
+            else
+            {
+                add_property(structure, element, element_name, name, value);
             }
         }
 
@@ -573,7 +615,7 @@ namespace luil {
                         add_attribute(structure, index, element_name, name, text.substr(end + 1, close - end - 1));
                         end = close + 1;
                     }
-                    if (structure.references.size() > structure.element_limit)
+                    if (structure.references.size() > structure.element_limit || structure.nested_style)
                         return false;
                     if (has_content)
                         open.push_back({ index, no_svg_index });
@@ -618,14 +660,15 @@ namespace luil {
                     widen(before, input);
                     read_together = std::min(read_together, maximum_filter_textures) + input.textures;
                 };
-                const auto follow = [&](const svg_element& element, const int needed) {
-                    int inputs { 0 };
+                const auto follow = [&](const svg_element& element, const bool two_inputs) {
+                    bool first { false };
+                    bool second { false };
                     for (std::uint32_t index { element.first_reference }; index != no_svg_index; index = structure.references[index].next)
                     {
                         const svg_reference& reference { structure.references[index] };
-                        if (reference.kind != svg_reference_kind::input)
+                        if (reference.kind < svg_reference_kind::input)
                             continue;
-                        ++inputs;
+                        (reference.kind == svg_reference_kind::input ? first : second) = true;
                         if (reference.name == no_svg_index)
                         {
                             receive({});
@@ -634,17 +677,19 @@ namespace luil {
                         const auto found { results.find(reference.name) };
                         receive(found == results.end() ? previous : found->second);
                     }
-                    for (; inputs < needed; ++inputs)
+                    if (first == false)
+                        receive(previous);
+                    if (two_inputs && second == false)
                         receive(previous);
                 };
                 if (primitive.kind == svg_element_kind::merge)
                 {
                     for (std::uint32_t node { primitive.first_child }; node != no_svg_index; node = structure.elements[node].next_sibling)
-                        follow(structure.elements[node], 1);
+                        follow(structure.elements[node], false);
                 }
                 else
                 {
-                    follow(primitive, primitive.kind == svg_element_kind::primitive_of_two ? 2 : 1);
+                    follow(primitive, primitive.kind == svg_element_kind::primitive_of_two);
                 }
 
                 previous.depth = std::min(before.depth, maximum_svg_depth) + svg_filter_primitive_depth;
@@ -695,7 +740,7 @@ namespace luil {
                 for (std::uint32_t child { element.first_child }; child != no_svg_index; child = structure.elements[child].next_sibling)
                     visit_target(child, svg_reference_kind::content);
                 for (std::uint32_t reference { element.first_reference }; reference != no_svg_index; reference = structure.references[reference].next)
-                    if (structure.references[reference].kind != svg_reference_kind::input)
+                    if (structure.references[reference].kind < svg_reference_kind::input)
                         visit_target(element_count + structure.references[reference].name, structure.references[reference].kind);
             };
             const auto capped = [limit = structure.element_limit](const std::uint64_t value) {

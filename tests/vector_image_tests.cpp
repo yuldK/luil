@@ -673,6 +673,37 @@ TEST_CASE("An svg filter that gathers too many colour tables for one draw is ref
     })));
 }
 
+TEST_CASE("What an svg style declares counts like the attribute of the same name", "[ui][image][svg]")
+{
+    // 모듈은 `style`의 선언을 속성과 똑같이 읽는다. filter의 입력을 거기에 적어 깊이를 숨기지 못한다.
+    const auto chain = [](const std::string_view input_start, const std::string_view input_end) {
+        return filter_svg(5'000, [input_start, input_end](const int index) {
+            const std::string previous { index == 0 ? std::string { "SourceGraphic" } : "r" + std::to_string(index - 1) };
+            return "<feOffset " + (std::string { input_start } += previous) + std::string { input_end } + "\" result=\"r" + std::to_string(index) + "\"/><feOffset in=\"SourceGraphic\"/>";
+        });
+    };
+    require_svg_refused(bytes_of(chain("in=\"", "")));
+    require_svg_refused(bytes_of(chain("style=\"in:", "")));
+    require_svg_refused(bytes_of(chain("style=\"fill:red; in : ", " ;opacity:1")));
+    require_svg_refused(bytes_of(chain("style=\"style:in:", "")));
+
+    // 한 입력을 두 번 적어도 적지 않은 다른 입력은 바로 앞의 결과다.
+    require_svg_refused(bytes_of(filter_svg(5'000, [](int) { return std::string { R"(<feBlend in="SourceGraphic" style="in:SourceGraphic"/>)" }; })));
+
+    // `style` 안에 다시 `style`을 적으면 모듈이 그만큼 재귀로 읽는다.
+    const auto nested = [](const int count) {
+        std::string text { "<rect width=\"4\" height=\"4\" style=\"" };
+        for (int index { 0 }; index < count; ++index)
+            text += "style:";
+        return svg_with(text + "fill:#ff0000\"/>");
+    };
+    luil::image_decode_error error {};
+    REQUIRE(luil::decode_svg_bytes(bytes_of(nested(16)), error).valid());
+    REQUIRE(error.empty());
+    require_svg_refused(bytes_of(nested(17)));
+    require_svg_refused(bytes_of(nested(100'000)));
+}
+
 TEST_CASE("An svg that nests or repeats beyond the limit is refused before it is read", "[ui][image][svg]")
 {
     require_svg_refused(bytes_of(nested_svg(255)));
