@@ -292,7 +292,7 @@ namespace luil {
                 handles.add(u8"dwell");
             if (element.hover_region() != nullptr)
                 handles.add(u8"region");
-            if (element.key_handler_of() != nullptr)
+            if (element.key_handler_of() != nullptr || element.focused_key_handler() != nullptr)
                 handles.add(u8"key_handler");
             if (element.cursor() != ui_cursor::inherit)
                 handles.add(u8"cursor");

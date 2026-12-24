@@ -231,6 +231,35 @@ TEST_CASE("The innermost handler that answers stops the key", "[ui][interaction]
     REQUIRE(list_calls == 0);
 }
 
+TEST_CASE("A handler for its own focus never hears keys from its descendants", "[ui][interaction][keys]")
+{
+    row_tree built { make_row_tree() };
+    int own_calls { 0 };
+    built.list->set_tab_stop(true);
+    built.list->set_focused_key_handler(select_all_handler(u8"own", &own_calls));
+    built.list->set_key_handler(select_all_handler(u8"list"));
+    recording_policy policy {};
+    luil::interaction_controller controller { &policy };
+    controller.set_tree(std::make_shared<const luil::ui_tree>(std::move(built.root)));
+
+    // 안쪽 단추에서 올라온 키는 보통 처리기만 받는다.
+    static_cast<void>(controller.process(luil::access_focus_event { { kind_button, u8"button" }, {}, at(0) }));
+    const std::vector<luil::input_action> inner { controller.process(select_all_key(10)) };
+    REQUIRE(intent_at(inner, 0) != nullptr);
+    REQUIRE(intent_at(inner, 0)->by == u8"list");
+    REQUIRE(own_calls == 0);
+
+    // 초점이 자신에 있으면 자신만의 처리기가 먼저고, 쓰지 않은 키는 그대로 흐른다.
+    static_cast<void>(controller.process(luil::access_focus_event { { kind_panel, u8"list" }, {}, at(20) }));
+    const std::vector<luil::input_action> outer { controller.process(select_all_key(30)) };
+    REQUIRE(intent_at(outer, 0) != nullptr);
+    REQUIRE(intent_at(outer, 0)->by == u8"own");
+    REQUIRE(policy.keys == 0);
+    static_cast<void>(controller.process(luil::key_pressed_event { luil::key_code::f5, false, false, false, false, at(40) }));
+    REQUIRE(own_calls == 2);
+    REQUIRE(policy.keys == 1);
+}
+
 TEST_CASE("An empty answer consumes the key and a missing answer passes it up", "[ui][interaction][keys]")
 {
     row_tree built { make_row_tree() };

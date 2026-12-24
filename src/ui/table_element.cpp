@@ -1246,18 +1246,14 @@ namespace luil {
         // 계층은 트리 열 안에 그린다. 행 앞에 따로 자리를 두지 않는다.
         rows.tree_gutter = false;
         // 셀 탐색이 켜지면 ←·→는 표가 먼저 해석한다. 셀 커서가 트리 열에 있을 때만 계층 키로 넘긴다 (`move_cell`).
-        rows.tree_keys = config_.move_column == nullptr && header_cursor_.has_value() == false;
-        // 머리글에 선 동안 행의 키는 쉰다. 키보드로 연 메뉴는 그 열의 것이다 (포인터의 행 메뉴는 그대로다).
-        if (header_cursor_.has_value())
-        {
-            rows.toggle_at_cursor = nullptr;
-            if (rows.context_menu != nullptr)
-                rows.context_menu = [this, row_menu = std::move(rows.context_menu)](const std::u8string& key, const ui_action_context& context) -> input_action {
-                    if (context.origin == action_origin::keyboard_context_menu)
-                        return open_header_menu(context);
-                    return row_menu(key, context);
-                };
-        }
+        rows.tree_keys = config_.move_column == nullptr;
+        // 머리글에 선 동안 본문에서 키보드로 연 메뉴는 그 열의 것이다 (포인터의 행 메뉴와 칸 안 단추에서 연 메뉴는 그대로다).
+        if (header_cursor_.has_value() && rows.context_menu != nullptr)
+            rows.context_menu = [this, row_menu = std::move(rows.context_menu)](const std::u8string& key, const ui_action_context& context) -> input_action {
+                if (context.origin == action_origin::keyboard_context_menu && context.focused == body_->id())
+                    return open_header_menu(context);
+                return row_menu(key, context);
+            };
         rows.role = access_role::table;
         rows.row_role = access_role::data_item;
         // 행 내용이 표의 열 자리를 읽는다. 표는 그 행들을 담은 본문을 소유하므로 행보다 먼저 사라지지 않는다.
@@ -1294,7 +1290,7 @@ namespace luil {
         }
 
         const bool checks { config_.check_column.empty() == false && config_.toggle_check != nullptr && config_.check_space == table_check_space::toggle };
-        if (config_.scroll_horizontal != nullptr || checks || config_.move_column != nullptr || config_.begin_edit != nullptr || header_keys_)
+        if (config_.scroll_horizontal != nullptr || checks || config_.move_column != nullptr || config_.begin_edit != nullptr)
             set_key_handler([this](const key_pressed_event& event) { return handle_key(event); });
     }
 
@@ -1317,6 +1313,17 @@ namespace luil {
                 };
             body_->set_key_step_target(std::move(steps));
         }
+        // 나머지 머리글 키다. 초점이 본문 자신에 있을 때만 받는다. 머리글의 테가 그때만 서므로, 칸 안 단추에서 올라온
+        // 키까지 받으면 보이지 않는 커서가 키를 먹는다.
+        //  - 본문의 행 키(계층의 ←·→, Ctrl+Space)보다 앞이라 머리글에 선 동안 그 키들은 쉰다.
+        //  - 본문이 걸음 키를 받지 않는 표는 머리글로 들어가는 ↑도 여기로 온다.
+        body_->set_focused_key_handler([this](const key_pressed_event& event) -> std::optional<std::vector<input_action>> {
+            if (header_cursor_.has_value())
+                return handle_header_key(event);
+            if (event.key == key_code::arrow_up && event.shortcut_modifier_down() == false && event.shift == false && body_->key_step() == nullptr)
+                return step_header(value_step::decrease, false);
+            return std::nullopt;
+        });
         if (header_cursor_.has_value() == false)
             return;
 
@@ -1329,7 +1336,12 @@ namespace luil {
             });
         // 행 메뉴가 없거나 행이 없는 본문의 메뉴 키다. 목록은 누름의 답이 아니라(`hit_test`) 포인터는 여기 오지 않는다.
         if (config_.column_menu != nullptr)
-            body_->set_action(ui_trigger::right_click, [this](const ui_action_context& context) -> std::vector<input_action> { return { open_header_menu(context) }; });
+            body_->set_action(ui_trigger::right_click, [this](const ui_action_context& context) -> std::vector<input_action> {
+                // 칸 안 단추에서 연 메뉴는 머리글의 것이 아니다.
+                if (context.origin == action_origin::keyboard_context_menu && context.focused != body_->id())
+                    return {};
+                return { open_header_menu(context) };
+            });
         // 글자 탐색은 행의 것이라 쉰다. 글자가 앱 단축키로 새지 않게 자리는 그대로 둔다.
         if (const key_search_target* const row_search { body_->key_search() }; row_search != nullptr)
         {
@@ -1354,13 +1366,9 @@ namespace luil {
         //  - ←·→는 셀 탐색이 켜졌으면 열 이동, 아니면 가로 스크롤이다. 계층 목록의 ←·→는 본문이 먼저 쓴다.
         //  - Space는 커서 행의 체크다. 본문이 Space를 실행 키로 쓰면(`rows.activate`·`activate_with`) 여기까지 오지 않는다.
         //  - F2는 커서 칸의 편집이다.
-        //  - 머리글 커서가 서 있으면 모두 머리글의 것이다. 본문이 걸음 키를 받지 않는 표는 ↑가 여기로 올라온다.
-        if (header_cursor_.has_value())
-            return handle_header_key(event);
+        //  - 머리글 커서의 키는 본문이 먼저 받는다 (`install_header_keys`). 칸 안 단추에서 올라온 키만 커서와 상관없이 온다.
         if (event.shortcut_modifier_down() || event.shift)
             return std::nullopt;
-        if (header_keys_ && event.key == key_code::arrow_up && body_->key_step() == nullptr)
-            return step_header(value_step::decrease, false);
         if (event.key == key_code::f2)
             return start_edit();
         if (event.key == key_code::space && config_.check_column.empty() == false && config_.toggle_check != nullptr && config_.check_space == table_check_space::toggle)
