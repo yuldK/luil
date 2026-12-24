@@ -45,7 +45,8 @@ namespace luil::net {
         std::u8string server {};
         // 공유 이름이다 ("photos"). 슬래시를 넣지 않는다. 공유 목록(`smb_operation::shares`)은 이것을 보지 않는다.
         std::u8string share {};
-        // 도메인(작업 그룹)이다. 비면 서버가 정한다.
+        // 도메인(작업 그룹)이다. 비면 서버가 로그온의 챌린지에서 알린 이름을 쓴다. 도메인에 든 서버는 도메인 이름을, 그렇지 않은
+        // 서버는 제 이름을 알린다. 그래서 도메인에 든 서버의 로컬 계정으로 붙을 때는 서버의 컴퓨터 이름을 적는다.
         std::u8string domain {};
         // 사용자 이름이다. 비면 `guest`로 붙는다.
         std::u8string user {};
