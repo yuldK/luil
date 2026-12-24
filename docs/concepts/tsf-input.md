@@ -24,4 +24,6 @@ ACP는 UTF-16 code unit 수이고 내부 offset은 UTF-8 byte 수다.
 
 `acp_length`, `acp_from_utf8`, `utf8_from_acp`가 두 좌표계를 변환한다. `utf8_from_acp()`는 surrogate pair 내부의 ACP를 문자 시작으로 되돌리고, 0 이하는 시작, 문서 길이를 넘는 값은 끝으로 자른다. UTF-8에서 ACP로 변환하는 호출자는 문자 경계의 byte offset을 전달한다.
 
+TIP이 넣으라고 준 글을 UTF-8로 옮기지 못하면(짝 없는 surrogate) `SetText`와 `InsertTextAtSelection`은 문서를 건드리지 않고 `E_INVALIDARG`를 답한다. 앱의 글에 잘못된 UTF-8 바이트가 섞였으면 `GetText`는 바이트마다 U+FFFD 하나로 답해 `acp_length`가 센 길이와 맞춘다.
+
 창 하나가 `ITfThreadMgr2 → ITfDocumentMgr → ITfContext → ITextStoreACP2` 한 벌을 소유하고, focus가 바뀔 때 shadow document 내용만 교체한다. `WM_KEYDOWN`/`WM_KEYUP`은 `handle_key()`로 TIP에 먼저 보내며 TIP이 소비한 키는 앱으로 전달하지 않는다. 조합 중 `WM_CHAR`도 버려 중복 입력을 막는다. TSF session callback은 UI thread에서 실행될 수 있으므로 policy의 composition 변환은 순수해야 한다.

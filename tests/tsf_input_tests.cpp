@@ -821,6 +821,75 @@ TEST_CASE("TSF posts both UTF-8 ends of a changed selection exactly once", "[win
     REQUIRE(host.edits[1].anchor == 1u);
 }
 
+// 짝 없는 surrogate는 UTF-8로 옮길 수 없다. 받은 척하면 고른 글만 지워지고 TSF가 아는 길이와 문서가 어긋난다.
+TEST_CASE("A text store leaves the document alone when it cannot take the text", "[win32][tsf]")
+{
+    stub_host host {};
+    counting_sink sink {};
+    const store_pointer store { luil::win32::create_text_store_for_test(host) };
+    REQUIRE(store->AdviseSink(IID_ITextStoreACPSink, &sink, TS_AS_ALL_SINKS) == S_OK);
+    luil::win32::reset_text_store_document_for_test(*store, luil::text_input_target { 1 }, { u8"abc", 3u, 0u });
+
+    const WCHAR lone[] { static_cast<WCHAR>(0xD83D) };
+    TS_TEXTCHANGE change { -1, -1, -1 };
+    LONG start { -1 };
+    LONG end { -1 };
+    HRESULT written { S_OK };
+    LONG length { -1 };
+    sink.on_lock = [&]() -> HRESULT {
+        SECTION("SetText")
+        {
+            written = store->SetText(0, 0, 3, lone, 1, &change);
+        }
+        SECTION("InsertTextAtSelection")
+        {
+            written = store->InsertTextAtSelection(0, lone, 1, &start, &end, &change);
+        }
+        SECTION("A length without a text")
+        {
+            written = store->SetText(0, 0, 3, nullptr, 1, &change);
+        }
+        return store->GetEndACP(&length);
+    };
+    HRESULT result { E_FAIL };
+    REQUIRE(store->RequestLock(TS_LF_SYNC | TS_LF_READWRITE, &result) == S_OK);
+    REQUIRE(result == S_OK);
+    REQUIRE(written == E_INVALIDARG);
+    REQUIRE(length == 3);
+    REQUIRE(change.acpNewEnd == -1);
+    REQUIRE(end == -1);
+    REQUIRE(host.edits.empty());
+}
+
+// 앱의 글에 잘못된 바이트가 섞여도 읽는 글과 알린 길이가 같아야 한다.
+TEST_CASE("A text store reads broken UTF-8 as replacement characters of the same length", "[win32][tsf]")
+{
+    stub_host host {};
+    counting_sink sink {};
+    const store_pointer store { luil::win32::create_text_store_for_test(host) };
+    REQUIRE(store->AdviseSink(IID_ITextStoreACPSink, &sink, TS_AS_ALL_SINKS) == S_OK);
+    std::u8string broken { u8"가" };
+    broken.push_back(static_cast<char8_t>(0xFF));
+    broken += u8"😀";
+    luil::win32::reset_text_store_document_for_test(*store, luil::text_input_target { 1 }, { broken, 0u, 0u });
+
+    LONG length { -1 };
+    WCHAR buffer[8] {};
+    ULONG read { 0 };
+    sink.on_lock = [&]() -> HRESULT {
+        TS_RUNINFO run {};
+        ULONG runs { 0 };
+        LONG next { 0 };
+        const HRESULT measured { store->GetEndACP(&length) };
+        return FAILED(measured) ? measured : store->GetText(0, -1, buffer, 8, &read, &run, 1, &runs, &next);
+    };
+    HRESULT result { E_FAIL };
+    REQUIRE(store->RequestLock(TS_LF_SYNC | TS_LF_READ, &result) == S_OK);
+    REQUIRE(result == S_OK);
+    REQUIRE(length == 4);
+    REQUIRE(std::wstring_view { buffer, read } == L"가\xFFFD😀");
+}
+
 // `ITextStoreACP2` 계약: sink는 하나만 살고, 같은 COM identity의
 // 재등록만 mask 갱신으로 허용한다.
 TEST_CASE("A text store enforces the sink identity contract", "[win32][tsf]")

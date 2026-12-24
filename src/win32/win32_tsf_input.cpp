@@ -72,14 +72,40 @@ namespace luil::win32 {
         // TSF는 ACP(UTF-16)로만 말하므로 읽기·쓰기마다 변환하지 않도록 함께 들고 다닌다.
         [[nodiscard]] std::wstring to_utf16(const std::u8string_view text)
         {
-            const utf_conversion_result<std::wstring> converted { utf8_to_utf16(text) };
-            return converted.value.has_value() ? *converted.value : std::wstring {};
+            utf_conversion_result<std::wstring> converted { utf8_to_utf16(text) };
+            if (converted.value.has_value())
+                return std::move(*converted.value);
+            // 앱의 글에 잘못된 바이트가 섞였다. `acp_length`가 세는 대로 바이트마다 대체 글자를 둔다. 빈 글로 답하면
+            // TIP이 아는 길이와 읽은 글이 어긋난다.
+            std::wstring replaced {};
+            for (std::size_t offset { 0 }; offset < text.size();)
+            {
+                const text::utf8_decoded decoded { text::utf8_decode(text, offset) };
+                offset += decoded.length;
+                if (utf16_units(decoded.codepoint) == 2)
+                {
+                    const char32_t value { decoded.codepoint - 0x10000u };
+                    replaced.push_back(static_cast<wchar_t>(0xD800u + (value >> 10)));
+                    replaced.push_back(static_cast<wchar_t>(0xDC00u + (value & 0x3FFu)));
+                }
+                else
+                    replaced.push_back(static_cast<wchar_t>(decoded.codepoint));
+            }
+            return replaced;
         }
 
-        [[nodiscard]] std::u8string to_utf8(const std::wstring_view text)
+        // TIP이 넣으라고 준 글을 UTF-8로 옮긴다.
+        //  - 옮기지 못하면(짝 없는 surrogate 등) 문서를 건드리기 전에 이 답으로 거절한다. 빈 글로 바꿔 넣으면 고른 글만
+        //    지워지고, TSF에는 받은 길이만큼 들어갔다고 알리게 되어 TIP과 문서의 자리가 어긋난다.
+        [[nodiscard]] HRESULT read_inserted_text(const WCHAR* const text, const ULONG length, std::u8string& inserted)
         {
-            const utf_conversion_result<std::u8string> converted { utf16_to_utf8(text) };
-            return converted.value.has_value() ? *converted.value : std::u8string {};
+            if (text == nullptr && length != 0)
+                return E_INVALIDARG;
+            utf_conversion_result<std::u8string> converted { utf16_to_utf8(length != 0 ? std::wstring_view { text, length } : std::wstring_view {}) };
+            if (converted.value.has_value() == false)
+                return converted.error.has_value() && converted.error->kind == utf_conversion_error_kind::invalid_input ? E_INVALIDARG : E_FAIL;
+            inserted = std::move(*converted.value);
+            return S_OK;
         }
 
         // `ITextStoreACP2` 구현이다.
@@ -514,7 +540,9 @@ namespace luil::win32 {
 
                 const std::size_t begin { utf8_from_acp(document_.text, acpStart) };
                 const std::size_t finish { utf8_from_acp(document_.text, acpEnd) };
-                const std::u8string inserted { to_utf8(std::wstring_view { pchText, cch }) };
+                std::u8string inserted {};
+                if (const HRESULT read { read_inserted_text(pchText, cch, inserted) }; FAILED(read))
+                    return read;
 
                 document_.text.replace(begin, finish - begin, inserted);
                 document_.caret = begin + inserted.size();
@@ -550,7 +578,9 @@ namespace luil::win32 {
 
                 const std::size_t begin { std::min(document_.caret, document_.anchor) };
                 const std::size_t finish { std::max(document_.caret, document_.anchor) };
-                const std::u8string inserted { to_utf8(std::wstring_view { pchText, cch }) };
+                std::u8string inserted {};
+                if (const HRESULT read { read_inserted_text(pchText, cch, inserted) }; FAILED(read))
+                    return read;
 
                 document_.text.replace(begin, finish - begin, inserted);
                 document_.caret = begin + inserted.size();
