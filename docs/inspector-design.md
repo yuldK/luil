@@ -1,6 +1,6 @@
 # 검사기
 
-실행 중인 화면 위에 요소의 윤곽과 정보를 얹는 개발 도구다. 앱이 `ui_frame::inspector` 칸으로 켜면 공용 그리기(`draw_frame`)가 집은 요소의 윤곽, 안쪽 여백, 정보 상자를 그린다. tree를 평탄화하고 요소를 글로 풀어 쓰는 순수 함수도 함께 내서 앱의 로그와 test가 같은 글을 쓴다. 공개 형식은 [ui_inspect.h](../include/luil/ui/ui_inspect.h)의 `inspector_config`·`inspect_node`와 질의 함수들, [app_host.h](../include/luil/app/app_host.h)의 `ui_frame::inspector`다. 이 헤더는 `luil.h`에도 든다(`luil_umbrella_header` 검사가 막는다).
+실행 중인 화면 위에 요소의 윤곽과 정보를 얹는 개발 도구다. 앱이 `ui_frame::inspector` 칸으로 켜면 공용 그리기(`draw_frame`)가 집은 요소의 윤곽, 안쪽 여백, 정보 상자를 그린다. tree를 평탄화하고 요소를 글로 풀어 쓰는 순수 함수도 함께 내서 앱의 로그와 test가 같은 글을 쓴다. 공개 형식은 [ui_inspect.h](../include/luil/ui/ui_inspect.h)의 `inspector_config`·`inspect_node`와 질의 함수들, [ui_frame.h](../include/luil/app/ui_frame.h)의 `ui_frame::inspector`다. 이 헤더는 `luil.h`에도 든다(`luil_umbrella_header` 검사가 막는다).
 
 overlay는 그리기만 한다. 요소가 아니라서 hit test, 입력, 초점, 접근성 tree에 닿지 않는다.
 
@@ -77,7 +77,7 @@ struct inspector_swatch { std::u8string_view name {}; ui_color color { 0 }; };
 ```
 
 ```cpp
-// include/luil/app/app_host.h: ui_frame의 꼬리에 둔다. src/host/frame_state.h: frame_state의 꼬리에 `const inspector_config* inspector`를 둔다.
+// include/luil/app/ui_frame.h: ui_frame의 꼬리에 둔다. src/host/frame_state.h: frame_state의 꼬리에 `const inspector_config* inspector`를 둔다.
 inspector_config inspector {};
 
 // 앱은 상태 하나로 켠다. 켜는 단축키는 앱이 정한다 (같은 메시지를 메뉴와 단축키에 건다).

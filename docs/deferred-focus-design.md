@@ -2,7 +2,7 @@
 
 앱이 "보조 창을 띄우고 그 안의 입력 칸에 초점", "목록을 그 행까지 흘린 뒤 그 행에 초점"을 원할 때, 그 대상은 요청하는 frame에 아직 없다. 창은 UI thread가 다음 대조에서 만들고, 행은 흘린 뒤 다시 지은 tree에 처음 선다. `ui_frame::focus`는 그 요청을 luil이 들고 있다가 대상이 서는 순간 한 번 이행하는 길이다.
 
-공개 형식은 [app_host.h](../include/luil/app/app_host.h)의 `focus_request`·`focus_request_outcome`·`ui_frame::focus`·`ui_frame::focus_report`다.
+공개 형식은 [ui_frame.h](../include/luil/app/ui_frame.h)의 `focus_request`·`focus_request_outcome`·`ui_frame::focus`·`ui_frame::focus_report`다.
 
 ## 왜 앱이 기다리지 않는가
 

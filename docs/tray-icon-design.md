@@ -11,7 +11,7 @@
 - 탐색기가 다시 뜨면 아이콘이 사라진다. 다시 달려면 `TaskbarCreated` 방송을 받아야 한다. 등록과 UIPI 허용(`allow_shell_events`)은 있지만 [win32_window.cpp](../src/win32/win32_window.cpp)의 `handle_shell_event`(602줄)는 `taskbar_button_created`가 아니면 돌아간다.
 - 오른쪽 클릭 메뉴를 세울 길이 없다. `ui_popup`은 표면 id 앵커만 있고 화면 좌표 앵커가 없다(`window_screen_anchor`는 `ui_window`의 것이다). popup 창은 `WS_EX_NOACTIVATE`(2640줄)라 다른 앱을 누를 때의 닫힘을 스스로 받지 못한다. 트레이 앱은 주 창을 숨긴(`main_hidden`) 채 메뉴를 띄우는 일이 흔한데, 숨은 창은 앵커가 될 수 없다.
 - 그림은 반만 있다. 창 아이콘은 실행 파일 리소스 id(`window_config::icon_resource`, `create()`의 `LoadIconW`)뿐이다. 실행 중 지은 그림은 `make_icon`([icon_from_image.h](../src/win32/icon_from_image.h))이 `HICON`으로 옮기지만 작업 표시줄 오버레이만 쓴다. 알림 영역은 작업 표시줄의 테마(`SystemUsesLightTheme`)를 따르는데 코드는 앱 모드(`AppsUseLightTheme`, 174줄)만 읽는다.
-- "닫으면 트레이로 숨기고 트레이에서 끝낸다"의 나머지는 이미 있다. `ui_frame::close`·`main_hidden`([app_host.h](../include/luil/app/app_host.h) 396·400줄)과 `ui_command::application_exit`다. 빠진 것은 아이콘과 그 사건이다.
+- "닫으면 트레이로 숨기고 트레이에서 끝낸다"의 나머지는 이미 있다. `ui_frame::close`·`main_hidden`([ui_frame.h](../include/luil/app/ui_frame.h))과 `ui_command::application_exit`다. 빠진 것은 아이콘과 그 사건이다.
 
 ## 공개 형식
 

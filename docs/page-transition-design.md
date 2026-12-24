@@ -175,7 +175,7 @@ shell->add_flexible(std::make_unique<luil::page_transition_element>(luil::page_t
 
 ### Android
 
-같은 Skia 코드이고 Java 소스는 0줄이다. 예고는 [android_app.cpp](../src/android/android_app.cpp) 1838~1839줄이 받고, `reduce_motion`은 1774·1838줄이 채운다. 뒤로 가기는 `ui_frame::back`([app_host.h](../include/luil/app/app_host.h) 387줄)이 내는 메시지에서 앱이 backward 전환을 시작한다. 손가락을 따라가는 예측형 뒤로 가기는 `OnBackAnimationCallback` 인터페이스 구현이 필요해 unsupported다. Android에는 접근성 계층이 없어 위 접근성 규칙은 Win32에만 해당한다.
+같은 Skia 코드이고 Java 소스는 0줄이다. 예고는 [android_app.cpp](../src/android/android_app.cpp) 1838~1839줄이 받고, `reduce_motion`은 1774·1838줄이 채운다. 뒤로 가기는 `ui_frame::back`([ui_frame.h](../include/luil/app/ui_frame.h))이 내는 메시지에서 앱이 backward 전환을 시작한다. 손가락을 따라가는 예측형 뒤로 가기는 `OnBackAnimationCallback` 인터페이스 구현이 필요해 unsupported다. Android에는 접근성 계층이 없어 위 접근성 규칙은 Win32에만 해당한다.
 
 ## 다른 기능과의 관계
 
