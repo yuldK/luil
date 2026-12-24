@@ -47,6 +47,8 @@ namespace luil {
         file_change_kind kind { file_change_kind::modified };
         // 감시 경로 기준 상대 경로다. 구분자는 두 플랫폼 모두 '/'다.
         //  - `file` 감시는 부모 폴더 기준이라 그 파일의 이름이다.
+        //  - 디스크의 이름이다. 볼륨이 대소문자(macOS·iOS는 조합형·분해형도)를 가리지 않으면 `add`에 준 이름과 글자가 다를 수
+        //    있다. `file` 감시의 항목은 그 감시의 파일이므로 글자를 견주지 않는다.
         std::u8string path {};
         // `renamed`의 옛 이름이다. 나머지는 비었다.
         std::u8string old_path {};

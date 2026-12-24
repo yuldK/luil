@@ -2,6 +2,7 @@
 
 #include "host/file_watch_batch.h"
 #include "luil/text/utf8_text.h"
+#include "macos/file_name_match.h"
 #include "macos/macos_text.h"
 
 #include <algorithm>
@@ -187,6 +188,8 @@ namespace luil {
             bool subtree { false };
             // `file` 감시의 이름이다. 그 이름만 내용을 본다.
             std::optional<std::string> only {};
+            // `file` 감시의 볼륨이 이름의 대소문자를 가리지 않는가다.
+            bool ignores_case { false };
             std::uint64_t root_id { 0 };
             std::unordered_map<std::uint64_t, folder_node> folders {};
             std::unordered_map<std::uint64_t, file_node> files {};
@@ -218,7 +221,8 @@ namespace luil {
 
         [[nodiscard]] bool wants_content(const watch& target, const std::uint64_t folder, const std::string& name)
         {
-            return target.only.has_value() == false || (folder == target.root_id && name == *target.only);
+            return target.only.has_value() == false
+                || (folder == target.root_id && macos::same_file_name(macos::widen(name), macos::widen(*target.only), target.ignores_case));
         }
 
         // UTF-8로 옮길 수 없는 이름은 항목으로 내지 않고 다시 훑게 한다.
@@ -597,7 +601,11 @@ namespace luil {
         if (scope == file_watch_scope::file)
         {
             target->only = name;
-            target->batch.set_name_filter([wanted = macos::widen(name)](const std::u8string_view candidate) { return candidate == wanted; });
+            // 폴더를 읽어 얻는 이름은 디스크의 것이다. 앱은 대소문자나 조합형·분해형이 다른 이름으로도 같은 파일을 읽고 쓴다.
+            target->ignores_case = macos::folder_ignores_case(folder.c_str());
+            target->batch.set_name_filter([wanted = macos::widen(name), ignores_case = target->ignores_case](const std::u8string_view candidate) {
+                return macos::same_file_name(candidate, wanted, ignores_case);
+            });
         }
         // 표 번호가 먼저 있어야 건 표마다 주인을 적는다.
         {

@@ -691,7 +691,8 @@ if(LUIL_PLATFORM STREQUAL "macos")
         PRIVATE
             luil::luil_core
             luil_options
-            Catch2::Catch2WithMain)
+            Catch2::Catch2WithMain
+            "-framework CoreFoundation")
     # test 이름이 luil_macos_platform_tests와 같아 앞에 표지를 붙인다.
     catch_discover_tests(luil_kqueue_watcher_tests TEST_PREFIX "kqueue." PROPERTIES TIMEOUT 120)
     # AppKit host가 창을 보이지 않은 채 첫 frame을 그리고 끝나는지 본다 (예제를 켠 구성에서만).
