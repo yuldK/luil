@@ -2,6 +2,7 @@
 
 #include "win32/atomic_file.h"
 #include "host/document_saves.h"
+#include "host/font_registry.h"
 #include "win32/command_line.h"
 #include "win32/instance_message.h"
 #include "win32/win32_locale.h"
@@ -1099,4 +1100,12 @@ TEST_CASE("The display languages are tags without empty names", "[platform][loca
             REQUIRE((alphanumeric || unit == u8'-'));
         }
     }
+}
+
+TEST_CASE("The fallback font language is the first display language", "[platform][font]")
+{
+    const std::vector<std::u8string> languages { luil::user_ui_languages() };
+    REQUIRE(languages.empty() == false);
+    const std::string expected { languages.front().begin(), languages.front().end() };
+    REQUIRE(luil::platform_font_source().read_user_language() == expected);
 }

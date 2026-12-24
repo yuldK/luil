@@ -839,7 +839,7 @@ namespace luil {
 
     std::vector<std::u8string> user_ui_languages()
     {
-        // 글꼴이 읽는 `GetUserDefaultLocaleName`은 지역 서식의 이름이라 표시 언어와 다를 수 있어 쓰지 않는다.
+        // `GetUserDefaultLocaleName`은 지역 서식의 이름이라 표시 언어와 다를 수 있어 쓰지 않는다.
         ULONG count { 0 };
         ULONG size { 0 };
         if (GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &count, nullptr, &size) == FALSE || size == 0u)
