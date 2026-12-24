@@ -324,6 +324,33 @@ TEST_CASE("Encryption without a password is refused before connecting", "[net][s
         }
 }
 
+TEST_CASE("A connection that requires encryption is dropped when the server picks a dialect without it", "[net][smb]")
+{
+    using luil::net::smb_dialect_refusal;
+    luil::net::smb_location location { list_request().location };
+    location.encrypt = true;
+    // 2.0.2, 2.1, 그리고 협상을 한 번 더 하자는 2.FF다.
+    for (const std::uint16_t dialect : { std::uint16_t { 0x0202 }, std::uint16_t { 0x0210 }, std::uint16_t { 0x02FF } })
+    {
+        INFO("dialect " << dialect);
+        location.encrypt = true;
+        const luil::net::smb_error refusal { smb_dialect_refusal(location, dialect) };
+        CHECK(refusal.kind == luil::net::smb_error_kind::cannot_connect);
+        CHECK(refusal.message.empty() == false);
+        CHECK(refusal.message.find(u8"secret") == std::u8string::npos);
+        // 요구하지 않으면 2.x에도 붙는다.
+        location.encrypt = false;
+        CHECK(smb_dialect_refusal(location, dialect).empty());
+    }
+    // 0은 아직 협상하지 않은 것이다.
+    location.encrypt = true;
+    for (const std::uint16_t dialect : { std::uint16_t { 0 }, luil::net::smb_dialect_3_0, std::uint16_t { 0x0302 }, std::uint16_t { 0x0311 } })
+    {
+        INFO("dialect " << dialect);
+        CHECK(smb_dialect_refusal(location, dialect).empty());
+    }
+}
+
 TEST_CASE("libsmb2 signing refusals are told apart from other connect failures", "[net][smb]")
 {
     CHECK(luil::net::smb_signing_refused(u8"Signing requested but server does not support signing."));

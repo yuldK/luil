@@ -52,6 +52,7 @@ namespace luil::net {
         // 암호다. **client는 이것을 기록에 남기지 않는다** (오류 글·logcat에도).
         std::u8string password {};
         // SMB3 암호화를 요구한다. 서버가 하지 못하면 연결이 실패한다.
+        //  - SMB 3.x만 제안한다. SMB 2.x까지만 하는 서버와 협상에서 암호화를 못 한다고 알린 서버는 `cannot_connect`로 답한다.
         //  - 암호가 있어야 한다. 암호가 빈 로그온의 암호화 열쇠는 누구나 지을 수 있어 아무것도 가리지 못한다. 그런 요청은 연결하지
         //    않고 `invalid_request`로 답한다 (서명도 요구하면 `signing_failed`).
         bool encrypt { false };
@@ -162,7 +163,8 @@ namespace luil::net {
         invalid_request,
         // 이 구성에는 SMB가 없다.
         unsupported,
-        // 서버에 닿지 못했다 (이름 풀기, 연결 거절, 닿지 않음, 로컬 네트워크 권한 없음).
+        // 서버에 닿지 못했다 (이름 풀기, 연결 거절, 닿지 않음, 로컬 네트워크 권한 없음). 암호화를 요구했는데 서버가 SMB 3의
+        // 암호화를 하지 못하는 것도 여기다.
         cannot_connect,
         // 사용자 이름이나 암호가 맞지 않는다.
         logon_failure,
