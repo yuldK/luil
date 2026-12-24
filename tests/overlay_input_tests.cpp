@@ -244,20 +244,38 @@ TEST_CASE("An overlay popup's wheel notch follows the row height of the style th
         style->metrics.controls.menu_item_height = height;
         return std::shared_ptr<const luil::ui_style> { std::move(style) };
     };
-    const auto wheel_once = [](std::shared_ptr<const luil::ui_style> tree_style, const luil::ui_style* const frame_style) {
+    const auto wheel_once = [](std::shared_ptr<const luil::ui_style> tree_style, std::shared_ptr<const luil::ui_style> frame_style) {
         auto panel { std::make_unique<luil::panel_element>(luil::ui_element_id { luil::ui_element_kind::root }, luil::panel_config {}) };
         const luil::ui_tree tree { std::move(panel), std::move(tree_style), 2.0f };
         luil::overlay_input_router router {};
-        router.set_areas({ { u8"menu", { 0.0f, 0.0f, 150.0f, 100.0f }, 0.0f, 10000.0f, &tree, 2.0f, frame_style } });
+        router.set_areas({ { u8"menu", { 0.0f, 0.0f, 150.0f, 100.0f }, 0.0f, 10000.0f, &tree, 2.0f, std::move(frame_style) } });
         const auto wheeled { router.route(luil::mouse_wheel_event { .x = 30.0f, .y = 50.0f, .delta = -120.0f }) };
         REQUIRE(wheeled.scroll.has_value());
         return wheeled.scroll->offset;
     };
     // 세 줄에 배율 2를 곱한 값이다.
     const std::shared_ptr<const luil::ui_style> frame_style { style_with_rows(50.0f) };
-    REQUIRE(wheel_once({}, frame_style.get()) == 300.0f);
-    REQUIRE(wheel_once(style_with_rows(40.0f), frame_style.get()) == 240.0f);
+    REQUIRE(wheel_once({}, frame_style) == 300.0f);
+    REQUIRE(wheel_once(style_with_rows(40.0f), frame_style) == 240.0f);
     REQUIRE(wheel_once({}, nullptr) == luil::menu_row_height() * 6.0f);
+}
+
+TEST_CASE("An overlay area keeps the frame style alive until the areas are replaced", "[overlay][popup][scroll][tree-style]")
+{
+    auto style { std::make_shared<luil::ui_style>(luil::default_ui_style()) };
+    style->metrics.controls.menu_item_height = 50.0f;
+    const std::weak_ptr<const luil::ui_style> watched { style };
+    luil::overlay_input_router router {};
+    router.set_areas({ { u8"menu", { 0.0f, 0.0f, 150.0f, 100.0f }, 0.0f, 10000.0f, nullptr, 2.0f, std::move(style) } });
+
+    // host가 frame을 놓아 router만 스타일을 쥔다.
+    REQUIRE(watched.use_count() == 1);
+    const auto wheeled { router.route(luil::mouse_wheel_event { .x = 30.0f, .y = 50.0f, .delta = -120.0f }) };
+    REQUIRE(wheeled.scroll.has_value());
+    REQUIRE(wheeled.scroll->offset == 300.0f);
+
+    router.set_areas({});
+    REQUIRE(watched.expired());
 }
 
 TEST_CASE("Overlay focus reveal uses the viewport and clamps at the end of the content", "[overlay][popup][focus]")
