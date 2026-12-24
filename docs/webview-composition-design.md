@@ -186,7 +186,7 @@ Page event는 application의 bounded message 경로를 공유한다. `maximum_me
 
 Rate window는 첫 event부터 1초간이다. Limit 0은 모든 gated event를 버린다. Window에서 처음 버린 event만 size 또는 rate 원인을 담은 `events_dropped` 알림 하나를 만들고, 이후 drop은 inbox flood를 막기 위해 조용히 처리한다. Process-failure event와 drop notice는 일반 gate를 우회한다. Host-to-page message는 trusted application이 만들므로 제한하지 않는다. `post_message_dropped`도 gate를 우회한다. application이 올린 revision마다 한 번이라 page가 쏟을 수 없다.
 
-건수와 message 크기를 묶어도 event의 주소가 남는다. 주소는 page가 정하고(`history.replaceState`, `data:`) 수 MiB일 수 있다. Windows·macOS·iOS host는 event의 `url`을 UTF-8 8 KiB까지만 싣고 글자 경계에서 자른다. 자른 자리가 authority 안이면 주소를 비운다 — 잘린 authority는 다른 host로 읽힐 수 있고 application은 이 값으로 origin을 가린다. 자르는 규칙은 `bound_webview_url`([`webview_message_gate.h`](../src/host/webview_message_gate.h)) 한 곳이고, host마다 `report`에서 건다. Win32의 `events_dropped`가 옮겨 싣는 주소도 그래서 같은 상한을 지난다. macOS·iOS의 `events_dropped`에는 주소가 없다.
+건수와 message 크기를 묶어도 event의 주소가 남는다. 주소는 page가 정하고(`history.replaceState`, `data:`) 수 MiB일 수 있다. Windows·macOS·iOS host는 event의 `url`을 UTF-8 8 KiB까지만 싣고 글자 경계에서 자른다. 자른 자리가 authority 안이면 주소를 비운다 — 잘린 authority는 다른 host로 읽힐 수 있고 application은 이 값으로 origin을 가린다. 자르는 규칙은 `bound_webview_url`([`webview_message_gate.h`](../src/host/webview_message_gate.h)) 한 곳이고, host마다 `report`에서 건다. `events_dropped`가 옮겨 싣는 버린 사건의 주소도 그래서 같은 상한을 지난다.
 
 ## Process failure
 

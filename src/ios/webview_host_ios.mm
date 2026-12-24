@@ -272,6 +272,8 @@ namespace {
                 webview_event notice {};
                 notice.id = target->want.id;
                 notice.kind = webview_event_kind::events_dropped;
+                // 버린 사건의 주소다. 위에서 이미 상한까지 잘렸다.
+                notice.url = std::move(event.url);
                 notice.error = std::u8string { source } + (decision.verdict == luil::webview_message_verdict::drop_size ? u8": size" : u8": rate");
                 event = std::move(notice);
             }
