@@ -11,6 +11,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -663,12 +664,31 @@ namespace luil {
     // 상한을 두지 않는다.
     inline constexpr std::size_t unlimited_paste_units { std::numeric_limits<std::size_t>::max() };
 
+    // 한 줄 칸에 붙여 넣는 글을 끊는 글자다 (CR, LF, 탭). 탭은 칸 사이를 옮기는 글자라 줄 바꿈처럼 본다.
+    //  - UTF-8의 바이트와 UTF-16의 코드 단위에 그대로 물을 수 있다.
+    [[nodiscard]] constexpr bool ends_single_line_paste(const char32_t unit) noexcept
+    {
+        return unit == U'\r' || unit == U'\n' || unit == U'\t';
+    }
+
+    // 한 줄 칸에 붙여 넣는 글이다. `text`에서 처음 끊는 글자 앞까지이고, 첫 글자부터 끊는 글자면 비었다.
+    //  - 같은 클립보드가 플랫폼마다 다른 글이 되지 않게 한 곳에 둔다. 끝에 줄 바꿈이 붙은 암호와 토큰은 그 줄 바꿈 없이 들어간다.
+    //  - 여러 줄 칸(`clipboard_paste_request::multiline`)의 글에는 쓰지 않는다.
+    //  - Win32와 Android가 따른다. macOS·iOS의 붙여넣기는 CR과 LF를 공백으로 바꿔 글 전체를 넣는다.
+    [[nodiscard]] constexpr std::u8string_view single_line_paste_text(const std::u8string_view text) noexcept
+    {
+        std::size_t end { 0 };
+        while (end < text.size() && ends_single_line_paste(text[end]) == false)
+            ++end;
+        return text.substr(0, end);
+    }
+
     // 클립보드의 글을 그 텍스트 박스에 넣으라는 요청이다.
     // UI thread가 클립보드를 읽어 대상 target의 insert 메시지를 앱 경계에서 만들어 logic에 보낸다.
     struct clipboard_paste_request
     {
         text_input_target target { text_input_target::none };
-        // 참이면 줄바꿈과 탭을 포함한 글을 자르지 않는다.
+        // 참이면 줄바꿈과 탭을 포함한 글을 자르지 않는다. 거짓이면 `single_line_paste_text`의 글만 넣는다.
         bool multiline { false };
         // 이 붙여넣기의 상한이다 (`default_max_paste_units`와 같은 단위). 비면 `interaction_policy::paste_limit_of`가 정한다.
         //  - 거절된 붙여넣기를 앱이 그래도 받으려 할 때 올려 `app_host::post_clipboard_request`에 넣는다.

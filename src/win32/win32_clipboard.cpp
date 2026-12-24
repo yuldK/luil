@@ -5,6 +5,7 @@
 
 #include <shlobj.h>
 
+#include <algorithm>
 #include <cstring>
 #include <cwchar>
 #include <string>
@@ -109,10 +110,6 @@ namespace luil::win32 {
     }
 
     namespace {
-        // 한 줄 칸의 값이 끝나는 글자다. UTF-8 글과 UTF-16 블록이 같은 규칙을 쓴다.
-        constexpr std::u8string_view line_breaks { u8"\r\n\t" };
-        constexpr std::wstring_view wide_line_breaks { L"\r\n\t" };
-
         // 올바른 UTF-8 글의 UTF-16 코드 단위 수다. 이어지는 바이트는 세지 않고 네 바이트 글자는 둘로 센다.
         [[nodiscard]] std::size_t utf16_units(const std::u8string_view text) noexcept
         {
@@ -126,8 +123,7 @@ namespace luil::win32 {
 
     std::u8string first_clipboard_line(std::u8string text)
     {
-        if (const std::size_t line_end { text.find_first_of(line_breaks) }; line_end != std::u8string::npos)
-            text.erase(line_end);
+        text.resize(single_line_paste_text(text).size());
         return text;
     }
 
@@ -145,8 +141,9 @@ namespace luil::win32 {
         // NUL은 범위 안에서만 찾는다. 없으면 범위 전체가 글이다 — 경계 밖은 읽지 않는다.
         const auto* const chars { static_cast<const wchar_t*>(data) };
         std::wstring_view text { chars, wcsnlen(chars, units) };
+        // 옮기기 전에 끊어야 상한이 첫 줄의 길이만 잰다. 끊는 글자는 UTF-8 글과 같은 것이다.
         if (first_line)
-            text = text.substr(0, text.find_first_of(wide_line_breaks));
+            text = text.substr(0, static_cast<std::size_t>(std::ranges::find_if(text, ends_single_line_paste) - text.begin()));
 
         if (text.size() > max_units)
         {
