@@ -1,0 +1,161 @@
+{
+    "label": { "ko": "미카", "en": "Mica" },
+    "description": { "ko": "Windows의 창과 나란히 어울리는 중립 회색", "en": "Neutral grays that sit well next to Windows surfaces" },
+    "dark": {
+        "windowBackground": "#202020",
+        "surfaceBackground": "#2b2b2b",
+        "primaryForeground": "#ffffff",
+        "secondaryForeground": "#ffffffbf",
+        "disabledForeground": "#ffffff73",
+        "divider": "#ffffff1a",
+        "inputBackground": "#ffffff14",
+        "inputBorder": "#ffffff5c",
+        "controlBorder": "#ffffff8c",
+        "groupBorder": "#ffffff40",
+        "warningAccent": "#dcaa2d",
+        "errorAccent": "#ee7881",
+        "buttonHoverBackground": "#ffffff1a",
+        "buttonHoverForeground": "#ffffff",
+        "buttonPressedBackground": "#ffffff2e",
+        "tooltipBackground": "#262626",
+        "tooltipBorder": "#686868",
+        "contentShadow": "#000000",
+        "noticeBackground": "#483032",
+        "raisedBackground": "#323232",
+        "thumbBackground": "#ffffff29",
+        "backdropBackground": "#2020208c",
+        "syntaxKeyword": "#6fb5f5",
+        "syntaxString": "#dea487",
+        "syntaxComment": "#90be7b",
+        "syntaxNumber": "#b5cea8",
+        "syntaxType": "#4ec9b0",
+        "syntaxFunction": "#dcdcaa",
+        "placeholderForeground": "#ffffffa6",
+        "successAccent": "#4cc38a",
+        "caption": {
+            "background": "#202020",
+            "foreground": "#ffffff",
+            "buttonHoverBackground": "#3b3b3b",
+            "buttonHoverForeground": "#ffffff",
+            "closeButtonHoverBackground": "#c42b1c",
+            "closeButtonHoverForeground": "#ffffff"
+        }
+    },
+    "light": {
+        "windowBackground": "#f3f3f3",
+        "surfaceBackground": "#fbfbfb",
+        "primaryForeground": "#1b1b1b",
+        "secondaryForeground": "#1b1b1bbf",
+        "disabledForeground": "#1b1b1b73",
+        "divider": "#1b1b1b1a",
+        "inputBackground": "#1b1b1b14",
+        "inputBorder": "#1b1b1b80",
+        "controlBorder": "#1b1b1b8d",
+        "groupBorder": "#1b1b1b40",
+        "warningAccent": "#936200",
+        "errorAccent": "#c0303a",
+        "buttonHoverBackground": "#1b1b1b14",
+        "buttonHoverForeground": "#1b1b1b",
+        "buttonPressedBackground": "#1b1b1b24",
+        "tooltipBackground": "#ffffff",
+        "tooltipBorder": "#cdcdcd",
+        "contentShadow": "#000000",
+        "noticeBackground": "#f8e8e9",
+        "raisedBackground": "#ffffff",
+        "thumbBackground": "#ffffff",
+        "backdropBackground": "#f3f3f399",
+        "syntaxKeyword": "#002beb",
+        "syntaxString": "#a31515",
+        "syntaxComment": "#006b00",
+        "syntaxNumber": "#0a6b4a",
+        "syntaxType": "#196981",
+        "syntaxFunction": "#6e5320",
+        "placeholderForeground": "#1b1b1bad",
+        "successAccent": "#17784a",
+        "caption": {
+            "background": "#f3f3f3",
+            "foreground": "#1b1b1b",
+            "buttonHoverBackground": "#dddddd",
+            "buttonHoverForeground": "#1b1b1b",
+            "closeButtonHoverBackground": "#c42b1c",
+            "closeButtonHoverForeground": "#ffffff"
+        }
+    },
+    "tones": {
+        "pressed": 0.7,
+        "softButton": 0.25,
+        "softButtonHover": 0.35,
+        "activeToggle": 0.22,
+        "selection": 0.35,
+        "rowSelection": 0.18,
+        "dropTarget": 0.3,
+        "dangerButton": 0.2,
+        "dangerButtonHover": 0.32,
+        "dangerButtonPressed": 0.42,
+        "documentChange": 0.12,
+        "documentSearch": 0.35
+    },
+    "accents": {
+        "default": "blue",
+        "ramp": {
+            "dark": {
+                "accent": { "lightness": 0.8, "maxChroma": 0.13 },
+                "accentHover": { "lightness": 0.76, "maxChroma": 0.13 },
+                "accentSoft": { "lightness": 0.86, "maxChroma": 0.1 },
+                "accentEmphasisFg": { "lightness": 0.92, "maxChroma": 0.06 }
+            },
+            "light": {
+                "accent": { "lightness": 0.47, "maxChroma": 0.16 },
+                "accentHover": { "lightness": 0.42, "maxChroma": 0.16 },
+                "accentSoft": { "lightness": 0.38, "maxChroma": 0.16 },
+                "accentEmphasisFg": { "lightness": 0.38, "maxChroma": 0.16 }
+            }
+        },
+        "items": [
+            {
+                "id": "blue",
+                "label": { "ko": "블루", "en": "Blue" },
+                "key": "#0078d4"
+            }
+        ]
+    },
+    "metrics": {
+        "bodyFontSize": 14,
+        "smallFontSize": 12,
+        "controlCornerRadius": 4,
+        "rowCornerRadius": 4,
+        "fontWeights": {
+            "bodyText": "regular",
+            "smallText": "regular",
+            "buttonText": "regular",
+            "selectedTab": "semibold",
+            "selectedChoice": "semibold",
+            "title": "semibold"
+        },
+        "controls": {
+            "controlHeight": 32,
+            "choiceHeight": 30,
+            "rowHeight": 32,
+            "headerHeight": 32,
+            "menuItemHeight": 32,
+            "sliderRowHeight": 26,
+            "checkSize": 18,
+            "switchWidth": 40,
+            "switchHeight": 20,
+            "knobSize": 18
+        }
+    },
+    "tabBar": {
+        "variant": "connected",
+        "closeVisibility": "selectedOrHovered",
+        "indicatorPlacement": "iconCorner",
+        "barBackground": "windowBackground",
+        "selectedBackground": "surfaceBackground"
+    },
+    "popup": {
+        "corner": "round"
+    },
+    "text": {
+        "lineBreak": "space"
+    }
+}

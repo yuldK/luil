@@ -1,0 +1,161 @@
+{
+    "label": { "ko": "한지", "en": "Hanji" },
+    "description": { "ko": "따뜻한 종이와 먹, 주홍 강조", "en": "Warm paper and ink with a vermilion accent" },
+    "dark": {
+        "windowBackground": "#1d1a16",
+        "surfaceBackground": "#27231d",
+        "primaryForeground": "#ece5d8",
+        "secondaryForeground": "#ece5d8bf",
+        "disabledForeground": "#ece5d873",
+        "divider": "#ece5d81f",
+        "inputBackground": "#ece5d814",
+        "inputBorder": "#ece5d866",
+        "controlBorder": "#ece5d88c",
+        "groupBorder": "#ece5d840",
+        "warningAccent": "#d9a441",
+        "errorAccent": "#e2776c",
+        "buttonHoverBackground": "#ece5d81a",
+        "buttonHoverForeground": "#ece5d8",
+        "buttonPressedBackground": "#ece5d82e",
+        "tooltipBackground": "#221f1a",
+        "tooltipBorder": "#5f5b53",
+        "contentShadow": "#000000",
+        "noticeBackground": "#442d27",
+        "raisedBackground": "#322d25",
+        "thumbBackground": "#ece5d829",
+        "backdropBackground": "#1d1a1659",
+        "syntaxKeyword": "#6cb2f2",
+        "syntaxString": "#dba184",
+        "syntaxComment": "#8dbb78",
+        "syntaxNumber": "#b5cea8",
+        "syntaxType": "#4ec9b0",
+        "syntaxFunction": "#dcdcaa",
+        "placeholderForeground": "#ece5d8a6",
+        "successAccent": "#8fbf7a",
+        "caption": {
+            "background": "#181512",
+            "foreground": "#ece5d8",
+            "buttonHoverBackground": "#322e2a",
+            "buttonHoverForeground": "#ece5d8",
+            "closeButtonHoverBackground": "#c42b1c",
+            "closeButtonHoverForeground": "#ffffff"
+        }
+    },
+    "light": {
+        "windowBackground": "#f3eee4",
+        "surfaceBackground": "#faf6ee",
+        "primaryForeground": "#2a251e",
+        "secondaryForeground": "#2a251ebf",
+        "disabledForeground": "#2a251e73",
+        "divider": "#2a251e1f",
+        "inputBackground": "#2a251e14",
+        "inputBorder": "#2a251e85",
+        "controlBorder": "#2a251e92",
+        "groupBorder": "#2a251e40",
+        "warningAccent": "#8a5a00",
+        "errorAccent": "#b3261e",
+        "buttonHoverBackground": "#2a251e14",
+        "buttonHoverForeground": "#2a251e",
+        "buttonPressedBackground": "#2a251e24",
+        "tooltipBackground": "#fffdf8",
+        "tooltipBorder": "#d0cec8",
+        "contentShadow": "#000000",
+        "noticeBackground": "#f7e7e6",
+        "raisedBackground": "#e9e2d3",
+        "thumbBackground": "#ffffff",
+        "backdropBackground": "#f3eee466",
+        "syntaxKeyword": "#002beb",
+        "syntaxString": "#a31515",
+        "syntaxComment": "#006800",
+        "syntaxNumber": "#036847",
+        "syntaxType": "#0f637b",
+        "syntaxFunction": "#6e5320",
+        "placeholderForeground": "#2a251eb3",
+        "successAccent": "#3f6b2f",
+        "caption": {
+            "background": "#ebe4d6",
+            "foreground": "#2a251e",
+            "buttonHoverBackground": "#d7d1c3",
+            "buttonHoverForeground": "#2a251e",
+            "closeButtonHoverBackground": "#c42b1c",
+            "closeButtonHoverForeground": "#ffffff"
+        }
+    },
+    "tones": {
+        "pressed": 0.7,
+        "softButton": 0.22,
+        "softButtonHover": 0.34,
+        "activeToggle": 0.22,
+        "selection": 0.32,
+        "rowSelection": 0.16,
+        "dropTarget": 0.3,
+        "dangerButton": 0.2,
+        "dangerButtonHover": 0.32,
+        "dangerButtonPressed": 0.42,
+        "documentChange": 0.12,
+        "documentSearch": 0.32
+    },
+    "accents": {
+        "default": "vermilion",
+        "ramp": {
+            "dark": {
+                "accent": { "lightness": 0.7, "maxChroma": 0.15 },
+                "accentHover": { "lightness": 0.76, "maxChroma": 0.15 },
+                "accentSoft": { "lightness": 0.85, "maxChroma": 0.1 },
+                "accentEmphasisFg": { "lightness": 0.91, "maxChroma": 0.06 }
+            },
+            "light": {
+                "accent": { "lightness": 0.47, "maxChroma": 0.17 },
+                "accentHover": { "lightness": 0.42, "maxChroma": 0.17 },
+                "accentSoft": { "lightness": 0.38, "maxChroma": 0.17 },
+                "accentEmphasisFg": { "lightness": 0.38, "maxChroma": 0.17 }
+            }
+        },
+        "items": [
+            {
+                "id": "vermilion",
+                "label": { "ko": "주홍", "en": "Vermilion" },
+                "key": "#c8452c"
+            }
+        ]
+    },
+    "metrics": {
+        "bodyFontSize": 13,
+        "smallFontSize": 12,
+        "controlCornerRadius": 2,
+        "rowCornerRadius": 3,
+        "fontWeights": {
+            "bodyText": "regular",
+            "smallText": "regular",
+            "buttonText": "regular",
+            "selectedTab": "medium",
+            "selectedChoice": "semibold",
+            "title": "semibold"
+        },
+        "controls": {
+            "controlHeight": 30,
+            "choiceHeight": 28,
+            "rowHeight": 28,
+            "headerHeight": 30,
+            "menuItemHeight": 26,
+            "sliderRowHeight": 20,
+            "checkSize": 14,
+            "switchWidth": 30,
+            "switchHeight": 16,
+            "knobSize": 12
+        }
+    },
+    "tabBar": {
+        "variant": "flat",
+        "closeVisibility": "always",
+        "indicatorPlacement": "iconCorner",
+        "barBackground": "windowBackground",
+        "selectedBackground": "surfaceBackground"
+    },
+    "popup": {
+        "corner": "square"
+    },
+    "text": {
+        "lineBreak": "space"
+    }
+}
