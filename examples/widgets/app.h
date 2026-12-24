@@ -71,6 +71,19 @@ namespace widgets {
     {
     };
 
+    // 녹화를 남기는 파일이다. 실패가 녹화의 것인지도 이 경로로 가른다.
+    inline constexpr std::u8string_view record_path { u8"widgets-recording.webp" };
+
+    // controls: 화면을 남기거나 녹화하지 못했다. 라이브러리는 성공을 알리지 않으므로 녹화 상태는 요청을 낼 때 먼저
+    // 바꾸고, 실패가 오면 되돌린다.
+    struct capture_failed_intent
+    {
+        std::u8string path {};
+    };
+
+    // `app_delegate::on_runtime_failure`가 받은 실패를 앱 메시지로 옮긴다. 남기기·녹화의 실패가 아니면 빈 메시지다.
+    [[nodiscard]] luil::app_message capture_failure_message(const luil::runtime_failure& failure);
+
     // inputs: 편집·조합 메시지. policy가 라이브러리 요청을 이 봉투에 담는다.
     struct edit_intent
     {
@@ -270,5 +283,6 @@ namespace widgets {
     {
     public:
         [[nodiscard]] luil::app_message make_window_metrics_message(float width, float height, float scale) override;
+        [[nodiscard]] bool on_runtime_failure(luil::app_host& host, const luil::runtime_failure& failure) override;
     };
 }

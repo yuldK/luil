@@ -1092,6 +1092,16 @@ add_executable(luil_tests
 target_sources(luil_tests PRIVATE
     "${PROJECT_SOURCE_DIR}/examples/demo/network_page.cpp"
     )
+# widgets 예제의 화면 원본이다. 진입점(main.cpp)은 뺀다.
+target_sources(luil_tests PRIVATE
+    "${PROJECT_SOURCE_DIR}/examples/widgets/app.cpp"
+    "${PROJECT_SOURCE_DIR}/examples/widgets/choices_section.cpp"
+    "${PROJECT_SOURCE_DIR}/examples/widgets/controls_section.cpp"
+    "${PROJECT_SOURCE_DIR}/examples/widgets/inputs_section.cpp"
+    "${PROJECT_SOURCE_DIR}/examples/widgets/popups_section.cpp"
+    "${PROJECT_SOURCE_DIR}/examples/widgets/status_section.cpp"
+    "${PROJECT_SOURCE_DIR}/examples/widgets/toasts_section.cpp"
+    widgets_capture_tests.cpp)
 target_include_directories(luil_tests
     PRIVATE
         "${LUIL_SOURCE_DIRECTORY}"
