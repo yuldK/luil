@@ -2218,6 +2218,43 @@ TEST_CASE("The dropdown and the SMB fields and rows of the mobile demo are as ta
     }
 }
 
+TEST_CASE("A pasted decimal stays in the mobile number field and raises its error line", "[mobile-demo][basics][number-input]")
+{
+    mobile_demo::basics_page page {};
+    const auto build = [&page] {
+        auto content { page.build(400.0f, 1.0f) };
+        return luil::make_arranged_tree(std::move(content.element), { 0.0f, 0.0f, 400.0f, content.height }, 1.0f);
+    };
+    const luil::ui_tree before { build() };
+    const luil::ui_element* const empty { before.find({ mobile_demo::kind_number_input }) };
+    const luil::ui_element* const note_before { before.find({ mobile_demo::kind_note_input }) };
+    REQUIRE(empty != nullptr);
+    REQUIRE(note_before != nullptr);
+    CHECK(empty->accessibility().error.empty());
+
+    // 붙여넣기는 칸의 거르기를 지나 원문으로 들어온다.
+    luil::text_edit_request paste {};
+    paste.target = mobile_demo::target_number;
+    paste.command = luil::text::text_edit_command::replace_all;
+    paste.text = u8"12.7";
+    paste.offset = paste.text.size();
+    deliver(page, mobile_demo::edit_intent { paste });
+
+    const luil::ui_tree after { build() };
+    const luil::ui_element* const field { after.find({ mobile_demo::kind_number_input }) };
+    const luil::ui_element* const note_after { after.find({ mobile_demo::kind_note_input }) };
+    REQUIRE(field != nullptr);
+    REQUIRE(note_after != nullptr);
+    const luil::access_info info { field->accessibility() };
+    CHECK(info.value == u8"12.7");
+    CHECK(info.invalid);
+    CHECK(info.error.empty() == false);
+    // 칸은 오류 줄만큼 높아지고, 잡아 둔 자리에 들어 아래 칸이 밀리지 않는다.
+    CHECK(field->bounds().height == empty->bounds().height + luil::text_input_element::error_height_for(luil::text_input_config { .error = info.error }));
+    CHECK(field->bounds().y + field->bounds().height <= note_after->bounds().y);
+    CHECK(note_after->bounds().y == note_before->bounds().y);
+}
+
 TEST_CASE("The rich text toolbar and the text fields of the mobile basics page follow the finger and text sizes", "[mobile-demo][basics][touch]")
 {
     // 글자 배율 표를 세웠다가 되돌린다.
