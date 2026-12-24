@@ -238,6 +238,7 @@ namespace luil::macos {
     //  - 사라진 요소는 여기서 내지 않는다. 다리가 쥔 요소 객체를 지우며 알린다.
     [[nodiscard]] std::vector<ax_notification> ax_notifications(const access_snapshot& previous, const access_snapshot& current);
 
-    // live region 하나가 읽힐 글이다. 그 요소와 안쪽 요소의 이름·값을 발행 순서로 잇는다.
+    // live region 하나가 읽힐 글이다. 그 요소와 안쪽 요소의 이름·값을 발행 순서로 잇는다. `access_info::mirrors_text`인 안쪽
+    // 요소는 글이 이미 들어 있으므로 뺀다.
     [[nodiscard]] std::u8string ax_live_text(const access_snapshot& snapshot, const ui_element_id& id);
 }

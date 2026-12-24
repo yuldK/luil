@@ -601,6 +601,9 @@ namespace luil::macos {
             const access_snapshot_entry& entry { snapshot.entries[position] };
             if (inside(entry) == false)
                 break;
+            // 글이 다른 요소의 글에 이미 들어 있다 (문단 안의 링크). 이으면 같은 글을 두 번 읽고 주소까지 읽는다.
+            if (entry.info.mirrors_text && entry.id != id)
+                continue;
             append_readable(text, entry.info);
         }
         return text;
