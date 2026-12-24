@@ -3,6 +3,7 @@
 #include "host/popup_reconcile.h"
 #include "host/webview_message_gate.h"
 #include "host/webview_origin.h"
+#include "host/webview_rules.h"
 #include "win32/utf8.h"
 #include "win32/webview_failure.h"
 #include "win32/win32_error.h"
@@ -50,27 +51,6 @@ namespace luil::win32 {
             ready,
             failed,
         };
-
-        // 여는 것을 허락받은 스킴인가.
-        // 목록이 비어 있으면 `https`만이다 (webview.h).
-        //  - `javascript:`는 여기서 걸러도 실제 네비게이션이 아니라 이벤트가 나지
-        //    않는다. 그래서 막는 자리가 **여는 호출부**여야 한다 — 그 자리가 여기다.
-        [[nodiscard]] bool scheme_allowed(const std::u8string& url, const std::vector<std::u8string>& allowed)
-        {
-            const std::size_t colon { url.find(u8':') };
-            if (colon == std::u8string::npos || colon == 0)
-                return false;
-            std::u8string scheme { url.substr(0, colon) };
-            for (char8_t& letter : scheme)
-                if (letter >= u8'A' && letter <= u8'Z')
-                    letter = static_cast<char8_t>(letter - u8'A' + u8'a');
-            // 목록에 넣어도 듣지 않는다 (webview.h) — 여는 것이 아니라 실행하는 것이다.
-            if (scheme == u8"javascript")
-                return false;
-            if (allowed.empty())
-                return scheme == u8"https";
-            return std::find(allowed.begin(), allowed.end(), scheme) != allowed.end();
-        }
 
         // 주 문서를 새 문서로 바꿀 수 있는 주소인가. 바깥 프로그램을 띄우는 주소(`mailto:` 따위)는 문서를 바꾸지 않는다.
         // 그런 항해의 끝이 오는지에 기대지 않으려고 옮겨 가는 중으로 세지 않는다.
@@ -717,7 +697,7 @@ namespace luil::win32 {
                 std::u8string url { url_to_utf8(uri.value) };
                 UINT64 navigation { 0 };
                 const bool identified { SUCCEEDED(args->get_NavigationId(&navigation)) };
-                if (scheme_allowed(url, target_entry->policy.allowed_schemes))
+                if (webview_url_allowed(url, target_entry->policy.allowed_schemes))
                 {
                     if (identified && replaces_document(url))
                         target_entry->pending_navigation = navigation;
@@ -767,15 +747,8 @@ namespace luil::win32 {
                 wil_string_scope uri {};
                 static_cast<void>(args->get_Uri(&uri.value));
                 std::u8string url { url_to_utf8(uri.value) };
-                if (target_entry->policy.open_new_windows_here == false)
-                {
-                    self->report(*target_entry, webview_event_kind::navigation_blocked, std::move(url), u8"new windows are not opened");
-                    return S_OK;
-                }
-                // **주 문서가 사용자 손짓으로 낸 요청만 연다.** iframe이 낸 요청을 주
-                // 문서의 항해로 바꾸면 남의 origin의 iframe에게 호스트 문서를 갈아
-                // 끼울 힘을 주는 것이고, 손짓 없는 `window.open`은 브라우저의 팝업
-                // 차단이 막던 것이다. 어느 frame인지 모르면(인터페이스 없음) 막는다.
+                // 열지는 `judge_webview_new_window`가 정한다. 여기서는 그 재료를 읽는다.
+                // 어느 frame인지 모르면(인터페이스 없음) 주 문서가 아닌 것으로 넘긴다.
                 BOOL user_initiated { FALSE };
                 static_cast<void>(args->get_IsUserInitiated(&user_initiated));
                 bool from_main_frame { false };
@@ -788,15 +761,13 @@ namespace luil::win32 {
                     if (SUCCEEDED(args3->get_OriginalSourceFrameInfo(&frame)) && frame != nullptr && SUCCEEDED(frame.As(&frame2)) && frame2 != nullptr && SUCCEEDED(frame2->get_FrameKind(&frame_kind)))
                         from_main_frame = frame_kind == COREWEBVIEW2_FRAME_KIND_MAIN_FRAME;
                 }
-                if (user_initiated == FALSE || from_main_frame == false)
+                webview_new_window_verdict verdict { judge_webview_new_window(target_entry->policy, url, from_main_frame, user_initiated != FALSE) };
+                // 갈 곳이나 갈 웹뷰가 없으면 열 수 없다.
+                if (verdict == webview_new_window_verdict::open_here && (source == nullptr || uri.value == nullptr))
+                    verdict = webview_new_window_verdict::scheme_not_allowed;
+                if (verdict != webview_new_window_verdict::open_here)
                 {
-                    self->report(*target_entry, webview_event_kind::navigation_blocked, std::move(url), u8"new windows are opened only from the main document's user gesture");
-                    return S_OK;
-                }
-                // 스킴은 여기서도 먼저 거른다 — `javascript:`가 그물 밖인 것은 같다.
-                if (source == nullptr || uri.value == nullptr || scheme_allowed(url, target_entry->policy.allowed_schemes) == false)
-                {
-                    self->report(*target_entry, webview_event_kind::navigation_blocked, std::move(url), u8"scheme is not allowed");
+                    self->report(*target_entry, webview_event_kind::navigation_blocked, std::move(url), std::u8string { webview_new_window_block_reason(verdict) });
                     return S_OK;
                 }
                 static_cast<void>(source->Navigate(uri.value));
@@ -863,7 +834,7 @@ namespace luil::win32 {
                     wil_string_scope uri {};
                     static_cast<void>(args->get_Uri(&uri.value));
                     std::u8string url { url_to_utf8(uri.value) };
-                    if (target_entry != nullptr && scheme_allowed(url, target_entry->policy.allowed_schemes))
+                    if (target_entry != nullptr && webview_url_allowed(url, target_entry->policy.allowed_schemes))
                         return S_OK;
                     static_cast<void>(args->put_Cancel(TRUE));
                     if (target_entry != nullptr)
@@ -1215,7 +1186,7 @@ namespace luil::win32 {
             // 주소가 비어 있으면 아무 데도 가지 않는다 — 막힌 것이 아니라 갈 곳이 없는 것이다.
             if (target.navigate_revision != 0 && target.wanted_navigate_url.empty() == false)
             {
-                if (scheme_allowed(target.wanted_navigate_url, target.policy.allowed_schemes) == false)
+                if (webview_url_allowed(target.wanted_navigate_url, target.policy.allowed_schemes) == false)
                     report(target, webview_event_kind::navigation_blocked, target.wanted_navigate_url, u8"scheme is not allowed");
                 else if (const auto url { utf8_to_utf16(target.wanted_navigate_url) }; url.value.has_value())
                     navigated = SUCCEEDED(target.view->Navigate(url.value->c_str()));
