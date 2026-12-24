@@ -1505,8 +1505,6 @@ TEST_CASE("time_picker: every element id in the picker is unique so both spin pa
         std::vector<std::string> duplicates {};
         for (const auto* element : all)
         {
-            if (element->id() == luil::ui_element_id {})
-                continue;
             if (seen.insert({ static_cast<int>(element->id().kind), element->id().owner }).second == false)
                 duplicates.push_back(std::to_string(static_cast<int>(element->id().kind)) + ":" + s8(element->id().owner));
         }
@@ -1522,6 +1520,27 @@ TEST_CASE("time_picker: every element id in the picker is unique so both spin pa
         CHECK(minute->accessibility().name.empty() == false);
         CHECK(hour->accessibility().name != minute->accessibility().name);
     }
+}
+
+TEST_CASE("time_picker: two pickers in one tree share no element id and keep the separator silent", "[selected][time][accessibility]")
+{
+    const auto picker_of = [](std::u8string owner, const bool twelve) {
+        luil::time_picker_config config {};
+        config.owner = std::move(owner);
+        config.twelve_hour = twelve;
+        return std::make_unique<luil::time_picker_element>(std::move(config));
+    };
+    auto root { std::make_unique<luil::stack_element>(
+        luil::ui_element_id { luil::application_element_kind(0), u8"root" }, luil::stack_config { .direction = luil::stack_direction::column })
+    };
+    root->add(picker_of(u8"start", false), 28.0f);
+    root->add(picker_of(u8"end", true), 28.0f);
+    const luil::ui_tree tree { luil::make_arranged_tree(std::move(root), { 0.0f, 0.0f, 300.0f, 100.0f }, 1.0f) };
+    CHECK(tree.duplicate_ids().empty());
+    CHECK(tree.unarranged().empty());
+    // 시와 분 사이의 ':'은 그려지기만 한다. 두 칸의 이름이 시와 분을 말하므로 접근 tree에 서지 않는다.
+    for (const auto& entry : luil::make_access_snapshot(tree).entries)
+        CHECK_FALSE(entry.info.name == u8":");
 }
 
 TEST_CASE("time_picker: pressing the minute spin buttons changes the minute, not the hour", "[selected][time][interaction]")
