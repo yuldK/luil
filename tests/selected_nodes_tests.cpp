@@ -1287,23 +1287,35 @@ TEST_CASE("pager: keyboard arrows step and Home/End jump while focused", "[selec
 
 TEST_CASE("pager: a mouse wheel notch lands on a page instead of a fraction", "[selected][pager][interaction][wheel]")
 {
-    pager_state state {};
-    auto tree { state.build() };
-    luil::interaction_controller controller {};
-    controller.set_tree(tree);
-    // 가로 휠 한 눈금
-    luil::mouse_wheel_event wheel { 200.0f, 150.0f, -120.0f, std::chrono::steady_clock::now() };
-    wheel.horizontal = true;
-    state.apply(controller.process(wheel));
-    INFO("offset after one horizontal notch " << state.offset);
-    CHECK((state.offset == 0.0f || state.offset == 1.0f));
-    // 세로 휠(가로 내용 위의 일반 마우스)
-    state.offset = 0.0f;
-    controller.set_tree(tree = state.build());
-    luil::mouse_wheel_event vertical { 200.0f, 150.0f, -120.0f, std::chrono::steady_clock::now() + 1s };
-    state.apply(controller.process(vertical));
-    INFO("offset after one vertical notch " << state.offset);
-    CHECK((state.offset == 0.0f || state.offset == 1.0f));
+    // 가운데 쪽에서 굴려 어느 쪽으로 갔는지가 드러나게 한다. 눈금이 덜 찬 휠은 controller가 쌓으므로
+    // 경우마다 새 controller를 세운다.
+    const auto offset_after = [](const std::vector<float>& deltas, const bool horizontal) {
+        pager_state state {};
+        state.offset = 1.0f;
+        luil::interaction_controller controller {};
+        controller.set_tree(state.build());
+        auto time { std::chrono::steady_clock::now() };
+        for (const float delta : deltas)
+        {
+            luil::mouse_wheel_event wheel { 200.0f, 150.0f, delta, time };
+            wheel.horizontal = horizontal;
+            state.apply(controller.process(wheel));
+            controller.set_tree(state.build());
+            time += 100ms;
+        }
+        return state.offset;
+    };
+    // 가로 휠은 오른쪽(양수)이 다음 쪽이다.
+    CHECK(offset_after({ 120.0f }, true) == 2.0f);
+    CHECK(offset_after({ -120.0f }, true) == 0.0f);
+    // 세로 휠(가로 내용 위의 일반 마우스)은 아래(음수)가 다음 쪽이다.
+    CHECK(offset_after({ -120.0f }, false) == 2.0f);
+    CHECK(offset_after({ 120.0f }, false) == 0.0f);
+    // 반 눈금은 쪽 사이에 세우지 않고, 마저 차면 한 쪽을 넘긴다.
+    CHECK(offset_after({ -60.0f }, false) == 1.0f);
+    CHECK(offset_after({ -60.0f, -60.0f }, false) == 2.0f);
+    CHECK(offset_after({ 60.0f }, true) == 1.0f);
+    CHECK(offset_after({ 60.0f, 60.0f }, true) == 2.0f);
 }
 
 // =====================================================================
