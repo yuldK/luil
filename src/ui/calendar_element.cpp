@@ -30,8 +30,6 @@ namespace luil {
         constexpr float today_ring_width { 1.5f };
         // 머리 줄 단추 글리프의 크기다 (논리 픽셀).
         constexpr float nav_glyph_size { 14.0f };
-        // 비활성의 내용 불투명도다 (색 고르기와 같다).
-        constexpr float disabled_content_alpha { 0.4f };
         // 날짜 칸의 글 왼쪽 여백과 아이콘 자리 폭이다 (논리 픽셀). 드롭다운과 같다.
         constexpr float field_inset { 8.0f };
         constexpr float field_icon_width { 18.0f };
@@ -118,9 +116,12 @@ namespace luil {
                 const bool pressable { enabled() && action(ui_trigger::left_click) != nullptr };
 
                 // 고른 날은 강조색 채움이다. 누를 수 있는 날만 hover·눌림을 칠한다.
+                //  - 꺼진 달력은 강조색 자리에 비활성 글색을 쓰고 그 위의 것은 바탕색이다 (check_element와 같다).
+                const ui_color accent { enabled() ? context.palette.accent : context.palette.disabled_foreground };
+                const ui_color on_accent { enabled() ? context.palette.accent_foreground : context.palette.window_background };
                 const bool filled { look_.selected == false && hover_fill_shown(interaction, id(), pressable) };
                 if (look_.selected)
-                    context.canvas.drawRRect(SkRRect::MakeRectXY(face, radius, radius), solid_paint(context.palette.accent));
+                    context.canvas.drawRRect(SkRRect::MakeRectXY(face, radius, radius), solid_paint(accent));
                 else if (pressable && interaction.pressed == id())
                     context.canvas.drawRRect(SkRRect::MakeRectXY(face, radius, radius), solid_paint(context.palette.button_pressed_background));
                 else if (pressable && interaction.hovered == id())
@@ -130,7 +131,7 @@ namespace luil {
                 if (look_.today)
                 {
                     const float ring { today_ring_width * scale };
-                    SkPaint outer { solid_paint(ink_over_hover_fill(context, filled, context.palette.accent)) };
+                    SkPaint outer { solid_paint(ink_over_hover_fill(context, filled, accent)) };
                     outer.setStyle(SkPaint::kStroke_Style);
                     outer.setStrokeWidth(ring);
                     outer.setAntiAlias(true);
@@ -138,7 +139,7 @@ namespace luil {
                     context.canvas.drawRRect(SkRRect::MakeRectXY(outer_line, radius, radius), outer);
                     if (look_.selected)
                     {
-                        SkPaint inner { solid_paint(context.palette.accent_foreground) };
+                        SkPaint inner { solid_paint(on_accent) };
                         inner.setStyle(SkPaint::kStroke_Style);
                         inner.setStrokeWidth(ring);
                         inner.setAntiAlias(true);
@@ -149,8 +150,8 @@ namespace luil {
 
                 ui_color text_color { context.palette.primary_foreground };
                 if (look_.selected)
-                    text_color = context.palette.accent_foreground;
-                else if (look_.selectable == false)
+                    text_color = on_accent;
+                else if (enabled() == false || look_.selectable == false)
                     text_color = context.palette.disabled_foreground;
                 else if (look_.in_month == false)
                     text_color = context.palette.secondary_foreground;
@@ -444,14 +445,14 @@ namespace luil {
 
     void calendar_element::draw(draw_context& context, const interaction_snapshot& interaction) const
     {
-        // 비활성은 내용 전체를 옅게 그린다 (색 고르기와 같다).
-        const bool dim { enabled() == false };
-        if (dim)
-            context.canvas.saveLayerAlphaf(nullptr, disabled_content_alpha);
+        // 비활성은 알파로 흐리지 않고 비활성 글색을 쓴다 — 고대비의 무알파 규칙이 그대로 서고, 이미 그 색인 단추가
+        // 두 번 흐려지지 않는다.
         const SkFont title_font { make_text_font(context, { .size = context.metrics.body_font_size, .weight = context.metrics.font_weights.body_text }) };
-        draw_centered_text(context.canvas, month_title(), title_box_, title_font, solid_paint(context.palette.primary_foreground));
+        draw_centered_text(context.canvas, month_title(), title_box_, title_font
+            , solid_paint(enabled() ? context.palette.primary_foreground : context.palette.disabled_foreground)
+        );
         const SkFont weekday_font { make_text_font(context, { .size = context.metrics.small_font_size, .weight = context.metrics.font_weights.small_text }) };
-        const SkPaint weekday_paint { solid_paint(context.palette.secondary_foreground) };
+        const SkPaint weekday_paint { solid_paint(enabled() ? context.palette.secondary_foreground : context.palette.disabled_foreground) };
         const float column { weekday_box_.width / 7.0f };
         const unsigned first { config_.first_day.ok() ? config_.first_day.c_encoding() : 0u };
         for (unsigned index { 0 }; index < 7u; ++index)
@@ -461,8 +462,6 @@ namespace luil {
             draw_centered_text(context.canvas, name, { weekday_box_.x + static_cast<float>(index) * column, weekday_box_.y, column, weekday_box_.height }, weekday_font, weekday_paint);
         }
         draw_children(context, interaction);
-        if (dim)
-            context.canvas.restore();
     }
 
     access_info calendar_element::accessibility() const

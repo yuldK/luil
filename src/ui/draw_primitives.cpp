@@ -587,6 +587,10 @@ namespace luil {
     {
         if (box.width <= 0.0f || box.height <= 0.0f || strength <= 0.0f)
             return;
+        // 고대비는 알파를 섞지 않는다. 그림자 색은 창 글자색이라 번짐이 글자색의 후광이 된다 — 긋지 않고, 표면의
+        // 경계는 그 표면의 테두리가 긋는다.
+        if (context.theme == color_theme::high_contrast)
+            return;
         const float scale { context.scale > 0.0f ? context.scale : 1.0f };
         const SkRect shape { SkRect::MakeXYWH(box.x, box.y, box.width, box.height) };
 
@@ -632,6 +636,8 @@ namespace luil {
         if (box.width <= 0.0f || box.height <= 0.0f)
             return;
         const float scale { context.scale > 0.0f ? context.scale : 1.0f };
+        bool top_rule { edges.top_rule };
+        bool bottom_rule { edges.bottom_rule };
         if (edges.shadows)
         {
             // 그림자의 깊이다 (물리 픽셀). 창이 얕으면 절반까지다 — 위·아래가 겹치지 않는다.
@@ -640,19 +646,28 @@ namespace luil {
             // 들어가는 만큼 서서히 선다. 맨 위·맨 아래에 선 창은 거리가 0이라 깨끗하다.
             const float top { scroll_edge_strength(scroll_offset) };
             const float bottom { scroll_edge_strength(maximum_scroll - scroll_offset) };
-            if (top > 0.0f)
-                draw_downward_shadow(context.canvas, { box.x, box.y, box.width, reach }, context.palette.content_shadow, 0.18f * top);
-            if (bottom > 0.0f)
-                draw_upward_shadow(context.canvas, { box.x, box.y + box.height - reach, box.width, reach }, context.palette.content_shadow, 0.14f * bottom);
+            // 고대비는 알파를 섞지 않는다. 그림자 자리에는 흘릴 내용이 남은 쪽에만 선을 긋는다.
+            if (context.theme == color_theme::high_contrast)
+            {
+                top_rule = top_rule || top > 0.0f;
+                bottom_rule = bottom_rule || bottom > 0.0f;
+            }
+            else
+            {
+                if (top > 0.0f)
+                    draw_downward_shadow(context.canvas, { box.x, box.y, box.width, reach }, context.palette.content_shadow, 0.18f * top);
+                if (bottom > 0.0f)
+                    draw_upward_shadow(context.canvas, { box.x, box.y + box.height - reach, box.width, reach }, context.palette.content_shadow, 0.14f * bottom);
+            }
         }
-        if (edges.top_rule == false && edges.bottom_rule == false)
+        if (top_rule == false && bottom_rule == false)
             return;
         // 구분선은 흘린 양과 무관하게 늘 선다. 그림자 위에 긋는다.
         SkPaint rule { solid_paint(context.palette.divider) };
         rule.setAntiAlias(false);
-        if (edges.top_rule)
+        if (top_rule)
             context.canvas.drawRect(SkRect::MakeXYWH(box.x, box.y, box.width, scale), rule);
-        if (edges.bottom_rule)
+        if (bottom_rule)
             context.canvas.drawRect(SkRect::MakeXYWH(box.x, box.y + box.height - scale, box.width, scale), rule);
     }
 

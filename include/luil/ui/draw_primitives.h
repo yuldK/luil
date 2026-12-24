@@ -207,6 +207,7 @@ namespace luil {
     //  - `radius`는 상자의 모서리 반지름이다 (`box`와 같은 물리 픽셀).
     //  - `strength`는 가장자리에 닿는 진하기의 대략값이다 (0~1). 0 이하면 아무것도 그리지 않는다.
     //  - 바깥에 그릴 자리가 있을 때만 뜻이 있다. 표면(창·popup)의 가장자리에 붙은 상자에서는 잘린다.
+    //  - 고대비에서는 아무것도 그리지 않는다 (알파를 섞지 않는다). 그림자로만 경계를 말하던 상자는 테두리를 긋는다.
     void draw_surface_shadow(draw_context& context, const rect_f& box, float radius, float strength);
 
     // 가장자리 그림자가 다 짙어지기까지 흘리는 거리다 (논리 픽셀).
@@ -222,6 +223,7 @@ namespace luil {
     // (`scroll_offset < maximum_scroll`) 아래에 그림자를 드리운다. 짙기는 끝에서 떨어진 거리를 따라
     // `scroll_edge_strength`로 오른다. 구분선은 설정이 켠 쪽에 늘 긋는다.
     // 값은 전부 논리 픽셀이고 `box`는 물리 픽셀이다 (element의 bounds).
+    //  - 고대비에서는 그림자 대신 그림자가 설 쪽의 가장자리에 `divider` 선을 긋는다.
     //  - `scroll_area_element`·`list_element`가 부르고, 자기 창을 손으로 지은 앱도 같은 함수로
     //    같은 그림을 얻는다.
     void draw_scroll_edges(draw_context& context, const rect_f& box, float scroll_offset, float maximum_scroll, const scroll_edges& edges);

@@ -213,6 +213,16 @@ namespace luil {
                     draw_surface_shadow(context, box, radius, 0.25f);
                     context.canvas.restore();
                     context.canvas.drawRRect(shape, solid_paint(context.palette.surface_background));
+                    // 고대비는 그림자를 긋지 않고 표면색이 창 배경과 같다. 둘레선이 시트의 경계다.
+                    if (context.theme == color_theme::high_contrast)
+                    {
+                        SkPaint outline { solid_paint(context.palette.control_border) };
+                        outline.setStyle(SkPaint::kStroke_Style);
+                        outline.setStrokeWidth(scale_);
+                        SkRRect edge { shape };
+                        edge.inset(scale_ / 2.0f, scale_ / 2.0f);
+                        context.canvas.drawRRect(edge, outline);
+                    }
                 }
                 draw_children(context, interaction);
             }

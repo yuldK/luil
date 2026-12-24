@@ -73,7 +73,7 @@ accent 카탈로그는 `assets/accents.json`에서 빌드 시 생성된다. `sys
 
 `focus_ring`은 테마 이름이 아니라 바탕과의 대비로 고른다. 합성은 자기가 어두운 쪽인지 모르고, 앱은 `dark`에 밝은 바탕을 둘 수 있다. 내장 색의 글자 역할은 창·표면·올라온 바탕에서 4.5:1 이상이다. 팔레트를 `compose_palette()` 없이 손으로 채우면 앞의 넷도 채워야 한다. 비운 값은 투명이다. 비활성 캡션과 옅은 위험 단추의 글자는 비우면 표에 적은 색으로 물러서 그린다.
 
-hover·눌림 채움(`button_hover_background`·`button_pressed_background`) 위의 본문 글자는 `button_hover_foreground`다. 고대비의 채움은 highlight라 보조 글자·글리프·선·채운 표시까지 그 짝을 쓰고, 채운 표시 위의 체크는 채움 바탕색으로 판다. 고대비의 놓을 자리 채움(`drop_target_background`)도 highlight라 목록 행과 탭의 글·글리프·커서 테가 같은 짝을 쓴다. 그 밖의 테마에서 놓을 자리는 강조색의 옅은 알파라 쉼의 색 그대로다. 고대비에서는 알파도 섞지 않으므로 스크롤 손잡이는 온전한 색이다.
+hover·눌림 채움(`button_hover_background`·`button_pressed_background`) 위의 본문 글자는 `button_hover_foreground`다. 고대비의 채움은 highlight라 보조 글자·글리프·선·채운 표시까지 그 짝을 쓰고, 채운 표시 위의 체크는 채움 바탕색으로 판다. 고대비의 놓을 자리 채움(`drop_target_background`)도 highlight라 목록 행과 탭의 글·글리프·커서 테가 같은 짝을 쓴다. 그 밖의 테마에서 놓을 자리는 강조색의 옅은 알파라 쉼의 색 그대로다. 고대비에서는 알파도 섞지 않으므로 스크롤 손잡이는 온전한 색이다. 표면 그림자(`draw_surface_shadow`)는 긋지 않는다. `content_shadow`가 창 글자색이라 번짐이 후광이 되기 때문이다. 그림자로만 뜨던 판(테두리 없는 `panel_element`, 시트)은 `control_border` 둘레선으로 가르고, 흘림 가장자리 그림자 자리에는 내용이 남은 쪽에 `divider` 선을 긋는다. 비활성 달력도 알파로 흐리지 않고 `disabled_foreground`를 쓴다.
 
 슬라이더·진행 막대·선택 묶음의 트랙은 옅은 채움(`input_background`)만으로는 바탕과 갈리지 않아 모든 테마에서 `control_border`의 테를 두른다. 내장 색의 그 테는 창·표면·올라온 바탕과 3:1 이상이다 (WCAG 1.4.11). 값은 채운 색으로, 빈 자리는 테만 선 옅은 채움으로 갈린다. 비활성 슬라이더와 선택 묶음의 테는 비활성 글자색이다.
 

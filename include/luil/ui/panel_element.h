@@ -44,6 +44,7 @@ namespace luil {
         // 바깥으로 드리우는 그림자의 진하기다 (0~1). 0이면 없다.
         // overlay 안의 dialog처럼 바깥에 그릴 자리가 있는 상자에서만 뜻이 있다 — 표면
         // 가장자리에 붙은 panel에서는 잘린다. 색은 `content_shadow`다 (`draw_surface_shadow`).
+        //  - 고대비에서는 그림자를 긋지 않는다. `border`가 비었으면 대신 `control_border` 둘레선을 긋는다.
         float shadow { 0.0f };
         // 참이면 panel 자신이 올림·누름을 받는 동안 바탕 위, 내용 아래에 hover·눌림 채움을 깐다 (`draw_hover_fill`).
         // 눌러서 무엇을 여는 카드가 켠다.
