@@ -264,6 +264,7 @@ namespace luil {
                 : ui_element { bar.preview.has_value() ? ui_element_id { ui_element_kind::tab_sample, bar.owner + u8"/" + item.key } : ui_element_id { ui_element_kind::tab, item.key } }
                 , item_ { std::move(item) }
                 , place_ { place }
+                , container_ { container }
                 , style_override_ { bar.style }
                 , gaps_ { bar.preview.has_value() == false && (bar.move != nullptr || bar.receive != nullptr) }
                 , badge_placement_ { bar.badge_placement }
@@ -469,7 +470,8 @@ namespace luil {
                 const bool close_hovered { previewing ? pinned_->close_hovered : close_ != nullptr && interaction.hovered == close_->id() };
                 const bool close_pressed { previewing == false && close_ != nullptr && interaction.pressed == close_->id() };
                 const bool close_focused { previewing == false && close_ != nullptr && interaction.focused == close_->id() };
-                const bool dragged { previewing == false && interaction.drag.has_value() && interaction.drag->payload.dragged_owner == item_.key };
+                // 키는 막대 안에서만 유일하다. 다른 막대나 목록의 같은 키를 끄는 동안에는 흐리지 않는다.
+                const bool dragged { previewing == false && interaction.drag.has_value() && interaction.drag->payload.carries(container_, item_.key) };
                 const bool highlighting { previewing == false && interaction.drag.has_value() && interaction.drag->payload.suppress_drop_highlight == false };
                 const bool drop_here { highlighting && interaction.drag->hovered_drop_target == id() };
 
@@ -843,6 +845,8 @@ namespace luil {
 
             tab_item item_ {};
             tab_place place_ {};
+            // 이 탭이 속한 막대다.
+            ui_element_id container_ {};
             std::optional<tab_bar_style> style_override_ {};
             // 배치가 고른 스타일이다. 그리기는 이것을 본다 — 한 tree가 한 스타일로 자리를 잡고 그린다.
             tab_bar_style style_ {};
