@@ -142,6 +142,11 @@ namespace luil::win32 {
         ULONG STDMETHODCALLTYPE AddRef() override;
         ULONG STDMETHODCALLTYPE Release() override;
 
+        // 표면이 사라진다. 등록을 풀기 전에 부른다.
+        //  - 놓기의 액션이 여는 모달 상자의 메시지 루프에서 앱이 그 창을 뺄 수 있다. 그때 이 target은 부름의 한가운데에
+        //    있고, 남은 정리는 사라진 표면을 부르지 않아야 한다.
+        void detach_host() noexcept;
+
         // IDropTarget이다.
         // 경로 목록과 형식 이름은 들어올 때 한 번 읽는다 — DragOver에는 IDataObject가 오지 않는다.
         // 경로 목록은 QueryGetData("형식이 있는가")로 대신할 수 없다: 경로 자체가 payload
@@ -172,6 +177,7 @@ namespace luil::win32 {
         void end_drag() noexcept;
 
         HWND window_ { nullptr };
+        // 표면이 사라졌으면 비어 있다. host를 부른 뒤에는 다시 본다.
         drop_target_host* host_ { nullptr };
         ULONG references_ { 1 };
         // tree가 받기로 한 끌기에 실린 것이다 — 거절한 끌기는 여기 남기지 않는다.

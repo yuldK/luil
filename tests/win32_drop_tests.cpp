@@ -198,25 +198,32 @@ namespace {
         bool file_drag_entered(const float x, const float y, luil::win32::os_drag_data drag) override
         {
             events.push_back({ u8"entered", x, y, std::move(drag.files), std::move(drag.formats) });
+            notify();
             return open;
         }
 
         bool file_drag_moved(const float x, const float y) override
         {
             events.push_back({ u8"moved", x, y, {} });
+            notify();
             return open;
         }
 
         void file_drag_left() override
         {
             events.push_back({ u8"left", 0.0f, 0.0f, {} });
+            notify();
         }
 
         bool file_drag_dropped(const float x, const float y, const luil::win32::os_drag_data& drag, IDataObject* const data, const DWORD) override
         {
             events.push_back({ u8"dropped", x, y, drag.files, drag.formats, data });
+            notify();
             return open;
         }
+
+        // 사건을 적은 뒤에 도는 일이다 (부름 안에서 표면이 사라지는 것 같은).
+        std::function<void(const std::u8string&)> on_event {};
 
         // 커서 아래에 있는 것으로 답할 페이지다. 빈 값이면 tree의 자리다.
         std::u8string page {};
@@ -267,6 +274,13 @@ namespace {
         void record(const std::u8string_view kind, const std::u8string& id, IDataObject* const data, const POINT client, const DWORD allowed)
         {
             events.push_back({ std::u8string { kind }, static_cast<float>(client.x), static_cast<float>(client.y), {}, {}, data, id, allowed });
+            notify();
+        }
+
+        void notify()
+        {
+            if (on_event)
+                on_event(std::u8string { events.back().kind });
         }
     };
 
@@ -1253,6 +1267,96 @@ TEST_CASE("A drop target released in the middle of a drag lets the data object g
     REQUIRE(data.references == 1);
     target->Release();
     REQUIRE(data.references == 0);
+}
+
+TEST_CASE("A drop target outlives the call during which its surface goes away", "[win32][drop][drop-lifetime]")
+{
+    // 놓기의 액션이 여는 모달 상자의 메시지 루프에서 앱이 그 창을 뺀 것과 같다. `window_surface::revoke_drop_target`처럼
+    // 표면을 떼고 등록의 몫과 표면의 몫을 놓는다.
+    recording_drop_host host {};
+    auto* target { new luil::win32::surface_drop_target { nullptr, host } };
+    target->AddRef();
+    file_data_object data { { L"C:\\a\\first.txt" } };
+    std::u8string vanish_at {};
+    long held_by_target { -1 };
+    host.on_event = [&](const std::u8string& kind) {
+        if (kind != vanish_at || target == nullptr)
+            return;
+        luil::win32::surface_drop_target* const leaving { std::exchange(target, nullptr) };
+        leaving->detach_host();
+        leaving->Release();
+        leaving->Release();
+        // target이 아직 살아 있으면 끌기 동안 쥔 데이터 객체를 놓지 않았다. 놓았으면 부름의 나머지가 해제된 target에서 돈다.
+        held_by_target = static_cast<long>(data.references);
+    };
+    luil::win32::surface_drop_target* const called { target };
+    DWORD effect { DROPEFFECT_COPY };
+
+    SECTION("while the tree handles the drop")
+    {
+        vanish_at = u8"dropped";
+        REQUIRE(called->DragEnter(&data, 0, POINTL { 1, 2 }, &effect) == S_OK);
+        effect = DROPEFFECT_COPY;
+        REQUIRE(called->Drop(&data, 0, POINTL { 1, 2 }, &effect) == S_OK);
+        // 받은 놓기는 받았다고 답한다. 소비자가 이미 내용을 처리했다.
+        CHECK(effect == DROPEFFECT_COPY);
+        CHECK(host.kinds() == std::vector<std::u8string> { u8"entered", u8"dropped" });
+    }
+
+    SECTION("while a page handles the drop")
+    {
+        host.page = u8"view";
+        vanish_at = u8"page dropped";
+        REQUIRE(called->DragEnter(&data, 0, POINTL { 1, 2 }, &effect) == S_OK);
+        effect = DROPEFFECT_COPY;
+        REQUIRE(called->Drop(&data, 0, POINTL { 1, 2 }, &effect) == S_OK);
+        CHECK(effect == DROPEFFECT_COPY);
+        CHECK(host.kinds() == std::vector<std::u8string> { u8"page entered", u8"page dropped" });
+    }
+
+    SECTION("while the previous owner hears that the drag left")
+    {
+        // 페이지의 떠남 안에서 사라지면 새 임자에게 들어왔다고 알리지 않고 아무도 받지 않는다.
+        host.page = u8"view";
+        vanish_at = u8"page left";
+        REQUIRE(called->DragEnter(&data, 0, POINTL { 1, 2 }, &effect) == S_OK);
+        host.page.clear();
+        effect = DROPEFFECT_COPY;
+        REQUIRE(called->Drop(&data, 0, POINTL { 1, 2 }, &effect) == S_OK);
+        CHECK(effect == DROPEFFECT_NONE);
+        CHECK(host.kinds() == std::vector<std::u8string> { u8"page entered", u8"page left" });
+    }
+
+    SECTION("while the page learns that the drag moved onto it")
+    {
+        vanish_at = u8"left";
+        REQUIRE(called->DragEnter(&data, 0, POINTL { 1, 2 }, &effect) == S_OK);
+        host.page = u8"view";
+        effect = DROPEFFECT_COPY;
+        REQUIRE(called->DragOver(0, POINTL { 1, 2 }, &effect) == S_OK);
+        CHECK(effect == DROPEFFECT_NONE);
+        CHECK(host.kinds() == std::vector<std::u8string> { u8"entered", u8"left" });
+    }
+
+    SECTION("while the drag enters")
+    {
+        vanish_at = u8"entered";
+        REQUIRE(called->DragEnter(&data, 0, POINTL { 1, 2 }, &effect) == S_OK);
+        CHECK(host.kinds() == std::vector<std::u8string> { u8"entered" });
+    }
+
+    SECTION("while the drag leaves")
+    {
+        vanish_at = u8"left";
+        REQUIRE(called->DragEnter(&data, 0, POINTL { 1, 2 }, &effect) == S_OK);
+        REQUIRE(called->DragLeave() == S_OK);
+        CHECK(host.kinds() == std::vector<std::u8string> { u8"entered", u8"left" });
+    }
+
+    REQUIRE(target == nullptr);
+    CHECK(held_by_target == 1);
+    // 부름이 끝나면 target도, 그것이 쥔 데이터 객체도 놓인다.
+    CHECK(data.references == 0);
 }
 
 TEST_CASE("A window surface asks its context which webview a drag is over", "[win32][drop][webview]")
