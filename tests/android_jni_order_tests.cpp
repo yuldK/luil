@@ -73,6 +73,10 @@ namespace {
         jint text_length { 5 };
         // 글을 네이티브로 옮긴 수다 (`GetStringUTFChars`).
         int texts_copied { 0 };
+        // 클립의 글이다. 비지 않으면 글 길이와 구간 읽기, `substring`이 이 글로 답하고 구간 읽기도 실패 지점이 된다.
+        std::u16string clip_text {};
+        // `substring`이 떼어 낸 글이다.
+        std::string line_text {};
         // `ContentResolver.getType`의 답이다.
         const char* mime { "image/png" };
         // `InputStream.read`를 부른 수다. 첫 번은 네 바이트, 그 뒤는 끝(-1)이다.
@@ -102,6 +106,8 @@ namespace {
     // `getType`의 답과 그 `toString`이다. 어느 글을 읽는지 가른다.
     int mime_marker { 0 };
     int mime_text_marker { 0 };
+    // `substring`의 답이다.
+    int line_marker { 0 };
     // `getActiveNotifications`의 답과 지금 보는 알림의 tag다.
     int posted_marker { 0 };
     int tag_marker { 0 };
@@ -276,6 +282,8 @@ namespace {
         ++current->texts_copied;
         if (reinterpret_cast<const int*>(text) == &tag_marker)
             return current->posted[current->posted_index].first;
+        if (reinterpret_cast<const int*>(text) == &line_marker)
+            return current->line_text.c_str();
         return reinterpret_cast<const int*>(text) == &mime_text_marker ? current->mime : "hello";
     }
 
@@ -305,16 +313,28 @@ namespace {
         return reinterpret_cast<jstring>(&marker);
     }
 
-    // 글 길이와 구간 읽기는 받은 글에 맞춰 부르면 예외를 내지 않는다. 빈 글로 둔다.
+    // 글 길이와 구간 읽기는 받은 글에 맞춰 부르면 예외를 내지 않는다. 클립의 글을 정하지 않았으면 빈 글이다.
     jsize JNICALL get_string_length(JNIEnv*, jstring)
     {
         note();
-        return 0;
+        return static_cast<jsize>(current->clip_text.size());
     }
 
-    void JNICALL get_string_region(JNIEnv*, jstring, const jsize, const jsize, jchar*)
+    void JNICALL get_string_region(JNIEnv*, jstring, const jsize start, const jsize count, jchar* output)
     {
-        note();
+        if (current->clip_text.empty())
+        {
+            note();
+            return;
+        }
+        if (step())
+            return;
+        if (start < 0 || count < 0 || static_cast<std::size_t>(start) + static_cast<std::size_t>(count) > current->clip_text.size())
+        {
+            current->pending = true;
+            return;
+        }
+        std::copy_n(current->clip_text.data() + start, count, output);
     }
 
     jobject JNICALL get_static_object_field(JNIEnv*, jclass, jfieldID)
@@ -409,6 +429,22 @@ namespace {
             return reinterpret_cast<jobject>(&mime_marker);
         if (name == "toString" && reinterpret_cast<const int*>(receiver) == &mime_marker)
             return reinterpret_cast<jobject>(&mime_text_marker);
+        if (name == "substring")
+        {
+            const jint begin { va_arg(arguments, jint) };
+            const jint end { va_arg(arguments, jint) };
+            if (begin < 0 || end < begin || static_cast<std::size_t>(end) > current->clip_text.size())
+            {
+                current->pending = true;
+                return nullptr;
+            }
+            const std::u16string_view line { std::u16string_view { current->clip_text }.substr(static_cast<std::size_t>(begin), static_cast<std::size_t>(end - begin)) };
+            current->line_text.clear();
+            // 시험의 글은 ASCII다.
+            for (const char16_t unit : line)
+                current->line_text.push_back(static_cast<char>(unit));
+            return reinterpret_cast<jobject>(&line_marker);
+        }
         if (name == "getKey")
             current->get_key_call = current->calls;
         if (name == "getKey" && current->key_missing)
@@ -994,7 +1030,7 @@ TEST_CASE("Reading clipboard text leaves no pending exception when any JNI call 
 {
     const auto run = [](JNIEnv& env)
     {
-        return luil::android::read_text_from_clipboard(env, object(), luil::default_max_paste_units).has_value() ? 1 : 0;
+        return luil::android::read_text_from_clipboard(env, object(), true, luil::default_max_paste_units).has_value() ? 1 : 0;
     };
     const outcome success { run_once(run) };
     CHECK(success.answer == 1);
@@ -1007,7 +1043,7 @@ TEST_CASE("Clipboard text over the limit is refused with its length before it is
     const auto read = [](JNIEnv& env, const std::size_t max_units)
     {
         std::size_t rejected { 99 };
-        const bool has_text { luil::android::read_text_from_clipboard(env, object(), max_units, &rejected).has_value() };
+        const bool has_text { luil::android::read_text_from_clipboard(env, object(), true, max_units, &rejected).has_value() };
         return static_cast<int>(rejected) * 2 + (has_text ? 1 : 0);
     };
     // 상한과 같은 길이는 받는다.
@@ -1024,13 +1060,75 @@ TEST_CASE("Clipboard text over the limit is refused with its length before it is
     check_failure_points(refuse, over, 0);
 }
 
+TEST_CASE("A single-line field reads the first clipboard line and measures the limit by it", "[android][clipboard_limit][jni_order]")
+{
+    std::u16string clip {};
+    std::size_t max_units { 0 };
+    std::optional<std::u8string> text {};
+    // 답은 거절한 길이의 두 배에 글을 받았는지를 더한 값이다. 실패 지점마다 0이어야 한다.
+    const auto run = [&](JNIEnv& env)
+    {
+        current->clip_text = clip;
+        current->text_length = static_cast<jint>(clip.size());
+        std::size_t rejected { 99 };
+        text = luil::android::read_text_from_clipboard(env, object(), false, max_units, &rejected);
+        return static_cast<int>(rejected) * 2 + (text.has_value() ? 1 : 0);
+    };
+
+    SECTION("a short first line passes however long the rest is")
+    {
+        clip = u"first" + std::u16string { GENERATE(u'\r', u'\n', u'\t') } + std::u16string(10000, u'x');
+        max_units = 5;
+        const outcome accepted { run_once(run) };
+        CHECK(accepted.answer == 1);
+        CHECK(text == u8"first");
+        CHECK(accepted.state.texts_copied == 1);
+        CHECK(accepted.state.popped == 1);
+        check_failure_points(run, accepted, 0);
+    }
+    SECTION("a long first line is refused with its own length before it is copied")
+    {
+        // 한 번에 읽는 구간보다 길다.
+        clip = std::u16string(5000, u'a') + u"\n" + std::u16string(5000, u'x');
+        max_units = 4999;
+        const outcome refused { run_once(run) };
+        CHECK(refused.answer == 10000);
+        CHECK(refused.state.texts_copied == 0);
+        CHECK(refused.state.popped == 1);
+        check_failure_points(run, refused, 0);
+
+        max_units = 5000;
+        CHECK(run_once(run).answer == 1);
+        // 실패할 때 긴 글을 다 찍지 않게 묶는다.
+        CHECK((text == std::u8string(5000, u8'a')));
+    }
+    SECTION("text that starts with a line break is empty")
+    {
+        clip = u"\nsecond";
+        const outcome empty { run_once(run) };
+        CHECK(empty.answer == 1);
+        CHECK(text == u8"");
+        CHECK(empty.state.texts_copied == 0);
+        check_failure_points(run, empty, 0);
+    }
+    SECTION("text without a line break is one line")
+    {
+        clip = u"only";
+        max_units = 3;
+        CHECK(run_once(run).answer == 8);
+        max_units = 4;
+        CHECK(run_once(run).answer == 1);
+        CHECK(text == u8"only");
+    }
+}
+
 TEST_CASE("Reading a text URI item leaves no pending exception when any JNI call fails", "[android][jni_order]")
 {
     const auto run = [](JNIEnv& env)
     {
         current->clip_text_missing = true;
         current->mime = "text/plain";
-        return luil::android::read_text_from_clipboard(env, object(), luil::default_max_paste_units).has_value() ? 1 : 0;
+        return luil::android::read_text_from_clipboard(env, object(), true, luil::default_max_paste_units).has_value() ? 1 : 0;
     };
     const outcome success { run_once(run) };
     CHECK(success.answer == 1);
@@ -1043,7 +1141,7 @@ TEST_CASE("An image URI item reads as no text and leaves no pending exception", 
     const auto run = [](JNIEnv& env)
     {
         current->clip_text_missing = true;
-        return luil::android::read_text_from_clipboard(env, object(), luil::default_max_paste_units).has_value() ? 1 : 0;
+        return luil::android::read_text_from_clipboard(env, object(), true, luil::default_max_paste_units).has_value() ? 1 : 0;
     };
     const outcome success { run_once(run) };
     CHECK(success.answer == 0);

@@ -5,6 +5,7 @@
 #include "luil/ui/clipboard_image.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -17,6 +18,8 @@ namespace luil::android {
     namespace {
         // 그림 내용을 한 번에 옮기는 Java 배열의 크기다. 큰 배열 하나를 되풀이해 써서 JNI 왕복을 줄인다.
         constexpr jint image_read_chunk_bytes { 64 * 1024 };
+        // 첫 줄의 끝을 찾으며 한 번에 읽는 UTF-16 코드 단위 수다. 버퍼가 스택에 선다.
+        constexpr jsize line_scan_units { 4096 };
 
         [[nodiscard]] jobject clipboard_manager(JNIEnv& env, const jobject context)
         {
@@ -47,17 +50,23 @@ namespace luil::android {
             return jni_failed(env) ? nullptr : clip;
         }
 
-        // `CharSequence`를 글로 옮긴다. null이면 nullopt다.
-        [[nodiscard]] std::optional<std::u8string> string_of(JNIEnv& env, const jobject sequence)
+        // `CharSequence`를 Java `String`으로 바꾼다. null이거나 실패하면 nullptr다.
+        [[nodiscard]] jstring java_string_of(JNIEnv& env, const jobject sequence)
         {
             if (sequence == nullptr)
-                return std::nullopt;
+                return nullptr;
             const jclass object_class { env.FindClass("java/lang/Object") };
             const jmethodID to_string { object_class != nullptr ? env.GetMethodID(object_class, "toString", "()Ljava/lang/String;") : nullptr };
             if (jni_failed(env) || to_string == nullptr)
-                return std::nullopt;
+                return nullptr;
             const auto string { static_cast<jstring>(env.CallObjectMethod(sequence, to_string)) };
-            if (jni_failed(env) || string == nullptr)
+            return jni_failed(env) ? nullptr : string;
+        }
+
+        // Java `String`을 글로 옮긴다. null이면 nullopt다.
+        [[nodiscard]] std::optional<std::u8string> copy_java_string(JNIEnv& env, const jstring string)
+        {
+            if (string == nullptr)
                 return std::nullopt;
             const char* const characters { env.GetStringUTFChars(string, nullptr) };
             if (characters == nullptr)
@@ -68,6 +77,64 @@ namespace luil::android {
             std::u8string result { utf8_from_modified_utf8(characters) };
             env.ReleaseStringUTFChars(string, characters);
             return result;
+        }
+
+        // `CharSequence`를 글로 옮긴다. null이면 nullopt다.
+        [[nodiscard]] std::optional<std::u8string> string_of(JNIEnv& env, const jobject sequence)
+        {
+            return copy_java_string(env, java_string_of(env, sequence));
+        }
+
+        // 첫 줄의 길이다 (UTF-16 코드 단위 수). 끊는 글자가 없으면 글 전체다.
+        //  - 고정 버퍼로 나누어 읽는다. 큰 글을 네이티브로 통째로 옮기지 않으려는 것이다.
+        [[nodiscard]] std::optional<jsize> first_line_length(JNIEnv& env, const jstring string)
+        {
+            const jsize length { env.GetStringLength(string) };
+            if (jni_failed(env))
+                return std::nullopt;
+            std::array<jchar, line_scan_units> units {};
+            for (jsize start = 0; start < length;)
+            {
+                const jsize count { std::min(length - start, line_scan_units) };
+                env.GetStringRegion(string, start, count, units.data());
+                if (jni_failed(env))
+                    return std::nullopt;
+                const auto last { units.begin() + count };
+                const auto end { std::find_if(units.begin(), last, ends_single_line_paste) };
+                if (end != last)
+                    return start + static_cast<jsize>(end - units.begin());
+                start += count;
+            }
+            return length;
+        }
+
+        // 글의 첫 줄만 옮긴다. 첫 줄이 `max_units`보다 길면 옮기지 않고 `rejected_units`에 그 길이를 적는다.
+        [[nodiscard]] std::optional<std::u8string> read_first_line(JNIEnv& env, const jobject sequence, const std::size_t max_units, std::size_t* const rejected_units)
+        {
+            const jstring string { java_string_of(env, sequence) };
+            if (string == nullptr)
+                return std::nullopt;
+            const std::optional<jsize> units { first_line_length(env, string) };
+            if (units.has_value() == false)
+                return std::nullopt;
+            if (static_cast<std::size_t>(*units) > max_units)
+            {
+                if (rejected_units != nullptr)
+                    *rejected_units = static_cast<std::size_t>(*units);
+                return std::nullopt;
+            }
+            if (*units == 0)
+                return std::u8string {};
+            const jclass string_class { env.FindClass("java/lang/String") };
+            if (jni_failed(env) || string_class == nullptr)
+                return std::nullopt;
+            const jmethodID substring { env.GetMethodID(string_class, "substring", "(II)Ljava/lang/String;") };
+            if (jni_failed(env) || substring == nullptr)
+                return std::nullopt;
+            const auto line { static_cast<jstring>(env.CallObjectMethod(string, substring, jint { 0 }, static_cast<jint>(*units))) };
+            if (jni_failed(env))
+                return std::nullopt;
+            return copy_java_string(env, line);
         }
 
         // `CharSequence`의 길이다 (UTF-16 코드 단위 수). 글을 옮기기 전에 상한을 보려고 따로 묻는다.
@@ -283,9 +350,8 @@ namespace luil::android {
         return jni_failed(env) == false;
     }
 
-    std::optional<std::u8string> read_text_from_clipboard(JNIEnv& env, const jobject context, const std::size_t max_units, std::size_t* const rejected_units)
-    {
-        if (rejected_units != nullptr)
+    std::optional<std::u8string> read_text_from_clipboard(JNIEnv& env, const jobject context, const bool multiline, const std::size_t max_units, std::size_t* const rejected_units)
+    {        if (rejected_units != nullptr)
             *rejected_units = 0;
         const jni_local_frame frame { env };
         if (frame.pushed() == false)
@@ -329,6 +395,8 @@ namespace luil::android {
         const jobject sequence { env.CallObjectMethod(item, methods->coerce_to_text, context) };
         if (jni_failed(env) || sequence == nullptr)
             return std::nullopt;
+        if (multiline == false)
+            return read_first_line(env, sequence, max_units, rejected_units);
         const std::optional<std::size_t> units { length_of(env, sequence) };
         if (units.has_value() == false)
             return std::nullopt;
