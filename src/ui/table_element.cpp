@@ -109,6 +109,27 @@ namespace luil {
             return column < table.frozen_columns() ? 0.0f : table.scroll_x();
         }
 
+        // `element`와 그 자손 가운데 눌러도 초점이 본문에 남는 것의 누름에 `message`를 덧붙인다. 초점을 스스로 받는 것
+        // (앱이 지은 칸의 단추)은 그대로다.
+        //  - 한 번 누르는 데 쓰지 않지만 누를 수 있는 행(더블 클릭·우클릭·끌기만 받는다)에도 단다. 초점이 본문에 서는
+        //    것은 같다.
+        void append_body_press(ui_element& element, const ui_element_id& body, const std::function<input_action()>& message)
+        {
+            if (element.pointer_focus_target() == body)
+            {
+                if (const ui_action* const press { element.action(ui_trigger::left_click) }; press != nullptr)
+                    element.set_action(ui_trigger::left_click, [press = *press, message](const ui_action_context& context) -> std::vector<input_action> {
+                        std::vector<input_action> actions { press(context) };
+                        actions.push_back(message());
+                        return actions;
+                    });
+                else if (element.id().kind == ui_element_kind::virtual_list_row && element.interactive())
+                    element.set_action(ui_trigger::left_click, [message](const ui_action_context&) -> std::vector<input_action> { return { message() }; });
+            }
+            for (const std::unique_ptr<ui_element>& child : element.children())
+                append_body_press(*child, body, message);
+        }
+
         // 머리글 칸을 끌어 놓을 수 있는 구역 규칙이다. 고정 열과 흐르는 열은 서로 자리를 받지 않는다 (결정 3).
         //  - 고정 열 키 목록을 값으로 든다. 기존 놓기 판정과 같이 표를 가리키는 포인터는 담지 않는다.
         struct drop_zone
@@ -1759,6 +1780,12 @@ namespace luil {
         body_->set_access_name(access_name());
         body_->set_parent_enabled(enabled());
         body_->arrange(context.for_child({ context.slot.x, context.slot.y + header_height, context.slot.width, body_height }));
+        // 머리글에 커서가 선 채 본문을 누르면 초점은 본문에 그대로라 떠남이 없고, 이미 커서가 선 행이면 행 메시지도 없다.
+        // 누름마다 빈 키를 함께 내 다음 키가 본문의 것이 되게 한다.
+        //  - 행은 본문이 높이가 있는 첫 배치에서 한 번 짓는다. 그 뒤에 한 번만 단다.
+        if (header_cursor_.has_value() && body_height > 0.0f && std::exchange(body_presses_, true) == false)
+            for (const std::unique_ptr<ui_element>& part : body_->children())
+                append_body_press(*part, body_->id(), [move = config_.move_header_column] { return move(std::u8string {}); });
 
         if (horizontal_bar_ == nullptr)
             return;
