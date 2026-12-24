@@ -1,5 +1,7 @@
 #include "win32/win32_tsf_input.h"
 
+#include "luil/ui/number_input.h"
+
 #include <imm.h>
 #include <msctf.h>
 #include <objbase.h>
@@ -11,6 +13,7 @@
 #include <chrono>
 #include <cstdint>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -447,6 +450,45 @@ namespace {
         ULONG references_ { 1 };
         bool active_ { false };
     };
+
+    // logic 노릇을 한다. 편집은 `host.edits`에 온 차례로 쌓이고 시험이 시킬 때만 처리한다.
+    class slow_app
+    {
+    public:
+        slow_app(stub_host& host, luil::win32::tsf_input_session& session) noexcept
+            : host_ { &host }
+            , session_ { &session }
+        {
+        }
+
+        // 밀린 편집을 앞에서부터 처리한다.
+        void handle(const std::size_t count = std::numeric_limits<std::size_t>::max())
+        {
+            for (std::size_t done { 0 }; done < count && handled_ < host_->edits.size(); ++done)
+                luil::apply_text_edit(draft, host_->edits[handled_++], filter);
+        }
+
+        // 지금 초안을 실은 tree로 frame을 그린다. `later`는 앞 frame에서 지난 시간이다.
+        void frame(const std::chrono::steady_clock::duration later = {})
+        {
+            elapsed_ += later;
+            const auto view { luil::make_text_input_view(draft, std::nullopt, luil::text_input_target { 1 }) };
+            host_->document = { view.text, view.caret, view.anchor, view.applied_sequence };
+            session_->synchronize(std::chrono::steady_clock::now() + elapsed_);
+        }
+
+        luil::text::text_edit_state draft {};
+        luil::text_insert_filter filter {};
+
+    private:
+        stub_host* host_ { nullptr };
+        luil::win32::tsf_input_session* session_ { nullptr };
+        std::size_t handled_ { 0 };
+        std::chrono::steady_clock::duration elapsed_ {};
+    };
+
+    // caret 깜빡임이 부르는 frame의 간격이다. 처리 번호를 기다리는 한도보다 길다.
+    constexpr std::chrono::milliseconds stalled_frame { luil::win32::tsf_input_session::acknowledge_wait + std::chrono::milliseconds { 30 } };
 }
 
 // TSF 연결이 실제로 서는지다.
@@ -717,6 +759,260 @@ TEST_CASE("A TSF composition survives the echo of the syllable committed before 
         REQUIRE(tip.compose(L"다"));
         REQUIRE(host.compositions.back().text == u8"다");
     }
+}
+
+// logic이 오래 멈춰도 앱의 글은 옛것 그대로일 뿐이다. 그것을 앱이 바꾼 글로 읽으면 이어 친 음절이 모두 사라진다.
+TEST_CASE("Syllables typed while the app stalls past the wait all land", "[win32][tsf]")
+{
+    const com_scope com {};
+    if (com.ready() == false)
+        SKIP("COM apartment initialization failed.");
+
+    stub_host host {};
+    const std::unique_ptr<luil::win32::tsf_input_session> session {
+        luil::win32::tsf_input_session::create(nullptr, host),
+    };
+    if (session == nullptr)
+        SKIP("Text Services Framework is not available on this machine.");
+    host.focused = luil::text_input_target { 1 };
+    session->synchronize();
+    slow_app app { host, *session };
+    fake_tip tip {};
+    REQUIRE(tip.compose(L"하"));
+    REQUIRE(tip.commit());
+    app.handle();
+    app.frame();
+
+    REQUIRE(tip.compose(L"가"));
+    REQUIRE(tip.commit_then_compose(L"나"));
+    app.frame(stalled_frame);
+    app.frame(stalled_frame);
+    REQUIRE(session->composing());
+    REQUIRE(tip.terminated == 0);
+    REQUIRE(host.compositions.back().text == u8"하가나");
+
+    SECTION("The app handles the backlog at once")
+    {
+        REQUIRE(tip.commit_then_compose(L"다"));
+        app.frame(stalled_frame);
+        REQUIRE(tip.commit_then_compose(L"라"));
+        app.handle();
+        app.frame(stalled_frame);
+        REQUIRE(session->composing());
+        REQUIRE(tip.commit());
+        app.handle();
+        app.frame();
+        REQUIRE(app.draft.text == u8"하가나다라");
+        REQUIRE(tip.terminated == 0);
+    }
+
+    SECTION("The app handles the backlog one edit at a time with stalls in between")
+    {
+        REQUIRE(tip.commit_then_compose(L"다"));
+        REQUIRE(tip.commit_then_compose(L"라"));
+        for (int step { 0 }; step < 3; ++step)
+        {
+            app.handle(1);
+            app.frame(stalled_frame);
+            app.frame(stalled_frame);
+            REQUIRE(session->composing());
+        }
+        REQUIRE(tip.commit());
+        app.frame(stalled_frame);
+        app.handle();
+        app.frame();
+        REQUIRE(app.draft.text == u8"하가나다라");
+        REQUIRE(tip.terminated == 0);
+    }
+
+    SECTION("A finished composition also waits for the app")
+    {
+        REQUIRE(tip.commit());
+        app.frame(stalled_frame);
+        REQUIRE(tip.compose(L"다"));
+        REQUIRE(host.compositions.back().text == u8"하가나다");
+        app.handle();
+        app.frame(stalled_frame);
+        REQUIRE(tip.commit());
+        app.handle();
+        REQUIRE(app.draft.text == u8"하가나다");
+    }
+
+    SECTION("Text the app sets during the stall still wins")
+    {
+        luil::text::text_edit_set_text(app.draft, u8"앱", true);
+        app.frame(stalled_frame);
+        REQUIRE(session->composing() == false);
+        REQUIRE(tip.terminated == 1);
+        app.handle();
+        app.frame();
+        REQUIRE(app.draft.text == u8"앱");
+        REQUIRE(tip.compose(L"다"));
+        REQUIRE(host.compositions.back().text == u8"앱다");
+    }
+
+    // 앱이 편집을 끝내 처리하지 않아도 초점이 떠나면 옛 그림자를 놓는다.
+    SECTION("Moving the focus lets go of an edit the app never handles")
+    {
+        host.focused = luil::text_input_target { 2 };
+        host.document = { u8"새", 3u, 3u };
+        session->synchronize();
+        REQUIRE(session->composing() == false);
+        REQUIRE(tip.compose(L"칸"));
+        REQUIRE(host.compositions.back().target == luil::text_input_target { 2 });
+        REQUIRE(host.compositions.back().text == u8"새칸");
+        REQUIRE(tip.commit());
+
+        host.focused = luil::text_input_target { 1 };
+        app.frame();
+        REQUIRE(tip.compose(L"다"));
+        REQUIRE(host.compositions.back().text == u8"하다");
+    }
+
+    SECTION("Losing the field lets go of an edit the app never handles")
+    {
+        host.focused.reset();
+        session->synchronize();
+        REQUIRE(session->composing() == false);
+        host.focused = luil::text_input_target { 1 };
+        app.frame();
+        REQUIRE(tip.compose(L"다"));
+        REQUIRE(host.compositions.back().text == u8"하다");
+    }
+}
+
+// 거르개가 글자를 버리면 앱의 답은 오지만 글은 입력기가 보낸 것과 다르다.
+TEST_CASE("The answer of a field that drops a character reloads the app text", "[win32][tsf]")
+{
+    const com_scope com {};
+    if (com.ready() == false)
+        SKIP("COM apartment initialization failed.");
+
+    stub_host host {};
+    const std::unique_ptr<luil::win32::tsf_input_session> session {
+        luil::win32::tsf_input_session::create(nullptr, host),
+    };
+    if (session == nullptr)
+        SKIP("Text Services Framework is not available on this machine.");
+    host.focused = luil::text_input_target { 1 };
+    session->synchronize();
+    slow_app app { host, *session };
+    app.filter = luil::number_input_filter({ .minimum = 0.0, .maximum = 3600.0 });
+    fake_tip tip {};
+    REQUIRE(tip.compose(L"1"));
+    REQUIRE(tip.commit());
+    app.handle();
+    app.frame();
+    REQUIRE(tip.compose(L"."));
+
+    SECTION("Once every edit is answered the app text is what the next text stands on")
+    {
+        REQUIRE(tip.commit());
+        app.handle();
+        app.frame();
+        REQUIRE(app.draft.text == u8"1");
+        REQUIRE(tip.compose(L"5"));
+        REQUIRE(host.compositions.back().text == u8"15");
+        REQUIRE(tip.commit());
+        app.handle();
+        REQUIRE(app.draft.text == u8"15");
+    }
+
+    SECTION("The answer ends a composition that stands on the dropped character")
+    {
+        REQUIRE(tip.commit_then_compose(L"5"));
+        app.frame(stalled_frame);
+        REQUIRE(session->composing());
+        app.handle();
+        app.frame();
+        REQUIRE(session->composing() == false);
+        REQUIRE(tip.compose(L"6"));
+        REQUIRE(host.compositions.back().text == u8"16");
+    }
+
+    // 앞 편집의 답이 입력기가 보낸 글과 달라도 뒤 편집의 답을 기다린다. 그 편집도 앱이 받아들인다.
+    SECTION("An answer that differs does not cut short the edits still on the way")
+    {
+        REQUIRE(tip.commit_then_compose(L"5"));
+        REQUIRE(tip.commit_then_compose(L"6"));
+        app.handle(1);
+        app.frame(stalled_frame);
+        app.frame(stalled_frame);
+        REQUIRE(session->composing());
+        REQUIRE(tip.commit());
+        app.handle();
+        app.frame();
+        REQUIRE(app.draft.text == u8"156");
+        REQUIRE(tip.compose(L"7"));
+        REQUIRE(host.compositions.back().text == u8"1567");
+    }
+}
+
+// 보내고 비우는 칸은 초안을 새로 짓는다. 그러면 처리 번호도 0부터라 번호로는 처리한 것을 알 수 없다.
+TEST_CASE("A draft the app assigns anew replaces the text the IME sent", "[win32][tsf]")
+{
+    const com_scope com {};
+    if (com.ready() == false)
+        SKIP("COM apartment initialization failed.");
+
+    stub_host host {};
+    const std::unique_ptr<luil::win32::tsf_input_session> session {
+        luil::win32::tsf_input_session::create(nullptr, host),
+    };
+    if (session == nullptr)
+        SKIP("Text Services Framework is not available on this machine.");
+    host.focused = luil::text_input_target { 1 };
+    session->synchronize();
+    slow_app app { host, *session };
+    fake_tip tip {};
+    REQUIRE(tip.compose(L"하"));
+    REQUIRE(tip.commit());
+    app.handle();
+    app.frame();
+    REQUIRE(tip.compose(L"가"));
+    REQUIRE(tip.commit());
+    app.handle();
+
+    SECTION("A smaller number is a new draft and is loaded at once")
+    {
+        app.draft = {};
+        app.frame();
+    }
+
+    // 새 초안이 뒤이은 편집을 물리치며 번호를 옮겼다. 답이 온 것이므로 앱의 글을 싣는다.
+    SECTION("A larger number is the answer of the new draft")
+    {
+        REQUIRE(tip.compose(L"나"));
+        REQUIRE(tip.commit());
+        app.draft = {};
+        app.handle();
+        REQUIRE(app.draft.text.empty());
+        app.frame();
+    }
+
+    // 앞선 초안도 번호가 0이었으면 새로 지은 초안이 처리하지 않은 초안과 똑같이 보인다. 한도까지만 기다린다.
+    SECTION("The same number is believed after the wait")
+    {
+        app.draft = {};
+        app.frame();
+        REQUIRE(tip.compose(L"네"));
+        REQUIRE(tip.commit());
+        app.handle();
+        app.draft = {};
+        app.frame();
+        app.frame(stalled_frame);
+    }
+
+    const std::size_t compositions { host.compositions.size() };
+    REQUIRE(tip.compose(L"다"));
+    REQUIRE(host.compositions.size() > compositions);
+    for (std::size_t index { compositions }; index < host.compositions.size(); ++index)
+        REQUIRE(host.compositions[index].text == u8"다");
+    app.frame();
+    REQUIRE(session->composing());
+    REQUIRE(tip.commit());
+    app.handle();
+    REQUIRE(app.draft.text == u8"다");
 }
 
 // 암호 칸에 초점이 있는 동안 창의 IME 문맥을 떼어 한글 모드의 IME 조합 창이 뜨지 않게 한다.

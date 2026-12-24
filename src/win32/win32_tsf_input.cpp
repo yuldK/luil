@@ -12,6 +12,7 @@
 #include <atomic>
 #include <cstdint>
 #include <utility>
+#include <vector>
 
 namespace luil::win32 {
     namespace {
@@ -178,19 +179,45 @@ namespace luil::win32 {
             }
 
             // 보낸 편집을 앱이 아직 처리하지 않았는가다. 그동안의 `committed`는 앞선 편집까지만 실린 옛 글이다.
-            [[nodiscard]] bool awaiting_edit(const shadow_document& committed, const std::chrono::steady_clock::time_point now) noexcept
+            //  - 앱이 한도보다 오래 멈춰도 마지막으로 본 글과 번호 그대로면 앱이 바꾼 것이 아니다. 한도에서 놓으면 이어 친
+            //    음절이 옛 글 위에 서서 모두 거절되므로, 앱이 답하거나 다른 글을 실을 때까지 기다린다.
+            [[nodiscard]] bool awaiting_edit(const shadow_document& committed, const std::chrono::steady_clock::time_point now)
             {
                 if (committed.applied_sequence != 0)
                     acknowledges_ = true;
-                if (pending_sequence_ == 0)
-                    return false;
+                if (pending_sequences_.empty() == false && committed.applied_sequence != seen_sequence_)
+                {
+                    const auto answered { std::ranges::find(pending_sequences_, committed.applied_sequence) };
+                    if (answered == pending_sequences_.end())
+                    {
+                        // 이 문서에 보낸 편집의 답이 아니다. 앱이 초안을 새로 지어 번호가 0으로 돌아갔거나 다른 초안을 보인다.
+                        // 앞서 보낸 편집의 번호는 이 초안에 오지 않을 수 있으므로 기다리지 않는다.
+                        //  - 새 초안이 뒤이은 편집까지 처리했으면 그 번호가 와서 아래의 답으로 읽힌다.
+                        //  - 앞선 초안의 번호도 0이었으면 아직 처리하지 않은 것과 구별되지 않는다. 한도까지만 기다린다.
+                        pending_sequences_.clear();
+                    }
+                    else
+                    {
+                        // 앱이 앞에서부터 하나씩 답하는 중이다. 글이 보낸 것과 달라도(거르개) 남은 편집의 답을 기다린다.
+                        pending_sequences_.erase(pending_sequences_.begin(), answered + 1);
+                        seen_text_ = std::make_shared<const std::u8string>(committed.text);
+                        pending_deadline_ = now + tsf_input_session::acknowledge_wait;
+                    }
+                }
+                seen_sequence_ = committed.applied_sequence;
                 // 뷰를 손으로 짓는 앱은 번호를 돌려주지 않는다. 보낸 글이 그대로 돌아온 것을 처리로 본다.
-                const bool applied { committed.applied_sequence >= pending_sequence_ || (acknowledges_ == false && stands_on(committed)) };
+                if (acknowledges_ == false && stands_on(committed))
+                    pending_sequences_.clear();
+                if (pending_sequences_.empty())
+                    return false;
+
                 // 그런 앱에서는 조합 중에만 기다린다. 조합이 없을 때도 기다리면 앱이 고친 글이 늦게 실린다.
                 const bool waits { acknowledges_ || composing_ };
-                if (applied == false && waits && now < pending_deadline_)
+                // 번호가 0이면 편집을 버린 것과 새로 지은 초안도 이렇게 보인다. 그때는 한도를 지킨다.
+                const bool untouched { committed.applied_sequence != 0 && seen_text_ != nullptr && committed.text == *seen_text_ };
+                if (untouched || (waits && now < pending_deadline_))
                     return true;
-                pending_sequence_ = 0;
+                pending_sequences_.clear();
                 return false;
             }
 
@@ -221,7 +248,8 @@ namespace luil::win32 {
                 target_ = target;
                 document_ = std::move(document);
                 base_ = std::make_shared<const std::u8string>(document_.text);
-                pending_sequence_ = 0;
+                pending_sequences_.clear();
+                seen_sequence_ = document_.applied_sequence;
                 // 새 문서가 앞 문서의 게시 대기를 대신한다. 남기면 다음 lock이 이 칸에 replace_all을 보낸다.
                 dirty_ = false;
 
@@ -282,7 +310,10 @@ namespace luil::win32 {
                 edit.anchor = document_.anchor;
                 edit.sequence = edit_sequence.fetch_add(1, std::memory_order_relaxed) + 1;
                 edit.base = std::exchange(base_, std::make_shared<const std::u8string>(document_.text));
-                pending_sequence_ = edit.sequence;
+                // 기다리는 편집이 없으면 그림자의 바탕이 곧 마지막으로 본 앱의 글이다.
+                if (pending_sequences_.empty())
+                    seen_text_ = edit.base;
+                pending_sequences_.push_back(edit.sequence);
                 pending_deadline_ = std::chrono::steady_clock::now() + tsf_input_session::acknowledge_wait;
                 host_->post_edit(std::move(edit));
             }
@@ -830,9 +861,12 @@ namespace luil::win32 {
             shadow_document document_ {};
             // 그림자가 딛고 선 확정 글이다 (마지막으로 실은 앱의 글이거나 마지막으로 보낸 글). 다음 편집의 바탕이 된다.
             std::shared_ptr<const std::u8string> base_ {};
-            // 앱의 처리를 기다리는 마지막 편집의 번호다. 기다리지 않으면 0이다.
-            std::uint64_t pending_sequence_ { 0 };
+            // 앱의 처리를 기다리는 편집들의 번호다. 보낸 차례로 든다.
+            std::vector<std::uint64_t> pending_sequences_ {};
             std::chrono::steady_clock::time_point pending_deadline_ {};
+            // 마지막으로 본 앱의 번호와 글이다. 글은 편집을 기다리는 동안에만 뜻이 있다.
+            std::uint64_t seen_sequence_ { 0 };
+            std::shared_ptr<const std::u8string> seen_text_ {};
             // 앱이 편집의 번호를 돌려준 적이 있다.
             bool acknowledges_ { false };
             // 조합을 확정하지 않고 끝내는 중이다.
