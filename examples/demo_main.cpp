@@ -1236,6 +1236,7 @@ namespace demo {
                 // 스타일을 스스로 읽는 페이지에는 짓기 전에 넘긴다.
                 tabs_.set_app_style(theme_.style());
                 inspector_.set_style(theme_.style());
+                gallery_.set_app_style(theme_.style());
                 if (page_ == page_overview)
                     return gallery_.build_overview(width);
                 if (page_ == page_controls)

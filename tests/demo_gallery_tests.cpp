@@ -2516,6 +2516,15 @@ TEST_CASE("The demo popups, menus and secondary windows carry the chosen style",
     REQUIRE(tab_windows.front().tree->style()->dark == style->dark);
     REQUIRE(tab_windows.front().tree->style()->tab_bar.variant == luil::tab_bar_variant::flat);
 
+    // 컨트롤 화면의 마크다운 tooltip이다. 내용 tree를 주인보다 먼저 지으므로 페이지가 스타일을 넘긴다.
+    demo::gallery_page gallery {};
+    gallery.set_app_style(style);
+    const auto gallery_tree { styled(gallery.build_controls(), style) };
+    const luil::ui_element* const hover { gallery_tree.find({ demo::kind_layout, u8"gallery/hover" }) };
+    REQUIRE(hover != nullptr);
+    REQUIRE(hover->tooltip_content() != nullptr);
+    REQUIRE(hover->tooltip_content()->content->style() == style);
+
     // 변경 작업대의 행 메뉴와 하위 메뉴다.
     demo::workbench_page workbench {};
     const auto workbench_tree { styled(workbench.build(900.0f, 700.0f, 1.0f), style) };
@@ -2554,6 +2563,7 @@ TEST_CASE("Every demo page arranges and draws with each color scheme and shape s
             const std::shared_ptr<const luil::ui_style> style { theme.style() };
             tab_page.set_app_style(style);
             inspector.set_style(style);
+            gallery.set_app_style(style);
             std::vector<std::unique_ptr<luil::ui_element>> pages {};
             pages.push_back(theme.build(900.0f, 700.0f, 1.0f));
             pages.push_back(gallery.build_overview(900.0f));
