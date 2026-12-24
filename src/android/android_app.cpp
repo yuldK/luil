@@ -1534,10 +1534,15 @@ namespace luil::android {
                     close_edit_menu();
                     return;
                 }
+                // 편집 칸을 그리는 스타일이다. 읽는 차례도 그리기와 같다 (`frame_style`): tree, `ui_frame::style`, 비면 내장.
+                std::shared_ptr<const ui_style> style { location.tree->style() };
+                if (style == nullptr)
+                    if (const std::shared_ptr<const ui_frame> frame { host_->acquire_frame() }; frame != nullptr)
+                        style = frame->style;
                 const int width { std::min(content_width(), static_cast<int>(std::ceil(288.0f * scale_))) };
-                const int height { std::min(content_height(), static_cast<int>(std::ceil(text_edit_menu_height(text_edit_menu_has_link(*value), location.tree->style().get()) * scale_))) };
+                const int height { std::min(content_height(), static_cast<int>(std::ceil(text_edit_menu_height(text_edit_menu_has_link(*value), style.get()) * scale_))) };
                 const std::string os_language { user_ui_language() };
-                edit_menu_->tree = make_text_edit_menu(*value, text_edit_menu_strings(std::u8string { os_language.begin(), os_language.end() }), static_cast<float>(width), static_cast<float>(height), scale_, location.tree->style());
+                edit_menu_->tree = make_text_edit_menu(*value, text_edit_menu_strings(std::u8string { os_language.begin(), os_language.end() }), static_cast<float>(width), static_cast<float>(height), scale_, std::move(style));
                 const rect_f anchor { location.element->bounds() };
                 const int left { static_cast<int>(std::lround(location.origin_x + anchor.x + (anchor.width - static_cast<float>(width)) / 2.0f)) };
                 const int below { static_cast<int>(std::lround(location.origin_y + anchor.y + anchor.height + 4.0f * scale_)) };
