@@ -664,7 +664,6 @@ namespace luil {
     //  - 클립보드의 크기는 다른 프로세스가 정하고 붙여넣기는 UI thread에서 글을 옮겨 담는다. 긴 로그·문서·자료는 들어오고,
     //    잘못 복사한 수백 MB가 앱을 멈추지 않는 크기다.
     //  - 네 플랫폼의 클립보드 글이 모두 이 단위로 길이를 답할 수 있어 UTF-16으로 센다.
-    //  - 지금은 Win32만 상한을 지킨다. macOS·iOS·Android의 붙여넣기는 상한 없이 넣는다.
     inline constexpr std::size_t default_max_paste_units { 1024u * 1024u };
     // 상한을 두지 않는다.
     inline constexpr std::size_t unlimited_paste_units { std::numeric_limits<std::size_t>::max() };
@@ -693,7 +692,8 @@ namespace luil {
     struct clipboard_paste_request
     {
         text_input_target target { text_input_target::none };
-        // 참이면 줄바꿈과 탭을 포함한 글을 자르지 않는다. 거짓이면 `single_line_paste_text`의 글만 넣는다.
+        // 참이면 줄바꿈과 탭을 포함한 글을 자르지 않는다. 거짓이면 `single_line_paste_text`의 글만 넣는다 (macOS·iOS의
+        // 차이는 그 함수에 적었다).
         bool multiline { false };
         // 이 붙여넣기의 상한이다 (`default_max_paste_units`와 같은 단위). 비면 `interaction_policy::paste_limit_of`가 정한다.
         //  - 거절된 붙여넣기를 앱이 그래도 받으려 할 때 올려 `app_host::post_clipboard_request`에 넣는다.
@@ -707,7 +707,8 @@ namespace luil {
     {
         text_input_target target { text_input_target::none };
         bool multiline { false };
-        // 넣으려던 글의 길이와 그때의 상한이다 (UTF-16 코드 단위 수). 한 줄 칸은 첫 줄의 길이다.
+        // 넣으려던 글의 길이와 그때의 상한이다 (UTF-16 코드 단위 수). 한 줄 칸은 Windows와 Android에서 첫 줄의 길이고,
+        // 글 전체를 넣는 macOS·iOS에서는 전체 길이다.
         std::size_t units { 0 };
         std::size_t max_units { 0 };
 
@@ -832,7 +833,7 @@ namespace luil {
         // 요청을 가르는 앱 정의 표식이다. 답에 그대로 실린다.
         std::uint32_t tag { 0 };
         // 글(`clipboard_data::text`)의 상한이다 (`default_max_paste_units`와 같은 단위). 상한을 넘는 글을 직접 처리하려는
-        // 앱이 올리거나 `unlimited_paste_units`를 적는다. 지금은 Win32만 지킨다.
+        // 앱이 올리거나 `unlimited_paste_units`를 적는다.
         std::size_t max_units { default_max_paste_units };
 
         [[nodiscard]] bool operator==(const clipboard_data_paste_request&) const noexcept = default;

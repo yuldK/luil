@@ -221,7 +221,7 @@ namespace luil {
         }
 
         // 텍스트 칸에 붙여넣으려던 글이 상한을 넘어 아무것도 넣지 않았다. 반환 메시지는 app inbox로 간다. 빈 메시지는
-        // 게시하지 않는다. 지금은 Win32만 부른다.
+        // 게시하지 않는다.
         //  - 이 훅을 다루지 않으면 사용자에게는 붙여넣기가 아무 일도 하지 않은 것으로 보인다. 앱이 까닭을 알린다.
         //  - 그래도 받으려면 logic thread에서 `app_host::post_clipboard_request`에 `max_units`를 올린
         //    `clipboard_paste_request`를 넣거나, `clipboard_data_paste_request`로 글을 직접 읽어 앱이 다룬다.
