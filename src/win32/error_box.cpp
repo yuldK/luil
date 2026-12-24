@@ -1,5 +1,7 @@
 #include "win32/error_box.h"
 
+#include "win32/utf8.h"
+
 #include <utility>
 
 namespace luil::win32 {
@@ -9,6 +11,13 @@ namespace luil::win32 {
             static error_box_function box {};
             return box;
         }
+    }
+
+    std::wstring diagnostic_text(const std::u8string& error)
+    {
+        if (auto converted { utf8_to_utf16(error) }; converted.value.has_value() && converted.value->empty() == false)
+            return std::move(*converted.value);
+        return L"An error occurred, but its description could not be read.";
     }
 
     void show_error_box(const HWND owner, const std::wstring& text, const std::wstring& title)

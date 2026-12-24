@@ -146,7 +146,7 @@ namespace luil::win32 {
         [[nodiscard]] bool request_main_close(bool from_app);
         void run_app_ui_command(const app_ui_command& command);
 
-        // --- 실행 중 실패 ---
+        // --- 실행 중 실패: application_window_failures.cpp ---
         void queue_failure(runtime_failure failure) noexcept;
         void queue_worker_failure() noexcept;
         void queue_capture_failure(const std::u8string& surface, const std::u8string& path, const std::u8string& error);
