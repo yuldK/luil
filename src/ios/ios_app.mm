@@ -523,6 +523,10 @@ namespace luil::ios {
             // 휴대폰·태블릿이다. 창 caption이 없고 맨 위는 앱 바의 자리다. 하드웨어 키보드의 단축키는 Command다.
             // logic thread가 첫 frame을 짓기 전에 정한다.
             //  - 햅틱은 기기에 진동 장치(Taptic Engine)가 있을 때만 참이다 (Core Haptics의 하드웨어 답). iPad와 시뮬레이터는 거짓이다.
+            //  - 웹뷰의 저장소를 자리마다 가르는 것은 iOS 17부터다. 웹뷰 host가 `dataStoreForIdentifier:`를 쓰는 조건과 같아야 한다.
+            bool isolated_profiles { false };
+            if (@available(iOS 17.0, *))
+                isolated_profiles = true;
             set_ui_platform({
                 .form_factor = ui_form_factor::mobile,
                 .window_caption = false,
@@ -533,6 +537,11 @@ namespace luil::ios {
                     .haptics = CHHapticEngine.capabilitiesForHardware.supportsHaptics == YES,
                     .notifications = macos::notification_center_available(),
                     .clipboard_image_copy = true,
+                    .webviews = true,
+                    .screen_capture = true,
+                    .topmost = false,
+                    .fullscreen = false,
+                    .webview_profile_isolation = isolated_profiles,
                 },
             });
             set_font_fallback(&font_resolver_);

@@ -62,17 +62,14 @@ namespace luil {
         // 화면을 남기고 녹화할 수 있다 (`capture_request`·`record_request`). Android가 거짓이다.
         //  - 참이어도 요청이 실패할 수 있다. 실패는 `app_delegate::on_runtime_failure`가 `capture_failed`로 알린다.
         bool screen_capture { true };
-        // 주 창을 다른 앱의 창 위에 늘 띄울 수 있다 (`ui_frame::topmost`). Windows와 macOS가 한다. Android가 거짓이다.
-        //  - iOS는 값을 적지 않아 참이지만 읽지 않는다. 화면 형태(`ui_platform::form_factor`)로 가른다.
+        // 주 창을 다른 앱의 창 위에 늘 띄울 수 있다 (`ui_frame::topmost`). Windows와 macOS가 한다. Android·iOS는 거짓이다.
         bool topmost { true };
         // 주 창을 전체 화면으로 바꿀 수 있다 (`ui_frame::fullscreen`, `ui_command::window_toggle_fullscreen`,
-        // `window_placement::fullscreen`). Windows와 macOS가 한다. Android가 거짓이다. 시스템 막대를 숨기는 것은 `system_bars`다.
-        //  - iOS는 값을 적지 않아 참이지만 읽지 않는다. 화면 형태(`ui_platform::form_factor`)로 가른다.
+        // `window_placement::fullscreen`). Windows와 macOS가 한다. Android·iOS는 거짓이다. 시스템 막대를 숨기는 것은 `system_bars`다.
         bool fullscreen { true };
         // `ui_webview::user_data_folder`마다 cookie·저장소·cache를 따로 둔다. **참일 때만 격리를 약속한다.**
-        //  - 웹뷰를 세우는 Windows가 참이다.
-        //  - macOS 13 이하와 iOS 16 이하의 WKWebView는 자리를 달리 적어도 저장소 하나를 함께 쓴다. macOS·iOS host는 값을
-        //    적지 않아 어느 판에서나 거짓이다.
+        //  - 웹뷰를 세우는 Windows, macOS 14 이상, iOS 17 이상이 참이다.
+        //  - macOS 13 이하와 iOS 16 이하의 WKWebView는 자리를 달리 적어도 저장소 하나를 함께 쓴다. 그 판에서는 거짓이다.
         bool webview_profile_isolation { false };
 
         [[nodiscard]] bool operator==(const ui_platform_capabilities&) const noexcept = default;
