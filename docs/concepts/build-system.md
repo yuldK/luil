@@ -52,6 +52,8 @@ Visual Studio용 Catch2가 빌드 직후 기록한 실행 파일 경로를 다�
 `cmake --install build/vs2026-release --config Release --prefix build/package`를 쓴다.
 기존 스크립트의 구성 이름과 경로를 함께 바꾸고 두 폴더의 캐시와 중간 산출물이 차지할 공간을 확보한다.
 
+설치되는 `luil-config.cmake`는 Skia와 WebView2 SDK의 기본 위치로 설치한 기계의 경로를 싣는다. 같은 기계에서 쓸 때의 편의일 뿐이라, 다른 기계의 소비자는 `LUIL_SKIA_ROOT`와 `LUIL_WEBVIEW2_ROOT`로 지정한다. Skia 산출물 위치는 `LUIL_SKIA_ROOT`를 따라 그 아래의 기본 자리가 되고, 다른 곳에 있으면 `LUIL_SKIA_BUILD_DEBUG`·`LUIL_SKIA_BUILD_RELEASE`로 적는다 ([`luil-config.cmake.in`](../../cmake/luil-config.cmake.in)).
+
 tooling을 켜면 소스 스타일 검사 타깃 `luil_style_check`가 생긴다. 검사는 돌 때마다 PATH에서 PowerShell을 찾으므로 구성 단계는 PowerShell이 없어도 계속된다. clang-format은 검사하지 않는다. 손으로 고른 줄바꿈을 formatter가 다시 채우기 때문이다. `.clang-format`은 줄 길이 제한 없이 편집기에서 고른 범위에 쓰는 선택 도구다. 실행 파일의 리소스 통합은 [소비자 계약](consumer-contract.md)을 따른다.
 
 ## 메모리 오류 검사
