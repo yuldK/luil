@@ -238,7 +238,7 @@ namespace widgets {
         auto frame { std::make_shared<luil::win32::ui_frame>() };
         frame->tree = std::make_shared<const luil::ui_tree>(std::move(root));
         // popup의 자리는 배치가 끝난 tree에서 잰다. tree가 frame에 담긴 뒤에도 element는 그대로다.
-        frame->popups = build_popups(state_, dropdown, scale);
+        frame->popups = build_popups(state_, dropdown, { 0.0f, 0.0f, width, height }, scale);
         return frame;
     }
 

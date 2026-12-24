@@ -234,8 +234,9 @@ namespace widgets {
     // 드롭다운 칸의 element를 `dropdown`에 남긴다. 목록 popup을 그 칸 바로 아래에 붙이려면
     // 배치된 자리가 필요하다.
     [[nodiscard]] section build_popups_section(const app_state& state, const luil::ui_element** dropdown);
-    // 열려 있는 popup들이다. 자리는 배치가 끝난 tree에서 잰다.
-    [[nodiscard]] std::vector<luil::ui_popup> build_popups(const app_state& state, const luil::ui_element* dropdown, float scale);
+    // 열려 있는 popup들이다. 자리는 배치가 끝난 tree에서 잰다. `surface`는 주 창의 client 사각형(물리 픽셀)이고
+    // popup은 이 안에 선다.
+    [[nodiscard]] std::vector<luil::ui_popup> build_popups(const app_state& state, const luil::ui_element* dropdown, const luil::rect_f& surface, float scale);
     // 토스트 오버레이는 섹션이 아니라 창 전체 위에 얹는다.
     [[nodiscard]] std::unique_ptr<luil::ui_element> build_toast_overlay(const app_state& state);
 

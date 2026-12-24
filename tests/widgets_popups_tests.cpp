@@ -25,6 +25,36 @@ namespace {
     }
 }
 
+TEST_CASE("The popups of the widgets example stay inside the window near its bottom edge", "[widgets][popups]")
+{
+    constexpr float height { 400.0f };
+    const auto frame_at = [](widgets::widgets_driver& driver) {
+        driver.handle(luil::app_message { widgets::metrics_intent { 900.0f, height, 1.0f } });
+        return driver.make_frame();
+    };
+    widgets::widgets_driver driver {};
+    const luil::ui_element_id sort { luil::ui_element_kind::dropdown, u8"sort" };
+    const luil::ui_element* dropdown { frame_at(driver)->tree->find(sort) };
+    REQUIRE(dropdown != nullptr);
+    // 드롭다운 칸이 창 아래 끝에 닿게 흘린다. 그 아래에는 목록이 들 자리가 없다.
+    driver.handle(luil::app_message { widgets::shell_scroll_intent { dropdown->bounds().y + dropdown->bounds().height - (height - 10.0f) } });
+    driver.handle(luil::app_message { widgets::sort_open_intent { true } });
+    const auto sorted { frame_at(driver) };
+    const luil::rect_f field { sorted->tree->find(sort)->bounds() };
+    REQUIRE(sorted->popups.size() == 1u);
+    const luil::ui_popup& menu { sorted->popups.front() };
+    CHECK(menu.y + menu.height <= field.y);
+    CHECK(menu.y >= 0.0f);
+
+    // 창 오른쪽 아래 구석에서 연 카드 메뉴는 누른 자리의 위와 왼쪽으로 선다.
+    driver.handle(luil::app_message { widgets::card_menu_intent { 895.0f, height - 5.0f } });
+    const auto carded { frame_at(driver) };
+    REQUIRE(carded->popups.size() == 1u);
+    const luil::ui_popup& card { carded->popups.front() };
+    CHECK(card.x + card.width <= 900.0f);
+    CHECK(card.y + card.height <= height - 5.0f);
+}
+
 TEST_CASE("The card menu of the widgets example opens from the keyboard and assistive technology", "[widgets][popups][accessibility]")
 {
     widgets::widgets_driver driver {};
