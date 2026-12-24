@@ -1127,6 +1127,25 @@ TEST_CASE("Expanding through UIA carries the target state, and the open group st
     REQUIRE(legacy->Collapse() == static_cast<HRESULT>(UIA_E_INVALIDOPERATION));
     REQUIRE(host.dispatched.empty());
 
+    // 초점이 서는 제목 줄도 ExpandCollapse로 상태를 읽히고 접는다. 상태를 든 것이라 Invoke는 없다.
+    luil::win32::uia_element_provider* const header { root->make_element_provider({ luil::ui_element_kind::group_header, u8"advanced" }) };
+    REQUIRE(header->get_ExpandCollapseState(&state) == S_OK);
+    REQUIRE(state == ExpandCollapseState_Expanded);
+    IUnknown* pattern { nullptr };
+    REQUIRE(header->GetPatternProvider(UIA_InvokePatternId, &pattern) == S_OK);
+    REQUIRE(pattern == nullptr);
+    REQUIRE(header->Collapse() == S_OK);
+    REQUIRE(host.dispatched.size() == 1u);
+    // 절대 메시지가 없는 제목 줄은 지금처럼 누르는 단추다.
+    host.dispatched.clear();
+    luil::win32::uia_element_provider* const plain { root->make_element_provider({ luil::ui_element_kind::group_header, u8"legacy" }) };
+    REQUIRE(plain->GetPatternProvider(UIA_ExpandCollapsePatternId, &pattern) == S_OK);
+    REQUIRE(pattern == nullptr);
+    REQUIRE(plain->Invoke() == S_OK);
+    REQUIRE(dispatched_tag(host) == u8"legacy");
+
+    plain->Release();
+    header->Release();
     legacy->Release();
     group->Release();
     root->Release();
