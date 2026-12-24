@@ -129,7 +129,8 @@ Frame은 반복 publish되므로 navigation과 host-to-page message는 revision 
 비교 규칙은 [`src/host/webview_origin.h`](../src/host/webview_origin.h) 한 곳이다.
 
 - `http`와 `https`의 scheme·host·port가 모두 같아야 한다. scheme과 host의 대소문자, 기본 port(80, 443)를 적었는지는 가리지 않는다. 끝의 점이 다르면 다른 host다.
-- `about:`, `data:`, `blob:`, `file:` 문서와 `null`은 견줄 출처가 없어 어느 값과도 같지 않다.
+- `file://`은 모든 로컬 파일 문서와 맞는다. 로컬 파일은 서로를 가릴 출처가 없으므로 이 값을 쓰는 application은 웹뷰가 열 수 있는 로컬 문서 전부를 믿는 것이다. 공유 폴더에서 연 `file://server/…` 문서도 든다. 믿지 않는 로컬 파일을 열 수 있는 웹뷰에는 쓰지 않는다. scheme의 대소문자와 끝의 `/` 하나는 가리지 않는다. host나 경로를 붙인 값(`file:///C:/app`, `file://server`)은 폴더 단위로 가릴 수 있는 것처럼 보이므로 잘못된 값이다. `file:` 문서는 `allowed_schemes`에 `file`을 넣은 웹뷰만 연다.
+- `about:`, `data:`, `blob:`, 사용자 정의 scheme 문서와 `null`은 견줄 출처가 없어 어느 값과도 같지 않다.
 - `post_origin`에는 경로·userinfo를 적지 않는다(끝의 `/` 하나는 받는다). ASCII만 받으므로 국제화 도메인은 punycode로, IPv6 주소는 브라우저가 적는 줄인 꼴로 적는다.
 - Windows host는 `get_Source`의 주소를 자르지 않고 견준다. event에 싣는 8 KiB 주소를 쓰면 긴 userinfo가 다른 host를 믿는 출처로 읽히게 만들 수 있다. 주소로 견주므로 서버가 CSP `sandbox`로 출처를 지운 문서는 그 주소의 출처로 읽힌다.
 
@@ -239,7 +240,7 @@ macOS host는 같은 공개 계약(`ui_webview`, `webview_element`, `webview_pol
 
 **포인터와 키보드.** 웹뷰는 NSView라 포인터를 스스로 받는다. 아래층의 구멍 자리는 Skia view의 `hitTest:`가 비켜 아래 웹뷰로 보낸다. 웹뷰 위에 포인터가 오면 Skia view는 tree에 떠남을 알리고 커서를 웹뷰에 맡긴다. 페이지를 누르면 WKWebView가 첫 응답자가 되고, host가 논리 초점을 자리표로 옮긴다(`access_focus_event`). Skia view를 누르면 첫 응답자를 되찾는다. Tab으로 논리 초점이 자리표에 **닿는 순간** 키보드 초점을 페이지로 넘긴다. 페이지 끝에서 밖으로 나오는 Tab은 아직 없다.
 
-**다리.** 문서 시작에 스크립트를 넣어 WebView2와 같은 꼴의 `window.chrome.webview`를 세운다. `postMessage(값)`은 JSON으로 적어 `WKScriptMessageHandler`로 보내고, 앱이 보낸 `post_message`는 `message` 사건의 `data`(풀린 값)로 낸다. 보내는 script는 `post_origin`이 있어야 서고, 도는 문서 안에서 `window.location.origin`을 견준 뒤에 건넨다. `WKWebView.URL`은 아직 서지 않은 항해의 주소일 수 있어 그것만으로는 받을 문서를 가릴 수 없다. **macOS와 iOS host는 `post_origin`을 넘기지 않으므로 script가 서지 않아 아무것도 보내지 않고 알리지도 않는다.** WebView2용으로 쓴 페이지가 고치지 않고 돈다. 주 문서에만 넣는다. 처리기는 모든 frame에 보이므로 macOS와 iOS host 모두 받는 쪽에서 주 frame의 message만 앱에 전한다. 앱이 보내는 글은 `evaluateJavaScript`로 돌리는데, JSON 한 값(RFC 8259)이 아니면 보내지 않고, 보낼 때는 ASCII 문자열 리터럴로 적어 페이지의 `JSON.parse`에 넘긴다 ([`webview_post.cpp`](../src/macos/webview_post.cpp), iOS도 같다). 글을 식으로 끼워 넣으면 JSON이 아닌 글이 페이지에서 실행되기 때문이다.
+**다리.** 문서 시작에 스크립트를 넣어 WebView2와 같은 꼴의 `window.chrome.webview`를 세운다. `postMessage(값)`은 JSON으로 적어 `WKScriptMessageHandler`로 보내고, 앱이 보낸 `post_message`는 `message` 사건의 `data`(풀린 값)로 낸다. 보내는 script는 `post_origin`이 있어야 서고, 도는 문서 안에서 `window.location.origin`을 견준 뒤에 건넨다. `file://`이면 `window.location.protocol`이 `file:`인지 본다. `file:` 문서의 `location.origin`은 엔진에 따라 `file://`이나 `null`이기 때문이다. `WKWebView.URL`은 아직 서지 않은 항해의 주소일 수 있어 그것만으로는 받을 문서를 가릴 수 없다. **macOS와 iOS host는 `post_origin`을 넘기지 않으므로 script가 서지 않아 아무것도 보내지 않고 알리지도 않는다.** WebView2용으로 쓴 페이지가 고치지 않고 돈다. 주 문서에만 넣는다. 처리기는 모든 frame에 보이므로 macOS와 iOS host 모두 받는 쪽에서 주 frame의 message만 앱에 전한다. 앱이 보내는 글은 `evaluateJavaScript`로 돌리는데, JSON 한 값(RFC 8259)이 아니면 보내지 않고, 보낼 때는 ASCII 문자열 리터럴로 적어 페이지의 `JSON.parse`에 넘긴다 ([`webview_post.cpp`](../src/macos/webview_post.cpp), iOS도 같다). 글을 식으로 끼워 넣으면 JSON이 아닌 글이 페이지에서 실행되기 때문이다.
 
 **정책.**
 

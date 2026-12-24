@@ -74,6 +74,41 @@ TEST_CASE("a document is matched by scheme, host and port", "[webview][webview-o
     CHECK(judge(u8"https://app.invalid", u8"https://app.invalid/index.html") == webview_post_verdict::send);
 }
 
+TEST_CASE("the file target matches every local file document and nothing else", "[webview][webview-origin]")
+{
+    constexpr std::u8string_view document { u8"file:///C:/app/index.html" };
+    // scheme의 대소문자와 끝의 `/` 하나는 다른 출처와 같이 가리지 않는다.
+    for (const std::u8string_view target : { u8"file://", u8"FILE://", u8"file:///" })
+    {
+        CAPTURE(std::string(target.begin(), target.end()));
+        for (const std::u8string_view url : { document, std::u8string_view { u8"FILE:///C:/other/page.html?q#f" }, std::u8string_view { u8"file://server/share/page.html" }, std::u8string_view { u8"file:///home/app/index.html" } })
+        {
+            CAPTURE(std::string(url.begin(), url.end()));
+            CHECK(judge(target, url) == webview_post_verdict::send);
+        }
+        for (const std::u8string_view url : {
+                 u8"https://example.com/", u8"https://example.com/file:///C:/app/index.html", u8"http://file/", u8"", u8"about:blank", u8"data:text/html,<p>",
+                 u8"blob:file:///1", u8"view-source:file:///C:/app/index.html", u8"filesystem:file:///temporary/a", u8"files:///a", u8"app://file/", u8"file",
+             })
+        {
+            CAPTURE(std::string(url.begin(), url.end()));
+            CHECK(judge(target, url) == webview_post_verdict::origin_mismatch);
+        }
+        CHECK(judge_webview_post(target, document, true) == webview_post_verdict::navigation_in_progress);
+    }
+    // 폴더나 서버를 가릴 수 있는 것처럼 보이는 값은 받지 않는다.
+    for (const std::u8string_view target : {
+             u8"file:", u8"file:/", u8"file:////", u8"file:///C:/app", u8"file:///C:/app/index.html", u8"file://server", u8"file://server/", u8"file://localhost",
+             u8"file://*", u8"file://?", u8"file://#", u8"file://\\", u8" file://", u8"file:// ", u8"file", u8"*", u8"null",
+         })
+    {
+        CAPTURE(std::string(target.begin(), target.end()));
+        CHECK(judge(target, document) == webview_post_verdict::invalid_target_origin);
+    }
+    CHECK(judge(u8"https://example.com", document) == webview_post_verdict::origin_mismatch);
+    CHECK(judge(u8"", document) == webview_post_verdict::no_target_origin);
+}
+
 TEST_CASE("a long userinfo does not make another host read as the target", "[webview][webview-origin]")
 {
     // 주소를 8 KiB에서 자르면 authority가 `example.com:000…`로 끝나 믿는 출처로 읽힌다. 판정은 자르지 않은 주소를 받는다.

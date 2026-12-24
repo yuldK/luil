@@ -73,7 +73,7 @@ namespace luil {
         presentation_changed,
         // 앱이 페이지로 보내라고 한 글(`post_message`)을 **보내지 않았다.** `url`이 그때의 주 문서이고 `error`가 까닭이다.
         //  - `post message: no target origin` — `post_origin`이 비어 있다.
-        //  - `post message: invalid target origin` — `post_origin`이 `http`·`https`의 출처가 아니다.
+        //  - `post message: invalid target origin` — `post_origin`이 `http`·`https`의 출처도 `file://`도 아니다.
         //  - `post message: navigation in progress` — 주 문서가 새 문서로 옮겨 가는 중이다.
         //  - `post message: origin mismatch` — 주 문서의 출처가 `post_origin`과 다르다.
         //  - `post_revision`마다 한 번이다. 페이지가 일으킨 사건이 아니라 상한(`maximum_events_per_second`)을 지나지 않는다.
@@ -263,7 +263,11 @@ namespace luil {
         // 글을 받을 출처다 (`https://example.com`, `http://127.0.0.1:8080`). **비어 있으면 보내지 않는다.**
         //  - `http`·`https`의 scheme·host·port가 주 문서와 같아야 한다. 대소문자와 기본 port는 가리지 않는다.
         //    경로·userinfo는 적지 않는다(끝의 `/` 하나는 받는다). `*`는 없다. 국제화 도메인은 punycode로 적는다.
-        //  - `about:`·`data:`·`blob:`·`file:` 문서는 견줄 출처가 없어 받지 못한다.
+        //  - **`file://`은 모든 로컬 파일 문서와 맞는다.** 로컬 파일은 서로를 가릴 출처가 없으므로 이 값을 쓰는 앱은 웹뷰가
+        //    열 수 있는 로컬 문서 전부를 믿는 것이다(공유 폴더에서 연 문서도 든다). 믿지 않는 로컬 파일을 열 수 있는 웹뷰에는
+        //    쓰지 않는다. host나 경로를 붙인 값(`file:///C:/app`)은 받지 않는다. `file:` 문서는 `allowed_schemes`에 `file`이
+        //    있어야 열린다.
+        //  - `about:`·`data:`·`blob:`과 그 밖의 scheme의 문서는 견줄 출처가 없어 받지 못한다.
         //  - **주소로 견준다.** 서버가 CSP `sandbox`로 출처를 지운 문서는 그 주소의 출처로 읽힌다.
         //  - 주 문서가 새 문서로 옮겨 가는 동안에는 보내지 않는다. 그래서 `navigate_revision`과 `post_revision`을 한 frame에
         //    함께 올려도 글은 버려진다(조각만 바꾸는 주소도 같다) — `navigation_completed`를 받거나 페이지의 web
