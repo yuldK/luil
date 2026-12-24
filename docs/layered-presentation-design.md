@@ -13,7 +13,7 @@ config.presentation = luil::window_presentation::layered;
 
 DWM은 창의 새 위치·크기를 다음 합성에 바로 반영한다. 그런데 그 합성에서 새 창 영역에 보이는 것은 **이전 frame을 새 창 왼쪽 위에 붙인 것**이고, 새로 그린 frame은 그다음 합성에야 보인다. 이전 frame은 이전 크기에 맞게 배치된 그림이라 아래·오른쪽 기준 내용은 그 한 합성 동안 반드시 엉뚱한 자리에 보인다. 앱이 어떤 순서로 그리든 피할 수 없다.
 
-`SWP_NOCOPYBITS`, 새 tree가 온 뒤에만 `SetWindowPos`하기, `WM_NCCALCSIZE`의 `WVR_VALIDRECTS`는 모두 효과가 없었다. 효과가 있었던 것은 레이어드 창(`WS_EX_LAYERED`)에 `UpdateLayeredWindow`로 위치·크기·그림을 **한 호출로** 넘기는 길뿐이다.
+`SWP_NOCOPYBITS`, 새 tree가 온 뒤에만 `SetWindowPos`하기, `WM_NCCALCSIZE`의 `WVR_VALIDRECTS`로는 이 한 합성의 어긋남이 없어지지 않는다. 위치·크기·그림을 **한 호출로** 넘기는 길은 레이어드 창(`WS_EX_LAYERED`)의 `UpdateLayeredWindow`다.
 
 ## 흐름
 

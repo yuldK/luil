@@ -21,8 +21,6 @@ API는 [`include/luil/ui/image_decode.h`](../include/luil/ui/image_decode.h)의 
 - SVG의 그림은 `SkPicture`라 그리기는 Skia 본체만 쓴다.
 - Lottie의 장면은 `lottie_backing`이라는 가상 함수 하나를 거쳐 그린다 (`src/ui/image_backing.h`). `image_element`가 Skottie를 직접 부르면 이미지를 그리는 모든 앱이 Skottie를 링크하게 된다.
 
-크기는 skia-prep이 Release 실행 파일에서 잰, 부를 때 느는 양이다. SVG는 win-x64 약 0.6 MB·android-arm64 약 0.9 MB, Lottie는 약 0.65 MB·1.3 MB, 텍스트 모양 잡기를 더하면 약 1.1 MB·2.2 MB가 더 든다.
-
 ## SVG
 
 ### 크기
