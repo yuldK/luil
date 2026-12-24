@@ -106,8 +106,8 @@ namespace demo {
         return line_break_status_text(policy, wrap.lines.size(), area.lines().size(), label_end, area_end);
     }
 
-    // 테마 페이지의 "스타일 파일" 묶음이 쓰는 label이다 (docs/wrap-policy-key-design.md의 확인). 같은 견본 글과 글자 크기이고
-    // 정책 칸을 비워 앱 스타일의 `text.wrapPolicy`를 따른다.
+    // 앱 스타일의 줄 바꿈 정책을 따르는 label이다 (docs/wrap-policy-key-design.md의 확인). 같은 견본 글과 글자 크기이고
+    // 정책 칸을 비워 `ui_style::text.wrap_policy`를 따른다.
     [[nodiscard]] inline luil::label_config style_wrap_label_config()
     {
         luil::label_config config {};

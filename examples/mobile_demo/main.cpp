@@ -36,7 +36,7 @@ namespace {
             std::filesystem::remove_all(folder_, ignored);
         }
 
-        // 파일 감시 페이지가 볼 임시 폴더를 걸어 logic에 넘긴다. 감시자와 핫 리로드 도우미는 logic이 `stop_workers`에서 멈춘다.
+        // 파일 감시 페이지가 볼 임시 폴더를 걸어 logic에 넘긴다. 감시자는 logic이 `stop_workers`에서 멈춘다.
         void on_started(luil::app_host& host) override
         {
             folder_ = std::filesystem::temp_directory_path() / (L"luil-mobile-demo-watch-" + std::to_wstring(GetCurrentProcessId()));

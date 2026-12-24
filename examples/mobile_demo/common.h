@@ -50,8 +50,6 @@ namespace mobile_demo {
     constexpr luil::ui_element_kind kind_line_break_input { luil::application_element_kind(44) };
     // 기본 페이지의 둘째 확인 대화(긴 본문·단추 셋·확인 칸)를 여는 단추다.
     constexpr luil::ui_element_kind kind_dialog_details_open { luil::application_element_kind(45) };
-    // 테마 페이지의 스타일 파일 단추다 (demo/style_sheet_sample.h). 단추마다 owner가 갈린다.
-    constexpr luil::ui_element_kind kind_style_sheet_button { luil::application_element_kind(46) };
     // 읽기 전용 안내 칸이다 (`text_area_element`). 하드웨어 키보드의 Ctrl+Z·Ctrl+Y가 칸을 지나 앱 on_key에 닿는지 본다.
     constexpr luil::ui_element_kind kind_readonly_input { luil::application_element_kind(47) };
     // 기본 페이지 색 고르기의 16진 칸이다 (`color_picker_hex::id`).
