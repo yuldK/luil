@@ -472,6 +472,7 @@ luil_add_source_filter(luil_core_files "app"
     host/file_dialog_gate.h
     "${public_headers}/app/file_watcher.h"
     "${public_headers}/app/app_host.h"
+    "${public_headers}/app/window_values.h"
     "${public_headers}/app/frame_render.h"
     host/fail_fast.h
     host/renderer_policy.cpp

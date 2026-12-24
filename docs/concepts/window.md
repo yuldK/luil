@@ -47,7 +47,7 @@ caption button은 `caption_config::buttons`, `caption_layout`, `window_style_for
 
 ## 초기 배치
 
-저장한 [`window_placement`](../../include/luil/app/app_host.h)를 `window_config::initial_placement`에 넣으면 창 생성 단계에서 복원한다. `initial_position`과 논리 크기 `initial_width`·`initial_height`보다 우선한다.
+저장한 [`window_placement`](../../include/luil/app/window_values.h)를 `window_config::initial_placement`에 넣으면 창 생성 단계에서 복원한다. `initial_position`과 논리 크기 `initial_width`·`initial_height`보다 우선한다.
 
 ```cpp
 luil::win32::window_config config {};
