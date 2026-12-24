@@ -65,12 +65,12 @@ bool clipboard_keys_to_parent { false };
 
 - `<a href>`는 링크마다 한 번, 서식 태그는 서식이 같은 조각마다 끊어 열고 닫는다. 바깥부터 `<a href>`, `<code>`, `<b>`, `<i>`, `<u>` 차례다. 겹침을 다시 짜지 않으므로 늘 바르게 닫힌다. `<a>`를 조각마다 열면 긴 주소의 링크 안에서 서식이 자주 바뀔 때 HTML이 주소 길이에 조각 수를 곱한 크기가 된다.
 - 글의 `&`·`<`·`>`, 속성의 `"`를 이스케이프하고 줄 바꿈은 `<br>`이다. CR은 `&#13;`로 써서 읽기가 글자 그대로 되돌린다(Windows 붙여넣기가 남긴 CR LF도 왕복한다). 공백 여럿과 탭은 `white-space: pre-wrap`을 건 바깥 `<span>` 하나로 지킨다. 빈 글은 빈 HTML이다.
-- 왕복: `rich_text_from_html(rich_text_to_html(t, f))`는 1단계 서식에서 `{ t, f }`와 같다. 링크는 읽기가 받는 scheme이고 주소 한도 안이어야 한다. 한도를 넘는 링크를 담은 글을 저장 형식으로 쓰는 앱은 읽을 때 더 큰 `rich_text_html_limits`를 준다.
+- 왕복: `rich_text_from_html(rich_text_to_html(t, f))`는 1단계 서식에서 `{ t, f }`와 같다. 링크는 읽기가 받는 scheme이고 열 수 없는 글자가 없으며 주소 한도 안이어야 한다. 한도를 넘는 링크를 담은 글을 저장 형식으로 쓰는 앱은 읽을 때 더 큰 `rich_text_html_limits`를 준다.
 
 **읽기(붙여넣기·불러오기).**
 
 - 서식: `b`·`strong`은 굵게, `i`·`em`은 기울임, `u`·`ins`는 밑줄, `code`·`kbd`·`samp`·`tt`는 코드다. `style` 속성은 `font-weight`(bold, bolder, 600 이상은 켬, normal·400은 끔), `font-style`(italic, oblique), `text-decoration`·`text-decoration-line`(underline, none), `white-space`(pre, pre-wrap은 공백을 지킨다)만 읽고, 태그보다 앞선다. 문서 편집기는 굵게를 `style`로만 싣거나 감싸는 `<b>`를 `font-weight: normal`로 끄기 때문이다.
-- 링크: `a`의 `href`가 `http:`·`https:`·`mailto:`(대소문자 무시, 앞뒤 공백 무시)일 때만 링크다. 다른 scheme(`javascript:`, `data:`, `file:`)과 scheme 없는 상대 주소는 링크 없이 글만 남긴다.
+- 링크: `a`의 `href`가 `http:`·`https:`·`mailto:`(대소문자 무시, 앞뒤 공백 무시)일 때만 링크다. 다른 scheme(`javascript:`, `data:`, `file:`)과 scheme 없는 상대 주소는 링크 없이 글만 남긴다. 앞뒤 공백을 뺀 주소에 `open_url`이 열지 않는 글자(빈칸·따옴표·`<`·`>`·백틱·제어 문자)가 남아도 글만 남긴다 — 열 수 없는 주소는 링크로 세우지 않는다.
 - 구조: `br`은 줄 바꿈이고 그 자리의 서식과 링크를 받는다. `p`·`div`·`li`·`h1`~`h6`·`blockquote`·`pre`·`tr`과 `ul`·`ol`·`table`·`dl`·`dt`·`dd`·`section`·`article`·`header`·`footer`는 블록이라 앞뒤에 줄 바꿈 하나를 둔다(겹치지 않고, 서식이 없고, 글이 이어질 때만 나온다). `hr`은 블록 경계다. `td`·`th` 사이는 탭이다. 블록의 모양(제목 크기, 목록 기호)은 1단계에 버린다.
 - 버림: `script`·`style`·`head`·`title`·`template`·`noscript`·`svg`·`math`·`iframe`·`object`는 내용째 버린다. 내용이 글인 `script`·`style`·`title`·`iframe`·`noscript`(와 `xmp`·`noembed`·`noframes`)는 닫는 태그까지 글자 그대로 건너뛰고, 내용이 markup인 `head`·`template`·`svg`·`math`·`object`는 숨긴 채 짝을 맞춘다. `body`가 열리면 닫지 않은 `head`를 닫는다. `img`는 버린다(대체 글도 넣지 않는다). 주석, `<!doctype>`, CDATA, 처리 지시는 버린다. 그 밖의 모르는 요소는 태그만 버리고 글을 남긴다(`style`은 읽는다). 스스로 닫은 태그(`<b/>`)는 열지 않는다.
 - 글: 문자 참조는 숫자 꼴과 `amp`·`lt`·`gt`·`quot`·`apos`·`nbsp`(U+00A0)를 푼다. 모르는 이름과 `;` 없는 이름은 글 그대로이고, 0·surrogate·`U+10FFFF` 밖의 숫자는 U+FFFD다. 참조가 낸 글자는 공백 접기를 받지 않는다. `pre`와 공백을 지키는 `white-space` 밖의 공백 여럿은 하나로 접고(처음 만난 공백 자리의 서식과 링크를 받는다) 줄 처음과 블록 가장자리의 공백은 버린다. 지키는 공백의 CR LF와 CR은 줄 바꿈 하나다.

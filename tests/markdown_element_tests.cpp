@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <memory>
 
@@ -119,6 +120,24 @@ TEST_CASE("Markdown joins neighboring spans of the same style and link", "[ui][m
     REQUIRE(blocks[1].spans.size() == 1);
     // 주소가 같아도 다른 링크는 합치지 않는다.
     REQUIRE(luil::parse_markdown(u8"[a](app:x)[b](app:x)").front().spans.size() == 2);
+}
+
+TEST_CASE("Markdown keeps a link as text when open_url would refuse its address", "[ui][markdown]")
+{
+    // 빈칸·따옴표·`<`·`>`·백틱·제어 문자가 든 주소다. 꺾쇠 목적지와 문자 참조로 들어온다.
+    constexpr std::array<std::u8string_view, 6> sources { u8"[t](<https://a.example/a b>)", u8"[t](https://a.example/&quot;x)", u8"[t](https://a.example/&lt;x)", u8"[t](https://a.example/&gt;x)",
+        u8"[t](https://a.example/`x)", u8"[t](https://a.example/&#10;x)"
+    };
+    for (const std::u8string_view source : sources)
+    {
+        const auto blocks { luil::parse_markdown(source) };
+        REQUIRE(blocks.size() == 1);
+        CHECK(blocks[0].text == u8"t");
+        CHECK(std::all_of(blocks[0].spans.begin(), blocks[0].spans.end(), [](const auto& span) { return span.link.empty() && span.link_id == 0; }));
+    }
+    // percent-encode한 주소와 다른 scheme은 그대로 링크다.
+    REQUIRE(luil::parse_markdown(u8"[t](https://a.example/a%20b)").front().spans.front().link == u8"https://a.example/a%20b");
+    REQUIRE(luil::parse_markdown(u8"[t](app:x)").front().spans.front().link == u8"app:x");
 }
 
 TEST_CASE("Markdown keeps a link as text when its address is over a limit", "[ui][markdown]")

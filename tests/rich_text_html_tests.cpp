@@ -61,7 +61,7 @@ TEST_CASE("Rich text written as HTML reads back as the same text and format", "[
         { 17, 21, text_mark::code },
         { 22, 26, text_mark::bold | text_mark::italic },
     };
-    format.links = { { 22, 26, u8"https://example.com/?a=1&b=\"2\"" } };
+    format.links = { { 22, 26, u8"https://example.com/?a=1&b=%222%22" } };
     require_round_trip(text, format);
 
     // 맞닿은 두 링크는 주소가 다르면 둘이다.
@@ -116,6 +116,14 @@ TEST_CASE("Reading HTML keeps only web and mail links", "[ui][rich-text][html]")
     REQUIRE(read(u8"<a href=\"data:text/html,x\">a</a>") == plain(u8"a"));
     REQUIRE(read(u8"<a href=\"file:///c:/x\">a</a>") == plain(u8"a"));
     REQUIRE(read(u8"<a href=\"/relative\">a</a><a>b</a>") == plain(u8"ab"));
+    // `open_url`이 열지 않는 글자가 든 주소도 글만 남는다. percent-encode한 것은 링크다.
+    REQUIRE(read(u8"<a href=\"https://a.example/a b\">a</a>") == plain(u8"a"));
+    REQUIRE(read(u8"<a href=\"https://a.example/&quot;x\">a</a>") == plain(u8"a"));
+    REQUIRE(read(u8"<a href='https://a.example/\"x'>a</a>") == plain(u8"a"));
+    REQUIRE(read(u8"<a href=\"https://a.example/&lt;x&gt;\">a</a>") == plain(u8"a"));
+    REQUIRE(read(u8"<a href=\"https://a.example/`\">a</a>") == plain(u8"a"));
+    REQUIRE(read(u8"<a href=\"https://a.example/&#10;x\">a</a>") == plain(u8"a"));
+    REQUIRE(read(u8"<a href=\"https://a.example/a%20b\">a</a>") == marked(u8"a", {}, { { 0, 1, u8"https://a.example/a%20b" } }));
     // 링크 안의 허용되지 않은 링크는 링크가 아니다.
     REQUIRE(read(u8"<a href=\"https://a.example/\">a<a href=\"javascript:x\">b</a></a>") == marked(u8"ab", {}, { { 0, 1, u8"https://a.example/" } }));
 }
