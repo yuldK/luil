@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <csignal>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -480,6 +481,10 @@ namespace {
 
 int main(const int argc, char** const argv)
 {
+    // libsmb2의 서버 쪽도 `writev`로 쓴다. client가 먼저 끊은 뒤에 써도 서버가 죽지 않고 `EPIPE`를 받게 한다.
+#ifdef SIGPIPE
+    std::signal(SIGPIPE, SIG_IGN);
+#endif
     if (argc < 2)
         return 2;
     build_share();

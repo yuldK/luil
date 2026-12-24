@@ -56,7 +56,23 @@ extern "C"
 //  - Android 기기의 셸과 iOS 시뮬레이터(`xcrun simctl spawn`)에서 돈다. iOS의 찾기는 직접 mDNS가 아니라 시스템 DNS-SD다.
 //  - Apple 플랫폼은 프로세스의 SIGPIPE를 기본 처리(끝내기)로 둔 채 돈다. 끊긴 연결에 쓰는 자리가 있으면 test 실행 파일이
 //    끝나 드러난다 (client는 소켓마다 SIGPIPE를 막는다).
+//  - Android는 앱 프로세스처럼 SIGPIPE를 막은 채 돈다. client는 Android에서 소켓에 아무것도 걸지 않는다.
 namespace {
+#ifdef __ANDROID__
+    // 앱 프로세스는 런타임(ART)이 SIGPIPE를 신호 마스크로 막아 두어 끊긴 연결에 쓰기가 `EPIPE`로 실패한다. 셸에서 도는
+    // 이 실행 파일에는 런타임이 없어 같은 마스크를 여기서 건다. 마스크는 새 thread가 만든 쪽에서 물려받으므로 어떤
+    // thread도 뜨기 전인 정적 초기화에서 건다.
+    [[nodiscard]] bool block_sigpipe() noexcept
+    {
+        sigset_t signals {};
+        sigemptyset(&signals);
+        sigaddset(&signals, SIGPIPE);
+        return pthread_sigmask(SIG_BLOCK, &signals, nullptr) == 0;
+    }
+
+    [[maybe_unused]] const bool sigpipe_blocked { block_sigpipe() };
+#endif
+
     using namespace std::chrono_literals;
     using luil::net::smb_client;
     using luil::net::smb_error_kind;
