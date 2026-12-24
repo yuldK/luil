@@ -439,8 +439,8 @@ namespace luil {
     //  - 길이나 장 빠르기가 없는 파일은 `no_pixels`다.
     //  - JSON이 256단 넘게 겹치거나(`refId`를 따라간 것까지), `refId`를 펼친 객체와 불어나는 일의 합이
     //    `max_document_elements`(기본 100만)를 넘거나, precomp가 자기를 다시 부르는 파일은
-    //    `unsupported_format`이다. 나란히 적었어도 재귀로 이어지는 것은 깊이로 센다: 레이어의 효과는
-    //    하나에 8단, 레이어 스타일과 도형을 바꾸는 항목(trim path 따위), `parent`로 이은 부모는 1단이다.
+    //    `unsupported_format`이다. 나란히 적었어도 재귀로 이어지는 것은 깊이로 센다: 레이어의 효과와
+    //    스타일은 하나에 8단, 도형을 바꾸는 항목(trim path 따위)과 `parent`로 이은 부모는 1단이다.
     //  - 색 표를 쓰는 효과(levels·tritone·toner)가 한 그림에 둘 이상 걸리는 파일은 GPU로 그리는 창에서도
     //    그 장면을 그리는 thread의 CPU로 그린다. 보이는 것은 같다.
     //  - stack은 `load_svg_file`과 같이 512 KB 이상이어야 한다 (부르는 thread와 그리는 thread).

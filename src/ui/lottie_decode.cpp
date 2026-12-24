@@ -127,7 +127,8 @@ namespace luil {
         //    따위)과 레이어의 효과는 앞의 것을 하나씩 감싸고, `parent`는 부모의 변환을 따라간다. 효과가
         //    번호로 부른 레이어(displacement map)와 매트로 쓴 레이어는 부른 쪽 안에서 지어진다.
         constexpr std::size_t maximum_lottie_depth { 256 };
-        // 효과 하나를 몇 단으로 세는가. 그리는 도중에 그 레이어를 안에서 다시 그리는 효과가 있다.
+        // 효과와 레이어 스타일 하나를 몇 단으로 세는가. 그리는 도중에 그 레이어를 안에서 다시 그리는 효과가 있다.
+        // 그림자처럼 놓일 자리를 넓히는 것은 앞의 것을 넓어진 면에 다시 그려, 이은 수의 세제곱으로 일이 는다.
         constexpr std::size_t lottie_effect_depth { 8 };
         // GPU에 바로 그리는 장면에서 그리기 하나에 모일 수 있는 색 표의 상한이다. 넘으면 CPU 표면에 그린다.
         //
@@ -709,7 +710,7 @@ namespace luil {
                 }
                 else if (frame.role == json_role::style)
                 {
-                    ++stack[stack.size() - 2].wraps;
+                    stack[stack.size() - 2].wraps += lottie_effect_depth;
                 }
                 else if (frame.role == json_role::shape)
                 {
