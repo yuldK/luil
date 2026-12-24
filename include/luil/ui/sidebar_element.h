@@ -47,6 +47,9 @@ namespace luil {
         // 폭 조절 손잡이의 접근 이름이다. 손잡이는 이 element가 안에서 세우는 부품이라 앱이 이름을 줄 자리가 여기뿐이다.
         //  - 손잡이는 키보드 초점을 받으므로 `resize`를 주는 앱은 이름도 준다. 비면 빈 이름이고 기본 문구를 넣지 않는다.
         std::u8string handle_access_name {};
+        // 손잡이에 알릴 지금 폭과 범위다 (`split_handle_config::range`). 비어 있으면 손잡이는 값을 알리지 않는다.
+        //  - `value`는 펼친 판의 지금 폭이다. 접힌 동안에는 손잡이가 없어 쓰지 않는다.
+        std::optional<split_handle_range> handle_range {};
     };
 
     // 토글 버튼이 있을 때 내용 위에 남겨 두는 머리 높이와 손잡이의 hit 폭이다 (논리 픽셀).

@@ -211,6 +211,8 @@ sidebar.resize_finish = split.finish;
 
 화살표와 Page 키가 옮기는 거리는 `key_step`·`key_page_step`으로 정한다 (0 이하·무한이면 `split_handle_key_step` 8·`split_handle_key_page_step` 64).
 
+`range`(`split_handle_range`)를 주면 보조 기술이 판의 지금 길이와 범위를 읽고, `change_to`까지 주면 값을 절대 메시지로 정한다 ([값 조절](value-step-design.md)). 값을 정한 것만으로는 `reset`이 나가지 않는다.
+
 ## 조합 패턴
 
 - 고정 sidebar와 유연 content: 가로 stack에 고정 `length`와 `add_flexible`

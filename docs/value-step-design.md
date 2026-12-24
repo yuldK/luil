@@ -51,7 +51,7 @@ set_key_step_target(std::move(steps));
 | 빈 action 목록 | Step은 지원하지만 현재 값에서 움직일 수 없어 key만 소비 |
 | action 목록 | Step을 소비하고 앱에 변화를 요청 |
 
-범위 끝에서 빈 목록을 반환하면 Home이나 방향키가 앱의 화면 단축키로 새지 않는다. Split handle은 전체 범위를 모르므로 Home과 End에 `nullopt`를 반환할 수 있다.
+범위 끝에서 빈 목록을 반환하면 Home이나 방향키가 앱의 화면 단축키로 새지 않는다. Split handle은 Home과 End에 `nullopt`를 반환한다.
 
 ## 처리 순서
 
@@ -96,7 +96,9 @@ Scrollbar는 line step, viewport 길이, 현재 offset과 최대 offset을 사�
 
 ### Split handle
 
-분할 방향에 맞는 axis를 사용한다. Arrow와 Page step은 지원하지만 전체 pane 범위를 소유하지 않으므로 Home/End는 처리하지 않는다. 증가의 의미는 `split_grows` 설정에 맞춰 앱의 resize 부호로 변환된다.
+분할 방향에 맞는 axis를 사용한다. Arrow와 Page step은 지원하지만 Home/End는 처리하지 않는다. 키는 변화량만 말하고 "끝으로 가라"는 메시지가 없다. 증가의 의미는 `split_grows` 설정에 맞춰 앱의 resize 부호로 변환된다.
+
+손잡이는 길이를 담지 않는다. 앱이 `split_handle_config::range`로 판의 지금 길이와 범위를 줄 때에만 접근 정보에 범위가 서고, 걸음은 키 거리다. 주지 않으면 값도 pattern도 없다. 보조 기술의 값 정하기는 `split_handle_range::change_to`의 절대 메시지를 내고 바로 뒤에 `finish`를 낸다. 변화량(`resize`)으로 옮기면 다시 빌드되기 전의 tree에 두 번 닿은 요청이 두 번 움직이므로 쓰지 않는다. 그래서 `change_to`가 비면 읽기 전용이다. 값은 판의 길이라 `split_grows`가 부호를 바꾸지 않는다. 사이드바는 `sidebar_config::handle_range`가 같은 설정이다.
 
 ## 접근성과의 관계
 
@@ -114,4 +116,4 @@ Keyboard step은 접근성 RangeValue action과 같은 앱 상태를 바꾸지�
 
 ## 검증 지침
 
-[slider_element_tests.cpp](../tests/slider_element_tests.cpp), [scrollbar_element_tests.cpp](../tests/scrollbar_element_tests.cpp), [split_handle_element_tests.cpp](../tests/split_handle_element_tests.cpp)는 key mapping, delta, 범위 끝, 축, Home/End 지원 여부를 검증한다. [ui_interaction_tests.cpp](../tests/ui_interaction_tests.cpp)는 수정자와 focus group 우선순위를 확인한다.
+[slider_element_tests.cpp](../tests/slider_element_tests.cpp), [scrollbar_element_tests.cpp](../tests/scrollbar_element_tests.cpp), [split_handle_element_tests.cpp](../tests/split_handle_element_tests.cpp)는 key mapping, delta, 범위 끝, 축, Home/End 지원 여부와 손잡이의 접근 범위·값 정하기를 검증한다. [ui_interaction_tests.cpp](../tests/ui_interaction_tests.cpp)는 수정자와 focus group 우선순위를 확인한다.

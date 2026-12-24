@@ -259,3 +259,24 @@ TEST_CASE("A sidebar hands the end of a resize to its handle", "[ui][sidebar]")
     quiet.arrange({ { 0.0f, 0.0f, 1000.0f, 600.0f }, 1.0f });
     REQUIRE(quiet.children()[0]->pointer_drag()->on_release == nullptr);
 }
+
+TEST_CASE("A sidebar hands the width range to its handle", "[ui][sidebar][accessibility]")
+{
+    luil::sidebar_config config {};
+    config.resize = make_resize_factory();
+    config.side = luil::sidebar_side::right;
+    {
+        luil::sidebar_element silent { config };
+        silent.arrange({ { 0.0f, 0.0f, 1000.0f, 600.0f }, 1.0f });
+        REQUIRE(silent.children()[0]->accessibility().range.has_value() == false);
+    }
+
+    config.handle_range = luil::split_handle_range { .value = 240.0f, .minimum = 160.0f, .maximum = 480.0f };
+    luil::sidebar_element sidebar { config };
+    sidebar.arrange({ { 0.0f, 0.0f, 1000.0f, 600.0f }, 1.0f });
+    const std::optional<luil::access_range> range { sidebar.children()[0]->accessibility().range };
+    REQUIRE(range.has_value());
+    REQUIRE(range->value == 240.0f);
+    REQUIRE(range->minimum == 160.0f);
+    REQUIRE(range->maximum == 480.0f);
+}
