@@ -32,7 +32,6 @@
 namespace demo {
     constexpr luil::ui_element_kind kind_files_grip { luil::application_element_kind(60) };
     constexpr luil::ui_element_kind kind_files_button { luil::application_element_kind(61) };
-    inline constexpr std::u8string_view page_files { u8"files" };
 
     // 행을 눌렀다 (수식 키와 함께).
     struct files_pick_intent

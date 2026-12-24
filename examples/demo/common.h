@@ -154,6 +154,7 @@ namespace demo {
     inline constexpr std::u8string_view page_controls { u8"controls" };
     inline constexpr std::u8string_view page_basics { u8"basics" };
     inline constexpr std::u8string_view page_lists { u8"lists" };
+    inline constexpr std::u8string_view page_files { u8"files" };
     inline constexpr std::u8string_view page_tabs { u8"tabs" };
     inline constexpr std::u8string_view page_groups { u8"groups" };
     inline constexpr std::u8string_view page_toasts { u8"toasts" };
@@ -168,6 +169,37 @@ namespace demo {
     inline constexpr std::u8string_view page_theme { u8"theme" };
     inline constexpr std::u8string_view page_workbench { u8"workbench" };
     inline constexpr std::u8string_view page_rich_text { u8"rich-text" };
+
+    // --- 페이지 목록 ---
+    // 사이드바의 이름과 차례다. 페이지 전환의 쪽도 이 차례로 정한다 (목록에서 아래 페이지로 가면 forward).
+    // 기능 색인의 카드, 명령 팔레트의 페이지 명령, 페이지 제목도 이 표를 읽는다.
+    struct navigation_page
+    {
+        std::u8string_view key {};
+        std::u8string_view label {};
+    };
+
+    inline constexpr navigation_page navigation_pages[] {
+        { page_overview, u8"시작 / 기능 색인" },
+        { page_controls, u8"버튼과 컨트롤" },
+        { page_basics, u8"입력과 다이얼로그" },
+        { page_lists, u8"목록" },
+        { page_files, u8"파일" },
+        { page_tabs, u8"탭" },
+        { page_groups, u8"그룹" },
+        { page_toasts, u8"토스트" },
+        { page_popups, u8"메뉴·팝업" },
+        { page_windows, u8"창" },
+        { page_images, u8"이미지" },
+        { page_network, u8"네트워크" },
+        { page_webview, u8"웹뷰" },
+        { page_zoom, u8"확대 보기" },
+        { page_ink, u8"잉크" },
+        { page_inspector, u8"검사기" },
+        { page_theme, u8"모양과 색" },
+        { page_workbench, u8"변경 작업대" },
+        { page_rich_text, u8"서식 있는 글" },
+    };
 
     // --- 셸 수준 메시지 ---
     struct close_intent
