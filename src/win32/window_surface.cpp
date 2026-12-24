@@ -497,6 +497,8 @@ namespace luil::win32 {
     {
         if (drop_target_ == nullptr)
             return;
+        // 놓기의 액션이 도는 동안 불릴 수 있다. 그 부름이 target을 붙들고 있어 이 뒤에도 살아 있으므로 표면을 먼저 뗀다.
+        drop_target_->detach_host();
         static_cast<void>(RevokeDragDrop(window_));
         drop_target_->Release();
         drop_target_ = nullptr;

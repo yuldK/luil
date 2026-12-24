@@ -134,7 +134,7 @@ target.on_drop = [](const luil::drag_payload& payload, const luil::ui_action_con
 
 ## 수명과 실패
 
-`run_application_window`가 COM STA와 OLE를 초기화한다. 대상 표면은 attach할 때 `IDropTarget` 하나를 등록하고 `HWND`가 사라지기 전에 revoke한다. 초기화하지 못하면 창을 띄우지 않고 시작 실패로 끝낸다. 등록이 실패하면 그 표면의 파일 drop만 꺼지고 나머지 창은 계속 동작한다.
+`run_application_window`가 COM STA와 OLE를 초기화한다. 대상 표면은 attach할 때 `IDropTarget` 하나를 등록하고 `HWND`가 사라지기 전에 revoke한다. 놓기의 액션이 모달 상자를 열고 그 메시지 루프에서 앱이 그 창을 뺄 수 있어, target은 OLE의 부름 하나가 끝날 때까지 자신을 붙들고 revoke는 먼저 표면을 뗀다. 남은 정리는 사라진 표면을 부르지 않는다. 초기화하지 못하면 창을 띄우지 않고 시작 실패로 끝낸다. 등록이 실패하면 그 표면의 파일 drop만 꺼지고 나머지 창은 계속 동작한다.
 
 drag event에는 표면 id가 실린다. 보조 창은 자기 tree에서 대상을 강조하고 drop을 해석한다. 출발 표면이 사라지면 그 표면에 매인 gesture 상태를 정리한다. 안에서 시작한 끌기도 출발 표면이 사라지면 놓기 없이 취소된다 — 그 창이 쥔 캡처가 함께 풀려 뗌을 받을 수 없기 때문이다.
 

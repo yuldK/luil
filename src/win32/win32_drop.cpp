@@ -158,6 +158,32 @@ namespace luil::win32 {
         return drag;
     }
 
+    namespace {
+        // OLE의 부름 하나가 끝날 때까지 target을 붙든다.
+        //  - host를 부르는 동안 메시지가 돌아 표면이 사라지면 표면의 몫과 OLE 등록의 몫이 모두 놓인다. OLE가 부름 동안
+        //    자기 몫을 따로 쥔다는 약속은 없다.
+        class call_hold
+        {
+        public:
+            explicit call_hold(IUnknown& target) noexcept
+                : target_ { target }
+            {
+                target_.AddRef();
+            }
+            call_hold(const call_hold&) = delete;
+            call_hold(call_hold&&) = delete;
+            call_hold& operator=(const call_hold&) = delete;
+            call_hold& operator=(call_hold&&) = delete;
+            ~call_hold()
+            {
+                target_.Release();
+            }
+
+        private:
+            IUnknown& target_;
+        };
+    }
+
     surface_drop_target::surface_drop_target(const HWND window, drop_target_host& host) noexcept
         : window_ { window }
         , host_ { &host }
@@ -201,6 +227,11 @@ namespace luil::win32 {
         return remaining;
     }
 
+    void surface_drop_target::detach_host() noexcept
+    {
+        host_ = nullptr;
+    }
+
     POINT surface_drop_target::client_point(const POINTL point) const noexcept
     {
         // OLE는 화면 좌표를 준다.
@@ -212,7 +243,7 @@ namespace luil::win32 {
 
     std::u8string surface_drop_target::page_under(const POINT client)
     {
-        if (data_ == nullptr || host_->page_receiver() == nullptr)
+        if (data_ == nullptr || host_ == nullptr || host_->page_receiver() == nullptr)
             return {};
         return host_->drop_page_at(static_cast<float>(client.x), static_cast<float>(client.y));
     }
@@ -231,13 +262,15 @@ namespace luil::win32 {
             return;
         // 부르는 동안 메시지가 돈다. 다시 들어와도 같은 페이지에 두 번 알리지 않게 먼저 비운다.
         const std::u8string page { std::exchange(page_, {}) };
+        if (host_ == nullptr)
+            return;
         if (page_drop_receiver* const receiver { host_->page_receiver() }; receiver != nullptr)
             receiver->page_drag_left(page);
     }
 
     void surface_drop_target::leave_tree()
     {
-        if (std::exchange(tree_entered_, false))
+        if (std::exchange(tree_entered_, false) && host_ != nullptr)
             host_->file_drag_left();
     }
 
@@ -259,6 +292,9 @@ namespace luil::win32 {
         if (page.empty() == false)
         {
             leave_tree();
+            // 떠남을 알리는 동안 표면이 사라졌으면 받을 쪽이 없다.
+            if (host_ == nullptr)
+                return DROPEFFECT_NONE;
             const bool entered { page_.empty() == false };
             page_ = page;
             const DWORD offered { page_effects(allowed) };
@@ -274,8 +310,8 @@ namespace luil::win32 {
         // 끌기는 창 단위로 받아 두고, 답만 자리에 따라 가린다 — 불투명 표면 위에서
         // 들어와도 그 밖으로 옮기면 놓을 수 있다.
         const DWORD chosen { accepted_effect(allowed, drag_.empty() == false) };
-        if (chosen == DROPEFFECT_NONE)
-            return chosen;
+        if (chosen == DROPEFFECT_NONE || host_ == nullptr)
+            return DROPEFFECT_NONE;
         const float x { static_cast<float>(client.x) };
         const float y { static_cast<float>(client.y) };
         bool open { false };
@@ -291,6 +327,7 @@ namespace luil::win32 {
 
     HRESULT surface_drop_target::DragEnter(IDataObject* const data, const DWORD key_state, const POINTL point, DWORD* const effect)
     {
+        const call_hold held { *this };
         end_drag();
         data_ = data;
         if (data_ != nullptr)
@@ -309,7 +346,8 @@ namespace luil::win32 {
         if (effect != nullptr)
             *effect = chosen;
         // 받지 않는 끌기라도 그림은 보인다 — 커서가 "받지 않음"을 보이는 동안에도 무엇을 끄는지는 사용자가 안다.
-        if (helper_ != nullptr && data != nullptr)
+        //  - 들어오는 동안 표면이 사라졌으면 그림을 얹을 창이 없다.
+        if (helper_ != nullptr && data != nullptr && host_ != nullptr)
         {
             POINT screen { point.x, point.y };
             helper_entered_ = SUCCEEDED(helper_->DragEnter(window_, data, &screen, chosen));
@@ -319,6 +357,7 @@ namespace luil::win32 {
 
     HRESULT surface_drop_target::DragOver(const DWORD key_state, const POINTL point, DWORD* const effect)
     {
+        const call_hold held { *this };
         // 그 자리에 놓을 수 있는지는 자리의 임자가 답한다. tree의 자리면 불투명 표면(modal·메뉴·토스트)이 가린 자리,
         // 파일 없는 끌기에서 받는 element가 없는 자리가 NONE이다. 어느 element가 받는가는 놓는 순간 정한다
         // (os-dragdrop-design.md). 웹 페이지의 자리면 페이지의 답이다.
@@ -335,6 +374,7 @@ namespace luil::win32 {
 
     HRESULT surface_drop_target::DragLeave()
     {
+        const call_hold held { *this };
         leave_page();
         leave_tree();
         end_drag();
@@ -348,6 +388,7 @@ namespace luil::win32 {
 
     HRESULT surface_drop_target::Drop(IDataObject* const data, const DWORD key_state, const POINTL point, DWORD* const effect)
     {
+        const call_hold held { *this };
         // 여기서도 허락 집합을 먼저 읽는다 — 거절이면 놓았다고 알리지 않는다.
         // NONE은 **아무도 받지 않았을 때만** 답한다. 소비자가 이미 내용을 처리한 뒤에
         // NONE을 답하면 답과 행동이 어긋난다.
@@ -359,7 +400,10 @@ namespace luil::win32 {
         if (page != page_ || (page.empty() && tree_entered_ == false))
             static_cast<void>(track(key_state, client, allowed));
         DWORD chosen { DROPEFFECT_NONE };
-        if (page.empty() == false)
+        // 임자를 옮기는 동안 표면이 사라졌으면 아무도 받지 않는다.
+        if (host_ == nullptr)
+            page_.clear();
+        else if (page.empty() == false)
         {
             // 놓기가 그 페이지의 끌기를 끝낸다.
             page_.clear();
