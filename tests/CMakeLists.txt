@@ -523,8 +523,7 @@ if(LUIL_PLATFORM STREQUAL "android")
     # 상한·취소·정지와, 시험 서버(libsmb2의 서버 쪽 위의 메모리 공유)와의 왕복을 본다. 실제 NAS와의 왕복은 사람
     # 손으로 확인한다 (docs/smb-client-design.md).
     if(TARGET luil_smb2)
-        # 시험 서버는 따로 된 실행 파일이다. libsmb2의 서버 고리가 프로세스의 모든 문맥을 돌아 client와 한
-        # 프로세스에 둘 수 없다. 시험이 `posix_spawn`으로 띄운다.
+        # 시험 서버는 따로 된 실행 파일이다. 시험이 fork·exec로 띄우고, 끊긴 연결을 보려고 도중에 죽이기도 한다.
         add_executable(luil_smb_test_server smb_test_server.cpp)
         target_link_libraries(luil_smb_test_server
             PRIVATE
