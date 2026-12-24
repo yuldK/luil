@@ -11,6 +11,55 @@ include_guard(GLOBAL)
 # LNK 진단 없이 링크된다 (docs/webview-composition-design.md).
 # 그래서 아카이브가 아키텍처당 하나이고, 그것이 옳다 — 여기에
 # `IMPORTED_CONFIGURATIONS`와 per-config location을 두면 없는 구분을 지어내는 것이다.
+
+# 설치본이 핀이 말하는 그 판인지 본다. 핀을 올리고 받기 스크립트를 다시 돌리지 않으면 파일 검사만으로는 옛 SDK로
+# 조용히 빌드된다. 판정의 근거는 받기 스크립트가 설치본에 적은 VERSION.json이고, 없으면 손으로 둔 폴더라 지나간다.
+function(luil_check_webview2_pin package_root pin_file)
+    if(DEFINED LUIL_CHECK_DEPENDENCY_PINS AND NOT LUIL_CHECK_DEPENDENCY_PINS)
+        return()
+    endif()
+    if(NOT EXISTS "${package_root}/VERSION.json")
+        return()
+    endif()
+    if(NOT EXISTS "${pin_file}")
+        message(FATAL_ERROR "The WebView2 pin file was not found: ${pin_file}")
+    endif()
+    file(READ "${pin_file}" pin_text)
+    file(READ "${package_root}/VERSION.json" installed_text)
+    string(JSON pinned_version GET "${pin_text}" version)
+    string(JSON pinned_sha256 GET "${pin_text}" asset sha256)
+
+    # 읽지 못한 값은 비워 두어 "다르다"가 되게 한다.
+    string(JSON installed_version ERROR_VARIABLE version_error GET "${installed_text}" version)
+    if(version_error)
+        set(installed_version "")
+    endif()
+    string(JSON installed_sha256 ERROR_VARIABLE sha256_error GET "${installed_text}" sha256)
+    if(sha256_error)
+        set(installed_sha256 "")
+    endif()
+    string(JSON incomplete ERROR_VARIABLE incomplete_error GET "${installed_text}" incomplete)
+    if(incomplete_error)
+        set(incomplete FALSE)
+    endif()
+
+    string(TOLOWER "${pinned_sha256}" pinned_sha256)
+    string(TOLOWER "${installed_sha256}" installed_sha256)
+    if(incomplete OR NOT installed_version STREQUAL pinned_version OR NOT installed_sha256 STREQUAL pinned_sha256)
+        set(state "")
+        if(incomplete)
+            set(state " (the installation is incomplete)")
+        endif()
+        message(FATAL_ERROR
+            "The WebView2 SDK package does not match the pin file.\n"
+            "Package  : ${package_root}\n"
+            "installed: ${installed_version}, sha256 ${installed_sha256}${state}\n"
+            "pinned   : ${pinned_version}, sha256 ${pinned_sha256}\n"
+            "Fetch it: pwsh -File scripts/fetch_webview2.ps1\n"
+            "To build with this package anyway, set LUIL_CHECK_DEPENDENCY_PINS=OFF.")
+    endif()
+endfunction()
+
 function(luil_find_webview2)
     if(NOT IS_DIRECTORY "${LUIL_WEBVIEW2_ROOT}"
         OR NOT EXISTS "${LUIL_WEBVIEW2_ROOT}/WebView2.h")
@@ -35,6 +84,18 @@ function(luil_find_webview2)
                 "Fetch it again: pwsh -File scripts/fetch_webview2.ps1 -Force")
         endif()
     endforeach()
+
+    # 핀은 설치본 config 옆의 것이 먼저다. 빌드 트리에서는 third_party의 것이다.
+    set(pin_file "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/webview2-prep.json")
+    if(NOT EXISTS "${pin_file}")
+        get_filename_component(pin_file
+            "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../../third_party/webview2-prep.json" ABSOLUTE)
+    endif()
+    luil_check_webview2_pin("${LUIL_WEBVIEW2_ROOT}" "${pin_file}")
+    if(EXISTS "${pin_file}" AND EXISTS "${LUIL_WEBVIEW2_ROOT}/VERSION.json")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+            "${pin_file}" "${LUIL_WEBVIEW2_ROOT}/VERSION.json")
+    endif()
 
     # 설치본의 config는 `find_package(luil)`마다 이 함수를 다시 부른다. 전역 target은 한 번만 세운다.
     if(TARGET luil_webview2)

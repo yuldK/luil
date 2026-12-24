@@ -305,6 +305,14 @@ skia-prep의 `build_skia.ps1`이 이 다섯을 모두 갖춘 산출 디렉터리
 자기 옆에 적어 둔 `args.gn`과 `toolchain.json`이며, configure는 컴파일러를 찾지도
 부르지도 않는다. 계약의 내용은 [도구사슬·ABI·CRT 계약](#도구사슬abicrt-계약)에 있다.
 
+받아 온 패키지(`VERSION.json`이 있는 폴더)는 **핀과도 대조한다.** 핀을 올린 커밋을 받고 받기 스크립트를 다시
+돌리지 않은 자리는 위 검사를 모두 지나 옛 Skia로 조용히 빌드되기 때문이다. Skia commit·패키지 판번·PNG 코덱·
+대상·도구사슬과, 패키지의 `out/` 산출물을 쓰는 구성의 아카이브 SHA-256이 핀과 다르거나 설치가 끊긴 채면 받기
+명령을 알리고 멈춘다. `VERSION.json`이 없는 직접 빌드 트리는 지나간다. 다른 판의 패키지를 일부러 쓰려면
+`-DLUIL_CHECK_DEPENDENCY_PINS=OFF`로 구성한다. WebView2 SDK도 판번과 SHA-256을 같은 규칙으로 대조한다
+([`webview2.cmake`](../cmake/dependencies/webview2.cmake)). 설치본은 luil을 빌드할 때의 핀 파일을 함께 싣고 그것과
+대조한다 ([소비자 계약](concepts/consumer-contract.md#의존성-설치본의-대조)).
+
 검사는 configure 대상 구성에 적용된다. Release만 구성하는 소비자에게는
 Debug 산출물이 필요하지 않다. Visual Studio 같은 다중 구성 generator에서는
 `CMAKE_CONFIGURATION_TYPES`가 검사할 구성을 정한다.

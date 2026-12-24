@@ -1064,6 +1064,9 @@ add_test(NAME luil_ios_settings_notices
 add_test(NAME luil_game_activity_pin
     COMMAND "${CMAKE_COMMAND}" "-DSOURCE_DIR=${PROJECT_SOURCE_DIR}"
         "-DBINARY_DIR=${PROJECT_BINARY_DIR}" -P "${CMAKE_CURRENT_SOURCE_DIR}/game_activity_pin_tests.cmake")
+add_test(NAME luil_dependency_pins
+    COMMAND "${CMAKE_COMMAND}" "-DSOURCE_DIR=${PROJECT_SOURCE_DIR}"
+        "-DBINARY_DIR=${PROJECT_BINARY_DIR}" -P "${CMAKE_CURRENT_SOURCE_DIR}/dependency_pin_tests.cmake")
 add_test(NAME luil_fetch_scripts
     COMMAND "${CMAKE_COMMAND}" "-DSOURCE_DIR=${PROJECT_SOURCE_DIR}"
         "-DBINARY_DIR=${PROJECT_BINARY_DIR}" -P "${CMAKE_CURRENT_SOURCE_DIR}/fetch_scripts_tests.cmake")
@@ -1088,6 +1091,7 @@ if(LUIL_INSTALL)
             "-DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}" "-DCONFIG=$<CONFIG>"
             "-DGENERATOR=${CMAKE_GENERATOR}" "-DPLATFORM=${CMAKE_GENERATOR_PLATFORM}"
             "-DVERSION=${PROJECT_VERSION}"
+            "-DSKIA_ROOT=${LUIL_SKIA_ROOT}" "-DPIN_CHECK=${LUIL_CHECK_DEPENDENCY_PINS}"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/install_consumer.cmake")
     set_tests_properties(luil_installed_consumer PROPERTIES TIMEOUT 120 LABELS "package")
 endif()

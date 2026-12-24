@@ -38,6 +38,12 @@ set(LUIL_ENABLE_TEXT_SHAPING_FALLBACK @LUIL_ENABLE_TEXT_SHAPING_FALLBACK@)
 set(LUIL_ENABLE_AVIF @LUIL_ENABLE_AVIF@)
 set(LUIL_ENABLE_LOTTIE @LUIL_ENABLE_LOTTIE@)
 
+# 소비자의 Skia·WebView2 설치본이 이 luil을 빌드한 핀과 다르면 멈춘다. 다른 판의 패키지를 일부러 쓰는
+# 소비자가 `find_package` 전에 끈다. 손으로 빌드한 트리(VERSION.json 없음)는 켠 채로도 지나간다.
+if(NOT DEFINED LUIL_CHECK_DEPENDENCY_PINS)
+    set(LUIL_CHECK_DEPENDENCY_PINS @LUIL_CHECK_DEPENDENCY_PINS@)
+endif()
+
 include("${CMAKE_CURRENT_LIST_DIR}/skia.cmake")
 luil_find_skia()
 
