@@ -2961,8 +2961,9 @@ namespace luil::ios {
                 const bool occluded { tree == nullptr || webview_occluded(*tree, placeholder, visible, surface_visible) };
                 const webview_layout layout { plan_webview_layout(surface_visible, width_, height_, occluded, tree_scale, want.layer) };
                 const bool arranged_for_surface { std::abs(tree_scale - scale_) < 0.001f };
+                // 넷째 값은 자리표가 접근 tree에 섰는가다. modal 뒤의 페이지를 화면 읽기에서 감춘다. 자리표가 없는 웹뷰는 읽힌다.
                 if (arranged_for_surface || placeholder == nullptr)
-                    webviews_->apply_layout(want.id, layout, scale_);
+                    webviews_->apply_layout(want.id, layout, scale_, placeholder == nullptr || tree->access_contains(placeholder_id));
                 if (last_webview_focus_ != placeholder_id && focused == placeholder_id)
                     static_cast<void>(webviews_->move_focus_in(want.id));
                 if (layout.punch_hole() && webviews_->opens_hole(want.id))
