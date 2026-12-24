@@ -968,6 +968,8 @@ namespace luil {
         // hover·tooltip 그리기가 쓴다.
         [[nodiscard]] interaction_snapshot acquire_interaction();
         // input thread가 큐에 넣은 창 명령을 모두 꺼낸다 (UI thread 전용).
+        //  - 아래 `take_*`가 꺼내는 큐(창 명령·앱 UI 명령·클립보드·화면 남기기)에는 상한이 없고 버리지 않는다. UI thread가
+        //    묶인 동안 다른 thread가 거듭 넣으면 그만큼 메모리에 쌓인다.
         [[nodiscard]] std::vector<ui_command> take_ui_commands();
         // 명령과 그 출처를 함께 꺼낸다. 닫힘 훅의 중복 방지를 구분하는 플랫폼은 이 짝을 쓴다.
         [[nodiscard]] std::vector<ui_command_request> take_ui_command_requests();
