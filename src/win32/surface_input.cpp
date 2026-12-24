@@ -244,6 +244,13 @@ namespace luil::win32 {
         return platform_key_code(static_cast<std::uint32_t>(virtual_key));
     }
 
+    bool altgr_types_character(const bool control, const bool right_alt, const int translated, const wchar_t first) noexcept
+    {
+        if (control == false || right_alt == false)
+            return false;
+        return translated < 0 || (translated > 0 && first >= L' ' && first != L'\x7F');
+    }
+
     void alt_tap_tracker::key_down(const WPARAM virtual_key, const bool repeat, const bool control, const bool eligible) noexcept
     {
         if (virtual_key != VK_MENU)

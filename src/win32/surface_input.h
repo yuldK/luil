@@ -111,6 +111,14 @@ namespace luil::win32 {
     //  - 어떤 키가 문자를 만드는지는 layout이 아는 값이라 창이 조회해 넘긴다.
     [[nodiscard]] key_code modified_key_from_virtual(WPARAM virtual_key, bool control, bool alt, bool character_key) noexcept;
 
+    // AltGr로 글자를 내는 키인가다. Windows는 AltGr를 왼쪽 Ctrl과 오른쪽 Alt로 알려, 그대로 두면 글자를 치는 키가
+    // Ctrl+Alt 단축키로도 읽힌다.
+    //  - 오른쪽 Alt일 때만이다. 왼쪽 Alt로 누른 Ctrl+Alt는 사용자가 고른 단축키다.
+    //  - 오른쪽 Alt만으로는 모른다. AltGr가 없는 배열에서는 오른쪽 Alt도 보통의 Alt라, 그 배열이 글자를 내는지까지 본다.
+    //  - `translated`와 `first`는 지금 배열에서 이 키를 옮긴 결과다 (`ToUnicodeEx`의 답과 첫 글자). 음수는 죽은 키이고
+    //    그것도 글자를 치는 중이다. 제어 문자는 글자가 아니다.
+    [[nodiscard]] bool altgr_types_character(bool control, bool right_alt, int translated, wchar_t first) noexcept;
+
     // Alt를 홀로 눌렀다 뗐는지 지켜본다 (docs/menu-bar-design.md의 Win32 절). 창도 시계도 모른다.
     //  - 무장: Alt(`VK_MENU`)의 첫 누름이고, Ctrl이 함께가 아니고(AltGr), 막대가 키를 받을 수 있을 때다 (`eligible`).
     //    누르고 있는 동안의 자동 반복(bit 30)은 무장도 풀기도 하지 않는다.
