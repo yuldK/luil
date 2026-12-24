@@ -15,9 +15,14 @@ namespace luil {
     [[nodiscard]] std::optional<std::u8string> webview_target_origin(std::u8string_view origin);
 
     // 문서 주소의 출처를 같은 꼴로 적는다. `http`·`https`가 아니거나 authority를 읽지 못하면 비어 있다.
-    //  - `about:`·`data:`·`blob:`·`file:` 문서에는 견줄 출처가 없다.
+    //  - `about:`·`data:`·`blob:`·`file:` 문서에는 견줄 출처가 없다. `file:` 문서는 `webview_targets_local_files`로 가른다.
     //  - **자르지 않은 주소를 준다.** 잘린 authority는 다른 host로 읽힐 수 있다 (`bound_webview_url`).
     [[nodiscard]] std::optional<std::u8string> webview_document_origin(std::u8string_view url);
+
+    // 앱이 적은 값이 로컬 파일 문서를 가리키는가. `file://` 하나뿐이고, scheme의 대소문자와 끝의 `/` 하나는 가리지 않는다.
+    //  - `file:` 문서끼리는 견줄 출처가 없어 이 값은 모든 `file:` 문서와 맞는다 (서버의 공유 폴더에서 연 문서도 든다).
+    //    그래서 host나 경로를 붙인 값은 받지 않는다. 받으면 앱은 그 폴더의 문서만 받는다고 읽는다.
+    [[nodiscard]] bool webview_targets_local_files(std::u8string_view post_origin) noexcept;
 
     // 페이지로 보낼 글 하나에 내린 판정이다.
     enum class webview_post_verdict
@@ -25,11 +30,11 @@ namespace luil {
         send,
         // 받을 출처를 적지 않았다.
         no_target_origin,
-        // 적은 것이 출처가 아니다.
+        // 적은 것이 출처도 `file://`도 아니다.
         invalid_target_origin,
         // 주 문서가 새 문서로 옮겨 가는 중이다. 어느 문서가 받을지 정할 수 없다.
         navigation_in_progress,
-        // 지금 문서의 출처가 다르다.
+        // 지금 문서의 출처가 다르다. `file://`을 적었는데 `file:` 문서가 아닌 것도 든다.
         origin_mismatch,
     };
 

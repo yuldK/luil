@@ -4,7 +4,10 @@
 #include <algorithm>
 #include <chrono>
 #include <filesystem>
+#include <fstream>
 #include <string>
+#include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -19,7 +22,19 @@ namespace {
     using luil::webview_event;
     using luil::webview_event_kind;
 
-    // 받은 글을 그대로 돌려 보낸다. `go`를 받으면 스스로 그 주소로 옮겨 간다.
+    // 받은 글을 그대로 돌려 보낸다. `go`를 받으면 스스로 그 주소로 옮겨 간다. 서버와 로컬 파일이 같은 페이지를 낸다.
+    constexpr std::string_view page_html {
+        R"html(<!doctype html><meta charset="utf-8"><body>page<script>
+chrome.webview.addEventListener('message',e=>{
+const d=e.data;
+if(d&&d.go){location.href=d.go;return;}
+if(d&&d.push){history.pushState(null,'',d.push);return;}
+if(d&&d.back){history.back();return;}
+chrome.webview.postMessage({got:d});});
+chrome.webview.postMessage('ready');
+</script>)html"
+    };
+
     [[nodiscard]] luil::testing::loopback_response respond(const luil::testing::loopback_request& request)
     {
         luil::testing::loopback_response response {};
@@ -37,15 +52,7 @@ namespace {
         if (request.target.starts_with("/slow"))
             response.delay_before_headers = std::chrono::milliseconds { 1500 };
         response.headers.emplace_back("Content-Type", "text/html; charset=utf-8");
-        response.body = luil::testing::loopback_bytes(R"html(<!doctype html><meta charset="utf-8"><body>page<script>
-chrome.webview.addEventListener('message',e=>{
-const d=e.data;
-if(d&&d.go){location.href=d.go;return;}
-if(d&&d.push){history.pushState(null,'',d.push);return;}
-if(d&&d.back){history.back();return;}
-chrome.webview.postMessage({got:d});});
-chrome.webview.postMessage('ready');
-</script>)html");
+        response.body = luil::testing::loopback_bytes(page_html);
         return response;
     }
 
@@ -103,6 +110,11 @@ chrome.webview.postMessage('ready');
             view_.post_origin = std::move(origin);
             view_.post_message = std::move(json);
             ++view_.post_revision;
+        }
+
+        void allow_local_files()
+        {
+            view_.policy.allowed_schemes.push_back(u8"file");
         }
 
         void quiet_events()
@@ -301,6 +313,53 @@ TEST_CASE("A posted message reaches only a document of the named origin", "[win3
         page.settle();
         REQUIRE(page.deliver_eventually(value, b));
     }
+
+    // 로컬 파일이다. scheme을 허락하지 않은 웹뷰는 그 문서로 가지 않고, 지금 문서는 `file://`의 상대가 아니다.
+    struct local_page
+    {
+        std::filesystem::path path { std::filesystem::temp_directory_path() / (L"luil-webview-post-" + std::to_wstring(GetCurrentProcessId()) + L".html") };
+
+        local_page()
+        {
+            std::ofstream { path, std::ios::binary } << page_html;
+        }
+        ~local_page()
+        {
+            std::error_code ignored {};
+            std::filesystem::remove(path, ignored);
+        }
+    };
+    const local_page local {};
+    const std::u8string local_url { u8"file:///" + local.path.generic_u8string() };
+    from = page.mark();
+    page.navigate(local_url);
+    page.publish();
+    page.settle();
+    REQUIRE(page.since(from, webview_event_kind::navigation_blocked).size() == 1);
+    page.post(u8"file://", number(++value));
+    page.require_drop(u8"post message: origin mismatch");
+    REQUIRE(page.deliver_eventually(value, b));
+
+    page.allow_local_files();
+    from = page.mark();
+    page.navigate(local_url);
+    page.post(u8"file://", number(++value));
+    page.require_drop(u8"post message: navigation in progress");
+    // 주소의 글자는 브라우저가 고쳐 적을 수 있어 파일 이름만 본다.
+    REQUIRE(page.wait([&] {
+        const auto messages { page.since(from, webview_event_kind::web_message_received) };
+        return std::any_of(messages.begin(), messages.end(), [&local](const webview_event& event) {
+            return event.message == u8"\"ready\"" && event.url.starts_with(u8"file:///") && event.url.ends_with(local.path.filename().u8string());
+        });
+    }));
+    REQUIRE_FALSE(page.echoed(value, u8"file://"));
+    page.post(u8"file://", number(++value));
+    REQUIRE(page.wait([&] { return page.echoed(value, u8"file://"); }));
+    page.post(b, number(++value));
+    page.require_drop(u8"post message: origin mismatch");
+    page.post(local_url, number(++value));
+    page.require_drop(u8"post message: invalid target origin");
+    REQUIRE_FALSE(page.echoed(value, u8"file://"));
 
     // 알림은 페이지 사건의 상한을 지나지 않는다.
     page.quiet_events();

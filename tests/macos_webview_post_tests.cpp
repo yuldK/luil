@@ -66,3 +66,17 @@ TEST_CASE("a script is made only for a named target origin and checks it inside 
     REQUIRE(script.has_value());
     CHECK(script->starts_with(script_head));
 }
+
+TEST_CASE("a script for local files checks the protocol of the document instead of its origin", "[macos][webview]")
+{
+    // `file:` 문서의 `location.origin`은 엔진에 따라 `file://`이나 `null`이라 견줄 수 없다.
+    for (const std::u8string_view origin : { u8"file://", u8"FILE://", u8"file:///" })
+    {
+        const std::optional<std::u8string> script { luil::macos::webview_post_script(u8"[1]", origin) };
+        REQUIRE(script.has_value());
+        CHECK(*script == u8"window.location.protocol===\"file:\"&&window.__luilWebViewDeliver&&window.__luilWebViewDeliver(JSON.parse(\"[1]\"))");
+    }
+    for (const std::u8string_view origin : { u8"file:", u8"file:///C:/app", u8"file://server", u8"file:////" })
+        CHECK_FALSE(luil::macos::webview_post_script(u8"1", origin).has_value());
+    CHECK_FALSE(luil::macos::webview_post_script(u8"alert(1)", u8"file://").has_value());
+}

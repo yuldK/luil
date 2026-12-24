@@ -39,6 +39,18 @@ namespace luil {
             return 0;
         }
 
+        // `file:`로 시작하는가. scheme의 대소문자는 가리지 않는다.
+        [[nodiscard]] bool file_address(const std::u8string_view text) noexcept
+        {
+            constexpr std::u8string_view scheme { u8"file:" };
+            if (text.size() < scheme.size())
+                return false;
+            for (std::size_t index { 0 }; index < scheme.size(); ++index)
+                if (lower_ascii(text[index]) != scheme[index])
+                    return false;
+            return true;
+        }
+
         // userinfo를 뗀 `host[:port]`를 `scheme://` 뒤에 붙인다. 읽지 못하는 글자가 하나라도 있으면 비어 있다.
         [[nodiscard]] std::optional<std::u8string> join_origin(const std::u8string_view scheme, const std::u8string_view authority)
         {
@@ -135,16 +147,25 @@ namespace luil {
         return join_origin(address->scheme, authority);
     }
 
+    bool webview_targets_local_files(const std::u8string_view post_origin) noexcept
+    {
+        if (file_address(post_origin) == false)
+            return false;
+        const std::u8string_view rest { post_origin.substr(post_origin.find(u8':') + 1) };
+        return rest == u8"//" || rest == u8"///";
+    }
+
     webview_post_verdict judge_webview_post(const std::u8string_view post_origin, const std::u8string_view document_url, const bool navigating)
     {
         if (post_origin.empty())
             return webview_post_verdict::no_target_origin;
+        const bool local_files { webview_targets_local_files(post_origin) };
         const std::optional<std::u8string> wanted { webview_target_origin(post_origin) };
-        if (wanted.has_value() == false)
+        if (local_files == false && wanted.has_value() == false)
             return webview_post_verdict::invalid_target_origin;
         if (navigating)
             return webview_post_verdict::navigation_in_progress;
-        if (webview_document_origin(document_url) != wanted)
+        if (local_files ? file_address(document_url) == false : webview_document_origin(document_url) != wanted)
             return webview_post_verdict::origin_mismatch;
         return webview_post_verdict::send;
     }
