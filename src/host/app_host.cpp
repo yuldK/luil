@@ -5,6 +5,7 @@
 #include "host/frame_state.h"
 #include "host/system_popup.h"
 #include "host/tick_wait.h"
+#include "host/ui_request_queue.h"
 #include "luil/text/utf8_text.h"
 #include "luil/ui/draw_primitives.h"
 
@@ -217,34 +218,11 @@ namespace luil {
         // 세운다 — 넣은 뒤에 세우면 logic이 먼저 처리하고 비었다고 보아, 다음 메시지가 올 때까지 시간을 놓지 않는다.
         std::atomic<bool> holding_work { false };
 
-        // 창 명령 큐다.
-        // input thread가 넣고 UI thread가 신호를 받아 꺼낸다.
-        // 신호는 유실될 수 있어도(창 메시지 게시 실패) 내용은 여기 남는다.
-        std::mutex ui_command_mutex {};
-        std::vector<ui_command_request> ui_commands {};
-        // 큐에 넣고 UI thread를 깨우는 길이다. input thread와 `post_ui_command`가 함께 쓴다.
-        std::function<void(ui_command)> forward_ui_command {};
-
-        // 앱 UI 명령 큐다.
-        // input thread가 넣고 UI thread가 신호를 받아 꺼낸다.
-        // 창 메시지는 인자를 담지 못하므로 내용은 여기로 나른다.
-        std::mutex app_ui_command_mutex {};
-        std::vector<app_ui_command> app_ui_commands {};
-        // 큐에 넣고 UI thread를 깨우는 길이다. input thread와 `post_app_ui_command`가 함께 쓴다.
-        std::function<void(app_ui_command)> execute_app_ui_command {};
-
-        // 클립보드 요청 큐다.
-        // 앱 UI 명령과 같은 방식으로 나른다.
-        std::mutex clipboard_mutex {};
-        std::vector<clipboard_request> clipboard_requests {};
-        // 큐에 넣고 UI thread를 깨우는 길이다. input thread와 `post_clipboard_request`가 함께 쓴다.
-        std::function<void(clipboard_request)> execute_clipboard {};
-
-        // 그림을 남기는 일도 UI thread의 것이다. 입력 훅 뒤의 액션이 이 큐로 간다.
-        std::mutex capture_mutex {};
-        std::vector<capture_command> capture_requests {};
-        // 큐에 넣고 UI thread를 깨우는 길이다. input thread와 `post_capture_command`가 함께 쓴다.
-        std::function<void(capture_command)> execute_capture {};
+        // UI thread의 일을 나르는 큐들이다. input thread와 `post_*`가 넣고 UI thread가 꺼낸다.
+        ui_request_queue<ui_command_request> ui_commands {};
+        ui_request_queue<app_ui_command> app_ui_commands {};
+        ui_request_queue<clipboard_request> clipboard_requests {};
+        ui_request_queue<capture_command> capture_requests {};
 
         // shutdown()이 정한 종료 예산의 마감시각이다.
         // 종료 신호 게시와 logic 처리 대기가 이 하나를 나눠 본다.
@@ -331,59 +309,16 @@ namespace luil {
         parts.request_permission = std::move(configuration.request_permission);
         parts.hold_background = std::move(configuration.hold_background);
         // 요청 내용은 큐로 나르고 wake는 신호만 전한다.
-        // 종료 시 input join이 이 callback보다 늦게 오므로 assembly 수명은 안전하다.
-        std::function<void(ui_command)> forward_ui_command {};
-        if (configuration.wake.ui_command != nullptr)
-        {
-            const auto enqueue = [&parts, wake = configuration.wake.ui_command](const ui_command command, const bool from_app) {
-                {
-                    const std::lock_guard<std::mutex> lock { parts.ui_command_mutex };
-                    parts.ui_commands.push_back(ui_command_request { command, from_app });
-                }
-                wake();
-            };
-            forward_ui_command = [enqueue](const ui_command command) { enqueue(command, false); };
-            parts.forward_ui_command = [enqueue](const ui_command command) { enqueue(command, true); };
-        }
-
-        std::function<void(app_ui_command)> execute_app_ui_command {};
-        if (configuration.wake.app_ui_command != nullptr)
-        {
-            execute_app_ui_command = [&parts, wake = configuration.wake.app_ui_command](app_ui_command command) {
-                {
-                    const std::lock_guard<std::mutex> lock { parts.app_ui_command_mutex };
-                    parts.app_ui_commands.push_back(std::move(command));
-                }
-                wake();
-            };
-        }
-        parts.execute_app_ui_command = execute_app_ui_command;
-
-        std::function<void(clipboard_request)> execute_clipboard {};
-        if (configuration.wake.clipboard != nullptr)
-        {
-            execute_clipboard = [&parts, wake = configuration.wake.clipboard](clipboard_request request) {
-                {
-                    const std::lock_guard<std::mutex> lock { parts.clipboard_mutex };
-                    parts.clipboard_requests.push_back(std::move(request));
-                }
-                wake();
-            };
-        }
-        parts.execute_clipboard = execute_clipboard;
-
-        std::function<void(capture_command)> execute_capture {};
-        if (configuration.wake.capture != nullptr)
-        {
-            execute_capture = [&parts, wake = configuration.wake.capture](capture_command request) {
-                {
-                    const std::lock_guard<std::mutex> lock { parts.capture_mutex };
-                    parts.capture_requests.push_back(std::move(request));
-                }
-                wake();
-            };
-        }
-        parts.execute_capture = execute_capture;
+        // 종료 시 input join이 input thread에 건넨 넣기보다 늦게 오므로 assembly 수명은 안전하다.
+        parts.ui_commands.connect(std::move(configuration.wake.ui_command));
+        parts.app_ui_commands.connect(std::move(configuration.wake.app_ui_command));
+        parts.clipboard_requests.connect(std::move(configuration.wake.clipboard));
+        parts.capture_requests.connect(std::move(configuration.wake.capture));
+        // input thread의 창 명령은 앱이 낸 것이 아니다 (`ui_command_request::from_app`).
+        std::function<void(ui_command)> forward_ui_command { [&parts](const ui_command command) { parts.ui_commands.push(ui_command_request { command, false }); } };
+        std::function<void(app_ui_command)> execute_app_ui_command { parts.app_ui_commands.pusher() };
+        std::function<void(clipboard_request)> execute_clipboard { parts.clipboard_requests.pusher() };
+        std::function<void(capture_command)> execute_capture { parts.capture_requests.pusher() };
 
         parts.initial_messages = std::move(configuration.initial_messages);
         assembly_->logic_thread = std::thread { &app_host::logic_thread_main, this };
@@ -638,11 +573,9 @@ namespace luil {
 
     void app_host::post_clipboard_request(clipboard_request request) noexcept
     {
-        if (assembly_->execute_clipboard == nullptr)
-            return;
         try
         {
-            assembly_->execute_clipboard(std::move(request));
+            assembly_->clipboard_requests.push(std::move(request));
         }
         catch (...)
         {
@@ -651,11 +584,9 @@ namespace luil {
 
     void app_host::post_ui_command(const ui_command command) noexcept
     {
-        if (assembly_->forward_ui_command == nullptr)
-            return;
         try
         {
-            assembly_->forward_ui_command(command);
+            assembly_->ui_commands.push(ui_command_request { command, true });
         }
         catch (...)
         {
@@ -664,11 +595,9 @@ namespace luil {
 
     void app_host::post_app_ui_command(app_ui_command command) noexcept
     {
-        if (assembly_->execute_app_ui_command == nullptr)
-            return;
         try
         {
-            assembly_->execute_app_ui_command(std::move(command));
+            assembly_->app_ui_commands.push(std::move(command));
         }
         catch (...)
         {
@@ -677,11 +606,9 @@ namespace luil {
 
     void app_host::post_capture_command(capture_command command) noexcept
     {
-        if (assembly_->execute_capture == nullptr)
-            return;
         try
         {
-            assembly_->execute_capture(std::move(command));
+            assembly_->capture_requests.push(std::move(command));
         }
         catch (...)
         {
@@ -808,26 +735,22 @@ namespace luil {
 
     std::vector<app_host::ui_command_request> app_host::take_ui_command_requests()
     {
-        const std::lock_guard<std::mutex> lock { assembly_->ui_command_mutex };
-        return std::exchange(assembly_->ui_commands, {});
+        return assembly_->ui_commands.take();
     }
 
     std::vector<app_ui_command> app_host::take_app_ui_commands()
     {
-        const std::lock_guard<std::mutex> lock { assembly_->app_ui_command_mutex };
-        return std::exchange(assembly_->app_ui_commands, {});
+        return assembly_->app_ui_commands.take();
     }
 
     std::vector<clipboard_request> app_host::take_clipboard_requests()
     {
-        const std::lock_guard<std::mutex> lock { assembly_->clipboard_mutex };
-        return std::exchange(assembly_->clipboard_requests, {});
+        return assembly_->clipboard_requests.take();
     }
 
     std::vector<capture_command> app_host::take_capture_requests()
     {
-        const std::lock_guard<std::mutex> lock { assembly_->capture_mutex };
-        return std::exchange(assembly_->capture_requests, {});
+        return assembly_->capture_requests.take();
     }
 
     interaction_snapshot app_host::acquire_interaction()

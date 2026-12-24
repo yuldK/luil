@@ -543,6 +543,7 @@ luil_add_source_filter(luil_core_files "host"
     host/system_popup.h
     host/tray_sync.cpp
     host/tray_sync.h
+    host/ui_request_queue.h
     host/caption_layout.cpp
     host/caption_layout.h
     host/scale_override.cpp
