@@ -10,6 +10,9 @@
 #include <limits>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 // macOS 입력기가 보는 글의 계산이다 (src/macos/ime_document.h). AppKit을 모르는 순수 층이라 core test에서 돈다.
 namespace {
@@ -36,6 +39,51 @@ namespace {
         request.sequence = sequence;
         return request;
     }
+
+    // host의 조합 하나다. 바탕(`base`)은 조합을 시작한 때 입력기가 보던 글이고, host는 새 tree마다 그 글이 그대로인지 묻는다.
+    //  - 확정과 글자는 host와 같은 차례로 그림자에 넣고 답을 앱의 inbox처럼 쌓아 둔다.
+    struct typing_field
+    {
+        luil::text::text_edit_state draft {};
+        luil::macos::committed_shadow shadow {};
+        std::vector<luil::text_edit_request> inbox {};
+        std::u8string base {};
+
+        void begin(const clock::time_point now)
+        {
+            base = shadow.resolve(name_field, committed_of(draft), now).text;
+        }
+
+        // 조합을 끝내고 확정한다.
+        void commit(const std::u8string& text, const clock::time_point now)
+        {
+            const luil::text_input_document committed { committed_of(draft) };
+            const luil::text_input_document document { luil::macos::replace_text({ base }, base.size(), base.size(), text) };
+            inbox.push_back(insert_request(text, shadow.record(name_field, document, now, committed, base)));
+        }
+
+        void type(const char32_t character, const clock::time_point now)
+        {
+            shadow.note_typed(name_field, character, committed_of(draft), now);
+            luil::text_edit_request request { insert_request(luil::text::text_edit_encode_utf8(character), 0) };
+            if (character == U'\b')
+                request.command = luil::text::text_edit_command::backspace;
+            inbox.push_back(std::move(request));
+        }
+
+        // 앱이 앞에서부터 `count`개를 처리한다.
+        void answer(const std::size_t count)
+        {
+            for (std::size_t index { 0 }; index < count; ++index)
+                luil::apply_text_edit(draft, inbox[index], {});
+            inbox.erase(inbox.begin(), inbox.begin() + static_cast<std::ptrdiff_t>(count));
+        }
+
+        [[nodiscard]] bool keeps_composing(const clock::time_point now) const
+        {
+            return shadow.resolve(name_field, committed_of(draft), now, base).text == base;
+        }
+    };
 }
 
 TEST_CASE("macOS IME replaces a byte range and puts the caret after it", "[macos][ime]")
@@ -145,4 +193,255 @@ TEST_CASE("macOS IME shadow does not leak into another field or outlive its wait
     luil::text_input_document locked { committed };
     locked.read_only = true;
     CHECK(shadow.resolve(name_field, locked, start).text == u8"원문");
+}
+
+TEST_CASE("macOS IME composition ends only when the app replaces the text", "[macos][ime]")
+{
+    typing_field field {};
+    luil::apply_text_edit(field.draft, insert_request(u8"메모", 0), {});
+    field.begin(start);
+    CHECK(field.base == u8"메모");
+    CHECK(field.keeps_composing(start));
+
+    SECTION("moving the caret keeps it")
+    {
+        luil::text::text_edit_place_caret(field.draft, 0, false);
+        CHECK(field.keeps_composing(start));
+    }
+    SECTION("new text ends it")
+    {
+        luil::text::text_edit_set_text(field.draft, u8"자동 완성", true);
+        CHECK(field.keeps_composing(start) == false);
+    }
+    SECTION("text the app changed after the last answer ends it")
+    {
+        field.commit(u8"가", start);
+        field.begin(start);
+        field.answer(1);
+        CHECK(field.keeps_composing(start));
+        luil::text::text_edit_set_text(field.draft, u8"", true);
+        CHECK(field.keeps_composing(start) == false);
+    }
+}
+
+TEST_CASE("macOS IME composition survives an app that stalls past the wait", "[macos][ime]")
+{
+    const clock::time_point late { start + luil::macos::committed_shadow::acknowledge_wait * 2 };
+    typing_field field {};
+    field.begin(start);
+    field.commit(u8"하", start);
+    field.answer(1);
+    REQUIRE(field.draft.applied_sequence != 0);
+
+    // '가'와 '나'를 확정하고 '다'를 조합하는 동안 앱이 멈췄다.
+    field.begin(start);
+    field.commit(u8"가", start);
+    field.begin(start);
+    field.commit(u8"나", start);
+    field.begin(late);
+    CHECK(field.base == u8"하가나");
+    CHECK(field.keeps_composing(late));
+
+    SECTION("the backlog is answered one edit at a time")
+    {
+        field.answer(1);
+        CHECK(field.draft.text == u8"하가");
+        CHECK(field.keeps_composing(late));
+        field.answer(1);
+        CHECK(field.keeps_composing(late));
+    }
+    SECTION("the app shows other text instead")
+    {
+        luil::text::text_edit_set_text(field.draft, u8"비움", true);
+        CHECK(field.keeps_composing(late) == false);
+    }
+}
+
+TEST_CASE("macOS IME composition started after a typed character waits for that character", "[macos][ime]")
+{
+    using luil::macos::committed_shadow;
+
+    typing_field field {};
+    field.begin(start);
+    field.commit(u8"가", start);
+
+    SECTION("a space between syllables")
+    {
+        field.type(U' ', start);
+        field.begin(start);
+        CHECK(field.base == u8"가 ");
+        CHECK(field.keeps_composing(start));
+        field.answer(1);
+        CHECK(field.draft.text == u8"가");
+        CHECK(field.keeps_composing(start));
+        // 조합 중에는 글자의 한도가 지나도 글이 그대로인 동안 기다린다.
+        CHECK(field.keeps_composing(start + committed_shadow::acknowledge_wait * 2));
+
+        // 답이 오기 전에 확정하고 다음 음절을 시작해도 빈칸이 빠지지 않는다.
+        field.commit(u8"나", start);
+        field.begin(start);
+        CHECK(field.base == u8"가 나");
+        field.answer(1);
+        CHECK(field.draft.text == u8"가 ");
+        CHECK(field.keeps_composing(start));
+        field.answer(1);
+        CHECK(field.draft.text == u8"가 나");
+        CHECK(field.keeps_composing(start + committed_shadow::acknowledge_wait * 2));
+    }
+    SECTION("a syllable started after the wait stands on the app's text")
+    {
+        field.answer(1);
+        field.type(U' ', start);
+        const clock::time_point late { start + committed_shadow::typed_wait };
+        field.begin(late);
+        CHECK(field.base == u8"가");
+        // 사이에 아무것도 바뀌지 않았다. 기한이 지난 글자가 되살아나 조합을 버리게 하지 않는다.
+        CHECK(field.keeps_composing(late));
+        CHECK(field.keeps_composing(late + committed_shadow::acknowledge_wait));
+
+        SECTION("the character arrives late")
+        {
+            field.answer(1);
+            CHECK(field.keeps_composing(late) == false);
+            field.begin(late);
+            CHECK(field.base == u8"가 ");
+            CHECK(field.keeps_composing(late));
+        }
+        SECTION("the app dropped the character")
+        {
+            field.inbox.clear();
+            field.commit(u8"나", late);
+            field.begin(late);
+            CHECK(field.base == u8"가나");
+            field.answer(1);
+            CHECK(field.keeps_composing(late));
+        }
+        SECTION("another character is typed instead")
+        {
+            field.type(U'a', late);
+            field.begin(late);
+            CHECK(field.base == u8"가a");
+            CHECK(field.keeps_composing(late));
+        }
+    }
+    SECTION("a syllable started while an edit is still unanswered keeps the character")
+    {
+        field.type(U' ', start);
+        const clock::time_point late { start + committed_shadow::typed_wait * 2 };
+        field.begin(late);
+        CHECK(field.base == u8"가 ");
+        CHECK(field.keeps_composing(late));
+        field.answer(1);
+        CHECK(field.keeps_composing(late));
+        field.answer(1);
+        CHECK(field.keeps_composing(late));
+    }
+    SECTION("several characters answered one by one")
+    {
+        field.answer(1);
+        field.type(U'a', start);
+        field.type(U'b', start);
+        field.type(U'\b', start);
+        field.begin(start);
+        CHECK(field.base == u8"가a");
+        for (int count { 0 }; count < 3; ++count)
+        {
+            field.answer(1);
+            CHECK(field.keeps_composing(start));
+        }
+        CHECK(field.draft.text == u8"가a");
+    }
+    SECTION("a character the app drops")
+    {
+        field.answer(1);
+        field.type(U' ', start);
+        const auto seen = [&field](const clock::time_point now) {
+            return field.shadow.resolve(name_field, committed_of(field.draft), now).text;
+        };
+        CHECK(seen(start) == u8"가 ");
+        CHECK(seen(start + committed_shadow::typed_wait) == u8"가");
+    }
+}
+
+TEST_CASE("macOS IME takes a rebuilt draft at once unless its number cannot tell", "[macos][ime]")
+{
+    const auto seen = [](const typing_field& field, const clock::time_point now) {
+        return field.shadow.resolve(name_field, committed_of(field.draft), now).text;
+    };
+    typing_field field {};
+    field.begin(start);
+    field.commit(u8"가", start);
+
+    SECTION("the number went back")
+    {
+        field.answer(1);
+        field.begin(start);
+        field.commit(u8"나", start);
+        CHECK(seen(field, start) == u8"가나");
+        // 앱이 처리한 묶음에서 보내고 초안을 새로 지었다.
+        field.draft = {};
+        CHECK(seen(field, start).empty());
+    }
+    SECTION("the number was zero before too")
+    {
+        field.draft = {};
+        CHECK(seen(field, start) == u8"가");
+        CHECK(seen(field, start + luil::macos::committed_shadow::acknowledge_wait).empty());
+    }
+}
+
+TEST_CASE("macOS IME typed characters stay out of secret and read-only fields", "[macos][ime]")
+{
+    luil::macos::committed_shadow shadow {};
+    luil::text_input_document secret { u8"ab", 2, 2 };
+    secret.secret = true;
+    shadow.note_typed(name_field, U'c', secret, start);
+    luil::text_input_document locked { u8"ab", 2, 2 };
+    locked.read_only = true;
+    shadow.note_typed(name_field, U'c', locked, start);
+    const luil::text_input_document plain { u8"ab", 2, 2 };
+    CHECK(shadow.resolve(name_field, plain, start).text == u8"ab");
+    // 제어 문자는 글을 바꾸지 않는다.
+    shadow.note_typed(name_field, U'\n', plain, start);
+    CHECK(shadow.resolve(name_field, plain, start).text == u8"ab");
+}
+
+TEST_CASE("macOS IME range replacement leaves text the app changed meanwhile", "[macos][ime]")
+{
+    luil::text::text_edit_state draft {};
+    luil::apply_text_edit(draft, insert_request(u8"cafe", 0), {});
+    const luil::text_input_document seen { committed_of(draft) };
+    const luil::text_input_document replaced { luil::macos::replace_text(seen, 3, 4, u8"é") };
+    const luil::text_input_target target { static_cast<luil::text_input_target>(1) };
+    const luil::text_edit_request request { luil::macos::replacement_request(target, seen, replaced, 7) };
+    REQUIRE(request.base != nullptr);
+    CHECK(*request.base == u8"cafe");
+    CHECK(request.target == target);
+
+    SECTION("the draft is still the base")
+    {
+        luil::apply_text_edit(draft, request, {});
+        CHECK(draft.text == u8"café");
+        CHECK(draft.caret == 5);
+        CHECK(draft.anchor == 5);
+    }
+    SECTION("the app replaced the draft")
+    {
+        luil::text::text_edit_set_text(draft, u8"tea", true);
+        luil::apply_text_edit(draft, request, {});
+        CHECK(draft.text == u8"tea");
+    }
+    // 거절해도 번호는 옮긴다. 입력기는 그 번호로 앱의 글을 다시 싣는다.
+    CHECK(draft.applied_sequence == 7);
+}
+
+TEST_CASE("macOS IME keeps line breaks out of a single-line field", "[macos][ime]")
+{
+    luil::text_input_document document { u8"원문", 6, 6 };
+    CHECK(luil::macos::fitting_text(document, u8"둘\n셋") == u8"둘");
+    CHECK(luil::macos::fitting_text(document, u8"둘\t셋") == u8"둘");
+    CHECK(luil::macos::fitting_text(document, u8"\n셋").empty());
+    CHECK(luil::macos::fitting_text(document, u8"둘") == u8"둘");
+    document.multiline = true;
+    CHECK(luil::macos::fitting_text(document, u8"둘\n셋\t") == u8"둘\n셋\t");
 }
