@@ -1,4 +1,5 @@
 #include "luil/ui/toast_element.h"
+#include "desktop_controls.h"
 
 #include "luil/theme/ui_theme.h"
 #include "luil/ui/info_bar_element.h"
@@ -55,7 +56,7 @@ TEST_CASE("A toast stack anchors toasts to the chosen corner", "[ui][toast]")
     toasts.push_back(make_toast(u8"first"));
     toasts.push_back(make_toast(u8"second"));
     luil::toast_stack_element stack { bottom_right, std::move(toasts) };
-    stack.arrange({ slot, scale });
+    stack.arrange(luil_test::desktop_slot(slot, scale));
 
     const auto children { stack.children() };
     REQUIRE(children.size() == 2);
@@ -75,7 +76,7 @@ TEST_CASE("A toast stack anchors toasts to the chosen corner", "[ui][toast]")
     more.push_back(make_toast(u8"first"));
     more.push_back(make_toast(u8"second"));
     luil::toast_stack_element left_stack { top_left, std::move(more) };
-    left_stack.arrange({ slot, 1.0f });
+    left_stack.arrange(luil_test::desktop_slot(slot));
     REQUIRE(left_stack.children()[0]->bounds().x == 16.0f);
     REQUIRE(left_stack.children()[0]->bounds().y == 16.0f);
     REQUIRE(left_stack.children()[1]->bounds().y == 16.0f + luil::toast_height + 8.0f);
@@ -86,7 +87,7 @@ TEST_CASE("A toast body absorbs hits even without an action button", "[ui][toast
     // 버튼 없는 토스트도 위에 뜨는 표면이다.
     // 몸통 클릭이 아래 element(내용 위 버튼 등)로 새면 유령 클릭이 된다.
     luil::toast_element toast { make_toast(u8"plain") };
-    toast.arrange({ { 100.0f, 100.0f, 320.0f, 40.0f }, 1.0f });
+    toast.arrange(luil_test::desktop_slot({ 100.0f, 100.0f, 320.0f, 40.0f }));
 
     const luil::ui_element* const hit { toast.hit_test(200.0f, 120.0f) };
     REQUIRE(hit != nullptr);

@@ -1,4 +1,5 @@
 #include "luil/ui/toast_element.h"
+#include "desktop_controls.h"
 
 #include "luil/ui/stack_element.h"
 #include "luil/ui/text_block.h"
@@ -43,7 +44,7 @@ TEST_CASE("A toast stack can sit at the top or bottom center of its slot", "[ui]
     for (const float scale : { 1.0f, 1.5f })
     {
         luil::toast_stack_element bottom { { .corner = luil::toast_corner::bottom_center }, { make_toast(u8"a"), make_toast(u8"b"), make_toast(u8"c"), make_toast(u8"d") } };
-        bottom.arrange({ .slot = { 10.0f, 20.0f, 800.0f * scale, 600.0f * scale }, .scale = scale });
+        bottom.arrange({ .slot = { 10.0f, 20.0f, 800.0f * scale, 600.0f * scale }, .scale = scale, .metrics = &luil_test::desktop_metrics() });
         // 최대 개수 규약은 같다.
         REQUIRE(bottom.children().size() == 3);
         const luil::rect_f first { bottom.children()[0]->bounds() };
@@ -56,7 +57,7 @@ TEST_CASE("A toast stack can sit at the top or bottom center of its slot", "[ui]
         REQUIRE(second.x == first.x);
 
         luil::toast_stack_element top { { .corner = luil::toast_corner::top_center, .margin = 4.0f }, { make_toast(u8"a"), make_toast(u8"b") } };
-        top.arrange({ .slot = { 10.0f, 20.0f, 800.0f * scale, 600.0f * scale }, .scale = scale });
+        top.arrange({ .slot = { 10.0f, 20.0f, 800.0f * scale, 600.0f * scale }, .scale = scale, .metrics = &luil_test::desktop_metrics() });
         REQUIRE(top.children()[0]->bounds().y == 20.0f + 4.0f * scale);
         REQUIRE(top.children()[1]->bounds().y == 20.0f + (4.0f + 48.0f) * scale);
         // 가운데 모서리의 margin은 위·아래에만 쓴다.
@@ -67,14 +68,14 @@ TEST_CASE("A toast stack can sit at the top or bottom center of its slot", "[ui]
 TEST_CASE("A toast action button takes its configured width", "[ui][toast][toast-layout]")
 {
     luil::toast_element standard { with_action(make_toast(u8"standard")) };
-    standard.arrange({ .slot = { 0.0f, 0.0f, 320.0f, 40.0f }, .scale = 1.0f });
+    standard.arrange({ .slot = { 0.0f, 0.0f, 320.0f, 40.0f }, .scale = 1.0f, .metrics = &luil_test::desktop_metrics() });
     REQUIRE(standard.children()[0]->bounds().width == 64.0f);
     REQUIRE(standard.children()[0]->bounds().x == 320.0f - 8.0f - 64.0f);
 
     luil::toast_config wide_config { with_action(make_toast(u8"wide")) };
     wide_config.action_width = 100.0f;
     luil::toast_element wide { std::move(wide_config) };
-    wide.arrange({ .slot = { 0.0f, 0.0f, 480.0f, 60.0f }, .scale = 1.5f });
+    wide.arrange({ .slot = { 0.0f, 0.0f, 480.0f, 60.0f }, .scale = 1.5f, .metrics = &luil_test::desktop_metrics() });
     REQUIRE(wide.children()[0]->bounds().width == 150.0f);
     REQUIRE(wide.children()[0]->bounds().x == 480.0f - 12.0f - 150.0f);
 
@@ -82,18 +83,18 @@ TEST_CASE("A toast action button takes its configured width", "[ui][toast][toast
     luil::toast_config odd { with_action(make_toast(u8"odd")) };
     odd.action_width = -5.0f;
     luil::toast_element fallback { std::move(odd) };
-    fallback.arrange({ .slot = { 0.0f, 0.0f, 320.0f, 40.0f }, .scale = 1.0f });
+    fallback.arrange({ .slot = { 0.0f, 0.0f, 320.0f, 40.0f }, .scale = 1.0f, .metrics = &luil_test::desktop_metrics() });
     REQUIRE(fallback.children()[0]->bounds().width == 64.0f);
 
     // 라벨 폭에 맞춘 값: "Undo changes"(72) + 여백 24. 짧은 라벨은 64 밑으로 가지 않는다.
-    const luil::measure_context context { .scale = 1.0f, .measurer = &half_width };
+    const luil::measure_context context { .scale = 1.0f, .measurer = &half_width, .metrics = &luil_test::desktop_metrics() };
     REQUIRE(luil::toast_element::action_width_for(context, u8"Undo changes") == 96.0f);
     REQUIRE(luil::toast_element::action_width_for(context, u8"OK") == 64.0f);
 }
 
 TEST_CASE("A toast with more lines grows with its wrapped text", "[ui][toast][toast-layout]")
 {
-    const luil::measure_context context { .scale = 1.0f, .measurer = &half_width };
+    const luil::measure_context context { .scale = 1.0f, .measurer = &half_width, .metrics = &luil_test::desktop_metrics() };
     luil::toast_config config { make_toast(u8"long", long_text) };
     // 기본 한 줄은 지금처럼 40이다.
     REQUIRE(luil::toast_element::height_for(config, context, 320.0f) == luil::toast_height);
@@ -126,7 +127,7 @@ TEST_CASE("A toast with more lines grows with its wrapped text", "[ui][toast][to
 
 TEST_CASE("A toast stack lays out taller toasts and centers their action buttons", "[ui][toast][toast-layout]")
 {
-    const luil::measure_context context { .scale = 1.0f, .measurer = &half_width };
+    const luil::measure_context context { .scale = 1.0f, .measurer = &half_width, .metrics = &luil_test::desktop_metrics() };
     luil::toast_config tall { with_action(make_toast(u8"tall", long_text)) };
     tall.max_lines = 2;
     const float tall_height { luil::toast_element::height_for(tall, context, 320.0f) };
@@ -135,7 +136,7 @@ TEST_CASE("A toast stack lays out taller toasts and centers their action buttons
     for (const float scale : { 1.0f, 2.0f })
     {
         luil::toast_stack_element stack { {}, { tall, make_toast(u8"short") } };
-        stack.arrange({ .slot = { 0.0f, 0.0f, 800.0f * scale, 600.0f * scale }, .scale = scale, .measurer = &half_width });
+        stack.arrange({ .slot = { 0.0f, 0.0f, 800.0f * scale, 600.0f * scale }, .scale = scale, .measurer = &half_width, .metrics = &luil_test::desktop_metrics() });
         const luil::rect_f first { stack.children()[0]->bounds() };
         const luil::rect_f second { stack.children()[1]->bounds() };
         REQUIRE(first.height == tall_height * scale);
@@ -154,7 +155,7 @@ TEST_CASE("A toast measured without a width fits its text and controls", "[ui][t
     const float unlimited { std::numeric_limits<float>::infinity() };
     for (const float scale : { 1.0f, 1.5f, 2.0f })
     {
-        const luil::measure_context context { .scale = scale, .measurer = &half_width };
+        const luil::measure_context context { .scale = scale, .measurer = &half_width, .metrics = &luil_test::desktop_metrics() };
         const luil::toast_element toast { make_toast(u8"status") };
         const luil::toast_element action { with_action(make_toast(u8"action")) };
         // 본문 30에 앞 여백·글리프·간격 34, 뒤 여백 10 또는 단추와 간격 80이다.
@@ -169,7 +170,7 @@ TEST_CASE("A shrinking row measures and arranges a wrapped toast at its new heig
     config.max_lines = 3;
     for (const float scale : { 1.0f, 1.5f, 2.0f })
     {
-        const luil::measure_context context { .scale = scale, .measurer = &half_width };
+        const luil::measure_context context { .scale = scale, .measurer = &half_width, .metrics = &luil_test::desktop_metrics() };
         const float height { luil::toast_element::height_for(config, context, 320.0f) };
         REQUIRE(height > luil::toast_height);
         const luil::stack_config options { .direction = luil::stack_direction::row, .cross_alignment = luil::stack_alignment::center };
@@ -182,7 +183,7 @@ TEST_CASE("A shrinking row measures and arranges a wrapped toast at its new heig
         REQUIRE(wanted->width == Catch::Approx(368.0f));
         REQUIRE(wanted->height == height);
 
-        row.arrange({ .slot = { 0.0f, 0.0f, 368.0f * scale, 128.0f * scale }, .scale = scale, .measurer = &half_width });
+        row.arrange({ .slot = { 0.0f, 0.0f, 368.0f * scale, 128.0f * scale }, .scale = scale, .measurer = &half_width, .metrics = &luil_test::desktop_metrics() });
         const auto first { row.children()[0]->bounds() };
         REQUIRE(first.width == Catch::Approx(320.0f * scale));
         REQUIRE(first.height == height * scale);

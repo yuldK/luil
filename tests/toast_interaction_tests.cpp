@@ -5,6 +5,7 @@
 #include "luil/ui/dialog_elements.h"
 #include "luil/ui/ui_interaction.h"
 #include "luil/ui/ui_tree.h"
+#include "desktop_controls.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -117,7 +118,7 @@ namespace {
             root->add(std::move(command));
         if (toasts.empty() == false)
             root->add(std::make_unique<luil::toast_stack_element>(luil::toast_stack_config { .owner = u8"toasts" }, std::move(toasts)));
-        return std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(root), { 0.0f, 0.0f, 800.0f, 600.0f }, 1.0f));
+        return std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(root), { 0.0f, 0.0f, 800.0f, 600.0f }, 1.0f, {}, &luil_test::desktop_metrics()));
     }
 
     // F8이 토스트로 가는 명령이다.
@@ -396,7 +397,7 @@ namespace {
         auto root { std::make_unique<screen_panel>(luil::ui_element_id { kind_panel, u8"root" }) };
         root->add(std::make_unique<luil::text_input_element>(input_id, luil::text_input_view { .text = u8"글" }, luil::text_input_config {}));
         root->add(std::make_unique<luil::toast_stack_element>(luil::toast_stack_config { .owner = u8"toasts" }, std::move(toasts)));
-        return std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(root), { 0.0f, 0.0f, 800.0f, 600.0f }, 1.0f));
+        return std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(root), { 0.0f, 0.0f, 800.0f, 600.0f }, 1.0f, {}, &luil_test::desktop_metrics()));
     }
 
     class input_policy final : public luil::interaction_policy
