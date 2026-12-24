@@ -17,7 +17,6 @@
 namespace mobile_demo {
     namespace {
         constexpr float dropdown_width { 200.0f };
-        constexpr float context_menu_width { 180.0f };
         // 분할 버튼과 드롭다운 단추의 폭이다 (논리 픽셀). 손가락으로 누르는 화살표라 기본(28)보다 넓다.
         constexpr float field_button_width { 220.0f };
         constexpr float field_arrow_width { 48.0f };
@@ -382,14 +381,15 @@ namespace mobile_demo {
             menu.items = narrow_menu_items(std::move(values), search);
             menu.select = [](const std::u8string& value) { return luil::make_app_action(dropdown_select_intent { value }); };
 
-            // 칸 바로 아래에 붙인다.
-            const luil::rect_f field { dropdown_->bounds() };
+            // 칸 아래에 붙이고, 아래가 모자라면 위로 뒤집는다. 검색 칸이 있는 목록은 메뉴 조립을 직접 하므로 자리만
+            // 라이브러리에 맡긴다.
             luil::ui_popup popup {};
             popup.id = u8"dropdown";
             popup.width = dropdown_width;
             popup.height = search_menu_height(menu, metrics_of(style));
-            popup.x = field.x / scale;
-            popup.y = (field.y + field.height) / scale + 2.0f;
+            const luil::field_popup_position position { luil::place_field_popup({ .field = dropdown_->bounds(), .limit = surface }, { popup.width, popup.height }, scale) };
+            popup.x = position.x;
+            popup.y = position.y;
             popup.tree = make_search_menu_tree(std::move(menu), kind_dropdown_search_input, search, u8"검색", popup.width, scale, style);
             popup.dismiss = [](const luil::popup_dismiss_reason reason) {
                 // 검색 중이던 목록이다 — 계기를 가려서 남는다.
@@ -453,16 +453,14 @@ namespace mobile_demo {
             // 셸이 이 메시지를 받아 토스트 알림으로 잇는다.
             menu.select = [](const std::u8string& key) { return luil::make_app_action(card_menu_select_intent { key }); };
 
-            luil::ui_popup popup {};
+            // 누른 자리를 넓이 없는 칸으로 주면 화면 끝에서 위와 왼쪽으로 옮겨 선다. 폭은 글을 재어 정한다.
+            luil::menu_popup_config popup {};
             popup.id = u8"card-menu";
-            popup.width = context_menu_width;
-            popup.height = luil::menu_element::height_for(menu, metrics_of(style));
-            popup.x = menu_x_ / scale;
-            popup.y = menu_y_ / scale;
-            auto root { std::make_unique<luil::menu_element>(std::move(menu)) };
-            popup.tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(root), { 0.0f, 0.0f, popup.width * scale, popup.height * scale }, scale, {}, style));
+            popup.scale = scale;
+            popup.style = style;
+            popup.below = luil::field_popup_anchor { .field = { menu_x_, menu_y_, 0.0f, 0.0f }, .limit = surface, .gap = 0.0f };
             popup.dismiss = [](luil::popup_dismiss_reason) { return luil::make_app_action(card_menu_close_intent {}); };
-            popups.push_back(std::move(popup));
+            popups.push_back(luil::make_menu_popup(std::move(menu), std::move(popup)));
         }
         return popups;
     }

@@ -3,14 +3,16 @@
 // 다루는 element: dropdown_element(닫힌 칸), menu_element(popup의 목록), panel_element(카드).
 //
 // popup은 앱 상태다. 열려 있으면 frame의 `popups`에 싣고, 닫으면 뺀다.
-//   - 자리는 앵커 표면(여기서는 주 창) 기준 논리 픽셀이다. 칸 바로 아래에 붙이려면 배치가
+//   - 자리는 앵커 표면(여기서는 주 창) 기준 논리 픽셀이다. 칸 아래에 붙이려면 배치가
 //     끝난 칸의 자리가 필요해서, 섹션을 지을 때 칸을 남겨 두고 frame을 다 지은 뒤 잰다.
+//     크기를 재고 화면 끝에서 뒤집는 일은 `make_menu_popup`에 칸(또는 누른 자리)을 주면 된다.
 //   - 닫힘 계기(바깥 누름, 휠, Esc·뒤로 가기, 창 크기 변경)는 플랫폼이 감지해 `dismiss`가
 //     돌려준 메시지를 낸다. 빼는 것은 앱이다.
 //   - Windows는 popup마다 창을 띄우고, 휴대폰은 주 화면 위에 겹쳐 그린다. 앱 코드는 같다.
 
 #include "widgets/app.h"
 
+#include "luil/app/menu_popup.h"
 #include "luil/generated/codicons.h"
 
 #include <array>
@@ -21,7 +23,6 @@
 namespace widgets {
     namespace {
         constexpr float dropdown_width { 200.0f };
-        constexpr float card_menu_width { 180.0f };
         constexpr std::array<std::u8string_view, 3> sort_values { u8"이름순", u8"날짜순", u8"크기순" };
     }
 
@@ -73,7 +74,7 @@ namespace widgets {
         return { std::move(column), title_height + 8.0f + luil::dropdown_height + 8.0f + card_height };
     }
 
-    std::vector<luil::ui_popup> build_popups(const app_state& state, const luil::ui_element* const dropdown, const float scale)
+    std::vector<luil::ui_popup> build_popups(const app_state& state, const luil::ui_element* const dropdown, const luil::rect_f& surface, const float scale)
     {
         std::vector<luil::ui_popup> popups {};
         // 어느 계기에서든 닫는다. 남기고 싶은 계기는 빈 액션을 돌려주면 된다.
@@ -94,18 +95,14 @@ namespace widgets {
             }
             menu.select = [](const std::u8string& value) { return luil::make_app_action(sort_select_intent { value }); };
 
-            // 칸 바로 아래에 붙인다.
-            const luil::rect_f field { dropdown->bounds() };
-            luil::ui_popup popup {};
+            // 크기를 재고 자리를 정하는 일은 `make_menu_popup`이 맡는다. 칸 아래가 모자라면 칸 위로 뒤집는다.
+            luil::menu_popup_config popup {};
             popup.id = u8"sort-menu";
-            popup.x = field.x / scale;
-            popup.y = (field.y + field.height) / scale + 2.0f;
             popup.width = dropdown_width;
-            popup.height = luil::menu_element::height_for(menu);
-            auto root { std::make_unique<luil::menu_element>(std::move(menu)) };
-            popup.tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(root), { 0.0f, 0.0f, popup.width * scale, popup.height * scale }, scale));
+            popup.scale = scale;
+            popup.below = luil::field_popup_anchor { .field = dropdown->bounds(), .limit = surface };
             popup.dismiss = close_on_any;
-            popups.push_back(std::move(popup));
+            popups.push_back(luil::make_menu_popup(std::move(menu), std::move(popup)));
         }
 
         if (state.card_menu_open)
@@ -123,16 +120,13 @@ namespace widgets {
             menu.items.push_back(std::move(remove));
             menu.select = [](const std::u8string& key) { return luil::make_app_action(card_menu_select_intent { key }); };
 
-            luil::ui_popup popup {};
+            // 누른 자리를 넓이 없는 칸으로 주면 화면 끝에서 위와 왼쪽으로 옮겨 선다. 폭은 글을 재어 정한다.
+            luil::menu_popup_config popup {};
             popup.id = u8"card-menu";
-            popup.x = state.card_menu_x / scale;
-            popup.y = state.card_menu_y / scale;
-            popup.width = card_menu_width;
-            popup.height = luil::menu_element::height_for(menu);
-            auto root { std::make_unique<luil::menu_element>(std::move(menu)) };
-            popup.tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(root), { 0.0f, 0.0f, popup.width * scale, popup.height * scale }, scale));
+            popup.scale = scale;
+            popup.below = luil::field_popup_anchor { .field = { state.card_menu_x, state.card_menu_y, 0.0f, 0.0f }, .limit = surface, .gap = 0.0f };
             popup.dismiss = close_on_any;
-            popups.push_back(std::move(popup));
+            popups.push_back(luil::make_menu_popup(std::move(menu), std::move(popup)));
         }
         return popups;
     }

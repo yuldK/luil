@@ -973,6 +973,29 @@ TEST_CASE("The card menu of the mobile popups page opens from the keyboard and a
     REQUIRE(opens_menu(luil::key_pressed_event { luil::key_code::enter }));
 }
 
+TEST_CASE("The card menu and the search dropdown of the mobile popups page stay inside the window", "[mobile-demo][popups]")
+{
+    mobile_demo::popups_page page {};
+    // 페이지를 600만큼 아래에 배치해 칸 위에는 목록이 들 자리를 두고, 칸 바로 아래에서 창을 끝낸다.
+    auto content { page.build(400.0f, 1.0f) };
+    const luil::ui_tree tree { luil::make_arranged_tree(std::move(content.element), { 0.0f, 600.0f, 400.0f, content.height }, 1.0f) };
+    const luil::ui_element* const dropdown { tree.find({ luil::ui_element_kind::dropdown, u8"renderer" }) };
+    REQUIRE(dropdown != nullptr);
+    const luil::rect_f surface { 0.0f, 0.0f, 400.0f, dropdown->bounds().y + dropdown->bounds().height + 10.0f };
+    deliver(page, mobile_demo::dropdown_toggle_intent { true });
+    const auto search { page.make_popups(1.0f, surface) };
+    REQUIRE(search.size() == 1u);
+    CHECK(search.front().y + search.front().height <= dropdown->bounds().y);
+
+    deliver(page, mobile_demo::dropdown_toggle_intent { false });
+    deliver(page, mobile_demo::card_menu_intent { 395.0f, surface.height - 5.0f });
+    const auto menu { page.make_popups(1.0f, surface) };
+    REQUIRE(menu.size() == 1u);
+    CHECK(menu.front().id == u8"card-menu");
+    CHECK(menu.front().x + menu.front().width <= surface.width);
+    CHECK(menu.front().y + menu.front().height <= surface.height - 5.0f);
+}
+
 TEST_CASE("The mobile split button is sized for a finger and reads its state back", "[ui][split-button][mobile-demo]")
 {
     mobile_demo::popups_page page {};
