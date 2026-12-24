@@ -586,23 +586,28 @@ namespace luil::macos {
         // 앱 종료 요청이다 (`applicationShouldTerminate:`). Command+Q와 Dock의 종료는 주 창의 닫기와 같은 길이다.
         //  - 로그아웃·재시작·시스템 종료는 닫힘 훅을 거치지 않고 끝낸다 (app_host.h의 닫힘 훅 약속, Win32 `WM_ENDSESSION`).
         //    훅이 확인 창을 띄우거나 주 창을 숨기면 앱이 남아 세션 종료가 멈춘다. `quit`이 `app_host::shutdown`을 마친다.
+        //  - 참이면 AppKit이 지금 프로세스를 끝내도 된다. 세션 종료이고 정리(종료 저장까지)를 마친 때다. 세션 종료에 취소로 답하면
+        //    우리가 뒤이어 끝나도 loginwindow가 로그아웃·재시작·시스템 종료 전체를 그만둔다.
+        //  - 그 밖에는 거짓이다. 끝낼지는 닫힘 훅이 정하고, 끝나면 `[NSApp stop:]`으로 `run_application`이 돌아온다.
         //  - modal 창이나 sheet가 떠 있으면 AppKit이 이 물음 없이 종료를 막는다 (`NSWindow.preventsApplicationTerminationWhenModal`의
         //    기본값).
-        void request_terminate()
+        [[nodiscard]] bool request_terminate()
         {
-            // 거두었는데 run이 아직 돈다. 다시 끝낸다.
+            const bool session { session_ending() };
+            // 거두었는데 run이 아직 돈다. 다시 끝낸다. 거두는 도중에 다시 들어왔으면(앱 훅의 modal 창) 아직 끝내지 못한다.
             if (quitting_)
             {
                 end_run();
-                return;
+                return session && closed_;
             }
-            if (session_ending())
+            if (session)
             {
                 exiting_ = true;
                 quit();
-                return;
+                return closed_;
             }
             request_close(false);
+            return false;
         }
 
         // 보조 창의 닫기 단추다. 창을 없애는 것은 앱이 목록에서 빼는 것이다 (`ui_window::close`). 게시된 frame당 한 번만 낸다.
@@ -641,6 +646,7 @@ namespace luil::macos {
                 for (std::unique_ptr<native_surface>& surface : secondary_)
                     [surface->window orderOut:nil];
                 [main_.window orderOut:nil];
+                closed_ = true;
             }
             end_run();
         }
@@ -4908,6 +4914,8 @@ namespace luil::macos {
         bool applied_topmost_ { false };
         bool stopped_ { false };
         bool quitting_ { false };
+        // `quit`이 정리를 마쳤다. 프로세스를 지금 끝내도 잃는 것이 없다 (`request_terminate`).
+        bool closed_ { false };
         bool exiting_ { false };
     };
 
@@ -5581,9 +5589,9 @@ static luil::pointer_button luil_other_mouse_button(NSEvent* event) noexcept
 
 @end
 
-// 관찰은 `applicationDidFinishLaunching:`에서 걸고 앱 객체가 사라질 때(`~application`) 거둔다. 종료는 `[NSApp stop:]`이라
-// `applicationWillTerminate:`는 오지 않는다. 걸었는가를 따로 드는 것은 smoke test가 run loop를 돌리지 않아 걸지 않은 채
-// 끝나기 때문이다 (걸지 않은 KVO를 빼면 예외가 난다).
+// 관찰은 `applicationDidFinishLaunching:`에서 걸고 앱 객체가 사라질 때(`~application`) 거둔다. 보통의 종료는 `[NSApp stop:]`이라
+// `applicationWillTerminate:`가 오지 않는다. 세션 종료는 AppKit이 프로세스를 끝내 `~application`이 돌지 않으므로 거기서 거둔다.
+// 걸었는가를 따로 드는 것은 smoke test가 run loop를 돌리지 않아 걸지 않은 채 끝나기 때문이다 (걸지 않은 KVO를 빼면 예외가 난다).
 @implementation LuilApplicationDelegate {
     BOOL _observing;
 }
@@ -5707,12 +5715,13 @@ static luil::pointer_button luil_other_mouse_button(NSEvent* event) noexcept
 }
 
 // Command+Q와 Dock의 종료는 주 창의 닫기와 같은 길이다. 끝은 앱이 정한다. 세션 종료는 훅 없이 끝낸다 (`request_terminate`).
-//  - 끝내는 경우도 취소로 답한다. 종료는 `quit`의 `[NSApp stop:]`이 맡아 `run_application`이 돌아온다.
+//  - 보통의 종료는 끝내는 경우도 취소로 답한다. 종료는 `quit`의 `[NSApp stop:]`이 맡아 `run_application`이 돌아온다.
+//  - 세션 종료는 정리를 마치고 지금 끝내라고 답한다. 취소로 답하면 로그아웃·재시작·시스템 종료가 그만둬진다.
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication*)sender
 {
     static_cast<void>(sender);
-    if (self.owner != nullptr)
-        self.owner->request_terminate();
+    if (self.owner != nullptr && self.owner->request_terminate())
+        return NSTerminateNow;
     return NSTerminateCancel;
 }
 
