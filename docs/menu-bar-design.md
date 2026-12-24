@@ -171,7 +171,7 @@ public:
 - `WM_SYSKEYUP`의 `VK_MENU`는 무장이었으면 `alt_tap`을 게시한다. 막대가 있으면 무장 여부와 상관없이 0을 돌려 메뉴 모드를 막는다. `VK_F10`의 뗌도 같다. `WM_SYSCHAR`도 막대가 있으면 삼키되 Space(Alt+Space 시스템 메뉴)는 넘긴다. Alt+F4는 `WM_SYSKEYDOWN`에서 그대로 시스템에 간다.
 - `menu_keys` 동안 `WM_KEYDOWN`을 TIP(`text_input_->handle_key`)에 먼저 주지 않고, `post_key_event`의 글자 키 판정이 키 잡기와 같이 수식 키 없는 글자를 키로 보낸다.
 - 막대를 세울 키(Alt 뗌, F10, Alt+글자)를 보내기 전에 조합 중이면 확정한다. 누름 전 확정(`commit_composition_before_press`)과 같다.
-- 막대가 키보드로 선 동안은 그 막대 항목이, 열린 메뉴에 강조가 있으면 그 메뉴 항목이 UIA가 알릴 초점이다. 고르는 규칙은 `access_announced_focus` 하나이고 [accessibility-design.md의 Focus](accessibility-design.md#focus)가 적는다.
+- 막대가 키보드로 선 동안은 그 막대 항목이, 열린 메뉴에 강조가 있으면 그 메뉴 항목이 UIA와 macOS·iOS의 VoiceOver가 알릴 초점이다. 고르는 규칙은 `access_announced_focus` 하나이고 [accessibility-design.md의 Focus](accessibility-design.md#focus)가 적는다.
 - 막대가 있는지는 게시된 tree를 보고(`caption_band_in`처럼), 모드는 발행된 상호작용을 본다(`key_capturing`처럼).
 
 **Android.** Java 소스는 0줄이다. 막대 요소·클릭·popup overlay는 공용 층이다.
