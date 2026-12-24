@@ -848,6 +848,7 @@ namespace luil {
         // 앱 메시지로 옮겨도 복사되지 않게 공유한다. `image_too_large`면 비었다.
         std::shared_ptr<const std::vector<std::uint8_t>> image {};
         // 그림은 있으나 `max_clipboard_image_bytes`(256 MiB)를 넘어 복사하지 않았다.
+        //  - macOS·iOS는 PNG가 아닌 그림을 PNG로 옮긴다. 옮길 그림이 64 M 픽셀을 넘어도 풀지 않고 이것이 참이다.
         bool image_too_large { false };
         // 요청의 표식이다.
         std::uint32_t tag { 0 };

@@ -1044,6 +1044,7 @@ if(LUIL_PLATFORM STREQUAL "macos")
         macos/ime_document.h
         macos/secret_keyboard.h
         macos/secret_keyboard.mm
+        macos/clipboard_picture.h
         macos/macos_clipboard.h
         macos/macos_clipboard.mm
         macos/surface_capture.h
@@ -1172,6 +1173,7 @@ if(LUIL_PLATFORM STREQUAL "ios")
         ios/ios_input.h
         ios/ios_clipboard.h
         ios/ios_clipboard.mm
+        macos/clipboard_picture.h
         ios/file_dialog_ios.h
         ios/file_dialog_ios.mm
         ios/webview_host_ios.h
