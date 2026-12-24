@@ -138,6 +138,13 @@ namespace luil::net {
         return {};
     }
 
+    smb_error smb_dialect_refusal(const smb_location& location, const std::uint16_t dialect)
+    {
+        if (location.encrypt == false || dialect == 0 || dialect >= smb_dialect_3_0)
+            return {};
+        return smb_error { smb_error_kind::cannot_connect, u8"Encryption is required but the server chose an SMB 2 dialect without encryption.", 0 };
+    }
+
     bool smb_signing_refused(const std::u8string_view message) noexcept
     {
         return message.starts_with(u8"Signing requested but server does not support signing.") || message.starts_with(u8"Signing required by server.");

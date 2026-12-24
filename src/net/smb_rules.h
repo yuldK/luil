@@ -49,6 +49,15 @@ namespace luil::net {
     //  - 둘 다면 `signing_failed`다.
     [[nodiscard]] smb_error smb_keyless_refusal(const smb_location& location);
 
+    // SMB 3.0의 dialect 번호다 (MS-SMB2 2.2.4). 암호화는 여기부터 있다.
+    inline constexpr std::uint16_t smb_dialect_3_0 { 0x0300 };
+
+    // 서버가 고른 dialect에 암호화가 없는데 이 위치가 요구하면 그 오류(`cannot_connect`)다. 이어도 되면 빈 오류다.
+    //  - 아직 협상하지 않았으면(0) 판정하지 않는다.
+    //  - 요구한 연결은 3.x만 제안하지만, libsmb2는 상대가 제안에 없는 2.x를 골라도 받아들이고 짓지 않은(모두 0인) 열쇠로
+    //    암호화해 보낸다. 그래서 암호화한 첫 요청이 나가기 전에 본다.
+    [[nodiscard]] smb_error smb_dialect_refusal(const smb_location& location, std::uint16_t dialect);
+
     // 연결·로그온 단계의 실패 글이 서명 때문인가. libsmb2는 이 실패를 errno로 가릴 수 없게 알려(-ENOMEM, -EACCES) 글을
     // 본다. 글은 submodule이 고정한 판의 것이고, 판을 올릴 때 함께 맞춘다.
     [[nodiscard]] bool smb_signing_refused(std::u8string_view message) noexcept;

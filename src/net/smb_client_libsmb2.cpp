@@ -483,6 +483,13 @@ namespace luil::net {
                         failed = smb2_service_fd(context, polls[index].fd, polls[index].revents) < 0;
                         break;
                     }
+                // 협상의 답을 읽은 이 자리에서 그만두면 공유 연결(암호화하는 첫 요청)이 나가지 않는다. 그 요청은 로그온의 답을
+                // 더 읽은 뒤에야 지어진다.
+                if (smb_error unsealed { smb_dialect_refusal(work.request.location, smb2_get_dialect(context)) }; unsealed.empty() == false)
+                {
+                    failure = std::move(unsealed);
+                    return pump_outcome::refused;
+                }
                 if (failed)
                     break;
             }
@@ -533,6 +540,9 @@ namespace luil::net {
             if (sign)
                 smb2_set_sign(context, 1);
             smb2_set_seal(context, location.encrypt ? 1 : 0);
+            // 2.x에는 암호화가 없어 3.x만 제안한다. 제안에 없는 2.x를 고른 상대는 `pump`가 끊는다.
+            if (location.encrypt)
+                smb2_set_version(context, SMB2_VERSION_ANY3);
             const std::string domain { to_c(location.domain) };
             std::string password { to_c(location.password) };
             if (domain.empty() == false)
