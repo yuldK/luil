@@ -5083,9 +5083,12 @@ namespace luil {
         if (target == nullptr || target->on_move == nullptr || target->axis != (vertical ? focus_axis::vertical : focus_axis::horizontal))
             return std::nullopt;
 
-        // 옮긴 결과가 실린 tree가 오기 전의 키는 삼킨다. 옛 tree에서 같은 이웃을 다시 셈해 보내면 두 번째 메시지가
-        // 첫 번째를 되돌린다 (키 반복·빠른 두 번 누름).
-        if (moved_item_.has_value() && moved_item_->published == false && moved_item_->id == element->id())
+        // 옛 tree에서 같은 이웃을 다시 셈해 보내면 두 번째 메시지가 첫 번째를 되돌린다.
+        //  - 새 tree가 오기 전의 키는 모두 삼킨다 (키 반복·빠른 두 번 누름).
+        //  - 새 tree가 와도 형제 차례가 낼 때 그대로면 옮기기 전에 지은 것일 수 있다. 누르고 있는 키의 반복은 더 기다린다.
+        //    새로 누른 키는 보낸다. 앱이 거절한 옮김을 다시 청할 길이 남아야 한다.
+        if (moved_item_.has_value() && moved_item_->id == element->id()
+            && (moved_item_->published == false || (event.repeat && sibling_position(*tree, element->id()) == moved_item_->position)))
             return std::vector<input_action> {};
         std::vector<input_action> actions { target->on_move(next) };
         // 어느 항목이 움직이는지 보이게 초점 테를 켠다.
