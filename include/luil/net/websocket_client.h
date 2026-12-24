@@ -27,6 +27,11 @@ namespace luil::net {
         // `ws://`·`wss://` 주소다. 사용자 정보는 받지 않는다. 링크 로컬 IPv6는 영역을 `[fe80::1%25eth0]`처럼 `%25`로 적는다 (RFC 6874).
         // upgrade의 재지정은 따라가지 않는다.
         std::u8string url {};
+        // 연결을 여는 시한이다. 재는 법이 플랫폼마다 다르다.
+        //  - Android: 이름 해석, TCP 연결, TLS, upgrade 답까지를 합친 시한이다.
+        //  - Windows: WinHTTP의 단계별 시한(이름 해석·연결·보내기·받기)에 각각 이 값을 건다. 합친 값이 아니라서
+        //    여는 데 이보다 오래 걸릴 수 있다.
+        //  - macOS·iOS: task를 띄운 뒤 연결이 열리기까지 전체를 이 시간 안에서 기다린다.
         std::chrono::milliseconds connect_timeout { 10000 };
         // upgrade의 NTLM·Negotiate 요구에 OS 자격 증명으로 자동 응답한다. **기본은 거짓이다.**
         // 뜻과 주의는 `http_client_config::use_integrated_authentication`과 같다. Windows 구현만 읽는다.
