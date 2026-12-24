@@ -89,6 +89,13 @@ namespace luil::win32 {
         // true면 TIP이 먹었으므로 앱은 그 키를 처리하지 않는다.
         [[nodiscard]] bool handle_key(UINT message, WPARAM word_parameter, LPARAM long_parameter);
 
+        // 입력기가 먹지 않아 창의 글자 경로로 보낸 글자다. 조합을 끝낸 Space가 대표적이다. 보낸 **뒤에** 부른다.
+        //  - 그 글자는 controller와 앱을 거쳐 늦게 돌아온다. 그 전에 다음 음절을 시작하면 조합이 그 글자가 없는 글 위에
+        //    서고, 돌아온 글자를 앱이 바꾼 글로 읽게 된다. 그래서 그림자에 먼저 넣고 돌아오기를 기다린다.
+        //  - 글자에는 처리 번호가 없다. 앱이 버린 글자를 오래 기다리지 않도록, 조합이 없을 때는 앱이 앞서 답하는 데 걸린
+        //    시간을 보아 짧게 기다린다.
+        void note_typed_character(char32_t character);
+
         // 진행 중인 조합을 TSF를 통해 확정한다. 조합이 없으면 아무 일도 없다.
         // 확정 글(`replace_all`)과 조합 표시 해제를 **이 호출 안에서** host에 보낸다.
         //  - 표면이 포인터 누름을 input thread에 넘기기 전에 부른다. 그래야 누름이 낸

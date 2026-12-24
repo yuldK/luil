@@ -1,5 +1,6 @@
 #include "win32/win32_tsf_input.h"
 
+#include "luil/text/text_edit.h"
 #include "luil/ui/number_input.h"
 
 #include <imm.h>
@@ -468,6 +469,19 @@ namespace {
                 luil::apply_text_edit(draft, host_->edits[handled_++], filter);
         }
 
+        // 입력기가 먹지 않은 키의 글자다. 창은 글자를 controller로 보내고 session에 알린다. controller는 번호 없는 편집을 낸다.
+        void type(const char32_t character)
+        {
+            luil::text_edit_request request {};
+            request.target = luil::text_input_target { 1 };
+            if (character == U'\b')
+                request.command = luil::text::text_edit_command::backspace;
+            else
+                request.text = luil::text::text_edit_encode_utf8(character);
+            host_->edits.push_back(std::move(request));
+            session_->note_typed_character(character);
+        }
+
         // 지금 초안을 실은 tree로 frame을 그린다. `later`는 앞 frame에서 지난 시간이다.
         void frame(const std::chrono::steady_clock::duration later = {})
         {
@@ -879,6 +893,233 @@ TEST_CASE("Syllables typed while the app stalls past the wait all land", "[win32
         REQUIRE(tip.compose(L"다"));
         REQUIRE(host.compositions.back().text == u8"하다");
     }
+}
+
+// 조합을 끝낸 Space는 입력기가 아니라 창의 글자 경로로 간다. 앱이 늦으면 다음 음절이 그 글자보다 먼저 시작한다.
+TEST_CASE("Spaces typed between syllables land in order while the app is behind", "[win32][tsf]")
+{
+    const com_scope com {};
+    if (com.ready() == false)
+        SKIP("COM apartment initialization failed.");
+
+    stub_host host {};
+    const std::unique_ptr<luil::win32::tsf_input_session> session {
+        luil::win32::tsf_input_session::create(nullptr, host),
+    };
+    if (session == nullptr)
+        SKIP("Text Services Framework is not available on this machine.");
+    host.focused = luil::text_input_target { 1 };
+    session->synchronize();
+    slow_app app { host, *session };
+    fake_tip tip {};
+
+    // 처음 치는 칸이면 앱이 번호를 돌려준 적이 없다.
+    SECTION("The first text of a session")
+    {
+        REQUIRE(tip.compose(L"가"));
+        REQUIRE(tip.commit());
+        app.type(U' ');
+        app.frame(std::chrono::milliseconds { 100 });
+        REQUIRE(tip.compose(L"나"));
+        REQUIRE(host.compositions.back().text == u8"가 나");
+        app.frame(std::chrono::milliseconds { 100 });
+        REQUIRE(tip.commit());
+        app.type(U' ');
+        app.frame(std::chrono::milliseconds { 100 });
+        REQUIRE(tip.compose(L"다"));
+        for (int step { 0 }; step < 4; ++step)
+        {
+            app.handle(1);
+            app.frame(std::chrono::milliseconds { 200 });
+            REQUIRE(session->composing());
+        }
+        REQUIRE(tip.commit());
+        app.handle();
+        app.frame();
+        REQUIRE(app.draft.text == u8"가 나 다");
+        REQUIRE(tip.terminated == 0);
+    }
+
+    SECTION("An app that has answered before")
+    {
+        REQUIRE(tip.compose(L"하"));
+        REQUIRE(tip.commit());
+        app.handle();
+        app.frame();
+
+        REQUIRE(tip.compose(L"가"));
+        REQUIRE(tip.commit());
+        app.type(U' ');
+        app.frame(stalled_frame);
+
+        SECTION("The backlog is handled at once")
+        {
+            REQUIRE(tip.compose(L"나"));
+            app.frame(stalled_frame);
+            REQUIRE(tip.commit());
+            app.type(U' ');
+            app.frame(stalled_frame);
+            REQUIRE(tip.compose(L"다"));
+            REQUIRE(host.compositions.back().text == u8"하가 나 다");
+            app.handle();
+            app.frame(stalled_frame);
+            REQUIRE(session->composing());
+        }
+
+        SECTION("The space comes back after the syllable before it")
+        {
+            app.handle(1);
+            app.frame(std::chrono::milliseconds { 300 });
+            REQUIRE(tip.compose(L"나"));
+            app.frame(stalled_frame);
+            REQUIRE(session->composing());
+            app.handle(1);
+            app.frame();
+            REQUIRE(session->composing());
+            REQUIRE(tip.commit());
+            app.type(U' ');
+            REQUIRE(tip.compose(L"다"));
+            app.handle(1);
+            app.frame(stalled_frame);
+            REQUIRE(session->composing());
+        }
+
+        SECTION("A backspace takes the space back")
+        {
+            app.type(U'\b');
+            app.type(U' ');
+            REQUIRE(tip.compose(L"나"));
+            app.handle(3);
+            app.frame(stalled_frame);
+            REQUIRE(session->composing());
+            REQUIRE(tip.commit());
+            app.type(U' ');
+            REQUIRE(tip.compose(L"다"));
+        }
+
+        REQUIRE(tip.commit());
+        app.handle();
+        app.frame();
+        REQUIRE(app.draft.text == u8"하가 나 다");
+        REQUIRE(tip.terminated == 0);
+    }
+}
+
+// 글자 경로의 글자에는 답이 없다. 앱이 그 글자를 버려도 입력기가 없는 글자 위에 남지 않아야 한다.
+TEST_CASE("A typed character the app does not take leaves the IME on the app text", "[win32][tsf]")
+{
+    const com_scope com {};
+    if (com.ready() == false)
+        SKIP("COM apartment initialization failed.");
+
+    stub_host host {};
+    const std::unique_ptr<luil::win32::tsf_input_session> session {
+        luil::win32::tsf_input_session::create(nullptr, host),
+    };
+    if (session == nullptr)
+        SKIP("Text Services Framework is not available on this machine.");
+    host.focused = luil::text_input_target { 1 };
+    session->synchronize();
+    slow_app app { host, *session };
+    app.filter = [](const std::u8string_view text) {
+        std::u8string kept { text };
+        std::erase(kept, u8' ');
+        return kept;
+    };
+    fake_tip tip {};
+    REQUIRE(tip.compose(L"가"));
+    REQUIRE(tip.commit());
+    app.type(U' ');
+
+    SECTION("The app text is loaded before the next key when the app is quick")
+    {
+        app.handle();
+        app.frame(std::chrono::milliseconds { 20 });
+        app.frame(std::chrono::milliseconds { 80 });
+        REQUIRE(tip.compose(L"나"));
+        REQUIRE(host.compositions.back().text == u8"가나");
+        app.frame(stalled_frame);
+        REQUIRE(session->composing());
+        REQUIRE(tip.commit());
+    }
+
+    SECTION("A composition that starts first still commits")
+    {
+        REQUIRE(tip.compose(L"나"));
+        app.handle();
+        app.frame(stalled_frame);
+        app.frame(stalled_frame);
+        REQUIRE(session->composing());
+        REQUIRE(tip.commit());
+    }
+
+    app.handle();
+    app.frame();
+    REQUIRE(app.draft.text == u8"가나");
+    REQUIRE(tip.compose(L"다"));
+    REQUIRE(host.compositions.back().text == u8"가나다");
+}
+
+// 앱이 글자를 넣는 대신 다른 글을 실으면(구분 글자로 항목을 만드는 칸) 기다리지 않는다.
+TEST_CASE("App text that answers a typed character is loaded at once", "[win32][tsf]")
+{
+    const com_scope com {};
+    if (com.ready() == false)
+        SKIP("COM apartment initialization failed.");
+
+    stub_host host {};
+    const std::unique_ptr<luil::win32::tsf_input_session> session {
+        luil::win32::tsf_input_session::create(nullptr, host),
+    };
+    if (session == nullptr)
+        SKIP("Text Services Framework is not available on this machine.");
+    host.focused = luil::text_input_target { 1 };
+    session->synchronize();
+    slow_app app { host, *session };
+    fake_tip tip {};
+    REQUIRE(tip.compose(L"가"));
+    REQUIRE(tip.commit());
+    app.handle();
+    app.frame();
+    app.type(U' ');
+    luil::text::text_edit_set_text(app.draft, {}, true);
+    app.frame();
+    REQUIRE(tip.compose(L"나"));
+    REQUIRE(host.compositions.back().text == u8"나");
+}
+
+// 읽기 전용 칸과 조합 중에는 controller나 창이 글자를 버린다. 제어 문자는 글자가 아니다.
+TEST_CASE("Characters that never reach the draft do not reach the IME document", "[win32][tsf]")
+{
+    const com_scope com {};
+    if (com.ready() == false)
+        SKIP("COM apartment initialization failed.");
+
+    stub_host host {};
+    const std::unique_ptr<luil::win32::tsf_input_session> session {
+        luil::win32::tsf_input_session::create(nullptr, host),
+    };
+    if (session == nullptr)
+        SKIP("Text Services Framework is not available on this machine.");
+    session->note_typed_character(U' ');
+
+    host.focused = luil::text_input_target { 1 };
+    host.document = { u8"가", 3u, 3u };
+    host.document.read_only = true;
+    session->synchronize();
+    session->note_typed_character(U' ');
+    host.document.read_only = false;
+    session->synchronize();
+    session->note_typed_character(U'\r');
+    session->note_typed_character(U'\x1B');
+
+    fake_tip tip {};
+    REQUIRE(tip.compose(L"나"));
+    REQUIRE(host.compositions.back().text == u8"가나");
+    session->note_typed_character(U' ');
+    REQUIRE(tip.commit());
+    REQUIRE(host.edits.size() == 1u);
+    REQUIRE(host.edits[0].text == u8"가나");
 }
 
 // 거르개가 글자를 버리면 앱의 답은 오지만 글은 입력기가 보낸 것과 다르다.
