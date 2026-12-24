@@ -1,4 +1,4 @@
-libsmb2-6.2
+libsmb2-7.0.0
 https://github.com/sahlberg/libsmb2
-https://github.com/sahlberg/libsmb2/tree/d67e213a5c4e7e4969fd81f0b95e4ca5831fbba1
+https://github.com/sahlberg/libsmb2/tree/62a861a043fadb69ee375464efb17e94099f8f76
 GNU Lesser General Public License, version 2.1
