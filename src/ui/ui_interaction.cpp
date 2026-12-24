@@ -5768,6 +5768,7 @@ namespace luil {
         last_view_tap_.reset();
         view_drag_.reset();
         pointer_contact_.reset();
+        middle_press_.reset();
         clear_press();
         text_drag_id_ = {};
         abandon_drag();
