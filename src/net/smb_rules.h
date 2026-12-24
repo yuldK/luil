@@ -62,14 +62,18 @@ namespace luil::net {
     // 챌린지를 거친 연결이 공유 연결까지 보내는 요청의 최소 수다: 협상, 로그온의 두 걸음, 공유 연결.
     inline constexpr std::uint64_t smb_challenged_requests { 4 };
 
-    // 서버가 챌린지를 보내지 않고 로그온을 받아들였는데 이 위치가 서명이나 암호화를 요구하면 그 오류다 (서명을 요구하면
-    // `signing_failed`, 아니면 `cannot_connect`). 이어도 되면 빈 오류다. `requests`는 공유 연결까지 보낸 요청의 수다.
+    // 서버가 챌린지를 보내지 않고 로그온을 받아들였거나 그렇지 않다는 것을 알 수 없는데 이 위치가 서명이나 암호화를 요구하면 그
+    // 오류다 (서명을 요구하면 `signing_failed`, 아니면 `cannot_connect`). 이어도 되면 빈 오류다. `requests`는 공유 연결까지 보낸
+    // 요청의 수이고, `break_received`는 그동안 oplock이나 lease의 break 통지가 왔는가다.
     //  - 세션 열쇠는 챌린지에 답할 때 암호에서 짓는다. 답한 적이 없으면 열쇠가 모두 0이고 상대가 암호를 안다는 증거도 없다.
     //    libsmb2는 이것을 서명할 때만 거절하는데, 로그온의 답에 세션의 암호화 표시가 있으면 그보다 먼저 서명을 끈다. 그러면 누구나
     //    지을 수 있는 열쇠로 암호화해 이어진다.
     //  - libsmb2는 챌린지를 풀어 암호에서 열쇠를 지은 뒤에만 둘째 로그온 요청을 보낸다. 서버가 챌린지 아닌 것을 실어 한 걸음을
-    //    더하게 하면 로그온이 실패한다. 그래서 수로 가릴 수 있고, 판을 올릴 때 이것도 다시 본다.
-    [[nodiscard]] smb_error smb_unchallenged_refusal(const smb_location& location, std::uint64_t requests);
+    //    더하게 하면 로그온이 실패한다. 그래서 로그온의 걸음은 수로 가릴 수 있다.
+    //  - 연결하는 동안 상대가 수를 올릴 수 있는 길은 break 통지 하나다. libsmb2는 청하지 않은 통지에도 스스로 ack를 보낸다. client는
+    //    oplock도 lease도 청하지 않으므로 통지가 하나라도 왔으면 수를 믿지 않고 거절한다.
+    //  - 판을 올릴 때 이 둘을 다시 본다.
+    [[nodiscard]] smb_error smb_unchallenged_refusal(const smb_location& location, std::uint64_t requests, bool break_received);
 
     // 실패 글이 서명 때문인가: 서버가 서명을 못 한다, 로그온에 서명 열쇠가 없다, 답에 서명이 없거나 맞지 않는다. libsmb2는 이
     // 실패를 번호로 가릴 수 없게 알려(-ENOMEM, -EACCES, -EINVAL, 끊긴 연결) 글을 본다. 글은 submodule이 고정한 판의 것이고, 판을

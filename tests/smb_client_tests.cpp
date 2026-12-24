@@ -180,6 +180,9 @@ namespace {
         bool plain_encrypted_share { false };
         // 값이 있으면 첫 요청에는 이 글을 챌린지 자리에 실어 "더 하자"고 답하고, 둘째 요청이 오면 그것을 받아들인다.
         std::optional<std::vector<std::uint8_t>> false_challenge {};
+        // 공유 연결의 요청을 받으면 답보다 먼저 client가 청하지 않은 oplock break를 0에서 지은 열쇠로 암호화해 보내고, libsmb2가 스스로
+        // 내는 ack를 기다린다.
+        bool break_before_tree { false };
     };
 
     // 협상에만 답하는 서버다. 고른 dialect와 security mode를 그대로 알리고, 그 뒤에 온 것은 세기만 한다. libsmb2의 서버로는 낼 수
@@ -243,6 +246,12 @@ namespace {
             return logon_requests_;
         }
 
+        // 공유 연결의 답보다 먼저 보낸 oplock break에 ack를 받았는가.
+        [[nodiscard]] bool break_acknowledged() const noexcept
+        {
+            return break_acknowledged_;
+        }
+
         // 공유 연결에 답했는가. 그 뒤에 받은 바이트는 `received_after_reply`가 센다.
         [[nodiscard]] bool tree_connected() const noexcept
         {
@@ -302,7 +311,33 @@ namespace {
             return ::send(socket, framed.data(), framed.size(), 0) == static_cast<ssize_t>(framed.size());
         }
 
-        // 로그온의 첫 요청을 받아들이고 공유 연결에 답한다. 암호화한 답의 꼴과 열쇠는 MS-SMB2 2.2.41과 3.1.4.2다.
+        // 모두 0인 세션 열쇠에서 지은 서버의 열쇠로 메시지를 암호화한다. 꼴과 열쇠는 MS-SMB2 2.2.41과 3.1.4.2다. 실패하면 비어 있다.
+        [[nodiscard]] static std::vector<std::uint8_t> seal_with_zero_key(std::vector<std::uint8_t> text, const std::uint64_t session_id, const std::uint8_t nonce)
+        {
+            std::array<std::uint8_t, 16> session_key {};
+            std::array<std::uint8_t, 16> server_key {};
+            constexpr char label[] { "SMB2AESCCM" };
+            constexpr char context[] { "ServerOut" };
+            smb2_derive_key(session_key.data(), session_key.size(), label, sizeof(label), context, sizeof(context), server_key.data());
+
+            // 암호화한 메시지의 머리다: 표지, 서명 16, nonce 16, 원래 길이 4, 빈 칸 2, 표시 2, 세션 8.
+            std::vector<std::uint8_t> sealed(52, 0);
+            sealed[0] = 0xfd;
+            sealed[1] = 'S';
+            sealed[2] = 'M';
+            sealed[3] = 'B';
+            sealed[20] = nonce;
+            sealed[36] = static_cast<std::uint8_t>(text.size());
+            sealed[42] = 1;
+            for (std::size_t index { 0 }; index < 8u; ++index)
+                sealed[44 + index] = static_cast<std::uint8_t>((session_id >> (8u * index)) & 0xffu);
+            if (aes128ccm_encrypt(server_key.data(), &sealed[20], 11, &sealed[20], 32, text.data(), text.size(), &sealed[4], 16) != 0)
+                return {};
+            sealed.insert(sealed.end(), text.begin(), text.end());
+            return sealed;
+        }
+
+        // 로그온의 첫 요청을 받아들이고 공유 연결에 답한다.
         [[nodiscard]] bool accept_logon(const int socket, const unchallenged_logon& logon)
         {
             constexpr std::uint64_t session_id { 0x1122334455667788u };
@@ -332,28 +367,20 @@ namespace {
                 return tree_connected_;
             }
 
-            std::array<std::uint8_t, 16> session_key {};
-            std::array<std::uint8_t, 16> server_key {};
-            constexpr char label[] { "SMB2AESCCM" };
-            constexpr char context[] { "ServerOut" };
-            smb2_derive_key(session_key.data(), session_key.size(), label, sizeof(label), context, sizeof(context), server_key.data());
+            if (logon.break_before_tree)
+            {
+                constexpr std::uint16_t oplock_break { 18 };
+                constexpr std::uint64_t unsolicited { 0xffffffffffffffffu };
+                std::vector<std::uint8_t> body(24, 0);
+                body[0] = 24;
+                const std::vector<std::uint8_t> notice { seal_with_zero_key(smb_reply(oplock_break, unsolicited, 0, session_id, body), session_id, 2) };
+                if (notice.empty() || send_message(socket, notice) == false || read_message(socket) == false)
+                    return false;
+                break_acknowledged_ = true;
+            }
 
-            std::vector<std::uint8_t> text { smb_reply(3, message_id, 1, session_id, tree_connect_body()) };
-            // 암호화한 메시지의 머리다: 표지, 서명 16, nonce 16, 원래 길이 4, 빈 칸 2, 표시 2, 세션 8.
-            std::vector<std::uint8_t> sealed(52, 0);
-            sealed[0] = 0xfd;
-            sealed[1] = 'S';
-            sealed[2] = 'M';
-            sealed[3] = 'B';
-            sealed[20] = 1;
-            sealed[36] = static_cast<std::uint8_t>(text.size());
-            sealed[42] = 1;
-            for (std::size_t index { 0 }; index < 8u; ++index)
-                sealed[44 + index] = static_cast<std::uint8_t>((session_id >> (8u * index)) & 0xffu);
-            if (aes128ccm_encrypt(server_key.data(), &sealed[20], 11, &sealed[20], 32, text.data(), text.size(), &sealed[4], 16) != 0)
-                return false;
-            sealed.insert(sealed.end(), text.begin(), text.end());
-            if (send_message(socket, sealed) == false)
+            const std::vector<std::uint8_t> sealed { seal_with_zero_key(smb_reply(3, message_id, 1, session_id, tree_connect_body()), session_id, 1) };
+            if (sealed.empty() || send_message(socket, sealed) == false)
                 return false;
             tree_connected_ = true;
             return true;
@@ -413,6 +440,7 @@ namespace {
         std::atomic<bool> stopping_ { false };
         std::atomic<bool> closed_ { false };
         std::atomic<std::size_t> logon_requests_ { 0 };
+        std::atomic<bool> break_acknowledged_ { false };
         std::atomic<bool> tree_connected_ { false };
         std::atomic<std::size_t> after_reply_ { 0 };
         std::thread thread_ {};
@@ -1335,6 +1363,46 @@ TEST_CASE("A server that accepts the logon without a challenge gets no request t
         CHECK(server.received_after_reply() == 0u);
         // 서명만 요구하고 세션이 암호화를 요구하지 않으면 libsmb2가 공유 연결 전에 그만둔다.
         CHECK(server.tree_connected() == (expected.encrypt || expected.session_flags != 0));
+    }
+}
+
+TEST_CASE("An unsolicited oplock break does not hide a logon without a challenge", "[net][smb][android][server]")
+{
+    // libsmb2는 청하지 않은 통지에도 스스로 ack를 보내고, 그것이 보낸 요청의 수를 하나 올린다. 챌린지 없는 로그온이 챌린지를 거친
+    // 것과 같은 수가 되어도 공유 연결 다음의 요청은 나가지 않아야 한다.
+    struct logon
+    {
+        const char* name { "" };
+        luil::net::smb_signing signing { luil::net::smb_signing::automatic };
+        bool encrypt { false };
+        std::uint8_t session_flags { 0 };
+        smb_error_kind kind { smb_error_kind::none };
+    };
+
+    constexpr std::uint8_t encrypt_data { 4 };
+    const std::vector<logon> logons {
+        { "signing, the session asks for encryption", luil::net::smb_signing::automatic, false, encrypt_data, smb_error_kind::signing_failed },
+        { "signing and encryption", luil::net::smb_signing::automatic, true, encrypt_data, smb_error_kind::signing_failed },
+        { "encryption only", luil::net::smb_signing::follow_server, true, 0, smb_error_kind::cannot_connect },
+    };
+    for (const logon& expected : logons)
+    {
+        INFO(expected.name);
+        const negotiate_server server { 0x0300, 1, unchallenged_logon { expected.session_flags, false, std::nullopt, true } };
+        collector sink {};
+        const auto client { make_client(sink) };
+        smb_request request { list_on(server.server(), 2s) };
+        request.location.signing = expected.signing;
+        request.location.encrypt = expected.encrypt;
+        const smb_response refused { exchange(*client, sink, request, 0) };
+        INFO(describe(refused));
+        CHECK(refused.error.kind == expected.kind);
+        CHECK(refused.entries.empty());
+        REQUIRE(server.wait_closed(5s));
+        // 통지에 답한 뒤에 공유 연결의 답을 받았다. 막지 않으면 수만으로는 가릴 수 없는 자리다.
+        CHECK(server.break_acknowledged());
+        CHECK(server.tree_connected());
+        CHECK(server.received_after_reply() == 0u);
     }
 }
 
