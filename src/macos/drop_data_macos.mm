@@ -1,5 +1,6 @@
 #include "luil/win32/drop_data.h"
 
+#include "macos/drag_format_rules.h"
 #include "macos/macos_text.h"
 
 #import <AppKit/AppKit.h>
@@ -10,8 +11,7 @@
 // OS 끌어 놓기의 원시 데이터(`ui_action_context::native_drop_data`)를 읽는 도우미의 macOS 갈래다 (os-dragdrop-design.md).
 //  - macOS에서 원시 데이터는 끌기의 `NSPasteboard*`다. `on_drop` 안의 메인 thread에서만 읽는다.
 //  - 형식 이름은 붙여넣기 판의 형식(UTI, `drag_payload::formats`에 실린 것)이다. 여러 플랫폼에서 같은 코드가 돌도록 흔한 Win32
-//    이름도 받아 같은 뜻의 형식으로 옮긴다: `CF_UNICODETEXT`·`CF_TEXT`·`CF_OEMTEXT` → 글, `UniformResourceLocatorW`·`UniformResourceLocator`
-//    → 주소, `HTML Format` → HTML, `PNG` → PNG.
+//    이름도 받아 같은 뜻의 형식으로 옮긴다. 대응표는 drag_format_rules.h 하나다 (`drag_payload::formats`에 싣는 이름과 같다).
 //  - 가상 파일은 파일 약속(`NSFilePromiseReceiver`)이다. 약속의 이름은 약속을 받은(`receivePromisedFiles…`) 뒤에야 차므로
 //    `on_drop` 시점에 읽는 목록은 비어 있다. 끌기 형식에 약속 형식을 등록하지도 않아 약속만 실은 끌기는 오지 않는다.
 //    내용은 약속을 받아 폴더에 쓰는 비동기 일이라 `FileContents`를 바이트로 읽지 못한다 (빈 값이다).
@@ -24,15 +24,7 @@ namespace luil::win32 {
 
         [[nodiscard]] NSPasteboardType type_of(const std::u8string_view format)
         {
-            if (format == u8"CF_UNICODETEXT" || format == u8"CF_TEXT" || format == u8"CF_OEMTEXT")
-                return NSPasteboardTypeString;
-            if (format == u8"UniformResourceLocatorW" || format == u8"UniformResourceLocator")
-                return NSPasteboardTypeURL;
-            if (format == u8"HTML Format")
-                return NSPasteboardTypeHTML;
-            if (format == u8"PNG")
-                return NSPasteboardTypePNG;
-            return luil::macos::make_ns_string(format);
+            return luil::macos::make_ns_string(luil::macos::pasteboard_type_of(format));
         }
     }
 

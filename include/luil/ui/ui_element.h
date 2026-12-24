@@ -308,6 +308,8 @@ namespace luil {
         // OS에서 들어온 끌기에 실린 데이터 형식의 이름들이다 (데이터 객체가 알린 순서, 같은 이름은 한 번).
         //  - 등록 형식은 OS가 준 이름 그대로다 (`FileGroupDescriptorW`, `FileContents`, `UniformResourceLocatorW`,
         //    `HTML Format`). 표준 형식은 상수 이름이다 (`CF_HDROP`, `CF_UNICODETEXT`, `CF_DIB` …).
+        //  - macOS는 붙여넣기 판의 형식(UTI)을 싣고, 같은 뜻의 Win32 이름(`CF_UNICODETEXT`, `UniformResourceLocatorW`,
+        //    `HTML Format`, `PNG`, 파일이면 `CF_HDROP`)을 함께 싣는다. 대응표는 os-dragdrop-design.md에 있다.
         //  - 들어온 순간 받을지는 이 목록만 보고 정한다 (`drop_target::accepts`). 내용은 놓는 순간 꺼낸다
         //    (`ui_action_context::native_drop_data`).
         //  - 안에서 시작한 끌기는 비어 있다.

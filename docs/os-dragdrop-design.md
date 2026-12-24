@@ -148,5 +148,15 @@ drag event에는 표면 id가 실린다. 보조 창은 자기 tree에서 대상�
 
 - 들어옴·움직임·떠남은 Windows처럼 표시만 세우고(`file_drag_*_event`), 답과 놓기는 그 창의 tree에 직접 묻는다. popup 위는 받지 않는다 (Windows의 popup은 drop을 등록하지 않는다).
 - 효과는 늘 복사다. 놓는 순간의 수식 키는 Command·Control이 `control`, Option이 `alt`다.
-- 원시 데이터(`native_drop_data`)는 끌기의 `NSPasteboard*`다. [`drop_data.h`](../include/luil/win32/drop_data.h)의 도우미가 붙여넣기 판의 형식(UTI)을 읽고, 흔한 Win32 이름(`CF_UNICODETEXT`, `UniformResourceLocatorW`, `HTML Format`, `PNG`)을 같은 뜻의 형식으로 옮긴다. 가상 파일은 파일 약속(`NSFilePromiseReceiver`)의 이름만 읽고 내용은 바이트로 오지 않는다.
+- 형식 이름(`drag_payload::formats`)은 붙여넣기 판의 형식(UTI) 그대로에, 같은 뜻의 Win32 이름을 그 바로 뒤에 더해 싣는다. `has_format`은 글자 그대로 견주므로, Win32 이름으로 쓴 `accepts`가 두 플랫폼에서 같은 답을 내게 하려는 것이다. UTI를 지우지 않으므로 UTI를 보는 앱도 그대로다. 대응표는 [`drag_format_rules.h`](../src/macos/drag_format_rules.h) 하나다.
+
+  | UTI | 함께 싣는 이름 | 읽을 때 더 받는 이름 |
+  | --- | --- | --- |
+  | `public.utf8-plain-text` | `CF_UNICODETEXT` | `CF_TEXT`, `CF_OEMTEXT` |
+  | `public.url` | `UniformResourceLocatorW` | `UniformResourceLocator` |
+  | `public.html` | `HTML Format` | |
+  | `public.png` | `PNG` | |
+
+  파일 끌기면 `CF_HDROP`도 든다. 경로는 `files`로 읽는다. TIFF만 실은 그림처럼 Win32에 같은 이름이 없는 형식은 UTI만 실린다.
+- 원시 데이터(`native_drop_data`)는 끌기의 `NSPasteboard*`다. [`drop_data.h`](../include/luil/win32/drop_data.h)의 도우미가 붙여넣기 판의 형식(UTI)을 읽고, 위 표의 Win32 이름을 같은 뜻의 형식으로 옮긴다. 가상 파일은 파일 약속(`NSFilePromiseReceiver`)의 이름만 읽고 내용은 바이트로 오지 않는다.
 - 받는 element가 없으면 delegate가 `win32::window_delegate`를 구현했을 때 `on_file_dropped`로 물러선다.
