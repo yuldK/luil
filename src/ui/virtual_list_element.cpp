@@ -222,7 +222,10 @@ namespace luil {
                 // 구별되지 않는다 (기본 버튼의 채움과 초점 테를 가른 것과 같은 판단이다).
                 if (cursor_ && interaction.focus_visible && interaction.focused == list_)
                 {
-                    SkPaint outline { solid_paint(context.palette.accent) };
+                    // 초점 표시라 색은 초점 테의 것이다 (바탕과 3:1 이상). 행 전체를 칠한 채움은 테 밑까지 깔리고 고대비의
+                    // 채움은 그 색과 같은 highlight라 짝 색이다. 고른 자리 모양의 채움은 테보다 안쪽이라 테가 바탕 위에 남는다.
+                    const bool under { fill && drop_here == false && dragged == false && hover_shape_ == row_fill_shape::full };
+                    SkPaint outline { solid_paint(ink_over_hover_fill(context, under, context.palette.focus_ring)) };
                     outline.setStyle(SkPaint::kStroke_Style);
                     outline.setStrokeWidth(scale);
                     const float inset { scale * 0.5f };
