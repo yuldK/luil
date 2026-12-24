@@ -164,6 +164,48 @@ TEST_CASE("A healthy Direct3D surface keeps presenting through resizes and text 
     REQUIRE_FALSE(host->used_fallback());
 }
 
+TEST_CASE("A Direct3D surface that failed to resize reports errors until it is rebuilt", "[win32][renderer][direct3d][resize-failure]")
+{
+    if (hardware_direct3d_works() == false)
+        SKIP("There is no hardware Direct3D 12 adapter.");
+
+    // GPU를 요구한 표면은 CPU로 물러서지 않는다. 표면을 잃은 렌더러가 다음 그리기에서 스스로 답해야 한다.
+    const test_window window {};
+    luil::win32::composition_host composition {};
+    std::u8string error {};
+    const auto host { make_host(window, luil::renderer_mode::direct3d, {}, composition, error) };
+    REQUIRE(host != nullptr);
+    REQUIRE(host->resize(width, height, error));
+    REQUIRE(host->render(light_frame(), error));
+    const std::optional<unsigned int> presented { present_count(*host) };
+    REQUIRE(presented.has_value());
+
+    // Direct3D 12 텍스처 한 변의 상한(16384)을 넘는 크기는 스왑체인이 받지 않는다. 옛 표면은 그 전에 이미 놓였다.
+    constexpr int refused_width { 65536 };
+    REQUIRE_FALSE(host->resize(refused_width, height, error));
+    REQUIRE(error.starts_with(u8"Failed to resize the Direct3D swapchain"));
+    error.clear();
+    REQUIRE_FALSE(host->render(light_frame(), error));
+    REQUIRE_FALSE(error.empty());
+    // 글자 픽셀 배치를 바꾸는 frame도 같은 답이다.
+    luil::frame_state holed { light_frame() };
+    const std::array holes { luil::pixel_rect { 0, 0, 8, 8 } };
+    holed.holes = holes;
+    error.clear();
+    REQUIRE_FALSE(host->render(holed, error));
+    REQUIRE_FALSE(error.empty());
+    REQUIRE(present_count(*host) == presented);
+
+    // 옛 크기로 돌아와도 표면을 다시 만든다.
+    error.clear();
+    REQUIRE(host->resize(width, height, error));
+    REQUIRE(host->render(light_frame(), error));
+    REQUIRE(host->render(holed, error));
+    REQUIRE(error.empty());
+    REQUIRE(present_count(*host) == *presented + 2);
+    REQUIRE(host->backend() == luil::renderer_backend::direct3d);
+}
+
 TEST_CASE("Only the surface whose Direct3D frame failed falls back and shows the CPU frame", "[win32][renderer][direct3d]")
 {
     if (hardware_direct3d_works() == false)
