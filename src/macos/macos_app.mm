@@ -534,6 +534,13 @@ namespace luil::macos {
             return exit_code_;
         }
 
+        // frame은 그대로인데 화면에 설 것이 달라졌다 (웹뷰가 첫 문서를 다 읽었다).
+        void redraw()
+        {
+            mark_all_dirty();
+            pump();
+        }
+
         // 다른 thread가 깨웠다.
         void on_wake()
         {
@@ -3342,6 +3349,14 @@ namespace luil::macos {
             surface.webviews->set_focus_reporter([this, surface_id = surface.id](const std::u8string& id) {
                 if (host_ != nullptr)
                     host_->post_raw_input(access_focus_event { ui_element_id { ui_element_kind::webview, id }, surface_id, now() });
+            });
+            // 웹뷰의 delegate 안에서는 그리지 않는다. 그리면서 웹뷰 목록이 바뀌면 부르는 중인 delegate가 풀린다.
+            surface.webviews->set_redraw_requester([wake = wake_] {
+                const std::shared_ptr<wake_state> held { wake };
+                dispatch_async(dispatch_get_main_queue(), ^{
+                  if (held->target != nullptr)
+                      held->target->redraw();
+                });
             });
         }
 

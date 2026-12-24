@@ -42,6 +42,10 @@ namespace luil::macos {
         void set_deliver(std::function<void(app_message)> deliver);
         // 사용자가 페이지를 눌러 키보드 초점이 웹뷰로 갔다. 논리 초점을 그 자리표로 옮기는 길이다.
         void set_focus_reporter(std::function<void(const std::u8string& id)> reporter);
+        // 첫 문서를 다 읽어 보이는 것이 달라졌다 (위층이 나타나고 아래층 구멍이 열린다). 다시 그려 달라고 청하는 길이다.
+        //  - 앱이 웹뷰 사건에 답하지 않으면 다시 그릴 다른 계기가 없다.
+        //  - 웹뷰의 delegate 안에서 불린다. 받는 쪽은 그 자리에서 그리지 않고 run loop의 다음 차례로 넘긴다.
+        void set_redraw_requester(std::function<void()> requester);
 
         // frame의 웹뷰 목록과 맞춘다. 새 id는 세우고, 빠진 id는 거두고, 있는 id에는 정책과 새 revision의 명령을 낸다.
         //  - 앵커가 이 host의 표면 id인 웹뷰만 선다 (창마다 host 하나다).
@@ -87,6 +91,7 @@ namespace luil::macos {
         NSView* skia_view_ { nullptr };
         std::shared_ptr<std::function<void(app_message)>> deliver_ { std::make_shared<std::function<void(app_message)>>() };
         std::shared_ptr<std::function<void(const std::u8string&)>> focus_reporter_ { std::make_shared<std::function<void(const std::u8string&)>>() };
+        std::shared_ptr<std::function<void()>> redraw_requester_ { std::make_shared<std::function<void()>>() };
         std::u8string surface_ {};
         std::vector<std::unique_ptr<entry>> entries_ {};
     };
