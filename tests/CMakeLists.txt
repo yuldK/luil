@@ -1093,7 +1093,8 @@ if(LUIL_INSTALL)
             "-DVERSION=${PROJECT_VERSION}"
             "-DSKIA_ROOT=${LUIL_SKIA_ROOT}" "-DPIN_CHECK=${LUIL_CHECK_DEPENDENCY_PINS}"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/install_consumer.cmake")
-    set_tests_properties(luil_installed_consumer PROPERTIES TIMEOUT 120 LABELS "package")
+    # 설치·구성·빌드에 더해 핀을 어긋나게 한 구성을 두 번 더 한다.
+    set_tests_properties(luil_installed_consumer PROPERTIES TIMEOUT 300 LABELS "package")
 endif()
 
 # test 실행 파일도 라이브러리 resource(코디콘 폰트·라이선스·고지)를

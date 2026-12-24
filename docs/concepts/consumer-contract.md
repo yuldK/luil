@@ -58,6 +58,23 @@ configure는 Skia·WebView2 설치본 가운데 받기 스크립트가 만든 �
 
 1.0 전의 minor 판은 API를 깨뜨릴 수 있다. 그래서 설치 패키지는 **같은 minor만** 호환이라고 답한다. `find_package(luil 0.1)`은 설치된 0.1의 뒤 patch를 받아들이고 0.2는 configure에서 거절한다. 소비자는 minor를 올릴 때 요청하는 판번을 함께 올린다. 1.0부터는 같은 major를 호환으로 본다 ([`install.cmake`](../../cmake/install.cmake)). `add_subdirectory`로 들인 소비자는 판번 검사를 거치지 않으므로 핀을 올릴 때 직접 확인한다.
 
+## AddressSanitizer를 건 앱
+
+앱에 `/fsanitize=address`를 걸면 **ASan을 건 target마다 `luil_match_skia_asan_layout(<target>)`를 부른다.** `find_package(luil)`이나 `add_subdirectory` 뒤에서 쓸 수 있다.
+
+```cmake
+target_compile_options(my_app PRIVATE /fsanitize=address /Zi)
+target_link_libraries(my_app PRIVATE luil::luil)
+luil_match_skia_asan_layout(my_app)
+```
+
+Skia 패키지와 설치한 luil 라이브러리는 ASan 없이 지은 것이다. 그대로 두면 두 가지가 어긋난다.
+
+- Skia의 `SkTArray`는 ASan으로 컴파일하면 멤버가 하나 늘어, 그것을 품은 형의 크기와 멤버 자리가 라이브러리와 달라진다. 링크는 되고 실행 중에 남의 자리를 읽는다. 함수는 [skia_asan_layout.h](../../cmake/compiler/skia_asan_layout.h)를 그 target의 모든 소스 맨 앞에 들여 배치를 맞춘다.
+- 표준 라이브러리의 컨테이너 주석이 켜진 개체는 꺼진 라이브러리와 링크되지 않는다 (LNK2038). 함수는 `_DISABLE_STL_ANNOTATION`을 정의한다. 그래서 `vector`의 size와 capacity 사이를 읽는 오류는 잡지 못한다.
+
+컴파일 옵션은 소비자가 건다. 패키지 구성은 그 옵션을 알 수 없어 자동으로 붙이지 않는다. 함수가 받는 target은 luil이나 Skia를 링크해 Skia의 include 경로를 가진 것이다. luil을 링크하지 않는 ASan target이 같은 실행 파일에 들면 거기에는 `_DISABLE_STL_ANNOTATION`만 정의한다. `add_subdirectory`로 들이며 luil까지 계측하면 `luil_match_skia_asan_layout(luil::skia)`도 불러 luil의 소스에 같은 것을 건다. Debug의 `/RTC1`은 `/fsanitize=address`와 함께 설 수 없으므로 최적화한 구성에서 건다.
+
 ## 제3자 고지
 
 luil을 링크한 앱에는 다른 사람이 만든 코드와 자산이 함께 들어간다. 그 라이선스 원문을 앱과 함께 배포하는 것은 플랫폼에 상관없이 앱의 몫이다. luil 자체 소스와 문서는 [MIT 라이선스](../../LICENSE)를 따르고, Codicons와 의존성에는 각 원본의 라이선스가 적용된다.

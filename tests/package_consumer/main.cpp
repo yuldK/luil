@@ -17,6 +17,11 @@
 #include <utility>
 #include <vector>
 
+// CMakeLists가 이 target에 `luil_match_skia_asan_layout`을 걸었다. 그 함수의 강제 include가 붙어야 이 guard가 선다.
+#ifndef SkASAN_DEFINED
+    #error "skia_asan_layout.h was not force-included."
+#endif
+
 int main()
 {
     const HMODULE module { GetModuleHandleW(nullptr) };

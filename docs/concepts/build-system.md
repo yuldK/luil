@@ -70,7 +70,7 @@ ctest --preset vs2026-asan
 - Release만 받는다. Debug가 거는 `/RTC1`은 `/fsanitize=address`와 함께 설 수 없다.
 - Skia 패키지는 계측하지 않은 것을 그대로 쓴다. Skia 안에서 난 오류는 heap 함수와 `memcpy` 같은 가로챈 함수를 지날 때만 잡힌다.
 - 표준 라이브러리의 컨테이너 주석(`_DISABLE_STL_ANNOTATION`)은 끈다. 계측하지 않은 Skia와 링크되지 않기 때문이다. 그래서 `vector`의 size와 capacity 사이를 읽는 오류는 잡지 못한다.
-- Skia의 일부 형은 ASan으로 컴파일하면 멤버가 하나 늘어 패키지와 크기가 어긋난다. [skia_asan_layout.h](../../cmake/compiler/skia_asan_layout.h)를 모든 소스의 맨 앞에 들여 배치를 맞춘다.
+- Skia의 일부 형은 ASan으로 컴파일하면 멤버가 하나 늘어 패키지와 크기가 어긋난다. [skia_asan_layout.h](../../cmake/compiler/skia_asan_layout.h)를 모든 소스의 맨 앞에 들여 배치를 맞춘다. ASan을 건 소비자 앱이 같은 것을 거는 길은 [소비자 계약](consumer-contract.md#addresssanitizer를-건-앱)에 있다.
 - MSVC에는 UndefinedBehaviorSanitizer와 ThreadSanitizer가 없다. 이 구성은 메모리 오류만 본다.
 
 ### 퍼징
