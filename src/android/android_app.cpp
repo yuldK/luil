@@ -1420,6 +1420,8 @@ namespace luil::android {
                         finish();
                     else if (command == ui_command::text_edit_menu)
                         open_edit_menu();
+                    else if (command == ui_command::window_toggle_fullscreen)
+                        warn_fullscreen_command();
                 }
                 for (const app_ui_command& command : host_->take_app_ui_commands())
                     if (environment_.delegate != nullptr)
@@ -1428,6 +1430,15 @@ namespace luil::android {
                     execute_clipboard(request);
                 for (const capture_command& command : host_->take_capture_requests())
                     refuse_capture(command);
+            }
+
+            // 전체 화면 전환이 없다. 단추가 듣지 않는 까닭을 한 번 남긴다.
+            void warn_fullscreen_command()
+            {
+                if (warned_fullscreen_command_)
+                    return;
+                warned_fullscreen_command_ = true;
+                log_error(u8"ui_command::window_toggle_fullscreen is not supported on Android and is ignored.");
             }
 
             // glue가 모아 둔 입력을 luil 입력 이벤트로 옮겨 input thread에 보낸다.
@@ -2094,6 +2105,8 @@ namespace luil::android {
                     host_->post_app_message(std::move(*message));
                 else if (const auto* const command { std::get_if<ui_command>(&action) }; command != nullptr && (*command == ui_command::window_close || *command == ui_command::application_exit))
                     finish();
+                else if (command != nullptr && *command == ui_command::window_toggle_fullscreen)
+                    warn_fullscreen_command();
                 else if (const auto* const command { std::get_if<app_ui_command>(&action) }; command != nullptr && environment_.delegate != nullptr)
                     environment_.delegate->execute_app_ui_command(*host_, *command);
                 else if (const auto* const copy { std::get_if<clipboard_copy_request>(&action) }; copy != nullptr)
@@ -2327,6 +2340,7 @@ namespace luil::android {
             bool warned_windows_ { false };
             bool warned_docked_ { false };
             bool warned_window_state_ { false };
+            bool warned_fullscreen_command_ { false };
             // 실패를 알린 웹뷰다 (`report_webviews`).
             std::vector<webview_placement> unhosted_webviews_ {};
             std::u8string ime_surface_ {};
