@@ -157,7 +157,7 @@ frame->taskbar.jump_list = list;
 ### Win32
 
 - `application_window`가 `jump_list_writer` 하나를 쥔다. `create()`가 `config_.identity.id`와 실행 파일 경로로 설정한다. smoke 모드는 host가 없어 적용 자리에 오지 않는다.
-- 적용 자리는 [win32_window.cpp](../src/win32/win32_window.cpp)의 `synchronize_taskbar`다. 주 창 단추를 맞춘 다음, 독립 창을 훑기 전에 `frame->taskbar.jump_list`로 `jump_list_writer::apply`를 부르고 보고를 `make_jump_list_message`로 게시한다. 이 함수는 게시 wake와 단추 생성 메시지가 부르는데, 값 비교라 단추 생성에서 다시 짓지 않는다.
+- 적용 자리는 [application_window_shell.cpp](../src/win32/application_window_shell.cpp)의 `synchronize_taskbar`다. 주 창 단추를 맞춘 다음, 독립 창을 훑기 전에 `frame->taskbar.jump_list`로 `jump_list_writer::apply`를 부르고 보고를 `make_jump_list_message`로 게시한다. 이 함수는 게시 wake와 단추 생성 메시지가 부르는데, 값 비교라 단추 생성에서 다시 짓지 않는다.
 - 셸 개체는 호출마다 만들고 놓는다. 쥐어 둘 상태가 없고 목록을 바꾸는 일이 드물다. 모두 `ComPtr`이고 새로 링크할 라이브러리는 없다(`ole32`·`shell32`는 이미 있다).
 - 레이어드 표시와 Direct3D 합성 창은 같다. 창을 쓰지 않는다.
 
