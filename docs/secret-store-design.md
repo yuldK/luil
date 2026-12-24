@@ -47,8 +47,10 @@ static_cast<void>(luil::erase_secret(u8"my-app", u8"server/admin"));
 
 Android Keystore의 AES-256-GCM 키로 값을 암호화해 앱 내부 저장소의 파일에 둔다.
 
-- 키는 `service`마다 하나다(별칭 `luil-secret:<service>`). Keystore 밖으로 나오지 않는다. 처음 쓸 때 짓는다(`KeyGenParameterSpec`, GCM·패딩 없음).
-- 파일은 `<files>/luil-secrets/<service와 name의 16진>`이다. 판 번호 1바이트, IV 12바이트, 암호문과 태그 순이다. 임시 파일 쓰기와 닫기가 끝난 뒤 이름을 바꾼다. 쓰기, 닫기 또는 이름 바꾸기가 실패하면 기존 파일을 보존하고 임시 파일 정리를 시도한다.
+- 키는 `service`마다 하나다(별칭 `luil-secret:<service의 16진>`). Keystore 밖으로 나오지 않는다. 처음 쓸 때 짓는다(`KeyGenParameterSpec`, GCM·패딩 없음).
+- 파일 이름은 `<service의 16진>-<name의 16진>`이고 `<files>/luil-secrets/`에 둔다.
+- **이름에 길이 제한이 없다.** 파일 이름 하나는 255바이트까지라 16진 이름에 임시 파일의 `.tmp`를 붙여 넘으면(두 이름의 합이 125바이트를 넘으면) `sha256-<그 16진 이름의 SHA-256>`을 파일 이름으로 쓴다. 16진 이름의 파일이 있을 수 없는 `service`(124바이트를 넘는 것)는 별칭도 `luil-secret:sha256-<16진의 SHA-256>`이다. 상한 안의 이름은 해시하지 않는다. 그 이름으로 저장해 둔 파일과 키를 그대로 찾아야 하고, 키가 없다고 읽히면 파일을 지우기 때문이다. 규칙은 [`secret_name_rules.h`](../src/android/secret_name_rules.h)에 있다.
+- 파일 내용은 판 번호 1바이트, IV 12바이트, 암호문과 태그 순이다. 임시 파일 쓰기와 닫기가 끝난 뒤 이름을 바꾼다. 쓰기, 닫기 또는 이름 바꾸기가 실패하면 기존 파일을 보존하고 임시 파일 정리를 시도한다.
 - **Java 0줄이다.** Keystore와 Cipher는 JNI로 프레임워크 클래스를 부른다. HTTP client가 `HttpURLConnection`을 부르는 길과 같다. 앱 클래스를 찾지 않으므로 어느 thread에서든 class loader 문제가 없다.
 - 앱을 지우면 키와 파일이 함께 사라진다. 기기 백업에 파일이 실려 가도 키가 없어 다른 기기에서는 풀리지 않는다. 그때는 `failed`가 아니라 항목을 지우고 `not_found`로 답한다. 앱은 다시 로그인하라고 하면 된다.
 - 판 번호가 모르는 값이거나 파일이 짧으면 `failed`다.
@@ -86,6 +88,7 @@ keychain의 일반 암호 항목이다. 구현은 macOS와 한 파일([`secret_s
 ## 검증
 
 - `tests/secret_store_tests.cpp`(Windows): 시험 계정용 키로 읽기·쓰기·덮어쓰기·삭제, 이름의 충돌 방지와 옛 키의 명시적 복사를 검증한다. 테스트가 쓴 자격 증명은 그 자리에서 지운다.
+- `tests/android_secret_name_tests.cpp`(core test): Android의 파일 이름과 키 별칭 규칙, 그 상한의 경계와 SHA-256을 본다.
 - `tests/android_jni_order_tests.cpp`(Android): 가짜 JNI와 `/dev/full`을 사용해 닫기 중 쓰기가 실패했을 때 기존 파일이 보존되고 임시 파일이 정리되는지 검증한다. 모바일 데모의 "기기" 페이지("한 바퀴 돌려 보기")에서 실제 Keystore로 쓰기·읽기·덮어쓰기·지우기·없는 항목을 확인한다.
 - `tests/secret_store_tests.cpp`(macOS, `luil_macos_platform_tests`): 같은 파일이 실제 keychain으로 읽기·쓰기·덮어쓰기·삭제·상한·빈 값, 슬래시와 대소문자의 구분, NUL 이름과 잘못된 UTF-8의 거절, 이전의 `unsupported`를 본다. 묻는 창 없이 돈다.
 - 데모 "입력과 다이얼로그" 페이지의 "비밀 저장소 확인" 단추가 같은 차례를 Windows에서 돌려 결과를 옆 줄에 적는다.

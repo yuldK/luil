@@ -984,6 +984,7 @@ if(LUIL_PLATFORM STREQUAL "android")
         android/android_window_control.h
         "${public_headers}/app/secret_store.h"
         android/secret_store_android.cpp
+        android/secret_name_rules.h
         "${public_headers}/app/platform_services.h"
         android/atomic_file_rules.h
         android/errno_text.h
