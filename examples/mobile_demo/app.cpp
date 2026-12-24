@@ -428,7 +428,7 @@ namespace mobile_demo {
         if (page == page_popups)
             return wrap_scroll(page, popups_.build(width, scale), height, scale);
         if (page == page_inspector)
-            return wrap_scroll(page, inspector_.build(width, scale), height, scale);
+            return wrap_scroll(page, inspector_.build(width, scale, theme_.style()), height, scale);
         if (page == page_theme)
             return wrap_scroll(page, theme_.build(width, scale), height, scale);
         if (page == page_sheets)

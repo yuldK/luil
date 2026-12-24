@@ -3,7 +3,10 @@
 #include "demo/inspector_state.h"
 #include "mobile_demo/common.h"
 
+#include "luil/theme/ui_style.h"
 #include "luil/ui/ui_inspect.h"
+
+#include <memory>
 
 namespace mobile_demo {
     // 실행 중 검사기 overlay다 (inspector-design.md). 손가락만 있는 화면이라 집기는 탭한 칸(focused)과 누르는 동안(pressed),
@@ -13,7 +16,8 @@ namespace mobile_demo {
     {
     public:
         bool handle(const luil::app_message& message);
-        [[nodiscard]] page_content build(float width, float scale);
+        //  - `style`은 셸이 화면을 배치하는 스타일이다. 요소를 세고 선택을 옮기는 tree도 이 스타일로 배치한다. 비면 내장 스타일이다.
+        [[nodiscard]] page_content build(float width, float scale, std::shared_ptr<const luil::ui_style> style = {});
         // frame에 실을 설정이다 (`ui_frame::inspector`).
         [[nodiscard]] luil::inspector_config config() const;
         [[nodiscard]] const demo::inspector_state& state() const noexcept;
@@ -24,8 +28,9 @@ namespace mobile_demo {
         [[nodiscard]] luil::ui_tree page_tree() const;
 
         demo::inspector_state state_ { luil::inspector_pick::focused };
-        // 마지막으로 지은 폭과 배율이다. 선택 이동이 같은 크기의 tree 위에서 움직인다.
+        // 마지막으로 지은 폭과 배율과 스타일이다. 선택 이동이 같은 배치의 tree 위에서 움직인다.
         float width_ { 400.0f };
         float scale_ { 1.0f };
+        std::shared_ptr<const luil::ui_style> style_ {};
     };
 }
