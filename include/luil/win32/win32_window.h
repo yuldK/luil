@@ -160,7 +160,7 @@ namespace luil::win32 {
         waiting,
         // 셸 호출이 모두 성공했다.
         applied,
-        // 셸 개체(`ITaskbarList3`)를 만들지 못했다 — `com_sta_scope`가 없는 앱 등.
+        // 셸 개체(`ITaskbarList3`)를 만들지 못했다.
         unavailable,
         // 셸 호출이 실패했다. `error`가 그 까닭이다.
         failed,
@@ -188,7 +188,7 @@ namespace luil::win32 {
         applied,
         // 이 앱의 목록을 지웠다.
         removed,
-        // 셸 개체(`ICustomDestinationList`)를 만들지 못했다. `com_sta_scope`가 없는 앱 등이다.
+        // 셸 개체(`ICustomDestinationList`)를 만들지 못했다.
         unavailable,
         // 요청이 규칙 밖이거나 셸 호출이 실패했다. `error`가 그 까닭이다.
         failed,
@@ -536,18 +536,20 @@ namespace luil::win32 {
     };
 
     // 실행 module은 라이브러리가 스스로 얻는다 (Win32 HINSTANCE를 받지 않는다).
+    //  - 부른 thread에 COM STA와 OLE를 스스로 세우고 돌아올 때 놓는다. 앱이 이미 STA를 세웠으면 그대로 두고 함께 쓴다.
+    //    그 thread가 MTA로 초기화돼 있으면 창을 만들지 않고 시작 실패를 알린 뒤 1을 돌려준다.
     int run_application_window(const window_config& config, const window_environment& environment);
 
     // wWinMain 앞머리의 공통 준비다.
     // DPI 인지는 창을 만들기 전에 한 번 켠다.
     void enable_per_monitor_dpi_awareness() noexcept;
 
-    // COM STA와 OLE를 잡는 RAII다 (파일 dialog·TSF·OS 파일 끌기·접근성이 요구).
-    // 실패해도 앱은 뜨되 해당 기능이 조용히 꺼진다.
-    //  - 접근성만은 조용히 꺼지지 않는다. UIA provider는 모든 호출을 창 thread로
-    //    모으는 것(`ProviderOptions_UseComThreading`)을 전제로 표면 상태를 잠그지
-    //    않는데, 그 전제가 곧 이 STA다
-    //    (accessibility-action-design.md).
+    // COM STA와 OLE를 잡는 RAII다 (파일 dialog·TSF·OS 파일 끌기·접근성이 요구). 겹쳐 잡아도 된다.
+    //  - `run_application_window`가 스스로 잡으므로 창에는 필요 없다. 앱이 그 앞이나 뒤에 COM을 쓰거나, 창이 끝난 뒤까지
+    //    COM 개체를 쥐면 앱이 더 넓게 잡는다.
+    //  - UIA provider는 모든 호출을 창 thread로 모으는 것(`ProviderOptions_UseComThreading`)을 전제로 표면 상태를 잠그지
+    //    않는데, 그 전제가 곧 이 STA다 (accessibility-action-design.md).
+    //  - 그 thread가 MTA로 초기화돼 있으면 `succeeded()`가 거짓이다.
     class com_sta_scope
     {
     public:

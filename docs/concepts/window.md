@@ -2,6 +2,8 @@
 
 [`run_application_window`](../../include/luil/win32/win32_window.h)는 Win32 메시지와 luil 스레드 모델 사이를 연결한다. UI thread는 메시지를 raw event로 번역하고, 게시된 frame/tree/snapshot을 모아 그리며, 창 조작·clipboard·TSF·파일 dialog처럼 UI thread가 필요한 작업을 실행한다.
 
+부른 thread의 COM STA와 OLE도 이 함수가 세우고 돌아올 때 놓는다. 접근성·TSF·파일 끌기·셸 개체가 모두 이것을 전제하므로 앱이 잊을 수 있는 준비로 두지 않는다. 앱이 이미 STA를 세웠으면(`com_sta_scope`) 겹쳐 잡는다. MTA로 초기화된 thread에서 부르면 창을 만들지 않고 시작 실패를 알린 뒤 1을 돌려준다. 앱이 창이 끝난 뒤까지 COM 개체를 쥐면 앱이 `com_sta_scope`를 더 넓게 잡는다.
+
 ## 표면
 
 창 종류별 procedure를 복제하지 않고 공통 `window_surface`에 입력·cursor·focus·drop·render 동작을 둔다. `caption_surface`는 custom caption과 비클라이언트 hit test를 더하고, `main_surface`, `secondary_surface`, `popup_surface`가 각 창의 수명과 배치를 조립한다. 표면마다 HWND, renderer, tree, scale, id가 있다. 주 창 id는 비어 있다.

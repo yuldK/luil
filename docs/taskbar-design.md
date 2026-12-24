@@ -65,7 +65,7 @@ namespace luil::win32 {
         off,         // 요청이 기본값이다. 셸에 걸린 것이 없다
         waiting,     // 요청이 있으나 단추가 아직 없다 (설 때까지, 주 창이 숨은 동안)
         applied,     // 셸 호출이 모두 성공했다
-        unavailable, // ITaskbarList3를 만들지 못했다 (com_sta_scope가 없는 앱 등)
+        unavailable, // ITaskbarList3를 만들지 못했다
         failed,      // 셸 호출이 실패했다. error에 HRESULT가 있다
     };
 
@@ -143,8 +143,8 @@ namespace luil::win32 {
 
 ### Win32
 
-- `application_window::create()`가 창을 만든 뒤 `taskbar_button`을 연다. `CoCreateInstance(CLSID_TaskbarList, ...)`와 `HrInit()`이다. COM 포인터는 `Microsoft::WRL::ComPtr`다([file_dialog.cpp](../src/win32/file_dialog.cpp)와 같다). 새로 링크할 라이브러리는 없다. 호출은 UI thread의 STA에서만 한다. 개체를 만들면 능력 플래그가 참이다. `com_sta_scope`가 없으면 만들지 못해 거짓이고 보고는 `unavailable`이다.
-- 개체 하나를 모든 창이 나눠 쓴다. `HWND`를 인자로 받는다. `WM_DESTROY`에서 아이콘 핸들을 풀고 개체를 놓는다. `com_sta_scope`는 `wWinMain`의 지역이라 더 늦게 끝난다.
+- `application_window::create()`가 창을 만든 뒤 `taskbar_button`을 연다. `CoCreateInstance(CLSID_TaskbarList, ...)`와 `HrInit()`이다. COM 포인터는 `Microsoft::WRL::ComPtr`다([file_dialog.cpp](../src/win32/file_dialog.cpp)와 같다). 새로 링크할 라이브러리는 없다. 호출은 UI thread의 STA에서만 한다. 개체를 만들면 능력 플래그가 참이다. 셸 개체를 만들지 못하면 거짓이고 보고는 `unavailable`이다.
+- 개체 하나를 모든 창이 나눠 쓴다. `HWND`를 인자로 받는다. `WM_DESTROY`에서 아이콘 핸들을 풀고 개체를 놓는다. STA는 `run_application_window`가 창보다 먼저 세워 더 늦게 끝난다.
 - 등록 메시지는 `window_surface::handle_surface_message` 머리에서 `shell_event_of(message)`로 걸러 `surface_context::handle_shell_event(surface, event)`로 소유자에게 알린다(`shell_event`는 사건 enum의 이름이라 가상 함수는 `handle_`을 붙였다). 주 창과 보조 창의 프로시저가 둘 다 마지막에 이 함수를 부르므로 사본이 하나다. 소유자는 `taskbar_button_created`를 그 표면의 `HWND`로 `taskbar_button`에 넘긴다.
 - 독립 창은 같은 적용 자리에서 `frame->windows`를 훑어 `independent`인 것의 `HWND`로 적용한다. 창을 만든 직후(`create_secondary`)와 주 창을 만든 직후에 `allow_shell_events`를 건다.
 - 레이어드 표시나 Direct3D 합성 창도 작업 표시줄 단추는 같다.

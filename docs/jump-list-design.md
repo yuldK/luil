@@ -60,7 +60,7 @@ namespace luil::win32 {
     {
         applied,     // 작업 목록을 지었다
         removed,     // 목록을 지웠다
-        unavailable, // 셸 개체(ICustomDestinationList)를 만들지 못했다 (com_sta_scope가 없는 앱 등)
+        unavailable, // 셸 개체(ICustomDestinationList)를 만들지 못했다
         failed,      // 요청이 규칙 밖이거나 셸 호출이 실패했다. error에 까닭이 있다
     };
 
@@ -118,7 +118,7 @@ frame->taskbar.jump_list = list;
 
 **다시 짓기.** 아래 순서다. 중간에 실패하면 `AbortList`로 거두고 `failed`다.
 
-1. `CoCreateInstance(CLSID_DestinationList)`. 실패하면 `unavailable`이다. UI thread의 STA(`com_sta_scope`)에서 부른다.
+1. `CoCreateInstance(CLSID_DestinationList)`. 실패하면 `unavailable`이다. UI thread의 STA(`run_application_window`가 세운다)에서 부른다.
 2. 앱 식별이 있으면 `SetAppID(identity.id)`. 없으면 부르지 않고 셸이 실행 파일에서 짓는 기본 식별을 쓴다(결정 5).
 3. `BeginList`. 사용자가 지운 항목 목록이 오지만 작업 범주는 사용자가 지울 수 없어 읽지 않는다.
 4. `CLSID_EnumerableObjectCollection`에 링크를 차례로 넣고 `AddUserTasks`.
