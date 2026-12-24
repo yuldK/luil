@@ -85,7 +85,7 @@ namespace {
 
 TEST_CASE("macOS accessibility maps every role to an AX role")
 {
-    for (int role { static_cast<int>(access_role::none) }; role <= static_cast<int>(access_role::menu_bar); ++role)
+    for (int role { static_cast<int>(access_role::none) }; role <= static_cast<int>(access_role::heading); ++role)
     {
         const luil::macos::ax_role_names names { luil::macos::ax_role_of(info_of(static_cast<access_role>(role))) };
         CAPTURE(role);
@@ -222,6 +222,17 @@ TEST_CASE("macOS accessibility values follow the AppKit conventions")
         const access_info row { info_of(access_role::list_item, u8"Inbox") };
         REQUIRE(luil::macos::ax_label_of(row) == u8"Inbox");
         REQUIRE(luil::macos::ax_value_of(row).kind == ax_value_kind::none);
+    }
+
+    SECTION("a heading reads its level as the value and its text as the label")
+    {
+        access_info heading { info_of(access_role::heading, u8"Setup") };
+        heading.heading_level = 2;
+        REQUIRE(luil::macos::ax_role_of(heading) == luil::macos::ax_role_names { "AXHeading" });
+        REQUIRE(luil::macos::ax_value_of(heading) == luil::macos::ax_value { ax_value_kind::number, 2.0 });
+        REQUIRE(luil::macos::ax_label_of(heading) == u8"Setup");
+        // 누를 것이 없는 글이다.
+        REQUIRE(luil::macos::ax_action_request(heading, luil::macos::ax_action::press).has_value() == false);
     }
 
     SECTION("an empty text field still has a text value")

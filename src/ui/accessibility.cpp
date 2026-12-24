@@ -141,6 +141,11 @@ namespace luil {
         return info;
     }
 
+    int access_heading_level(const access_info& info) noexcept
+    {
+        return info.role == access_role::heading ? std::clamp(info.heading_level, 1, 9) : 0;
+    }
+
     std::vector<const ui_element*> access_children(const ui_element& element)
     {
         std::vector<const ui_element*> children {};

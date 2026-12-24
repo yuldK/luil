@@ -172,6 +172,9 @@ namespace luil::macos {
             return { "AXSplitter" };
         case access_role::menu_bar:
             return { "AXMenuBar" };
+        // 제목이다. WebKit의 제목과 같이 수준은 AXValue, 글은 label이다.
+        case access_role::heading:
+            return { "AXHeading" };
         case access_role::none:
             break;
         }
@@ -212,6 +215,8 @@ namespace luil::macos {
         case access_role::radio_button:
         case access_role::tab:
             return { ax_value_kind::number, info.checked == true || info.selected == true ? 1.0 : 0.0 };
+        case access_role::heading:
+            return { ax_value_kind::number, static_cast<double>(access_heading_level(info)) };
         default:
             break;
         }
