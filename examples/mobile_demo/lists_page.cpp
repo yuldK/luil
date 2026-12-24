@@ -18,11 +18,10 @@
 
 namespace mobile_demo {
     namespace {
-        // 목록 배치의 길이들이다 (논리 픽셀).
-        constexpr float list_row_height { 30.0f };
-        constexpr float tree_row_height { 24.0f };
+        // 목록 배치의 길이들이다 (논리 픽셀). 누르는 행의 높이는 상수가 아니라 `pressed_row_height`다.
         constexpr float panel_inset { 8.0f };
         constexpr float top_row_gap { 12.0f };
+        // 묶은 목록의 내용 줄은 누르지 않는 글이라 손가락 높이가 필요 없다. 누르는 머리행의 높이는 스타일이 정한다.
         constexpr float grouped_row_height { 22.0f };
         // 두 판이 반드시 받는 높이와, 나눈 자리를 잡는 손잡이의 두께다.
         // 손잡이는 두 판 사이의 한 칸을 차지하며, 그 칸의 총량은 배치 계산에 포함된다.
@@ -32,7 +31,6 @@ namespace mobile_demo {
         // 두 판 밖에서 늘 자리를 차지하는 것들의 합이다 (여백·힌트·간격·손잡이).
         // 목록 셋을 나란히 둘 수 있는 폭이다 (논리 픽셀). 그보다 좁으면 하나씩 고른다.
         constexpr float wide_lists_width { 720.0f };
-        constexpr float view_choice_height { 36.0f };
         // 되돌리기 단추 둘과 그 아래 상태 글이 차지하는 높이와 단추의 폭·간격이다. 단추는 손가락 높이를 지킨다.
         constexpr float history_button_width { 120.0f };
         constexpr float history_gap { 8.0f };
@@ -62,9 +60,14 @@ namespace mobile_demo {
             { u8"README.md", u8"README.md", 0, false },
         };
 
+        // 누르는 목록 행의 높이다 (끌어 옮기기·펼치기·고르기).
+        [[nodiscard]] float pressed_row_height() noexcept
+        {
+            return pressable_height(luil::default_ui_style().metrics.controls.row_height);
+        }
+
         // --- 가상 목록 (세 번째 판) ---
         // 치수와 모델 크기다.
-        constexpr float log_row_height { 26.0f };
         // 커서와 고른 항목을 함께 적는 아래 줄이다.
         // 둘이 갈라져 있다는 것이 화면에 보여야 `move`와 `select`를 왜 나눴는지가
         // 예제에서 읽힌다 — 상태 이름만으로는 아무도 그 차이를 보지 못한다.
@@ -311,9 +314,10 @@ namespace mobile_demo {
         float header_height { 0.0f };
         if (narrow)
         {
-            column->add(make_view_choice(), view_choice_height);
+            const float view_height { pressable_height(luil::default_ui_style().metrics.controls.choice_height) };
+            column->add(make_view_choice(), view_height);
             column->add_gap(8.0f);
-            header_height = view_choice_height + 8.0f;
+            header_height = view_height + 8.0f;
         }
         else
         {
@@ -460,9 +464,10 @@ namespace mobile_demo {
                 hidden_below = node.depth;
         }
 
-        const float content_height { static_cast<float>(config.items.size()) * tree_row_height };
+        const float row_height { pressed_row_height() };
+        const float content_height { static_cast<float>(config.items.size()) * row_height };
         tree_scroll_ = luil::clamp_scroll(content_height, viewport_height, tree_scroll_);
-        config.row_height = tree_row_height;
+        config.row_height = row_height;
         config.scroll_offset = tree_scroll_;
         config.selected = tree_selected_;
         config.select = [](const std::u8string& key) { return luil::make_app_action(tree_select_intent { key }); };
@@ -490,7 +495,8 @@ namespace mobile_demo {
     {
         // 스크롤 값을 창 높이에 맞춰 다듬는다.
         // clamp_scroll은 목록의 arrange와 같은 식이라 앱 상태와 목록이 같은 값을 본다.
-        const float content_height { static_cast<float>(items_.size()) * list_row_height };
+        const float row_height { pressed_row_height() };
+        const float content_height { static_cast<float>(items_.size()) * row_height };
         scroll_ = luil::clamp_scroll(content_height, viewport_height, scroll_);
 
         // 앱이 대는 것은 항목·스크롤 값과 메시지 factory뿐이다.
@@ -504,7 +510,7 @@ namespace mobile_demo {
             item.label = value;
             config.items.push_back(std::move(item));
         }
-        config.row_height = list_row_height;
+        config.row_height = row_height;
         config.scroll_offset = scroll_;
         config.reorder = [](const std::u8string& moved, const std::u8string& target) { return luil::make_app_action(reorder_intent { moved, target }); };
         // 세로 목록이라 끄는 동안은 위아래 화살표다 (평소 모양 grab은 라이브러리가 고른다).
@@ -535,7 +541,8 @@ namespace mobile_demo {
         // 다듬기의 기준이 실제 창 높이여야 하므로 여기서 미리 뺀다 — `add_flexible`이
         // 나눠 줄 값을 눈대중으로 적으면 앱과 목록이 다른 창을 재게 된다.
         const float list_height { viewport_height - log_footer_height - log_footer_gap };
-        const float content_height { luil::virtual_list_content_height(log_items_, log_row_height) };
+        const float row_height { pressed_row_height() };
+        const float content_height { luil::virtual_list_content_height(log_items_, row_height) };
         // 다른 두 목록과 같은 자리에서 같은 식으로 다듬는다.
         // 앱이 든 값과 목록이 재는 값이 어긋나면 커서를 따라가는 스크롤이 한 번에
         // 닿지 못한다 — 목록은 다듬은 값에서, 앱은 원값에서 델타를 세기 때문이다.
@@ -548,7 +555,7 @@ namespace mobile_demo {
         config.items = log_items_;
         config.selected = log_selected_;
         config.cursor = log_cursor_;
-        config.row_height = log_row_height;
+        config.row_height = row_height;
         config.scroll_offset = log_scroll_;
         // 기본 행은 이름 한 줄이다. 색인 badge와 오른쪽 보조 칸은 앱의 것이라
         // 여기서 짓는다 (그 둘 말고는 전부 목록이 쥔다).
