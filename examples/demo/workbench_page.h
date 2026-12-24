@@ -127,6 +127,27 @@ namespace demo {
         std::u8string column {};
     };
 
+    // 머리글 커서의 Alt+←·→와 보조 기술의 값 설정이 폭을 이 값으로 정하자고 한다 (논리 픽셀, 절대 값).
+    struct workbench_resize_to_intent
+    {
+        std::u8string column {};
+        float width { 0.0f };
+    };
+
+    // 표의 머리글 줄에 선 키보드 커서를 이 열로 옮긴다. 빈 키면 본문이다 (보기 상태라 걸음이 쌓이지 않는다).
+    struct workbench_header_column_intent
+    {
+        std::u8string column {};
+    };
+
+    // 머리글의 열 메뉴를 연다 (우클릭, 머리글 커서의 Shift+F10·메뉴 키). 메뉴는 그 자리에 선다 (물리 픽셀).
+    struct workbench_column_menu_intent
+    {
+        std::u8string column {};
+        float x { 0.0f };
+        float y { 0.0f };
+    };
+
     struct workbench_change_scroll_intent
     {
         float delta { 0.0f };
@@ -356,6 +377,9 @@ namespace demo {
         [[nodiscard]] std::vector<change>::iterator find_change(const std::u8string& key);
         // 모델이 바뀐 뒤 선택을 새 보기에 맞춘다.
         void reconcile(const std::vector<luil::virtual_list_item>& previous);
+        // 그 열의 폭을 `delta`만큼 바꾸는 걸음을 쌓고 적용한다. 최소 폭에 닿아 바뀌지 않으면 걸음도 없다.
+        void resize_column(const std::u8string& key, float delta, bool merge);
+        [[nodiscard]] std::vector<luil::table_column>::const_iterator find_column(const std::u8string& key) const;
         // 선택한 행들(없으면 커서 행)의 스테이지를 정한다.
         void stage_selection(bool staged);
         // 이 행들의 스테이지를 `staged`로 정하는 걸음을 쌓고 적용한다. 바뀌는 행이 없으면 걸음도 없다.
@@ -401,6 +425,10 @@ namespace demo {
         // 체크·스테이지·버리기·열 폭의 실행 취소 기록이다. 상태는 handle에서만 바뀌고 기록은 그 메시지만 쥔다.
         luil::undo_stack history_ {};
         std::vector<luil::table_column> columns_ {};
+        // 처음 열 구성이다. 열 메뉴의 "기본 폭"이 읽는다.
+        std::vector<luil::table_column> default_columns_ {};
+        // 머리글 줄의 키보드 커서가 선 열이다. 비면 커서는 본문에 있다.
+        std::u8string header_column_ {};
         std::u8string sort_column_ { u8"path" };
         luil::sort_direction sort_direction_ { luil::sort_direction::ascending };
         luil::item_selection selection_ {};
@@ -413,6 +441,8 @@ namespace demo {
         float menu_y_ { 0.0f };
         // 행 메뉴에서 연 하위 메뉴의 항목 키다. 비면 닫혀 있다.
         std::u8string submenu_ {};
+        // 열 메뉴를 연 열이다. 비면 열린 메뉴(`menu_open_`)는 행 메뉴다.
+        std::u8string menu_column_ {};
 
         // 변경 내용 보기의 앱 상태다. 글은 읽기 전용이고 caret·선택만 움직인다.
         std::u8string diff_source_ {};
