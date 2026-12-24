@@ -1,0 +1,71 @@
+cmake_minimum_required(VERSION 4.2)
+
+# 소스 형식 검사 스크립트를 작은 폴더에 돌려 본다 (scripts/check_source_style.ps1).
+#  - 저장소가 깨끗할 때는 그 검사가 `.mm`의 위반을 잡는지, 보지 않는 규칙을 말하는지 알 수 없다.
+set(root "${BINARY_DIR}/source-style-check")
+file(REMOVE_RECURSE "${root}")
+file(MAKE_DIRECTORY "${root}")
+
+find_program(powershell_executable NAMES pwsh powershell NO_CACHE)
+if(NOT powershell_executable)
+    message(FATAL_ERROR "Source style check needs pwsh or powershell on PATH.")
+endif()
+
+# 검사가 보는 파일은 CRLF여야 한다. 어느 플랫폼에서 돌아도 같게 쓴다.
+function(write_source name content)
+    file(CONFIGURE OUTPUT "${root}/${name}" CONTENT "${content}" @ONLY NEWLINE_STYLE CRLF)
+endfunction()
+
+# 빌드 폴더는 저장소가 무시하는 자리라 git이 그 안의 파일을 모두 걸러 낸다. 위 저장소를 찾지 않게 한다.
+function(expect_check what expected)
+    execute_process(COMMAND "${CMAKE_COMMAND}" -E env "GIT_CEILING_DIRECTORIES=${BINARY_DIR}"
+        "${powershell_executable}" -NoProfile -ExecutionPolicy Bypass
+        -File "${SOURCE_DIR}/scripts/check_source_style.ps1" -root "${root}"
+        RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE output)
+    if(expected STREQUAL "pass" AND NOT result EQUAL 0)
+        message(FATAL_ERROR "${what}: the check should pass\n${output}")
+    endif()
+    if(expected STREQUAL "fail" AND result EQUAL 0)
+        message(FATAL_ERROR "${what}: the check should fail\n${output}")
+    endif()
+    set(last_output "${output}" PARENT_SCOPE)
+endfunction()
+
+function(expect_output what text)
+    string(FIND "${last_output}" "${text}" position)
+    if(position EQUAL -1)
+        message(FATAL_ERROR "${what}: the output does not say '${text}'\n${last_output}")
+    endif()
+endfunction()
+
+write_source("clean.cpp" "namespace sample {\n}\n")
+expect_check("A clean folder" pass)
+# 파일이 걸러져 아무것도 보지 않으면 아래 사례가 모두 헛통과한다.
+expect_output("A clean folder" "passed: 1 file(s)")
+
+# 여러 줄 중괄호를 식 끝에서 닫는 자리는 `.cpp`에서는 위반이고 `.mm`에서는 보지 않는다. 보지 않는다고 말한다.
+set(closing_brace "const int value { first\n    + second };\n")
+write_source("brace.mm" "${closing_brace}")
+expect_check("A closing brace in an Objective-C++ file" pass)
+expect_output("A closing brace in an Objective-C++ file" "passed: 2 file(s)")
+# 보지 않는 규칙을 말한다.
+expect_output("A closing brace in an Objective-C++ file" "Not checked in 1 .mm file(s)")
+write_source("brace.cpp" "${closing_brace}")
+expect_check("A closing brace in a C++ file" fail)
+expect_output("A closing brace in a C++ file" "brace.cpp:2")
+file(REMOVE "${root}/brace.mm" "${root}/brace.cpp")
+
+# 나머지 C++ 규칙은 `.mm`도 본다.
+function(expect_violation what content message)
+    write_source("broken.mm" "${content}")
+    expect_check("${what}" fail)
+    expect_output("${what}" "broken.mm")
+    expect_output("${what}" "${message}")
+    file(REMOVE "${root}/broken.mm")
+endfunction()
+
+expect_violation("A type that is not snake_case" "struct trailing_\n{\n}\n" "not snake_case: trailing_")
+expect_violation("A line that ends with an operator" "const bool both { first &&\n    second };\n" "A line must not end with")
+expect_violation("A one-value json brace" "json copy { other }\n" "one-element array")
+expect_violation("A template on the signature line" "template <typename value_type> void run();\n" "must be on separate lines")
+expect_violation("A joined empty body" "void run()\n    {}\n" "An empty body on its own line")

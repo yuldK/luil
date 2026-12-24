@@ -8,7 +8,9 @@ luil의 C++ 소스는 사람이 규칙에 맞춰 손으로 쓴다. 규칙 전문
 
 ## 검사
 
-`scripts\check_source_style.ps1`이 검사한다. ctest의 `luil_source_style`과 tooling 대상 `luil_style_check`가 같은 script를 돌린다.
+`scripts\check_source_style.ps1`이 검사한다. ctest의 `luil_source_style`과 tooling 대상 `luil_style_check`가 같은 script를 돌린다. 그 script 자체는 `luil_source_style_check`가 작은 폴더에 돌려 본다.
+
+C++ 규칙은 `.cpp`·`.h`·`.mm`에 건다. `.mm`의 닫는 `}`만 아직 보지 않는다. Apple 소스는 여러 줄 중괄호 초기화를 식 끝에서 닫는 자리가 많고, script는 `.mm` 파일이 있으면 그 규칙을 보지 않았다고 출력한다.
 
 | 보는 것 | 보지 않는 것 (검토로 지킨다) |
 | --- | --- |

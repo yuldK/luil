@@ -54,6 +54,13 @@ expect_check("Two listed folders" pass "-DCHECKED_DIRECTORIES=${root}/src;${root
 expect_check("A listed folder with a violation" fail "-DCHECKED_DIRECTORIES=${root}/other;${root}/include")
 file(REMOVE "${root}/include/luil/deep/words.h")
 
+# Apple 플랫폼의 Objective-C++ 소스도 본다.
+file(WRITE "${root}/src/macos/words.mm" "// 주석의 한글은 된다.\nNSString* const text { @\"plain\" };\n")
+expect_check("A clean Objective-C++ file" pass)
+file(APPEND "${root}/src/macos/words.mm" "NSString* const other { @\"글\" };\n")
+expect_check("A Hangul literal in an Objective-C++ file" fail)
+file(REMOVE "${root}/src/macos/words.mm")
+
 # 없는 폴더는 지나치지 않는다. 오타로 검사가 비면 통과처럼 보인다.
 expect_check("A missing folder" fail "-DCHECKED_DIRECTORIES=${root}/missing")
 
