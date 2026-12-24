@@ -353,8 +353,9 @@ namespace luil {
                         draw_row_fill(context, box, paint, hover_shape_);
                 }
 
-                // 고대비의 hover 채움은 highlight라 그 위의 글과 글리프는 짝 색이다. 놓을 자리의 채움과 흐린 끌림 채움은 두고 본다.
-                const bool filled { fill && drop_here == false && dragged == false };
+                // 고대비의 hover·놓을 자리 채움은 highlight라 그 위의 글과 글리프는 짝 색이다. 흐린 끌림 채움은 두고 본다.
+                const bool drop_pair { dragged == false && drop_fill_takes_pair(context, drop_here) };
+                const bool filled { drop_pair || (fill && drop_here == false && dragged == false) };
 
                 // 잡는 손잡이는 깊이 밖의 칸이다 — 행의 것이지 tree 계층의 것이 아니다.
                 if (handle_)
@@ -380,7 +381,14 @@ namespace luil {
                     const SkFont font { make_text_font(context, { .size = context.metrics.body_font_size, .weight = context.metrics.font_weights.body_text }) };
                     static_cast<void>(draw_text_within(context.canvas, item_.label, text_left, box.y + centered_text_baseline(font, box.height), text_width, font, foreground));
                 }
-                draw_children(context, interaction);
+                if (drop_pair == false)
+                {
+                    draw_children(context, interaction);
+                    return;
+                }
+                const ui_color_palette paired { paired_glyph_palette(context.palette) };
+                draw_context marked { derive_draw_context(context, paired, context.scale) };
+                draw_children(marked, interaction);
             }
 
             [[nodiscard]] std::vector<key_hint> key_hints() const override
