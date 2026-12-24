@@ -261,6 +261,12 @@ macOS host는 같은 공개 계약(`ui_webview`, `webview_element`, `webview_pol
 
 **프로세스 실패.** `webViewWebContentProcessDidTerminate`가 `render_process_failed`이고 Windows처럼 10초 안의 두 번째는 다시 읽지 않는다. 브라우저 프로세스의 갈래는 없다.
 
+## iOS (WKWebView)
+
+iOS host는 macOS host를 UIKit으로 옮긴 것이다 ([`src/ios/webview_host_ios.mm`](../src/ios/webview_host_ios.mm)). 층과 첫 그림, 가림, 다리, 정책은 위 macOS 절과 같고 아래가 다르다.
+
+**첫 응답자.** Skia view는 하드웨어 키를 받으려고 늘 첫 응답자로 선다. 앱이 다시 활성화될 때도 되찾지만, 웹뷰의 안쪽 view가 첫 응답자면 그대로 둔다. 제어 센터를 여닫거나 다른 앱에 다녀온 뒤에도 페이지의 입력 칸과 키보드가 이어진다.
+
 ## 검증
 
 데모의 ‘웹뷰’ 페이지는 ‘페이지를 자리표 위에 얹는다 (위층)’ 확인란으로 같은 웹뷰의 층을 오간다. 기본은 위층이고, 끄면 앱의 기본값인 아래층(구멍 뚫기·가림 시 구멍 닫기)을 같은 화면에서 확인한다.

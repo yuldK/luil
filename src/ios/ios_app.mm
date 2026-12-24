@@ -754,7 +754,10 @@ namespace luil::ios {
             if (active)
             {
                 host_->post_raw_input(surface_focus_gained_event {});
-                [view_ becomeFirstResponder];
+                // 벗어나 있던 동안에도 웹 입력 칸은 첫 응답자로 남는다. 가져오면 돌아올 때마다 페이지의 키보드가 닫히고
+                // 입력 초점이 풀린다.
+                if (webviews_ == nullptr || webviews_->has_keyboard_focus() == false)
+                    [view_ becomeFirstResponder];
                 check_clipboard();
                 deliver_notification_events();
             }

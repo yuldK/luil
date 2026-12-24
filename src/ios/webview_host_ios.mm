@@ -892,6 +892,11 @@ namespace luil::ios {
         return [target->view becomeFirstResponder] == YES;
     }
 
+    bool webview_host::has_keyboard_focus() const
+    {
+        return std::ranges::any_of(entries_, [](const std::unique_ptr<entry>& target) { return target->view != nil && holds_first_responder(target->view); });
+    }
+
     void webview_host::snapshot(std::function<void(std::vector<snapshot_layer>)> done) const
     {
         struct pending
