@@ -4,6 +4,11 @@
 #include "luil/ui/app_message.h"
 #include "luil/ui/ui_interaction.h"
 
+#include "include/core/SkCanvas.h"
+#include "include/core/SkPicture.h"
+#include "include/core/SkPictureRecorder.h"
+#include "include/core/SkRect.h"
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
@@ -451,6 +456,33 @@ TEST_CASE("Markdown stands in the access tree as one part per block with heading
                 announced.push_back(change.id.owner);
         REQUIRE(announced == std::vector<std::u8string> { u8"doc/block/1" });
     }
+}
+
+TEST_CASE("Markdown draws only the blocks that touch the clip", "[ui][markdown]")
+{
+    std::u8string text {};
+    for (int index { 0 }; index < 100; ++index)
+        text += u8"```\ncode\n```\n\n";
+    luil::markdown_element markdown { { luil::ui_element_kind::root, u8"long" }, { .text = text } };
+    const auto size { *markdown.preferred_size({ .measurer = &cells }, 300.0f) };
+    markdown.arrange({ .slot = { 0.0f, 0.0f, 300.0f, size.height }, .measurer = &cells });
+    const luil::ui_color_palette palette { luil::color_palette_for(luil::color_theme::dark) };
+    // 코드 블록은 저마다 바탕을 그리므로 그린 명령의 수가 블록의 수를 따른다.
+    const auto drawn = [&](const SkRect& clip) {
+        SkPictureRecorder recorder {};
+        SkCanvas* const canvas { recorder.beginRecording(SkRect::MakeWH(300.0f, size.height)) };
+        canvas->clipRect(clip);
+        luil::draw_context context { .canvas = *canvas, .palette = palette };
+        markdown.draw(context, {});
+        return recorder.finishRecordingAsPicture()->approximateOpCount();
+    };
+    const int whole { drawn(SkRect::MakeWH(300.0f, size.height)) };
+    REQUIRE(whole >= 100);
+    // 가운데 한 화면만 보이면 걸친 블록과 그 이웃만 그린다.
+    const float middle { size.height / 2.0f };
+    const int window { drawn(SkRect::MakeLTRB(0.0f, middle, 300.0f, middle + 100.0f)) };
+    REQUIRE(window > drawn(SkRect::MakeEmpty()));
+    REQUIRE(window < whole / 5);
 }
 
 TEST_CASE("An oversized hover scrolls without passing wheel or clicks to the underlying page", "[ui][tooltip][markdown][interaction]")
