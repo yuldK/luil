@@ -265,8 +265,9 @@ namespace luil {
         //    변화량으로 내고 `resize_column_end`가 뒤따른다. 순서는 끌어 놓기처럼 고정 구역 경계를 넘지 않는다.
         //  - 열 순서 키는 목록 행·탭의 순서 키와 같은 규칙이다 (keyboard-reorder-design.md). 앱이 같은 조합을 쓰면 앱의
         //    것이고, 발행본 하나에 한 번만 낸다. 누르고 있는 키는 옮긴 순서가 실린 tree가 온 뒤에 다시 낸다.
-        //  - 초점은 본문에 남는다. Tab의 자리가 늘지 않고, 본문이 Tab의 자리일 때(`rows.move`·`move_with`·`activate`)
-        //    닿는다.
+        //  - 초점은 본문에 남는다. 머리글은 Tab의 자리가 아니고 본문 하나가 자리다. 행 동작(`rows.move`·`move_with`·
+        //    `activate`)이 없어 본문이 자리가 아니던 표도 열이 있으면 본문이 자리가 된다. 그 본문에서는 어디서든 ↑가
+        //    머리글로 들어간다.
         //  - **앱은 행 커서를 옮기거나 행을 고르는 메시지(`rows.move`·`move_with`·`select`·`pick`)를 받으면
         //    `header_column`을 비운다.** 초점이 표를 떠나면 표가 빈 키를 낸다. 편집 중(`editing`)에는 서지 않는다.
         table_column_message_factory move_header_column {};

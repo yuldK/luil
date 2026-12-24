@@ -2097,6 +2097,14 @@ namespace {
         }
     };
 
+    // 행을 고르거나 옮기거나 실행하지 않고 정렬만 되는 표다.
+    [[nodiscard]] luil::table_config read_only_config(const std::u8string& header)
+    {
+        luil::table_config config { header_config(header) };
+        config.rows.move = nullptr;
+        return config;
+    }
+
     // 낸 것이 머리글 커서를 `column`으로 옮기자는 메시지인가.
     [[nodiscard]] bool moves_header(const std::vector<luil::input_action>& actions, const std::u8string& column)
     {
@@ -2238,6 +2246,43 @@ TEST_CASE("The table header adds no Tab stop and typing does not move the rows",
     focus_body(rows);
     REQUIRE(message_at<move_intent>(rows.process(luil::character_typed_event { U'r', at(10) }), 0) != nullptr);
     REQUIRE(policy.keys == 0);
+}
+
+TEST_CASE("A table without row actions is a Tab stop when its header takes keys", "[ui][table][keys][table-header-keys]")
+{
+    const luil::ui_element_id body { luil::ui_element_kind::virtual_list, u8"files" };
+    luil::interaction_controller controller {};
+    controller.set_tree(published(read_only_config({})));
+    focus_body(controller);
+    REQUIRE(moves_header(controller.process(press(luil::key_code::arrow_up, 10)), u8"name"));
+
+    controller.set_tree(published(read_only_config(u8"name")));
+    const std::vector<luil::input_action> sorted { controller.process(press(luil::key_code::enter, 20)) };
+    REQUIRE(sorted.size() == 1u);
+    REQUIRE(message_at<sort_intent>(sorted, 0) != nullptr);
+    REQUIRE(message_at<sort_intent>(sorted, 0)->column == u8"name");
+    REQUIRE(moves_header(controller.process(press(luil::key_code::arrow_right, 30)), u8"author"));
+    REQUIRE(moves_header(controller.process(press(luil::key_code::arrow_down, 40)), u8""));
+
+    // 머리글을 키로 다루지 않는 표와, 갈 열이 없는 표는 자리가 아니다.
+    luil::table_config silent { read_only_config({}) };
+    silent.move_header_column = nullptr;
+    REQUIRE(published(std::move(silent))->focus_order().empty());
+    luil::table_config bare { read_only_config({}) };
+    bare.columns.clear();
+    REQUIRE(published(std::move(bare))->focus_order().empty());
+
+    // 행 동작이 있는 표의 Tab 차례는 머리글 키와 상관없이 같다.
+    REQUIRE(published(make_config())->focus_order() == std::vector<luil::ui_element_id> { body });
+    REQUIRE(published(header_config({}))->focus_order() == std::vector<luil::ui_element_id> { body });
+
+    // 보조 기술이 읽는 역할과 이름은 자리가 되어도 같다.
+    luil::table_config unnamed { read_only_config({}) };
+    unnamed.move_header_column = nullptr;
+    const luil::access_info before { find(*published(std::move(unnamed)), body).accessibility() };
+    const luil::access_info after { find(*published(read_only_config({})), body).accessibility() };
+    REQUIRE(after.role == before.role);
+    REQUIRE(after.name == before.name);
 }
 
 TEST_CASE("Alt and an arrow resize the header column within the drag limits", "[ui][table][keys][table-header-keys]")

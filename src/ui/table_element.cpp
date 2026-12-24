@@ -1246,6 +1246,11 @@ namespace luil {
         auto body { std::make_unique<virtual_list_element>(std::move(rows)) };
         body_ = body.get();
         add_child(std::move(body));
+        // 본문이 Tab의 자리가 아닌 표(행 동작이 없는 읽기 전용 표)는 머리글에 닿을 길이 없다. 본문을 자리로 세워 거기서
+        // ↑로 올라가게 한다.
+        //  - 편집 중에도 세운다. 편집이 끝난 초점이 본문으로 돌아온다.
+        if (config_.move_header_column != nullptr && config_.columns.empty() == false && body_->tab_stop() == false)
+            body_->set_tab_stop(true);
         if (header_keys_)
             install_header_keys();
 
