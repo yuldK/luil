@@ -1,5 +1,6 @@
 #pragma once
 
+#include "luil/theme/ui_theme.h"
 #include "luil/ui/caption_element.h"
 #include "win32/window_mode.h"
 #include "win32/window_surface.h"
@@ -48,6 +49,20 @@ namespace luil::win32 {
     //    덮으라고 준 자리를 작업 표시줄 두께만큼 스스로 비우게 된다.
     void apply_size_limits(MINMAXINFO* information, HWND window, int minimum_client_width, int minimum_client_height, window_display_mode mode) noexcept;
 
+    // OS가 그리는 창 요소의 명암(`DWMWA_USE_IMMERSIVE_DARK_MODE`)과 DWM 테두리 색(`DWMWA_BORDER_COLOR`)이다.
+    struct window_frame_theme
+    {
+        bool dark { false };
+        COLORREF border { 0 };
+
+        [[nodiscard]] bool operator==(const window_frame_theme&) const noexcept = default;
+    };
+
+    // 팔레트에서 명암과 테두리 색을 낸다.
+    //  - 명암은 테마의 이름이 아니라 바탕의 밝기가 정한다.
+    //  - 테두리는 구분선 색을 창 바탕 위에 얹은 불투명 색이다. DWM은 알파를 받지 않는다.
+    [[nodiscard]] window_frame_theme window_frame_theme_of(const ui_color_palette& palette) noexcept;
+
     // custom caption을 가진 표면이다 (주 창·보조 창).
     // 시스템 캡션을 떼고 비클라이언트를 client로 만든 뒤, 캡션 자리·버튼·
     // 크기 조절 테두리를 직접 판정한다 (multi-window-design.md).
@@ -68,6 +83,16 @@ namespace luil::win32 {
         //  - `glass`면 프레임을 창 전체로 넓힌다 (`MARGINS` -1). 배경 효과가 선 창은 그래야 client가 효과 위에
         //    알파대로 겹친다. 넓히지 않은 자리의 알파는 버려져 검게 보인다 (backdrop-design.md).
         static void apply_dwm_frame(HWND window, window_display_mode mode, bool glass = false) noexcept;
+
+        // 창 테두리와 OS가 그리는 창 요소의 명암을 팔레트에 맞춘다. 주 창과 보조 창이 같은 규칙을 쓴다.
+        //  - 같은 답에는 DWM을 다시 부르지 않는다. 매 frame 오는 길이다.
+        //  - 고대비에서는 OS의 색을 쓴다. 걸어 둔 것이 있으면 기본값으로 되돌린다.
+        void apply_frame_theme(color_theme theme, const ui_color_palette& palette) noexcept;
+        // 마지막으로 DWM에 건 값이다. 걸지 않았거나 거두었으면 비어 있다.
+        [[nodiscard]] const std::optional<window_frame_theme>& applied_frame_theme() const noexcept
+        {
+            return frame_theme_;
+        }
 
         // 비클라이언트 hit test가 쓰는 캡션 치수다 (논리 픽셀).
         // 이 표면이 그리는 caption의 치수와 버튼 집합이다.
@@ -248,6 +273,7 @@ namespace luil::win32 {
         // 스위치"와 같은 규칙). 둘로 나누면 "전체 화면인데 되돌릴 것이 없는" 상태가
         // 표현 가능해지고, 그 상태로 빠지면 창은 영영 화면에 붙박인다.
         std::optional<saved_window_frame> before_fullscreen_ {};
+        std::optional<window_frame_theme> frame_theme_ {};
         float minimum_client_width_ { 0.0f };
         float minimum_client_height_ { 0.0f };
         // 배경 효과가 선 창이라 DWM 프레임을 창 전체로 넓혔다 (`backdrop_frame_changed`).

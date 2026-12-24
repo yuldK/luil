@@ -2557,7 +2557,7 @@ namespace luil::win32 {
                 // 여기서는 `state`에 tree가 없어 팔레트가 frame의 스타일(게시 때 주 tree의 것에 맞춘 값)에서 온다.
                 // 창 테두리는 주 창 하나에 거는 값이라 어느 표면을 그리는 중이든 이 팔레트다.
                 const ui_color_palette palette { frame_palette(state) };
-                apply_frame_theme(state.theme, palette);
+                main_.apply_frame_theme(state.theme, palette);
                 // 페이지가 배경을 정하기 전의 바닥은 창 바탕이다 — 흰색을 깔면 어두운
                 // 화면에서 페이지가 뜨는 동안 흰 판이 번쩍인다. 표면이 자기 값을 걸기 전(`apply_surface_appearance`)의
                 // 웹뷰가 이 값을 쓴다.
@@ -2577,44 +2577,6 @@ namespace luil::win32 {
             void apply_surface_appearance(const std::u8string& surface, const frame_state& state) override
             {
                 webviews_.set_surface_background(surface, frame_palette(state).window_background);
-            }
-
-            // 창 테두리를 팔레트에 맞춘다.
-            // `USE_IMMERSIVE_DARK_MODE`는 OS가 그리는 창 요소의 명암을 설정한다.
-            // `BORDER_COLOR`는 캔버스 바깥 DWM 테두리 색을 설정하며 팔레트의 divider를 사용한다.
-            // 같은 답에는 다시 호출하지 않고 high contrast에서는 OS 색을 보존한다.
-            void apply_frame_theme(const color_theme theme, const ui_color_palette& palette) noexcept
-            {
-                if (window_ == nullptr || theme == color_theme::high_contrast)
-                    return;
-
-                // 명암은 테마의 이름이 아니라 **바탕의 밝기**가 정한다.
-                // 앱이 세운 스타일은 "dark"에 밝은 바탕을 둘 수 있고, 그때 OS 그림이
-                // 이름을 따라가면 밝은 창에 어두운 모드의 요소가 선다.
-                const BOOL dark { is_dark_background(palette.window_background) ? TRUE : FALSE };
-
-                // **구분선은 알파가 실린 역할색이다.** 그대로 COLORREF로 보내면
-                // 어두운 테마에서 흰 테두리가 나온다 (띄워 재 보고 알았다) — DWM은
-                // 알파를 받지 않으므로 **창 바탕 위에 얹은 불투명 결과**를 보낸다.
-                const auto channel = [](const ui_color color, const int shift) { return static_cast<float>((color >> shift) & 0xFFu); };
-                const float alpha { channel(palette.divider, 24) / 255.0f };
-                const auto blend = [&](const int shift) {
-                    const float value { channel(palette.window_background, shift) * (1.0f - alpha) + channel(palette.divider, shift) * alpha };
-                    return static_cast<BYTE>(value + 0.5f);
-                };
-                // ui_color는 0xAARRGGBB, COLORREF는 0x00BBGGRR다.
-                const COLORREF border { RGB(blend(16), blend(8), blend(0)) };
-
-                // 답이 같으면 DWM에 다시 말하지 않는다 — 키 컬러가 바뀌어도 테두리는
-                // 중립 색에서 나오므로 답이 같고, 스타일이 바뀌면 답이 달라진다.
-                if (frame_theme_.has_value() && frame_theme_->first == dark && frame_theme_->second == border)
-                    return;
-                frame_theme_ = std::pair { dark, border };
-                // 레이어드 창의 acrylic 색 막도 명암을 따른다.
-                main_.set_backdrop_dark(dark != FALSE);
-                static_cast<void>(DwmSetWindowAttribute(window_, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark, sizeof(dark)));
-                // `DWMWA_BORDER_COLOR`는 지원되는 Windows에서 적용되며, 미지원 환경에서는 기본 테두리를 유지한다.
-                static_cast<void>(DwmSetWindowAttribute(window_, DWMWA_BORDER_COLOR, &border, sizeof(border)));
             }
 
             // --- popup 오버레이 ---
@@ -4383,7 +4345,6 @@ namespace luil::win32 {
             // DWM에 마지막으로 말한 명암과 테두리 색이다 (아직 말하지 않았으면 비어 있다).
             // 테마 이름이 아니라 **보낸 답**을 기억한다 — 스타일이 바뀌어 같은 테마의 답이
             // 달라지는 경우를 이름으로는 잡을 수 없다.
-            std::optional<std::pair<BOOL, COLORREF>> frame_theme_ {};
             // 이 Windows가 시스템 배경 효과를 받는가다. 주 창을 만들 때 한 번 묻는다. 보조 창·popup도 이 답을 쓴다.
             //  - 표면마다 세워 둔 효과와 알린 상태는 표면이 든다 (`window_surface::refresh_backdrop`).
             bool system_backdrop_supported_ { false };

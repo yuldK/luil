@@ -89,8 +89,10 @@ namespace {
             canceled_surfaces.push_back(surface);
         }
 
-        [[nodiscard]] sk_sp<SkTypeface> apply_frame_appearance(luil::frame_state&, const luil::win32::ui_frame*) override
+        luil::color_theme theme { luil::color_theme::dark };
+        [[nodiscard]] sk_sp<SkTypeface> apply_frame_appearance(luil::frame_state& state, const luil::win32::ui_frame*) override
         {
+            state.theme = theme;
             return nullptr;
         }
 
@@ -1342,4 +1344,54 @@ TEST_CASE("A surface answers the highlighted menu item as its focus and other su
     const luil::win32::uia_surface_host& quiet { elsewhere };
     REQUIRE(quiet.accessibility_focus() == luil::ui_element_id {});
     host.shutdown();
+}
+
+TEST_CASE("A frame border is the divider laid over the window background", "[win32][window][frame-theme]")
+{
+    luil::ui_color_palette palette {};
+    palette.window_background = luil::make_ui_color(200, 100, 0);
+    palette.divider = luil::make_ui_color(0, 0, 0, 51);
+    const auto light { luil::win32::window_frame_theme_of(palette) };
+    REQUIRE(light.dark == false);
+    REQUIRE(light.border == RGB(160, 80, 0));
+
+    palette.window_background = luil::make_ui_color(20, 20, 20);
+    palette.divider = luil::make_ui_color(70, 70, 70);
+    const auto dark { luil::win32::window_frame_theme_of(palette) };
+    REQUIRE(dark.dark);
+    REQUIRE(dark.border == RGB(70, 70, 70));
+}
+
+TEST_CASE("A secondary window without a backdrop follows the theme like the main window", "[win32][window][frame-theme]")
+{
+    fake_surface_context context {};
+    luil::win32::secondary_surface surface { context, u8"tool" };
+    const test_window window { surface, true };
+    REQUIRE(window.handle() != nullptr);
+    std::u8string error {};
+    REQUIRE(surface.create_renderer(luil::renderer_mode::cpu, {}, 200, 100, error));
+    REQUIRE(surface.set_tree(tool_tree(u8"themed")));
+    REQUIRE(surface.applied_frame_theme().has_value() == false);
+
+    const auto expected = [](const luil::color_theme theme) {
+        luil::frame_state state {};
+        state.theme = theme;
+        return luil::win32::window_frame_theme_of(luil::frame_palette(state));
+    };
+    REQUIRE(expected(luil::color_theme::dark) != expected(luil::color_theme::light));
+
+    // 테마를 바꾸면 다음에 그리는 frame이 다시 건다.
+    for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light, luil::color_theme::dark })
+    {
+        context.theme = theme;
+        SendMessageW(window.handle(), WM_PAINT, 0, 0);
+        REQUIRE(surface.applied_frame_theme() == expected(theme));
+    }
+    REQUIRE(surface.applied_frame_theme()->dark);
+
+    // 고대비는 OS의 색이라 건 것을 거둔다.
+    context.theme = luil::color_theme::high_contrast;
+    SendMessageW(window.handle(), WM_PAINT, 0, 0);
+    REQUIRE(surface.applied_frame_theme().has_value() == false);
+    REQUIRE(context.render_failures.empty());
 }

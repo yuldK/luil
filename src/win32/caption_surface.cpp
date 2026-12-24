@@ -546,6 +546,39 @@ namespace luil::win32 {
         }
     }
 
+    window_frame_theme window_frame_theme_of(const ui_color_palette& palette) noexcept
+    {
+        const auto channel = [](const ui_color color, const int shift) { return static_cast<float>((color >> shift) & 0xFFu); };
+        const float alpha { channel(palette.divider, 24) / 255.0f };
+        const auto blend = [&](const int shift) {
+            const float value { channel(palette.window_background, shift) * (1.0f - alpha) + channel(palette.divider, shift) * alpha };
+            return static_cast<BYTE>(value + 0.5f);
+        };
+        // ui_color는 0xAARRGGBB, COLORREF는 0x00BBGGRR다.
+        return { is_dark_background(palette.window_background), RGB(blend(16), blend(8), blend(0)) };
+    }
+
+    void caption_surface::apply_frame_theme(const color_theme theme, const ui_color_palette& palette) noexcept
+    {
+        if (window_ == nullptr)
+            return;
+        std::optional<window_frame_theme> wanted {};
+        if (theme != color_theme::high_contrast)
+            wanted = window_frame_theme_of(palette);
+        // 답이 같으면 DWM에 다시 말하지 않는다. 키 컬러가 바뀌어도 테두리는 중립 색에서 나오므로 답이 같고, 스타일이
+        // 바뀌면 답이 달라진다.
+        if (wanted == frame_theme_)
+            return;
+        frame_theme_ = wanted;
+        const BOOL dark { wanted.has_value() && wanted->dark ? TRUE : FALSE };
+        const COLORREF border { wanted.has_value() ? wanted->border : static_cast<COLORREF>(DWMWA_COLOR_DEFAULT) };
+        // 레이어드 창의 acrylic 색 막도 명암을 따른다.
+        set_backdrop_dark(dark != FALSE);
+        static_cast<void>(DwmSetWindowAttribute(window_, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark, sizeof(dark)));
+        // 미지원 환경에서는 기본 테두리를 유지한다.
+        static_cast<void>(DwmSetWindowAttribute(window_, DWMWA_BORDER_COLOR, &border, sizeof(border)));
+    }
+
     void caption_surface::prepare_frame(frame_state& state)
     {
         // 창의 모습은 **한 값에서 함께** 난다.
