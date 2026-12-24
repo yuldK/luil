@@ -282,6 +282,45 @@ TEST_CASE("A missing folder is refused with an error", "[file_watch][platform]")
     REQUIRE(watcher->add(folder.file(u8"later.json").u8string(), luil::file_watch_scope::file, error));
 }
 
+TEST_CASE("A file watch matches its name the way the file system opens it", "[file_watch][platform]")
+{
+    const scratch_folder folder {};
+    write_file(folder.file(u8"Settings.json"), "one");
+    // 대소문자를 가리는 파일 시스템에서는 다른 이름이다.
+    if (std::filesystem::exists(folder.file(u8"settings.json")) == false)
+        SKIP("The file system tells names apart by case.");
+    recorder sink {};
+    const auto watcher { make_watcher(test_config(sink)) };
+    static_cast<void>(add(*watcher, (folder.path() / "settings.json").u8string(), luil::file_watch_scope::file));
+
+    // 감시 전에 만든 파일의 첫 고침은 created로 올 수 있어 이름만 본다. 이름은 디스크의 것이다.
+    write_file(folder.file(u8"Settings.json"), "two, longer");
+    const auto named = [](const std::vector<file_change_batch>& batches) {
+        return std::any_of(batches.begin(), batches.end(), [](const file_change_batch& batch) {
+            return std::any_of(batch.changes.begin(), batch.changes.end(), [](const file_change& entry) { return entry.path == u8"Settings.json"; });
+        });
+    };
+    REQUIRE(sink.wait(named));
+}
+
+#if defined(__APPLE__)
+TEST_CASE("A file watch matches a name written in the other Unicode form", "[file_watch][platform]")
+{
+    const scratch_folder folder {};
+    // 디스크의 이름은 분해형(NFD), 거는 이름은 조합형(NFC)이다.
+    write_file(folder.file(u8"\u1100\u1161.json"), "one");
+    recorder sink {};
+    const auto watcher { make_watcher(test_config(sink)) };
+    static_cast<void>(add(*watcher, (folder.path() / std::filesystem::path { u8"\uAC00.json" }).u8string(), luil::file_watch_scope::file));
+
+    write_file(folder.file(u8"\u1100\u1161.json"), "two, longer");
+    const auto named = [](const std::vector<file_change_batch>& batches) {
+        return std::any_of(batches.begin(), batches.end(), [](const file_change_batch& batch) { return batch.changes.empty() == false; });
+    };
+    REQUIRE(sink.wait(named));
+}
+#endif
+
 TEST_CASE("A subtree watch sees nested files and files in new folders", "[file_watch][platform]")
 {
     const scratch_folder folder {};
