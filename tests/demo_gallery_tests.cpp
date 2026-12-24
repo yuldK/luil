@@ -1233,12 +1233,17 @@ TEST_CASE("The inspector buttons run the same actions a UIA invoke would", "[dem
 TEST_CASE("The inspector selection buttons walk the page tree in drawing order", "[demo][inspector]")
 {
     demo::inspector_page page {};
+    // 페이지의 뿌리는 흘리는 창이고 그 안의 흘리는 자리 아래에 줄을 쌓는 `inspector-page`가 있다.
     REQUIRE(press_inspector_button(page, u8"inspector-next") == 1);
-    REQUIRE(label_text(inspector_tree(page), u8"inspector-selected") == u8"선택: layout:inspector-page");
+    REQUIRE(label_text(inspector_tree(page), u8"inspector-selected") == u8"선택: scroll_area:inspector-page");
     REQUIRE(label_text(inspector_tree(page), u8"inspector-pick") == u8"집기: selected");
     REQUIRE(page.config().pick == luil::inspector_pick::selected);
-    REQUIRE(page.config().selected == luil::ui_element_id { demo::kind_layout, u8"inspector-page" });
+    REQUIRE(page.config().selected == luil::ui_element_id { luil::ui_element_kind::scroll_area, u8"inspector-page" });
 
+    REQUIRE(press_inspector_button(page, u8"inspector-child") == 1);
+    REQUIRE(label_text(inspector_tree(page), u8"inspector-selected") == u8"선택: scroll_area_view:inspector-page");
+    REQUIRE(press_inspector_button(page, u8"inspector-child") == 1);
+    REQUIRE(label_text(inspector_tree(page), u8"inspector-selected") == u8"선택: layout:inspector-page");
     REQUIRE(press_inspector_button(page, u8"inspector-child") == 1);
     REQUIRE(label_text(inspector_tree(page), u8"inspector-selected") == u8"선택: text:inspector-help");
     REQUIRE(press_inspector_button(page, u8"inspector-next") == 1);
@@ -1249,15 +1254,43 @@ TEST_CASE("The inspector selection buttons walk the page tree in drawing order",
     REQUIRE(label_text(inspector_tree(page), u8"inspector-selected") == u8"선택: layout:inspector-status");
     REQUIRE(press_inspector_button(page, u8"inspector-parent") == 1);
     REQUIRE(label_text(inspector_tree(page), u8"inspector-selected") == u8"선택: layout:inspector-page");
+    REQUIRE(press_inspector_button(page, u8"inspector-parent") == 1);
+    REQUIRE(press_inspector_button(page, u8"inspector-parent") == 1);
+    REQUIRE(label_text(inspector_tree(page), u8"inspector-selected") == u8"선택: scroll_area:inspector-page");
     // 뿌리 위로는 갈 곳이 없어 선택이 그대로다.
     REQUIRE(press_inspector_button(page, u8"inspector-parent") == 1);
-    REQUIRE(label_text(inspector_tree(page), u8"inspector-selected") == u8"선택: layout:inspector-page");
+    REQUIRE(label_text(inspector_tree(page), u8"inspector-selected") == u8"선택: scroll_area:inspector-page");
 
     // 끄고 다시 켜면 처음 모습이다.
     REQUIRE(press_inspector_button(page, u8"inspector-toggle") == 1);
     REQUIRE(press_inspector_button(page, u8"inspector-toggle") == 1);
     REQUIRE(label_text(inspector_tree(page), u8"inspector-selected") == u8"선택: 없음");
     REQUIRE(label_text(inspector_tree(page), u8"inspector-pick") == u8"집기: hovered");
+}
+
+TEST_CASE("The inspector page scrolls so that the shell status lines are reachable in a low window", "[demo][inspector]")
+{
+    demo::inspector_page page {};
+    const luil::ui_element_id last { demo::kind_text, u8"page-transition-state" };
+    // 높은 창에서는 내용이 처음부터 다 보인다. 마지막 줄 아래에는 여백 16이 남는다.
+    {
+        const auto tree { arranged(page.build(1000.0f, 700.0f, 1.0f), 1000.0f, 700.0f) };
+        const luil::rect_f line { tree.find(last)->bounds() };
+        REQUIRE(line.y + line.height == Catch::Approx(384.0f));
+    }
+
+    const auto low { arranged(page.build(1000.0f, 200.0f, 1.0f), 1000.0f, 200.0f) };
+    REQUIRE(low.find(last)->bounds().y >= 200.0f);
+    REQUIRE(low.find({ luil::ui_element_kind::scroll_area, u8"inspector-page" }) != nullptr);
+    // 끝보다 더 흘려도 끝에 선다. 그래서 되감는 첫 걸음이 곧바로 움직인다.
+    send(page, demo::inspector_scroll_intent { 10000.0f });
+    const auto scrolled { arranged(page.build(1000.0f, 200.0f, 1.0f), 1000.0f, 200.0f) };
+    const luil::rect_f line { scrolled.find(last)->bounds() };
+    REQUIRE(line.y >= 0.0f);
+    REQUIRE(line.y + line.height == Catch::Approx(184.0f));
+    send(page, demo::inspector_scroll_intent { -10.0f });
+    const auto back { arranged(page.build(1000.0f, 200.0f, 1.0f), 1000.0f, 200.0f) };
+    REQUIRE(back.find(last)->bounds().y == Catch::Approx(line.y + 10.0f));
 }
 
 TEST_CASE("The inspector names the demo kinds and reads the sample's inner padding", "[demo][inspector]")
