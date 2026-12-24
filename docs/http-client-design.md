@@ -186,13 +186,19 @@ Transport error와 HTTP error status는 recovery 관측을 위해 heartbeat를 �
 5. 답은 `WINHTTP_CALLBACK_STATUS_HANDLE_CLOSING`이 낸다. 그 handle의 마지막 알림이라 버퍼와 request 상태는 그때까지 산다.
 6. Connection과 session handle은 request handle이 모두 닫힌 뒤 `stop()`이 닫는다.
 
+Windows의 WebSocket 전송([`websocket_transport.cpp`](../src/net/winhttp/websocket_transport.cpp))도 같은 `winhttp_handle`을 쓴다. 전송의 열기, 받기, 보내기, 닫기는 끝날 때까지 막히는 함수지만 session은 비동기로 연다. 동기 handle에서 막힌 받기를 깨우는 길은 다른 thread가 그 handle을 닫는 것뿐인데, WinHTTP는 동기 request를 그렇게 닫지 말라고 정하고, 호출이 끝나기를 기다려 닫으면 `stop()`이 다음 메시지가 올 때까지 돌아오지 않는다.
+
+- 작업을 거는 호출이 돌아올 때까지만 handle을 빌리고, 결말은 완료 알림에서 받는다. 그래서 `stop()`은 받기나 보내기가 막혀 있어도 곧바로 닫을 수 있다.
+- 기다림은 그 작업의 완료 알림이나 `HANDLE_CLOSING`에서만 끝난다. 돌아온 뒤에는 WinHTTP가 보내는 글과 받는 버퍼를 보지 않는다.
+- 요청 handle과 WebSocket handle의 `HANDLE_CLOSING`을 모두 본 뒤에 connection과 session을 닫는다.
+
 ## 정지와 파괴
 
 `stop()`은 멱등적이며 concurrent caller 사이에서 직렬화된다. 먼저 admission을 닫고 heartbeat schedule을 제거하며 delivery를 비활성화한다. 이어 processing thread를 닫고 join하고, active WinHTTP request를 stopped로 취소하고, handle-close callback을 `stop_budget`까지 기다린 뒤 session을 닫는다.
 
 `stop()` 반환 뒤에는 `deliver`가 다시 호출되지 않는다. Shutdown으로 종료된 request의 관측된 response는 `stopped`지만, internal channel에서 기다리던 completion은 process shutdown 중 비싼 parsing을 피하려고 폐기될 수 있다. 따라서 outstanding request마다 최종 callback을 보장하지 않는다.
 
-WinHTTP는 request의 proxy 해석 RPC가 아직 binding 중일 때 handle이 닫히면 그 RPC를 취소하는데, 이 취소가 handle close callback 뒤에도 WinHTTP thread pool에서 이어지다 RPCRT4 안에서 접근 위반이나 `RPC_NT_INTERNAL_ERROR`(0xC0020043)로 process를 끝낼 수 있다. Session을 닫는 시점과는 관계없으며, `send` 직후의 `stop`만으로 들어간다. 같은 방식으로 handle을 닫는 `cancel`도 같은 경로에 들어갈 수 있다. 직접 연결 client는 위의 request별 proxy 지정으로 그 RPC 자체를 건너뛴다. System proxy를 쓰는 client는 그 RPC를 건너뛰지 않는다.
+WinHTTP는 request의 proxy 해석 RPC가 아직 binding 중일 때 handle이 닫히면 그 RPC를 취소하는데, 이 취소가 handle close callback 뒤에도 WinHTTP thread pool에서 이어지다 RPCRT4 안에서 접근 위반이나 `RPC_NT_INTERNAL_ERROR`(0xC0020043)로 process를 끝낼 수 있다. Session을 닫는 시점과는 관계없으며, `send` 직후의 `stop`만으로 들어간다. 같은 방식으로 handle을 닫는 `cancel`도 같은 경로에 들어갈 수 있다. 직접 연결 client는 위의 request별 proxy 지정으로 그 RPC 자체를 건너뛴다. System proxy를 쓰는 client와, 늘 system proxy를 따르는 WebSocket 전송은 그 RPC를 건너뛰지 않는다. 연결을 열자마자 멈추는 WebSocket도 같은 경로에 들어갈 수 있다.
 
 WinHTTP가 budget 안에 모든 handle을 해제하지 않으면 작은 engine과 session allocation을 의도적으로 남긴다. Callback이 볼 수 있는 상태를 해제하면 use-after-free 위험이 있으므로 이미 종료 중인 process의 shutdown 시간을 제한하는 선택이다.
 

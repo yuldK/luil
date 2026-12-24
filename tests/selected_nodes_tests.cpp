@@ -2061,6 +2061,50 @@ TEST_CASE("websocket: stop during connect, during receive, and from many senders
             CHECK(count_kind(log.snapshot(), luil::net::websocket_event_kind::closed) <= 1);
         }
     }
+    SECTION("상대가 읽지 않아 막힌 송신 중 stop")
+    {
+        // TCP 버퍼보다 훨씬 커서 받아들인 메시지의 송신이 끝나지 않는다. 막힌 송신과 수신을 함께 깨워야 stop이 돌아온다.
+        const std::vector<std::uint8_t> message(8u * 1024u * 1024u, std::uint8_t { 0x5A });
+        for (int round { 0 }; round < 20; ++round)
+        {
+            ws_log log {};
+            auto client { connect(log, server, "/noread") };
+            REQUIRE(log.wait([](const auto& e) { return has_kind(e, luil::net::websocket_event_kind::opened) || has_kind(e, luil::net::websocket_event_kind::closed); }));
+            REQUIRE(client->send_binary(message));
+            std::this_thread::sleep_for(std::chrono::milliseconds { round * 2 });
+            const auto start { std::chrono::steady_clock::now() };
+            client->stop();
+            const auto elapsed { std::chrono::steady_clock::now() - start };
+            INFO("stop took ms " << std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count());
+            CHECK(elapsed < 2000ms);
+            CHECK(count_kind(log.snapshot(), luil::net::websocket_event_kind::closed) == 1);
+            CHECK(log.snapshot().back().error.kind == luil::net::http_error_kind::stopped);
+        }
+    }
+    SECTION("upgrade 답이 오가는 동안 stop")
+    {
+        // 답을 기다리는 중, 답을 읽는 중, WebSocket 손잡이를 여는 중, 막 열린 때에 닫기가 고루 닿는다. 요청이 서버에 닿은
+        // 뒤에 멈춘다. 그 전에는 WinHTTP가 proxy를 해석하는 중일 수 있고, 그때의 닫기는 WinHTTP 안에서 process를
+        // 끝낼 수 있다.
+        for (int round { 0 }; round < 200; ++round)
+        {
+            ws_log log {};
+            auto client { connect(log, server, "/echo") };
+            const auto deadline { std::chrono::steady_clock::now() + 5s };
+            while (server.upgrades() <= round && std::chrono::steady_clock::now() < deadline)
+                std::this_thread::yield();
+            REQUIRE(server.upgrades() == round + 1);
+            for (int index { 0 }; index < round * 20; ++index)
+                std::this_thread::yield();
+            const auto start { std::chrono::steady_clock::now() };
+            client->stop();
+            CHECK(std::chrono::steady_clock::now() - start < 2000ms);
+            const auto events { log.snapshot() };
+            REQUIRE(events.empty() == false);
+            CHECK(count_kind(events, luil::net::websocket_event_kind::closed) == 1);
+            CHECK(events.back().error.kind == luil::net::http_error_kind::stopped);
+        }
+    }
     SECTION("열리기 전 send는 거절한다")
     {
         ws_log log {};
