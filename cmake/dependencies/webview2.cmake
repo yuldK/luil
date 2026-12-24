@@ -36,6 +36,11 @@ function(luil_find_webview2)
         endif()
     endforeach()
 
+    # 설치본의 config는 `find_package(luil)`마다 이 함수를 다시 부른다. 전역 target은 한 번만 세운다.
+    if(TARGET luil_webview2)
+        return()
+    endif()
+
     add_library(luil_webview2_loader STATIC IMPORTED GLOBAL)
     set_target_properties(luil_webview2_loader PROPERTIES
         IMPORTED_LOCATION "${LUIL_WEBVIEW2_ROOT}/WebView2LoaderStatic.lib")
