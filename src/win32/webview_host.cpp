@@ -2,6 +2,7 @@
 
 #include "host/popup_reconcile.h"
 #include "host/webview_message_gate.h"
+#include "host/webview_origin.h"
 #include "win32/utf8.h"
 #include "win32/webview_failure.h"
 #include "win32/win32_error.h"
@@ -69,6 +70,17 @@ namespace luil::win32 {
             if (allowed.empty())
                 return scheme == u8"https";
             return std::find(allowed.begin(), allowed.end(), scheme) != allowed.end();
+        }
+
+        // 주 문서를 새 문서로 바꿀 수 있는 주소인가. 바깥 프로그램을 띄우는 주소(`mailto:` 따위)는 문서를 바꾸지 않는다.
+        // 그런 항해의 끝이 오는지에 기대지 않으려고 옮겨 가는 중으로 세지 않는다.
+        [[nodiscard]] bool replaces_document(const std::u8string& url)
+        {
+            std::u8string scheme { url.substr(0, url.find(u8':')) };
+            for (char8_t& letter : scheme)
+                if (letter >= u8'A' && letter <= u8'Z')
+                    letter = static_cast<char8_t>(letter - u8'A' + u8'a');
+            return scheme == u8"https" || scheme == u8"http" || scheme == u8"file" || scheme == u8"data" || scheme == u8"blob" || scheme == u8"about";
         }
 
         // 임자 없는 컨트롤러를 닫는다 (완료가 왔는데 항목이 없거나 다른 시작의 것일 때).
@@ -259,9 +271,15 @@ namespace luil::win32 {
         std::u8string wanted_navigate_url {};
         std::uint64_t wanted_post_revision { 0 };
         std::u8string wanted_post_message {};
+        std::u8string wanted_post_origin {};
         // 실제로 실행한 것이다.
         std::uint64_t navigate_revision { 0 };
         std::uint64_t post_revision { 0 };
+        // 새 문서로 옮겨 가는 중인 주 문서의 항해다. 그동안에는 어느 문서가 글을 받을지 정할 수 없어 보내지 않는다.
+        //  - `NavigationStarting`에서 적고, 새 문서가 서거나(`ContentLoading`) 끝나면(`NavigationCompleted`) 비운다.
+        //  - 조각만 바뀌는 이동은 두 사건을 내지 않아 여기 들지 않는다. `Navigate`를 부른 것만으로는 적지 않는다 —
+        //    그런 이동이면 비울 사건이 오지 않는다.
+        std::optional<UINT64> pending_navigation {};
         // 우리가 막은 항해다. 막힌 항해도 `NavigationCompleted`가 취소로 한 번 더
         // 오는데, 막았다고 이미 알렸으므로 그 끝은 알리지 않는다.
         std::vector<UINT64> cancelled_navigations {};
@@ -322,7 +340,9 @@ namespace luil::win32 {
         const bool process_failure { event.kind == webview_event_kind::render_process_failed || event.kind == webview_event_kind::browser_process_failed };
         // 세우지 못한 것은 웹뷰마다 한 번이고 페이지가 일으킨 것이 아니다.
         const bool creation_failure { event.kind == webview_event_kind::creation_failed };
-        const bool gated { event.kind != webview_event_kind::events_dropped && process_failure == false && creation_failure == false && event.kind != webview_event_kind::presentation_changed };
+        // 보내지 않은 글의 알림은 앱이 올린 revision마다 한 번이라 페이지가 쏟을 수 없다.
+        const bool app_command { event.kind == webview_event_kind::presentation_changed || event.kind == webview_event_kind::post_message_dropped };
+        const bool gated { event.kind != webview_event_kind::events_dropped && process_failure == false && creation_failure == false && app_command == false };
         if (gated)
         {
             const webview_message_decision decision {
@@ -637,7 +657,11 @@ namespace luil::win32 {
                 // 우리가 막은 항해의 끝은 알리지 않는다 — 막았다고 이미 알렸다.
                 // 막힌 페이지는 그려지지 않았으므로 `navigation_finished`도 그대로 둔다.
                 UINT64 navigation { 0 };
-                if (args != nullptr && SUCCEEDED(args->get_NavigationId(&navigation)) && std::erase(target_entry->cancelled_navigations, navigation) > 0)
+                const bool identified { args != nullptr && SUCCEEDED(args->get_NavigationId(&navigation)) };
+                // 새 문서를 내지 않고 끝나는 항해(내려받기, 204, 막힌 리다이렉트)는 여기서만 비워진다.
+                if (identified && target_entry->pending_navigation == navigation)
+                    target_entry->pending_navigation.reset();
+                if (identified && std::erase(target_entry->cancelled_navigations, navigation) > 0)
                     return S_OK;
                 BOOL succeeded { FALSE };
                 if (args != nullptr)
@@ -691,14 +715,17 @@ namespace luil::win32 {
                 wil_string_scope uri {};
                 static_cast<void>(args->get_Uri(&uri.value));
                 std::u8string url { url_to_utf8(uri.value) };
+                UINT64 navigation { 0 };
+                const bool identified { SUCCEEDED(args->get_NavigationId(&navigation)) };
                 if (scheme_allowed(url, target_entry->policy.allowed_schemes))
                 {
+                    if (identified && replaces_document(url))
+                        target_entry->pending_navigation = navigation;
                     self->report(*target_entry, webview_event_kind::navigation_started, std::move(url), {});
                     return S_OK;
                 }
                 static_cast<void>(args->put_Cancel(TRUE));
-                UINT64 navigation { 0 };
-                if (SUCCEEDED(args->get_NavigationId(&navigation)))
+                if (identified)
                 {
                     // 끝이 오지 않은 항해가 쌓이지 않게 오래된 것부터 잊는다 — 페이지가
                     // 막히는 항해를 쏟아도 이 목록은 자라지 않는다.
@@ -708,6 +735,19 @@ namespace luil::win32 {
                     target_entry->cancelled_navigations.push_back(navigation);
                 }
                 self->report(*target_entry, webview_event_kind::navigation_blocked, std::move(url), u8"scheme is not allowed");
+                return S_OK;
+            }).Get(),
+            &token));
+
+        // 새 문서가 섰다. 여기부터 `get_Source`는 새 문서이고, 그 문서의 script가 보낸 message에 답할 수 있어야 한다.
+        static_cast<void>(target->view->add_ContentLoading(
+            Callback<ICoreWebView2ContentLoadingEventHandler>([alive, self, key](ICoreWebView2*, ICoreWebView2ContentLoadingEventArgs* const args) -> HRESULT {
+                if (*alive == false || args == nullptr)
+                    return S_OK;
+                entry* const target_entry { self->find(key) };
+                UINT64 navigation { 0 };
+                if (target_entry != nullptr && SUCCEEDED(args->get_NavigationId(&navigation)) && target_entry->pending_navigation == navigation)
+                    target_entry->pending_navigation.reset();
                 return S_OK;
             }).Get(),
             &token));
@@ -1135,6 +1175,7 @@ namespace luil::win32 {
             target->wanted_navigate_url = want->navigate_url;
             target->wanted_post_revision = want->post_revision;
             target->wanted_post_message = want->post_message;
+            target->wanted_post_origin = want->post_origin;
             // 정책은 매 frame 살아 있다. 사건 핸들러가 읽는 갈래는 곧바로, 브라우저
             // 설정 갈래는 다시 적어 **다음 항해부터** 든다 (WebView2의 규칙).
             if (target->policy != want->policy)
@@ -1163,6 +1204,8 @@ namespace luil::win32 {
         if (target.state != creation_state::ready || target.view == nullptr)
             return;
 
+        // 이번에 `Navigate`를 불렀는가. 그 항해의 `NavigationStarting`은 아직 오지 않았다.
+        bool navigated { false };
         if (target.wanted_navigate_revision != target.navigate_revision)
         {
             target.navigate_revision = target.wanted_navigate_revision;
@@ -1175,16 +1218,27 @@ namespace luil::win32 {
                 if (scheme_allowed(target.wanted_navigate_url, target.policy.allowed_schemes) == false)
                     report(target, webview_event_kind::navigation_blocked, target.wanted_navigate_url, u8"scheme is not allowed");
                 else if (const auto url { utf8_to_utf16(target.wanted_navigate_url) }; url.value.has_value())
-                    static_cast<void>(target.view->Navigate(url.value->c_str()));
+                    navigated = SUCCEEDED(target.view->Navigate(url.value->c_str()));
             }
         }
         if (target.wanted_post_revision != target.post_revision)
         {
+            // 버려도 그 revision은 쓴 것이다. 남겨 두면 다시 게시되는 frame마다 다시 견주고 알린다.
             target.post_revision = target.wanted_post_revision;
-            // 앱이 보내는 것에는 상한이 없다 — 앱은 믿는다 (webview.h).
             if (target.post_revision != 0)
-                if (const auto message { utf8_to_utf16(target.wanted_post_message) }; message.value.has_value())
+            {
+                // **보내기 직전의 주 문서를 본다.** 주소는 자르지 않고 옮긴다 — 잘린 authority는 다른 host로 읽힐 수 있다.
+                wil_string_scope source {};
+                static_cast<void>(target.view->get_Source(&source.value));
+                std::u8string current { to_utf8(source) };
+                const bool navigating { navigated || target.pending_navigation.has_value() };
+                const webview_post_verdict verdict { judge_webview_post(target.wanted_post_origin, current, navigating) };
+                if (verdict != webview_post_verdict::send)
+                    report(target, webview_event_kind::post_message_dropped, std::move(current), std::u8string { webview_post_drop_reason(verdict) });
+                // 앱이 보내는 것에는 상한이 없다 — 앱은 믿는다 (webview.h).
+                else if (const auto message { utf8_to_utf16(target.wanted_post_message) }; message.value.has_value())
                     static_cast<void>(target.view->PostWebMessageAsJson(message.value->c_str()));
+            }
         }
     }
 

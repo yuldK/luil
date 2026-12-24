@@ -177,6 +177,7 @@ add_executable(luil_core_tests
     webview_element_tests.cpp
     webview_layout_tests.cpp
     webview_message_gate_tests.cpp
+    webview_origin_tests.cpp
     wheel_axis_tests.cpp
     window_display_mode_tests.cpp
     window_metrics_tests.cpp
@@ -1064,6 +1065,7 @@ add_executable(luil_tests
     uia_provider_tests.cpp
     utf8_tests.cpp
     webview_failure_tests.cpp
+    webview_post_tests.cpp
     win32_clipboard_tests.cpp
     win32_file_clipboard_tests.cpp
     win32_image_clipboard_tests.cpp

@@ -71,6 +71,13 @@ namespace luil {
         //  - 상한(`maximum_events_per_second`)을 지나지 않는다 — 페이지가 일으킨 사건이 아니다.
         creation_failed,
         presentation_changed,
+        // 앱이 페이지로 보내라고 한 글(`post_message`)을 **보내지 않았다.** `url`이 그때의 주 문서이고 `error`가 까닭이다.
+        //  - `post message: no target origin` — `post_origin`이 비어 있다.
+        //  - `post message: invalid target origin` — `post_origin`이 `http`·`https`의 출처가 아니다.
+        //  - `post message: navigation in progress` — 주 문서가 새 문서로 옮겨 가는 중이다.
+        //  - `post message: origin mismatch` — 주 문서의 출처가 `post_origin`과 다르다.
+        //  - `post_revision`마다 한 번이다. 페이지가 일으킨 사건이 아니라 상한(`maximum_events_per_second`)을 지나지 않는다.
+        post_message_dropped,
     };
 
     // 웹뷰를 세우지 못한 갈래다 (`creation_failed`).
@@ -99,8 +106,8 @@ namespace luil {
         std::u8string id {};
         webview_event_kind kind { webview_event_kind::navigation_started };
         // 그 사건의 주소다 — navigation 계열은 가려던 주소, `permission_denied`는 청한
-        // 문서, `download_blocked`는 그 파일, web message는 보낸 문서다. 프로세스
-        // 실패에는 없다.
+        // 문서, `download_blocked`는 그 파일, web message는 보낸 문서, `post_message_dropped`는
+        // 보내지 않은 때의 주 문서다. 프로세스 실패에는 없다.
         //  - **Windows는 8 KiB(UTF-8)를 넘는 주소의 앞부분만 싣는다** (macOS·iOS는 주소를 자르지 않는다).
         //    `events_dropped`가 옮겨 싣는 주소도 같다. 주소는
         //    페이지가 정해 수 MiB일 수 있어, 자르지 않으면 건수 상한만으로는 inbox에 쌓이는 크기가 묶이지 않는다.
@@ -245,8 +252,21 @@ namespace luil {
         //  - 다리는 이것 하나다. 호스트 객체(`AddHostObjectToScript`)는 열지 않는다 —
         //    "요청 하나에 답 하나"가 `http_client`가 이미 쓰는 어휘이고, 일반 proxy를
         //    여는 것은 그 어휘를 버리고 공격 표면을 넓히는 일이다.
+        //  - **`post_origin`을 함께 적는다.** 페이지는 링크와 재지정으로 다른 곳에 옮겨 갈 수 있고, 게시와 전달 사이의
+        //    이동은 앱이 볼 수 없다. host가 보내기 직전의 주 문서를 견주어 그 출처에만 보낸다.
         std::uint64_t post_revision { 0 };
         std::u8string post_message {};
+        // 글을 받을 출처다 (`https://example.com`, `http://127.0.0.1:8080`). **비어 있으면 보내지 않는다.**
+        //  - `http`·`https`의 scheme·host·port가 주 문서와 같아야 한다. 대소문자와 기본 port는 가리지 않는다.
+        //    경로·userinfo는 적지 않는다(끝의 `/` 하나는 받는다). `*`는 없다. 국제화 도메인은 punycode로 적는다.
+        //  - `about:`·`data:`·`blob:`·`file:` 문서는 견줄 출처가 없어 받지 못한다.
+        //  - **주소로 견준다.** 서버가 CSP `sandbox`로 출처를 지운 문서는 그 주소의 출처로 읽힌다.
+        //  - 주 문서가 새 문서로 옮겨 가는 동안에는 보내지 않는다. 그래서 `navigate_revision`과 `post_revision`을 한 frame에
+        //    함께 올려도 글은 버려진다(조각만 바꾸는 주소도 같다) — `navigation_completed`를 받거나 페이지의 web
+        //    message를 받은 뒤에 올린다.
+        //  - 보내지 않으면 `post_message_dropped`로 알린다. 그 revision은 쓴 것이라, 다시 보내려면 `post_revision`을 바꾼다.
+        //  - **macOS·iOS host는 글을 보내지 않고 알리지도 않는다.**
+        std::u8string post_origin {};
 
         // 웹뷰가 낸 일을 앱 메시지로 옮긴다.
         // 비어 있으면 알리지 않는다.

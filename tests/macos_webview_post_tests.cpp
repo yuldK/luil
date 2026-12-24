@@ -11,7 +11,10 @@
 
 // WKWebView로 보내는 script다 (src/macos/webview_post.h). WebKit을 모르는 순수 층이라 core test에서 돈다.
 namespace {
-    constexpr std::u8string_view script_head { u8"window.__luilWebViewDeliver&&window.__luilWebViewDeliver(JSON.parse(" };
+    constexpr std::u8string_view target_origin { u8"https://example.com" };
+    constexpr std::u8string_view script_head {
+        u8"window.location.origin===\"https://example.com\"&&window.__luilWebViewDeliver&&window.__luilWebViewDeliver(JSON.parse(",
+    };
     constexpr std::u8string_view script_tail { u8"))" };
 
     // script의 문자열 리터럴을 풀어 페이지의 `JSON.parse`가 받을 글을 낸다.
@@ -35,7 +38,7 @@ TEST_CASE("a posted JSON value reaches the page as the same text", "[macos][webv
     };
     for (const std::u8string_view json : values)
     {
-        const std::optional<std::u8string> script { luil::macos::webview_post_script(json) };
+        const std::optional<std::u8string> script { luil::macos::webview_post_script(json, target_origin) };
         REQUIRE(script.has_value());
         CHECK(parsed_argument(*script) == std::string { json.begin(), json.end() });
         // 리터럴에 줄 끝 글자가 남지 않는다.
@@ -46,8 +49,20 @@ TEST_CASE("a posted JSON value reaches the page as the same text", "[macos][webv
 TEST_CASE("text that is not one JSON value is not turned into a script", "[macos][webview]")
 {
     for (const std::u8string_view text : { u8"", u8"alert(1)", u8"1);alert(1", u8"{},alert(1)", u8"{\"a\":1} {}", u8"{'a':1}", u8"\"open", u8"window.close()" })
-        CHECK_FALSE(luil::macos::webview_post_script(text).has_value());
+        CHECK_FALSE(luil::macos::webview_post_script(text, target_origin).has_value());
     // UTF-8이 아닌 글이다.
     const std::u8string broken { u8'"', static_cast<char8_t>(0xff), u8'"' };
-    CHECK_FALSE(luil::macos::webview_post_script(broken).has_value());
+    CHECK_FALSE(luil::macos::webview_post_script(broken, target_origin).has_value());
+}
+
+TEST_CASE("a script is made only for a named target origin and checks it inside the document", "[macos][webview]")
+{
+    CHECK_FALSE(luil::macos::webview_post_script(u8"1").has_value());
+    for (const std::u8string_view origin : { u8"", u8"*", u8"null", u8"file:///a", u8"https://example.com/path", u8"https://a\"||true||\"" })
+        CHECK_FALSE(luil::macos::webview_post_script(u8"1", origin).has_value());
+
+    // 페이지의 `location.origin`과 같은 꼴로 적어 견준다.
+    const std::optional<std::u8string> script { luil::macos::webview_post_script(u8"1", u8"HTTPS://Example.COM:443/") };
+    REQUIRE(script.has_value());
+    CHECK(script->starts_with(script_head));
 }
