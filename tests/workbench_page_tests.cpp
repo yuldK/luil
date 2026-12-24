@@ -310,6 +310,26 @@ TEST_CASE("A header press sorts and a second press reverses", "[demo][workbench]
     REQUIRE(changes(published(page)).body().model().front().key == u8"trunk/src/ui/table.cpp");
 }
 
+TEST_CASE("The author suggestions say when no author matches", "[demo][workbench][combo]")
+{
+    demo::workbench_page page {};
+    luil::text_edit_request request {};
+    request.target = demo::target_workbench_author;
+    request.text = u8"zzz";
+    REQUIRE(page.handle(luil::app_message { demo::edit_intent { request } }));
+    page.tick(later());
+    // popup은 이번에 배치한 콤보를 읽으므로 그 tree를 쥔 채로 묻는다.
+    const luil::ui_tree tree { published(page) };
+    const std::vector<luil::win32::ui_popup> popups { page.make_popups(1.0f) };
+    REQUIRE(popups.size() == 1u);
+    REQUIRE(popups.front().tree != nullptr);
+    const std::u8string id { popups.front().id };
+    const luil::ui_element* const row { popups.front().tree->find(luil::virtual_list_row_id(id, id + u8":empty")) };
+    REQUIRE(row != nullptr);
+    REQUIRE(row->accessibility().name == u8"결과 없음");
+    REQUIRE(row->enabled() == false);
+}
+
 TEST_CASE("A row menu acts on the row it opened on", "[demo][workbench]")
 {
     demo::workbench_page page {};

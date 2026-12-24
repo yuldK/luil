@@ -5,9 +5,11 @@
 후보 popup은 `suggestion_popup(anchor)`로 만들고 frame에 싣는다. 입력 초점은 popup 클릭에도 남는다.
 
 popup 높이는 담은 줄(후보 행, 받는 중의 진행 표시)만큼이고 `popup_height`를 넘지 않는다. 고정 높이로 세우면 후보가
-적을 때 빈 판이 아래 화면을 가린다. 다 받았는데 후보가 없으면 `empty_label`의 고를 수 없는 줄 하나를 세운다. 이 줄은
-후보가 아니라 ↑↓·Page·Enter가 보지 않는다. `empty_label`은 앱의 글이고 기본 문구가 없다
-(`command_palette_config::empty_label`과 같다). 비면 담을 것이 없어 popup의 높이가 0이고 창이 서지 않는다.
+적을 때 빈 판이 아래 화면을 가린다. 다 받았는데 후보가 없으면 고를 수 없는 줄 하나가 그것을 알린다. 이 줄은
+후보가 아니라 ↑↓·Page·Enter가 보지 않는다. 글은 `empty_label`이고 비면 기본 문구("결과 없음")다. 아무 말 없이 popup이
+서지 않으면 찾지 못한 것인지 아직 찾지 않은 것인지 알 수 없다. 후보를 한 번도 받지 않은 상태(`items`가 없다)에서는
+없다고 말할 수 없어 기본 문구를 세우지 않고, `empty_label`을 준 앱의 글만 세운다. 줄이 필요 없는 앱(자유 입력이 주이고
+후보가 덤인 칸)은 `show_empty_row`를 끈다. 그러면 담을 것이 없어 popup의 높이가 0이고 창이 서지 않는다.
 
 입력·IME 상태를 반영한 뒤 `displayed_text()`로 `begin_combo_query`를 부르고, 반환 token을
 `suggestion_request(token)`에 넘긴다. 앱의 비동기 결과는 `accept_combo_suggestions`로 받는다.

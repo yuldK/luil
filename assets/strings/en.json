@@ -57,6 +57,7 @@
         "theme_picker_label_dark": "Dark",
         "accent_picker_name": "Accent color",
         "combo_box_loading": "Loading suggestions",
+        "combo_box_empty": "No results",
         "message_box_ok_label": "OK",
         "message_box_cancel_label": "Cancel",
         "message_box_yes_label": "Yes",

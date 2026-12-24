@@ -62,6 +62,7 @@
         "theme_picker_label_dark": "어둡게",
         "accent_picker_name": "강조색",
         "combo_box_loading": "추천 항목을 불러오는 중",
+        "combo_box_empty": "결과 없음",
         "message_box_ok_label": "확인",
         "message_box_cancel_label": "취소",
         "message_box_yes_label": "예",

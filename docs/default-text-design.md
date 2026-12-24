@@ -36,6 +36,7 @@ namespace luil::default_text {
     [[nodiscard]] std::u8string_view theme_picker_label(theme_preference preference) noexcept;  // 밝게·시스템·어둡게
     [[nodiscard]] std::u8string_view accent_picker_name() noexcept;  // 강조색
     [[nodiscard]] std::u8string_view combo_box_loading() noexcept;  // 추천 항목을 불러오는 중 (새 글이다)
+    [[nodiscard]] std::u8string_view combo_box_empty() noexcept;  // 결과 없음
     // 앱이 준 글이 비어 있으면 기본 문구다. 돌려준 view는 두 인자보다 오래 살지 않는다.
     [[nodiscard]] std::u8string_view text_or_default(std::u8string_view configured, std::u8string_view fallback) noexcept;
 }
@@ -53,6 +54,8 @@ std::u8string fit_label {};
 // include/luil/ui/combo_box_element.h, combo_box_config 끝
 // 후보를 받는 동안 popup에 서는 진행 표시의 접근 이름이다. 화면에는 그리지 않는다. 비면 기본 문구다.
 std::u8string loading_name {};
+// 다 받았는데 후보가 없을 때의 줄이다. 비면 후보를 받은 뒤에 기본 문구다. show_empty_row를 끄면 줄이 없다.
+std::u8string empty_label {};
 
 // include/luil/ui/theme_picker_element.h. 기본값만 비운다.
 std::u8string name {};  // theme_picker_config. 비면 기본 문구("테마")
@@ -141,7 +144,7 @@ controls.fit_label = u8"Fit";
 - **ink.** 캔버스의 기본 이름은 `ink_canvas_name()`(잉크 캔버스), 획 수 요약(획 N개)은 `ink_canvas_summary(count)`다. 요약은 수가 끼는 문장이라 `std::u8string`을 돌려주고 복수형은 표가 고른다. 앱이 덮는 칸은 `ink_canvas_config`의 `access_name`과 `access_summary`다.
 - **rich_edit**([서식 있는 글 편집](rich-edit-design.md)). 서식 명령표(`make_rich_text_commands`)의 기본 이름 여섯은 `rich_text_*` 함수다. 앱이 덮는 칸은 `rich_text_command_labels`이고 빈 칸만 기본 이름을 쓴다(`text_or_default`).
 
-**문자열 표.** 함수 이름이 표의 키 이름이다. 인자가 있는 문구는 자리 값 문장이다. 편집 메뉴와 시스템 강조색 라벨은 같은 표에 있고, 강조색 이름은 카탈로그(`assets/accents.json`)의 언어 맵에 있다. 차트 문구는 이 표가 아니라 `chart_text`의 몫이다(차트 라이브러리 결정 L4).
+**문자열 표.** 함수 이름이 표의 키 이름이다. 인자가 있는 문구는 자리 값 문장이다. 편집 메뉴와 시스템 강조색 라벨은 같은 표에 있고, 강조색 이름은 카탈로그(`assets/accents.json`)의 언어 맵에 있다.
 
 ## 확인
 

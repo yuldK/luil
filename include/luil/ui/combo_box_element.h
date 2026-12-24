@@ -58,8 +58,10 @@ namespace luil {
         // 후보를 받는 동안 popup에 서는 진행 표시의 접근 이름이다. 화면에는 그리지 않는다. 비면 기본 문구("추천 항목을 불러오는 중")다.
         std::u8string loading_name {};
         // 다 받았는데 후보가 없을 때 popup에 서는 고를 수 없는 줄의 글이다 (`command_palette_config::empty_label`과 같다).
-        // 비면 그 줄이 없고 popup도 서지 않는다.
+        // 비면 후보를 받은 뒤(`suggestions.items`가 있다)에 기본 문구("결과 없음")를 쓴다.
         std::u8string empty_label {};
+        // 거짓이면 그 줄을 세우지 않는다. 후보가 없으면 popup이 서지 않는다.
+        bool show_empty_row { true };
     };
 
     class combo_box_element final : public ui_element

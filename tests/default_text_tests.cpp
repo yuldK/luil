@@ -23,7 +23,7 @@ TEST_CASE("Every default text is a non-empty Korean word, the same as the ones t
     // 실행 취소 명령표의 두 이름, 잉크 캔버스의 이름, 색 고르기의 이름 다섯, 서식 명령표의 여섯 이름, 메뉴 막대의 이름, 표 머리글의 정렬 상태 둘을 더한 서른일곱이다.
     // 분할 버튼의 이름은 문자열을 새로 짓는다. view로 들기 전에 수명을 잡아 둔다.
     const std::u8string arrow_name { luil::default_text::split_button_arrow_name(u8"저장") };
-    const std::array<std::pair<std::u8string_view, std::u8string_view>, 37> words {
+    const std::array<std::pair<std::u8string_view, std::u8string_view>, 38> words {
         std::pair { luil::default_text::info_bar_close(), std::u8string_view { u8"닫기" } },
         std::pair { luil::default_text::severity_name(luil::ui_severity::info), std::u8string_view { u8"정보" } },
         std::pair { luil::default_text::severity_name(luil::ui_severity::success), std::u8string_view { u8"성공" } },
@@ -39,6 +39,7 @@ TEST_CASE("Every default text is a non-empty Korean word, the same as the ones t
         std::pair { luil::default_text::theme_picker_label(luil::theme_preference::dark), std::u8string_view { u8"어둡게" } },
         std::pair { luil::default_text::accent_picker_name(), std::u8string_view { u8"강조색" } },
         std::pair { luil::default_text::combo_box_loading(), std::u8string_view { u8"추천 항목을 불러오는 중" } },
+        std::pair { luil::default_text::combo_box_empty(), std::u8string_view { u8"결과 없음" } },
         std::pair { luil::default_text::message_box_ok_label(), std::u8string_view { u8"확인" } },
         std::pair { luil::default_text::message_box_cancel_label(), std::u8string_view { u8"취소" } },
         std::pair { luil::default_text::message_box_yes_label(), std::u8string_view { u8"예" } },
