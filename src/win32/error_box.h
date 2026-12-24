@@ -6,6 +6,9 @@
 #include <string>
 
 namespace luil::win32 {
+    // 사용자와 디버거에 보일 진단 글이다. 옮기지 못한 글은 고정 글로 대신해 실패 자체는 늘 알린다.
+    [[nodiscard]] std::wstring diagnostic_text(const std::u8string& error);
+
     // 오류 상자 하나를 띄우고 닫힐 때까지 기다리는 함수다. `MessageBoxW`를 대신하는 seam이다.
     //  - 상자는 사람이 누를 때까지 돌아오지 않는다. test가 가짜를 꽂아 멈추지 않고 무엇을 띄우려 했는지 본다.
     using error_box_function = std::function<void(HWND owner, const std::wstring& text, const std::wstring& title)>;
