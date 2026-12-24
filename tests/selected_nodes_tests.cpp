@@ -4,6 +4,7 @@
 #include "luil/luil.h"
 #include "luil/net/websocket_client.h"
 #include "luil/win32/media_player.h"
+#include "luil/win32/video_frame_player.h"
 #include "host/font_registry.h"
 #include "loopback_socket.h"
 #include "ui/ligature_carets.h"
@@ -2292,6 +2293,99 @@ TEST_CASE("media: replacing a source at its end never reports the old source on 
         pump_until([] { return false; }, std::chrono::milliseconds { 40 + round * 15 });
     }
     player->stop();
+}
+
+namespace {
+    // 부른 thread가 스스로 초기화한 COM apartment다. 초기화하지 않았으면(다른 thread가 세운 MTA에 얹혀 있어도) 빈 값이다.
+    std::optional<APTTYPE> own_apartment()
+    {
+        APTTYPE type {};
+        APTTYPEQUALIFIER qualifier {};
+        if (FAILED(CoGetApartmentType(&type, &qualifier)) || qualifier == APTTYPEQUALIFIER_IMPLICIT_MTA)
+            return std::nullopt;
+        return type;
+    }
+}
+
+TEST_CASE("media: a frame player opened on an STA thread fails with the COM error", "[selected][media]")
+{
+    luil::win32::media_state state {};
+    std::u8string error {};
+    bool needs_tick { true };
+    const auto open_on_sta = [&] {
+        const luil::win32::com_sta_scope com {};
+        luil::win32::video_frame_player player {};
+        player.open("missing.mp4");
+        state = player.state();
+        error = player.error();
+        needs_tick = player.needs_tick();
+    };
+    std::thread { open_on_sta }.join();
+    INFO("error " << s8(error));
+    CHECK(state == luil::win32::media_state::failed);
+    // RPC_E_CHANGED_MODE다.
+    CHECK(error.find(u8"0x80010106") != std::u8string::npos);
+    CHECK_FALSE(needs_tick);
+}
+
+TEST_CASE("media: a frame player initializes MTA in open, reports failures in update, and releases MTA on destruction", "[selected][media]")
+{
+    require_media_foundation();
+    const temporary_file video { ".avi", black_avi(64, 48, 30) };
+    const temporary_file gone { ".mp4", std::string {} };
+    std::filesystem::remove(gone.file());
+    std::optional<APTTYPE> constructed {};
+    std::optional<APTTYPE> opened {};
+    std::optional<APTTYPE> destroyed {};
+    luil::win32::media_state readied {};
+    luil::win32::media_state played {};
+    luil::win32::media_state stopped {};
+    luil::win32::media_state reopened {};
+    luil::win32::media_state missing {};
+    std::u8string error {};
+    // thread에는 메시지 펌프가 없다. 앱의 논리 thread처럼 `update`를 불러 상태를 읽는다.
+    const auto run = [&] {
+        {
+            luil::win32::video_frame_player player {};
+            const auto update_while_opening = [&player] {
+                const auto deadline { std::chrono::steady_clock::now() + 8000ms };
+                while (player.state() == luil::win32::media_state::opening && std::chrono::steady_clock::now() < deadline)
+                {
+                    player.update();
+                    std::this_thread::sleep_for(10ms);
+                }
+            };
+            constructed = own_apartment();
+            player.open(video.file());
+            opened = own_apartment();
+            update_while_opening();
+            readied = player.state();
+            player.play();
+            played = player.state();
+            player.update();
+            player.stop();
+            stopped = player.state();
+            player.open(gone.file());
+            reopened = player.state();
+            update_while_opening();
+            missing = player.state();
+            error = player.error();
+        }
+        destroyed = own_apartment();
+    };
+    std::thread { run }.join();
+    INFO("error " << s8(error));
+    CHECK(readied == luil::win32::media_state::ready);
+    CHECK(played == luil::win32::media_state::playing);
+    CHECK(stopped == luil::win32::media_state::stopped);
+    // 없는 파일의 실패는 `open`이 돌아온 뒤 `update`가 알아낸다.
+    CHECK(reopened == luil::win32::media_state::opening);
+    CHECK(missing == luil::win32::media_state::failed);
+    CHECK_FALSE(error.empty());
+    CHECK_FALSE(constructed.has_value());
+    REQUIRE(opened.has_value());
+    CHECK(*opened == APTTYPE_MTA);
+    CHECK_FALSE(destroyed.has_value());
 }
 
 namespace {

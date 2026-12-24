@@ -14,6 +14,23 @@ Windows 앱은 `luil::luil`을 링크하고 논리 스레드에 `luil::win32::vi
 
 탐색기에서 MP4·AVI·TS 파일을 데모 창에 놓으면 자동으로 재생한다. 재생 중에 다른 영상을 놓으면 새 영상으로 전환한다. 여러 파일을 함께 놓으면 지원하는 확장자의 첫 파일을 연다. 예를 들어 같은 폴더에 `여행.MP4`와 UTF-8 자막 `여행.srt`가 있으면 영상만 놓아도 자막이 표시된다. 이름이 다른 자막은 실행 인자 `--srt=`로 지정할 수 있다.
 
+### 두 재생기의 계약
+
+`video_frame_player`는 영상을 luil 캔버스에 그리는 앱의 것이고, [`media_player`](selected-nodes.md#windows-미디어-연결)는 소리만 내거나 창의 네이티브 표면에 영상을 띄우는 앱의 것이다. 네이티브 표면은 창의 UI thread에 묶이고 tree에 싣는 불변 장은 논리 스레드가 만들므로, 두 재생기는 thread·생성·오류 방식이 다르다.
+
+| | `media_player` | `video_frame_player` |
+| --- | --- | --- |
+| Windows의 thread | COM을 초기화한 창의 UI thread(STA) | MTA 논리 스레드. `open`이 COM을 초기화하며 STA thread에서 열면 `failed`다 |
+| macOS의 thread | 메인 thread | 연 thread 하나 |
+| 생성 | `create`. 실패하면 null과 `error` | 생성자. OS 자원은 `open`이 만든다 |
+| 원본 | UTF-8의 파일 경로·URL | 로컬 파일의 `std::filesystem::path` |
+| 조작의 실패 | `false`와 `error` | `state()`의 `failed`와 `error()` |
+| 비동기 실패 | `deliver`의 `failed` 사건 | `update`가 알아내 `failed`로 둔다 |
+| 되감기 | `rewind` | `stop` |
+| 닫기 | `stop`이나 소멸 | 소멸 |
+
+`video_frame_player`를 `logic_driver`의 멤버로 두면 driver의 소멸은 논리 스레드에서 일어나지 않는다. 닫는 메시지를 처리할 때 재생기를 없앤다.
+
 ### 실행 방법
 
 저장소의 Windows 예제 빌드 의존성이 준비된 상태에서 다음 명령으로 실행한다. 다른 파일은 `--video=`로 지정하고, SRT는 기본으로 영상과 같은 경로·이름에서 읽는다. 별도 자막은 `--srt=`로 지정한다. `--renderer=auto|direct3d|cpu`로 렌더러를 고른다.
