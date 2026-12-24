@@ -1851,9 +1851,12 @@ int main(const int argc, const char* const* const argv)
     config.smoke_test = options.smoke_test;
     config.touch = options.touch;
     config.accept_file_drop = true;
-    // 지난 실행이 갈무리한 배치는 Windows와 같은 칸으로 창을 만들 때 되돌린다.
+    // 지난 실행이 갈무리한 배치는 Windows와 같은 칸으로 창을 만들 때 되돌린다. 테마 설정도 같이 되돌리고 닫을 때 저장한다.
     if (options.smoke_test == false)
+    {
         config.initial_placement = demo::load_placement();
+        driver.keep_settings(demo::load_settings());
+    }
     // 앱이 정의한 모양만 앱이 해석하고 나머지는 라이브러리 기본 매핑에 맡긴다 (Windows와 같다).
     config.resolve_cursor = [](const luil::ui_cursor cursor) -> void* {
         return cursor == demo::cursor_reorder ? luil::macos::system_cursor(luil::ui_cursor::resize_vertical) : nullptr;
