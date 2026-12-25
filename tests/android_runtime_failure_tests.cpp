@@ -1,9 +1,14 @@
+#include "android/popup_dismiss_answer.h"
 #include "android/runtime_failure_queue.h"
+#include "host/app_call_guard.h"
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <optional>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
+#include <variant>
 #include <vector>
 
 namespace {
@@ -182,4 +187,103 @@ TEST_CASE("A failure without a description still carries a message", "[android][
     CHECK(record.deliver());
     REQUIRE(record.notified.size() == 1);
     CHECK_FALSE(record.notified.front().message.empty());
+}
+
+TEST_CASE("A guarded app call passes its value through", "[android][app_call_guard]")
+{
+    int reports { 0 };
+    const auto report = [&reports] { ++reports; };
+
+    CHECK(luil::guard_app_call([] { return 7; }, report) == 7);
+    CHECK(luil::guard_app_call([] { return std::optional<int> { 3 }; }, report) == 3);
+    bool called { false };
+    luil::guard_app_call([&called] { called = true; }, report);
+    CHECK(called);
+    CHECK(reports == 0);
+}
+
+TEST_CASE("A guarded app call that throws reports once and answers an empty value", "[android][app_call_guard]")
+{
+    int reports { 0 };
+    const auto report = [&reports] { ++reports; };
+
+    const auto number = []() -> int { throw std::runtime_error { "app" }; };
+    STATIC_REQUIRE(noexcept(luil::guard_app_call(number, report)));
+    CHECK(luil::guard_app_call(number, report) == 0);
+    CHECK(reports == 1);
+
+    // 빈 메시지는 게시하지 않는 답이다.
+    const auto message = []() -> luil::app_message { throw std::runtime_error { "app" }; };
+    CHECK(luil::guard_app_call(message, report).empty());
+    CHECK(reports == 2);
+
+    const auto action = []() -> luil::input_action { throw std::runtime_error { "app" }; };
+    CHECK(std::holds_alternative<std::monostate>(luil::guard_app_call(action, report)));
+    CHECK(reports == 3);
+
+    // `std::exception`이 아닌 것도 거둔다.
+    const auto nothing = [] { throw 1; };
+    STATIC_REQUIRE(std::is_void_v<decltype(luil::guard_app_call(nothing, report))>);
+    luil::guard_app_call(nothing, report);
+    CHECK(reports == 4);
+}
+
+TEST_CASE("A popup dismiss factory that throws keeps the popup and holds back or escape", "[android][app_call_guard][popup]")
+{
+    using luil::popup_dismiss_reason;
+    using luil::android::ask_popup_dismiss;
+    int reports { 0 };
+    const auto report = [&reports] { ++reports; };
+    bool requested { false };
+    int asked { 0 };
+    const auto refuse = [&asked](const popup_dismiss_reason) -> luil::input_action {
+        ++asked;
+        throw std::runtime_error { "app" };
+    };
+
+    const auto escape { ask_popup_dismiss(refuse, requested, popup_dismiss_reason::escape_key, report) };
+    CHECK_FALSE(escape.action.has_value());
+    CHECK(escape.handled);
+    CHECK(reports == 1);
+    // 닫자고 한 것이 아니라서 다음 계기에 다시 묻는다.
+    CHECK_FALSE(requested);
+
+    const std::vector<popup_dismiss_reason> others {
+        popup_dismiss_reason::pointer_press_outside,
+        popup_dismiss_reason::wheel_scrolled,
+        popup_dismiss_reason::activation_changed,
+        popup_dismiss_reason::surface_resized,
+        popup_dismiss_reason::anchor_closed,
+    };
+    for (const popup_dismiss_reason reason : others)
+    {
+        const auto answer { ask_popup_dismiss(refuse, requested, reason, report) };
+        CHECK_FALSE(answer.action.has_value());
+        CHECK_FALSE(answer.handled);
+    }
+    CHECK(asked == 6);
+    CHECK(reports == 6);
+}
+
+TEST_CASE("Back and escape pass a popup that does not close for them", "[android][app_call_guard][popup]")
+{
+    using luil::popup_dismiss_reason;
+    using luil::android::ask_popup_dismiss;
+    int reports { 0 };
+    const auto report = [&reports] { ++reports; };
+    bool requested { false };
+
+    const auto stay = [](const popup_dismiss_reason) { return luil::input_action {}; };
+    const auto empty { ask_popup_dismiss(stay, requested, popup_dismiss_reason::escape_key, report) };
+    CHECK_FALSE(empty.action.has_value());
+    CHECK_FALSE(empty.handled);
+    CHECK_FALSE(requested);
+    CHECK_FALSE(ask_popup_dismiss({}, requested, popup_dismiss_reason::escape_key, report).handled);
+
+    const auto close = [](const popup_dismiss_reason) { return luil::input_action { luil::ui_command::window_close }; };
+    const auto closed { ask_popup_dismiss(close, requested, popup_dismiss_reason::escape_key, report) };
+    CHECK(closed.action.has_value());
+    CHECK(closed.handled);
+    CHECK(requested);
+    CHECK(reports == 0);
 }
