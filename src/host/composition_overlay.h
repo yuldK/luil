@@ -14,6 +14,42 @@
 #include <vector>
 
 namespace luil {
+    // 답을 더 기다리지 않기로 하고 놓은 편집들의 번호다. 번호는 커지기만 하므로 처음과 끝만 든다.
+    //  - 앱이 초안을 새로 지으면 앞서 보낸 편집을 놓는다. 앱은 그 편집도 새 초안에서 마저 처리해 번호를 뒤늦게 돌려준다. 그것을
+    //    또 다른 초안으로 읽으면 그 뒤에 보낸 편집의 기다림까지 놓아 이어 친 음절을 버린다.
+    class released_edits
+    {
+    public:
+        void add(const std::uint64_t sequence) noexcept
+        {
+            if (sequence == 0)
+                return;
+            if (first_ == 0 || first_ > last_)
+                first_ = sequence;
+            last_ = sequence;
+        }
+
+        // `sequence`가 놓은 편집의 늦은 답이면 거기까지 덜어 내고 참이다.
+        [[nodiscard]] bool take(const std::uint64_t sequence) noexcept
+        {
+            if (first_ == 0 || sequence < first_ || sequence > last_)
+                return false;
+            first_ = sequence + 1;
+            return true;
+        }
+
+        // 초점이 다른 칸으로 갔다.
+        void clear() noexcept
+        {
+            first_ = 0;
+            last_ = 0;
+        }
+
+    private:
+        std::uint64_t first_ { 0 };
+        std::uint64_t last_ { 0 };
+    };
+
     // 입력기의 문서와 앱의 글이 갈려 있는 동안, 조합을 앱의 글 위에 얹는 순수 층이다 (docs/concepts/text-input.md).
     //
     // 입력기가 먹지 않은 키(Enter, 붙여넣기, 화살표, 실행 취소)는 input thread와 앱을 거쳐 늦게 글을 바꾼다. 결과를 미리 알 수

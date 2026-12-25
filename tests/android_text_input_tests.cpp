@@ -618,6 +618,33 @@ TEST_CASE("A draft the app assigns anew replaces the text the IME sent", "[andro
     REQUIRE(app.draft.text == u8"다");
 }
 
+// 새 초안도 그 전에 보낸 편집을 뒤늦게 처리해 번호를 돌려준다. 그 번호는 또 다른 초안의 것이 아니다.
+TEST_CASE("A late answer from before a new draft does not end the syllables typed on it", "[android][ime]")
+{
+    fake_host host {};
+    fake_platform platform {};
+    luil::android::ime_session session { host, platform.hooks() };
+    host.target = note;
+    session.synchronize();
+    slow_app app { host, session };
+    session.accept({ u8"가", { 1, 1 }, {} });
+    app.handle();
+    app.frame();
+    session.accept({ u8"가나", { 2, 2 }, {} });
+    app.draft = {};
+    app.frame();
+    REQUIRE(platform.sent.back().text.empty());
+    session.accept({ u8"다", { 1, 1 }, {} });
+    session.accept({ u8"다라", { 2, 2 }, { 1, 2 } });
+    app.handle(1);
+    app.frame();
+    REQUIRE(session.composing());
+    session.accept({ u8"다라", { 2, 2 }, {} });
+    app.handle();
+    app.frame();
+    REQUIRE(app.draft.text == u8"다라");
+}
+
 // logic이 오래 멈춰도 앱의 글은 옛것 그대로일 뿐이다. 그것을 앱이 바꾼 글로 읽으면 이어 친 음절이 모두 사라진다.
 TEST_CASE("Syllables typed while the app stalls past the wait all land", "[android][ime]")
 {

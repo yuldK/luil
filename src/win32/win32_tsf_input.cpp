@@ -221,13 +221,19 @@ namespace luil::win32 {
                 if (pending_.empty() == false && committed.applied_sequence != seen_sequence_)
                 {
                     const auto answered { std::ranges::find(pending_, committed.applied_sequence, &pending_input::sequence) };
-                    if (committed.applied_sequence == 0 || answered == pending_.end())
+                    if (answered == pending_.end() && released_.take(committed.applied_sequence))
+                    {
+                        // 놓은 편집을 새 초안이 뒤늦게 처리했다. 그 뒤에 보낸 편집의 답은 아직이다.
+                        seen_text_ = std::make_shared<const std::u8string>(committed.text);
+                        answered_text = seen_text_;
+                    }
+                    else if (committed.applied_sequence == 0 || answered == pending_.end())
                     {
                         // 이 문서에 보낸 편집의 답이 아니다. 앱이 초안을 새로 지어 번호가 0으로 돌아갔거나 다른 초안을 보인다.
                         // 앞서 보낸 편집의 번호는 이 초안에 오지 않을 수 있으므로 기다리지 않는다.
                         //  - 새 초안이 뒤이은 편집까지 처리했으면 그 번호가 와서 아래의 답으로 읽힌다.
                         //  - 앞선 초안의 번호도 0이었으면 아직 처리하지 않은 것과 구별되지 않는다. 한도까지만 기다린다.
-                        pending_.clear();
+                        release_pending();
                     }
                     else
                     {
@@ -296,7 +302,7 @@ namespace luil::win32 {
                 else
                     wait_end_ = untouched && committed.applied_sequence != 0 ? std::nullopt : std::optional { pending_deadline_ };
                 if (waits == false)
-                    pending_.clear();
+                    release_pending();
                 return waits;
             }
 
@@ -464,7 +470,8 @@ namespace luil::win32 {
             {
                 const long old_length { acp_length(document_.text) };
                 const bool status_changed { document_.read_only != document.read_only };
-                target_ = target;
+                if (std::exchange(target_, target) != target)
+                    released_.clear();
                 document_ = std::move(document);
                 adopt_base();
 
@@ -1167,6 +1174,14 @@ namespace luil::win32 {
                 return (lock_flags_ & TS_LF_READWRITE) == TS_LF_READWRITE;
             }
 
+            // 답을 더 기다리지 않는다.
+            void release_pending()
+            {
+                for (const pending_input& input : pending_)
+                    released_.add(input.sequence);
+                pending_.clear();
+            }
+
             // 앞의 입력들에 답이 왔다. 그때의 글을 새 기준으로 삼아 남은 입력을 기다린다.
             void take_answer(const std::vector<pending_input>::iterator rest, const shadow_document& committed, const std::chrono::steady_clock::time_point now)
             {
@@ -1224,6 +1239,7 @@ namespace luil::win32 {
             std::shared_ptr<const std::u8string> base_ {};
             // 앱의 처리를 기다리는 입력들이다. 보낸 차례로 든다.
             std::vector<pending_input> pending_ {};
+            released_edits released_ {};
             // 조합을 뺀 문서다. 조합 중에는 조합이 시작될 때의 것이다.
             shadow_document rest_ {};
             // 결과를 모르는 입력이 앱에 있는 동안 조합과 확정을 앱의 글 위에 짓는다. 그동안 `pending_`은 비어 있다.

@@ -285,6 +285,7 @@ namespace luil::android {
             // 초점이 옮겨 간다. 조합 중이었으면 옛 칸에 확정한다.
             target_ = target;
             pending_edits_.clear();
+            released_.clear();
             overlay_.end();
             over_limit_ = false;
             over_limit_reported_ = false;
@@ -373,19 +374,28 @@ namespace luil::android {
             seen_text_ = committed.text;
             answer_deadline_ = now + answer_wait;
         };
+        const auto release_pending = [&] {
+            for (const composition_overlay::change& edit : pending_edits_)
+                released_.add(edit.sequence);
+            pending_edits_.clear();
+        };
         const std::uint64_t handled { host_->handled_ticket() };
         if (committed.applied_sequence != before)
         {
             const auto answered { std::ranges::find(pending_edits_, committed.applied_sequence, &composition_overlay::change::sequence) };
-            if (answered == pending_edits_.end())
+            if (answered != pending_edits_.end())
+                // 앱이 앞에서부터 하나씩 답하는 중이다. 글이 보낸 것과 달라도(거르개) 남은 편집의 답을 기다린다.
+                take_answer(answered);
+            else if (released_.take(committed.applied_sequence))
+                // 놓은 편집을 새 초안이 뒤늦게 처리했다. 그 뒤에 보낸 편집의 답은 아직이다.
+                seen_text_ = committed.text;
+            else
             {
                 // 보낸 편집의 답이 아니다. 앱이 초안을 새로 지어 번호가 0으로 돌아갔거나 다른 초안을 보인다. 앞서 보낸
                 // 편집의 번호는 이 초안에 오지 않을 수 있으므로 기다리지 않는다.
-                pending_edits_.clear();
+                release_pending();
                 return false;
             }
-            // 앱이 앞에서부터 하나씩 답하는 중이다. 글이 보낸 것과 달라도(거르개) 남은 편집의 답을 기다린다.
-            take_answer(answered);
         }
         else if (committed.applied_sequence == 0 && committed.text != seen_text_)
         {
@@ -424,7 +434,7 @@ namespace luil::android {
             edit_wake_ = answer_deadline_;
             return true;
         }
-        pending_edits_.clear();
+        release_pending();
         return false;
     }
 
