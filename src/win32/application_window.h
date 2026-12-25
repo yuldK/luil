@@ -30,6 +30,7 @@
 
 #include <windows.h>
 
+#include <atomic>
 #include <cstdint>
 #include <deque>
 #include <functional>
@@ -161,6 +162,8 @@ namespace luil::win32 {
         void run_app_ui_command(const app_ui_command& command);
         void defer_app_ui_command(app_ui_command command);
         void run_waiting_app_ui_commands();
+        [[nodiscard]] bool request_signal_lost() const noexcept;
+        void handle_requests(UINT signal);
 
         // --- 실행 중 실패: application_window_failures.cpp ---
         void queue_failure(runtime_failure failure) noexcept;
@@ -398,6 +401,9 @@ namespace luil::win32 {
         int app_calls_ { 0 };
         // 표면과 popup 닫힘이 내어 주 창의 다음 차례를 기다리는 앱 UI 명령이다. UI thread만 만진다.
         std::vector<app_ui_command> deferred_app_ui_commands_ {};
+        // 요청의 신호를 게시하지 못했다는 표시다 (`handle_requests`). host를 만들 때 세운다.
+        //  - 다른 thread의 깨우기가 세운다. 그 함수가 함께 들고 있어 창과 host가 사라진 뒤에 불려도 살아 있다.
+        std::shared_ptr<std::atomic<bool>> request_signal_lost_ {};
         // 계속할 수 없는 실패를 알렸고 이제 닫는다. 멈춘 worker가 있어도 닫기를 다시 붙들지 않는다.
         bool closing_after_failure_ { false };
         // 멈춘 worker를 이미 쌓았다.
