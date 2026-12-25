@@ -57,9 +57,10 @@ namespace {
             return config_;
         }
 
+        luil::interaction_policy* input_policy { nullptr };
         [[nodiscard]] luil::interaction_policy* policy() noexcept override
         {
-            return nullptr;
+            return input_policy;
         }
 
         // 창 없는 test는 합성하지 않는다 — Direct3D 렌더러를 세우지 않으므로
@@ -117,8 +118,10 @@ namespace {
             scrolled_surfaces.push_back(surface);
         }
 
+        int dispatched { 0 };
         void dispatch_action(luil::input_action) override
         {
+            ++dispatched;
         }
 
         void deliver_file_drop(const std::vector<std::u8string>&) override
@@ -152,9 +155,11 @@ namespace {
             capture_active = active;
         }
 
-        void report_error(const std::u8string&) noexcept override
+        std::u8string last_report {};
+        void report_error(const std::u8string& error) noexcept override
         {
             ++reports;
+            last_report = error;
         }
 
     private:
@@ -739,6 +744,218 @@ TEST_CASE("Secondary metrics recover after a throwing factory", "[win32][seconda
     input_fence(host, policy);
     REQUIRE(driver.measurements.load() >= 2);
     REQUIRE(context.reports == previous_reports + 1);
+    host.shutdown();
+}
+
+namespace {
+    // 창 쪽에서 부를 때 던질 앱의 함수다. input thread도 같은 함수를 부르므로 그쪽에서는 던지지 않는다.
+    enum class text_failure
+    {
+        none,
+        target,
+        document,
+        bounds,
+        edit,
+        composition
+    };
+    class text_failures
+    {
+    public:
+        void at(const text_failure place) const
+        {
+            if (std::this_thread::get_id() == owner_ && failing == place)
+                throw std::runtime_error { "text" };
+        }
+        text_failure failing { text_failure::none };
+
+    private:
+        std::thread::id owner_ { std::this_thread::get_id() };
+    };
+
+    // 글을 받는 앱 element다.
+    class failing_field final : public luil::ui_element
+    {
+    public:
+        explicit failing_field(const text_failures& failures)
+            : ui_element { id() }
+            , failures_ { failures }
+        {
+            set_tab_stop(true);
+        }
+
+        [[nodiscard]] static luil::ui_element_id id()
+        {
+            return { luil::application_element_kind(0), u8"field" };
+        }
+
+        void arrange(const luil::arrange_context& context) override
+        {
+            set_bounds(context.slot);
+        }
+
+        void draw(luil::draw_context&, const luil::interaction_snapshot&) const override
+        {
+        }
+
+        [[nodiscard]] std::optional<luil::text_input_snapshot> text_input() const override
+        {
+            failures_.at(text_failure::document);
+            return luil::text_input_snapshot { .text = u8"main", .caret = 4, .anchor = 4 };
+        }
+
+        [[nodiscard]] std::optional<luil::rect_f> text_span_bounds(const luil::text_span_query&, const luil::text_measurer&) const override
+        {
+            failures_.at(text_failure::bounds);
+            return luil::rect_f { 0.0f, 0.0f, 10.0f, 10.0f };
+        }
+
+    private:
+        const text_failures& failures_;
+    };
+
+    class failing_text_policy final : public luil::interaction_policy
+    {
+    public:
+        explicit failing_text_policy(const text_failures& failures)
+            : failures_ { failures }
+        {
+        }
+
+        [[nodiscard]] std::optional<luil::text_input_target> text_target_of(const luil::ui_element_kind kind) const override
+        {
+            failures_.at(text_failure::target);
+            return kind == failing_field::id().kind ? std::optional { luil::text_input_target { 1 } } : std::nullopt;
+        }
+
+        [[nodiscard]] luil::input_action make_text_edit_action(const luil::text_edit_request& request) const override
+        {
+            failures_.at(text_failure::edit);
+            edits.push_back(request.text);
+            return luil::app_message { request };
+        }
+
+        [[nodiscard]] luil::input_action make_text_composition_action(const luil::text_composition_event& event) const override
+        {
+            failures_.at(text_failure::composition);
+            return luil::app_message { event };
+        }
+
+        mutable std::vector<std::u8string> edits {};
+
+    private:
+        const text_failures& failures_;
+    };
+}
+
+// 입력기는 창 프로시저 밖에서도 표면에 묻고 알린다. 주 창·보조 창·도킹 표면이 같은 창구를 쓴다.
+TEST_CASE("An app that throws under the text input bridge loses only that call", "[win32][tsf][exception-barrier]")
+{
+    REQUIRE(SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED)));
+    struct apartment
+    {
+        ~apartment()
+        {
+            CoUninitialize();
+        }
+    };
+    const apartment cleanup {};
+    text_failures failures {};
+    capture_driver driver { false };
+    auto field { std::make_unique<failing_field>(failures) };
+    field->arrange({ { 0.0f, 0.0f, 200.0f, 40.0f }, 1.0f });
+    driver.tree = std::make_shared<const luil::ui_tree>(std::move(field));
+    failing_text_policy policy { failures };
+    luil::app_host host { {}, driver, &policy };
+    fake_surface_context context {};
+    context.input_host = &host;
+    context.input_policy = &policy;
+    luil::win32::secondary_surface surface { context, u8"tool" };
+    REQUIRE(surface.set_tree(driver.tree));
+    const test_window window { surface, true };
+    REQUIRE(window.handle() != nullptr);
+    const auto deadline { std::chrono::steady_clock::now() + std::chrono::seconds { 3 } };
+    while (host.acquire_frame() == nullptr && std::chrono::steady_clock::now() < deadline)
+        std::this_thread::sleep_for(std::chrono::milliseconds { 1 });
+    luil::key_pressed_event tab { luil::key_code::tab };
+    tab.surface = u8"tool";
+    host.post_raw_input(tab);
+    while (host.acquire_interaction().focused_input != failing_field::id() && std::chrono::steady_clock::now() < deadline)
+        std::this_thread::sleep_for(std::chrono::milliseconds { 1 });
+    REQUIRE(host.acquire_interaction().focused_input == failing_field::id());
+
+    luil::win32::surface_tsf_host bridge { context, surface };
+    const luil::win32::shadow_document written { u8"main", 4u, 4u };
+    REQUIRE(bridge.focused_text_target() == luil::text_input_target { 1 });
+    REQUIRE(bridge.committed_document() == written);
+    REQUIRE(bridge.text_screen_rect(written, 0, 4).has_value());
+
+    // 물은 것 하나에 진단 하나를 남기고 비켜선 값으로 답한다.
+    const auto reported = [&](const text_failure place, const std::u8string_view report, const auto& call) {
+        failures.failing = place;
+        const int before { context.reports };
+        const bool stood_aside { call() };
+        failures.failing = text_failure::none;
+        return stood_aside && context.reports == before + 1 && context.last_report == report;
+    };
+    REQUIRE(reported(text_failure::target, u8"The text target policy threw an exception.", [&] { return bridge.focused_text_target().has_value() == false; }));
+    // 글을 모르는 칸에는 쓰지도 않는다. 빈 글로 알고 받은 편집은 앱의 글을 모두 지운다.
+    REQUIRE(reported(text_failure::document, u8"The focused text element threw an exception.", [&] {
+        const luil::win32::shadow_document document { bridge.committed_document() };
+        return document.text.empty() && document.read_only;
+    }));
+    REQUIRE(reported(text_failure::bounds, u8"The focused text element threw an exception.", [&] { return bridge.text_rect(written, 0, 4).has_value() == false; }));
+    REQUIRE(reported(text_failure::bounds, u8"The focused text element threw an exception.", [&] { return bridge.text_screen_rect(written, 0, 4).has_value() == false; }));
+    REQUIRE(reported(text_failure::composition, u8"The text composition policy threw an exception.", [&] {
+        bridge.post_composition({ .target = luil::text_input_target { 1 } });
+        return context.dispatched == 0;
+    }));
+    REQUIRE(reported(text_failure::edit, u8"The text edit policy threw an exception.", [&] {
+        bridge.post_edit({ .target = luil::text_input_target { 1 }, .text = u8"lost" });
+        return context.dispatched == 0;
+    }));
+
+    std::unique_ptr<luil::win32::tsf_input_session> session { luil::win32::tsf_input_session::create(nullptr, bridge) };
+    if (session == nullptr)
+    {
+        host.shutdown();
+        SKIP("Text Services Framework is not available on this machine.");
+    }
+    session->synchronize();
+    // 조합을 확정한다.
+    const auto commit = [&session] {
+        luil::win32::start_session_composition_for_test(*session);
+        session->commit_composition();
+        return session->composing() == false;
+    };
+    // 편집을 버린 뒤에도 다음 확정은 앱에 닿는다.
+    REQUIRE(reported(text_failure::edit, u8"The text edit policy threw an exception.", commit));
+    REQUIRE(policy.edits.empty());
+    for (std::size_t round { 1 }; round <= 3; ++round)
+    {
+        REQUIRE(commit());
+        REQUIRE(policy.edits.size() == round);
+        REQUIRE(policy.edits.back() == u8"main");
+    }
+
+    // 조합 중에 칸이 글을 답하지 못하면 조합을 버린다. 앱의 글을 빈 글로 덮지 않는다.
+    luil::win32::start_session_composition_for_test(*session);
+    failures.failing = text_failure::document;
+    session->synchronize();
+    failures.failing = text_failure::none;
+    REQUIRE(session->composing() == false);
+    REQUIRE(policy.edits.size() == 3u);
+    session->synchronize();
+    REQUIRE(commit());
+    REQUIRE(policy.edits.size() == 4u);
+    REQUIRE(policy.edits.back() == u8"main");
+
+    // 조합 중에 창이 사라져도 정상으로 끝난다.
+    luil::win32::start_session_composition_for_test(*session);
+    REQUIRE(reported(text_failure::edit, u8"The text edit policy threw an exception.", [&session] {
+        session.reset();
+        return true;
+    }));
+    REQUIRE(policy.edits.size() == 4u);
     host.shutdown();
 }
 

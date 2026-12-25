@@ -22,8 +22,10 @@
 #include <limits>
 #include <memory>
 #include <mutex>
+#include <new>
 #include <optional>
 #include <random>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -107,6 +109,8 @@ namespace {
 
         [[nodiscard]] std::optional<RECT> text_screen_rect(const luil::win32::shadow_document&, std::size_t, std::size_t) const override
         {
+            if (fail)
+                fail();
             return RECT { 0, 0, 100, 20 };
         }
 
@@ -117,8 +121,13 @@ namespace {
 
         void post_edit(luil::text_edit_request intent) override
         {
+            if (fail)
+                fail();
             edits.push_back(std::move(intent));
         }
+
+        // 있으면 편집을 받을 때와 자리를 답할 때 부른다. 던지는 host를 흉내 낸다.
+        std::function<void()> fail {};
 
         std::optional<luil::text_input_target> focused {};
         luil::win32::shadow_document document {};
@@ -349,6 +358,28 @@ namespace {
             });
         }
 
+        // 조합 없이 글을 넣는다. 필기나 음성 입력기의 차례다.
+        [[nodiscard]] bool insert(const std::wstring_view text)
+        {
+            return edit([text](ITfContext& context, const TfEditCookie cookie) { return insert_text(context, cookie, text); });
+        }
+
+        // 위의 일을 TSF가 나중에 메시지 루프에서 부르게 한다. 부른 뒤에는 메시지를 돌려야 한다.
+        [[nodiscard]] bool insert_later(const std::wstring_view text)
+        {
+            later_ = focused_context();
+            if (later_ == nullptr)
+                return false;
+            context_ = later_.get();
+            work_ = [this, text](ITfContext& context, const TfEditCookie cookie) {
+                granted_later = true;
+                return insert_text(context, cookie, text);
+            };
+            HRESULT result { E_FAIL };
+            return SUCCEEDED(later_->RequestEditSession(client_, this, TF_ES_ASYNC | TF_ES_READWRITE, &result)) && SUCCEEDED(result);
+        }
+        bool granted_later { false };
+
         // 이미 있는 글 [begin, end)를 다시 조합한다 (한자 변환).
         [[nodiscard]] bool reconvert(const LONG begin, const LONG end, const std::wstring_view text)
         {
@@ -448,18 +479,34 @@ namespace {
         int terminated { 0 };
 
     private:
-        [[nodiscard]] bool edit(std::function<bool(ITfContext&, TfEditCookie)> work)
+        [[nodiscard]] static bool insert_text(ITfContext& context, const TfEditCookie cookie, const std::wstring_view text)
+        {
+            const auto insertion { query<ITfInsertAtSelection>(context, IID_ITfInsertAtSelection) };
+            ITfRange* place { nullptr };
+            if (insertion == nullptr || FAILED(insertion->InsertTextAtSelection(cookie, 0, text.data(), static_cast<LONG>(text.size()), &place)))
+                return false;
+            const com_pointer<ITfRange> range { place };
+            return true;
+        }
+
+        // 초점을 가진 문서의 맨 위 문맥이다.
+        [[nodiscard]] com_pointer<ITfContext> focused_context() const
         {
             if (active_ == false)
-                return false;
+                return nullptr;
             ITfDocumentMgr* document { nullptr };
             if (FAILED(manager_->GetFocus(&document)) || document == nullptr)
-                return false;
+                return nullptr;
             const com_pointer<ITfDocumentMgr> focused { document };
             ITfContext* top { nullptr };
-            if (FAILED(focused->GetTop(&top)) || top == nullptr)
+            return SUCCEEDED(focused->GetTop(&top)) ? com_pointer<ITfContext> { top } : nullptr;
+        }
+
+        [[nodiscard]] bool edit(std::function<bool(ITfContext&, TfEditCookie)> work)
+        {
+            const com_pointer<ITfContext> context { focused_context() };
+            if (context == nullptr)
                 return false;
-            const com_pointer<ITfContext> context { top };
 
             context_ = context.get();
             work_ = std::move(work);
@@ -501,6 +548,7 @@ namespace {
 
         com_pointer<ITfThreadMgr> manager_ {};
         com_pointer<ITfComposition> composition_ {};
+        com_pointer<ITfContext> later_ {};
         std::function<bool(ITfContext&, TfEditCookie)> work_ {};
         ITfContext* context_ { nullptr };
         TfClientId client_ { 0 };
@@ -1728,6 +1776,115 @@ TEST_CASE("A text store leaves the document alone when it cannot take the text",
     REQUIRE(change.acpNewEnd == -1);
     REQUIRE(end == -1);
     REQUIRE(host.edits.empty());
+}
+
+// TSF는 C++ 예외를 모른다. 예외가 입력기까지 거슬러 가면 TSF가 잠금의 끝을 보지 못해 뒤의 입력이 앱에 닿지 않는다.
+TEST_CASE("A text store answers a failure instead of throwing into TSF", "[win32][tsf][exception-barrier]")
+{
+    stub_host host {};
+    counting_sink sink {};
+    const store_pointer store { luil::win32::create_text_store_for_test(host) };
+    REQUIRE(store->AdviseSink(IID_ITextStoreACPSink, &sink, TS_AS_ALL_SINKS) == S_OK);
+    luil::win32::reset_text_store_document_for_test(*store, luil::text_input_target { 1 }, { u8"abc", 3u, 3u });
+
+    HRESULT expected { E_FAIL };
+    SECTION("Anything")
+    {
+        host.fail = [] { throw std::runtime_error { "host" }; };
+    }
+    SECTION("Out of memory")
+    {
+        host.fail = [] { throw std::bad_alloc {}; };
+        expected = E_OUTOFMEMORY;
+    }
+    HRESULT placed { S_OK };
+    HRESULT screen { S_OK };
+    sink.on_lock = [&]() -> HRESULT {
+        RECT area {};
+        BOOL clipped { FALSE };
+        placed = store->GetTextExt(0, 0, 1, &area, &clipped);
+        screen = store->GetScreenExt(0, &area);
+        return store->InsertTextAtSelection(0, L"x", 1, nullptr, nullptr, nullptr);
+    };
+    HRESULT result { E_FAIL };
+    REQUIRE(store->RequestLock(TS_LF_SYNC | TS_LF_READWRITE, &result) == expected);
+    REQUIRE(placed == expected);
+    REQUIRE(screen == expected);
+
+    // 다음 잠금은 정상이다.
+    host.fail = {};
+    REQUIRE(store->RequestLock(TS_LF_SYNC | TS_LF_READWRITE, &result) == S_OK);
+    REQUIRE(result == S_OK);
+    REQUIRE(placed == S_OK);
+    REQUIRE(host.edits.size() == 1u);
+    REQUIRE(host.edits[0].text == u8"abcxx");
+}
+
+// 필기나 음성 입력기는 창 메시지 밖에서 글을 넣는다. 거기에는 창 프로시저의 방벽도 없다.
+TEST_CASE("Text typed after the app side threw still reaches it", "[win32][tsf][exception-barrier]")
+{
+    const com_scope com {};
+    if (com.ready() == false)
+        SKIP("COM apartment initialization failed.");
+    stub_host host {};
+    std::unique_ptr<luil::win32::tsf_input_session> session { luil::win32::tsf_input_session::create(nullptr, host) };
+    if (session == nullptr)
+        SKIP("Text Services Framework is not available on this machine.");
+    host.focused = luil::text_input_target { 1 };
+    host.document = { u8"main", 4u, 4u };
+    session->synchronize();
+    REQUIRE(session->owns_tsf_focus());
+
+    int thrown { 0 };
+    host.fail = [&thrown] {
+        ++thrown;
+        throw std::runtime_error { "host" };
+    };
+    SECTION("While the edit session runs at once")
+    {
+        fake_tip tip {};
+        static_cast<void>(tip.insert(L"x"));
+        REQUIRE(thrown == 1);
+        host.fail = {};
+        for (std::size_t round { 1 }; round <= 3; ++round)
+        {
+            REQUIRE(tip.insert(L"y"));
+            REQUIRE(host.edits.size() == round);
+        }
+    }
+    SECTION("While the edit session runs from the message loop")
+    {
+        fake_tip tip {};
+        REQUIRE(tip.insert_later(L"x"));
+        const auto deadline { std::chrono::steady_clock::now() + std::chrono::seconds { 3 } };
+        while (thrown == 0 && std::chrono::steady_clock::now() < deadline)
+        {
+            MSG message {};
+            while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE))
+            {
+                TranslateMessage(&message);
+                DispatchMessageW(&message);
+            }
+            MsgWaitForMultipleObjects(0, nullptr, FALSE, 5, QS_ALLINPUT);
+        }
+        REQUIRE(tip.granted_later);
+        REQUIRE(thrown == 1);
+        host.fail = {};
+        for (std::size_t round { 1 }; round <= 3; ++round)
+        {
+            REQUIRE(tip.insert(L"y"));
+            REQUIRE(host.edits.size() == round);
+        }
+    }
+    SECTION("While the session goes away in the middle of a composition")
+    {
+        luil::win32::start_session_composition_for_test(*session);
+        REQUIRE(session->composing());
+        // 소멸자는 던질 수 없다. 거두지 않으면 프로세스가 끝난다.
+        session.reset();
+        REQUIRE(thrown == 1);
+        REQUIRE(host.edits.empty());
+    }
 }
 
 // surrogate 쌍은 갈라지지 않으므로 그 가운데를 가리킨 구간은 글자 시작으로 당겨진다. 받은 자리를 그대로 답하면

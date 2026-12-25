@@ -14,6 +14,7 @@
 #include <atomic>
 #include <cstdint>
 #include <iterator>
+#include <new>
 #include <span>
 #include <tuple>
 #include <utility>
@@ -168,6 +169,26 @@ namespace luil::win32 {
             {
                 if (character.offset >= old_head.size())
                     character.offset = character.offset - old_head.size() + new_head.size();
+            }
+        }
+
+        // TSF가 부르는 메서드의 몸을 부르고 예외를 HRESULT로 바꾼다. C++ 예외는 COM 경계를 넘지 못한다.
+        //  - 앱의 함수가 던진 것은 host가 부르는 자리에서 거두고 진단을 남긴다 (`surface_tsf_host`). 여기까지 오는 것은 글을
+        //    담다 난 메모리 부족이라, 진단을 지을 메모리도 믿을 수 없어 답으로만 알린다.
+        template<typename body_type>
+        [[nodiscard]] HRESULT guarded(body_type&& body) noexcept
+        {
+            try
+            {
+                return body();
+            }
+            catch (const std::bad_alloc&)
+            {
+                return E_OUTOFMEMORY;
+            }
+            catch (...)
+            {
+                return E_FAIL;
             }
         }
 
@@ -757,48 +778,50 @@ namespace luil::win32 {
 
             HRESULT STDMETHODCALLTYPE RequestLock(const DWORD dwLockFlags, HRESULT* phrSession) override
             {
-                if (phrSession == nullptr)
-                    return E_INVALIDARG;
-                if (sink_ == nullptr)
-                {
-                    *phrSession = E_FAIL;
-                    return E_UNEXPECTED;
-                }
-                if (lock_flags_ != 0)
-                {
-                    // 재진입이다.
-                    // 동기 요청은 거절하고,
-                    // 비동기 요청은 지금 진행 중인 session이 끝난 뒤로 미룬다.
-                    if ((dwLockFlags & TS_LF_SYNC) != 0)
+                return guarded([&]() -> HRESULT {
+                    if (phrSession == nullptr)
+                        return E_INVALIDARG;
+                    if (sink_ == nullptr)
                     {
-                        *phrSession = TS_E_SYNCHRONOUS;
+                        *phrSession = E_FAIL;
+                        return E_UNEXPECTED;
+                    }
+                    if (lock_flags_ != 0)
+                    {
+                        // 재진입이다.
+                        // 동기 요청은 거절하고,
+                        // 비동기 요청은 지금 진행 중인 session이 끝난 뒤로 미룬다.
+                        if ((dwLockFlags & TS_LF_SYNC) != 0)
+                        {
+                            *phrSession = TS_E_SYNCHRONOUS;
+                            return S_OK;
+                        }
+                        pending_lock_flags_ = dwLockFlags & TS_LF_READWRITE;
+                        *phrSession = TS_S_ASYNC;
                         return S_OK;
                     }
-                    pending_lock_flags_ = dwLockFlags & TS_LF_READWRITE;
-                    *phrSession = TS_S_ASYNC;
-                    return S_OK;
-                }
 
-                lock_flags_ = dwLockFlags & TS_LF_READWRITE;
-                insertion_asked_ = false;
-                *phrSession = sink_->OnLockGranted(lock_flags_);
-                lock_flags_ = 0;
-
-                // session 안에서 들어온 요청을 이어서 처리한다.
-                // 한 번만 이어 준다.
-                //  - 무한히 이어지면 UI thread가 잡힌다.
-                if (pending_lock_flags_ != 0)
-                {
-                    const DWORD pending { pending_lock_flags_ };
-                    pending_lock_flags_ = 0;
-                    lock_flags_ = pending;
+                    lock_flags_ = dwLockFlags & TS_LF_READWRITE;
                     insertion_asked_ = false;
-                    static_cast<void>(sink_->OnLockGranted(pending));
+                    *phrSession = sink_->OnLockGranted(lock_flags_);
                     lock_flags_ = 0;
-                }
 
-                publish();
-                return S_OK;
+                    // session 안에서 들어온 요청을 이어서 처리한다.
+                    // 한 번만 이어 준다.
+                    //  - 무한히 이어지면 UI thread가 잡힌다.
+                    if (pending_lock_flags_ != 0)
+                    {
+                        const DWORD pending { pending_lock_flags_ };
+                        pending_lock_flags_ = 0;
+                        lock_flags_ = pending;
+                        insertion_asked_ = false;
+                        static_cast<void>(sink_->OnLockGranted(pending));
+                        lock_flags_ = 0;
+                    }
+
+                    publish();
+                    return S_OK;
+                });
             }
 
             HRESULT STDMETHODCALLTYPE GetStatus(TS_STATUS* pdcs) override
@@ -869,125 +892,131 @@ namespace luil::win32 {
             HRESULT STDMETHODCALLTYPE GetText(const LONG acpStart, const LONG acpEnd, WCHAR* pchPlain, const ULONG cchPlainReq, ULONG* pcchPlainRet, TS_RUNINFO* prgRunInfo,
                 const ULONG cRunInfoReq, ULONG* pcRunInfoRet, LONG* pacpNext) override
             {
-                if (pcchPlainRet == nullptr || pcRunInfoRet == nullptr || pacpNext == nullptr)
-                    return E_INVALIDARG;
-                *pcchPlainRet = 0;
-                *pcRunInfoRet = 0;
-                *pacpNext = acpStart;
-                if (read_locked() == false)
-                    return TS_E_NOLOCK;
+                return guarded([&]() -> HRESULT {
+                    if (pcchPlainRet == nullptr || pcRunInfoRet == nullptr || pacpNext == nullptr)
+                        return E_INVALIDARG;
+                    *pcchPlainRet = 0;
+                    *pcRunInfoRet = 0;
+                    *pacpNext = acpStart;
+                    if (read_locked() == false)
+                        return TS_E_NOLOCK;
 
-                const std::wstring wide { to_utf16(document_.text) };
-                const LONG length { static_cast<LONG>(wide.size()) };
-                if (acpStart < 0 || acpStart > length)
-                    return TS_E_INVALIDPOS;
-                const LONG end { acpEnd < 0 || acpEnd > length ? length : acpEnd };
-                if (end < acpStart)
-                    return TS_E_INVALIDPOS;
+                    const std::wstring wide { to_utf16(document_.text) };
+                    const LONG length { static_cast<LONG>(wide.size()) };
+                    if (acpStart < 0 || acpStart > length)
+                        return TS_E_INVALIDPOS;
+                    const LONG end { acpEnd < 0 || acpEnd > length ? length : acpEnd };
+                    if (end < acpStart)
+                        return TS_E_INVALIDPOS;
 
-                ULONG available { static_cast<ULONG>(end - acpStart) };
-                if (pchPlain != nullptr && cchPlainReq > 0)
-                {
-                    if (available > cchPlainReq)
-                        available = cchPlainReq;
-                    std::copy_n(wide.begin() + acpStart, available, pchPlain);
-                    *pcchPlainRet = available;
-                }
-                else
-                    available = 0;
+                    ULONG available { static_cast<ULONG>(end - acpStart) };
+                    if (pchPlain != nullptr && cchPlainReq > 0)
+                    {
+                        if (available > cchPlainReq)
+                            available = cchPlainReq;
+                        std::copy_n(wide.begin() + acpStart, available, pchPlain);
+                        *pcchPlainRet = available;
+                    }
+                    else
+                        available = 0;
 
-                if (prgRunInfo != nullptr && cRunInfoReq > 0)
-                {
-                    // 숨은 글이 없으므로 run은 언제나 하나다.
-                    prgRunInfo[0].uCount = available;
-                    prgRunInfo[0].type = TS_RT_PLAIN;
-                    *pcRunInfoRet = 1;
-                }
-                *pacpNext = acpStart + static_cast<LONG>(available);
-                return S_OK;
+                    if (prgRunInfo != nullptr && cRunInfoReq > 0)
+                    {
+                        // 숨은 글이 없으므로 run은 언제나 하나다.
+                        prgRunInfo[0].uCount = available;
+                        prgRunInfo[0].type = TS_RT_PLAIN;
+                        *pcRunInfoRet = 1;
+                    }
+                    *pacpNext = acpStart + static_cast<LONG>(available);
+                    return S_OK;
+                });
             }
 
             HRESULT STDMETHODCALLTYPE SetText(DWORD, const LONG acpStart, const LONG acpEnd, const WCHAR* pchText, const ULONG cch, TS_TEXTCHANGE* pChange) override
             {
-                if (document_.read_only)
-                    return TS_E_READONLY;
-                if (write_locked() == false)
-                    return TS_E_NOLOCK;
-                if (pChange == nullptr)
-                    return E_INVALIDARG;
+                return guarded([&]() -> HRESULT {
+                    if (document_.read_only)
+                        return TS_E_READONLY;
+                    if (write_locked() == false)
+                        return TS_E_NOLOCK;
+                    if (pChange == nullptr)
+                        return E_INVALIDARG;
 
-                const LONG length { acp_length(document_.text) };
-                if (acpStart < 0 || acpStart > length || acpEnd > length || acpEnd < acpStart)
-                    return TS_E_INVALIDPOS;
+                    const LONG length { acp_length(document_.text) };
+                    if (acpStart < 0 || acpStart > length || acpEnd > length || acpEnd < acpStart)
+                        return TS_E_INVALIDPOS;
 
-                const std::size_t begin { utf8_from_acp(document_.text, acpStart) };
-                const std::size_t finish { utf8_from_acp(document_.text, acpEnd) };
-                std::u8string inserted {};
-                if (const HRESULT read { read_inserted_text(pchText, cch, inserted) }; FAILED(read))
-                    return read;
+                    const std::size_t begin { utf8_from_acp(document_.text, acpStart) };
+                    const std::size_t finish { utf8_from_acp(document_.text, acpEnd) };
+                    std::u8string inserted {};
+                    if (const HRESULT read { read_inserted_text(pchText, cch, inserted) }; FAILED(read))
+                        return read;
 
-                // 받은 끝이 surrogate 쌍 가운데면 글자 시작으로 당겨진다. TIP에는 실제로 바꾼 구간을 알린다.
-                const LONG changed_start { acp_from_utf8(document_.text, begin) };
-                const LONG changed_end { acp_from_utf8(document_.text, finish) };
+                    // 받은 끝이 surrogate 쌍 가운데면 글자 시작으로 당겨진다. TIP에는 실제로 바꾼 구간을 알린다.
+                    const LONG changed_start { acp_from_utf8(document_.text, begin) };
+                    const LONG changed_end { acp_from_utf8(document_.text, finish) };
 
-                document_.text.replace(begin, finish - begin, inserted);
-                document_.caret = begin + inserted.size();
-                document_.anchor = document_.caret;
-                dirty_ = true;
-                written_ = true;
+                    document_.text.replace(begin, finish - begin, inserted);
+                    document_.caret = begin + inserted.size();
+                    document_.anchor = document_.caret;
+                    dirty_ = true;
+                    written_ = true;
 
-                pChange->acpStart = changed_start;
-                pChange->acpOldEnd = changed_end;
-                pChange->acpNewEnd = changed_start + acp_length(inserted);
-                return S_OK;
+                    pChange->acpStart = changed_start;
+                    pChange->acpOldEnd = changed_end;
+                    pChange->acpNewEnd = changed_start + acp_length(inserted);
+                    return S_OK;
+                });
             }
 
             HRESULT STDMETHODCALLTYPE InsertTextAtSelection(const DWORD dwFlags, const WCHAR* pchText, const ULONG cch, LONG* pacpStart, LONG* pacpEnd, TS_TEXTCHANGE* pChange) override
             {
-                if (document_.read_only && (dwFlags & TS_IAS_QUERYONLY) == 0)
-                    return TS_E_READONLY;
-                const LONG selection_begin { acp_from_utf8(document_.text, std::min(document_.caret, document_.anchor)) };
-                const LONG selection_end { acp_from_utf8(document_.text, std::max(document_.caret, document_.anchor)) };
+                return guarded([&]() -> HRESULT {
+                    if (document_.read_only && (dwFlags & TS_IAS_QUERYONLY) == 0)
+                        return TS_E_READONLY;
+                    const LONG selection_begin { acp_from_utf8(document_.text, std::min(document_.caret, document_.anchor)) };
+                    const LONG selection_end { acp_from_utf8(document_.text, std::max(document_.caret, document_.anchor)) };
 
-                if ((dwFlags & TS_IAS_QUERYONLY) != 0)
-                {
-                    if (read_locked() == false)
+                    if ((dwFlags & TS_IAS_QUERYONLY) != 0)
+                    {
+                        if (read_locked() == false)
+                            return TS_E_NOLOCK;
+                        if (pacpStart != nullptr)
+                            *pacpStart = selection_begin;
+                        if (pacpEnd != nullptr)
+                            *pacpEnd = selection_end;
+                        insertion_asked_ = true;
+                        return S_OK;
+                    }
+
+                    if (write_locked() == false)
                         return TS_E_NOLOCK;
+
+                    const std::size_t begin { std::min(document_.caret, document_.anchor) };
+                    const std::size_t finish { std::max(document_.caret, document_.anchor) };
+                    std::u8string inserted {};
+                    if (const HRESULT read { read_inserted_text(pchText, cch, inserted) }; FAILED(read))
+                        return read;
+
+                    document_.text.replace(begin, finish - begin, inserted);
+                    document_.caret = begin + inserted.size();
+                    document_.anchor = document_.caret;
+                    dirty_ = true;
+                    written_ = true;
+
+                    const LONG new_end { selection_begin + static_cast<LONG>(cch) };
                     if (pacpStart != nullptr)
                         *pacpStart = selection_begin;
                     if (pacpEnd != nullptr)
-                        *pacpEnd = selection_end;
-                    insertion_asked_ = true;
+                        *pacpEnd = new_end;
+                    if (pChange != nullptr)
+                    {
+                        pChange->acpStart = selection_begin;
+                        pChange->acpOldEnd = selection_end;
+                        pChange->acpNewEnd = new_end;
+                    }
                     return S_OK;
-                }
-
-                if (write_locked() == false)
-                    return TS_E_NOLOCK;
-
-                const std::size_t begin { std::min(document_.caret, document_.anchor) };
-                const std::size_t finish { std::max(document_.caret, document_.anchor) };
-                std::u8string inserted {};
-                if (const HRESULT read { read_inserted_text(pchText, cch, inserted) }; FAILED(read))
-                    return read;
-
-                document_.text.replace(begin, finish - begin, inserted);
-                document_.caret = begin + inserted.size();
-                document_.anchor = document_.caret;
-                dirty_ = true;
-                written_ = true;
-
-                const LONG new_end { selection_begin + static_cast<LONG>(cch) };
-                if (pacpStart != nullptr)
-                    *pacpStart = selection_begin;
-                if (pacpEnd != nullptr)
-                    *pacpEnd = new_end;
-                if (pChange != nullptr)
-                {
-                    pChange->acpStart = selection_begin;
-                    pChange->acpOldEnd = selection_end;
-                    pChange->acpNewEnd = new_end;
-                }
-                return S_OK;
+                });
             }
 
             HRESULT STDMETHODCALLTYPE GetEndACP(LONG* pacp) override
@@ -1018,43 +1047,47 @@ namespace luil::win32 {
 
             HRESULT STDMETHODCALLTYPE GetTextExt(TsViewCookie, const LONG acpStart, const LONG acpEnd, RECT* prc, BOOL* pfClipped) override
             {
-                if (prc == nullptr || pfClipped == nullptr)
-                    return E_INVALIDARG;
-                *pfClipped = FALSE;
-                if (read_locked() == false)
-                    return TS_E_NOLOCK;
-                if (host_ == nullptr)
-                    return E_FAIL;
+                return guarded([&]() -> HRESULT {
+                    if (prc == nullptr || pfClipped == nullptr)
+                        return E_INVALIDARG;
+                    *pfClipped = FALSE;
+                    if (read_locked() == false)
+                        return TS_E_NOLOCK;
+                    if (host_ == nullptr)
+                        return E_FAIL;
 
-                std::size_t begin { utf8_from_acp(document_.text, acpStart) };
-                std::size_t end { utf8_from_acp(document_.text, acpEnd) };
-                // 화면의 조합 글은 앱의 글 위에 있다. 후보 창도 그 자리에 붙인다.
-                const std::optional<composition_overlay::placement> placed { placement() };
-                //  - 조합 밖의 글도 앱의 화면에 있는 자리로 답한다. 입력기의 문서에만 있는 글은 보이지 않으므로 조합의 끝이다.
-                if (placed.has_value())
-                    std::tie(begin, end) = overlay_.locate(*placed, document_, begin, end);
-                const std::optional<RECT> rect { host_->text_screen_rect(placed.has_value() ? placed->document : document_, begin, end) };
-                if (rect.has_value() == false)
-                    // 아직 배치를 모른다.
-                    // TSF는 이 값을 보고 다시 묻는다.
-                    return TS_E_NOLAYOUT;
-                *prc = *rect;
-                return S_OK;
+                    std::size_t begin { utf8_from_acp(document_.text, acpStart) };
+                    std::size_t end { utf8_from_acp(document_.text, acpEnd) };
+                    // 화면의 조합 글은 앱의 글 위에 있다. 후보 창도 그 자리에 붙인다.
+                    const std::optional<composition_overlay::placement> placed { placement() };
+                    //  - 조합 밖의 글도 앱의 화면에 있는 자리로 답한다. 입력기의 문서에만 있는 글은 보이지 않으므로 조합의 끝이다.
+                    if (placed.has_value())
+                        std::tie(begin, end) = overlay_.locate(*placed, document_, begin, end);
+                    const std::optional<RECT> rect { host_->text_screen_rect(placed.has_value() ? placed->document : document_, begin, end) };
+                    if (rect.has_value() == false)
+                        // 아직 배치를 모른다.
+                        // TSF는 이 값을 보고 다시 묻는다.
+                        return TS_E_NOLAYOUT;
+                    *prc = *rect;
+                    return S_OK;
+                });
             }
 
             HRESULT STDMETHODCALLTYPE GetScreenExt(TsViewCookie, RECT* prc) override
             {
-                if (prc == nullptr)
-                    return E_INVALIDARG;
-                if (host_ == nullptr)
-                    return E_FAIL;
-                const std::optional<composition_overlay::placement> placed { placement() };
-                const shadow_document& shown { placed.has_value() ? placed->document : document_ };
-                const std::optional<RECT> rect { host_->text_screen_rect(shown, 0, shown.text.size()) };
-                if (rect.has_value() == false)
-                    return TS_E_NOLAYOUT;
-                *prc = *rect;
-                return S_OK;
+                return guarded([&]() -> HRESULT {
+                    if (prc == nullptr)
+                        return E_INVALIDARG;
+                    if (host_ == nullptr)
+                        return E_FAIL;
+                    const std::optional<composition_overlay::placement> placed { placement() };
+                    const shadow_document& shown { placed.has_value() ? placed->document : document_ };
+                    const std::optional<RECT> rect { host_->text_screen_rect(shown, 0, shown.text.size()) };
+                    if (rect.has_value() == false)
+                        return TS_E_NOLAYOUT;
+                    *prc = *rect;
+                    return S_OK;
+                });
             }
 
             // 서식·임베드는 한 줄 평문 박스에 뜻이 없다.
@@ -1154,20 +1187,22 @@ namespace luil::win32 {
 
             HRESULT STDMETHODCALLTYPE OnEndComposition(ITfCompositionView*) override
             {
-                const bool was_composing { composing_ };
-                // 확정된 글은 그림자에 이미 들어와 있다.
-                // 이제 초안으로 보낸다.
-                composing_ = false;
-                composing_begin_ = 0;
-                composing_end_ = 0;
-                // fallback으로 이미 끝낸 composition의 늦은 callback이면
-                // 같은 replace_all과 표시 해제를 두 번 보내지 않는다.
-                if (was_composing == false)
+                return guarded([&]() -> HRESULT {
+                    const bool was_composing { composing_ };
+                    // 확정된 글은 그림자에 이미 들어와 있다.
+                    // 이제 초안으로 보낸다.
+                    composing_ = false;
+                    composing_begin_ = 0;
+                    composing_end_ = 0;
+                    // fallback으로 이미 끝낸 composition의 늦은 callback이면
+                    // 같은 replace_all과 표시 해제를 두 번 보내지 않는다.
+                    if (was_composing == false)
+                        return S_OK;
+                    dirty_ = true;
+                    publish();
+                    clear_composition_view();
                     return S_OK;
-                dirty_ = true;
-                publish();
-                clear_composition_view();
-                return S_OK;
+                });
             }
 
         private:
@@ -1368,7 +1403,16 @@ namespace luil::win32 {
         {
             disarm_wait();
             set_ime_detached(false);
-            finish_composition();
+            // 조합 글을 확정해 보낸다. 소멸자에서 나간 예외는 프로세스를 끝내므로 남은 예외를 여기서 거두고 TSF를 마저 놓는다.
+            //  - 이 session에는 진단을 남길 길이 없다. 앱의 함수가 던진 것은 host가 이미 거두고 알렸다.
+            try
+            {
+                finish_composition();
+            }
+            catch (...)
+            {
+                // 확정 글을 담지 못했다. 그 글만 잃는다.
+            }
             if (thread_manager_ != nullptr)
             {
                 release_thread_focus();
