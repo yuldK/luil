@@ -16,6 +16,7 @@ namespace luil::win32 {
 
         // 등록된 클래스의 이름이다. 등록하지 못했으면 nullptr이고 다음 호출이 다시 해 본다.
         //  - 등록한 뒤에는 인자를 보지 않는다.
+        //  - 이름이 비었거나 255자를 넘으면 OS에 묻지 않고 등록하지 못한 것으로 답한다.
         [[nodiscard]] const std::wstring* ensure(HINSTANCE instance, std::wstring name, UINT style, WNDPROC procedure);
 
     private:
