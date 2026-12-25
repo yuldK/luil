@@ -164,8 +164,9 @@ namespace luil::win32 {
         }
     }
 
-    void apply_surface_cursor(const HWND window, const ui_tree* const tree, app_host* const host, const window_config& config, const std::u8string& surface, const std::optional<POINT> client_position)
+    void apply_surface_cursor(const HWND window, const ui_tree* const tree, surface_context& context, const std::u8string& surface, const std::optional<POINT> client_position)
     {
+        app_host* const host { context.host() };
         ui_cursor cursor { ui_cursor::inherit };
         POINT position {};
         // 그리기와 같은 필터를 지난 것으로 묻는다 — `cursor_at`은 끌기와 눌림을
@@ -179,8 +180,17 @@ namespace luil::win32 {
             cursor = tree->cursor_at(static_cast<float>(position.x), static_cast<float>(position.y), interaction_for_surface(host->acquire_interaction(), surface));
 
         HCURSOR handle { nullptr };
-        if (config.resolve_cursor)
-            handle = static_cast<HCURSOR>(config.resolve_cursor(cursor).value);
+        if (const window_config& config { context.config() }; config.resolve_cursor)
+        {
+            try
+            {
+                handle = static_cast<HCURSOR>(config.resolve_cursor(cursor).value);
+            }
+            catch (...)
+            {
+                report_app_failure(context, u8"The cursor resolver threw an exception.");
+            }
+        }
         if (handle == nullptr)
             handle = default_cursor_handle(cursor);
         SetCursor(handle);
@@ -1817,7 +1827,7 @@ namespace luil::win32 {
             if (published.drag.has_value() && published.drag->outside == false && published.drag->pointer_on() != id_)
                 if (const window_surface* const other { context_.surface_by_id(published.drag->pointer_on()) }; other != nullptr && other->window() != nullptr)
                 {
-                    apply_surface_cursor(other->window(), other->tree(), host, context_.config(), other->id());
+                    apply_surface_cursor(other->window(), other->tree(), context_, other->id());
                     return;
                 }
         }
@@ -1865,7 +1875,7 @@ namespace luil::win32 {
             // 흘려 보이는 표면이면 tree의 자리로 묻는다 (`content_offset_y`).
             position->y += content_offset_y();
         }
-        apply_surface_cursor(window_, tree_.get(), context_.host(), context_.config(), id_, position);
+        apply_surface_cursor(window_, tree_.get(), context_, id_, position);
     }
 
     bool window_surface::key_capturing() const

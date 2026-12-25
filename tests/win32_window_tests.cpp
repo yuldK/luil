@@ -1,10 +1,12 @@
 #include "luil/ui/root_element.h"
+#include "luil/ui/caption_element.h"
 #include "luil/ui/dialog_elements.h"
 #include "luil/ui/list_element.h"
 #include "luil/ui/stack_element.h"
 #include "luil/ui/ui_platform.h"
 #include "luil/ui/ui_tree.h"
 #include "luil/win32/win32_window.h"
+#include "win32/application_window.h"
 #include "win32/caption_surface.h"
 #include "win32/error_box.h"
 #include "win32/notification_win32.h"
@@ -439,6 +441,14 @@ namespace {
         std::vector<luil::window_placement> reports {};
         std::function<void(luil::screen_rect&)> moving {};
         std::function<void(luil::app_host&, const luil::app_ui_command&)> command {};
+        // `exercise`를 부른 뒤의 frame마다 부른다.
+        std::function<void()> next_frame {};
+        std::function<void()> destroying {};
+        std::function<luil::app_message(const luil::file_dialog_result&)> file_dialog {};
+        std::function<bool(const std::u8string&)> file_drop {};
+        std::function<luil::win32::cursor_handle(luil::ui_cursor)> resolve_cursor {};
+        // `run`이 도는 동안의 driver다.
+        const luil::logic_driver* running {};
         luil::interaction_policy* policy { nullptr };
         bool exercised {};
         std::exception_ptr failure {};
@@ -460,8 +470,26 @@ namespace {
                 command(host, received);
         }
 
+        void on_native_window_destroying(luil::app_host&) override
+        {
+            if (destroying)
+                destroying();
+        }
+
+        [[nodiscard]] luil::app_message make_file_dialog_message(const luil::file_dialog_result& result) override
+        {
+            return file_dialog ? file_dialog(result) : luil::app_message {};
+        }
+
+        [[nodiscard]] bool on_file_dropped(luil::app_host&, const std::u8string& path) override
+        {
+            return file_drop && file_drop(path);
+        }
+
         void on_native_frame(luil::app_host& host, const luil::ui_frame&) override
         {
+            if (exercised && next_frame)
+                next_frame();
             if (exercised || IsWindowVisible(window) == FALSE)
                 return;
             exercised = true;
@@ -503,6 +531,8 @@ namespace {
             config.initial_placement = initial;
             config.minimum_client_width = 100;
             config.minimum_client_height = 80;
+            config.resolve_cursor = resolve_cursor;
+            running = &driver;
             REQUIRE(luil::win32::run_application_window(config, { &driver, policy, this }) == 0);
             drain_quit_message();
             if (failure)
@@ -1301,6 +1331,7 @@ namespace {
             text_ = std::move(text);
             thread_ = GetCurrentThreadId();
             count_ = 0;
+            escaped_ = 0;
             handler_ = AddVectoredExceptionHandler(1, &observe);
         }
         diagnostic_counter(const diagnostic_counter&) = delete;
@@ -1315,19 +1346,31 @@ namespace {
             return count_;
         }
 
+        // 창 프로시저의 마지막 방벽까지 간 예외의 수다.
+        [[nodiscard]] int escaped() const noexcept
+        {
+            return escaped_;
+        }
+
     private:
         static LONG CALLBACK observe(EXCEPTION_POINTERS* const pointers)
         {
             const EXCEPTION_RECORD& record { *pointers->ExceptionRecord };
-            if (record.ExceptionCode == DBG_PRINTEXCEPTION_WIDE_C && record.NumberParameters >= 2 && GetCurrentThreadId() == thread_
-                && text_ == reinterpret_cast<const wchar_t*>(record.ExceptionInformation[1]))
-                ++count_;
+            if (record.ExceptionCode == DBG_PRINTEXCEPTION_WIDE_C && record.NumberParameters >= 2 && GetCurrentThreadId() == thread_)
+            {
+                const auto* const written { reinterpret_cast<const wchar_t*>(record.ExceptionInformation[1]) };
+                if (text_ == written)
+                    ++count_;
+                if (std::wcscmp(written, L"An exception escaped a window message handler.") == 0)
+                    ++escaped_;
+            }
             return EXCEPTION_CONTINUE_SEARCH;
         }
 
         static inline std::wstring text_ {};
         static inline DWORD thread_ { 0 };
         static inline int count_ { 0 };
+        static inline int escaped_ { 0 };
         void* handler_ { nullptr };
     };
 
@@ -1683,6 +1726,198 @@ TEST_CASE("An app command that throws does not hold back the commands after it",
         probe.command = {};
     };
     probe.run(saved, std::make_shared<luil::ui_frame>());
+}
+
+TEST_CASE("A frame hook that throws does not stop the rest of the frame", "[win32][window][live-placement][exception-barrier][desktop]")
+{
+    live_placement_delegate probe {};
+    int hooks { 0 };
+    int measured { 0 };
+    probe.exercise = [&](luil::app_host& host) {
+        auto frame { std::make_shared<luil::ui_frame>() };
+        luil::ui_popup popup { command_popup(u8"menu", 1) };
+        popup.metrics = [&measured](const luil::popup_metrics&) {
+            ++measured;
+            return luil::app_message {};
+        };
+        frame->popups.push_back(std::move(popup));
+        probe.next_frame = [&hooks] {
+            ++hooks;
+            throw std::runtime_error { "frame" };
+        };
+        const diagnostic_counter diagnostics { L"The native frame delegate threw an exception." };
+        probe.publish(host, frame);
+        probe.next_frame = {};
+        CHECK(hooks > 0);
+        CHECK(diagnostics.count() == hooks);
+        CHECK(diagnostics.escaped() == 0);
+        // 훅 뒤에 서는 popup이 섰다.
+        CHECK(measured == 1);
+    };
+    probe.run(saved_test_placement(test_monitor()), std::make_shared<luil::ui_frame>());
+}
+
+TEST_CASE("A popup report that throws does not stop the popups after it", "[win32][window][live-placement][exception-barrier][desktop]")
+{
+    live_placement_delegate probe {};
+    luil::ui_popup broken { command_popup(u8"broken", 1) };
+    std::wstring expected {};
+    int asked { 0 };
+    SECTION("metrics")
+    {
+        expected = L"The popup metrics factory threw an exception.";
+        broken.metrics = [&asked](const luil::popup_metrics&) -> luil::app_message {
+            ++asked;
+            throw std::runtime_error { "metrics" };
+        };
+    }
+    SECTION("placed")
+    {
+        expected = L"The popup placement factory threw an exception.";
+        broken.placed = [&asked](const luil::rect_f&) -> luil::app_message {
+            ++asked;
+            throw std::runtime_error { "placed" };
+        };
+    }
+    int measured { 0 };
+    luil::ui_popup healthy { command_popup(u8"healthy", 2) };
+    healthy.metrics = [&measured](const luil::popup_metrics&) {
+        ++measured;
+        return luil::app_message {};
+    };
+    probe.exercise = [&](luil::app_host& host) {
+        auto frame { std::make_shared<luil::ui_frame>() };
+        frame->popups.push_back(broken);
+        frame->popups.push_back(healthy);
+        const diagnostic_counter diagnostics { expected };
+        probe.publish(host, frame);
+        CHECK(asked == 1);
+        CHECK(diagnostics.count() == 1);
+        CHECK(diagnostics.escaped() == 0);
+        CHECK(measured == 1);
+    };
+    probe.run(saved_test_placement(test_monitor()), std::make_shared<luil::ui_frame>());
+}
+
+TEST_CASE("A file dialog answer that throws is dropped and the next request is answered", "[win32][window][live-placement][exception-barrier][desktop]")
+{
+    live_placement_delegate probe {};
+    int answers { 0 };
+    probe.file_dialog = [&answers](const luil::file_dialog_result&) -> luil::app_message {
+        if (++answers == 1)
+            throw std::runtime_error { "answer" };
+        return {};
+    };
+    probe.exercise = [&](luil::app_host& host) {
+        // id 없는 요청은 대화상자를 띄우지 않고 곧바로 실패로 답한다.
+        auto request { std::make_shared<luil::ui_frame>() };
+        request->file_dialog = luil::file_dialog_request {};
+        const diagnostic_counter diagnostics { L"The file dialog delegate threw an exception." };
+        probe.publish(host, request);
+        CHECK(answers == 1);
+        CHECK(diagnostics.count() == 1);
+        CHECK(diagnostics.escaped() == 0);
+        probe.publish(host, std::make_shared<luil::ui_frame>());
+        probe.publish(host, std::make_shared<luil::ui_frame>(*request));
+        CHECK(answers == 2);
+        CHECK(diagnostics.count() == 1);
+    };
+    probe.run(saved_test_placement(test_monitor()), std::make_shared<luil::ui_frame>());
+}
+
+TEST_CASE("A cursor resolver that throws leaves the default cursor", "[win32][window][live-placement][exception-barrier][desktop]")
+{
+    live_placement_delegate probe {};
+    bool broken { false };
+    probe.resolve_cursor = [&broken](luil::ui_cursor) -> luil::win32::cursor_handle {
+        if (broken)
+            throw std::runtime_error { "cursor" };
+        return {};
+    };
+    probe.exercise = [&](luil::app_host&) {
+        broken = true;
+        SetCursor(LoadCursorW(nullptr, IDC_WAIT));
+        const diagnostic_counter diagnostics { L"The cursor resolver threw an exception." };
+        CHECK(SendMessageW(probe.window, WM_SETCURSOR, reinterpret_cast<WPARAM>(probe.window), MAKELPARAM(HTCLIENT, WM_MOUSEMOVE)) == TRUE);
+        CHECK(GetCursor() == LoadCursorW(nullptr, IDC_ARROW));
+        CHECK(diagnostics.count() == 1);
+        CHECK(diagnostics.escaped() == 0);
+        broken = false;
+    };
+    probe.run(saved_test_placement(test_monitor()), std::make_shared<luil::ui_frame>());
+}
+
+TEST_CASE("An app action on a caption button that throws does nothing else", "[win32][window][live-placement][exception-barrier][desktop]")
+{
+    live_placement_delegate probe {};
+    int pressed { 0 };
+    probe.exercise = [&](luil::app_host& host) {
+        auto button { std::make_unique<luil::text_button_element>(luil::caption_button_element_id(luil::caption_button_hover::close), luil::text_button_config { .text = u8"close" }) };
+        button->set_action(luil::ui_trigger::left_click, [&pressed](const luil::ui_action_context&) -> std::vector<luil::input_action> {
+            ++pressed;
+            throw std::runtime_error { "caption" };
+        });
+        auto frame { std::make_shared<luil::ui_frame>() };
+        frame->tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(button), { 0, 0, 40, 30 }, 1));
+        probe.publish(host, frame);
+        const diagnostic_counter diagnostics { L"A caption app button action threw an exception." };
+        SendMessageW(probe.window, WM_NCLBUTTONDOWN, HTCLOSE, 0);
+        SendMessageW(probe.window, WM_NCLBUTTONUP, HTCLOSE, 0);
+        CHECK(pressed == 1);
+        CHECK(diagnostics.count() == 1);
+        CHECK(diagnostics.escaped() == 0);
+        // 앱이 맡은 단추다. 실패했다고 기본 동작(닫기)으로 물러서지 않는다.
+        MSG message {};
+        CHECK(PeekMessageW(&message, probe.window, WM_CLOSE, WM_CLOSE, PM_NOREMOVE) == FALSE);
+    };
+    probe.run(saved_test_placement(test_monitor()), std::make_shared<luil::ui_frame>());
+}
+
+TEST_CASE("A window cleanup hook that throws does not skip the save at the end of the session", "[win32][window][live-placement][exception-barrier][desktop]")
+{
+    live_placement_delegate probe {};
+    int cleaned { 0 };
+    probe.destroying = [&cleaned] {
+        ++cleaned;
+        throw std::runtime_error { "destroying" };
+    };
+    probe.exercise = [&](luil::app_host&) {
+        const diagnostic_counter diagnostics { L"The native window delegate threw an exception." };
+        SendMessageW(probe.window, WM_ENDSESSION, TRUE, 0);
+        CHECK(cleaned == 1);
+        CHECK(diagnostics.count() == 1);
+        CHECK(diagnostics.escaped() == 0);
+        // 종료 저장은 logic thread가 닫힘 메시지를 받아야 돈다. 이 메시지가 돌아오면 프로세스가 끝날 수 있다.
+        CHECK(probe.running->shutdown_completed());
+        PostMessageW(probe.window, WM_CLOSE, 0, 0);
+    };
+    probe.run(saved_test_placement(test_monitor()), std::make_shared<luil::ui_frame>());
+}
+
+TEST_CASE("A file drop hook that throws leaves a diagnostic", "[win32][window][exception-barrier][desktop]")
+{
+    const luil::win32::com_sta_scope com {};
+    live_placement_delegate probe {};
+    int offered { 0 };
+    probe.file_drop = [&offered](const std::u8string&) -> bool {
+        ++offered;
+        throw std::runtime_error { "drop" };
+    };
+    close_origin_driver driver {};
+    luil::win32::window_config config {};
+    config.class_name = L"Luil.Test.FileDropHook";
+    config.renderer = luil::renderer_mode::cpu;
+    {
+        luil::win32::application_window window { GetModuleHandleW(nullptr), config, { &driver, nullptr, &probe } };
+        std::u8string error {};
+        REQUIRE(window.create(error));
+        const diagnostic_counter diagnostics { L"The file drop delegate threw an exception." };
+        // OLE 놓기가 파일을 넘기는 자리다. 창 메시지 밖이라 바깥에 방벽이 없다.
+        REQUIRE_NOTHROW(static_cast<luil::win32::surface_context&>(window).deliver_file_drop({ u8"a.txt" }));
+        CHECK(offered == 1);
+        CHECK(diagnostics.count() == 1);
+    }
+    drain_quit_message();
 }
 
 TEST_CASE("Requests whose signal a full message queue refused go out with the next signal", "[win32][window][live-placement][desktop]")

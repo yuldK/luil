@@ -64,7 +64,17 @@ namespace luil::win32 {
             if (action != nullptr)
             {
                 const rect_f bounds { button->bounds() };
-                for (input_action& result : (*action)(ui_action_context { id, bounds.x, bounds.y, false }))
+                // 앱의 동작은 noexcept가 아니다. 던져도 누름은 앱이 맡은 단추의 것이라 기본 창 명령으로 물러서지 않는다.
+                std::vector<input_action> results {};
+                try
+                {
+                    results = (*action)(ui_action_context { id, bounds.x, bounds.y, false });
+                }
+                catch (...)
+                {
+                    context_.report_error(u8"A caption app button action threw an exception.");
+                }
+                for (input_action& result : results)
                     context_.dispatch_action(std::move(result));
                 return true;
             }

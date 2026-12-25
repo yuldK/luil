@@ -370,11 +370,11 @@ namespace luil::win32 {
                     break;
                 }
                 reason += decision.verdict == webview_message_verdict::drop_size ? u8": size" : u8": rate";
-                deliver_(source.on_event(webview_event { source.id, webview_event_kind::events_dropped, std::move(event.url), {}, std::move(reason) }));
+                deliver_event(source.on_event, webview_event { source.id, webview_event_kind::events_dropped, std::move(event.url), {}, std::move(reason) });
                 return;
             }
         }
-        deliver_(source.on_event(std::move(event)));
+        deliver_event(source.on_event, std::move(event));
     }
 
     void webview_host::report(entry& source, const webview_event_kind kind, std::u8string url, std::u8string error)

@@ -7,6 +7,7 @@
 #include <catch2/reporters/catch_reporter_event_listener.hpp>
 #include <catch2/reporters/catch_reporter_registrars.hpp>
 
+#include <objbase.h>
 #include <windows.h>
 
 #include <algorithm>
@@ -116,6 +117,8 @@ namespace {
         HWND window { nullptr };
         std::function<void(luil::app_host&)> exercise {};
         std::function<void(luil::app_host&)> on_start {};
+        // 시작 훅이 던진다. `run`을 부른 쪽까지 나가야 하므로 `guarded`로 붙들지 않는다.
+        bool start_throws { false };
         std::function<void(luil::app_host&, const luil::app_ui_command&)> on_command {};
         // 통지마다 부른다. 답이 `on_runtime_failure`의 답이다.
         std::function<bool(luil::app_host&, const luil::runtime_failure&)> on_failure {};
@@ -138,6 +141,8 @@ namespace {
 
         void on_started(luil::app_host& host) override
         {
+            if (start_throws)
+                throw std::runtime_error { "start" };
             if (on_start != nullptr)
                 guarded([&] { on_start(host); });
         }
@@ -668,6 +673,46 @@ TEST_CASE("A window that ends inside the start hook still ends the app", "[win32
     };
 
     REQUIRE(probe.run() == 0);
+}
+
+TEST_CASE("A start hook that throws reaches the caller of the run and leaves nothing behind", "[win32][window][runtime-failure][exception-barrier][desktop]")
+{
+    // 이 thread의 COM이 서 있는가. 창이 세운 겹까지 거뒀으면 부르기 전과 답이 같다.
+    const auto apartment = [] {
+        APTTYPE type {};
+        APTTYPEQUALIFIER qualifier {};
+        return CoGetApartmentType(&type, &qualifier);
+    };
+    const HRESULT before { apartment() };
+    failure_probe probe {};
+    probe.start_throws = true;
+    probe.exercise = [](luil::app_host& host) { host.post_ui_command(luil::ui_command::application_exit); };
+
+    std::string caught {};
+    try
+    {
+        static_cast<void>(probe.run());
+    }
+    catch (const std::runtime_error& error)
+    {
+        caught = error.what();
+    }
+    CHECK(caught == "start");
+    CHECK(IsWindow(probe.window) == FALSE);
+    CHECK(probe.order == std::vector<std::string> { "destroying" });
+    CHECK(apartment() == before);
+    // 남은 종료 신호는 이 thread에서 다시 띄운 창을 곧바로 끝낸다.
+    MSG message {};
+    CHECK(PeekMessageW(&message, nullptr, WM_QUIT, WM_QUIT, PM_REMOVE) == FALSE);
+
+    failure_probe again {};
+    bool exercised { false };
+    again.exercise = [&exercised](luil::app_host& host) {
+        exercised = true;
+        host.post_ui_command(luil::ui_command::application_exit);
+    };
+    CHECK(again.run() == 0);
+    CHECK(exercised);
 }
 
 TEST_CASE("An app command that runs its own message loop holds the failure back until it returns", "[win32][window][runtime-failure][desktop]")

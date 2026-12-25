@@ -31,14 +31,16 @@
 struct IDCompositionDevice;
 
 namespace luil::win32 {
+    class surface_context;
+
     // 표면 하나의 포인터 모양을 그 창에 적용한다.
     // 어느 모양인지는 그 표면의 tree가 정하고, 실제 커서로 옮기는 것은
     // 소비자가 준 해석기(`window_config::resolve_cursor`)다 —
-    // 없거나 빈 핸들을 돌려주면 라이브러리의 기본 매핑으로 물러선다.
+    // 없거나 던지거나 빈 핸들을 돌려주면 라이브러리의 기본 매핑으로 물러선다.
     //  - `surface`는 그 표면의 id다 (주 창은 빈 문자열). 상호작용 발행본을
     //    그리기와 같은 규칙으로 걸러 묻는다 (`interaction_for_surface`).
     //  - `client_position`은 펜 메시지의 물리 client 좌표다. 없으면 마우스 위치로 묻는다.
-    void apply_surface_cursor(HWND window, const ui_tree* tree, app_host* host, const window_config& config, const std::u8string& surface, std::optional<POINT> client_position = std::nullopt);
+    void apply_surface_cursor(HWND window, const ui_tree* tree, surface_context& context, const std::u8string& surface, std::optional<POINT> client_position = std::nullopt);
 
     class window_surface;
 

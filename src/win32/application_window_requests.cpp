@@ -287,9 +287,17 @@ namespace luil::win32 {
         const file_dialog_completion completion { file_dialog_gate_, wake };
         if (host_ != nullptr && environment_.delegate != nullptr)
         {
-            auto message { environment_.delegate->make_file_dialog_message(result) };
-            if (host_ != nullptr)
-                host_->post_file_dialog_message(std::move(message));
+            // 앱의 훅은 noexcept가 아니다. 던지면 이 답을 보내지 않고, 대화상자의 차례는 위의 완료가 닫는다.
+            try
+            {
+                auto message { environment_.delegate->make_file_dialog_message(result) };
+                if (host_ != nullptr)
+                    host_->post_file_dialog_message(std::move(message));
+            }
+            catch (...)
+            {
+                report_runtime_error(u8"The file dialog delegate threw an exception.");
+            }
         }
     }
 }
