@@ -2061,6 +2061,52 @@ TEST_CASE("Mobile syllables typed after a zero draft was assigned anew all land"
     REQUIRE(ime.text() == app.draft.text);
 }
 
+// 번호를 돌려주지 않는 앱이 확정을 받아 두었다가 적용한다. 처음에는 버린 것과 똑같이 보여 앱의 글을 싣지만, 뒤늦은 글은 그 답이다.
+TEST_CASE("A mobile syllable typed before an app without numbers applies the last commit lands", "[android][ime][unanswered-key]")
+{
+    ticketed_app app {};
+    soft_ime ime { app };
+    app.numbered = false;
+    app.frame();
+    if (GENERATE(false, true))
+    {
+        ime.compose(u8"말");
+        ime.commit();
+        app.settle();
+    }
+    const luil::text::text_edit_state before { app.draft };
+    ime.compose(u8"가");
+    ime.commit();
+    app.handle();
+    const luil::text::text_edit_state applied { std::exchange(app.draft, before) };
+    app.frame(std::chrono::milliseconds { 30 });
+    ime.compose(u8"나");
+    app.settle(std::chrono::milliseconds { 100 });
+    REQUIRE(ime.session.composing());
+
+    SECTION("the app applies it")
+    {
+        app.draft = applied;
+        app.frame(std::chrono::milliseconds { 200 });
+        REQUIRE(ime.session.composing());
+        REQUIRE(app.shown->text == applied.text + u8"나");
+        ime.commit();
+        app.settle(std::chrono::milliseconds { 300 });
+        REQUIRE(app.draft.text == applied.text + u8"나");
+        REQUIRE(ime.restarted == 0);
+    }
+    SECTION("the app changes its text")
+    {
+        luil::text::text_edit_set_text(app.draft, u8"앱의 글", true);
+        app.frame(std::chrono::milliseconds { 200 });
+        REQUIRE(ime.session.composing() == false);
+        REQUIRE(app.draft.text == u8"앱의 글");
+    }
+    app.settle(2 * past_the_wait);
+    REQUIRE(ime.session.focus_wait_deadline().has_value() == false);
+    REQUIRE(ime.text() == app.draft.text);
+}
+
 // 번호를 돌려주던 초안에서 앱이 확정을 처리하고도 글과 번호를 옮기지 않았다. 버렸는지 미뤘는지 모르므로 이어 친 음절은 앱의 글 위에
 // 서야 한다. 보낸 글을 바탕으로 실으면 앱이 거절한다.
 TEST_CASE("Mobile syllables typed after a numbered draft dropped a commit all land", "[android][ime][unanswered-key]")

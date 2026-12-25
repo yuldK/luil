@@ -75,7 +75,7 @@ namespace luil {
         sent_ = std::move(sent);
         seen_sequence_ = app.applied_sequence;
         released_ = 0;
-        late_until_.reset();
+        late_edits_.clear();
     }
 
     void composition_overlay::end() noexcept
@@ -83,7 +83,7 @@ namespace luil {
         active_ = false;
         awaiting_ = false;
         sent_.clear();
-        late_until_.reset();
+        late_edits_.clear();
     }
 
     void composition_overlay::note_input(const std::uint64_t ticket, const clock::time_point now) noexcept
@@ -166,6 +166,28 @@ namespace luil {
                 late = true;
         }
 
+        // 놓은 편집을 앱이 뒤늦게 적용했으면 그 글이 앞에 얹혀 온다. 그 뒤에 보낸 편집까지 함께 들었을 수 있다.
+        //  - 보낸 편집만으로 맞는 글이면 그것이 답이다. 앞의 것을 버린 앱에 같은 음절을 다시 확정했을 수 있다.
+        if (late_edits_.empty() == false && committed.text != app_.text && landed(app_, committed, handled, known).has_value() == false)
+        {
+            text_input_document base { app_ };
+            for (auto edit { late_edits_.begin() }; edit != late_edits_.end(); ++edit)
+            {
+                apply(base, *edit);
+                if (const std::optional<std::size_t> count { landed(base, committed, handled, known) }; count.has_value())
+                {
+                    late = true;
+                    known = *count;
+                    app_ = std::move(base);
+                    late_edits_.erase(late_edits_.begin(), edit + 1);
+                    break;
+                }
+            }
+        }
+        // 번호가 왔으면 거기까지는 답이 끝났다.
+        if (committed.applied_sequence != 0)
+            std::erase_if(late_edits_, [&](const change& edit) { return edit.sequence <= committed.applied_sequence; });
+
         text_input_document expected { app_ };
         for (std::size_t index { 0 }; index < known; ++index)
             apply(expected, sent_[index]);
@@ -191,7 +213,7 @@ namespace luil {
                     //  - 이미 선 조합은 그 편집 위에 있다. 놓으면 버려야 하므로 한도까지 둔다.
                     if (idle == false || committed.applied_sequence != 0)
                         break;
-                    late_until_ = limit;
+                    late_edits_.push_back(next);
                 }
             }
             released_ = next.sequence;
@@ -199,16 +221,17 @@ namespace luil {
         return known;
     }
 
-    std::size_t composition_overlay::landed(const text_input_document& committed, const std::uint64_t handled, const std::size_t known) const
+    std::optional<std::size_t> composition_overlay::landed(text_input_document from, const text_input_document& committed, const std::uint64_t handled, const std::size_t known) const
     {
-        text_input_document expected { app_ };
         for (std::size_t index { 0 }; index < known; ++index)
-            apply(expected, sent_[index]);
-        std::size_t result { known };
+            apply(from, sent_[index]);
+        std::optional<std::size_t> result {};
+        if (from.text == committed.text)
+            result = known;
         for (std::size_t index { known }; index < sent_.size() && (sent_[index].sequence == 0 || sent_[index].ticket <= handled); ++index)
         {
-            apply(expected, sent_[index]);
-            if (expected.text == committed.text)
+            apply(from, sent_[index]);
+            if (from.text == committed.text)
                 result = index + 1;
         }
         return result;
@@ -256,11 +279,10 @@ namespace luil {
         if (awaiting_ && handled >= input_ticket_)
             awaiting_ = false;
 
-        if (late_until_.has_value() && now >= *late_until_)
-            late_until_.reset();
+        std::erase_if(late_edits_, [now](const change& edit) { return now >= *edit.handled_at + answer_wait; });
         bool late { false };
         const std::size_t known { answered(committed, handled, guessing, shown == nullptr, now, late) };
-        const std::size_t done { landed(committed, handled, known) };
+        const std::size_t done { landed(app_, committed, handled, known).value_or(known) };
         text_input_document before { std::exchange(app_, committed) };
         for (std::size_t index { 0 }; index < done; ++index)
             apply(before, sent_[index]);
@@ -286,7 +308,7 @@ namespace luil {
         }
         if (awaiting_)
             return step::keep;
-        if (sent_.empty() && late_until_.has_value() == false)
+        if (sent_.empty() && late_edits_.empty())
         {
             end();
             return step::load;
@@ -439,8 +461,9 @@ namespace luil {
             result = report_deadline_;
         if (active_)
         {
-            if (late_until_.has_value() && (result.has_value() == false || *late_until_ < *result))
-                result = late_until_;
+            // 놓은 편집은 처리한 차례대로 쌓인다. 마지막 것까지 지나야 갈림이 끝난다.
+            if (late_edits_.empty() == false && (result.has_value() == false || *late_edits_.back().handled_at + answer_wait < *result))
+                result = *late_edits_.back().handled_at + answer_wait;
             for (const change& waiting : sent_)
             {
                 if (waiting.handled_at.has_value() && (result.has_value() == false || *waiting.handled_at + answer_wait < *result))
