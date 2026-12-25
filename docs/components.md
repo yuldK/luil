@@ -36,9 +36,9 @@
 | 앱 전체의 여러 줄 정책(`ui_style`의 칸, config가 비면 따른다) | `text_style::wrap_policy`, `measure_context::line_break_for`, `draw_context::wrap_policy` | [theme/ui_style.h](../include/luil/theme/ui_style.h) | [설명](wrap-policy-key-design.md) |
 | 체크(삼상 포함)·라디오·스위치 | `check_element`, `aggregate_check` | [ui/check_element.h](../include/luil/ui/check_element.h) | [설명](keyboard-focus-design.md) · [상자 크기·모서리](control-detail-design.md#체크-상자의-크기와-모서리) |
 | 불확정 진행(회전 표시) | `spinner_element` | [ui/spinner_element.h](../include/luil/ui/spinner_element.h) | [설명](concepts/ui-element.md) · [그리기](ui-foundation-design.md) |
-| 진행률 | `progress_element` | [ui/progress_element.h](../include/luil/ui/progress_element.h) | [설명](value-step-design.md) · [구간·심각도 색](control-detail-design.md#진행-막대의-구간과-심각도-색) |
+| 진행률(트랙의 테 `progress_style`·`progress_config::outline`: 가는 테·없음, 고대비는 언제나 테) | `progress_element` | [ui/progress_element.h](../include/luil/ui/progress_element.h) | [설명](value-step-design.md) · [트랙의 테](tab-bar-style-design.md#슬라이더-진행-막대-선택-묶음) · [구간·심각도 색](control-detail-design.md#진행-막대의-구간과-심각도-색) |
 | 상태 배지 | `badge_element` | [ui/badge_element.h](../include/luil/ui/badge_element.h) | [설명](concepts/ui-element.md) · [범주 색](control-detail-design.md#배지의-범주-색) |
-| 값 조절 | `slider_element` | [ui/slider_element.h](../include/luil/ui/slider_element.h) | [설명](value-step-design.md) · [자석](slider-magnet-design.md) |
+| 값 조절(빈 트랙의 테 `slider_style`·`slider_config::outline`: 가는 테·없음, 고대비는 언제나 테) | `slider_element` | [ui/slider_element.h](../include/luil/ui/slider_element.h) | [설명](value-step-design.md) · [트랙의 테](tab-bar-style-design.md#슬라이더-진행-막대-선택-묶음) · [자석](slider-magnet-design.md) |
 | 별점(별 몇 개로 점수 매기기, 같은 모양으로 평균 보이기) | `rating_element`, `rating_config`, `rating_precision` | [ui/rating_element.h](../include/luil/ui/rating_element.h) | [설명](rating-design.md) |
 | 색 고르기(채도·명도 판, 색상·알파 막대, 견본, 16진 칸, 닫힌 색 칸과 popup) | `color_picker_element`, `color_field_element`, `make_color_picker_popup` | [ui/color_picker_element.h](../include/luil/ui/color_picker_element.h) · [app/color_picker_popup.h](../include/luil/app/color_picker_popup.h) | [설명](color-picker-design.md) |
 | 날짜 고르기(달력, 닫힌 날짜 칸과 달력 popup) | `calendar_element`, `date_field_element`, `make_date_picker_popup` | [ui/calendar_element.h](../include/luil/ui/calendar_element.h) · [app/date_picker_popup.h](../include/luil/app/date_picker_popup.h) | [설명](date-picker-design.md) |
@@ -74,7 +74,7 @@
 | 메뉴 팝업 조립(필드 아래 앵커 `below` 포함) | make_menu_popup | [app/menu_popup.h](../include/luil/app/menu_popup.h) | [사용 예](demo-guide.md) |
 | popup의 실제 크기·배율 통지 (보이는 영역과 내용) | `ui_popup::metrics`, `popup_metrics` | [app/ui_popup.h](../include/luil/app/ui_popup.h) | [설명](popup-metrics-design.md) |
 | 시스템 항목(알림 영역 아이콘)에 붙는 popup | `ui_popup::system_anchor`, `popup_system_anchor`, `ui_platform_capabilities::system_item_popups` | [app/ui_popup.h](../include/luil/app/ui_popup.h) | [설명](popup-system-anchor-design.md) |
-| 선택 묶음(라디오 행·트랙 위에 판이 뜨는 segmented, 맞춤·채움 폭, 칸별 비활성 `choice_item::enabled`, 칸 여백 `segment_padding`) | `choice_group_element`, `choice_width` | [ui/choice_group_element.h](../include/luil/ui/choice_group_element.h) | [설명](focus-group-design.md) · [칸 여백](control-detail-design.md) |
+| 선택 묶음(라디오 행·트랙 위에 판이 뜨는 segmented, 맞춤·채움 폭, 칸별 비활성 `choice_item::enabled`, 칸 여백 `segment_padding`, 트랙의 테 `choice_group_style`·`choice_group_config::outline`: 가는 테·없음, 고대비는 언제나 테) | `choice_group_element`, `choice_width` | [ui/choice_group_element.h](../include/luil/ui/choice_group_element.h) | [설명](focus-group-design.md) · [트랙의 테](tab-bar-style-design.md#슬라이더-진행-막대-선택-묶음) · [칸 여백](control-detail-design.md) |
 | 명령표·단축키 | `app_command`, `match_command` | [ui/commands.h](../include/luil/ui/commands.h) | [설명](popup-anchor-design.md) |
 | 앱 수준 실행 취소·다시 실행 (되돌림 메시지 쌍, 합치기, 묶음, 저장 지점, 명령표) | `undo_stack`, `undo_macro`, `make_undo_commands` | [ui/undo_stack.h](../include/luil/ui/undo_stack.h), [ui/undo_commands.h](../include/luil/ui/undo_commands.h) | [설명](undo-stack-design.md) |
 | 메뉴 | `menu_element` | [ui/menu_element.h](../include/luil/ui/menu_element.h) | [설명](popup-overlay-design.md) |

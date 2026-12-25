@@ -1,3 +1,4 @@
+#include "luil/theme/ui_style.h"
 #include "luil/theme/ui_theme.h"
 #include "luil/ui/breadcrumb_element.h"
 #include "luil/ui/calendar_element.h"
@@ -38,6 +39,7 @@
 #include <algorithm>
 #include <chrono>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -1149,6 +1151,245 @@ TEST_CASE("Empty tracks stand out from every background and the value stays apar
             const luil::rect_f track { choices.root()->bounds() };
             CHECK(apart(choice_frame.pixel_at(empty_x, static_cast<int>(track.y))));
         }
+    }
+}
+
+namespace {
+    const luil::rect_f track_slot { 20.0f, 20.0f, 200.0f, 48.0f };
+
+    // 트랙과 고른 칸이 읽는 역할마다 다른 불투명한 색을 둔 팔레트다. 화소 하나로 어느 역할이 그렸는지 안다.
+    [[nodiscard]] luil::ui_color_palette track_palette()
+    {
+        luil::ui_color_palette palette { luil::color_palette_for(luil::color_theme::dark) };
+        palette.window_background = luil::make_ui_color(10, 20, 30);
+        palette.input_background = luil::make_ui_color(40, 50, 60);
+        palette.control_border = marker;
+        palette.divider = second_marker;
+        palette.thumb_background = luil::make_ui_color(0, 0, 255);
+        palette.accent = luil::make_ui_color(255, 0, 255);
+        palette.disabled_foreground = luil::make_ui_color(0, 255, 255);
+        return palette;
+    }
+
+    // 불투명한 표식 팔레트와 고대비 두 벌이다.
+    struct track_look
+    {
+        luil::ui_color_palette palette {};
+        luil::color_theme theme { luil::color_theme::dark };
+    };
+
+    [[nodiscard]] std::vector<track_look> track_looks()
+    {
+        std::vector<track_look> looks { { track_palette(), luil::color_theme::dark } };
+        for (const luil::high_contrast_colors& colors : system_color_sets())
+            looks.push_back({ luil::high_contrast_palette_for(colors), luil::color_theme::high_contrast });
+        return looks;
+    }
+
+    // 지점 표식은 `control_border`로 그려 테의 화소와 섞인다. 자석을 두지 않는다.
+    [[nodiscard]] luil::slider_config quarter_slider()
+    {
+        luil::slider_config config {};
+        config.value = 0.25f;
+        return config;
+    }
+
+    [[nodiscard]] luil::progress_config quarter_progress()
+    {
+        luil::progress_config config {};
+        config.value = 0.25f;
+        return config;
+    }
+
+    // 왼쪽 칸을 고른 두 칸의 묶음이다. 글이 비어 칸 안에는 판만 선다.
+    [[nodiscard]] luil::choice_group_config two_segments()
+    {
+        luil::choice_group_config config {};
+        config.owner = u8"pick";
+        config.style = luil::choice_style::toggle;
+        config.width = luil::choice_width::fill;
+        config.items = { { .value = u8"one" }, { .value = u8"two" } };
+        config.selected = u8"one";
+        return config;
+    }
+
+    // `element`를 `style`로 배치해 그린 그림이다.
+    [[nodiscard]] luil::testing::raster_frame styled_frame(std::unique_ptr<luil::ui_element> element, const luil::ui_style& style, const track_look& look, const bool enabled = true)
+    {
+        element->set_enabled(enabled);
+        const luil::ui_tree tree { luil::make_arranged_tree(std::move(element), track_slot, raster_scale, {}, std::make_shared<const luil::ui_style>(style)) };
+        return draw_tree(tree, look.palette, look.theme, {});
+    }
+
+    [[nodiscard]] bool same_picture(const luil::testing::raster_frame& left, const luil::testing::raster_frame& right)
+    {
+        for (int y { 0 }; y < frame_height; ++y)
+            for (int x { 0 }; x < frame_width; ++x)
+                if (left.pixel_at(x, y) != right.pixel_at(x, y))
+                    return false;
+        return true;
+    }
+
+    // 트랙을 그리는 세 요소다. `outline`은 config의 칸이다.
+    [[nodiscard]] std::vector<std::unique_ptr<luil::ui_element>> track_elements(const std::optional<luil::track_outline> outline = {})
+    {
+        luil::slider_config slider { quarter_slider() };
+        slider.outline = outline;
+        luil::progress_config progress { quarter_progress() };
+        progress.outline = outline;
+        luil::choice_group_config group { two_segments() };
+        group.outline = outline;
+        std::vector<std::unique_ptr<luil::ui_element>> elements {};
+        elements.push_back(std::make_unique<luil::slider_element>(subject, std::move(slider)));
+        elements.push_back(std::make_unique<luil::progress_element>(subject, std::move(progress)));
+        elements.push_back(std::make_unique<luil::choice_group_element>(std::move(group)));
+        return elements;
+    }
+
+    // `track_elements`의 차례로 한 요소의 테만 없앤 스타일이다.
+    [[nodiscard]] luil::ui_style without_outline(const std::size_t index)
+    {
+        luil::ui_style style { luil::default_ui_style() };
+        (index == 0u ? style.slider.outline : index == 1u ? style.progress.outline : style.choice_group.outline) = luil::track_outline::none;
+        return style;
+    }
+}
+
+TEST_CASE("The default empty tracks and the selected segment draw their roles pixel by pixel", "[ui][raster][track][choice]")
+{
+    for (const track_look& look : track_looks())
+        for (const bool enabled : { true, false })
+        {
+            const luil::ui_color_palette& palette { look.palette };
+            CAPTURE(static_cast<int>(look.theme), palette.window_background, enabled);
+            const luil::ui_color edge { enabled ? palette.control_border : palette.disabled_foreground };
+            const luil::ui_color filled { enabled ? palette.accent : palette.disabled_foreground };
+            const auto draw = [&](std::unique_ptr<luil::ui_element> element) {
+                element->set_enabled(enabled);
+                return draw_tree(arranged(std::move(element), track_slot), palette, look.theme, {});
+            };
+
+            // 트랙은 y 40~47이다. 테는 두 화소, 손잡이의 가운데는 x 76이다.
+            const luil::testing::raster_frame slider { draw(std::make_unique<luil::slider_element>(subject, quarter_slider())) };
+            CHECK(slider.pixel_at(21, 43) == filled);
+            CHECK(slider.pixel_at(40, 40) == filled);
+            for (const int x : { 90, 170 })
+            {
+                CHECK(slider.pixel_at(x, 39) == palette.window_background);
+                CHECK(slider.pixel_at(x, 40) == edge);
+                CHECK(slider.pixel_at(x, 41) == edge);
+                CHECK(slider.pixel_at(x, 43) == palette.input_background);
+                CHECK(slider.pixel_at(x, 47) == edge);
+                CHECK(slider.pixel_at(x, 48) == palette.window_background);
+            }
+            CHECK(slider.pixel_at(218, 43) == edge);
+
+            // 진행 막대의 트랙도 y 40~47이고 채움은 x 70까지다. 색은 활성 여부를 따르지 않는다.
+            const luil::testing::raster_frame progress { draw(std::make_unique<luil::progress_element>(subject, quarter_progress())) };
+            CHECK(progress.pixel_at(21, 43) == palette.accent);
+            CHECK(progress.pixel_at(40, 40) == palette.accent);
+            CHECK(progress.pixel_at(170, 39) == palette.window_background);
+            CHECK(progress.pixel_at(170, 40) == palette.control_border);
+            CHECK(progress.pixel_at(170, 43) == palette.input_background);
+            CHECK(progress.pixel_at(170, 47) == palette.control_border);
+            CHECK(progress.pixel_at(218, 43) == palette.control_border);
+            const luil::testing::raster_frame empty { draw(std::make_unique<luil::progress_element>(subject, luil::progress_config {})) };
+            CHECK(empty.pixel_at(21, 43) == palette.control_border);
+
+            // 묶음의 트랙은 y 20~71이고 칸은 네 화소 안쪽이다. 왼쪽 칸은 x 24~117이다.
+            const luil::testing::raster_frame group { draw(std::make_unique<luil::choice_group_element>(two_segments())) };
+            CHECK(group.pixel_at(20, 46) == edge);
+            CHECK(group.pixel_at(120, 20) == edge);
+            CHECK(group.pixel_at(120, 21) == edge);
+            CHECK(group.pixel_at(120, 22) == palette.input_background);
+            CHECK(group.pixel_at(120, 46) == palette.input_background);
+            CHECK(group.pixel_at(120, 71) == edge);
+            CHECK(group.pixel_at(71, 24) == palette.divider);
+            CHECK(group.pixel_at(71, 25) == palette.divider);
+            CHECK(group.pixel_at(24, 46) == palette.divider);
+            CHECK(group.pixel_at(71, 46) == (enabled ? palette.thumb_background : palette.input_background));
+        }
+
+    // 묶음은 켜져 있고 고른 칸만 잠겨도 판의 가장자리는 그대로다.
+    luil::choice_group_config locked { two_segments() };
+    locked.items.front().enabled = false;
+    const luil::ui_color_palette palette { track_palette() };
+    const luil::testing::raster_frame frame { draw_tree(arranged(std::make_unique<luil::choice_group_element>(std::move(locked)), track_slot), palette, luil::color_theme::dark, {}) };
+    CHECK(frame.pixel_at(120, 20) == palette.control_border);
+    CHECK(frame.pixel_at(71, 24) == palette.divider);
+    CHECK(frame.pixel_at(71, 46) == palette.input_background);
+}
+
+TEST_CASE("Tracks without an outline leave only the faint fill", "[ui][raster][track][choice][style]")
+{
+    const track_look look { track_palette(), luil::color_theme::dark };
+    const luil::ui_color fill { look.palette.input_background };
+    for (const bool enabled : { true, false })
+    {
+        CAPTURE(enabled);
+        const luil::testing::raster_frame slider { styled_frame(std::make_unique<luil::slider_element>(subject, quarter_slider()), without_outline(0), look, enabled) };
+        const luil::rect_f empty_side { 90.0f, 20.0f, 140.0f, 48.0f };
+        CHECK(slider.count_color(empty_side, look.palette.control_border) == 0);
+        CHECK(slider.count_color(empty_side, look.palette.disabled_foreground) == 0);
+        for (const int x : { 90, 170 })
+        {
+            CHECK(slider.pixel_at(x, 39) == look.palette.window_background);
+            CHECK(slider.pixel_at(x, 40) == fill);
+            CHECK(slider.pixel_at(x, 43) == fill);
+            CHECK(slider.pixel_at(x, 47) == fill);
+        }
+        CHECK(slider.pixel_at(218, 43) == fill);
+        CHECK(slider.pixel_at(40, 40) == (enabled ? look.palette.accent : look.palette.disabled_foreground));
+
+        const luil::testing::raster_frame progress { styled_frame(std::make_unique<luil::progress_element>(subject, quarter_progress()), without_outline(1), look, enabled) };
+        CHECK(progress.count_color(track_slot, look.palette.control_border) == 0);
+        CHECK(progress.pixel_at(40, 40) == look.palette.accent);
+        CHECK(progress.pixel_at(170, 39) == look.palette.window_background);
+        CHECK(progress.pixel_at(170, 40) == fill);
+        CHECK(progress.pixel_at(170, 47) == fill);
+        CHECK(progress.pixel_at(218, 43) == fill);
+
+        const luil::testing::raster_frame group { styled_frame(std::make_unique<luil::choice_group_element>(two_segments()), without_outline(2), look, enabled) };
+        CHECK(group.count_color(track_slot, look.palette.control_border) == 0);
+        CHECK(group.count_color(track_slot, look.palette.disabled_foreground) == 0);
+        CHECK(group.pixel_at(20, 46) == fill);
+        CHECK(group.pixel_at(120, 20) == fill);
+        CHECK(group.pixel_at(120, 71) == fill);
+        // 고른 칸의 판은 그대로다.
+        CHECK(group.pixel_at(71, 24) == look.palette.divider);
+        CHECK(group.pixel_at(71, 46) == (enabled ? look.palette.thumb_background : fill));
+    }
+}
+
+TEST_CASE("High contrast keeps the track outline whatever the style chose", "[ui][raster][track][choice][style][high-contrast]")
+{
+    for (const luil::high_contrast_colors& colors : system_color_sets())
+    {
+        const track_look look { luil::high_contrast_palette_for(colors), luil::color_theme::high_contrast };
+        for (const bool enabled : { true, false })
+            for (std::size_t index { 0 }; index < 3u; ++index)
+            {
+                CAPTURE(index, enabled, look.palette.window_background);
+                const luil::testing::raster_frame outlined { styled_frame(std::move(track_elements()[index]), luil::default_ui_style(), look, enabled) };
+                CHECK(same_picture(styled_frame(std::move(track_elements()[index]), without_outline(index), look, enabled), outlined));
+                CHECK(same_picture(styled_frame(std::move(track_elements(luil::track_outline::none)[index]), luil::default_ui_style(), look, enabled), outlined));
+            }
+    }
+}
+
+TEST_CASE("The track outline is chosen per element and a config overrides the style both ways", "[ui][raster][track][choice][style]")
+{
+    const track_look look { track_palette(), luil::color_theme::dark };
+    for (std::size_t index { 0 }; index < 3u; ++index)
+    {
+        CAPTURE(index);
+        const luil::testing::raster_frame outlined { styled_frame(std::move(track_elements()[index]), luil::default_ui_style(), look) };
+        const luil::testing::raster_frame plain { styled_frame(std::move(track_elements()[index]), without_outline(index), look) };
+        CHECK_FALSE(same_picture(outlined, plain));
+        // 다른 요소의 값은 이 요소에 닿지 않는다.
+        CHECK(same_picture(styled_frame(std::move(track_elements()[index]), without_outline((index + 1u) % 3u), look), outlined));
+        CHECK(same_picture(styled_frame(std::move(track_elements(luil::track_outline::control_border)[index]), without_outline(index), look), outlined));
+        CHECK(same_picture(styled_frame(std::move(track_elements(luil::track_outline::none)[index]), luil::default_ui_style(), look), plain));
     }
 }
 

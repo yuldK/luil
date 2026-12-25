@@ -1,5 +1,6 @@
 #pragma once
 
+#include "luil/theme/ui_style.h"
 #include "luil/ui/ui_element.h"
 
 #include <functional>
@@ -68,6 +69,9 @@ namespace luil {
         //  - 맞춤 폭(`preferred_size`)과 그림이 같은 값을 쓴다. 좁은 칸 디자인(4~8)이나 칸 폭이 좁은 설정 화면에서 줄인다.
         //  - 라디오에는 뜻이 없다.
         float segment_padding { -1.0f };
+        // 이 묶음만의 트랙 테다. 비면 앱 스타일(`ui_style::choice_group`)을 따른다. 라디오에는 뜻이 없다.
+        //  - 그림만 바꾼다. 고대비는 어느 값에서도 테를 두른다 (`track_outline`).
+        std::optional<track_outline> outline {};
     };
 
     // 라디오 행 하나와 선택 묶음 전체(트랙)의 데스크톱 기본 높이다 (논리 픽셀). 실제 높이와 고리의 지름은 스타일이
@@ -87,6 +91,9 @@ namespace luil {
 
     // 서로 배타적인 선택을 묶는다.
     // 어느 값이 선택인지는 앱 상태고, element는 값 목록을 그리고 선택 메시지만 낸다.
+    //
+    // 선택 묶음의 트랙은 `input_background`의 옅은 채움이고, 기본은 `control_border`의 가는 테를 두른다.
+    // 테 없는 모양은 앱 스타일의 `choice_group.outline`이나 config의 `outline`으로 고른다. 고대비에서는 그때도 테를 두른다.
     class choice_group_element final : public ui_element
     {
     public:
@@ -112,5 +119,7 @@ namespace luil {
 
     private:
         choice_group_config config_ {};
+        // 배치가 정한 모양이다 (config의 칸이 있으면 그것, 없으면 앱 스타일).
+        choice_group_style style_ {};
     };
 }

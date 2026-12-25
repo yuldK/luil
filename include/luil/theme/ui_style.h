@@ -292,6 +292,46 @@ namespace luil {
         [[nodiscard]] bool operator==(const tab_bar_style&) const noexcept = default;
     };
 
+    // 옅은 채움으로 깔리는 트랙(슬라이더의 빈 쪽, 진행 막대, 선택 묶음의 바닥)에 테를 두르는가다.
+    //  - 트랙의 채움(`input_background`)은 바탕과 거의 같은 색이라, 기본은 테를 둘러 빈 트랙의 자리를 보인다.
+    //  - 고대비는 이 값을 보지 않고 언제나 테를 두른다. 고대비의 트랙 채움은 창 바탕색이라 테가 없으면 트랙이 사라진다.
+    enum class track_outline
+    {
+        // 컨트롤 테두리 색(`control_border`)의 가는 테다. 비활성 슬라이더와 선택 묶음은 비활성 글자색이다.
+        control_border,
+        // 테 없이 옅은 채움만 둔다. 트랙이 옅게 묻히는 만큼 값은 채움·손잡이·고른 칸이 말한다.
+        none,
+    };
+
+    // 슬라이더의 앱 스타일이다 (`ui_style::slider`, JSON `slider`). 한 막대만 달라야 하면 `slider_config::outline`이 덮는다.
+    struct slider_style
+    {
+        // 손잡이 오른쪽 빈 트랙의 테다. 채운 쪽에는 어느 값에서도 테가 없다.
+        track_outline outline { track_outline::control_border };
+
+        [[nodiscard]] bool operator==(const slider_style&) const noexcept = default;
+    };
+
+    // 진행 막대의 앱 스타일이다 (`ui_style::progress`, JSON `progress`). 한 막대만 달라야 하면 `progress_config::outline`이 덮는다.
+    struct progress_style
+    {
+        // 트랙 전체의 테다. 채움은 테 위에 덮인다.
+        track_outline outline { track_outline::control_border };
+
+        [[nodiscard]] bool operator==(const progress_style&) const noexcept = default;
+    };
+
+    // 선택 묶음(`choice_style::toggle`)의 앱 스타일이다 (`ui_style::choice_group`, JSON `choiceGroup`). 한 묶음만 달라야 하면
+    // `choice_group_config`의 같은 이름 칸이 덮는다.
+    //  - 라디오 꼴에는 트랙이 없어 쓰이지 않는다.
+    struct choice_group_style
+    {
+        // 칸들이 앉는 트랙의 테다.
+        track_outline outline { track_outline::control_border };
+
+        [[nodiscard]] bool operator==(const choice_group_style&) const noexcept = default;
+    };
+
     // 한 줄 도우미(`draw_text`·`measure_text`)가 글 안의 줄바꿈을 어떻게 다루는가다.
     // 라벨·버튼·표 칸처럼 baseline 하나를 받고 폭 하나를 돌려주는 자리에 여러 줄 글(프로세스 출력·커밋 제목·
     // 붙여 넣은 값)이 오면, 전에는 shaping 구성이 줄을 아래로 내려 칸을 벗어나고 끈 구성은 .notdef 네모를
@@ -348,6 +388,10 @@ namespace luil {
         // 글의 스타일이다. 한 줄 도우미의 줄바꿈 처리(`line_break`)는 host가 그리는 표면의 스타일에서 읽고,
         // 여러 줄 글의 정책(`wrap_policy`)은 배치 문맥(`arrange_context::style`)과 그리기 문맥(`draw_context::wrap_policy`)으로 닿는다.
         text_style text {};
+        // 슬라이더, 진행 막대, 선택 묶음의 모양이다. `tab_bar`처럼 배치에서 읽고 config의 칸이 덮는다.
+        slider_style slider {};
+        progress_style progress {};
+        choice_group_style choice_group {};
         // 이 색 테마가 고르게 하는 강조색이다. 비우면 카탈로그(`accent_catalog`)를 따른다.
         //  - 고른 id는 `accent_for(style, id)`가 이 목록에서 찾는다. 더하고 빼는 것은 `add_accent`·`remove_accent`다.
         accent_list accents {};
@@ -381,6 +425,9 @@ namespace luil {
         tab_bar_style tab_bar {};
         popup_style popup {};
         text_style text {};
+        slider_style slider {};
+        progress_style progress {};
+        choice_group_style choice_group {};
 
         [[nodiscard]] bool operator==(const ui_shape_style&) const noexcept = default;
     };

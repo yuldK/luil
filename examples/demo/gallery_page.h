@@ -71,7 +71,7 @@ namespace demo {
     struct gallery_choice_intent
     {
         std::u8string value {};
-        // 어느 묶음의 값인지다. 비면 표시 밀도다.
+        // 어느 묶음의 값인지다. 비면 표시 밀도이고, `sample`은 모양을 견주는 견본 묶음들이다.
         std::u8string group {};
     };
 
@@ -116,6 +116,8 @@ namespace demo {
         float controls_scroll_ { 0.0f };
         std::u8string choice_ { u8"comfortable" };
         std::u8string language_ { u8"system" };
+        // 모양을 견주는 견본 묶음들이 함께 쓰는 값이다.
+        std::u8string sample_ { u8"day" };
         std::shared_ptr<const luil::ui_style> app_style_ {};
     };
 }

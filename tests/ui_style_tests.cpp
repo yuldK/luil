@@ -101,7 +101,7 @@ namespace {
     [[nodiscard]] luil::ui_style filled_style()
     {
         luil::ui_style style {};
-        auto& [dark, light, tones, metrics, tab_bar, popup, text, accents] { style };
+        auto& [dark, light, tones, metrics, tab_bar, popup, text, slider, progress, choice_group, accents] { style };
         dark = filled_palette(0xFF102030u);
         light = filled_palette(0xFFA0B0C0u);
         tones = filled_tones();
@@ -120,6 +120,13 @@ namespace {
         auto& [line_break, wrap_policy] { text };
         line_break = luil::single_line_break::paragraphs;
         wrap_policy = luil::line_break_policy::unicode;
+
+        auto& [slider_outline] { slider };
+        slider_outline = luil::track_outline::none;
+        auto& [progress_outline] { progress };
+        progress_outline = luil::track_outline::none;
+        auto& [choice_outline] { choice_group };
+        choice_outline = luil::track_outline::none;
 
         accents = luil::make_accent_list({ .default_id = u8"brand", .remove = { u8"blue" }, .items = { luil::accent_key { u8"brand", u8"브랜드", luil::make_ui_color(200, 69, 44) } } });
         return style;
@@ -167,6 +174,22 @@ TEST_CASE("The built-in style is the generated one and carries the documented de
     // 한 줄 도우미는 줄바꿈을 공백 하나로 그린다 — shaping 구성과 끈 구성이 같은 그림이다.
     REQUIRE(style.text == luil::text_style {});
     REQUIRE(luil::text_style {}.line_break == luil::single_line_break::space);
+    // 옅은 트랙은 셋 다 컨트롤 테두리 색의 테를 두른다.
+    REQUIRE(style.slider == luil::slider_style {});
+    REQUIRE(style.progress == luil::progress_style {});
+    REQUIRE(style.choice_group == luil::choice_group_style {});
+    REQUIRE(luil::slider_style {}.outline == luil::track_outline::control_border);
+    REQUIRE(luil::progress_style {}.outline == luil::track_outline::control_border);
+    REQUIRE(luil::choice_group_style {}.outline == luil::track_outline::control_border);
+    // 이 칸을 적지 않은 프리셋도 같은 기본값이다.
+    for (const luil::style_preset_info& info : luil::shape_styles())
+    {
+        const std::shared_ptr<const luil::ui_shape_style> shape { luil::find_shape_style(info.id) };
+        REQUIRE(shape != nullptr);
+        CHECK(shape->slider == luil::slider_style {});
+        CHECK(shape->progress == luil::progress_style {});
+        CHECK(shape->choice_group == luil::choice_group_style {});
+    }
 }
 
 TEST_CASE("The built-in style carries the six syntax colors of the design", "[theme][style][syntax]")
@@ -353,7 +376,7 @@ TEST_CASE("Splitting a style into colors and shape and composing them again lose
     SECTION("시험하는 스타일은 모든 칸이 기본값과 다르다")
     {
         const luil::ui_style defaults {};
-        const auto& [dark, light, tones, metrics, tab_bar, popup, text, accents] { filled };
+        const auto& [dark, light, tones, metrics, tab_bar, popup, text, slider, progress, choice_group, accents] { filled };
         REQUIRE(dark != defaults.dark);
         REQUIRE(light != defaults.light);
         REQUIRE(dark != light);
@@ -362,6 +385,9 @@ TEST_CASE("Splitting a style into colors and shape and composing them again lose
         REQUIRE(tab_bar != defaults.tab_bar);
         REQUIRE(popup != defaults.popup);
         REQUIRE(text != defaults.text);
+        REQUIRE(slider != defaults.slider);
+        REQUIRE(progress != defaults.progress);
+        REQUIRE(choice_group != defaults.choice_group);
         REQUIRE(accents != defaults.accents);
     }
 
@@ -382,11 +408,14 @@ TEST_CASE("Splitting a style into colors and shape and composing them again lose
         accents = filled.accents;
 
         luil::ui_shape_style shape {};
-        auto& [metrics, tab_bar, popup, text] { shape };
+        auto& [metrics, tab_bar, popup, text, slider, progress, choice_group] { shape };
         metrics = filled.metrics;
         tab_bar = filled.tab_bar;
         popup = filled.popup;
         text = filled.text;
+        slider = filled.slider;
+        progress = filled.progress;
+        choice_group = filled.choice_group;
 
         const luil::ui_style composed { luil::compose_style(colors, shape) };
         REQUIRE(luil::color_scheme_of(composed) == colors);

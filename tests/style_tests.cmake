@@ -41,7 +41,10 @@ foreach(needle
     ".body_font_size = 12.0f"
     ".soft_button = 0.25f"
     ".selected_choice = font_weight::semibold"
-    ".line_break = single_line_break::space")
+    ".line_break = single_line_break::space"
+    ".slider = {\n            .outline = track_outline::control_border,"
+    ".progress = {\n            .outline = track_outline::control_border,"
+    ".choice_group = {\n            .outline = track_outline::control_border,")
     string(FIND "${header}" "${needle}" position)
     if(position EQUAL -1)
         message(FATAL_ERROR "The generated header lacks: ${needle}")
@@ -61,6 +64,9 @@ string(JSON custom SET "${custom}" light divider "\"#10203080\"")
 string(JSON custom SET "${custom}" metrics controlCornerRadius "6.5")
 string(JSON custom SET "${custom}" tones pressed "1")
 string(JSON custom SET "${custom}" text lineBreak "\"paragraphs\"")
+string(JSON custom SET "${custom}" slider outline "\"none\"")
+string(JSON custom SET "${custom}" progress outline "\"none\"")
+string(JSON custom SET "${custom}" choiceGroup outline "\"none\"")
 string(JSON custom SET "${custom}" metrics fontWeights bodyText "\"medium\"")
 string(JSON custom SET "${custom}" metrics fontWeights title "\"extraBold\"")
 luil_expect_generation("${custom}" TRUE "a customized style")
@@ -72,7 +78,10 @@ foreach(needle
     ".pressed = 1.0f"
     ".body_text = font_weight::medium"
     ".title = font_weight::extra_bold"
-    ".line_break = single_line_break::paragraphs")
+    ".line_break = single_line_break::paragraphs"
+    ".slider = {\n            .outline = track_outline::none,"
+    ".progress = {\n            .outline = track_outline::none,"
+    ".choice_group = {\n            .outline = track_outline::none,")
     string(FIND "${header}" "${needle}" position)
     if(position EQUAL -1)
         message(FATAL_ERROR "The customized header lacks: ${needle}")
@@ -297,6 +306,12 @@ string(JSON broken SET "${style}" text lineBrake "\"space\"")
 luil_expect_generation("${broken}" FALSE "an unknown key in text (typo)")
 string(JSON broken SET "${style}" text "\"space\"")
 luil_expect_generation("${broken}" FALSE "a text section that is not an object")
+foreach(key slider progress choiceGroup)
+    string(JSON broken SET "${style}" ${key} outline "\"accent\"")
+    luil_expect_generation("${broken}" FALSE "an unknown track outline value in ${key}")
+    string(JSON broken SET "${style}" ${key} outlin "\"none\"")
+    luil_expect_generation("${broken}" FALSE "an unknown key in ${key} (typo)")
+endforeach()
 
 # 터치 크기는 숫자를 되풀이하지 않고 `base`로 부른다. 준 칸만 그 위에 덮는다.
 string(JSON custom SET "${style}" metrics controls "{\"base\": \"touch\", \"rowHeight\": 50}")
@@ -397,7 +412,7 @@ luil_expect_presets("one full preset" "std::array<style_preset_entry, 1>" ".id =
 
 # 색만 있는 파일과 모양만 있는 파일은 한쪽에만 선다. 표는 파일 이름이 아니라 id 차례다.
 string(JSON colors REMOVE "${style}" metrics)
-foreach(key tabBar popup text)
+foreach(key tabBar popup text slider progress choiceGroup)
     string(JSON colors REMOVE "${colors}" ${key})
 endforeach()
 string(JSON colors SET "${colors}" label "{\"en\": \"Only \\\"colors\\\"\", \"ko\": \"색만\"}")

@@ -71,6 +71,8 @@ namespace demo {
         constexpr float bar_width { 360.0f };
         // 한 줄에 선 컨트롤 사이의 간격이다.
         constexpr float row_spacing { 8.0f };
+        // 모양을 견주는 칸 하나의 최대 폭이다. 두 칸과 사이 간격이 막대 하나의 폭이다.
+        constexpr float sample_width { (bar_width - row_spacing) / 2.0f };
         // 기능 색인은 카드를 세 열로 놓아야 하므로 다른 페이지보다 넓게 둔다.
         constexpr float overview_max_width { 960.0f };
 
@@ -112,6 +114,49 @@ namespace demo {
             request.text = std::u8string { text };
             request.offset = request.text.size();
             luil::apply_text_edit(state, request);
+        }
+
+        // 같은 컨트롤의 모양 하나다. 위에 고른 값을 적고 아래에 컨트롤을 둔다. 글이 비면 바로 위 견본의 글을 함께 쓴다.
+        struct style_sample
+        {
+            std::u8string key {};
+            std::u8string caption {};
+            std::unique_ptr<luil::ui_element> element {};
+        };
+
+        // 견본들을 한 줄에 같은 폭으로 나란히 세운다. `height`는 컨트롤의 높이다.
+        void add_samples(page_layout& page, const std::u8string& owner, const float height, std::vector<style_sample> samples)
+        {
+            const float caption_height { samples.empty() || samples.front().caption.empty() ? 0.0f : text_row_height(12.0f, 22.0f) };
+            luil::stack_config line_config {};
+            line_config.direction = luil::stack_direction::row;
+            line_config.spacing = row_spacing;
+            auto line { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"gallery/" + owner }, line_config) };
+            for (style_sample& sample : samples)
+            {
+                const std::u8string key { u8"gallery/" + owner + u8"-" + sample.key };
+                auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, key + u8"-column" }, luil::stack_config {}) };
+                if (caption_height > 0.0f)
+                    column->add(make_label({ kind_text, key + u8"-caption" }, std::move(sample.caption), 12.0f, luil::label_color_role::primary), caption_height);
+                column->add(std::move(sample.element), height);
+                line->add(std::move(column), luil::stack_item { .weight = 1.0f, .maximum = sample_width });
+            }
+            page.add(std::move(line), caption_height + height);
+        }
+
+        // 두 칸짜리 견본 묶음이다. 모든 견본이 `selected` 하나를 함께 쓴다.
+        //  - 항목의 id에는 묶음이 들지 않으므로 항목 값 앞에 견본의 키를 붙이고, 메시지에서 뗀다.
+        [[nodiscard]] luil::choice_group_config sample_choice(const std::u8string& key, std::u8string name, const std::u8string& selected)
+        {
+            const std::u8string prefix { key + u8"/" };
+            luil::choice_group_config config {};
+            config.owner = u8"gallery/" + key;
+            config.name = std::move(name);
+            config.style = luil::choice_style::toggle;
+            config.items = { { prefix + u8"day", u8"낮" }, { prefix + u8"night", u8"밤" } };
+            config.selected = prefix + selected;
+            config.select = [length = prefix.size()](const std::u8string& value) { return luil::make_app_action(gallery_choice_intent { value.substr(length), u8"sample" }); };
+            return config;
         }
 
         [[nodiscard]] luil::input_action follow_link(const std::u8string_view destination)
@@ -288,7 +333,7 @@ namespace demo {
         }
         if (const auto* const choice { message.get<gallery_choice_intent>() }; choice != nullptr)
         {
-            (choice->group == u8"language" ? language_ : choice_) = choice->value;
+            (choice->group == u8"language" ? language_ : choice->group == u8"sample" ? sample_ : choice_) = choice->value;
             return true;
         }
         if (message.get<gallery_reset_intent>() != nullptr)
@@ -308,6 +353,7 @@ namespace demo {
             color_hex_invalid_ = false;
             choice_ = u8"comfortable";
             language_ = u8"system";
+            sample_ = u8"day";
             return true;
         }
         return false;
@@ -467,6 +513,18 @@ namespace demo {
         page.gap(6.0f);
         // 고른 언어는 셸이 `set_text_languages`로 잇는다. 라이브러리가 지금 무엇을 쓰는지를 그대로 그린다.
         page.add_fit(make_sentence({ kind_text, u8"gallery/language-state" }, language_state_text(), 11.0f, luil::label_color_role::dim, 18.0f));
+        page.gap(14.0f);
+        // 앱 스타일이 정하는 모양을 여기서는 config로 덮어 나란히 견준다.
+        page.add_fit(make_sentence({ kind_text, u8"gallery/choice-outline-title" }, u8"트랙의 테 — 앱 스타일이나 묶음 하나에서 고른다", 11.0f, luil::label_color_role::dim, 18.0f));
+        std::vector<style_sample> choice_outlines {};
+        const auto add_choice_outline = [this, &choice_outlines](std::u8string key, std::u8string caption, const luil::track_outline outline) {
+            luil::choice_group_config config { sample_choice(u8"choice-outline-" + key, u8"견본 시간대, " + caption, sample_) };
+            config.outline = outline;
+            choice_outlines.push_back({ std::move(key), std::move(caption), std::make_unique<luil::choice_group_element>(std::move(config)) });
+        };
+        add_choice_outline(u8"border", u8"가는 테 (기본)", luil::track_outline::control_border);
+        add_choice_outline(u8"none", u8"테 없음", luil::track_outline::none);
+        add_samples(page, u8"choice-outline", choice_row_height(metrics_of(app_style_)), std::move(choice_outlines));
         page.end_card();
 
         page.begin_card(u8"진행률 · " + to_u8(static_cast<int>(value_)) + u8"%");
@@ -479,6 +537,33 @@ namespace demo {
         page.gap();
         page.add(std::make_unique<luil::progress_element>(luil::ui_element_id { kind_layout, u8"gallery/progress" }, luil::progress_config { .value = value_ / 100.0f }),
             { .length = 8.0f, .cross_length = bar_width });
+        page.gap();
+        // 슬라이더와 진행 막대의 빈 트랙이 갖는 두 모양이다. 네 막대가 위의 값 하나를 함께 보인다.
+        page.add_fit(make_sentence({ kind_text, u8"gallery/bar-outline-title" }, u8"빈 트랙의 테 — 앱 스타일이나 막대 하나에서 고른다", 11.0f, luil::label_color_role::dim, 18.0f));
+        std::vector<style_sample> slider_outlines {};
+        std::vector<style_sample> progress_outlines {};
+        const auto add_bar_outline = [this, &slider_outlines, &progress_outlines](const std::u8string& key, const std::u8string& caption, const luil::track_outline outline) {
+            luil::slider_config bar {};
+            bar.maximum = 100.0f;
+            bar.value = value_;
+            bar.change = [](const float delta) { return luil::make_app_action(gallery_value_intent { delta, true }); };
+            bar.change_to = [](const float value) { return luil::make_app_action(gallery_value_intent { value, false }); };
+            bar.outline = outline;
+            auto handle { std::make_unique<luil::slider_element>(luil::ui_element_id { kind_layout, u8"gallery/slider-outline-" + key }, std::move(bar)) };
+            handle->set_access_name(u8"견본 슬라이더, " + caption);
+            slider_outlines.push_back({ key, caption, std::move(handle) });
+
+            luil::progress_config filled { .value = value_ / 100.0f };
+            filled.outline = outline;
+            auto shown { std::make_unique<luil::progress_element>(luil::ui_element_id { kind_layout, u8"gallery/progress-outline-" + key }, std::move(filled)) };
+            shown->set_access_name(u8"견본 진행 막대, " + caption);
+            progress_outlines.push_back({ key, {}, std::move(shown) });
+        };
+        add_bar_outline(u8"border", u8"가는 테 (기본)", luil::track_outline::control_border);
+        add_bar_outline(u8"none", u8"테 없음", luil::track_outline::none);
+        add_samples(page, u8"slider-outline", metrics_of(app_style_).controls.slider_row_height, std::move(slider_outlines));
+        page.gap(6.0f);
+        add_samples(page, u8"progress-outline", 8.0f, std::move(progress_outlines));
         page.gap();
         // 끝을 모르는 진행은 값 없이 도는 스피너다. 움직임 줄이기 설정에서는 멈춘 모양으로 그린다.
         auto busy { row(u8"gallery/busy") };
