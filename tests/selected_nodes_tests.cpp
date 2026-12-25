@@ -2112,6 +2112,7 @@ TEST_CASE("websocket: stop during connect, during receive, and from many senders
     }
     SECTION("upgrade 답이 오가는 동안 stop")
     {
+        // 답과 연결이 섞이지 않는지를 본다. 손잡이의 수명을 지키는 것은 winhttp_handle_tests.cpp가 본다.
         // 답을 기다리는 중, 답을 읽는 중, WebSocket 손잡이를 여는 중, 막 열린 때에 닫기가 고루 닿는다. 요청이 서버에 닿은
         // 뒤에 멈춘다. 그 전에는 WinHTTP가 proxy를 해석하는 중일 수 있고, 그때의 닫기는 WinHTTP 안에서 process를
         // 끝낼 수 있다.

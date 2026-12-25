@@ -1916,6 +1916,8 @@ TEST_CASE("http client answers a cancelled request exactly once", "[net][client]
     CHECK(sink.size() == 1);
 }
 
+// 요청이 섞이지 않는지를 본다. 손잡이의 수명을 지키는 것은 winhttp_handle_tests.cpp가 본다.
+//
 // 취소는 부른 thread에서, 답은 전송의 thread에서 온다. 취소한 요청의 손잡이나 버퍼가 다음 요청에 섞이면 곁에서 끝까지 가는
 // 요청의 몸이 상한다.
 TEST_CASE("http client keeps other requests whole while many are cancelled at every stage", "[net][client]")
