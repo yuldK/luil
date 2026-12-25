@@ -69,6 +69,12 @@ expect_output("A closing brace after character literals" "digits.cpp:6")
 expect_output("A closing brace after character literals" "failed: 1 violation(s)")
 file(REMOVE "${root}/digits.cpp")
 
+# raw string을 여는 것은 대문자 R뿐이다. 사용자 정의 리터럴을 선언하는 `operator""`의 끝 글자 r은 열지 않는다.
+write_source("literal.cpp" "constexpr int operator\"\"_px(unsigned long long v);\n${closing_brace}")
+expect_check("A closing brace after a literal operator" fail)
+expect_output("A closing brace after a literal operator" "literal.cpp:3")
+file(REMOVE "${root}/literal.cpp")
+
 # 나머지 C++ 규칙은 `.mm`도 본다.
 function(expect_violation what content message)
     write_source("broken.mm" "${content}")
@@ -114,6 +120,9 @@ file(REMOVE "${root}/names.mm")
 expect_violation("A line that ends with an operator" "const bool both { first &&\n    second };\n" "A line must not end with")
 expect_violation("A one-value json brace" "json copy { other }\n" "one-element array")
 expect_violation("A template on the signature line" "template <typename value_type> void run();\n" "must be on separate lines")
+write_source("template.mm" "// Template <typename value_type> 꼴의 글은 선언이 아니다.\n")
+expect_check("A word that only looks like a template declaration" pass)
+file(REMOVE "${root}/template.mm")
 expect_violation("A joined empty body" "void run()\n    {}\n" "An empty body on its own line")
 
 # 사용자 홈 폴더의 경로는 확장자와 폴더를 가리지 않고 잡는다.

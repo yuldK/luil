@@ -120,7 +120,8 @@ function Add-CodeLayoutErrors {
             $code[$index] = ' '
             continue
         }
-        if ($character -eq 'R' -and $next_character -eq '"') {
+        # 대소문자를 가린다. 가리지 않으면 `operator""_px`의 끝 글자 r이 raw string을 열어 그 뒤의 위반을 놓친다.
+        if ($character -ceq 'R' -and $next_character -eq '"') {
             $delimiter_start = $index + 2
             $delimiter_end = $text.IndexOf('(', $delimiter_start)
             if ($delimiter_end -ge $delimiter_start -and $delimiter_end - $delimiter_start -le 16) {
@@ -500,7 +501,7 @@ foreach ($file in $files) {
 
     # `.mm`은 clang만 컴파일하는 C++다. 같은 규칙을 본다.
     if ($file.Extension -in @('.cpp', '.h', '.mm')) {
-        if ($text -match 'template[ \t]*<[^\r\n]+>[ \t]+\S') {
+        if ($text -cmatch 'template[ \t]*<[^\r\n]+>[ \t]+\S') {
             $errors.Add("$relative`: A template declaration and its signature must be on separate lines.")
         }
         $code = Add-CodeLayoutErrors -text $text -relative $relative -errors $errors -skip_closing_brace:($file.Extension -eq '.mm')
