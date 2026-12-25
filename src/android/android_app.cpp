@@ -1632,14 +1632,16 @@ namespace luil::android {
             void open_edit_menu()
             {
                 const interaction_snapshot interaction { host_->acquire_interaction() };
-                if (focused_text_target().has_value() == false)
+                // 한 번만 묻는다. 물을 때마다 앱의 정책을 불러, 다시 물은 답은 던져서 비거나 달라질 수 있다.
+                const std::optional<text_input_target> target { focused_text_target() };
+                if (target.has_value() == false)
                     return;
                 // 조합 중이면 먼저 확정한다. 그 뒤 전체 선택을 같은 앱 inbox에 넣는다.
                 if (ime_->composing())
                 {
                     ime_->commit_composition();
                     if (environment_.policy != nullptr)
-                        dispatch_text_edit(text_edit_request { .target = *focused_text_target(), .command = text::text_edit_command::select_all });
+                        dispatch_text_edit(text_edit_request { .target = *target, .command = text::text_edit_command::select_all });
                     note_posted_edit();
                 }
                 edit_menu_ = edit_menu_state { .target = interaction.focused_input, .surface = interaction.focused_surface };
