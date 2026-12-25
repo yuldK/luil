@@ -67,7 +67,7 @@ namespace luil {
 ```
 
 - `app_delegate`(app_delegate.h의 `make_permission_message` 뒤)에 `[[nodiscard]] virtual app_message make_notification_message(const notification_event& event)`를 더한다. 기본은 빈 메시지다. UI thread에서 불린다.
-- `app_permission`은 끝에 `notifications`, `ui_platform_capabilities`는 끝에 `bool notifications { false }`를 더한다.
+- `app_permission`에는 `notifications`, `ui_platform_capabilities`에는 `bool notifications { false }`가 있다.
 - Win32는 `window_config` 끝에 `app_identity identity {}`를 더한다.
 
 ```cpp

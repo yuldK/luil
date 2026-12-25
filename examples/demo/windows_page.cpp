@@ -929,7 +929,7 @@ namespace demo {
         auto fullscreen { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_tool_toggle, u8"fullscreen" }, luil::text_button_config { .text = u8"전체 화면 전환" }) };
         fullscreen->set_cursor(luil::ui_cursor::hand);
         // frame 상태가 정하는 동안에는 명령을 내지 않고 **자기 상태를 뒤집는다.** 명령이 뒤집은 것은 다음 게시가
-        // frame 값으로 되돌리기 때문이다 (app_host.h의 `ui_frame::fullscreen`).
+        // frame 값으로 되돌리기 때문이다 (ui_frame.h의 `ui_frame::fullscreen`).
         if (frame_fullscreen_.has_value())
             fullscreen->set_action(luil::ui_trigger::left_click, luil::make_message_action(frame_fullscreen_intent { *frame_fullscreen_ == false }));
         else

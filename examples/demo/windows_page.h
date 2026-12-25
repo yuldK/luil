@@ -375,7 +375,7 @@ namespace demo {
         }
 
         // frame에 실을 전체 화면 상태다 (`ui_frame::fullscreen`). 비어 있으면 싣지 않아 명령이 정한다.
-        //  - **이 페이지가 정한 값이다.** 배치 보고의 `fullscreen`을 여기에 되비추지 않는다 (app_host.h).
+        //  - **이 페이지가 정한 값이다.** 배치 보고의 `fullscreen`을 여기에 되비추지 않는다 (ui_frame.h의 `ui_frame::fullscreen`).
         [[nodiscard]] std::optional<bool> frame_fullscreen() const noexcept
         {
             return frame_fullscreen_;

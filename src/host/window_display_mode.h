@@ -72,6 +72,6 @@ namespace luil {
     //    최대화 창에서 들어갔다가 나오면 창이 복원 크기로 앉는다.
     // 그래서 전체 화면 동안의 답은 관측값이 아니라 **기억해 둔 것**이고, 거기에
     // `fullscreen = true`만 얹는다. 저장했다가 그대로 다시 넣으면 전체 화면으로
-    // 열리면서 돌아갈 자리도 함께 산다 (app_host.h의 `window_placement`).
+    // 열리면서 돌아갈 자리도 함께 산다 (window_values.h의 `window_placement`).
     [[nodiscard]] window_placement placement_to_report(const window_placement& observed, const std::optional<window_placement>& restore) noexcept;
 }

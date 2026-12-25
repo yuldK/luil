@@ -203,7 +203,7 @@ test는 빌드한 기계에서 그대로 돈다. Windows 프리셋은 Windows �
 
 ### 앱 host
 
-진입점은 [`luil::macos::run_application`](../../include/luil/macos/macos_app.h)이다. 메인 thread가 luil의 UI thread이고, 앱 delegate는 `app_delegate`로 불리고, Windows의 `window_delegate`도 구현했으면 macOS host가 그 훅(창 이동·배치·배경 효과 보고·파일 놓기·둘째 인스턴스 인자·네이티브 창)도 부른다 — Windows용 앱 delegate를 그대로 넘긴다.
+진입점은 [`luil::macos::run_application`](../../include/luil/macos/macos_app.h)이다. 메인 thread가 luil의 UI thread이고, 앱 delegate는 `app_delegate`로 불리고, `window_delegate`([`window_delegate.h`](../../include/luil/app/window_delegate.h))도 구현했으면 macOS host가 그 훅(창 이동·배치·배경 효과 보고·파일 놓기·둘째 인스턴스 인자·네이티브 창)도 부른다 — Windows용 앱 delegate를 그대로 넘긴다.
 
 | 경계 | macOS |
 | --- | --- |
