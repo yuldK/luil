@@ -43,6 +43,33 @@ tree = luil::make_arranged_tree(std::move(root), slot, scale, {}, style);
 
 `tabBar`는 빠져도 된다 — 앱이 이미 가진 옛 JSON이 그대로 빌드되고, 빠진 키는 struct의 기본값이다. 낯선 키와 모르는 값은 생성에서 막는다.
 
+### 슬라이더, 진행 막대, 선택 묶음
+
+옅은 채움(`input_background`)으로 깔리는 트랙을 가진 세 컴포넌트도 칸을 하나씩 갖는다. 값은 컴포넌트마다 따로라 슬라이더만 테 없이 둘 수 있다.
+
+| 칸 (JSON) | 값 | 뜻 | 기본 | config의 덮는 칸 |
+| --- | --- | --- | --- | --- |
+| `slider` (`slider`) | `outline` | 손잡이 오른쪽 빈 트랙의 테: `control_border`·`none` | `control_border` | `slider_config::outline` |
+| `progress` (`progress`) | `outline` | 진행 막대 트랙의 테: 위와 같다 | `control_border` | `progress_config::outline` |
+| `choice_group` (`choiceGroup`) | `outline` | 선택 묶음 트랙의 테: 위와 같다 | `control_border` | `choice_group_config::outline` |
+
+- **기본은 컨트롤 테두리 색의 가는 테다.** 트랙의 채움은 바탕과 거의 같은 색이라 테가 빈 트랙의 자리를 보인다. 테 없는 모양은 `none`으로 고른다. 옅은 채움만 남으므로 값은 채움, 손잡이, 고른 칸이 말한다.
+- **고대비는 이 값을 보지 않고 언제나 테를 두른다.** 고대비의 트랙 채움은 창 바탕색이라 테가 없으면 트랙이 사라진다.
+- **그림만 정한다.** 자리, 맞춤 크기, 접근성은 값에 따라 달라지지 않는다. 그래도 탭 막대처럼 배치에서 읽어 한 tree가 한 스타일을 본다.
+- 대상은 이 셋뿐이다. 색 고르기의 막대, 스위치, 스크롤 막대, 미디어 탐색 막대는 다른 그림이라 이 값을 따르지 않는다. 선택 묶음의 라디오 꼴에는 트랙이 없다.
+
+```cpp
+style->slider.outline = luil::track_outline::none;
+```
+
+```json
+"slider": {
+    "outline": "none"
+}
+```
+
+### 컴포넌트 더하기
+
 다음 컴포넌트도 같은 모양으로 늘린다. `ui_style`에 값을 추가하고 `assets/style.json`에 같은 이름의 선택 객체를 둔다. [스타일 생성기](../cmake/generate_style.cmake)의 `component_sections`와 해당 필드 표를 갱신한다. 컴포넌트 config의 `std::optional` 값으로 덮어쓸 수 있게 하고 배치에서 `context.app_style()`로 읽는다. 탭 폭처럼 막대마다 다른 배치 값은 config에 남긴다.
 
 ## 모양

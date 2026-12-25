@@ -20,6 +20,9 @@ namespace luil {
             .tab_bar = shape.tab_bar,
             .popup = shape.popup,
             .text = shape.text,
+            .slider = shape.slider,
+            .progress = shape.progress,
+            .choice_group = shape.choice_group,
             .accents = colors.accents,
         };
     }
@@ -41,6 +44,9 @@ namespace luil {
             .tab_bar = style.tab_bar,
             .popup = style.popup,
             .text = style.text,
+            .slider = style.slider,
+            .progress = style.progress,
+            .choice_group = style.choice_group,
         };
     }
 

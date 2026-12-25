@@ -62,6 +62,7 @@ namespace luil {
     {
         set_bounds(context.slot);
         scale_ = context.scale > 0.0f ? context.scale : 1.0f;
+        outline_ = config_.outline.value_or(context.app_style().progress.outline);
     }
 
     void progress_element::draw(draw_context& context, const interaction_snapshot&) const
@@ -78,8 +79,10 @@ namespace luil {
         const float radius { thickness / 2.0f };
         const SkRect track { SkRect::MakeXYWH(box.x, top, box.width, thickness) };
         context.canvas.drawRRect(SkRRect::MakeRectXY(track, radius, radius), solid_paint(context.palette.input_background));
-        // 트랙 채움은 바탕과 거의 같다 (고대비는 창 바탕색이다). 테를 둘러야 막대의 길이가 보인다. 채움은 테 위에 덮인다.
-        draw_inset_border(context.canvas, { box.x, top, box.width, thickness }, radius, scale_, context.palette.control_border);
+        // 트랙 채움은 바탕과 거의 같다. 기본은 테를 둘러 막대의 길이를 보인다. 채움은 테 위에 덮인다.
+        //  - 고대비의 채움은 창 바탕색이라 테 없는 모양에서도 두른다. 두르지 않으면 트랙이 사라진다.
+        if (outline_ == track_outline::control_border || context.theme == color_theme::high_contrast)
+            draw_inset_border(context.canvas, { box.x, top, box.width, thickness }, radius, scale_, context.palette.control_border);
 
         if (config_.segments.empty())
         {

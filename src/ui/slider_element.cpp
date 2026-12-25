@@ -102,6 +102,7 @@ namespace luil {
     {
         set_bounds(context.slot);
         scale_ = context.scale > 0.0f ? context.scale : 1.0f;
+        outline_ = config_.outline.value_or(context.app_style().slider.outline);
         // 상수로 잡은 낮은 줄에서도 손잡이가 위아래 이웃을 덮지 않는다.
         knob_size_ = fitted_extent(context.measure().style_metrics().controls.knob_size, slider_knob_size, context.slot.height / scale_);
     }
@@ -213,12 +214,16 @@ namespace luil {
         if (fill_width > 0.0f)
             context.canvas.drawRRect(SkRRect::MakeRectXY(SkRect::MakeXYWH(box.x, top, fill_width, thickness), radius, radius), solid_paint(filled));
 
-        // 트랙 채움은 바탕과 거의 같다 (고대비는 창 바탕색이다). 빈 쪽에 테를 둘러야 손잡이가 움직일 거리가 보인다.
+        // 트랙 채움은 바탕과 거의 같다. 기본은 빈 쪽에 테를 둘러 손잡이가 움직일 거리를 보인다.
+        //  - 고대비의 채움은 창 바탕색이라 테 없는 모양에서도 두른다. 두르지 않으면 트랙이 사라진다.
         //  - 채운 쪽에는 두르지 않는다. 비활성 채움은 비치는 색이라 테가 겹쳐 올라온다.
-        context.canvas.save();
-        context.canvas.clipRect(SkRect::MakeLTRB(center, top, box.x + box.width, top + thickness));
-        draw_inset_border(context.canvas, { box.x, top, box.width, thickness }, radius, scale_, enabled() ? context.palette.control_border : context.palette.disabled_foreground);
-        context.canvas.restore();
+        if (outline_ == track_outline::control_border || context.theme == color_theme::high_contrast)
+        {
+            context.canvas.save();
+            context.canvas.clipRect(SkRect::MakeLTRB(center, top, box.x + box.width, top + thickness));
+            draw_inset_border(context.canvas, { box.x, top, box.width, thickness }, radius, scale_, enabled() ? context.palette.control_border : context.palette.disabled_foreground);
+            context.canvas.restore();
+        }
 
         // 지점 표식은 빈 쪽에서 `control_border`, 채운 쪽에서는 면 색으로 판 홈이다.
         // 채운 `accent` 위에 전경 알파를 얹으면 light 테마에서 대비가 무너진다.

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "luil/theme/ui_style.h"
 #include "luil/theme/ui_theme.h"
 #include "luil/ui/severity.h"
 #include "luil/ui/ui_element.h"
@@ -38,6 +39,9 @@ namespace luil {
         // 채움의 심각도 색이다. 비거나 `info`면 `accent`이고, `success`·`warning`·`error`는 그 역할색이다
         // (임계값을 넘은 할당량). 색만으로 말하지 않도록 앱이 옆 글로 까닭을 함께 보이는 것이 좋다.
         std::optional<ui_severity> tone {};
+        // 이 막대만의 트랙 테다. 비면 앱 스타일(`ui_style::progress`)을 따른다.
+        //  - 그림만 바꾼다. 고대비는 어느 값에서도 테를 두른다 (`track_outline`).
+        std::optional<track_outline> outline {};
     };
 
     // 진행률 막대다.
@@ -47,7 +51,8 @@ namespace luil {
     // 생긴다.
     //
     // 트랙은 `input_background`에 `control_border`의 테, 채움은 `accent`다 (`tone`이 있으면 그 역할색, 구간이 있으면 구간 색).
-    //  - 테는 모든 테마에 선다. 옅은 채움만으로는 빈 트랙이 바탕에 묻힌다.
+    //  - 기본은 모든 테마에서 테를 두른다. 옅은 채움만으로는 빈 트랙이 바탕에 묻힌다. 테 없는 모양은 앱 스타일의
+    //    `progress.outline`이나 config의 `outline`으로 고르고, 고대비에서는 그때도 테를 두른다.
     //  - 트랙에 `accent_soft`를 쓰지 않는다. 고대비에서 그 둘이 같은 색으로 접혀
     //    트랙과 채움의 경계가 사라진다.
     //
@@ -86,5 +91,7 @@ namespace luil {
     private:
         progress_config config_ {};
         float scale_ { 1.0f };
+        // 배치가 정한 트랙 테다 (config가 있으면 그것, 없으면 앱 스타일).
+        track_outline outline_ { track_outline::control_border };
     };
 }

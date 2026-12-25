@@ -7,7 +7,7 @@
 ```text
 색 테마  (dark · light · tones · accents) ─┐
                                            ├─ compose_style ─> ui_style ─> tree ─┬─> 배치
-모양 세트 (metrics · tab_bar · popup · text) ┘                                     ├─> 그리기
+모양 세트 (metrics · 컴포넌트 칸) ─────────┘                                     ├─> 그리기
                                                                                  └─> popup
 강조색   (accent_id) ── 그 색 테마의 목록에서 찾는다 ────────────────> 팔레트
 ```
@@ -38,6 +38,9 @@ struct ui_shape_style
     tab_bar_style tab_bar {};
     popup_style popup {};
     text_style text {};
+    slider_style slider {};
+    progress_style progress {};
+    choice_group_style choice_group {};
 };
 
 [[nodiscard]] ui_style compose_style(const ui_color_scheme& colors, const ui_shape_style& shape);
@@ -47,6 +50,7 @@ struct ui_shape_style
 
 - `ui_style`의 칸은 두 형의 칸을 펼친 것이고 마지막 칸이 `accents`다. 앱은 `style->dark`, `style->metrics`처럼 멤버를 바로 읽고 쓰고 지정 초기화를 쓴다.
 - `compose_style(color_scheme_of(s), shape_style_of(s)) == s`가 언제나 참이다. `ui_style`에 칸을 더하면 둘 중 한쪽에도 더해야 하고, 모든 칸을 기본값이 아닌 값으로 채운 왕복 시험이 빠뜨린 칸을 잡는다.
+- `metrics` 밖의 모양 칸은 컴포넌트의 모양이다: 탭 막대(`tab_bar`), popup 창의 모서리(`popup`), 글의 줄바꿈(`text`), 슬라이더·진행 막대·선택 묶음의 트랙 테(`slider`·`progress`·`choice_group`). 프리셋 파일이 적지 않은 칸은 struct의 기본값이다. 값의 뜻은 [공용 스타일](tab-bar-style-design.md#공용-스타일--컴포넌트-칸)에 있다.
 - `accents`가 공유 저장을 들므로 `ui_style`은 literal 형이 아니다. 생성된 기본 스타일은 `constexpr` 대신 상수 초기화되는 `const` 객체다.
 - 이름에 `color_theme`를 쓰지 않는다. 그 이름은 어두움·밝음·고대비를 가르는 enum이다.
 

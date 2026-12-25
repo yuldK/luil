@@ -61,7 +61,7 @@ add_subdirectory(luil)
 | `successAccent` | 성공 알림의 테·글리프와 추가된 줄의 바탕. 창·표면·올라온 바탕에서 대비 4.5:1 이상이어야 한다 | 팔레트 합성이 키 컬러(`accent`)를 쓴다 |
 | `tones.documentChange` · `tones.documentSearch` | 문서의 추가·삭제·변경 줄 바탕의 알파와 찾은 자리 바탕의 알파 | `accent_tones`의 기본값 (0.12, 0.35) |
 
-컴포넌트 스타일 객체(`tabBar`, `popup`, `text`)는 예외로 **빠져도 된다**. 이 객체가 생기기 전의 JSON이 그대로 빌드되어야 하므로, 객체가 없거나 그 안의 키가 빠지면 struct의 기본값이다. 값은 enum 이름(camelCase, 예: `"connected"`, `"selectedOrHovered"`)과 팔레트 역할 이름(`"windowBackground"` 같은 것)이고, 낯선 키와 모르는 값은 여전히 생성을 멈춘다 ([탭 막대 스타일](../tab-bar-style-design.md)).
+컴포넌트 스타일 객체(`tabBar`, `popup`, `text`, `slider`, `progress`, `choiceGroup`)는 예외로 **빠져도 된다**. 이 객체가 생기기 전의 JSON이 그대로 빌드되어야 하므로, 객체가 없거나 그 안의 키가 빠지면 struct의 기본값이다. 값은 enum 이름(camelCase, 예: `"connected"`, `"selectedOrHovered"`)과 팔레트 역할 이름(`"windowBackground"` 같은 것)이고, 낯선 키와 모르는 값은 여전히 생성을 멈춘다 ([탭 막대 스타일](../tab-bar-style-design.md)).
 
 빌드 때 [스타일 생성기](../../cmake/generate_style.cmake)가 색·치수·컴포넌트별 키를 검사해 기본값 헤더를 만든다. 앱이 실행 중 스타일을 바꾸려면 직접 `ui_style` 값을 만들거나 이름 붙은 프리셋을 고른다.
 

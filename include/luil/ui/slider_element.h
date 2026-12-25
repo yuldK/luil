@@ -1,5 +1,6 @@
 #pragma once
 
+#include "luil/theme/ui_style.h"
 #include "luil/ui/ui_element.h"
 
 #include <cstddef>
@@ -41,6 +42,9 @@ namespace luil {
         //    이어 더한 값은 부동소수 오차로 지점에서 조금 비켜 선다. 앱이 값을 눈금으로
         //    반올림한다면 지점도 그 눈금 위에 둔다.
         std::vector<float> magnets {};
+        // 이 막대만의 빈 트랙 테다. 비면 앱 스타일(`ui_style::slider`)을 따른다.
+        //  - 그림만 바꾼다. 고대비는 어느 값에서도 테를 두른다 (`track_outline`).
+        std::optional<track_outline> outline {};
     };
 
     // 지점에서 이 거리 안이면 손잡이가 지점에 머물고, 풀리는 거리까지 포인터를
@@ -94,6 +98,9 @@ namespace luil {
     //    들어올 때까지 손잡이가 끝에 머문다.
     //  - Ctrl이 눌린 이동은 자석 없이 포인터 그대로다. 각 문맥의 수식 키로 함수를 고르므로
     //    끄는 도중 Ctrl을 누르고 떼도 합이 맞는다.
+    //
+    // 트랙은 `input_background`의 옅은 채움이고, 기본은 손잡이 오른쪽 빈 쪽에 `control_border`의 가는 테를 두른다.
+    // 테 없는 모양은 앱 스타일의 `slider.outline`이나 config의 `outline`으로 고른다. 고대비에서는 그때도 테를 두른다.
     class slider_element final : public ui_element
     {
     public:
@@ -144,5 +151,7 @@ namespace luil {
         float scale_ { 1.0f };
         // 배치가 정한 손잡이의 지름이다 (논리 픽셀). 그리기와 끌기가 같은 값을 쓴다.
         float knob_size_ { slider_knob_size };
+        // 배치가 정한 빈 트랙의 테다 (config가 있으면 그것, 없으면 앱 스타일).
+        track_outline outline_ { track_outline::control_border };
     };
 }

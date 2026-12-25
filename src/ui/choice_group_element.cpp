@@ -270,6 +270,9 @@ namespace luil {
             return;
         }
 
+        style_ = context.app_style().choice_group;
+        style_.outline = config_.outline.value_or(style_.outline);
+
         // 선택 묶음의 자리는 트랙이다. 맞춤이면 칸 폭에서 잰 트랙만큼, 채움이면 받은 폭 전부다.
         float track { context.slot.width };
         if (config_.width == choice_width::fit)
@@ -304,8 +307,10 @@ namespace luil {
             SkPaint track { solid_paint(context.palette.input_background) };
             track.setAntiAlias(true);
             context.canvas.drawRRect(SkRRect::MakeRectXY(SkRect::MakeXYWH(box.x, box.y, box.width, box.height), radius, radius), track);
-            // 트랙 채움은 바탕과 거의 같다. 테를 둘러야 묶음의 자리가 보인다. 고른 판은 안쪽 여백 안에 선다.
-            draw_inset_border(context.canvas, box, radius, scale, enabled() ? context.palette.control_border : context.palette.disabled_foreground);
+            // 트랙 채움은 바탕과 거의 같다. 기본은 테를 둘러 묶음의 자리를 보인다. 고른 판은 안쪽 여백 안에 선다.
+            //  - 고대비의 채움은 창 바탕색이라 테 없는 모양에서도 두른다. 두르지 않으면 트랙이 사라진다.
+            if (style_.outline == track_outline::control_border || context.theme == color_theme::high_contrast)
+                draw_inset_border(context.canvas, box, radius, scale, enabled() ? context.palette.control_border : context.palette.disabled_foreground);
         }
         draw_children(context, interaction);
     }

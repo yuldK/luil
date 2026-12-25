@@ -119,5 +119,14 @@
     },
     "text": {
         "lineBreak": "space"
+    },
+    "slider": {
+        "outline": "controlBorder"
+    },
+    "progress": {
+        "outline": "controlBorder"
+    },
+    "choiceGroup": {
+        "outline": "controlBorder"
     }
 }

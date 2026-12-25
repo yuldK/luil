@@ -260,7 +260,7 @@ function(luil_style_numbers output_variable object_key field_pairs optional_pair
     set(${output_variable} "${text}" PARENT_SCOPE)
 endfunction()
 
-# 컴포넌트 스타일(`tabBar`·`popup`·`text`)은 **빠져도 된다** — 앱이 LUIL_STYLE로 준 옛 JSON이 그대로 빌드되어야 하고,
+# 컴포넌트 스타일(`tabBar`·`popup`·`text`·`slider`·`progress`·`choiceGroup`)은 **빠져도 된다** — 앱이 LUIL_STYLE로 준 옛 JSON이 그대로 빌드되어야 하고,
 # 빠진 칸은 struct의 기본값(처음부터의 모양)이다. 낯선 키와 모르는 값은 여기서도 막는다.
 #  - 짝은 `key|field|enum type|허용 값들`이고 허용 값은 `,`로 적는다. JSON 값은 camelCase, C++ 값은 snake_case다.
 set(palette_roles "windowBackground,surfaceBackground,inputBackground,tooltipBackground,noticeBackground,captionBackground,buttonHoverBackground,accentSoft")
@@ -274,6 +274,13 @@ set(popup_fields
     "corner|corner|popup_corner|system,round,roundSmall,square")
 set(text_fields
     "lineBreak|line_break|single_line_break|space,symbol,paragraphs")
+set(track_outlines "controlBorder,none")
+set(slider_fields
+    "outline|outline|track_outline|${track_outlines}")
+set(progress_fields
+    "outline|outline|track_outline|${track_outlines}")
+set(choice_group_fields
+    "outline|outline|track_outline|${track_outlines}")
 # `metrics.fontWeights`다 (`ui_font_weights`). 값은 굵기의 이름이고 빠진 칸은 struct의 기본값이다.
 set(font_weight_names "thin,extraLight,light,regular,medium,semibold,bold,extraBold,black")
 set(font_weight_fields
@@ -312,7 +319,10 @@ set(control_size_fields
 set(component_sections
     "tabBar|tab_bar|tab_bar_fields"
     "popup|popup|popup_fields"
-    "text|text|text_fields")
+    "text|text|text_fields"
+    "slider|slider|slider_fields"
+    "progress|progress|progress_fields"
+    "choiceGroup|choice_group|choice_group_fields")
 
 # camelCase를 snake_case로 바꾼다 (`selectedOrHovered` → `selected_or_hovered`).
 function(luil_style_snake_case output_variable text)
@@ -724,7 +734,7 @@ function(luil_style_accents output_variable prefix)
     set(${output_variable} "${declarations}    inline constexpr preset_accents ${prefix}_accents {\n${fields}    };\n" PARENT_SCOPE)
 endfunction()
 
-# 스타일 파일의 키다. 앞의 셋이 색 테마, 뒤의 넷이 모양 세트이고, `label`·`description`·`accents`는 프리셋의 선택 키다.
+# 스타일 파일의 키다. `dark`·`light`·`tones`가 색 테마, `metrics`와 컴포넌트 칸이 모양 세트이고, `label`·`description`·`accents`는 프리셋의 선택 키다.
 # 내장 기본이 될 파일도 프리셋의 키를 받는다. 프리셋 파일을 그대로 LUIL_STYLE에 줄 수 있어야 한다.
 set(color_keys "dark;light;tones")
 set(component_keys "")
