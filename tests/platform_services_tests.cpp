@@ -1215,6 +1215,15 @@ TEST_CASE("The display languages are tags without empty names", "[platform][loca
     }
 }
 
+TEST_CASE("The fallback font language prefers the display language over the regional format", "[platform][font]")
+{
+    const std::vector<std::u8string> languages { u8"ja-JP", u8"ko-KR" };
+    REQUIRE(luil::win32::fallback_font_language(languages, L"en-US") == "ja-JP");
+    REQUIRE(luil::win32::fallback_font_language(languages, L"") == "ja-JP");
+    REQUIRE(luil::win32::fallback_font_language({}, L"en-US") == "en-US");
+    REQUIRE(luil::win32::fallback_font_language({}, L"").empty());
+}
+
 TEST_CASE("The fallback font language is the first display language", "[platform][font]")
 {
     const std::vector<std::u8string> languages { luil::user_ui_languages() };

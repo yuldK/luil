@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -42,5 +43,19 @@ namespace luil::win32 {
             begin = end + 1u;
         }
         return tags;
+    }
+
+    // 대체 글꼴을 고를 언어다 (`ko-KR` 꼴). 표시 언어의 첫 태그라 한자처럼 언어마다 자형이 갈리는 글자가 화면의 언어를 따른다.
+    //  - 지역 서식의 이름은 표시 언어와 다를 수 있어 표시 언어가 없을 때만 쓴다. 둘 다 없으면 빈 글이다.
+    [[nodiscard]] inline std::string fallback_font_language(const std::span<const std::u8string> display_languages, const std::wstring_view regional_format)
+    {
+        if (display_languages.empty() == false)
+            return std::string { display_languages.front().begin(), display_languages.front().end() };
+        // 로케일 이름은 ASCII다. 좁히는 것으로 충분하다.
+        std::string language {};
+        language.reserve(regional_format.size());
+        for (const wchar_t unit : regional_format)
+            language.push_back(static_cast<char>(unit));
+        return language;
     }
 }
