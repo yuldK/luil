@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstdint>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -944,11 +945,9 @@ namespace luil::win32 {
                 std::size_t end { utf8_from_acp(document_.text, acpEnd) };
                 // 화면의 조합 글은 앱의 글 위에 있다. 후보 창도 그 자리에 붙인다.
                 const std::optional<composition_overlay::placement> placed { placement() };
+                //  - 조합 밖의 글도 앱의 화면에 있는 자리로 답한다. 입력기의 문서에만 있는 글은 보이지 않으므로 조합의 끝이다.
                 if (placed.has_value())
-                {
-                    begin = placed->map(begin);
-                    end = placed->map(end);
-                }
+                    std::tie(begin, end) = overlay_.locate(*placed, document_, begin, end);
                 const std::optional<RECT> rect { host_->text_screen_rect(placed.has_value() ? placed->document : document_, begin, end) };
                 if (rect.has_value() == false)
                     // 아직 배치를 모른다.

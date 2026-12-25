@@ -10,6 +10,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace luil {
@@ -79,7 +80,7 @@ namespace luil {
         struct placement
         {
             text_input_document document {};
-            // 입력기 문서의 offset을 이 문서의 offset으로 옮긴다.
+            // 입력기 문서의 offset을 이 문서의 조합 안의 offset으로 옮긴다. 조합 밖이면 가까운 끝이다.
             [[nodiscard]] std::size_t map(std::size_t offset) const noexcept;
 
             std::size_t source { 0 };
@@ -131,6 +132,10 @@ namespace luil {
         // 조합을 담은 입력기의 문서를 앱의 글 위에 얹는다. 옮길 수 없는 조합(재변환)이면 nullopt다.
         //  - 쓴 글이 없으면 앱의 글 그대로다. 조합의 자리는 고른 글이 앱에도 골라져 있으면 그 글이고, 아니면 앱의 caret이다.
         [[nodiscard]] std::optional<placement> place(const text_input_document& shown, bool written = true) const;
+        // 입력기 문서의 구간 [begin, end)가 `placed`의 문서에서 있는 자리다. `placed`는 `place(shown)`의 답이다.
+        //  - 조합 밖의 글은 앱의 글에서 같은 글자를 찾는다. 키의 답이 조합의 앞뒤를 바꾸었을 수 있다.
+        //  - 앱에 없는 글이나 앱에서 차례가 뒤집힌 구간은 조합의 가까운 끝으로 답한다. 대신 보일 자리가 없다.
+        [[nodiscard]] std::pair<std::size_t, std::size_t> locate(const placement& placed, const text_input_document& shown, std::size_t begin, std::size_t end) const;
         // 입력기가 확정한 문서를 앱에 보낼 편집으로 옮긴다. 보낼 것이 없으면 nullopt다. `target`은 부르는 쪽이 채운다.
         //  - 보낸 뒤 `note_sent`로 그 메시지까지의 표를 알린다.
         [[nodiscard]] std::optional<text_edit_request> commit(const text_input_document& shown, std::uint64_t sequence, bool written = true);
