@@ -32,6 +32,25 @@ namespace luil {
             return id.kind == ui_element_kind::toast_action || id.kind == ui_element_kind::toast_close;
         }
 
+        [[nodiscard]] bool is_toast_command(const input_action& action) noexcept
+        {
+            const ui_command* const command { std::get_if<ui_command>(&action) };
+            return command != nullptr && *command == ui_command::focus_toasts;
+        }
+
+        // 이벤트가 일어난 시각이다. 시각을 나르지 않는 이벤트면 비어 있다.
+        [[nodiscard]] std::optional<std::chrono::steady_clock::time_point> event_time(const raw_input_event& event)
+        {
+            return std::visit(
+                [](const auto& value) -> std::optional<std::chrono::steady_clock::time_point> {
+                    if constexpr (requires { value.time; })
+                        return value.time;
+                    else
+                        return std::nullopt;
+                },
+                event);
+        }
+
         // 초점을 받을 수 있는 토스트 단추를 그리는 순서로 모은다.
         // 만료가 있는 토스트의 단추는 Tab 자리가 아니라 `ui_tree::focus_order`에 없다.
         void collect_toast_buttons(const ui_tree& tree, const ui_element& element, std::vector<ui_element_id>& found)
@@ -385,6 +404,10 @@ namespace luil {
         {
             // 떠 있는 tooltip을 거둔 Esc는 그것으로 쓰였다.
             key_handled_ = key_event;
+            // 상자 안의 단추가 토스트로 가는 명령을 돌려줬을 때만 받는다. 새 tree에 밀린 토스트의 알림을 tooltip이 가져간
+            // 이동이나 누름이 대신 내지 않게 한다.
+            if (std::any_of(actions->begin(), actions->end(), is_toast_command))
+                settle_toast_focus(*actions, event_time(event), action_origin::pointer, true);
             return std::move(*actions);
         }
         // 활성 표면은 `update_focus`의 **전제**라 그보다 먼저 선다.
@@ -602,13 +625,7 @@ namespace luil {
         if (rest_menu_bar.has_value())
             actions.insert(actions.begin(), std::move(*rest_menu_bar));
         // 토스트로 가는 명령은 여기서 쓴다. 아래의 가지 떠남과 되살리기가 그 이동도 함께 센다.
-        const auto event_time = [](const auto& value) -> std::optional<std::chrono::steady_clock::time_point> {
-            if constexpr (requires { value.time; })
-                return value.time;
-            else
-                return std::nullopt;
-        };
-        take_toast_focus(actions, std::visit(event_time, event));
+        take_toast_focus(actions, event_time(event));
 
         // 가지를 떠난 초점도 되살리기와 같은 전후 비교 한 곳에서 센다 (`ui_element::focus_leave_action`).
         // Tab·묶음·글자 탐색·누름·보조 기술이 초점을 옮기는 자리마다 심으면 언젠가 하나를 빠뜨린다.
@@ -616,13 +633,13 @@ namespace luil {
         //  - 맨 앞의 `update_focus`가 거둔·세운 초점은 이 비교 앞이라 세지 않는다. tree 교체와 창 활성화가 계기인
         //    변화이지 사람이 옮긴 초점이 아니다.
         //  - tree는 `process` 안에서 바뀌지 않으므로 옛 초점의 조상은 지금의 표면 tree에서 찾으면 그것이 옮긴 순간의 tree다.
+        action_origin origin { action_origin::pointer };
+        if (key_event || std::holds_alternative<character_typed_event>(event))
+            origin = action_origin::keyboard;
+        else if (std::holds_alternative<access_focus_event>(event))
+            origin = action_origin::assistive_technology;
         if (std::holds_alternative<surface_focus_lost_event>(event) == false)
         {
-            action_origin origin { action_origin::pointer };
-            if (key_event || std::holds_alternative<character_typed_event>(event))
-                origin = action_origin::keyboard;
-            else if (std::holds_alternative<access_focus_event>(event))
-                origin = action_origin::assistive_technology;
             for (input_action& action : focus_leave_actions(focused_before, focused_surface_before, origin))
                 actions.push_back(std::move(action));
         }
@@ -639,13 +656,12 @@ namespace luil {
             if (const ui_tree* const tree { surface_tree(snapshot_.focused_surface) }; tree != nullptr)
                 for (input_action& action : policy_->on_focus_moved(*tree, snapshot_.focused))
                     actions.push_back(std::move(action));
+        // 위에서 이은 액션이 토스트로 가는 명령을 돌려줬으면 여기서 받는다.
+        settle_toast_focus(actions, event_time(event), origin, true);
         // 끌기가 끝났으면(뗌·취소·Esc) 가장자리 흐름도 멈춘다.
         settle_auto_scroll();
-        // 초점이 다른 길로 토스트를 떠났으면 돌아갈 자리를 잊는다.
-        if (is_toast_button(snapshot_.focused) == false)
-            toast_return_.reset();
-        update_toast_attention(actions);
-        // 플랫폼이 읽는 키 잡기 표식이다. 초점이 옮는 자리마다 세우지 않고 여기 한 곳에서 다시 센다.
+        // 플랫폼이 읽는 키 잡기 표식이다. 초점이 옮는 자리마다 세우지 않고 여기 한 곳에서 다시 센다. 이 끝을 지나지 않는
+        // 이동(tooltip 안의 단추, `advance`, 새 tree)은 `settle_toast_focus`가 센다.
         snapshot_.key_capture = focused_key_capture() != nullptr;
         return actions;
     }
@@ -5629,11 +5645,7 @@ namespace luil {
 
     void interaction_controller::take_toast_focus(std::vector<input_action>& actions, const std::optional<std::chrono::steady_clock::time_point> time)
     {
-        const auto is_command = [](const input_action& action) {
-            const ui_command* const command { std::get_if<ui_command>(&action) };
-            return command != nullptr && *command == ui_command::focus_toasts;
-        };
-        if (std::erase_if(actions, is_command) == 0)
+        if (std::erase_if(actions, is_toast_command) == 0)
             return;
 
         if (is_toast_button(snapshot_.focused))
@@ -5663,17 +5675,34 @@ namespace luil {
         set_keyboard_focus(surface, buttons.front(), time);
     }
 
-    void interaction_controller::settle_toast_focus(std::vector<input_action>& actions, const std::optional<std::chrono::steady_clock::time_point> time)
+    void interaction_controller::settle_toast_focus(
+        std::vector<input_action>& actions, const std::optional<std::chrono::steady_clock::time_point> time, const action_origin origin, const bool reveal)
     {
-        const ui_element_id focused_before { snapshot_.focused };
-        const std::u8string focused_surface_before { snapshot_.focused_surface };
-        take_toast_focus(actions, time);
-        for (input_action& action : focus_leave_actions(focused_before, focused_surface_before))
-            actions.push_back(std::move(action));
-        // 초점이 다른 길로 토스트를 떠났으면 돌아갈 자리를 잊는다.
-        if (is_toast_button(snapshot_.focused) == false)
-            toast_return_.reset();
-        update_toast_attention(actions);
+        // 토스트에 든 초점은 다시 옮기지 않아 보통 두 바퀴 안에 끝난다. 앱의 콜백이 명령을 거듭 돌려줘도 끝이 있도록 수를 막는다.
+        constexpr int round_limit { 4 };
+        for (int round { 0 }; round < round_limit; ++round)
+        {
+            const ui_element_id focused_before { snapshot_.focused };
+            const std::u8string focused_surface_before { snapshot_.focused_surface };
+            take_toast_focus(actions, time);
+            for (input_action& action : focus_leave_actions(focused_before, focused_surface_before, origin))
+                actions.push_back(std::move(action));
+            if (snapshot_.focused != focused_before)
+            {
+                // 떠난 칸의 키 잡기 표식이 다음 이벤트까지 남지 않게 한다.
+                snapshot_.key_capture = focused_key_capture() != nullptr;
+                if (const ui_tree* const tree { surface_tree(snapshot_.focused_surface) }; reveal && policy_ != nullptr && tree != nullptr)
+                    for (input_action& action : policy_->on_focus_moved(*tree, snapshot_.focused))
+                        actions.push_back(std::move(action));
+            }
+            // 초점이 다른 길로 토스트를 떠났으면 돌아갈 자리를 잊는다.
+            if (is_toast_button(snapshot_.focused) == false)
+                toast_return_.reset();
+            update_toast_attention(actions);
+            if (std::none_of(actions.begin(), actions.end(), is_toast_command))
+                return;
+        }
+        std::erase_if(actions, is_toast_command);
     }
 
     void interaction_controller::leave_toasts(const std::optional<std::chrono::steady_clock::time_point> time)

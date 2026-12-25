@@ -1061,7 +1061,7 @@ namespace luil {
         void clear_focus() noexcept;
         void update_focus();
         // 옛 초점(`before`, `before_surface`)이 떠난 가지들의 `focus_leave_action`이다 (안쪽부터).
-        // 지금 초점이 그대로면 비어 있다. `process`의 전후 비교와, 그 밖에서 초점을 옮기는 두 자리(터치 길게 누름,
+        // 지금 초점이 그대로면 비어 있다. `process`의 전후 비교와, 그 비교가 세지 않는 두 자리(터치 길게 누름,
         // 토스트로 가는 명령을 받는 `settle_toast_focus`)에서만 부른다.
         [[nodiscard]] std::vector<input_action> focus_leave_actions(const ui_element_id& before, const std::u8string& before_surface, action_origin origin = action_origin::pointer) const;
 
@@ -1371,13 +1371,16 @@ namespace luil {
         // 토스트 (info-bar-design.md의 토스트).
         // `ui_command::focus_toasts`를 `actions`에서 걷어 내고 초점을 옮긴다. 그 명령은 controller의 것이라 밖으로 내지 않는다.
         void take_toast_focus(std::vector<input_action>& actions, std::optional<std::chrono::steady_clock::time_point> time);
-        // 이벤트의 판정 밖에서 낸 액션을 돌려주기 전에 지나는 차례다. 토스트로 가는 명령을 받아 쓰고, 그 이동이 떠난 가지와
-        // 토스트의 알림을 `actions`에 잇는다.
+        // 액션을 돌려주기 전에 지나는 차례다. 토스트로 가는 명령을 받아 쓰고, 그 이동이 떠난 가지와 토스트의 알림을
+        // `actions`에 잇는다. 이은 액션이 그 명령을 다시 돌려줘도 받는다. 밖으로는 내지 않는다.
         //  - `advance`와 새 tree 뒤의 셋(`follow_text_caret`·`follow_moved_item`·`refresh_hover_tracking`),
-        //    `cancel_dropped_gestures`, 설정 변경이 거둔 접촉의 끝이 지난다.
-        //  - 이벤트의 판정(`process_event`)은 초점을 옮긴 까닭과 되살리기를 함께 세느라 제 차례를 따로 가진다. 거기서 받지
-        //    않는 액션은 `ui_command::focus_toasts`의 주석에 있다.
-        void settle_toast_focus(std::vector<input_action>& actions, std::optional<std::chrono::steady_clock::time_point> time);
+        //    `cancel_dropped_gestures`, 설정 변경이 거둔 접촉의 끝, 이벤트의 판정(`process_event`)이 지난다.
+        //  - 이벤트의 판정은 이벤트가 바로 부른 액션의 명령을 먼저 받는다(`take_toast_focus`). 그 이동의 떠난 가지와
+        //    되살리기는 이벤트가 옮긴 초점과 함께 한 번에 센다. 여기서는 그 뒤에 이은 액션의 명령을 받는다.
+        //  - `origin`은 떠난 가지에 알릴 까닭이다. `reveal`이면 옮긴 초점의 되살리기(`interaction_policy::on_focus_moved`)도
+        //    잇는다. 이벤트의 판정만 켠다.
+        void settle_toast_focus(
+            std::vector<input_action>& actions, std::optional<std::chrono::steady_clock::time_point> time, action_origin origin = action_origin::pointer, bool reveal = false);
         // 토스트에 들어오기 전 자리로 초점을 돌린다. 그 자리가 없으면 초점을 거둔다.
         void leave_toasts(std::optional<std::chrono::steady_clock::time_point> time);
         // 사용자가 다루는 중인 토스트를 다시 세고, 바뀐 것의 `toast_config::attention`을 `actions`에 더한다.
