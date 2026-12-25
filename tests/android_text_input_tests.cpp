@@ -1940,6 +1940,47 @@ TEST_CASE("Mobile syllables land in an unnumbered draft while the app stalls", "
     REQUIRE(app.draft.text == u8"가나다");
 }
 
+// 앱의 처리 함수가 키의 글자를 버렸다. 그 답이 오기 전에 이어 친 음절도, 온 뒤에 친 음절도 남는다.
+TEST_CASE("Mobile syllables typed after a key the app drops all land", "[android][ime][unanswered-key]")
+{
+    ticketed_app app {};
+    soft_ime ime { app };
+    app.frame();
+    ime.compose(u8"가");
+    ime.commit();
+    // 번호를 돌려준 적이 있는 초안과 처음 치는 초안이다.
+    if (GENERATE(false, true))
+        app.settle();
+    app.press([](luil::text::text_edit_state&) {});
+    const bool quick { GENERATE(false, true) };
+    const bool drained { GENERATE(false, true) };
+    if (quick)
+        app.settle();
+    for (const std::u8string_view syllable : { u8"나", u8"다", u8"라" })
+    {
+        if (ime.session.composing())
+            ime.commit();
+        ime.compose(std::u8string { syllable });
+        if (drained)
+            app.settle();
+        else
+            app.frame(past_the_wait);
+        REQUIRE(ime.session.composing());
+    }
+    app.input();
+    while (app.handled_ticket() < app.posted_ticket())
+    {
+        app.handle(1);
+        app.frame();
+        REQUIRE(ime.session.composing());
+    }
+    REQUIRE(app.shown->text == u8"가나다라");
+    ime.commit();
+    app.settle();
+    REQUIRE(app.draft.text == u8"가나다라");
+    REQUIRE(ime.restarted == 0);
+}
+
 // 키, 붙여넣기, 조합, 앱의 처리를 뒤섞는다. 앱의 글은 앱에 닿은 차례대로 넣은 글과 같아야 한다. 씨를 고정한다.
 TEST_CASE("Mixed mobile keys and compositions never lose a syllable", "[android][ime][unanswered-key]")
 {
