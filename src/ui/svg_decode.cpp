@@ -140,6 +140,8 @@ namespace luil {
         // 훑는 동안 접었는지를 묻는 간격이다 (요소 수).
         constexpr std::size_t svg_scan_cancel_elements { 4096 };
         constexpr std::uint32_t no_svg_index { 0xFFFFFFFFu };
+        // filter의 입력이 다른 결과가 아니라 요소의 칠(`FillPaint`·`StrokePaint`)이라는 표시다. 이름의 자리에 둔다.
+        constexpr std::uint32_t svg_paint_input { 0xFFFFFFFEu };
 
         enum class svg_reference_kind
         {
@@ -507,16 +509,18 @@ namespace luil {
             return output;
         }
 
-        void add_reference(svg_structure& structure, const std::uint32_t element, const std::string_view id, const svg_reference_kind kind)
+        void add_reference(svg_structure& structure, const std::uint32_t element, const std::uint32_t name, const svg_reference_kind kind)
         {
             // 상한을 하나 넘긴 데서 멈춘다. 그만큼 참조를 적은 문서는 훑는 쪽이 거절한다.
-            if (structure.references.size() > structure.element_limit)
-                return;
-            const std::uint32_t name { name_index(structure, id) };
-            if (name == no_svg_index && kind < svg_reference_kind::input)
+            if (structure.references.size() > structure.element_limit || (name == no_svg_index && kind < svg_reference_kind::input))
                 return;
             structure.references.push_back({ name, kind, structure.elements[element].first_reference });
             structure.elements[element].first_reference = static_cast<std::uint32_t>(structure.references.size() - 1);
+        }
+
+        void add_reference(svg_structure& structure, const std::uint32_t element, const std::string_view id, const svg_reference_kind kind)
+        {
+            add_reference(structure, element, name_index(structure, id), kind);
         }
 
         // 값 안의 `url(#id)`를 모두 참조로 더한다. 읽은 이름은 다시 훑지 않는다 — 닫지 않은 `url(`이
@@ -625,7 +629,9 @@ namespace luil {
                 if (name == "result")
                     structure.elements[element].result = name_index(structure, value);
                 else if (value == "SourceGraphic" || value == "SourceAlpha")
-                    add_reference(structure, element, {}, kind);
+                    add_reference(structure, element, no_svg_index, kind);
+                else if (value == "FillPaint" || value == "StrokePaint")
+                    add_reference(structure, element, svg_paint_input, kind);
                 else if (value.empty() == false && std::ranges::none_of(sources, [value](const std::string_view source) { return value.starts_with(source); }))
                     add_reference(structure, element, value, kind);
             }
@@ -880,8 +886,13 @@ namespace luil {
             std::uint32_t blurs { 0 };
             // 이 결과를 한 번 얻으며 primitive를 그리는 수다. 같은 결과를 두 번 받으면 두 번 센다.
             double evaluations { 0.0 };
-            // filter 전체의 값이다. primitive마다 한 번씩 그리는 것을 넘어 다시 그리는 수다.
+            // 이 결과를 한 번 얻으며 요소의 칠을 그리는 수와, 요소 자신도 받는가다.
+            double paints { 0.0 };
+            bool source { true };
+            // filter 전체의 값이다. primitive마다 한 번씩 그리는 것을 넘어 다시 그리는 수와, 칠을 받는 filter가 요소의 칠을
+            // 모두 몇 번 그리는가다. 요소 자신은 몇 번을 받든 한 번 그린다.
             double repeated { 0.0 };
+            double drawn_paints { 0.0 };
         };
 
         // filter의 primitive를 따라가 가장 큰 값을 잰다.
@@ -898,23 +909,27 @@ namespace luil {
                 cost.textures = std::max(cost.textures, other.textures);
                 cost.blurs = std::max(cost.blurs, other.blurs);
                 cost.evaluations = std::max(cost.evaluations, other.evaluations);
+                cost.paints = std::max(cost.paints, other.paints);
+                cost.source = cost.source || other.source;
             };
             std::unordered_map<std::uint32_t, svg_filter_cost> results {};
             svg_filter_cost previous {};
-            svg_filter_cost largest {};
+            svg_filter_cost largest { .source = false };
             double primitives { 0.0 };
             for (std::uint32_t child { filter.first_child }; child != no_svg_index; child = structure.elements[child].next_sibling)
             {
                 const svg_element& primitive { structure.elements[child] };
                 if (primitive.kind < svg_element_kind::primitive || primitive.kind == svg_element_kind::merge_node)
                     continue;
-                svg_filter_cost before {};
+                svg_filter_cost before { .source = false };
                 // 두 입력을 받는 primitive는 둘을 그리기 하나에서 함께 읽는다.
                 std::uint32_t read_together { 0 };
                 double evaluations { 1.0 };
+                double paints { 0.0 };
                 const auto receive = [&](const svg_filter_cost& input) {
                     widen(before, input);
                     evaluations += input.evaluations;
+                    paints += input.paints;
                     read_together = std::min(read_together, maximum_filter_textures) + input.textures;
                 };
                 const auto follow = [&](const svg_element& element, const bool two_inputs) {
@@ -929,6 +944,11 @@ namespace luil {
                         if (reference.name == no_svg_index)
                         {
                             receive({});
+                            continue;
+                        }
+                        if (reference.name == svg_paint_input)
+                        {
+                            receive({ .paints = 1.0, .source = false });
                             continue;
                         }
                         const auto found { results.find(reference.name) };
@@ -953,14 +973,19 @@ namespace luil {
                 previous.textures = std::min(before.textures, maximum_filter_textures) + (primitive.kind == svg_element_kind::transfer ? 1 : 0);
                 previous.blurs = std::min(before.blurs, maximum_svg_depth) + (primitive.kind == svg_element_kind::blur ? 1 : 0);
                 previous.evaluations = evaluations;
+                previous.paints = paints;
+                previous.source = before.source;
                 primitives += 1.0;
                 widen(largest, previous);
                 if (primitive.kind == svg_element_kind::primitive_of_two)
                     largest.textures = std::max(largest.textures, read_together);
-                if (primitive.result != no_svg_index)
-                    widen(results[primitive.result], previous);
+                if (primitive.result == no_svg_index)
+                    continue;
+                if (const auto [found, added] { results.try_emplace(primitive.result, previous) }; added == false)
+                    widen(found->second, previous);
             }
             largest.repeated = std::max(largest.evaluations - primitives, 0.0);
+            largest.drawn_paints = largest.paints > 0.0 && largest.source ? largest.paints + 1.0 : largest.paints;
             return largest;
         }
 
@@ -1259,6 +1284,8 @@ namespace luil {
                 std::uint64_t shapes { 0 };
                 // `elements` 가운데 filter나 `clipPath`가 불릴 때마다 드는 일이다.
                 std::uint64_t called { 0 };
+                // `elements` 가운데 이 요소가 칠로 적은 pattern 한 벌이다. filter는 안의 primitive가 적은 것을 더한다.
+                std::uint64_t patterns { 0 };
                 bool pattern { false };
             };
 
@@ -1409,6 +1436,8 @@ namespace luil {
                         // filter와 `clipPath`는 적힌 자리에서 그려지지 않는다.
                         elements = capped(elements + other.elements - (target < element_count ? other.called : 0));
                         shapes = capped(shapes + other.shapes);
+                        if (target < element_count && structure.elements[index].kind == svg_element_kind::filter)
+                            own.patterns = capped(own.patterns + other.patterns);
                     }
                     else if (other.pattern == false)
                     {
@@ -1435,6 +1464,7 @@ namespace luil {
                         return;
                     const std::uint64_t times { capped(shapes * (1 + (kind == svg_reference_kind::fill ? stroke_shapes : fill_shapes))) };
                     elements = capped(elements + other.elements * times);
+                    own.patterns = capped(own.patterns + other.elements);
                 });
                 depth = std::max(depth + fill_depth + stroke_depth, paint_depth);
                 const svg_element_kind own_kind { structure.elements[index].kind };
@@ -1445,7 +1475,11 @@ namespace luil {
                         return false;
                     depth += cost.depth;
                     const double blurs { static_cast<double>(cost.blurs) };
-                    own.called = capped_work(cost.repeated * svg_filter_evaluation_elements + blurs * blurs * blurs * svg_blur_elements);
+                    // filter나 primitive가 칠을 정하면 그것이 요소의 칠을 덮는다. 한 벌은 위에서 세었다.
+                    const double own_paints { static_cast<double>(own.patterns) * std::max(cost.drawn_paints - 1.0, 0.0) };
+                    own.called = capped_work(cost.repeated * svg_filter_evaluation_elements + blurs * blurs * blurs * svg_blur_elements + own_paints);
+                    // 요소의 칠은 filter가 그리는 도형 수만큼 센다. 칠을 받는 수가 primitive의 수보다 많으면 그만큼으로 올린다.
+                    shapes = std::max(shapes, capped_work(cost.drawn_paints));
                 }
                 else if (own_kind == svg_element_kind::clip)
                 {

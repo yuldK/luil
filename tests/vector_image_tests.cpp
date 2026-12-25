@@ -1002,6 +1002,59 @@ TEST_CASE("Svg content whose work outgrows what is written is refused by count",
         REQUIRE(opens(shadows));
     }
 
+    SECTION("a filter that reads the paint draws its pattern again every time")
+    {
+        // 도형 `shapes`개짜리 pattern으로 칠한 요소 여럿이 filter 하나를 쓴다.
+        const auto painted = [](const std::string& primitives, const int shapes, const int users, const std::string_view paint = "fill", const std::string_view filter = {}) {
+            const std::string with_pattern { std::string { paint } + "=\"url(#p)\"" };
+            std::string text { "<defs><pattern id=\"p\" width=\"4\" height=\"4\">" };
+            for (int index { 0 }; index < shapes; ++index)
+                text += R"(<rect width="1" height="1"/>)";
+            text += "</pattern><filter id=\"f\" " + std::string { filter } + ">" + primitives + "</filter></defs>";
+            for (int index { 0 }; index < users; ++index)
+                text += "<rect width=\"4\" height=\"4\" filter=\"url(#f)\" " + (filter.empty() && primitives.find("url(#p)") == std::string::npos ? with_pattern : std::string {}) + "/>";
+            return svg_with(text);
+        };
+        // 한 번 받는 filter는 요소마다 pattern 한 벌이다. 칠을 받지 않는 filter와 같다.
+        for (const std::string_view input : { "SourceGraphic", "FillPaint", "StrokePaint" })
+        {
+            CAPTURE(input);
+            const std::string once { "<feOffset in=\"" + std::string { input } + "\"/>" };
+            REQUIRE(opens(painted(once, 99, 96), 10'000));
+            REQUIRE(opens(painted(once, 99, 97), 10'000) == false);
+        }
+        // 두 입력이 다 칠이거나, 칠과 요소 자신이면 두 벌이다.
+        for (const std::string_view inputs : { "in=\"FillPaint\" in2=\"FillPaint\"", "in=\"StrokePaint\" in2=\"FillPaint\"", "in=\"FillPaint\" in2=\"SourceGraphic\"", "in2=\"FillPaint\"" })
+        {
+            CAPTURE(inputs);
+            const std::string twice { "<feBlend " + std::string { inputs } + "/>" };
+            REQUIRE(opens(painted(twice, 99, 48), 10'000));
+            REQUIRE(opens(painted(twice, 99, 49), 10'000) == false);
+            REQUIRE(opens(painted(twice, 99, 48, "stroke"), 10'000));
+            REQUIRE(opens(painted(twice, 99, 49, "stroke"), 10'000) == false);
+        }
+        // 앞의 것을 두 번씩 받는 사슬은 칠도 단마다 두 배로 그린다. 칠을 요소가 정하든 filter나 primitive가 정하든 같다.
+        const auto doubled = [](const int length, const std::string_view paint = {}) {
+            std::string text { "<feOffset in=\"FillPaint\" result=\"r\" " + std::string { paint } + "/>" };
+            for (int index { 0 }; index < length; ++index)
+                text += R"(<feBlend in="r" in2="r" result="r"/>)";
+            return text;
+        };
+        REQUIRE(opens(painted(doubled(6), 999, 1), 100'000));
+        REQUIRE(opens(painted(doubled(7), 999, 1), 100'000) == false);
+        REQUIRE(opens(painted(doubled(6, "fill=\"url(#p)\""), 999, 1), 100'000));
+        REQUIRE(opens(painted(doubled(7, "fill=\"url(#p)\""), 999, 1), 100'000) == false);
+        REQUIRE(opens(painted(doubled(6), 999, 1, "fill", "fill=\"url(#p)\""), 100'000));
+        REQUIRE(opens(painted(doubled(7), 999, 1, "fill", "fill=\"url(#p)\""), 100'000) == false);
+        REQUIRE(opens(painted(doubled(9), 999, 1)));
+        REQUIRE(opens(painted(doubled(10), 999, 1)) == false);
+        // 칠을 받으면 앞에서 이어지던 것이 끊긴다.
+        std::string apart {};
+        for (int index { 0 }; index < 100; ++index)
+            apart += R"(<feBlend in="FillPaint" in2="FillPaint"/>)";
+        REQUIRE(opens(painted(apart, 1, 1)));
+    }
+
     const auto clipped = [](const std::string& content, const int users = 1) {
         std::string text { "<defs><clipPath id=\"c\">" + content + "</clipPath></defs>" };
         for (int index { 0 }; index < users; ++index)
