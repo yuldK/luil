@@ -2907,7 +2907,7 @@ TEST_CASE("Syllables typed after the app dropped commits all land", "[win32][tsf
     const tsf_keeper keeper {};
     if (keeper.session == nullptr)
         SKIP("Text Services Framework is not available on this machine.");
-    for (const auto& [numbered, dropped, changes] : { std::tuple { true, 1, false }, std::tuple { true, 2, false }, std::tuple { true, 2, true } })
+    for (const auto& [numbered, dropped, changes] : { std::tuple { true, 1, false }, std::tuple { true, 2, false }, std::tuple { true, 2, true }, std::tuple { false, 1, false }, std::tuple { false, 2, false }, std::tuple { false, 2, true } })
     {
         CAPTURE(numbered, dropped, changes);
         ticketed_app app {};
