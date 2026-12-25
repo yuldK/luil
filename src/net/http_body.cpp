@@ -242,7 +242,7 @@ namespace luil::net {
             //  - **그림이 섰는지를 보고 가리지 않는다.** 디코더는
             //    `image_decode_options::incomplete`가 `accept`면 잘린 그림과 그
             //    사실을 함께 답하고(image_decode.h), 그 짝이 곧 이 슬롯의 계약이다
-            //    ("비어 있지 않다고 값이 없는 것은 아니다" — http_body.h:118-123).
+            //    ("비어 있지 않다고 값이 없는 것은 아니다" — http_body.h의 `http_body::parse_error`).
             //    갈래는 `image_decode_error::kind`가 들고 있으므로 여기서 잃는 것은
             //    없다: 몸은 언제나 바이트를 그대로 들고 있어 앱이 다시 풀 수 있다.
             if (error.empty() == false)
