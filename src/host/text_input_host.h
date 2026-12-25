@@ -38,7 +38,7 @@ namespace luil {
 
     // 플랫폼 IME가 앱에 묻고 알리는 창구다 (TSF, Android). UI thread에서만 불린다.
     //  - 조합 중의 글은 `post_composition`으로 화면에만 보이고, 확정되면 `post_edit`의
-    //    `replace_all` 하나로 초안이 바뀐다. 조합 단계가 undo 기록에 쌓이지 않는다
+    //    편집 하나(`insert`나 `replace_all`)로 초안이 바뀐다. 조합 단계가 undo 기록에 쌓이지 않는다
     //    (docs/concepts/text-input.md).
     //  - 앱의 글이 이긴다. 조합 중에 앱이 칸의 글을 바꾸면 조합 글을 버리고 앱의 글을 IME에 싣는다. `replace_all`에는
     //    바탕 글(`text_edit_request::base`)을 달아, 아직 보지 못한 앱의 변경도 덮지 않는다.
@@ -89,6 +89,19 @@ namespace luil {
         [[nodiscard]] virtual bool awaiting_focus_commit(std::uint64_t) const
         {
             return false;
+        }
+
+        // 앱 inbox가 지금까지 받은 마지막 메시지의 표다 (`app_host::post_app_message_ticketed`의 표와 같은 수다). 모르면 0이다.
+        //  - 보낸 편집의 표를 따로 받지 않아도, 보낸 직후의 이 값까지 처리한 tree에는 그 편집이 처리돼 있다.
+        [[nodiscard]] virtual std::uint64_t posted_ticket() const
+        {
+            return 0;
+        }
+        // `committed_document`의 글을 실은 tree를 짓기 전에 앱이 처리한 표다. 모르면 0이다. 표를 모르는 host에서는 처리 번호와
+        // 시간으로만 가린다.
+        [[nodiscard]] virtual std::uint64_t handled_ticket() const
+        {
+            return 0;
         }
     };
 }

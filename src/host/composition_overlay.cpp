@@ -1,0 +1,312 @@
+#include "host/composition_overlay.h"
+
+#include "luil/text/text_edit.h"
+
+#include <algorithm>
+#include <utility>
+
+namespace luil {
+    namespace {
+        // 답하지 않은 글자를 쌓는 한도다. 멈춘 앱에 키를 눌러 두어도 끝없이 쌓지 않는다. 넘친 글자는 답이 오면 드러난다.
+        constexpr std::size_t character_limit { 32 };
+
+        [[nodiscard]] bool same_place(const text_input_document& left, const text_input_document& right) noexcept
+        {
+            return left.text == right.text && left.caret == right.caret && left.anchor == right.anchor;
+        }
+
+        // 앱이 하는 것과 같은 함수로 변경을 얹는다.
+        void apply(text_input_document& document, const composition_overlay::change& change)
+        {
+            using action = composition_overlay::change::action;
+            if (change.kind == action::replace)
+            {
+                if (change.base != nullptr && document.text != *change.base)
+                    return;
+                document.text = change.text;
+                document.caret = change.caret;
+                document.anchor = change.anchor;
+                return;
+            }
+            text::text_edit_state draft {};
+            draft.text = std::move(document.text);
+            draft.caret = document.caret;
+            draft.anchor = document.anchor;
+            if (change.kind == action::insert)
+                text::text_edit_insert(draft, change.text);
+            else if (change.kind == action::backspace)
+                text::text_edit_backspace(draft);
+            else
+                text::text_edit_delete_word_left(draft);
+            document.text = std::move(draft.text);
+            document.caret = draft.caret;
+            document.anchor = draft.anchor;
+        }
+    }
+
+    std::size_t composition_overlay::placement::map(const std::size_t offset) const noexcept
+    {
+        return target + std::min(offset - std::min(offset, source), length);
+    }
+
+    void composition_overlay::begin(const text_input_document& app, const text_input_document& rest, std::vector<change> sent)
+    {
+        if (active_)
+            return;
+        active_ = true;
+        awaiting_ = false;
+        app_ = app;
+        rest_ = rest;
+        ground_ = rest;
+        sent_ = std::move(sent);
+        seen_sequence_ = app.applied_sequence;
+        released_ = 0;
+    }
+
+    void composition_overlay::end() noexcept
+    {
+        active_ = false;
+        awaiting_ = false;
+        sent_.clear();
+    }
+
+    void composition_overlay::note_input(const std::uint64_t ticket, const clock::time_point now) noexcept
+    {
+        awaiting_ = true;
+        input_ = ticket;
+        input_ticket_ = unknown_ticket;
+        report_deadline_ = now + answer_wait;
+    }
+
+    void composition_overlay::note_character(const char32_t character, const std::uint64_t ticket, const text_input_document& rest)
+    {
+        rest_ = rest;
+        if (std::ranges::count(sent_, std::uint64_t { 0 }, &change::sequence) >= static_cast<std::ptrdiff_t>(character_limit))
+            return;
+        change typed {};
+        if (character == U'\b')
+            typed.kind = change::action::backspace;
+        else if (character == 0x7Fu)
+            typed.kind = change::action::delete_word_left;
+        else
+            typed.text = text::text_edit_encode_utf8(character);
+        typed.ticket = unknown_ticket;
+        typed.input = ticket;
+        apply(ground_, typed);
+        sent_.push_back(std::move(typed));
+    }
+
+    void composition_overlay::note_report(const std::uint64_t ticket, const std::uint64_t posted) noexcept
+    {
+        for (change& typed : sent_)
+        {
+            if (typed.ticket == unknown_ticket && typed.input <= ticket)
+                typed.ticket = posted;
+        }
+        if (awaiting_ && input_ticket_ == unknown_ticket && input_ <= ticket)
+            input_ticket_ = posted;
+    }
+
+    void composition_overlay::note_posted(const std::uint64_t posted) noexcept
+    {
+        // 알림을 기다리는 입력이 있으면 그 알림이 뒤에 온다. 그때의 표가 이 메시지도 덮는다.
+        if (awaiting_ && input_ticket_ == unknown_ticket)
+            return;
+        awaiting_ = true;
+        input_ticket_ = posted;
+    }
+
+    std::size_t composition_overlay::answered(const text_input_document& committed, const std::uint64_t handled, const bool guessing, const clock::time_point now, bool& late)
+    {
+        std::size_t known { 0 };
+        bool renumbered { std::exchange(seen_sequence_, committed.applied_sequence) != committed.applied_sequence };
+        if (renumbered && committed.applied_sequence != 0)
+        {
+            if (const auto found { std::ranges::find(sent_, committed.applied_sequence, &change::sequence) }; found != sent_.end())
+            {
+                known = static_cast<std::size_t>(found - sent_.begin()) + 1;
+                renumbered = false;
+            }
+            else if (committed.applied_sequence <= released_)
+                late = true;
+        }
+
+        text_input_document expected { app_ };
+        for (std::size_t index { 0 }; index < known; ++index)
+            apply(expected, sent_[index]);
+        for (; known < sent_.size(); ++known)
+        {
+            change& next { sent_[known] };
+            if (handled < next.ticket)
+                break;
+            apply(expected, next);
+            if (next.sequence == 0)
+                continue;
+            // 앱은 메시지를 처리했는데 번호를 옮기지 않았다. 번호를 돌려주지 않는 앱이면 글이 같은 것을 답으로 본다. 편집을
+            // 미뤄 두고 나중에 적용하는 앱일 수도 있어, 다른 글이면 한도까지만 기다린다.
+            //  - 답을 모르는 입력이 함께 있으면 그 입력이 글을 바꾼 것일 수 있다 (`draft = {}`로 비운 칸). 기다리지 않는다.
+            //  - 번호가 다른 초안의 것이면 그 편집의 번호는 오지 않는다.
+            if (guessing == false && renumbered == false && committed.text != expected.text)
+            {
+                if (next.handled_at.has_value() == false)
+                    next.handled_at = now;
+                if (now < *next.handled_at + answer_wait)
+                    break;
+            }
+            released_ = next.sequence;
+        }
+        return known;
+    }
+
+    std::size_t composition_overlay::landed(const text_input_document& committed, const std::uint64_t handled, const std::size_t known) const
+    {
+        text_input_document expected { app_ };
+        for (std::size_t index { 0 }; index < known; ++index)
+            apply(expected, sent_[index]);
+        std::size_t result { known };
+        for (std::size_t index { known }; index < sent_.size() && (sent_[index].sequence == 0 || sent_[index].ticket <= handled); ++index)
+        {
+            apply(expected, sent_[index]);
+            if (expected.text == committed.text)
+                result = index + 1;
+        }
+        return result;
+    }
+
+    composition_overlay::step composition_overlay::follow(const text_input_document& committed, const std::uint64_t handled, const std::uint64_t posted, const clock::time_point now, const text_input_document* const shown)
+    {
+        // 알림이 오지 않았다 (input inbox가 넘쳐 버려졌다). 처리한 것으로 보고 지금까지의 표만 기다린다.
+        if (awaiting_ && input_ticket_ == unknown_ticket && now >= report_deadline_)
+            note_report(input_, posted);
+        // 이 글에 답이 실렸을 수 있다. 답이 실린 바로 그 글까지는 앱이 바꾼 것으로 보지 않는다.
+        const bool guessing { awaiting_ };
+        if (awaiting_ && handled >= input_ticket_)
+            awaiting_ = false;
+
+        bool late { false };
+        const std::size_t known { answered(committed, handled, guessing, now, late) };
+        const std::size_t done { landed(committed, handled, known) };
+        sent_.erase(sent_.begin(), sent_.begin() + static_cast<std::ptrdiff_t>(done));
+        app_ = committed;
+
+        text_input_document next { committed };
+        for (const change& waiting : sent_)
+            apply(next, waiting);
+        const bool replaced { next.text != ground_.text };
+        const bool moved { same_place(next, ground_) == false };
+        ground_ = std::move(next);
+
+        if (shown != nullptr)
+        {
+            if (replaced && ((guessing == false && late == false) || inserted(*shown).has_value() == false))
+                return step::discard;
+            return moved ? step::redraw : step::keep;
+        }
+        if (awaiting_)
+            return step::keep;
+        if (sent_.empty())
+        {
+            end();
+            return step::load;
+        }
+        return same_place(ground_, rest_) ? step::keep : step::load;
+    }
+
+    void composition_overlay::loaded()
+    {
+        rest_ = ground_;
+    }
+
+    std::optional<std::u8string_view> composition_overlay::inserted(const text_input_document& shown) const noexcept
+    {
+        const std::u8string_view text { shown.text };
+        const std::u8string_view before { rest_.text };
+        const auto [begin, end] { std::minmax({ std::min(rest_.caret, before.size()), std::min(rest_.anchor, before.size()) }) };
+        const std::u8string_view head { before.substr(0, begin) };
+        const std::u8string_view tail { before.substr(end) };
+        if (text.size() < head.size() + tail.size() || text.starts_with(head) == false || text.ends_with(tail) == false)
+            return std::nullopt;
+        return text.substr(head.size(), text.size() - head.size() - tail.size());
+    }
+
+    std::optional<composition_overlay::placement> composition_overlay::place(const text_input_document& shown) const
+    {
+        const std::optional<std::u8string_view> text { inserted(shown) };
+        if (text.has_value() == false)
+            return std::nullopt;
+        placement result {};
+        result.document = ground_;
+        const auto [begin, end] { std::minmax({ std::min(ground_.caret, ground_.text.size()), std::min(ground_.anchor, ground_.text.size()) }) };
+        // 조합 글을 비웠으면 앱의 선택은 그대로다. 지우는 것은 확정할 때 정한다.
+        if (text->empty() == false)
+            result.document.text.replace(begin, end - begin, *text);
+        result.source = std::min(rest_.caret, rest_.anchor);
+        result.target = begin;
+        result.length = text->size();
+        result.document.caret = result.map(shown.caret);
+        result.document.anchor = result.map(shown.anchor);
+        return result;
+    }
+
+    std::optional<text_edit_request> composition_overlay::commit(const text_input_document& shown, const std::uint64_t sequence, const bool written)
+    {
+        text_edit_request edit {};
+        edit.sequence = sequence;
+        change sent {};
+        sent.sequence = sequence;
+        sent.ticket = unknown_ticket;
+        if (const std::optional<std::u8string_view> text { inserted(shown) }; written && text.has_value() && text->empty() == false)
+        {
+            edit.command = text::text_edit_command::insert;
+            edit.text = std::u8string { *text };
+            sent.text = edit.text;
+            const std::size_t caret { std::min(rest_.caret, rest_.anchor) + text->size() };
+            rest_ = shown;
+            rest_.caret = caret;
+            rest_.anchor = caret;
+        }
+        else
+        {
+            // 고른 글을 지웠거나, 선택만 옮겼거나, 다른 구간을 바꿨다. 앱의 글이 입력기의 문서와 같을 때만 듣는 전체 교체로
+            // 보낸다. 다르면 앱이 거절하고 앱의 글이 남는다.
+            if (same_place(shown, rest_))
+                return std::nullopt;
+            edit.command = text::text_edit_command::replace_all;
+            edit.text = shown.text;
+            edit.offset = shown.caret;
+            edit.anchor = shown.anchor;
+            edit.base = std::make_shared<const std::u8string>(rest_.text);
+            sent.kind = change::action::replace;
+            sent.text = shown.text;
+            sent.caret = shown.caret;
+            sent.anchor = shown.anchor;
+            sent.base = edit.base;
+            rest_ = shown;
+        }
+        apply(ground_, sent);
+        sent_.push_back(std::move(sent));
+        return edit;
+    }
+
+    void composition_overlay::note_sent(const std::uint64_t posted) noexcept
+    {
+        if (sent_.empty() == false && sent_.back().sequence != 0 && sent_.back().ticket == unknown_ticket)
+            sent_.back().ticket = posted;
+    }
+
+    std::optional<composition_overlay::clock::time_point> composition_overlay::deadline() const noexcept
+    {
+        std::optional<clock::time_point> result {};
+        if (active_ && awaiting_ && input_ticket_ == unknown_ticket)
+            result = report_deadline_;
+        if (active_)
+        {
+            for (const change& waiting : sent_)
+            {
+                if (waiting.handled_at.has_value() && (result.has_value() == false || *waiting.handled_at + answer_wait < *result))
+                    result = *waiting.handled_at + answer_wait;
+            }
+        }
+        return result;
+    }
+}

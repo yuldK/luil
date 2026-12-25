@@ -527,6 +527,8 @@ luil_add_source_filter(luil_core_files "host"
     host/notification_queue.cpp
     host/notification_queue.h
     host/pointer_sequence.cpp
+    host/composition_overlay.cpp
+    host/composition_overlay.h
     host/overlay_input.cpp
     host/overlay_input.h
     host/text_edit_menu.cpp

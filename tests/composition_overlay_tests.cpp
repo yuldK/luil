@@ -1,0 +1,186 @@
+#include "host/composition_overlay.h"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <utility>
+
+namespace {
+    using luil::composition_overlay;
+    using step = composition_overlay::step;
+
+    constexpr composition_overlay::clock::time_point start { std::chrono::hours { 1 } };
+
+    [[nodiscard]] luil::text_input_document document(std::u8string text, const std::size_t caret, const std::uint64_t sequence = 0)
+    {
+        return { std::move(text), caret, caret, sequence };
+    }
+}
+
+TEST_CASE("A composition moves onto the answer of a key and ends on a later app change", "[host][ime][unanswered-key]")
+{
+    composition_overlay overlay {};
+    const luil::text_input_document rest { document(u8"가", 3, 4) };
+    const luil::text_input_document shown { document(u8"가나", 6) };
+    overlay.begin(rest, rest, {});
+    overlay.note_input(1, start);
+    REQUIRE(overlay.awaiting_input());
+
+    // 조합 표시(표 5)까지 처리한 tree다. 키는 아직 input thread에 있다.
+    REQUIRE(overlay.follow(rest, 5, 5, start, &shown) == step::keep);
+    REQUIRE(overlay.awaiting_input());
+    overlay.note_report(1, 6);
+    REQUIRE(overlay.follow(rest, 5, 6, start, &shown) == step::keep);
+    REQUIRE(overlay.awaiting_input());
+
+    REQUIRE(overlay.follow(document(u8"x가y", 1, 4), 6, 6, start, &shown) == step::redraw);
+    REQUIRE(overlay.awaiting_input() == false);
+    const auto placed { overlay.place(shown) };
+    REQUIRE(placed.has_value());
+    REQUIRE(placed->document.text == u8"x나가y");
+    REQUIRE(placed->document.caret == 4);
+    REQUIRE(placed->map(3) == 1);
+    REQUIRE(placed->map(6) == 4);
+    // caret만 옮긴 것은 글을 바꾼 것이 아니다. 조합이 그 자리로 간다.
+    REQUIRE(overlay.follow(document(u8"x가y", 4, 4), 7, 7, start, &shown) == step::redraw);
+    REQUIRE(overlay.place(shown)->document.text == u8"x가나y");
+
+    REQUIRE(overlay.follow(document(u8"앱", 3, 4), 8, 8, start, &shown) == step::discard);
+    REQUIRE(overlay.ground().text == u8"앱");
+}
+
+TEST_CASE("A commit over an unanswered key never replaces the app text", "[host][ime][unanswered-key]")
+{
+    composition_overlay overlay {};
+    const luil::text_input_document rest { document(u8"가", 3) };
+    overlay.begin(rest, rest, {});
+    overlay.note_input(1, start);
+
+    SECTION("a syllable is an insertion without a base")
+    {
+        const auto edit { overlay.commit(document(u8"가나", 6), 9) };
+        REQUIRE(edit.has_value());
+        REQUIRE(edit->command == luil::text::text_edit_command::insert);
+        REQUIRE(edit->text == u8"나");
+        REQUIRE(edit->base == nullptr);
+        REQUIRE(edit->sequence == 9);
+        overlay.note_sent(3);
+        overlay.note_report(1, 4);
+        // 키가 먼저 처리됐다. 확정은 아직이라 그 위에 얹어 둔다.
+        REQUIRE(overlay.follow(document(u8"가\n", 4), 2, 4, start, nullptr) == step::keep);
+        REQUIRE(overlay.ground().text == u8"가\n나");
+        REQUIRE(overlay.follow(document(u8"가\n나", 7, 9), 4, 4, start, nullptr) == step::load);
+        REQUIRE(overlay.active() == false);
+        REQUIRE(overlay.ground().text == u8"가\n나");
+    }
+    SECTION("a change outside the selection carries the base")
+    {
+        const luil::text_input_document reconverted { document(u8"可", 3) };
+        REQUIRE(overlay.place(reconverted).has_value() == false);
+        const auto edit { overlay.commit(reconverted, 9) };
+        REQUIRE(edit.has_value());
+        REQUIRE(edit->command == luil::text::text_edit_command::replace_all);
+        REQUIRE(edit->base != nullptr);
+        REQUIRE(*edit->base == u8"가");
+    }
+    SECTION("only the selection moved")
+    {
+        // 고른 글을 새로 넣은 글로 읽으면 앱의 caret에 한 번 더 들어간다.
+        composition_overlay selected {};
+        luil::text_input_document picked { document(u8"가", 3) };
+        picked.anchor = 0;
+        selected.begin(picked, picked, {});
+        selected.note_input(1, start);
+        const auto edit { selected.commit(rest, 9, false) };
+        REQUIRE(edit.has_value());
+        REQUIRE(edit->command == luil::text::text_edit_command::replace_all);
+        REQUIRE(edit->base != nullptr);
+        REQUIRE(edit->text == u8"가");
+    }
+    SECTION("nothing changed")
+    {
+        REQUIRE(overlay.commit(rest, 9).has_value() == false);
+    }
+    SECTION("a reconversion ends when its text changes under it")
+    {
+        const luil::text_input_document reconverted { document(u8"可", 3) };
+        overlay.note_report(1, 2);
+        REQUIRE(overlay.follow(document(u8"가\n", 4), 2, 2, start, &reconverted) == step::discard);
+    }
+}
+
+TEST_CASE("Every wait for an unanswered input ends", "[host][ime][unanswered-key]")
+{
+    composition_overlay overlay {};
+    const luil::text_input_document rest { document(u8"가", 3) };
+    const luil::text_input_document shown { document(u8"가나", 6) };
+    const auto late { start + composition_overlay::answer_wait };
+    overlay.begin(rest, rest, {});
+
+    SECTION("the report is lost")
+    {
+        overlay.note_input(1, start);
+        REQUIRE(overlay.deadline() == late);
+        REQUIRE(overlay.follow(rest, 9, 9, late - std::chrono::milliseconds { 1 }, &shown) == step::keep);
+        REQUIRE(overlay.awaiting_input());
+        REQUIRE(overlay.follow(rest, 9, 9, late, &shown) == step::keep);
+        REQUIRE(overlay.awaiting_input() == false);
+        REQUIRE(overlay.deadline().has_value() == false);
+        REQUIRE(overlay.follow(document(u8"앱", 3), 9, 9, late, &shown) == step::discard);
+    }
+    SECTION("a paste sent before the report is covered by the report")
+    {
+        overlay.note_input(1, start);
+        overlay.note_posted(4);
+        overlay.note_report(1, 5);
+        REQUIRE(overlay.follow(rest, 4, 5, start, &shown) == step::keep);
+        REQUIRE(overlay.awaiting_input());
+        REQUIRE(overlay.follow(document(u8"가붙임", 9), 5, 5, start, &shown) == step::redraw);
+    }
+    SECTION("the app handles a commit without returning its number")
+    {
+        // 처리한 표가 왔는데 번호도 글도 그대로다. 편집을 미뤄 두고 나중에 적용하는 앱일 수 있어 한도까지 기다린다.
+        overlay.note_posted(1);
+        REQUIRE(overlay.follow(rest, 1, 1, start, nullptr) == step::load);
+        overlay.begin(rest, rest, {});
+        REQUIRE(overlay.commit(shown, 9).has_value());
+        overlay.note_sent(2);
+        // 처리하지 않은 동안에는 한도가 없다.
+        REQUIRE(overlay.follow(rest, 1, 2, start, nullptr) == step::keep);
+        REQUIRE(overlay.deadline().has_value() == false);
+        REQUIRE(overlay.follow(rest, 2, 2, start, nullptr) == step::keep);
+        REQUIRE(overlay.deadline() == late);
+        REQUIRE(overlay.follow(rest, 2, 2, late, nullptr) == step::load);
+        REQUIRE(overlay.active() == false);
+        REQUIRE(overlay.ground().text == u8"가");
+    }
+}
+
+TEST_CASE("Characters stand on the app text until the app answers them", "[host][ime][unanswered-key]")
+{
+    composition_overlay overlay {};
+    const luil::text_input_document rest { document(u8"가", 3) };
+    const luil::text_input_document spaced { document(u8"가 ", 4) };
+    const luil::text_input_document shown { document(u8"가 나", 7) };
+    overlay.begin(rest, rest, {});
+    overlay.note_input(1, start);
+    overlay.note_character(U' ', 1, spaced);
+    REQUIRE(overlay.place(shown)->document.text == u8"가 나");
+    overlay.note_report(1, 3);
+
+    SECTION("the app took it")
+    {
+        REQUIRE(overlay.follow(spaced, 3, 3, start, &shown) == step::keep);
+        REQUIRE(overlay.place(shown)->document.text == u8"가 나");
+    }
+    SECTION("the app dropped it")
+    {
+        REQUIRE(overlay.follow(rest, 2, 3, start, &shown) == step::keep);
+        REQUIRE(overlay.follow(rest, 3, 3, start, &shown) == step::redraw);
+        REQUIRE(overlay.place(shown)->document.text == u8"가나");
+    }
+}
