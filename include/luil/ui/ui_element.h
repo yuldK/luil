@@ -382,6 +382,8 @@ namespace luil {
 
     struct drop_target
     {
+        // 받을 끌기인가. input thread가 묻고, 밖에서 온 끌기는 UI thread도 묻는다.
+        //  - `accepts_at`도 같다. **던지지 않아야 한다.** input thread에서 던지면 worker가 멈춰 앱이 끝난다.
         std::function<bool(const drag_payload&)> accepts {};
         std::function<std::vector<input_action>(const drag_payload&, const ui_action_context&)> on_drop {};
         // 자리마다 받기를 가른다 (같은 항목이라도 앞 반쪽은 받고 뒤 반쪽은 받지 않는 식).
