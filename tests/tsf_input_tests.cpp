@@ -2303,6 +2303,58 @@ TEST_CASE("A reconversion is not moved onto the answer of a key", "[win32][tsf][
     REQUIRE(app.draft.text == u8"한자\n");
 }
 
+// 고른 글의 재변환도 그 글에 매여 있다. 키가 선택을 풀면 바꾼 글을 앱의 caret에 덧붙이지 않고 버린다.
+TEST_CASE("A reconversion of the selected text is never added next to it", "[win32][tsf][unanswered-key]")
+{
+    const com_scope com {};
+    if (com.ready() == false)
+        SKIP("COM apartment initialization failed.");
+    ticketed_app app {};
+    const std::unique_ptr<luil::win32::tsf_input_session> session { luil::win32::tsf_input_session::create(nullptr, app) };
+    if (session == nullptr)
+        SKIP("Text Services Framework is not available on this machine.");
+    app.session = session.get();
+    app.draft.text = u8"한자";
+    app.draft.caret = 6;
+    app.draft.anchor = 0;
+    app.frame();
+    fake_tip tip {};
+    using luil::text::text_edit_command;
+
+    SECTION("the arrow is answered first")
+    {
+        app.press(app.edit(text_edit_command::move_right));
+        REQUIRE(tip.reconvert(0, 2, L"漢字"));
+        app.settle();
+        REQUIRE(session->composing() == false);
+        REQUIRE(tip.terminated == 1);
+        REQUIRE(app.shown.has_value() == false);
+        app.settle();
+        REQUIRE(app.draft.text == u8"한자");
+    }
+    SECTION("the commit reaches the app after the arrow")
+    {
+        // 글은 그대로다. 바탕이 맞으므로 원래 글을 바꾼다.
+        app.press(app.edit(text_edit_command::move_right));
+        app.input();
+        REQUIRE(tip.reconvert(0, 2, L"漢字"));
+        REQUIRE(tip.commit());
+        app.settle();
+        app.settle();
+        REQUIRE(app.draft.text == u8"漢字");
+    }
+    SECTION("a syllable typed over the selection still moves")
+    {
+        app.press(app.edit(text_edit_command::move_right));
+        REQUIRE(tip.compose(L"나"));
+        app.settle();
+        REQUIRE(session->composing());
+        REQUIRE(tip.commit());
+        app.settle();
+        REQUIRE(app.draft.text == u8"한자나");
+    }
+}
+
 // 고른 글의 일부만 다시 조합해 확정하면 입력기의 caret은 그 글의 가운데에 남는다. 거기서 이어 친 음절도 남는다.
 TEST_CASE("A syllable after a partly reconverted selection survives the answer of a key", "[win32][tsf][unanswered-key]")
 {
@@ -2330,8 +2382,8 @@ TEST_CASE("A syllable after a partly reconverted selection survives the answer o
     REQUIRE(tip.commit());
     app.settle();
     app.settle();
-    REQUIRE(app.draft.text.find(u8"漢") != std::u8string::npos);
-    REQUIRE(app.draft.text.find(u8"나") != std::u8string::npos);
+    // 키는 입력기의 caret이 있던 자리에서 줄을 나눴다.
+    REQUIRE(app.draft.text == u8"漢\n나자");
 }
 
 // 키, 글자, 조합, 앱의 처리, 화면을 뒤섞는다. 씨를 고정해 언제나 같은 차례를 돈다.

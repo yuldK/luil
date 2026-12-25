@@ -173,7 +173,7 @@ namespace luil {
         return result;
     }
 
-    composition_overlay::step composition_overlay::follow(const text_input_document& committed, const std::uint64_t handled, const std::uint64_t posted, const clock::time_point now, const text_input_document* const shown)
+    composition_overlay::step composition_overlay::follow(const text_input_document& committed, const std::uint64_t handled, const std::uint64_t posted, const clock::time_point now, const text_input_document* const shown, const bool written)
     {
         // 알림이 오지 않았다 (input inbox가 넘쳐 버려졌다). 처리한 것으로 보고 지금까지의 표만 기다린다.
         if (awaiting_ && input_ticket_ == unknown_ticket && now >= report_deadline_)
@@ -198,7 +198,11 @@ namespace luil {
 
         if (shown != nullptr)
         {
-            if (replaced && ((guessing == false && late == false) || inserted(*shown).has_value() == false))
+            const bool movable { written ? inserted(*shown).has_value() : shown->text == rest_.text };
+            if (replaced && ((guessing == false && late == false) || movable == false))
+                return step::discard;
+            // 고른 글을 재변환하는 중에 앱이 그 선택을 풀었다. 바꿀 글이 더는 골라져 있지 않다.
+            if (written == false && movable == false && rest_.caret != rest_.anchor && (ground_.caret != rest_.caret || ground_.anchor != rest_.anchor))
                 return step::discard;
             return moved ? step::redraw : step::keep;
         }
@@ -232,7 +236,7 @@ namespace luil {
     std::optional<composition_overlay::placement> composition_overlay::place(const text_input_document& shown, const bool written) const
     {
         const std::optional<std::u8string_view> text { inserted(shown) };
-        if (text.has_value() == false)
+        if (text.has_value() == false || (written == false && shown.text != rest_.text))
             return std::nullopt;
         placement result {};
         result.document = ground_;
@@ -269,7 +273,7 @@ namespace luil {
         }
         else
         {
-            // 고른 글을 지웠거나, 선택만 옮겼거나, 다른 구간을 바꿨다. 앱의 글이 입력기의 문서와 같을 때만 듣는 전체 교체로
+            // 고른 글을 지웠거나, 선택만 옮겼거나, 있던 글을 재변환했다. 앱의 글이 입력기의 문서와 같을 때만 듣는 전체 교체로
             // 보낸다. 다르면 앱이 거절하고 앱의 글이 남는다.
             if (same_place(shown, rest_))
                 return std::nullopt;
