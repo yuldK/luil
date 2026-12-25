@@ -695,7 +695,7 @@ namespace luil {
     [[nodiscard]] constexpr std::u8string_view single_line_paste_text(const std::u8string_view text) noexcept
     {
         std::size_t end { 0 };
-        while (end < text.size() && ends_single_line_paste(text[end]) == false)
+        while (end < text.size() && ends_single_line_paste(static_cast<char32_t>(text[end])) == false)
             ++end;
         return text.substr(0, end);
     }
