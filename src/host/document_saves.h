@@ -2,11 +2,8 @@
 
 #include "luil/app/platform_services.h"
 
-#if defined(_WIN32)
-#include <windows.h>
-#endif
-
 #include <algorithm>
+#include <cassert>
 #include <condition_variable>
 #include <deque>
 #include <exception>
@@ -22,21 +19,17 @@
 
 namespace luil::detail {
     // 문서의 열쇠를 견주는 규칙이다. 앞서면 참이고, 서로 앞서지 않는 두 열쇠는 같은 문서다.
-    //  - Windows의 파일 이름은 대소문자를 가리지 않고, 바꾸기는 디스크의 이름을 저장에 쓴 대소문자로 바꾼다. 가려 견주면 같은
-    //    문서가 저장 앞뒤로 갈리므로 접어서 견준다. 접기는 파일 시스템처럼 서수이고 로캘을 타지 않는다.
-    //  - 접은 글은 견줄 때만 쓴다. 쓰기는 앱이 준 경로 그대로 한다.
-    //  - 폴더별로 대소문자를 가리게 한 Windows 폴더에서는 대소문자만 다른 두 문서가 한 문서로 선다.
+    // 파일 이름을 가리는 법은 파일 시스템마다 달라 플랫폼의 몸이 넘긴다. 비교마다 불리므로 상태가 없는 함수로 받는다.
+    using document_key_less = bool (*)(const std::filesystem::path&, const std::filesystem::path&);
+
+    // 규칙이 없으면 경로의 글을 그대로 견준다.
     struct document_key_order
     {
+        document_key_less less { nullptr };
+
         [[nodiscard]] bool operator()(const std::filesystem::path& left, const std::filesystem::path& right) const
         {
-#if defined(_WIN32)
-            const auto& a { left.native() };
-            const auto& b { right.native() };
-            return CompareStringOrdinal(a.data(), static_cast<int>(a.size()), b.data(), static_cast<int>(b.size()), TRUE) == CSTR_LESS_THAN;
-#else
-            return left < right;
-#endif
+            return less != nullptr ? less(left, right) : left < right;
         }
     };
 
@@ -58,11 +51,24 @@ namespace luil::detail {
         // 이 플랫폼의 파일 시스템과 쓰기 규칙을 따른다. Windows의 쓰기는 링크 자체를 새 파일로 바꾸고, 나머지는 링크를
         // 따라가 끝의 파일을 바꾼다 (platform-services-design.md).
         document_saves() = default;
+        // 같은 문서를 가리는 규칙을 받는다. 비어 있으면 경로의 글이 같아야 같은 문서다.
+        explicit document_saves(const document_key_less less)
+            : committed_(document_key_order { less })
+            , queues_(document_key_order { less })
+        {
+        }
         // 링크를 읽는 길과 따라가는지를 고른다 (시험 전용).
-        document_saves(link_reader read_link, const bool follows_links)
+        document_saves(link_reader read_link, const bool follows_links, const document_key_less less = nullptr)
             : read_link_ { std::move(read_link) }
             , follows_links_ { follows_links }
+            , committed_(document_key_order { less })
+            , queues_(document_key_order { less })
         {
+        }
+
+        [[nodiscard]] document_key_less key_less() const
+        {
+            return committed_.key_comp().less;
         }
 
         bool reset(const std::u8string_view path)
@@ -157,7 +163,7 @@ namespace luil::detail {
 
         // 문서를 가리는 열쇠다. 경로를 풀지 못하면 비어 있다.
         //  - **쓰기가 바꾸는 파일을 가리키고, 그 파일이 생기기 전과 뒤가 같아야 한다.** 달라지면 그 사이의 저장이 서로
-        //    다른 문서로 갈려 순서와 판본 비교가 끊긴다. 디스크의 이름이 대소문자만 바뀌는 것은 `document_key_order`가 덮는다.
+        //    다른 문서로 갈려 순서와 판본 비교가 끊긴다. 쓰기가 디스크의 이름을 달리 적는 플랫폼은 견주는 규칙으로 덮는다.
         //  - `weakly_canonical`은 있는 앞부분만 푼다. 앞부분이 하나도 없는 상대 경로(폴더 없이 적은 새 문서)는 상대인 채
         //    남으므로 절대 경로로 만든 뒤에 푼다.
         //  - 끝이 링크면 `weakly_canonical`은 끝의 파일이 있을 때만 따라간다. 링크를 따라가는 쓰기는 끊긴 링크도 가리키는
@@ -214,9 +220,11 @@ namespace luil::detail {
         std::map<std::filesystem::path, std::deque<std::shared_ptr<entry>>, document_key_order> queues_ {};
     };
 
-    inline document_saves& file_writes()
+    // 프로세스에 하나인 줄이다. 처음 부를 때의 규칙으로 지어지므로 한 플랫폼의 몸은 늘 같은 규칙으로 부른다.
+    inline document_saves& file_writes(const document_key_less less = nullptr)
     {
-        static document_saves saves {};
+        static document_saves saves { less };
+        assert(saves.key_less() == less);
         return saves;
     }
 }

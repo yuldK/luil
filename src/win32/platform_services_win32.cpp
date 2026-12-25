@@ -277,6 +277,24 @@ namespace luil {
                 error = u8"The working directory is not valid UTF-16.";
             return directory;
         }
+
+        // 저장할 문서의 이름을 견주는 Windows의 규칙이다 (`detail::document_key_less`).
+        //  - Windows의 파일 이름은 대소문자를 가리지 않고, 바꾸기는 디스크의 이름을 저장에 쓴 대소문자로 바꾼다. 가려 견주면 같은
+        //    문서가 저장 앞뒤로 갈리므로 접어서 견준다. 접기는 파일 시스템처럼 서수이고 로캘을 타지 않는다.
+        //  - 접은 글은 견줄 때만 쓴다. 쓰기는 앱이 준 경로 그대로 한다.
+        //  - 폴더별로 대소문자를 가리게 한 폴더에서는 대소문자만 다른 두 문서가 한 문서로 선다.
+        [[nodiscard]] bool document_name_less(const std::filesystem::path& left, const std::filesystem::path& right)
+        {
+            const auto& a { left.native() };
+            const auto& b { right.native() };
+            return CompareStringOrdinal(a.data(), static_cast<int>(a.size()), b.data(), static_cast<int>(b.size()), TRUE) == CSTR_LESS_THAN;
+        }
+
+        // 저장과 기록 지우기가 같은 규칙의 줄을 쓰도록 이 함수로만 부른다.
+        [[nodiscard]] detail::document_saves& document_writes()
+        {
+            return detail::file_writes(&document_name_less);
+        }
     }
 
     namespace win32 {
@@ -392,7 +410,7 @@ namespace luil {
 
     bool reset_file_save_revision(const std::u8string_view path)
     {
-        return detail::file_writes().reset(path);
+        return document_writes().reset(path);
     }
 
     platform_result replace_file_atomically(const std::u8string_view path, const std::span<const std::uint8_t> contents)
@@ -402,7 +420,7 @@ namespace luil {
 
     platform_result replace_file_atomically(const std::u8string_view path, const std::span<const std::uint8_t> contents, const file_save_options options)
     {
-        return detail::file_writes().save(path, contents, options, [](const auto name, const auto bytes) {
+        return document_writes().save(path, contents, options, [](const auto name, const auto bytes) {
             return win32::replace_file(name, bytes, {});
         });
     }
