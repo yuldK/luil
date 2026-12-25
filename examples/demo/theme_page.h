@@ -5,9 +5,9 @@
 // 배치·tree·popup·보조 창에 싣는다 (`theme_page::style`).
 
 #include "demo/common.h"
+#include "luil/app/window_delegate.h"
 #include "luil/theme/appearance.h"
 #include "luil/theme/ui_style.h"
-#include "luil/win32/win32_window.h"
 
 #include <memory>
 #include <optional>

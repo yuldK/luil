@@ -40,7 +40,7 @@
 #include "demo/common.h"
 #include "luil/app/app_host.h"
 #include "luil/app/platform_services.h"
-#include "luil/win32/win32_window.h"
+#include "luil/app/window_delegate.h"
 
 #include <array>
 #include <optional>
