@@ -22,6 +22,8 @@
 #include <windows.h>
 #include <wrl/client.h>
 
+#include <dwmapi.h>
+
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -3556,4 +3558,71 @@ TEST_CASE("A docked surface returns to the top after a full message queue refuse
         CHECK(topmost());
     };
     probe.run(saved_test_placement(test_monitor()), std::make_shared<luil::ui_frame>());
+}
+
+TEST_CASE("A class name too long for its surfaces stops the window from starting", "[win32][window]")
+{
+    const luil::win32::com_sta_scope com {};
+    // 가장 긴 접미사(`.PopupRounded`)까지 255자여야 한다.
+    for (const std::wstring& name : { std::wstring {}, std::wstring(243, L'x'), std::wstring(300, L'x'), std::wstring { L"Luil.Test\0Hidden", 16 } })
+    {
+        CAPTURE(name.size());
+        luil::win32::window_config config { make_test_config() };
+        config.class_name = name;
+        luil::win32::application_window window { GetModuleHandleW(nullptr), config, {} };
+        std::u8string error {};
+        CHECK_FALSE(window.create(error));
+        CHECK(error == u8"The window class name must be 1 to 242 characters long and must not contain a null character.");
+        CHECK(windows_of_class(name.c_str()) == 0);
+    }
+    drain_quit_message();
+}
+
+TEST_CASE("The longest class name still registers the classes of its popups", "[win32][window][popup][desktop]")
+{
+    const luil::win32::com_sta_scope com {};
+    const HINSTANCE instance { GetModuleHandleW(nullptr) };
+    const std::wstring name(242, L'y');
+    const auto registered = [instance](const std::wstring& wanted) {
+        WNDCLASSEXW information {};
+        information.cbSize = sizeof(information);
+        return GetClassInfoExW(instance, wanted.c_str(), &information) != FALSE;
+    };
+    auto frame { std::make_shared<luil::ui_frame>() };
+    for (const luil::popup_corner corner : { luil::popup_corner::square, luil::popup_corner::round })
+    {
+        luil::ui_popup popup { .id = corner == luil::popup_corner::square ? u8"square" : u8"round", .width = 40, .height = 20 };
+        popup.corner = corner;
+        popup.tree = std::make_shared<const luil::ui_tree>(std::make_unique<luil::root_element>());
+        frame->popups.push_back(std::move(popup));
+    }
+    bool square { false };
+    bool rounded { false };
+    bool rounded_supported { false };
+    {
+        close_origin_driver driver { frame };
+        luil::win32::window_config config {};
+        config.class_name = name;
+        config.renderer = luil::renderer_mode::cpu;
+        luil::win32::application_window window { instance, config, { &driver, nullptr, nullptr } };
+        std::u8string error {};
+        REQUIRE(window.create(error));
+        auto& context { static_cast<luil::win32::surface_context&>(window) };
+        const HWND handle { context.surface_by_id({})->window() };
+        const auto deadline { std::chrono::steady_clock::now() + std::chrono::seconds { 3 } };
+        while (context.host()->acquire_frame() == nullptr && std::chrono::steady_clock::now() < deadline)
+            std::this_thread::sleep_for(std::chrono::milliseconds { 1 });
+        SendMessageW(handle, luil::win32::snapshot_wake_message, 0, 0);
+        square = registered(name + L".Popup");
+        rounded = registered(name + L".PopupRounded");
+        const DWM_WINDOW_CORNER_PREFERENCE preference { DWMWCP_DEFAULT };
+        rounded_supported = SUCCEEDED(DwmSetWindowAttribute(handle, DWMWA_WINDOW_CORNER_PREFERENCE, &preference, sizeof(preference)))
+            && GetSystemMetrics(SM_REMOTESESSION) == 0;
+    }
+    drain_quit_message();
+    for (const std::wstring& used : { name, name + L".Popup", name + L".PopupRounded" })
+        if (registered(used))
+            CHECK(UnregisterClassW(used.c_str(), instance) != FALSE);
+    CHECK(square);
+    CHECK(rounded == rounded_supported);
 }

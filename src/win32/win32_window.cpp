@@ -16,6 +16,7 @@
 #include "win32/notification_win32.h"
 #include "win32/skia_renderer.h"
 #include "win32/surface_input.h"
+#include "win32/surface_window_class.h"
 #include "win32/system_appearance_win32.h"
 #include "win32/text_scale.h"
 #include "win32/tray_icon_win32.h"
@@ -142,6 +143,13 @@ namespace luil::win32 {
         if (valid_touch_gesture_config(config_.touch) == false)
         {
             error = u8"The touch gesture configuration is invalid.";
+            return false;
+        }
+        // 클래스 이름도 같다. 너무 긴 이름을 받은 OS는 거절하기 전에 자기 버퍼 밖까지 길이를 센다.
+        if (valid_app_class_name(config_.class_name) == false)
+        {
+            static_assert(max_app_class_name_length == 242, "The error text below and the comment on window_config::class_name name this limit.");
+            error = u8"The window class name must be 1 to 242 characters long and must not contain a null character.";
             return false;
         }
         // 배율 재정의는 설정이 먼저이고, 없으면 환경 변수다. 표면이 이 값을 읽으므로 창을 만들기 전에 정한다.

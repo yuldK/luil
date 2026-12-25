@@ -81,7 +81,7 @@ namespace luil::win32 {
     docked_surface* application_window::create_docked(const ui_docked_surface& source, const std::optional<screen_rect>& bounds)
     {
         const std::wstring* const class_name {
-            docked_class_.ensure(instance_, config_.class_name + L".Docked", CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS, &docked_surface::static_procedure),
+            docked_class_.ensure(instance_, surface_class_name(config_.class_name, surface_class_kind::docked), CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS, &docked_surface::static_procedure),
         };
         if (class_name == nullptr)
         {

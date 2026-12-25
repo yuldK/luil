@@ -19,8 +19,8 @@ namespace luil::win32 {
     const std::wstring* application_window::ensure_popup_class(const bool rounded)
     {
         if (rounded)
-            return rounded_popup_class_.ensure(instance_, config_.class_name + L".PopupRounded", CS_HREDRAW | CS_VREDRAW, &popup_surface::static_procedure);
-        return popup_class_.ensure(instance_, config_.class_name + L".Popup", CS_HREDRAW | CS_VREDRAW | CS_DROPSHADOW, &popup_surface::static_procedure);
+            return rounded_popup_class_.ensure(instance_, surface_class_name(config_.class_name, surface_class_kind::rounded_popup), CS_HREDRAW | CS_VREDRAW, &popup_surface::static_procedure);
+        return popup_class_.ensure(instance_, surface_class_name(config_.class_name, surface_class_kind::popup), CS_HREDRAW | CS_VREDRAW | CS_DROPSHADOW, &popup_surface::static_procedure);
     }
 
     // frame의 스타일과 OS 지원으로 popup 하나의 모양을 푼다 (host의 `resolve_popup_shape_for`).

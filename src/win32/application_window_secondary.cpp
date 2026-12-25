@@ -96,7 +96,7 @@ namespace luil::win32 {
     void application_window::create_secondary(const ui_window& source)
     {
         const std::wstring* const class_name {
-            secondary_class_.ensure(instance_, config_.class_name + L".Secondary", CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS, &secondary_surface::static_procedure),
+            secondary_class_.ensure(instance_, surface_class_name(config_.class_name, surface_class_kind::secondary), CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS, &secondary_surface::static_procedure),
         };
         if (class_name == nullptr)
         {
