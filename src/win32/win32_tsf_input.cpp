@@ -13,6 +13,8 @@
 #include <algorithm>
 #include <atomic>
 #include <cstdint>
+#include <iterator>
+#include <span>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -112,21 +114,61 @@ namespace luil::win32 {
             return S_OK;
         }
 
-        // `answer`가 `sent`에서 `typed`의 글자만 빠진 글인가다. 앱의 필터가 글자 경로의 글자를 버린 답이다.
-        [[nodiscard]] bool drops_only_typed(const std::u8string_view sent, const std::u8string_view answer, const std::u32string_view typed) noexcept
+        // 글자 경로로 그림자에 먼저 넣은 글자 하나다.
+        struct typed_character
         {
-            std::size_t kept { 0 };
-            for (std::size_t at { 0 }; at < sent.size();)
+            // 그림자의 바탕에서 있는 자리다.
+            std::size_t offset { 0 };
+            // 넣은 차례다. 1부터 센다.
+            std::uint64_t order { 0 };
+        };
+
+        // `answer`가 `sent`에서 `typed`의 글자만 빠진 글인가다. 앱의 필터가 글자 경로의 글자를 버린 답이다.
+        [[nodiscard]] bool drops_only_typed(const std::u8string_view sent, const std::u8string_view answer, const std::span<const typed_character> typed)
+        {
+            // `sent`의 앞부분이 `answer`의 어디까지와 맞을 수 있는가다. 이웃한 같은 글자 가운데 어느 것이 빠졌는지 알 수 없어 모두 든다.
+            std::vector<std::size_t> matched { 0 };
+            std::vector<std::size_t> next {};
+            for (std::size_t at { 0 }; at < sent.size() && matched.empty() == false;)
             {
-                const text::utf8_decoded current { text::utf8_decode(sent, at) };
-                const std::u8string_view bytes { sent.substr(at, current.length) };
-                if (answer.substr(kept).starts_with(bytes))
-                    kept += bytes.size();
-                else if (typed.find(current.codepoint) == std::u32string_view::npos)
-                    return false;
+                const std::u8string_view bytes { sent.substr(at, text::utf8_decode(sent, at).length) };
+                const bool droppable { std::ranges::find(typed, at, &typed_character::offset) != typed.end() };
+                next.clear();
+                for (const std::size_t length : matched)
+                {
+                    if (droppable)
+                        next.push_back(length);
+                    if (answer.substr(length).starts_with(bytes))
+                        next.push_back(length + bytes.size());
+                }
+                std::ranges::sort(next);
+                next.erase(std::ranges::unique(next).begin(), next.end());
+                matched.swap(next);
                 at += bytes.size();
             }
-            return kept == answer.size();
+            return std::ranges::find(matched, answer.size()) != matched.end();
+        }
+
+        // `before`가 `after`로 바뀐 뒤의 자리로 글자들을 옮긴다. 지워진 글자는 뺀다. `caret`은 바뀐 곳의 끝이다.
+        void follow_change(std::vector<typed_character>& typed, const std::u8string_view before, const std::u8string_view after, const std::size_t caret)
+        {
+            if (typed.empty())
+                return;
+            // caret 뒤가 앞 글의 꼬리와 같으면 거기까지가 그대로인 글이다. 넣은 글이 이웃한 글과 같아도 자리가 밀리지 않는다.
+            std::size_t tail { after.size() - std::min(caret, after.size()) };
+            if (before.ends_with(after.substr(after.size() - tail)) == false)
+                tail = static_cast<std::size_t>(std::mismatch(after.rbegin(), after.rend(), before.rbegin(), before.rend()).first - after.rbegin());
+            const std::u8string_view old_head { before.substr(0, before.size() - tail) };
+            const std::u8string_view new_head { after.substr(0, after.size() - tail) };
+            std::size_t head { static_cast<std::size_t>(std::ranges::mismatch(old_head, new_head).in1 - old_head.begin()) };
+            while (head > 0 && head < before.size() && (static_cast<unsigned int>(before[head]) & 0xC0u) == 0x80u)
+                --head;
+            std::erase_if(typed, [&](const typed_character& character) { return character.offset >= head && character.offset < old_head.size(); });
+            for (typed_character& character : typed)
+            {
+                if (character.offset >= old_head.size())
+                    character.offset = character.offset - old_head.size() + new_head.size();
+            }
         }
 
         // `ITextStoreACP2` 구현이다.
@@ -425,17 +467,18 @@ namespace luil::win32 {
                     replace_document(std::move(typed));
                     return;
                 }
-                if (character >= U' ' && character != 0x7Fu && typed_.find(character) == std::u32string::npos)
-                    typed_.push_back(character);
+                follow_change(typed_, document_.text, draft.text, draft.caret);
+                if (character >= U' ' && character != 0x7Fu)
+                    typed_.push_back({ draft.caret - text::text_edit_encode_utf8(character).size(), ++typed_count_ });
 
                 const auto now { std::chrono::steady_clock::now() };
                 if (pending_.empty())
                     seen_text_ = base_;
                 base_ = std::make_shared<const std::u8string>(draft.text);
                 if (pending_.size() >= pending_limit && pending_.back().sequence == 0)
-                    pending_.back() = { 0, base_, now, {} };
+                    pending_.back() = { 0, base_, now, {}, typed_count_ };
                 else
-                    pending_.push_back({ 0, base_, now, {} });
+                    pending_.push_back({ 0, base_, now, {}, typed_count_ });
                 if (awaiting_only_characters())
                 {
                     pending_deadline_ = now + character_wait();
@@ -593,6 +636,7 @@ namespace luil::win32 {
                 edit.anchor = document_.anchor;
                 edit.sequence = edit_sequence.fetch_add(1, std::memory_order_relaxed) + 1;
                 edit.base = std::exchange(base_, std::make_shared<const std::u8string>(document_.text));
+                follow_change(typed_, *edit.base, document_.text, document_.caret);
                 // 기다리는 입력이 없으면 그림자의 바탕이 곧 마지막으로 본 앱의 글이다.
                 if (pending_.empty())
                     seen_text_ = edit.base;
@@ -604,7 +648,7 @@ namespace luil::win32 {
                 change.anchor = document_.anchor;
                 change.base = edit.base;
                 change.sequence = edit.sequence;
-                pending_.push_back({ edit.sequence, base_, now, std::move(change) });
+                pending_.push_back({ edit.sequence, base_, now, std::move(change), typed_count_ });
                 pending_deadline_ = now + tsf_input_session::acknowledge_wait;
                 handled_since_.reset();
                 rest_ = document_;
@@ -1128,6 +1172,8 @@ namespace luil::win32 {
                 std::chrono::steady_clock::time_point sent {};
                 // 이 편집이 글에 하는 일과, 그것을 실은 메시지의 표다.
                 composition_overlay::change sent_change {};
+                // 이 입력까지 글자 경로로 넣은 글자의 수다 (`typed_character::order`).
+                std::uint64_t typed { 0 };
             };
 
             ~text_store()
@@ -1190,6 +1236,9 @@ namespace luil::win32 {
             // 앞의 입력들에 답이 왔다. 그때의 글을 새 기준으로 삼아 남은 입력을 기다린다.
             void take_answer(const std::vector<pending_input>::iterator rest, const shadow_document& committed, const std::chrono::steady_clock::time_point now)
             {
+                // 거기까지 보낸 글이 그대로 왔으면 먼저 넣은 글자도 앱이 받았다. 그 뒤에 빠지면 앱이 바꾼 것이다.
+                if (const pending_input& last { *std::prev(rest) }; committed.text == *last.text)
+                    std::erase_if(typed_, [&last](const typed_character& character) { return character.order <= last.typed; });
                 pending_.erase(pending_.begin(), rest);
                 seen_text_ = std::make_shared<const std::u8string>(committed.text);
                 handled_since_.reset();
@@ -1251,8 +1300,9 @@ namespace luil::win32 {
             composition_overlay overlay_ {};
             // 앱이 보낸 편집을 모두 처리한 것을 처음 본 때다. 번호를 옮기지 않은 편집을 기다리는 한도의 기준이다.
             std::optional<std::chrono::steady_clock::time_point> handled_since_ {};
-            // 글자 경로로 먼저 넣었고 앱의 글에 든 것을 아직 보지 못한 글자의 종류다.
-            std::u32string typed_ {};
+            // 글자 경로로 먼저 넣었고 앱의 글에 든 것을 아직 보지 못한 글자들과, 지금까지 넣은 글자의 수다.
+            std::vector<typed_character> typed_ {};
+            std::uint64_t typed_count_ { 0 };
             std::chrono::steady_clock::time_point pending_deadline_ {};
             // 지금 기다림이 시간으로 끝나는 때다. 앱이 답할 때까지 두는 기다림이면 비어 있다.
             std::optional<std::chrono::steady_clock::time_point> wait_end_ {};
