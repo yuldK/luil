@@ -15,7 +15,7 @@ namespace luil::win32 {
     // 한 번에 읽을 경로의 상한이다.
     // DROPFILES는 색인표 없는 평평한 이중 NUL 목록이라 DragQueryFileW(index)가
     // 부를 때마다 앞에서부터 훑는다 — 전부 읽으면 O(n²)다. 상한이 없으면 수천 개를
-    // 끄는 것만으로 DragEnter 한 번이 UI thread를 수십 ms에서 수 초까지 세운다.
+    // 끄는 것만으로 DragEnter 한 번이 UI thread를 눈에 띄게 세운다.
     // 소비자(첫 경로 하나를 쓰는 붙여넣기·노트 칸)가 이보다 많이 쓰지 않으므로
     // 앞에서부터 이만큼만 읽고 나머지는 버린다.
     inline constexpr UINT max_dropped_paths { 1024 };

@@ -199,7 +199,7 @@ namespace mobile_demo {
         }
         if (message.get<secret_check_intent>() != nullptr)
         {
-            // logic thread에서 돈다 — Keystore 호출은 수십 ms까지 걸려 UI thread의 자리가 아니다.
+            // logic thread에서 돈다 — Keystore 호출은 OS의 답을 기다려 UI thread의 자리가 아니다.
             secret_report_ = check_secret_store();
             return true;
         }

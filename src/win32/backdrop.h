@@ -13,12 +13,12 @@ namespace luil::win32 {
     {
         none,
         // `DWMWA_SYSTEMBACKDROP_TYPE`이다. 활성화되는 표준 창에서만 선다 — 레이어드 창에서는 단색 판이고, 비활성 창과
-        // 활성화되지 않는 popup에서는 단색 대체 색이다 (실측).
+        // 활성화되지 않는 popup에서는 단색 대체 색이다.
         system_mica,
         system_mica_alt,
         system_acrylic,
         // 비공개 `SetWindowCompositionAttribute`의 acrylic blur behind다. 레이어드 창과 캡션 스타일이 없는 popup
-        // (`WS_POPUP`)에서 선다 — 캡션 스타일이 있는 표준 창에서는 회색 판이 된다 (실측). 활성 여부와 상관없다.
+        // (`WS_POPUP`)에서 선다 — 캡션 스타일이 있는 표준 창에서는 회색 판이 된다. 활성 여부와 상관없다.
         accent_acrylic,
     };
 
@@ -27,7 +27,7 @@ namespace luil::win32 {
     {
         bool layered { false };
         // 이 표면이 활성 창이 되는가다. popup(`WS_EX_NOACTIVATE`)은 거짓이다.
-        //  - 시스템 배경 효과는 비활성 창에서 단색 대체 색이라, 활성화되지 않는 표면에서는 늘 단색 판이다 (실측).
+        //  - 시스템 배경 효과는 비활성 창에서 단색 대체 색이라, 활성화되지 않는 표면에서는 늘 단색 판이다.
         //  - **지금** 활성인지는 보지 않는다. 활성화되는 표면이 비활성일 때 단색이 되는 것은 OS의 비활성 창 모습이고,
         //    활성 전환마다 길을 바꾸면 바탕이 전환마다 다시 깔린다.
         bool activates { true };

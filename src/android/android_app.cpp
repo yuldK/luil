@@ -248,7 +248,7 @@ namespace luil::android {
             input.button_state = event.buttonState;
             input.meta_state = event.metaState;
             // 현재 표본의 시각은 Java `MotionEvent.getEventTime`과 같은 밀리초다. 과거 표본은
-            // 나노초 배열로 온다 (기기에서 `CLOCK_MONOTONIC`과 맞대 확인했다). 키 이벤트의 시각은
+            // 나노초 배열로 온다 (`CLOCK_MONOTONIC` 기준). 키 이벤트의 시각은
             // 나노초라 단위가 서로 다르다.
             input.current.time_ns = event.eventTime * nanoseconds_per_millisecond;
             for (std::uint32_t index { 0 }; index < event.pointerCount; ++index)

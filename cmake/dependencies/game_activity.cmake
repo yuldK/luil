@@ -7,8 +7,8 @@ include_guard(GLOBAL)
 # AGP의 prefab을 거치지 않고 luil의 CMake가 직접 링크한다. luil 라이브러리는 Gradle
 # 없이 CMake만으로 세우기 때문이다 (docs/android-design.md).
 #  - 라이브러리의 abi.json은 c++_shared·NDK 23으로 적혀 있다. prefab이면 c++_static
-#    소비자를 거절하는 조합이지만, 직접 링크해 보면 libc++ 기호를 c++_static이 그대로
-#    채우고 libc++_shared.so 의존이 생기지 않는다 (2026-10-02, NDK r27d).
+#    소비자를 거절하는 조합이지만, 직접 링크하면 libc++ 기호를 c++_static이 그대로
+#    채우고 libc++_shared.so 의존이 생기지 않는다.
 #  - 정적 라이브러리의 JNI 진입점은 앱 코드가 부르지 않으므로 링커가 버린다.
 #    `-u`로 그 기호를 붙잡아 진입점이 끌어오는 나머지가 함께 남게 한다.
 # 설치본이 핀이 말하는 그 판인지 본다. Java 절반은 Gradle이 핀의 판번으로 받으므로

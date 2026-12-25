@@ -36,7 +36,7 @@ namespace luil::win32 {
         }
 
         // 셸이 시간 안에 답하지 않았는가다. 셸은 마지막 오류를 Win32 코드가 아니라 HRESULT 꼴로 남기기도 해서
-        // (실측: 없는 아이콘을 지우면 0x80004005) 두 꼴을 다 받는다.
+        // (없는 아이콘을 지우면 0x80004005) 두 꼴을 다 받는다.
         [[nodiscard]] bool timed_out(const DWORD error) noexcept
         {
             return error == ERROR_TIMEOUT

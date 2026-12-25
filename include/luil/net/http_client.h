@@ -42,7 +42,7 @@ namespace luil::net {
         // User-Agent 헤더다.
         std::u8string user_agent { u8"luil" };
         // 시스템 proxy 설정을 따른다. 거짓이면 곧바로 나간다 —
-        // 되돌이 주소를 쓰는 test와 데모의 자리다 (CI 기계의 proxy가 127.0.0.1을
+        // 되돌이 주소를 쓰는 test와 데모의 자리다 (시스템 proxy가 127.0.0.1을
         // 가로채면 test가 소음이 된다).
         bool use_system_proxy { true };
 
@@ -65,7 +65,7 @@ namespace luil::net {
         // 기본값이 1초인 것은 종료 예산의 산술 때문이다: `app_host::shutdown`이
         // 1·2단계에 3초, join 앞 확인에 1초를 쓰고 그 사이 3단계에서 이것이
         // 불린다 — 셋을 합쳐 세션 종료 유예(기본 5초) 안이다. 실제로는
-        // `logic_driver::cancel()`에서 `cancel_all()`을 먼저 부르면 수 ms다.
+        // `logic_driver::cancel()`에서 `cancel_all()`을 먼저 부르면 거의 기다리지 않는다.
         std::chrono::milliseconds stop_budget { 1000 };
         // 아직 마지막 응답을 배달하지 않은 ticket의 상한이다. 대기 중인 heartbeat도
         // 포함한다. 마지막 배달 callback이 반환하면 자리가 난다.
@@ -89,7 +89,7 @@ namespace luil::net {
     // 정책이라 했고 그 판단은 그대로다 — 이것은 pool이 아니라 **OS의 HTTP API를
     // 옳게 쓰는 데 필요한 부품**이다. 완료 callback은 OS의 thread pool 위에서
     // 불리고 "짧아야 하며 막히면 안 된다"가 그 API의 계약인데, 우리가 몸에 해야
-    // 하는 일(JSON 수십 ms, 움직이는 그림 초 단위)이 정확히 그 계약을 어긴다.
+    // 하는 일(큰 JSON과 움직이는 그림 풀기)이 정확히 그 계약을 어긴다.
     // 남는 자리는 둘뿐이었다.
     //  - logic thread에서 푼다 → 서버가 정하는 크기의 일이 frame 고리 안으로
     //    들어온다. 큰 답 하나가 화면을 멈춘다.
@@ -181,7 +181,7 @@ namespace luil::net {
         // **돌아온 뒤에는 `deliver`가 다시 불리지 않는다.** 그것이 이 함수가
         // 소멸자와 따로 있는 이유다: 앱은 이 줄 뒤에서 배출구가 붙잡고 있던 것들을
         // 마음 놓고 부순다.
-        //  - 아직 넘기지 않은 완료는 버린다. 닫히는 중인 앱에게 초 단위 디코딩을
+        //  - 아직 넘기지 않은 완료는 버린다. 닫히는 중인 앱에게 오래 걸리는 디코딩을
         //    시켜 종료 예산을 태울 이유가 없다.
         //  - `stop_budget`을 넘겨도 돌아온다. 그때는 **문맥과 세션을 일부러
         //    남긴다** — 살아 있을지 모르는 callback이 볼 메모리를 푸는 것보다 새는

@@ -58,8 +58,8 @@ namespace luil::net {
         // 다시 쓰지 않는 연결을 닫기 전에 공유를 놓아 보는 상한이다.
         constexpr std::chrono::milliseconds polite_disconnect { 500 };
         // `.local` 이름을 같은 네트워크에 물어 기다리는 상한이다 (요청의 시간 상한이 더 짧으면 그것).
-        //  - Apple 플랫폼은 시스템 DNS-SD에 묻는다. 막 켠 기기·시뮬레이터의 첫 질의는 1초를 넘기도 해서 더 기다린다. 못 풀면
-        //    `getaddrinfo`로 물러서지 않는다 — 같은 시스템 서비스에 묻고, 끊을 수 없게 수십 초 막힌다.
+        //  - Apple 플랫폼은 시스템 DNS-SD에 묻는다. 첫 질의의 답이 늦을 수 있어 더 기다린다. 못 풀면
+        //    `getaddrinfo`로 물러서지 않는다 — 같은 시스템 서비스에 묻고, 도는 중에 끊을 수 없다.
 #ifdef __APPLE__
         constexpr std::chrono::milliseconds local_name_budget { 5000 };
 #else

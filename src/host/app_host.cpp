@@ -543,7 +543,7 @@ namespace luil {
     {
         // 닫힌 inbox를 본 logic thread에 빠져나올 시간을 주는 별도 유예다.
         // 건강한 logic은 남은 메시지(최대 1024건)를 소진하고 마지막 frame을
-        // 게시한 뒤 수 ms 안에 나온다 — 1초를 다 쓰는 것은 이미 비정상이다.
+        // 게시한 뒤 곧바로 나온다 — 1초를 다 쓰는 것은 이미 비정상이다.
         constexpr std::chrono::milliseconds exit_limit { 1000 };
         const std::chrono::steady_clock::time_point deadline { std::chrono::steady_clock::now() + exit_limit };
         while (assembly_->logic_thread_exited.load() == false)

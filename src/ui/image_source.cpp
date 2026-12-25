@@ -132,7 +132,7 @@ namespace luil {
             sk_sp<SkData> data { SkData::MakeUninitialized(static_cast<std::size_t>(size)) };
 
             // **한 번에 읽지 않는다.** 느린 디스크(또는 네트워크 드라이브)의
-            // 256 MiB는 그 자체로 초 단위이고, 한 번의 `read`가 도는 동안에는
+            // 256 MiB는 그 자체로 오래 걸리고, 한 번의 `read`가 도는 동안에는
             // 갈고리에게 물을 자리가 없다 — 그러면 취소가 "다 읽은 뒤에" 듣는다.
             // 걸음을 잘라 두면 창을 닫는 값이 파일 크기가 아니라 걸음 하나가 된다.
             auto* const writable { static_cast<char*>(data->writable_data()) };

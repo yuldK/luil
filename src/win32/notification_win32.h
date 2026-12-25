@@ -42,7 +42,7 @@ namespace luil::win32 {
     // UI thread가 비울 사건 대기열이다.
     [[nodiscard]] notification_queue& notification_events() noexcept;
 
-    // 알림 센터에 남은 이 앱의 알림 수다. 식별이 없거나 읽지 못하면 빈 값이다. 실측 test가 쓴다.
+    // 알림 센터에 남은 이 앱의 알림 수다. 식별이 없거나 읽지 못하면 빈 값이다. 실제 셸에 올리는 숨은 test가 쓴다.
     [[nodiscard]] std::optional<std::size_t> notification_history_count();
 
     // 어느 thread에서나 사건 하나를 넣고 붙은 창에 신호를 게시한다. OS 처리기가 쓰는 길이고 test가 같은 길로 넣는다.
