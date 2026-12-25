@@ -32,7 +32,7 @@
 
 // GPU 렌더러에서 최대 텍스처보다 큰 그림이 비지 않는지를 픽셀로 본다 (image-frames-scaling-design.md).
 // 창 없이 Direct3D 12 문맥 하나를 세워 그 위 render target에 `image_element`를 그린다. 하드웨어 어댑터가 없는
-// 기계(가상 머신·CI)에서는 건너뛴다 — 그것을 실패로 적으면 GPU가 없는 기계마다 test가 붉다.
+// 기계(가상 머신)에서는 건너뛴다 — 그것을 실패로 적으면 GPU가 없는 기계마다 test가 붉다.
 
 namespace {
     struct headless_direct3d

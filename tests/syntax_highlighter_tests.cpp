@@ -710,7 +710,7 @@ TEST_CASE("Random edits under random budgets end at the fresh highlight", "[ui][
 
 TEST_CASE("Highlighting twenty megabytes", "[.][benchmark][syntax]")
 {
-    // 20MB, 50만 줄이다. Release 구성에서 이렇게 돌려 시간을 문서에 옮긴다.
+    // 20MB, 50만 줄이다. Release 구성에서 이렇게 돌려 시간을 본다.
     //   luil_core_tests "[benchmark][syntax]"
     // 시간은 단언하지 않고 출력만 한다.
     using time_source = std::chrono::steady_clock;

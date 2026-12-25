@@ -171,7 +171,7 @@ TEST_CASE("Clearing the font caches drops the font manager", "[win32][fonts]")
     REQUIRE(created > 0u);
 
     // 비우는 것만으로는 아직 만들지 않는다.
-    // 목록을 새로 읽는 데 수백 ms까지 걸려 `WM_FONTCHANGE` 처리 안에서 치를 수 없다.
+    // 목록을 새로 읽는 일이 느려 `WM_FONTCHANGE` 처리 안에서 치를 수 없다.
     luil::clear_font_caches();
     REQUIRE(luil::font_manager_generation() == created);
 

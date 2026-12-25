@@ -190,7 +190,7 @@ namespace {
 TEST_CASE("Re-pressing an open dropdown closes it even when the closed frame arrives before the press", "[ui][dropdown][reopen]")
 {
     // 표면은 popup 밖 누름에서 닫자는 메시지를 앱에 먼저 내고 누름을 입력 thread에 넣는다. 앱이 닫힌 frame을 먼저 게시하면
-    // controller가 누름을 받을 때 칸은 이미 접혀 있다. 실기기에서 열린 칸을 다시 탭하면 여섯 번 가운데 네 번 도로 열렸다.
+    // controller가 누름을 받을 때 칸은 이미 접혀 있다. 그대로 두면 열린 칸을 다시 탭할 때 도로 열린다.
     // 표면이 그 누름에 "popup을 닫았다"를 실으면 직전 tree의 펼친 칸 액션(`set_open(false)`)이 나간다 (menu-focus-fixes-design.md의 X-4).
     for (const luil::pointer_device device : { luil::pointer_device::mouse, luil::pointer_device::touch })
     {
