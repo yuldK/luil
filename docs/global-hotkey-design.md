@@ -79,7 +79,7 @@ namespace luil {
 - 받는 창은 주 창이다([알림 영역 아이콘](tray-icon-design.md) 결정 2). 주 창이 숨거나(`main_hidden`) 최소화돼도 `HWND`가 살아 있어 눌림이 온다고 알려져 있다. 숨김 동안 요청을 쥐기만 하는 작업 표시줄 단추와 달리 숨김이 등록을 잃게 하지 않는다. `host_`가 없는 smoke 모드는 걸지 않는다.
 - 걸고 푸는 일은 UI thread의 창 프로시저 안에서만 한다. 끝날 때(`WM_CLOSE`·`WM_ENDSESSION`·`WM_DESTROY`, tray의 지우기 옆) 모두 풀고 더는 눌림을 받지 않는다. 창이 파괴되면 OS도 거둔다고 알려져 있으나 명시적으로 푼다.
 
-**눌림.** `WM_HOTKEY`의 `wParam`이 OS 번호다. 장부에서 id를 찾고 그 순간의 frame에서 같은 id의 `pressed`를 찾아 부른다. 낸 `input_action`은 `dispatch_action`이 나르고(`ui_frame::close`와 같다) 던지면 `report_runtime_error`다. frame에 그 id가 없으면 버린다.
+**눌림.** `WM_HOTKEY`의 `wParam`이 OS 번호다. 장부에서 id를 찾고 그 순간의 frame에서 같은 id의 `pressed`를 찾아 부른다. 낸 `input_action`은 `distribute_action`이 미루지 않고 나르고(`ui_frame::close`와 같다. [앱 UI 명령의 차례](multi-window-design.md#앱-ui-명령의-차례)) 던지면 `report_runtime_error`다. frame에 그 id가 없으면 버린다.
 
 - `MOD_NOREPEAT`는 늘 켠다. 자동 반복이 필요한 소비자가 생기면 `repeat` 칸을 끝에 더한다(범위 밖).
 - 라이브러리는 눌림에서 창을 앞으로 세우지 않는다. 앱이 `main_hidden`을 끄고 `focus_request::activate`를 싣는다. 눌린 프로세스에 앞으로 설 권한이 남는다고 알려져 있으나 frame이 늦게 와도 남는지는 알려져 있지 않다.

@@ -133,7 +133,7 @@ namespace luil {
 | 그 밖(`WM_MOUSEMOVE`·`NIN_POPUPOPEN` 등)과 다른 `uID` | 없음 |
 
 - Enter에 `NIN_KEYSELECT`가 두 번 온다고 알려져 있다. `GetDoubleClickTime()` 안의 두 번째 `NIN_KEYSELECT`는 버린다(`tray_keyselect_gate`). 버린 것은 기준 시각을 옮기지 않는다.
-- `activate`가 낸 `input_action`은 `dispatch_action`이 나른다. 던지면 `report_runtime_error`다(`request_main_close`와 같다).
+- `activate`가 낸 `input_action`은 `distribute_action`이 미루지 않고 나른다([앱 UI 명령의 차례](multi-window-design.md#앱-ui-명령의-차례)). 던지면 `report_runtime_error`다(`request_main_close`와 같다).
 - 라이브러리는 사건에서 창을 앞으로 세우지 않는다. 앱이 `main_hidden`을 끄고 `focus_request::activate`를 싣는다. 아이콘을 누른 프로세스는 셸이 앞으로 설 권한을 준다고 알려져 있다.
 
 **메뉴.** 시스템 메뉴다(결정 1). `WM_CONTEXTMENU`에서 그 순간의 frame에 `menu`가 있으면 띄운다.
