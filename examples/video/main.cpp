@@ -122,7 +122,7 @@ namespace video_demo {
                         if (statistics.rendered)
                             std::fprintf(frame_log_, "# engine_frames_rendered,%u\n", *statistics.rendered);
                     }
-                    player_.reset();
+                    player_->close();
                     closed_.store(true);
                     break;
                 }
@@ -160,6 +160,9 @@ namespace video_demo {
 
             std::shared_ptr<const luil::ui_frame> make_frame() override
             {
+                // 닫은 재생기에는 장이 없다. 창이 사라질 때까지 마지막 화면을 남긴다.
+                if (closed_.load())
+                    return {};
                 std::u8string text {};
                 const auto position { player_ ? player_->position() : std::chrono::milliseconds {} };
                 const auto second { std::chrono::duration_cast<std::chrono::seconds>(position) };

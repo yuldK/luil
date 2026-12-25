@@ -68,6 +68,12 @@ namespace luil::win32 {
 
         ~engine()
         {
+            close();
+        }
+
+        // 자원을 놓고 처음 상태로 돌린다. 다시 열 수 있게 값까지 모두 비운다.
+        void close() noexcept
+        {
             assert(on_opening_thread());
             if (media)
                 (void)media->Shutdown();
@@ -81,6 +87,18 @@ namespace luil::win32 {
                 (void)MFShutdown();
             if (com_started)
                 CoUninitialize();
+            mf_started = false;
+            com_started = false;
+            thread = 0;
+            // 크기가 남으면 같은 크기의 다음 영상에서 `transfer`가 놓은 표면을 다시 만들지 않는다.
+            width = 0;
+            height = 0;
+            timestamp_100ns = 0;
+            first_timestamp_100ns = 0;
+            frame = {};
+            first_frame = {};
+            error.clear();
+            state = media_state::empty;
         }
 
         bool check(const HRESULT result, const key message)
@@ -173,8 +191,8 @@ namespace luil::win32 {
 
     void video_frame_player::open(const std::filesystem::path& path)
     {
-        engine_ = std::make_unique<engine>();
         auto& e { *engine_ };
+        e.close();
         e.state = media_state::opening;
         std::error_code path_error {};
         const auto absolute { std::filesystem::absolute(path, path_error) };
@@ -255,6 +273,11 @@ namespace luil::win32 {
             e.frame = e.first_frame;
             e.timestamp_100ns = e.first_timestamp_100ns;
         }
+    }
+
+    void video_frame_player::close() noexcept
+    {
+        engine_->close();
     }
 
     void video_frame_player::update()

@@ -2271,6 +2271,37 @@ TEST_CASE("media: a missing or non-media file reports failed with a native error
     }
 }
 
+TEST_CASE("media: a snapshot of a failed player carries the reason until the next open", "[selected][media]")
+{
+    require_media_foundation();
+    const luil::win32::com_sta_scope com {};
+    const temporary_file audio { ".wav", silent_wav(1000ms) };
+    const temporary_file gone { ".mp4", std::string {} };
+    std::filesystem::remove(gone.file());
+    media_log log {};
+    std::u8string error {};
+    auto player { luil::win32::media_player::create({ .deliver = [&](luil::win32::media_event event) { log.push(std::move(event)); } }, error) };
+    REQUIRE(player != nullptr);
+    CHECK(player->snapshot().error.empty());
+    REQUIRE(player->open(gone.path(), error));
+    REQUIRE(pump_until([&] { return log.saw(luil::win32::media_state::failed); }));
+    const auto told { log.snapshot().back() };
+    const auto shot { player->snapshot() };
+    CHECK(shot.state == luil::win32::media_state::failed);
+    CHECK(shot.native_error != 0);
+    CHECK(shot.native_error == told.native_error);
+    CHECK_FALSE(shot.error.empty());
+    CHECK(shot.error == told.error);
+
+    // 새로 열면 앞 원본의 까닭은 남지 않는다.
+    REQUIRE(player->open(audio.path(), error));
+    const auto reopened { player->snapshot() };
+    CHECK(reopened.state != luil::win32::media_state::failed);
+    CHECK(reopened.native_error == 0);
+    CHECK(reopened.error.empty());
+    player->stop();
+}
+
 TEST_CASE("media: opening twice keeps only the latest source", "[selected][media]")
 {
     require_media_foundation();
@@ -2414,6 +2445,93 @@ TEST_CASE("media: a frame player initializes MTA in open, reports failures in up
     REQUIRE(opened.has_value());
     CHECK(*opened == APTTYPE_MTA);
     CHECK_FALSE(destroyed.has_value());
+}
+
+TEST_CASE("media: a closed frame player releases MTA, repeats harmlessly, and opens and plays again", "[selected][media]")
+{
+    using luil::win32::media_state;
+    require_media_foundation();
+    const temporary_file video { ".avi", black_avi(64, 48, 30) };
+    const temporary_file gone { ".mp4", std::string {} };
+    std::filesystem::remove(gone.file());
+    struct seen
+    {
+        media_state state {};
+        bool image {};
+        bool failed_text {};
+        bool needs_tick {};
+        std::optional<APTTYPE> apartment {};
+    };
+    const auto look = [](const luil::win32::video_frame_player& player) {
+        return seen { player.state(), player.image().valid(), player.error().empty() == false, player.needs_tick(), own_apartment() };
+    };
+    seen unopened {};
+    seen first {};
+    seen closed {};
+    seen closed_again {};
+    seen idle {};
+    seen second {};
+    seen failed {};
+    seen closed_failure {};
+    luil::win32::video_frame_player player {};
+    const auto run = [&] {
+        const auto play_until_image = [&player] {
+            player.play();
+            const auto deadline { std::chrono::steady_clock::now() + 8000ms };
+            while (player.needs_tick() && player.image().valid() == false && std::chrono::steady_clock::now() < deadline)
+            {
+                player.update();
+                player.play();
+                std::this_thread::sleep_for(10ms);
+            }
+        };
+        player.close();
+        unopened = look(player);
+        player.open(video.file());
+        play_until_image();
+        first = look(player);
+        player.close();
+        closed = look(player);
+        player.close();
+        closed_again = look(player);
+        player.play();
+        player.stop();
+        player.update();
+        idle = look(player);
+
+        // 크기가 같은 영상이다. 앞 영상의 크기가 남으면 놓은 표면으로 장을 옮기려 한다.
+        player.open(video.file());
+        play_until_image();
+        second = look(player);
+        player.close();
+
+        // 여는 중에 실패한 재생기는 COM을 쥔 채다. 닫으면 그것도 놓는다.
+        player.open(gone.file());
+        play_until_image();
+        failed = look(player);
+        player.close();
+        closed_failure = look(player);
+    };
+    // 닫은 재생기는 COM을 쥐지 않으므로 연 thread가 아닌 이 thread에서 없앤다.
+    std::thread { run }.join();
+    for (const seen& empty : { unopened, closed, closed_again, idle, closed_failure })
+    {
+        CHECK(empty.state == media_state::empty);
+        CHECK_FALSE(empty.image);
+        CHECK_FALSE(empty.failed_text);
+        CHECK_FALSE(empty.needs_tick);
+        CHECK_FALSE(empty.apartment.has_value());
+    }
+    for (const seen& shown : { first, second })
+    {
+        CHECK(shown.state == media_state::playing);
+        CHECK(shown.image);
+        CHECK_FALSE(shown.failed_text);
+        CHECK(shown.apartment == APTTYPE_MTA);
+    }
+    CHECK(failed.state == media_state::failed);
+    CHECK(failed.failed_text);
+    CHECK(failed.apartment == APTTYPE_MTA);
 }
 
 namespace {
