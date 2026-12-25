@@ -1032,14 +1032,16 @@ TEST_CASE("Moved windows cover their current monitor through all fullscreen entr
     REQUIRE(EnumDisplayMonitors(nullptr, nullptr, &collect_monitors, reinterpret_cast<LPARAM>(&monitors)));
     if (monitors.size() < 2)
         SKIP("Two connected monitors are required for cross-monitor placement");
-    MONITORINFO first { sizeof(MONITORINFO) };
+    MONITORINFO first {};
+    first.cbSize = sizeof(first);
     REQUIRE(GetMonitorInfoW(monitors.front(), &first));
     const auto saved { saved_test_placement(first) };
     for (const auto target : monitors)
     {
         if (target == monitors.front())
             continue;
-        MONITORINFO other { sizeof(MONITORINFO) };
+        MONITORINFO other {};
+        other.cbSize = sizeof(other);
         REQUIRE(GetMonitorInfoW(target, &other));
         live_placement_delegate probe {};
         probe.exercise = [&](luil::app_host& host) {
@@ -3239,7 +3241,7 @@ TEST_CASE("A hidden main window stays hidden after a notification is pressed", "
 
 TEST_CASE("An app identity outside the rules stops the window from starting", "[win32][window][notification]")
 {
-    for (const std::u8string id : { std::u8string { u8"two words" }, std::u8string(129, u8'a'), std::u8string { u8"a\b" } })
+    for (const std::u8string& id : { std::u8string { u8"two words" }, std::u8string(129, u8'a'), std::u8string { u8"a\b" } })
     {
         luil::win32::window_config config { make_test_config() };
         // smoke는 시작 실패 상자를 띄우지 않는다. 식별은 검사만 하고 레지스트리에 쓰지 않는다.

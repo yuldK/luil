@@ -206,7 +206,7 @@ namespace luil::win32 {
         uia_root_provider(uia_root_provider&&) = delete;
         uia_root_provider& operator=(const uia_root_provider&) = delete;
         uia_root_provider& operator=(uia_root_provider&&) = delete;
-        virtual ~uia_root_provider() = default;
+        ~uia_root_provider() = default;
 
         // 창이 죽었다. 이후 모든 질문은 `UIA_E_ELEMENTNOTAVAILABLE`이다 —
         // 클라이언트가 아직 쥔 provider가 있어도 안전하게 낡는다.
@@ -309,7 +309,7 @@ namespace luil::win32 {
         uia_covered_window_provider(uia_covered_window_provider&&) = delete;
         uia_covered_window_provider& operator=(const uia_covered_window_provider&) = delete;
         uia_covered_window_provider& operator=(uia_covered_window_provider&&) = delete;
-        virtual ~uia_covered_window_provider();
+        ~uia_covered_window_provider();
 
         // IUnknown이다.
         HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** object) override;
@@ -373,7 +373,7 @@ namespace luil::win32 {
         uia_element_provider(uia_element_provider&&) = delete;
         uia_element_provider& operator=(const uia_element_provider&) = delete;
         uia_element_provider& operator=(uia_element_provider&&) = delete;
-        virtual ~uia_element_provider();
+        ~uia_element_provider();
 
         // 이 provider가 대신하는 요소다 (test와 진단이 본다).
         [[nodiscard]] const ui_element_id& element_id() const noexcept;
@@ -558,7 +558,7 @@ namespace luil::win32 {
         uia_text_range_provider(uia_text_range_provider&&) = delete;
         uia_text_range_provider& operator=(const uia_text_range_provider&) = delete;
         uia_text_range_provider& operator=(uia_text_range_provider&&) = delete;
-        virtual ~uia_text_range_provider();
+        ~uia_text_range_provider();
 
         // 구간(UTF-8 byte)이다 — test와 진단이 본다.
         [[nodiscard]] std::size_t begin_offset() const noexcept;

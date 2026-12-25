@@ -968,7 +968,7 @@ namespace luil::win32 {
         // NEXT는 첫 칸으로 PREVIOUS는 마지막 칸으로 돈다 —
         // `PROGRAMMATIC`으로는 되돌아가지 않는다.
         static_cast<void>(target->controller->add_MoveFocusRequested(
-            Callback<ICoreWebView2MoveFocusRequestedEventHandler>([alive, self, key](ICoreWebView2Controller* const source, ICoreWebView2MoveFocusRequestedEventArgs* const args) -> HRESULT {
+            Callback<ICoreWebView2MoveFocusRequestedEventHandler>([alive](ICoreWebView2Controller* const source, ICoreWebView2MoveFocusRequestedEventArgs* const args) -> HRESULT {
                 if (*alive == false || source == nullptr || args == nullptr)
                     return S_OK;
                 COREWEBVIEW2_MOVE_FOCUS_REASON reason { COREWEBVIEW2_MOVE_FOCUS_REASON_NEXT };

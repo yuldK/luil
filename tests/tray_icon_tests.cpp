@@ -395,8 +395,8 @@ TEST_CASE("An empty tray picture reads the window icon at the tray size", "[win3
 TEST_CASE("Tray callbacks map to tray events", "[win32][tray]")
 {
     using luil::win32::tray_event_of;
-    const WPARAM point { MAKEWPARAM(static_cast<WORD>(-20), 300) };
-    const auto event_for = [point](const UINT event, const UINT id = luil::win32::tray_icon_id) { return tray_event_of(point, MAKELPARAM(event, id)); };
+    constexpr WPARAM point { MAKEWPARAM(static_cast<WORD>(-20), 300) };
+    const auto event_for = [](const UINT event, const UINT id = luil::win32::tray_icon_id) { return tray_event_of(point, MAKELPARAM(event, id)); };
 
     const std::optional<tray_icon_event> select { event_for(NIN_SELECT) };
     REQUIRE(select.has_value());

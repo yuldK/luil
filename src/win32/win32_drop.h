@@ -141,7 +141,7 @@ namespace luil::win32 {
         surface_drop_target(surface_drop_target&&) = delete;
         surface_drop_target& operator=(const surface_drop_target&) = delete;
         surface_drop_target& operator=(surface_drop_target&&) = delete;
-        virtual ~surface_drop_target();
+        ~surface_drop_target();
 
         // IUnknown이다.
         HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** object) override;
