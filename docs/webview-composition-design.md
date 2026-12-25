@@ -271,7 +271,7 @@ macOS host는 같은 공개 계약(`ui_webview`, `webview_element`, `webview_pol
 
 iOS host는 macOS host를 UIKit으로 옮긴 것이다 ([`src/ios/webview_host_ios.mm`](../src/ios/webview_host_ios.mm)). 층과 첫 그림, 가림, 다리, 정책은 위 macOS 절과 같고 아래가 다르다.
 
-**첫 응답자.** Skia view는 하드웨어 키를 받으려고 늘 첫 응답자로 선다. 앱이 다시 활성화될 때도 되찾지만, 웹뷰의 안쪽 view가 첫 응답자면 그대로 둔다. 제어 센터를 여닫거나 다른 앱에 다녀온 뒤에도 페이지의 입력 칸과 키보드가 이어진다. 글 칸에서 페이지의 입력 칸으로 옮겨 글 칸의 키보드를 내릴 때도 같다.
+**첫 응답자.** Skia view는 하드웨어 키를 받으려고 늘 첫 응답자로 선다. 앱이 다시 활성화될 때도 되찾지만, 웹뷰의 안쪽 view가 첫 응답자면 그대로 둔다. 제어 센터를 여닫거나 다른 앱에 다녀온 뒤에도 페이지의 입력 칸과 키보드가 이어진다. 글 칸에서 페이지의 입력 칸으로 옮겨 글 칸의 키보드를 내릴 때도 같다. 활성을 잃으면 주 표면의 논리 초점은 거둔다. 그때의 논리 초점이 웹뷰 자리표였고 돌아왔을 때 페이지가 아직 첫 응답자면, host가 `access_focus_event`로 논리 초점을 그 자리표에 되돌린다.
 
 **권한.** 모두 거절하고 `permission_denied`로 알린다. 카메라·마이크와 방향·동작 센서는 delegate가 답한다. 답하지 않으면 WebKit이 사용자에게 묻는다. 위치의 delegate는 iOS 27부터라 그 아래에서는 앱이 위치 권한을 가졌으면 WebKit이 페이지 몫을 사용자에게 묻는다. 그래서 문서 시작 script를 모든 frame에 넣어 `navigator.geolocation`의 `getCurrentPosition`·`watchPosition`을 거절로 바꾼다. 두 함수는 다시 정의할 수 없어 페이지가 되돌리지 못한다. 다만 script로 막는 것이라 WebKit이 script를 넣지 않는 문서가 있으면 27 아래에서는 거기까지 막지 못한다. script가 거절한 것은 message handler로 알리므로, 페이지가 그 handler를 직접 불러 위치를 청하지 않고도 `permission_denied`를 낼 수 있다. 이 사건도 초당 상한을 지난다.
 
