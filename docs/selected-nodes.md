@@ -200,6 +200,10 @@ request.subprotocols = { u8"chat.v2", u8"chat.v1" };
 상대 Close가 먼저 오면 대기 중인 데이터와 예약된 로컬 Close를 버리고, 진행 중인 송신이 끝난 뒤 상대에게 한 번 응답한다.
 로컬 Close를 이미 보냈으면 그 frame으로 교환을 마친다. 상대 Close가 도착할 때 이미 진행 중이던 송신은 같은 마감 시간까지
 기다린다. 마감 시간을 넘기거나 닫기 frame 전송이 실패하면 비정상 종료 코드 1006과 오류를 전달한다.
+열지 못한 연결의 `closed`가 싣는 `error.kind`는 네 플랫폼이 같다. 서버가 101이 아닌 답을 하거나 청하지 않은 subprotocol을 고르면
+`cannot_connect`, 연결 시한을 넘기면 `timed_out`이고, TLS 실패를 비롯한 그 밖의 전송 실패는 `system_error`다.
+`system_error`의 까닭은 Windows는 `native_error`의 WinHTTP 코드가, macOS·iOS는 `native_error`와 `message`의 NSError 코드가,
+Android는 `message`에 실린 Java 예외의 클래스 이름과 글이 말한다.
 `stop`은 소켓을 끊고 reader/writer를 join한다. 돌아온 뒤 callback은 없다.
 callback 안에서 stop/소멸하면 자기 reader를 join하므로 금지다.
 앱은 worker 종료 단계에서 client를 끝내고 host보다 먼저 배출구를 놓는다.

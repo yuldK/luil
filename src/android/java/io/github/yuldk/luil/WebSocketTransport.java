@@ -8,6 +8,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.ProtocolException;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.net.URI;
@@ -204,8 +205,9 @@ public final class WebSocketTransport {
             tail = (tail << 8) | value;
         }
         String[] lines = header.toString("US-ASCII").split("\r\n");
+        // native는 이 예외를 101이 아닌 답으로 읽어 `cannot_connect`로 알린다. `open`의 다른 실패에는 쓰지 않는다.
         if (!lines[0].startsWith("HTTP/1.1 101 ") && !lines[0].equals("HTTP/1.1 101"))
-            throw new IOException("WebSocket upgrade rejected");
+            throw new ProtocolException("WebSocket upgrade rejected");
         HashMap<String, String> headers = new HashMap<>();
         for (int i = 1; i < lines.length; ++i) {
             int colon = lines[i].indexOf(':');
