@@ -278,8 +278,12 @@ TEST_CASE("A Direct3D surface whose back buffers could not be wrapped is rebuilt
         REQUIRE(present_count(*host) == before_holes);
         renders_every_back_buffer(state);
 
-        // 실패한 크기를 다시 요청해도 크기가 같다고 넘기지 않고 표면을 만든다.
+        // 실패한 크기를 다시 요청해도 크기가 같다고 넘기지 않고 표면을 만든다. 넘기면 두 번째 고장을 만나지 않아 성공으로 답한다.
         renderer->fail_next_surface_setup(fault);
+        REQUIRE_FALSE(host->resize(width, height, error));
+        REQUIRE(error.starts_with(message));
+        renderer->fail_next_surface_setup(fault);
+        error.clear();
         REQUIRE_FALSE(host->resize(width, height, error));
         REQUIRE(error.starts_with(message));
         error.clear();
