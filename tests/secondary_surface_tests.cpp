@@ -716,6 +716,70 @@ namespace {
     }
 }
 
+// 끌기의 판정은 UI thread와 input thread가 같은 함수에 묻는다. UI thread에서 던진 끌기를 input thread에도 물으면 worker가
+// 멈춰 앱이 끝난다.
+TEST_CASE("A drag whose verdict throws on the UI thread never reaches the input thread", "[win32][drop][exception-barrier]")
+{
+    const bool throws_on_entry { GENERATE(true, false) };
+    CAPTURE(throws_on_entry);
+    std::atomic<bool> throwing { throws_on_entry };
+    std::atomic<int> input_calls { 0 };
+    const std::thread::id owner { std::this_thread::get_id() };
+    capture_driver driver { false };
+    auto root { std::make_unique<tool_panel>(luil::ui_element_id { luil::ui_element_kind::root, u8"root" }) };
+    root->arrange({ { 0.0f, 0.0f, 400.0f, 300.0f }, 1.0f });
+    auto folder { std::make_unique<tool_panel>(luil::ui_element_id { luil::application_element_kind(0), u8"folder" }) };
+    folder->arrange({ { 10.0f, 80.0f, 100.0f, 40.0f }, 1.0f });
+    folder->set_drop_target(luil::drop_target {
+        [&throwing, &input_calls, owner](const luil::drag_payload&) {
+            if (std::this_thread::get_id() != owner)
+                ++input_calls;
+            if (throwing.load())
+                throw std::runtime_error { "accepts" };
+            return true;
+        },
+        {},
+    });
+    root->add_child(std::move(folder));
+    driver.tree = std::make_shared<const luil::ui_tree>(std::move(root));
+    capture_policy policy {};
+    luil::app_host host { {}, driver, &policy };
+    fake_surface_context context {};
+    context.input_host = &host;
+    luil::win32::secondary_surface surface { context, u8"tool" };
+    REQUIRE(surface.set_tree(driver.tree));
+    const test_window window { surface, true };
+    REQUIRE(window.handle() != nullptr);
+    const auto deadline { std::chrono::steady_clock::now() + std::chrono::seconds { 3 } };
+    while (host.acquire_frame() == nullptr && std::chrono::steady_clock::now() < deadline)
+        std::this_thread::sleep_for(std::chrono::milliseconds { 1 });
+    REQUIRE(host.acquire_frame() != nullptr);
+
+    luil::win32::drop_target_host& drops { surface };
+    const auto enter = [&drops] {
+        return drops.file_drag_entered(30.0f, 90.0f, luil::win32::os_drag_data { { u8"C:\\a.txt" }, { u8"CF_HDROP" } });
+    };
+    if (throws_on_entry)
+        REQUIRE_THROWS_AS(enter(), std::runtime_error);
+    else
+    {
+        // 받는 끌기는 그대로 input thread에 닿는다.
+        REQUIRE(enter());
+        input_fence(host, policy);
+        REQUIRE(policy.dragging.load());
+        REQUIRE(input_calls.load() == 1);
+        throwing.store(true);
+        REQUIRE_THROWS_AS(drops.file_drag_moved(35.0f, 95.0f), std::runtime_error);
+    }
+    // OLE 창구가 던진 끌기를 거두는 차례다.
+    drops.drop_failed();
+    drops.file_drag_left();
+    input_fence(host, policy);
+    CHECK_FALSE(policy.dragging.load());
+    CHECK(input_calls.load() == (throws_on_entry ? 0 : 1));
+    host.shutdown();
+}
+
 TEST_CASE("Secondary metrics recover after a throwing factory", "[win32][secondary-metrics]")
 {
     capture_driver driver { false };

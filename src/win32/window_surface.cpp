@@ -577,21 +577,24 @@ namespace luil::win32 {
         file_drag_payload_.formats = drag.formats;
         // OLE가 준 자리는 client다. tree의 자리로 옮긴다 (`content_offset_y`).
         const float tree_y { y + static_cast<float>(content_offset_y()) };
+        // 판정을 먼저 묻는다. input thread도 같은 앱의 함수에 물으므로, 여기서 던진 끌기를 게시하면 worker가 멈춘다.
+        const bool open { file_drop_open(x, tree_y) };
         if (app_host* const host { context_.host() }; host != nullptr)
         {
             file_drag_entered_event event { x, tree_y, std::move(drag.files), id_ };
             event.formats = std::move(drag.formats);
             host->post_raw_input(std::move(event));
         }
-        return file_drop_open(x, tree_y);
+        return open;
     }
 
     bool window_surface::file_drag_moved(const float x, const float y)
     {
         const float tree_y { y + static_cast<float>(content_offset_y()) };
+        const bool open { file_drop_open(x, tree_y) };
         if (app_host* const host { context_.host() }; host != nullptr)
             host->post_raw_input(file_drag_moved_event { x, tree_y, id_ });
-        return file_drop_open(x, tree_y);
+        return open;
     }
 
     void window_surface::file_drag_left()

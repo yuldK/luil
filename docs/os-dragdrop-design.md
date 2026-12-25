@@ -111,7 +111,7 @@ target.on_drop = [](const luil::drag_payload& payload, const luil::ui_action_con
 
 - **출발 판정.** 형식만 실린 끌기는 `files`가 비어도 밖에서 온 것이다. 그래서 "안에서 시작한 끌기"는 `payload.files.empty()`가 아니라 `payload.external() == false`로 가린다. "자기 목록에서 온 것이 아니면 받는다"처럼 출발을 보지 않는 판정은 브라우저의 글·링크 끌기도 받게 된다. 라이브러리의 목록·표·탭·도킹은 출발 종류와 키를 보므로 형식만 실린 끌기를 받지 않는다.
 - **형식 이름.** 등록 형식은 OS가 준 이름 그대로다 (`FileGroupDescriptorW`, `FileContents`, `UniformResourceLocatorW`, `HTML Format`). 이름이 없는 표준 형식은 상수 이름이다 (`CF_HDROP`, `CF_UNICODETEXT`, `CF_DIB` …). 순서는 data object가 알린 순서다. 파일 끌기면 `CF_HDROP`도 든다.
-- **들어올 때는 형식만 본다.** `DragEnter`에서 형식을 한 번 열거하고, 내용은 읽지 않는다. `accepts`는 input thread(강조)와 UI thread(답) 양쪽에서 불리므로 형식만 보는 가벼운 판정이어야 한다.
+- **들어올 때는 형식만 본다.** `DragEnter`에서 형식을 한 번 열거하고, 내용은 읽지 않는다. `accepts`는 input thread(강조)와 UI thread(답) 양쪽에서 불리므로 형식만 보는 가벼운 판정이어야 한다. `accepts`와 `accepts_at`은 던지지 않아야 한다. UI thread에서 던지면 그 끌기만 거두지만, input thread에서 던지면 worker가 멈춰 앱이 끝난다([실행 중 실패](concepts/threading-model.md#실행-중-실패)). 그래서 UI thread는 먼저 판정을 묻고, 던지지 않은 끌기만 input thread에 게시한다.
 - **놓을 때 꺼낸다.** OLE는 내용을 `Drop` 안에서 꺼내라고 한다. 그래서 원시 객체는 payload에 싣지 않고, UI thread가 `Drop` 안에서 부르는 `on_drop`의 문맥(`native_drop_data`)으로만 넘긴다. payload는 값으로 input thread에 복사되고 발행본에 남으며 `operator==`가 있어, COM 포인터를 담으면 thread와 수명을 넘는다.
   - 포인터는 그 `on_drop` 호출 동안만 유효하다. 쥐어 두거나 다른 thread로 넘기지 않고, 참조 수도 넘기지 않는다.
   - 내용은 `Drop`이 준 객체에서 꺼낸다. 들어올 때의 것과 대개 같지만 OLE가 그 호출에 준 것이 계약이다.
