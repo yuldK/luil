@@ -22,7 +22,7 @@ namespace luil {
     //  - 답이 왔는지는 표로 안다. 키를 input thread가 처리했다는 알림이 오면 그 키의 메시지는 이미 앱의 inbox에 있다. 그때까지
     //    접수된 표를 모두 처리한 tree에는 키의 결과가 실려 있다.
     //  - 답을 기다리는 동안 앱의 글이 바뀌면 조합을 그 위로 옮긴다. 기다리는 것이 없을 때 바뀌면 앱이 바꾼 것이라 조합을 버린다.
-    //  - 고른 구간이 아닌 곳을 바꾸는 조합(재변환)은 옮기지 않는다. 그 사이 글이 바뀌면 버린다.
+    //  - 이미 있는 글을 바꾸는 조합(재변환)은 옮기지 않는다. 그 사이 글이 바뀌거나, 고른 글을 바꾸는데 그 선택이 풀리면 버린다.
     // 입력기 API도 host도 모른다. 부르는 쪽(TSF의 text store, 모바일의 `ime_session`)이 문서를 넘기고 결과를 옮긴다.
     class composition_overlay
     {
@@ -113,8 +113,8 @@ namespace luil {
         void note_posted(std::uint64_t posted) noexcept;
 
         // 앱의 글을 다시 보았다. `handled`는 그 글을 실은 tree가 처리한 표, `posted`는 앱 inbox가 받은 마지막 표다.
-        //  - `shown`은 조합을 담은 입력기의 문서다. 조합이 없으면 비운다.
-        [[nodiscard]] step follow(const text_input_document& committed, std::uint64_t handled, std::uint64_t posted, clock::time_point now, const text_input_document* shown);
+        //  - `shown`은 조합을 담은 입력기의 문서다. 조합이 없으면 비운다. `written`은 `place`의 것과 같다.
+        [[nodiscard]] step follow(const text_input_document& committed, std::uint64_t handled, std::uint64_t posted, clock::time_point now, const text_input_document* shown, bool written = true);
         // 조합이 설 앱의 글이다. 보냈고 아직 돌아오지 않은 변경까지 얹혀 있다.
         [[nodiscard]] const text_input_document& ground() const noexcept
         {
@@ -123,10 +123,12 @@ namespace luil {
         // 입력기에 `ground()`를 실었다.
         void loaded();
 
-        // `place`와 `commit`의 `written`은 입력기가 글을 썼는가다. 조합만 시작했거나 선택만 옮겼으면 고른 글이 새로 넣은 글로
-        // 보여 앱의 caret에 한 번 더 들어간다. 고른 글과 같은 글을 다시 친 것과는 문서만으로 갈리지 않는다.
+        // `place`와 `commit`의 `written`은 입력기가 caret이나 고른 글 자리에 새 글을 썼는가다. 문서만으로는 갈리지 않아 부르는 쪽이
+        // 안다. 거짓인 것을 참으로 넘기면 앱의 caret에 글이 한 번 더 들어간다.
+        //  - 조합만 시작했거나 선택만 옮겼으면 거짓이다. 고른 글과 같은 글을 다시 친 것은 참이다.
+        //  - 고른 글을 재변환했으면 거짓이다. 바꾼 글은 그 글이 있던 자리에만 들어간다.
 
-        // 조합을 담은 입력기의 문서를 앱의 글 위에 얹는다. 옮길 수 없는 조합이면 nullopt다.
+        // 조합을 담은 입력기의 문서를 앱의 글 위에 얹는다. 옮길 수 없는 조합(재변환)이면 nullopt다.
         //  - 쓴 글이 없으면 앱의 글 그대로다. 조합의 자리는 고른 글이 앱에도 골라져 있으면 그 글이고, 아니면 앱의 caret이다.
         [[nodiscard]] std::optional<placement> place(const text_input_document& shown, bool written = true) const;
         // 입력기가 확정한 문서를 앱에 보낼 편집으로 옮긴다. 보낼 것이 없으면 nullopt다. `target`은 부르는 쪽이 채운다.

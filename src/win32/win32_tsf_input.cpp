@@ -330,7 +330,7 @@ namespace luil::win32 {
             // 갈려 있는 동안 앱의 글을 다시 본다. 조합을 버려야 하면 참이다. 부른 쪽이 조합을 끝낸 뒤 `load_ground`를 부른다.
             [[nodiscard]] bool follow(const shadow_document& committed, const std::chrono::steady_clock::time_point now)
             {
-                switch (overlay_.follow(committed, host_->handled_ticket(), host_->posted_ticket(), now, composing_ ? &document_ : nullptr))
+                switch (overlay_.follow(committed, host_->handled_ticket(), host_->posted_ticket(), now, composing_ ? &document_ : nullptr, typed_new_text()))
                 {
                 case composition_overlay::step::keep:
                     return false;
@@ -435,6 +435,7 @@ namespace luil::win32 {
                     composing_end_ = 0;
                     clear_composition_view();
                 }
+                converting_ = false;
                 discarding_ = false;
             }
 
@@ -459,6 +460,7 @@ namespace luil::win32 {
             {
                 dirty_ = false;
                 written_ = false;
+                converting_ = false;
                 if (document == document_)
                     return;
                 const long old_length { acp_length(document_.text) };
@@ -479,6 +481,7 @@ namespace luil::win32 {
                 // 새 문서가 앞 문서의 게시 대기를 대신한다. 남기면 다음 lock이 이 칸에 replace_all을 보낸다.
                 dirty_ = false;
                 written_ = false;
+                converting_ = false;
             }
 
             // 글과 선택이 바깥에서 바뀐 것을 TIP에 알린다.
@@ -535,7 +538,9 @@ namespace luil::win32 {
                 if (dirty_ == false)
                     return;
                 dirty_ = false;
-                const bool written { std::exchange(written_, false) };
+                const bool written { typed_new_text() };
+                written_ = false;
+                converting_ = false;
 
                 if (overlay_.active())
                 {
@@ -689,6 +694,7 @@ namespace luil::win32 {
                 }
 
                 lock_flags_ = dwLockFlags & TS_LF_READWRITE;
+                insertion_asked_ = false;
                 *phrSession = sink_->OnLockGranted(lock_flags_);
                 lock_flags_ = 0;
 
@@ -700,6 +706,7 @@ namespace luil::win32 {
                     const DWORD pending { pending_lock_flags_ };
                     pending_lock_flags_ = 0;
                     lock_flags_ = pending;
+                    insertion_asked_ = false;
                     static_cast<void>(sink_->OnLockGranted(pending));
                     lock_flags_ = 0;
                 }
@@ -864,6 +871,7 @@ namespace luil::win32 {
                         *pacpStart = selection_begin;
                     if (pacpEnd != nullptr)
                         *pacpEnd = selection_end;
+                    insertion_asked_ = true;
                     return S_OK;
                 }
 
@@ -1039,7 +1047,12 @@ namespace luil::win32 {
                 if (document_.read_only)
                     return S_OK;
                 composing_ = true;
+                composing_begin_ = 0;
+                composing_end_ = 0;
                 update_composing_range(pComposition);
+                // 있던 글을 덮고 시작한 조합이다. 새 글을 고른 글 위에 치는 조합도 그 글을 덮고 시작하지만, 그 앞에 넣을 자리를
+                // 묻거나(`InsertTextAtSelection`) 글부터 쓴다. 재변환은 구간을 스스로 고른다.
+                converting_ = composing_begin_ != composing_end_ && insertion_asked_ == false && written_ == false;
                 return S_OK;
             }
 
@@ -1113,10 +1126,16 @@ namespace luil::win32 {
                 return true;
             }
 
+            // TIP이 caret이나 고른 글 자리에 새 글을 썼는가다. 아무것도 쓰지 않았거나 있던 글을 재변환하는 중이면 거짓이다.
+            [[nodiscard]] bool typed_new_text() const noexcept
+            {
+                return written_ && converting_ == false;
+            }
+
             // 갈려 있는 동안 조합이 화면에서 설 자리다.
             [[nodiscard]] std::optional<composition_overlay::placement> placement() const
             {
-                return composing_ && overlay_.active() ? overlay_.place(document_, written_) : std::nullopt;
+                return composing_ && overlay_.active() ? overlay_.place(document_, typed_new_text()) : std::nullopt;
             }
 
             [[nodiscard]] bool read_locked() const noexcept
@@ -1208,6 +1227,10 @@ namespace luil::win32 {
             bool dirty_ { false };
             // 마지막 게시 이후 TIP이 글을 썼다. 선택만 옮긴 것과 가린다.
             bool written_ { false };
+            // 이 lock에서 TIP이 새 글을 넣을 자리를 물었다.
+            bool insertion_asked_ { false };
+            // 지금 조합은 있던 글을 바꾸는 재변환이다.
+            bool converting_ { false };
             bool composing_ { false };
             LONG composing_begin_ { 0 };
             LONG composing_end_ { 0 };

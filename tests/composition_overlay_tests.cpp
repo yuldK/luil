@@ -123,6 +123,32 @@ TEST_CASE("A commit over an unanswered key never replaces the app text", "[host]
     {
         REQUIRE(overlay.commit(rest, 9).has_value() == false);
     }
+    SECTION("a reconversion of the selected text ends when the app lets go of the selection")
+    {
+        // 고른 글을 바꾼 것은 새로 넣은 글이 아니다. 앱의 caret으로 옮기면 원래 글 옆에 한 번 더 들어간다.
+        composition_overlay selected {};
+        luil::text_input_document picked { document(u8"한자", 6) };
+        picked.anchor = 0;
+        const luil::text_input_document reconverted { document(u8"漢字", 6) };
+        selected.begin(picked, picked, {});
+        selected.note_input(1, start);
+        REQUIRE(selected.follow(picked, 0, 0, start, &reconverted, false) == step::keep);
+        REQUIRE(selected.place(reconverted, false).has_value() == false);
+        SECTION("the key is answered first")
+        {
+            selected.note_report(1, 1);
+            REQUIRE(selected.follow(document(u8"한자", 6), 1, 1, start, &reconverted, false) == step::discard);
+        }
+        SECTION("the commit goes first")
+        {
+            const auto edit { selected.commit(reconverted, 9, false) };
+            REQUIRE(edit.has_value());
+            REQUIRE(edit->command == luil::text::text_edit_command::replace_all);
+            REQUIRE(edit->text == u8"漢字");
+            REQUIRE(edit->base != nullptr);
+            REQUIRE(*edit->base == u8"한자");
+        }
+    }
     SECTION("a reconversion ends when its text changes under it")
     {
         const luil::text_input_document reconverted { document(u8"可", 3) };
