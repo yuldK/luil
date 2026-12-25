@@ -183,6 +183,7 @@ namespace luil {
         // **주 문서가 사용자 손짓으로 낸 요청만** 연다 — iframe이 낸 요청을 주 문서의
         // 항해로 바꾸면 남의 origin의 iframe에게 호스트 문서를 갈아 끼울 힘을 주는
         // 것이고, 손짓 없는 `window.open`은 브라우저의 팝업 차단이 막던 것이다.
+        //  - macOS·iOS는 링크 누름만 손짓으로 본다. 단추의 처리기가 부른 `window.open`은 열지 않는다.
         bool open_new_windows_here { false };
 
         // 페이지가 보내는 web message 하나의 상한이다 (JSON의 UTF-8 크기).
