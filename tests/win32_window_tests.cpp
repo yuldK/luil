@@ -1292,6 +1292,73 @@ namespace {
         int modes_[3] {};
     };
 
+    // 만든 thread가 진단으로 낸 글을 센다. 디버거가 없으면 `OutputDebugStringW`의 글은 예외로 이 프로세스를 지나간다.
+    class diagnostic_counter final
+    {
+    public:
+        explicit diagnostic_counter(std::wstring text)
+        {
+            text_ = std::move(text);
+            thread_ = GetCurrentThreadId();
+            count_ = 0;
+            handler_ = AddVectoredExceptionHandler(1, &observe);
+        }
+        diagnostic_counter(const diagnostic_counter&) = delete;
+        diagnostic_counter& operator=(const diagnostic_counter&) = delete;
+        ~diagnostic_counter()
+        {
+            RemoveVectoredExceptionHandler(handler_);
+        }
+
+        [[nodiscard]] int count() const noexcept
+        {
+            return count_;
+        }
+
+    private:
+        static LONG CALLBACK observe(EXCEPTION_POINTERS* const pointers)
+        {
+            const EXCEPTION_RECORD& record { *pointers->ExceptionRecord };
+            if (record.ExceptionCode == DBG_PRINTEXCEPTION_WIDE_C && record.NumberParameters >= 2 && GetCurrentThreadId() == thread_
+                && text_ == reinterpret_cast<const wchar_t*>(record.ExceptionInformation[1]))
+                ++count_;
+            return EXCEPTION_CONTINUE_SEARCH;
+        }
+
+        static inline std::wstring text_ {};
+        static inline DWORD thread_ { 0 };
+        static inline int count_ { 0 };
+        void* handler_ { nullptr };
+    };
+
+    // 창이 모르는 메시지로 이 thread의 메시지 큐를 채운다. 가득 찬 동안의 게시는 모두 실패한다.
+    constexpr UINT filler_message { WM_APP + 1000 };
+
+    void fill_message_queue(const HWND window)
+    {
+        int posted { 0 };
+        while (posted < 1'000'000 && PostMessageW(window, filler_message, 0, 0) != FALSE)
+            ++posted;
+        REQUIRE(posted < 1'000'000);
+    }
+
+    // 채운 메시지를 처리하지 않고 `left`개만 남긴다.
+    void drop_filler_messages(const HWND window, const int left = 0)
+    {
+        MSG message {};
+        while (PeekMessageW(&message, window, filler_message, filler_message, PM_REMOVE))
+        {
+        }
+        for (int index = 0; index < left; ++index)
+            REQUIRE(PostMessageW(window, filler_message, 0, 0));
+    }
+
+    [[nodiscard]] bool message_waits(const HWND window, const UINT signal)
+    {
+        MSG message {};
+        return PeekMessageW(&message, window, signal, signal, PM_NOREMOVE) != FALSE;
+    }
+
     // 받은 키를 적는 정책이다. 키는 input thread에서 온다.
     class key_recording_policy final : public luil::interaction_policy
     {
@@ -1577,6 +1644,132 @@ TEST_CASE("A popup command still waiting when the window goes away is dropped", 
     };
     probe.run(saved, std::make_shared<luil::ui_frame>());
     REQUIRE(commands == 0);
+}
+
+TEST_CASE("An app command that throws does not hold back the commands after it", "[win32][window][live-placement][exception-barrier][desktop]")
+{
+    bool from_popups { false };
+    SECTION("commands posted by the app")
+    {
+    }
+    SECTION("commands from closing popups")
+    {
+        from_popups = true;
+    }
+    const auto saved { saved_test_placement(test_monitor()) };
+    live_placement_delegate probe {};
+    std::vector<std::uint32_t> commands {};
+    probe.exercise = [&](luil::app_host& host) {
+        auto frame { std::make_shared<luil::ui_frame>() };
+        if (from_popups)
+            for (const std::uint32_t command : { 1u, 2u, 3u })
+                frame->popups.push_back(command_popup(u8"popup" + std::u8string(command, u8'.'), command));
+        probe.publish(host, frame);
+        deliver_app_ui_commands(probe.window);
+        probe.command = [&](luil::app_host&, const luil::app_ui_command& received) {
+            commands.push_back(received.command);
+            if (received.command == 2)
+                throw std::runtime_error { "command" };
+        };
+        const diagnostic_counter diagnostics { L"The app UI command delegate threw an exception." };
+        if (from_popups)
+            REQUIRE(SetWindowPos(probe.window, nullptr, 0, 0, saved.width - 40, saved.height - 40, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE));
+        else
+            for (const std::uint32_t command : { 1u, 2u, 3u })
+                host.post_app_ui_command(luil::app_ui_command { command });
+        deliver_app_ui_commands(probe.window);
+        CHECK(commands == std::vector<std::uint32_t> { 1, 2, 3 });
+        CHECK(diagnostics.count() == 1);
+        probe.command = {};
+    };
+    probe.run(saved, std::make_shared<luil::ui_frame>());
+}
+
+TEST_CASE("Requests whose signal a full message queue refused go out with the next signal", "[win32][window][live-placement][desktop]")
+{
+    UINT signal { luil::win32::snapshot_wake_message };
+    SECTION("a frame")
+    {
+    }
+    SECTION("a window command")
+    {
+        signal = luil::win32::ui_command_request_message;
+    }
+    SECTION("an app command")
+    {
+        signal = luil::win32::app_ui_command_request_message;
+    }
+    SECTION("a clipboard request")
+    {
+        signal = luil::win32::clipboard_request_message;
+    }
+    SECTION("a capture request")
+    {
+        signal = luil::win32::capture_request_message;
+    }
+    const auto saved { saved_test_placement(test_monitor()) };
+    live_placement_delegate probe {};
+    std::vector<std::uint32_t> commands {};
+    auto frame { std::make_shared<luil::ui_frame>() };
+    frame->popups.push_back(command_popup(u8"menu", 1));
+    probe.exercise = [&](luil::app_host& host) {
+        probe.publish(host, std::make_shared<luil::ui_frame>(*frame));
+        deliver_app_ui_commands(probe.window);
+        probe.command = [&](luil::app_host&, const luil::app_ui_command& received) { commands.push_back(received.command); };
+        fill_message_queue(probe.window);
+        // popup 닫힘이 미룬 명령과 앱이 낸 두 요청의 신호가 모두 거절된다.
+        REQUIRE(SetWindowPos(probe.window, nullptr, 0, 0, saved.width - 40, saved.height - 40, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE));
+        host.post_app_ui_command(luil::app_ui_command { 2 });
+        host.post_ui_command(luil::ui_command::window_toggle_fullscreen);
+        drop_filler_messages(probe.window);
+        REQUIRE_FALSE(message_waits(probe.window, luil::win32::app_ui_command_request_message));
+        REQUIRE_FALSE(message_waits(probe.window, luil::win32::ui_command_request_message));
+        const RECT before { actual_bounds(probe.window) };
+        // 새 frame은 닫자는 popup을 뺀 것이다. 같은 popup을 다시 실으면 전체 화면으로 바뀔 때 닫힘을 한 번 더 묻는다.
+        if (signal == luil::win32::snapshot_wake_message)
+            probe.publish(host, std::make_shared<luil::ui_frame>());
+        else
+            SendMessageW(probe.window, signal, 0, 0);
+        const RECT after { actual_bounds(probe.window) };
+        CHECK(commands == std::vector<std::uint32_t> { 1, 2 });
+        CHECK(EqualRect(&before, &after) == FALSE);
+
+        deliver_app_ui_commands(probe.window);
+        CHECK(commands == std::vector<std::uint32_t> { 1, 2 });
+
+        // 신호를 잃지 않은 요청은 자기 신호를 기다린다.
+        commands.clear();
+        host.post_app_ui_command(luil::app_ui_command { 3 });
+        SendMessageW(probe.window, luil::win32::clipboard_request_message, 0, 0);
+        CHECK(commands.empty());
+        deliver_app_ui_commands(probe.window);
+        CHECK(commands == std::vector<std::uint32_t> { 3 });
+        probe.command = {};
+    };
+    probe.run(saved, std::make_shared<luil::ui_frame>());
+}
+
+TEST_CASE("The message loop runs a request whose signal was refused without waiting for another one", "[win32][window][live-placement][desktop]")
+{
+    const auto saved { saved_test_placement(test_monitor()) };
+    live_placement_delegate probe {};
+    std::vector<std::uint32_t> commands {};
+    bool before_next_message { false };
+    probe.command = [&](luil::app_host& host, const luil::app_ui_command& received) {
+        commands.push_back(received.command);
+        if (received.command == 1)
+        {
+            fill_message_queue(probe.window);
+            host.post_app_ui_command(luil::app_ui_command { 2 });
+            drop_filler_messages(probe.window, 1);
+        }
+        else
+            before_next_message = message_waits(probe.window, filler_message);
+    };
+    probe.exercise = [](luil::app_host& host) { host.post_app_ui_command(luil::app_ui_command { 1 }); };
+    probe.run(saved, std::make_shared<luil::ui_frame>());
+    REQUIRE(commands == std::vector<std::uint32_t> { 1, 2 });
+    REQUIRE(before_next_message);
 }
 
 TEST_CASE("App close requests bypass the latch without enabling another user close", "[win32][window][close][desktop]")

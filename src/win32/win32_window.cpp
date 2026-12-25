@@ -33,6 +33,7 @@
 #include <objbase.h>
 #include <shellapi.h>
 
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <iterator>
@@ -73,6 +74,13 @@ namespace luil::win32 {
         }
 
         constexpr int direct3d_unavailable_exit_code { 77 };
+
+        // 큐에 요청이 들었다는 신호를 게시한다. 메시지 큐가 가득 차 게시하지 못하면 표시를 남긴다. 어느 thread에서나 부른다.
+        void post_request_signal(const HWND window, const UINT signal, std::atomic<bool>& lost) noexcept
+        {
+            if (PostMessageW(window, signal, 0, 0) == FALSE)
+                lost.store(true);
+        }
     }
 
     application_window::application_window(const HINSTANCE instance, window_config config, const window_environment environment) noexcept
@@ -276,10 +284,15 @@ namespace luil::win32 {
             // 신호는 slot이 되돌려 다음 게시가 다시 신호한다.
             const HWND wake_window { window_ };
             host_config.wake.snapshot = [wake_window] { return PostMessageW(wake_window, snapshot_wake_message, 0, 0) != FALSE; };
-            host_config.wake.ui_command = [wake_window] { PostMessageW(wake_window, ui_command_request_message, 0, 0); };
-            host_config.wake.app_ui_command = [wake_window] { PostMessageW(wake_window, app_ui_command_request_message, 0, 0); };
-            host_config.wake.clipboard = [wake_window] { PostMessageW(wake_window, clipboard_request_message, 0, 0); };
-            host_config.wake.capture = [wake_window] { PostMessageW(wake_window, capture_request_message, 0, 0); };
+            // 요청의 신호는 실패를 돌려줄 곳이 없다. 표시를 남기면 UI thread가 다음 차례에 본다 (`handle_requests`).
+            request_signal_lost_ = std::make_shared<std::atomic<bool>>(false);
+            const auto request_signal = [wake_window, lost = request_signal_lost_](const UINT signal) {
+                return [wake_window, lost, signal] { post_request_signal(wake_window, signal, *lost); };
+            };
+            host_config.wake.ui_command = request_signal(ui_command_request_message);
+            host_config.wake.app_ui_command = request_signal(app_ui_command_request_message);
+            host_config.wake.clipboard = request_signal(clipboard_request_message);
+            host_config.wake.capture = request_signal(capture_request_message);
             host_config.wake.key_report = [wake_window](const std::uint64_t ticket, const bool handled) {
                 PostMessageW(wake_window, key_report_message, static_cast<WPARAM>(ticket), handled ? 1 : 0);
             };
@@ -414,6 +427,10 @@ namespace luil::win32 {
         {
             TranslateMessage(&message);
             DispatchMessageW(&message);
+            // 신호가 거절된 때는 큐에 메시지가 가득했으므로 이 자리를 반드시 다시 지난다. 창 프로시저로 들여보내 예외의
+            // 방벽을 지나게 한다.
+            if (window_ != nullptr && request_signal_lost())
+                SendMessageW(window_, app_ui_command_request_message, 0, 0);
         }
         // -1은 오류다. 이 호출부(hWnd 없음, 유효한 MSG)에서는 문서화된
         // 조건이 성립하지 않는 방어 보강이다 — 그래도 WM_QUIT의 종료
@@ -535,22 +552,15 @@ namespace luil::win32 {
             // inbox가 차서 되돌려 둔 알림 사건이다. logic이 frame을 냈으니 inbox에 자리가 났을 수 있다 (결정 8).
             if (notification_events().empty() == false)
                 deliver_notification_events();
+            // 이 신호의 큐는 없다. 신호를 잃은 요청이 있을 때만 비운다.
+            handle_requests(message);
             return 0;
         }
         case ui_command_request_message:
-            // 명령은 큐에서 넣은 순서대로 꺼내 실행한다.
-            // 신호 하나가 유실돼도 내용은 큐에 남아 다음 신호가 함께 실행한다.
-            if (host_ != nullptr)
-                for (const app_host::ui_command_request& request : host_->take_ui_command_requests())
-                    execute_ui_command(request.command, request.from_app);
-            return 0;
-        case capture_request_message:
-            if (host_ != nullptr)
-                for (capture_command& request : host_->take_capture_requests())
-                    std::visit([this](auto&& value) { distribute_action(input_action { std::move(value) }, app_command_turn::now); }, std::move(request));
-            return 0;
         case app_ui_command_request_message:
-            run_waiting_app_ui_commands();
+        case clipboard_request_message:
+        case capture_request_message:
+            handle_requests(message);
             return 0;
         case key_report_message:
             // 입력기 연결에 먼저 알린다. 아래의 기본 처리는 모달 루프로 들어갈 수 있다.
@@ -569,12 +579,10 @@ namespace luil::win32 {
         case text_scale_changed_message:
             refresh_text_scale();
             return 0;
-        case clipboard_request_message:
-            if (host_ != nullptr)
-                for (const clipboard_request& request : host_->take_clipboard_requests())
-                    execute_clipboard_request(request, app_command_turn::now);
-            return 0;
         case WM_PAINT:
+            // 앱이 돌리는 모달의 루프에서는 frame이 유일한 차례일 수 있다. 그리는 도중에 요청을 실행하지 않고 신호만 다시 낸다.
+            if (request_signal_lost())
+                PostMessageW(window_, app_ui_command_request_message, 0, 0);
             // 그리지 못하는 주 창은 닫히기를 기다리는 중이다. 앱의 훅이나 상자가 도는 동안 같은 실패를 되풀이하지 않는다.
             if (main_render_failed_)
             {
@@ -1069,7 +1077,15 @@ namespace luil::win32 {
         if (host_ == nullptr || environment_.delegate == nullptr)
             return;
         const app_call_scope call { *this };
-        environment_.delegate->execute_app_ui_command(*host_, command);
+        // 명령마다 거둔다. 새면 함께 꺼낸 나머지 명령을 잃는다.
+        try
+        {
+            environment_.delegate->execute_app_ui_command(*host_, command);
+        }
+        catch (...)
+        {
+            report_runtime_error(u8"The app UI command delegate threw an exception.");
+        }
     }
 
     // 앱 UI 명령을 주 창의 다음 차례로 미룬다.
@@ -1080,7 +1096,7 @@ namespace luil::win32 {
         if (host_ == nullptr || environment_.delegate == nullptr)
             return;
         deferred_app_ui_commands_.push_back(std::move(command));
-        PostMessageW(window_, app_ui_command_request_message, 0, 0);
+        post_request_signal(window_, app_ui_command_request_message, *request_signal_lost_);
     }
 
     // 미뤄 둔 명령을 먼저, 이어서 host의 큐를 비운다.
@@ -1094,6 +1110,32 @@ namespace luil::win32 {
             return;
         for (const app_ui_command& command : host_->take_app_ui_commands())
             run_app_ui_command(command);
+    }
+
+    bool application_window::request_signal_lost() const noexcept
+    {
+        return request_signal_lost_ != nullptr && request_signal_lost_->load();
+    }
+
+    // 신호가 온 큐를 비운다. 요청은 넣은 순서대로 꺼내 실행한다.
+    //  - 게시하지 못한 신호가 있었으면 네 큐를 함께 비운다. 요청은 큐에 남아 있지만 어느 큐의 신호를 잃었는지는 모르고, 그
+    //    큐의 다음 신호는 오지 않을 수 있다.
+    //  - 표시는 비우기 전에 내린다. 비우는 동안 잃은 신호는 다음 차례가 본다.
+    //  - 앞 요청이 돌린 모달 안에서 host가 멈출 수 있어 큐마다 다시 본다.
+    void application_window::handle_requests(const UINT signal)
+    {
+        const bool every_queue { request_signal_lost_ != nullptr && request_signal_lost_->exchange(false) };
+        if (host_ != nullptr && (every_queue || signal == ui_command_request_message))
+            for (const app_host::ui_command_request& request : host_->take_ui_command_requests())
+                execute_ui_command(request.command, request.from_app);
+        if (every_queue || signal == app_ui_command_request_message)
+            run_waiting_app_ui_commands();
+        if (host_ != nullptr && (every_queue || signal == clipboard_request_message))
+            for (const clipboard_request& request : host_->take_clipboard_requests())
+                execute_clipboard_request(request, app_command_turn::now);
+        if (host_ != nullptr && (every_queue || signal == capture_request_message))
+            for (capture_command& request : host_->take_capture_requests())
+                std::visit([this](auto&& value) { distribute_action(input_action { std::move(value) }, app_command_turn::now); }, std::move(request));
     }
 
     void application_window::stop_native_delegate()
