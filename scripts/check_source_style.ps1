@@ -314,9 +314,81 @@ function Get-IgnoredKeys {
     return ,$ignored
 }
 
+# 저장소에 들어가는 파일 전부를 git에게 묻는다. 추적하는 파일과, 무시하지 않아 다음 커밋에 들어갈 수 있는 파일이다.
+#  - 서브모듈의 안은 나오지 않는다. 그쪽의 파일은 이 저장소의 것이 아니다.
+#  - `&`로 부르면 이름을 콘솔의 코드 페이지로 읽어 ASCII 밖 이름이 깨진다. UTF-8로 읽도록 직접 띄운다.
+#  - git이 없거나 작업 트리가 아니면 $null이다.
+function Get-RepositoryKeys {
+    param(
+        [Parameter(Mandatory)]
+        [string]$root
+    )
+
+    $git = Get-Command git -CommandType Application -ErrorAction Ignore | Select-Object -First 1
+    if ($null -eq $git) {
+        return $null
+    }
+
+    $start = [System.Diagnostics.ProcessStartInfo]::new($git.Source)
+    foreach ($argument in @('-C', $root, 'ls-files', '-z', '--cached', '--others', '--exclude-standard')) {
+        $start.ArgumentList.Add($argument)
+    }
+    $start.UseShellExecute = $false
+    $start.CreateNoWindow = $true
+    $start.RedirectStandardOutput = $true
+    $start.RedirectStandardError = $true
+    $start.StandardOutputEncoding = [System.Text.UTF8Encoding]::new($false)
+    $process = [System.Diagnostics.Process]::Start($start)
+    $error_text = $process.StandardError.ReadToEndAsync()
+    $output = $process.StandardOutput.ReadToEnd()
+    $process.WaitForExit()
+    [void]$error_text.Result
+    if ($process.ExitCode -ne 0) {
+        return $null
+    }
+    return ,@($output -split "`0" | Where-Object { $_ -ne '' })
+}
+
+# 사용자 홈 폴더의 경로에는 계정 이름이 든다. 공개한 이력에서는 지우기 어려우므로 글 파일이면 종류를 가리지 않고 본다.
+#  - 드라이브 문자로 시작하는 경로를 모두 막지는 않는다. 도구의 기본 설치 경로와 시험에 넣는 지어낸 경로는 적어도 된다.
+#  - 구분자는 여럿일 수 있다 (C++·JSON 문자열의 `\\\\`). `<user>`, `$USER`, `%USERNAME%` 같은 자리표시자는 이름으로 치지 않는다.
+#  - 이름은 빈칸 앞까지만 읽는다. 더 읽으면 경로 뒤의 문장까지 이름이 된다.
+$home_path_pattern = [regex]::new('(?:(?i:[a-z]:[\\/]+Users)|/Users|/home)[\\/]+([\w-]+(?:\.[\w-]+)*)')
+
+# 시험이 쓰는 지어낸 이름이다. `a`는 빈칸 든 이름(`a b`)의 앞이고, `Public`은 Windows의 공용 폴더다.
+$made_up_accounts = @('a', 'app', 'me', 'Public', 'someone')
+
+function Add-HomePathErrors {
+    param(
+        [Parameter(Mandatory)]
+        [string]$path,
+
+        [Parameter(Mandatory)]
+        [string]$relative,
+
+        [Parameter(Mandatory)]
+        [AllowEmptyCollection()]
+        [System.Collections.Generic.List[string]]$errors
+    )
+
+    $bytes = [System.IO.File]::ReadAllBytes($path)
+    # git처럼 앞부분에 0 바이트가 있으면 글이 아니라고 본다.
+    if ([System.Array]::IndexOf($bytes, [byte]0, 0, [System.Math]::Min($bytes.Length, 8000)) -ge 0) {
+        return
+    }
+    $text = [System.Text.Encoding]::UTF8.GetString($bytes)
+    foreach ($match in $home_path_pattern.Matches($text)) {
+        $account = $match.Groups[1].Value
+        if ($made_up_accounts -notcontains $account) {
+            $line_number = 1 + ([regex]::Matches($text.Substring(0, $match.Index), "`n")).Count
+            $errors.Add("$relative`:$line_number`: Home folder path of '$account' found; write a relative path or a placeholder such as <user>.")
+        }
+    }
+}
+
 # -Force가 있어야 Windows 밖에서도 점으로 시작하는 파일을 본다. Unix의 Get-ChildItem은 그런 이름을
 # 숨김으로 보고 건너뛰어, `$special_names`의 `.gitattributes`·`.gitignore`·`.clang-format`이 조용히 빠진다.
-$candidates = @(Get-ChildItem -LiteralPath $resolved_root -Recurse -File -Force | Where-Object {
+$own_files = @(Get-ChildItem -LiteralPath $resolved_root -Recurse -File -Force | Where-Object {
     $relative = [System.IO.Path]::GetRelativePath($resolved_root, $_.FullName)
     $segments = $relative -split '[\\/]'
     $is_excluded = $false
@@ -329,9 +401,12 @@ $candidates = @(Get-ChildItem -LiteralPath $resolved_root -Recurse -File -Force 
     if ($relative -like 'assets\codicons\*' -or $relative -like 'assets/codicons/*') {
         $is_excluded = $true
     }
-    (-not $is_excluded) -and
-        (($_.Extension -in $checked_extensions) -or ($_.Name -in $special_names) -or
-            ($relative -match '^docs[\\/]reviews[\\/].+\.html$'))
+    -not $is_excluded
+})
+$candidates = @($own_files | Where-Object {
+    $relative = [System.IO.Path]::GetRelativePath($resolved_root, $_.FullName)
+    ($_.Extension -in $checked_extensions) -or ($_.Name -in $special_names) -or
+        ($relative -match '^docs[\\/]reviews[\\/].+\.html$')
 })
 
 $ignored_keys = Get-IgnoredKeys -root $resolved_root -keys @($candidates | ForEach-Object { Get-RelativeKey -root $resolved_root -path $_.FullName })
@@ -385,6 +460,18 @@ foreach ($file in $files) {
             $empty_line = 1 + ([regex]::Matches($text.Substring(0, $empty_body.Index), "`n")).Count
             $errors.Add("$relative`:$empty_line`: An empty body on its own line must put '{' and '}' on separate lines.")
         }
+    }
+}
+
+$repository_keys = Get-RepositoryKeys -root $resolved_root
+if ($null -eq $repository_keys) {
+    $repository_keys = @($own_files | ForEach-Object { Get-RelativeKey -root $resolved_root -path $_.FullName })
+}
+foreach ($key in $repository_keys) {
+    $path = Join-Path $resolved_root $key
+    # 서브모듈의 자리와, 지웠지만 아직 커밋하지 않은 파일은 읽을 것이 없다.
+    if (Test-Path -LiteralPath $path -PathType Leaf) {
+        Add-HomePathErrors -path $path -relative $key -errors $errors
     }
 }
 
