@@ -24,6 +24,16 @@ namespace luil::win32 {
         bool click_through { false };
     };
 
+    // 백버퍼를 표면으로 감싸다 실패하는 자리다 (시험 전용).
+    enum class surface_setup_fault
+    {
+        none,
+        // 스왑체인이 백버퍼를 주지 않는다.
+        back_buffer,
+        // Skia가 백버퍼를 감싸지 못한다.
+        wrap,
+    };
+
     // DirectComposition에 제시하는 렌더러다 (Direct3D).
     // 렌더러 interface(host/skia_renderer.h)는 플랫폼을 모르므로 합성 자리는 이 확장이 낸다.
     class composition_renderer : public skia_renderer
@@ -34,6 +44,9 @@ namespace luil::win32 {
         // 스왑체인이 지금까지 받은 표시 횟수다. 읽지 못하면 nullopt다 (시험 전용).
         // 제출하지 못한 frame이 화면에 닿지 않았음을 밖에서 볼 길이 이것뿐이다.
         [[nodiscard]] virtual std::optional<unsigned int> present_count() const noexcept = 0;
+        // 다음에 표면을 감쌀 때 이 자리에서 한 번만 실패한다 (시험 전용).
+        // 앞의 백버퍼는 이미 감싼 뒤인 마지막 백버퍼에서 실패해, 감싼 것까지 놓는지가 드러난다.
+        virtual void fail_next_surface_setup(surface_setup_fault fault) noexcept = 0;
     };
 
     // 레이어드 창에 `UpdateLayeredWindow`로 내는 렌더러다 (CPU).

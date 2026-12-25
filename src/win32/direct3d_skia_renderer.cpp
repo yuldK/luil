@@ -220,6 +220,11 @@ namespace luil::win32 {
                 abandon_context_pending_ = true;
             }
 
+            void fail_next_surface_setup(const surface_setup_fault fault) noexcept override
+            {
+                surface_setup_fault_ = fault;
+            }
+
             [[nodiscard]] bool resize(const int width, const int height, std::u8string& error) override
             {
                 requested_width_ = std::max(1, width);
@@ -423,8 +428,10 @@ namespace luil::win32 {
                 };
                 for (std::size_t index = 0; index < frame_count; ++index)
                 {
-                    HRESULT result {
-                        swap_chain_->GetBuffer(static_cast<UINT>(index), IID_PPV_ARGS(&buffers_[index])),
+                    const bool last { index + 1 == frame_count };
+                    const surface_setup_fault fault { last ? std::exchange(surface_setup_fault_, surface_setup_fault::none) : surface_setup_fault::none };
+                    const HRESULT result {
+                        fault == surface_setup_fault::back_buffer ? E_OUTOFMEMORY : swap_chain_->GetBuffer(static_cast<UINT>(index), IID_PPV_ARGS(&buffers_[index])),
                     };
 
                     if (FAILED(result))
@@ -442,7 +449,8 @@ namespace luil::win32 {
                     // 구멍을 뚫는 frame은 `kUnknown`으로 감싼다 — 그러면 Skia가 회색조로
                     // 물러서므로 그리는 쪽의 ClearType 판정은 건드리지 않는다.
                     const SkSurfaceProps surface_properties { 0, subpixel_text_ ? kRGB_H_SkPixelGeometry : kUnknown_SkPixelGeometry };
-                    surfaces_[index] = SkSurfaces::WrapBackendRenderTarget(context_.get(), render_target, kTopLeft_GrSurfaceOrigin, kRGBA_8888_SkColorType, nullptr, &surface_properties);
+                    if (fault != surface_setup_fault::wrap)
+                        surfaces_[index] = SkSurfaces::WrapBackendRenderTarget(context_.get(), render_target, kTopLeft_GrSurfaceOrigin, kRGBA_8888_SkColorType, nullptr, &surface_properties);
                     if (surfaces_[index] == nullptr)
                     {
                         error = u8"Skia failed to wrap a Direct3D back buffer as a surface.";
@@ -550,6 +558,8 @@ namespace luil::win32 {
             bool subpixel_text_ { true };
             // 다음 frame을 제출하기 앞에서 컨텍스트를 버린다 (`abandon_context_in_next_frame`).
             bool abandon_context_pending_ { false };
+            // 다음에 표면을 감쌀 때 실패할 자리다 (`fail_next_surface_setup`).
+            surface_setup_fault surface_setup_fault_ { surface_setup_fault::none };
             sk_sp<GrDirectContext> context_ {};
             sk_sp<SkTypeface> codicon_typeface_ {};
             sk_sp<SkTypeface> ui_typeface_ {};
