@@ -76,7 +76,7 @@ struct field_popup_position
 [[nodiscard]] key_handler field_popup_key_handler(bool open, std::function<input_action(bool open)> set_open, bool down_opens);
 ```
 
-`menu_popup_config`([menu_popup.h](../include/luil/app/menu_popup.h))에는 `std::optional<field_popup_anchor> below`를 더한다. 값이 있으면 `make_menu_popup`이 메뉴 크기를 잰 뒤 `x`·`y`를 정한다. 폭을 스스로 재는 곳이 거기라 앱이 같은 식을 되풀이하지 않는다.
+`menu_popup_config`([menu_popup.h](../include/luil/app/menu_popup.h))에는 `std::optional<field_popup_anchor> below`가 있다. 값이 있으면 `make_menu_popup`이 메뉴 크기를 잰 뒤 `x`·`y`를 정한다. 폭을 스스로 재는 곳이 거기라 앱이 같은 식을 되풀이하지 않는다.
 
 ```cpp
 // surface는 앵커 표면의 client 사각형(물리 픽셀)이다.
@@ -91,13 +91,13 @@ popups.push_back(luil::make_menu_popup(std::move(menu), std::move(popup)));
 
 ## 규칙
 
-**구성.** root(`split_button`)는 구조일 뿐이고 자식이 둘이다. 본체(`split_button_body`)와 화살표(`split_button_arrow`)다. owner는 셋 다 `config.owner`이고 kind가 달라 id가 겹치지 않는다. `invoke`가 없으면 화살표 하나만 서고 글도 그린다. `look.default_button`이면 본체가 Enter의 기본 대상이다. kind 셋은 `ui_element_id.h`의 `end_of_library_kinds` 바로 위에 더한다.
+**구성.** root(`split_button`)는 구조일 뿐이고 자식이 둘이다. 본체(`split_button_body`)와 화살표(`split_button_arrow`)다. owner는 셋 다 `config.owner`이고 kind가 달라 id가 겹치지 않는다. `invoke`가 없으면 화살표 하나만 서고 글도 그린다. `look.default_button`이면 본체가 Enter의 기본 대상이다. kind 셋은 `ui_element_id.h`에 있다.
 
 **자리와 그리기.**
 
 - 폭과 높이는 슬롯이다. `preferred_size`는 본체 내용(`text_button`과 같은 식)에 `arrow_width`를 더하고 높이는 스타일의 `control_height`(데스크톱 28)다. 치수는 논리 픽셀이고 그릴 때 배율을 곱한다. 좁으면 본체 글을 말줄임하고 화살표 폭은 줄이지 않는다.
 - 상자는 `control_corner_radius`의 둥근 사각형 하나다. 두 절반은 그 모양으로 자른 사각형이라 바깥 모서리만 둥글고 안쪽 가장자리는 곧다. 구분선은 화살표 왼쪽 가장자리의 1 논리 픽셀 세로선이다. 화살표 자리 안에 있어 눌리지 않는 틈이 없다.
-- 채움 종류는 `text_button_fill_for(look, enabled)`가 정한다. 그 종류를 색으로 옮기는 판정은 `dialog_elements.cpp`의 draw에서 `text_button_background(fill, state, palette)`로 꺼내 두 곳이 쓴다. 글 색(`text_button_label_color`)과 아이콘·글을 한 덩어리로 놓는 그림(`draw_text_button_label`)도 같은 이유로 함께 꺼냈다. 셋은 비공개 헤더 `src/ui/text_button_paint.h`에 선언하고 동작은 그대로다(기존 raster test가 지킨다). 두 절반이 hover·눌림을 따로 가지고, `look.fill`·`label_color`는 둘에 같이 걸린다.
+- 채움 종류는 `text_button_fill_for(look, enabled)`가 정한다. 그 종류를 색으로 옮기는 판정(`text_button_background(fill, state, palette)`), 글 색(`text_button_label_color`), 아이콘·글을 한 덩어리로 놓는 그림(`draw_text_button_label`)은 글자 단추와 분할 버튼이 함께 쓴다. 셋은 비공개 헤더 `src/ui/text_button_paint.h`에 있다. 두 절반이 hover·눌림을 따로 가지고, `look.fill`·`label_color`는 둘에 같이 걸린다.
 - 채움 종류는 상자 하나에 하나다. Enter의 대상인 본체가 꺼졌으면(`invoke_enabled`가 거짓) `default_button`이어도 어느 절반도 강조색으로 채우지 않는다. 본체가 없으면 `default_button`은 읽지 않는다.
 - 상자는 둥근 사각형 하나를 각 절반의 사각형으로 잘라 칠한다. 안티에일리어싱 없는 사각형 자르기라 이웃한 절반 사이에 틈도 겹침도 없다. 바탕과 구분선은 root가, 글과 chevron은 각 절반이 그린다.
 - 열린 동안 화살표는 눌림 바탕이고 chevron이 위를 가리킨다(`dropdown_element`와 같다). 포인터가 본체 위여도 둘은 따로 선다.
@@ -130,7 +130,7 @@ popups.push_back(luil::make_menu_popup(std::move(menu), std::move(popup)));
 
 ## 필드 popup 열림 규약
 
-닫힌 필드가 앵커 popup을 여는 요소(분할 버튼, `dropdown_element`, 날짜 칸, 색 고르개, 메뉴 막대)가 따른다. 새로 세우는 것은 열기 키 처리기와 popup 자리 helper다. 나머지는 `dropdown_element`와 `combo_box_element`에 이미 있는 것을 글로 모았다.
+닫힌 필드가 앵커 popup을 여는 요소(분할 버튼, `dropdown_element`, 날짜 칸, 색 고르개, 메뉴 막대)가 따른다. 열기 키 처리기와 popup 자리 helper는 `field_popup.h`에 있고, 나머지 규칙은 `dropdown_element`와 `combo_box_element`도 같다.
 
 **상태와 메시지.**
 
@@ -185,7 +185,7 @@ popups.push_back(luil::make_menu_popup(std::move(menu), std::move(popup)));
 
 - 메뉴는 별도 popup 창이다. 앵커 창 client 기준으로 놓이고 host가 작업 영역으로 민다(`clamp_popup_position`). 위로 뒤집지 않으므로 뒤집기는 helper가 하고, 그 범위는 앱이 주는 `limit`(창 client)이다. 창 client 밖으로 걸치던 메뉴는 창 안에 머문다(결정 2).
 - Alt+↓는 `WM_SYSKEYDOWN`이 키 이벤트로 나르고 Alt+F4만 시스템에 남는다. F4는 `WM_KEYDOWN`이다.
-- UIA는 본체에 Invoke, 화살표에 ExpandCollapse를 낸다. `uia_provider.cpp`와 `win32_window.cpp`는 건드리지 않는다.
+- UIA는 본체에 Invoke, 화살표에 ExpandCollapse를 낸다.
 
 **Android.** Java 소스는 0줄이다. 그리기·hit·`ui_popup` overlay가 모두 공용 층이라 JNI도 unsupported도 없다.
 

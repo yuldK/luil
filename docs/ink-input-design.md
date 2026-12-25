@@ -1,6 +1,6 @@
 # 잉크 입력
 
-펜의 압력·기울기·지우개 표식을 포인터 이벤트에 싣고, 합쳐 온 과거 표본을 하나씩 건넨다. 지우개 끝의 접촉을 삼키는 자리는 추적기에서 컨트롤러로 옮긴다. 일반 컨트롤은 지금처럼 지우개를 삼키고 [잉크 캔버스](ink-design.md)만 받는다.
+펜의 압력·기울기·지우개 표식을 포인터 이벤트에 싣고, 합쳐 온 과거 표본을 하나씩 건넨다. 지우개 끝의 접촉은 추적기가 그대로 건네고 컨트롤러가 가른다. 일반 컨트롤은 지우개를 삼키고 [잉크 캔버스](ink-design.md)만 받는다.
 
 공개 형식은 [ui_events.h](../include/luil/ui/ui_events.h)의 `pen_sample`, `pointer_moved_event`·`pointer_pressed_event`·`pointer_released_event`의 마지막 필드 `pen`, `pointer_cancelled_event`의 마지막 필드 `button_switch`다. 접촉과 제스처의 규칙은 [터치 제스처와 펜 입력](touch-pen-input-design.md)에 있다.
 
@@ -41,9 +41,9 @@ bool button_switch { false };
 
 비공개 형식.
 
-- `pointer_sample`(src/host/pointer_sequence.h)의 끝에 `std::optional<float> pressure`·`float tilt_x`·`float tilt_y`를 더한다. 추적기는 펜 표본이면 세 이벤트에 `pen`을 채운다.
-- `motion_pointer`(src/android/android_input.h)의 끝에 `pressure`·`tilt`·`orientation`(Android 축 값 그대로)을 더한다. 극좌표 기울기를 옮기는 순수 함수 `pen_tilt_of(tilt, orientation)`도 같은 헤더에 둔다(host test가 식을 잠근다).
-- `src/win32/surface_input.h`에 순수 도우미 둘을 더한다. `pen_values_of(const POINTER_PEN_INFO&)`는 마스크를 보고 압력(0~1024를 0~1로)과 기울기를 옮겨 `pen_values`로 돌려준다. `pen_history_order(entries, last_frame)`는 과거 표본 중 보낼 것의 자리(0번 현재 표본을 뺀, 오래된 것부터)를 돌려준다. frameId는 32비트에서 돌므로 차이를 부호 있는 값으로 본다.
+- `pointer_sample`(src/host/pointer_sequence.h)는 펜의 값을 `std::optional<float> pressure`·`float tilt_x`·`float tilt_y`에 싣는다. 추적기는 펜 표본이면 세 이벤트에 `pen`을 채운다.
+- `motion_pointer`(src/android/android_input.h)는 `pressure`·`tilt`·`orientation`(Android 축 값 그대로)을 싣는다. 극좌표 기울기를 옮기는 순수 함수 `pen_tilt_of(tilt, orientation)`도 같은 헤더에 있다(host test가 식을 잠근다).
+- `src/win32/surface_input.h`에 순수 도우미 둘이 있다. `pen_values_of(const POINTER_PEN_INFO&)`는 마스크를 보고 압력(0~1024를 0~1로)과 기울기를 옮겨 `pen_values`로 돌려준다. `pen_history_order(entries, last_frame)`는 과거 표본 중 보낼 것의 자리(0번 현재 표본을 뺀, 오래된 것부터)를 돌려준다. frameId는 32비트에서 돌므로 차이를 부호 있는 값으로 본다.
 
 ## 규칙
 
@@ -58,7 +58,7 @@ bool button_switch { false };
 - 표본 하나가 이동 이벤트 하나다. Android가 이미 그렇다(android_input.cpp). Win32도 같은 순서를 지킨다.
 - Win32는 luil이 쥔 펜 접촉의 `WM_POINTERUPDATE`에서 `POINTER_INFO::historyCount`가 1보다 크면 `GetPointerPenInfoHistory`를 부른다. 결과는 최근 것이 앞이라 뒤집어, 현재 표본 앞에 오래된 것부터 추적기에 넣는다. 표본마다 자기 `ptPixelLocation`·`PerformanceCount`(없으면 `dwTime`)로 자리와 시각을, 자기 마스크로 압력·기울기를 옮긴다. 버튼·수식 키는 현재 표본의 값이다.
 - 포인터마다 마지막으로 보낸 `frameId`를 들고 그보다 이른 표본은 거른다. 기록 조회가 실패하면 현재 표본만 보낸다. 접촉을 취소하지 않는다.
-- 웹뷰가 임자인 접촉은 지금처럼 원본(`historyCount` 포함)을 중계하고 기록을 읽지 않는다.
+- 웹뷰가 임자인 접촉은 원본(`historyCount` 포함)을 중계하고 기록을 읽지 않는다.
 
 지우개 삼킴.
 
@@ -86,8 +86,7 @@ bool button_switch { false };
 
 ### Win32
 
-- `window_surface::handle_pointer_message`만 고친다. 현재 표본은 이미 복사한 `input.pen`을 `pen_values_of`로 옮긴다. 과거 표본은 위 규칙대로 `GetPointerPenInfoHistory`를 부른다. 포인터별 마지막 `frameId`는 `pointer_owners_` 옆 멤버 하나다(window_surface.h).
-- `win32_window.cpp`는 고치지 않는다.
+- `window_surface::handle_pointer_message`가 맡는다. 현재 표본은 이미 복사한 `input.pen`을 `pen_values_of`로 옮긴다. 과거 표본은 위 규칙대로 `GetPointerPenInfoHistory`를 부른다. 포인터별 마지막 `frameId`는 `pointer_owners_` 옆 멤버 하나다(window_surface.h).
 - 합성 입력과 원격 연결은 기록이 비거나 압력 마스크가 없을 수 있다. 그때는 현재 표본과 빈 압력이다.
 
 ### Android

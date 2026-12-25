@@ -101,11 +101,11 @@ Caption close button과 Alt+F4는 `ui_window::close`를 호출한다. UI thread�
 
 주 창은 앱 하나의 수명을 쥔다 — 입력 pump, logic thread, composition device, 깨우기 신호가 거기 매여 있다. 그래서 독립 창이 남아 있어도 주 창을 파괴하지 않는다. 대신 주 창의 닫힘을 앱이 받아 정한다.
 
-- `ui_frame::close`가 비어 있으면 지금처럼 앱을 끝낸다. 다른 창도 함께 사라진다.
+- `ui_frame::close`가 비어 있으면 앱을 끝낸다. 다른 창도 함께 사라진다.
 - 있으면 주 창의 닫힘 요청(캡션 close, Alt+F4, 작업 표시줄 닫기, `ui_command::window_close`)에서 그 동작만 내고 아무것도 닫지 않는다. 보조 창의 `close`처럼 게시된 frame당 한 번이다.
 - 앱은 나머지 창을 남기려면 `ui_frame::main_hidden`으로 주 창을 숨긴다. 숨은 주 창은 작업 표시줄에서도 빠지고, 앱은 독립 창만으로 계속 돈다. 주 창이 소유한 창과 주 창에 앵커한 popup은 함께 숨지 않으므로 같은 frame에서 뺀다. 다시 보이려면 값을 거짓으로 돌린다.
 - 끝내려면 `ui_command::application_exit`를 낸다. 닫힘 훅을 거치지 않는 유일한 길이다. 숨은 주 창으로 돌다가 마지막 독립 창을 닫을 때 이것을 내는 것도 앱의 몫이다 — 내지 않으면 보이는 창 없이 프로세스가 남는다.
-- 세션 종료(로그오프·재시작)는 훅을 거치지 않고 끝낸다. 저장은 지금처럼 종료 메시지가 한다.
+- 세션 종료(로그오프·재시작)는 훅을 거치지 않고 끝낸다. 저장은 종료 메시지가 한다.
 - logic이나 input thread가 멈췄으면(`app_host::faulted`) 훅을 부르지 않고 끝낸다. 훅이 낸 메시지를 받을 logic이 없어, 훅을 단 앱의 창이 영영 닫히지 않는다. 앱에는 `app_delegate::on_runtime_failure`로 먼저 알린다 ([실행 중 실패](concepts/threading-model.md#실행-중-실패)).
 - logic thread도 창 명령을 낼 수 있다(`app_host::post_ui_command`, 어느 thread에서나). 비동기 작업의 결과를 기다렸다가 끝내는 앱은 작업이 끝난 뒤 `application_exit`(훅을 거치지 않는다)를 낸다. 사용자가 닫기를 다시 누른 것처럼 훅을 다시 거치려면 `window_close`를 낸다. 이 닫기는 훅의 frame당 한 번 빗장에 걸리지 않는다 — 작업이 frame 게시보다 먼저 끝나도 사라지지 않는다.
 - 앱 정의 UI 명령(`app_ui_command` — 셸 실행·파일 대화상자)과 화면 남기기·녹화(`capture_command`)도 logic thread가 직접 낸다(`app_host::post_app_ui_command`·`post_capture_command`, 어느 thread에서나). 오래 걸리는 작업이 끝난 순간 "결과 파일을 열어라"·"지금 화면을 남겨라"를 내는 길이다. element 액션이 돌려준 것과 **같은 큐**라 둘이 섞여도 낸 차례대로 UI thread의 `execute_app_ui_command`·캡처 경로에 간다. 플랫폼이 그 길(`wake_signals::app_ui_command`·`capture`)을 꽂지 않았으면 아무 일도 없다 — 클립보드 요청(`post_clipboard_request`)과 같은 규약이다. 남기기와 녹화를 하는 플랫폼인지는 `ui_platform_capabilities::screen_capture`로 먼저 묻는다.
@@ -200,7 +200,7 @@ Controller는 그 자리를 끌기의 자리로 쓴다(`drag_visual`).
 
 | 설정 | 하는 일 |
 | --- | --- |
-| `move` | 같은 막대 안의 순서 바꾸기. 대상 탭의 앞 반쪽이면 앞, 뒤 반쪽이면 뒤(`drop_side`)를 싣는다. 마지막 탭 뒤의 빈 곳은 마지막 탭의 뒤다. 순서가 그대로인 자리(자기 자신, 바로 앞 탭의 뒤 반쪽, 바로 뒤 탭의 앞 반쪽)는 받지 않아 강조도 서지 않는다. 받는 자리는 탭 테두리 대신 그 틈의 accent 세로 막대로 보인다. 있으면 예전의 `reorder`(moved, target) 대신 선다. |
+| `move` | 같은 막대 안의 순서 바꾸기. 대상 탭의 앞 반쪽이면 앞, 뒤 반쪽이면 뒤(`drop_side`)를 싣는다. 마지막 탭 뒤의 빈 곳은 마지막 탭의 뒤다. 순서가 그대로인 자리(자기 자신, 바로 앞 탭의 뒤 반쪽, 바로 뒤 탭의 앞 반쪽)는 받지 않아 강조도 서지 않는다. 받는 자리는 탭 테두리 대신 그 틈의 accent 세로 막대로 보인다. 있으면 `reorder`(moved, target) 대신 선다. |
 | `receive` | 다른 막대(다른 창)에서 끌어 온 탭을 그 틈에 넣자는 메시지. payload(`dragged_owner`가 탭 키, `container`가 출발 막대)를 그대로 싣는다. 탭이 없는 막대는 막대 전체가 끝의 틈이다(`target`이 비어 있다). |
 | `unclaimed_drop` | 탭을 받는 대상이 없는 자리에 놓았다는 메시지(payload + `drag_release`). 탭 키는 `payload.dragged_owner`이고 잡은 지점도 payload에 있다. 있으면 `reorder`·`move` 없이도 탭을 끌 수 있다. |
 | `outside_cursor` | 창 밖으로 끌고 나갔을 때의 커서(`drag_payload::outside_cursor`). |

@@ -129,5 +129,5 @@ Ctrl+Shift+T는 닫은 탭 복원이다. 일반 Tab과 Shift+Tab은 초점을 �
 ## 앱에 남는 코드
 
 examples/demo/common의 page_layout은 제목·간격·내용 높이를 모아 공용 scroll_area_element로 감싸는 조립 예다.
-프로젝트 고유의 메시지와 창·문서 상태는 demo에 남겼다. 필요한 페이지의 상태 처리와 build를 함께 참고한다.
+프로젝트 고유의 메시지와 창·문서 상태는 demo에 있다. 필요한 페이지의 상태 처리와 build를 함께 참고한다.
 목록·표·파일·이미지·HTTP·웹뷰 예제는 기능 색인에서 계속 접근할 수 있다.

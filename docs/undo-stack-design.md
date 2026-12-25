@@ -166,7 +166,7 @@ else if (message.get<undo_requested>() != nullptr)
 
 ## 플랫폼
 
-**Win32.** 플랫폼 호출이 없다. `src/win32`는 고치지 않는다. Ctrl+Z는 `key_pressed_event`로 오고 명령표가 맞춘다.
+**Win32.** 플랫폼 호출이 없다. Ctrl+Z는 `key_pressed_event`로 오고 명령표가 맞춘다.
 
 **Android.** Java 소스는 0줄이고 JNI도 unsupported도 없다. 순수 C++ 값이라 `luil_core_tests`가 기기에서 그대로 돈다. 외장 키보드의 Ctrl+Z는 `android_input.cpp`가 문자 키를 단축키 수정자와 함께일 때만 키로 올려 `key_z`가 된다. 하드웨어 키보드가 없으면 단축키가 없으므로 모바일의 노출(앱 바 단추, 텍스트 편집 메뉴)은 앱 몫이다. 텍스트 편집 메뉴(`src/host/text_edit_menu.cpp`)에는 되돌리기 항목이 없다. 칸의 기록은 칸의 것이다.
 

@@ -47,7 +47,7 @@ Android의 읽기는 비공개다 (`src/android/android_settings.h`).
 [[nodiscard]] bool read_reduce_motion(JNIEnv& env, jobject context);
 ```
 
-`window_metrics`의 새 칸은 꼬리에 둔다. `make_window_metrics`가 쓰는 위치 초기화와 `operator==`(기본)가 그대로 선다.
+`reduce_motion`은 `window_metrics`의 마지막 칸이다. `make_window_metrics`가 앞 칸을 위치로 초기화한다.
 
 ## 규칙
 
@@ -56,11 +56,11 @@ Android의 읽기는 비공개다 (`src/android/android_settings.h`).
 - 배율은 싣지 않는다. 앱이 정할 것은 줄일지 여부이고 Windows에는 배율이 없다.
 - 바뀔 때만 다시 알린다. 값이 같으면 메시지가 늘지 않는다. 크기·배율이 바뀌어 보내는 metrics도 지금 값을 싣는다.
 - 시작 값은 첫 metrics가 싣는다. Win32의 첫 metrics는 최초 `make_frame()` 앞에서 처리된다(`app_host::config::initial_messages`). Android는 첫 창이 설 때 알린다. 그 전까지 앱 상태의 기본값은 거짓이다.
-- 읽지 못하면 거짓이다. 움직임을 두는 쪽이 지금까지의 그림이다.
+- 읽지 못하면 거짓이다. 설정을 모르면 움직임을 둔다.
 - 앱은 새 전환을 시작할 때 `motion_duration`을 거친다. 길이 0이면 전환이 없다는 `transition`의 규칙이 그대로 선다.
 - 도는 중에 참으로 바뀌면 앱이 끝값으로 붙인다(`transition { to, to, {}, 0ms }`, 데모의 사이드바가 손으로 끌 때 쓰는 모양). 두면 남은 길이만큼 더 돌고 끝난다.
-- 보조 창은 시스템 값이라 창마다 다르지 않다. `ui_window::metrics` 콜백(세 값)은 바꾸지 않는다. 앱은 주 창 metrics로 받은 값을 보조 창 tree에도 쓴다.
-- UI thread의 element는 지금처럼 `draw_context::reduce_motion`·`update_context::reduce_motion`을 읽는다.
+- 보조 창은 시스템 값이라 창마다 다르지 않다. `ui_window::metrics` 콜백(세 값)은 이 값을 싣지 않는다. 앱은 주 창 metrics로 받은 값을 보조 창 tree에도 쓴다.
+- UI thread의 element는 `draw_context::reduce_motion`·`update_context::reduce_motion`을 읽는다.
 - 세 값짜리 `make_window_metrics_message`만 넓힌 앱은 이 값을 받지 못한다. 폭 등급(`width_class`)과 같은 규칙이다. 받으려면 `make_metrics_message`를 넓힌다.
 - 입력·초점·접근성·배율·테마·고대비와 닿는 곳이 없다.
 
@@ -90,9 +90,9 @@ window_metrics metrics { make_window_metrics(width, height, scale) };
 metrics.reduce_motion = reduce_motion_;
 return environment_.delegate->make_metrics_message(metrics);
 
-// WM_SETTINGCHANGE: 기존 갱신을 모두 한 뒤, 값이 달라졌으면 알린다.
+// WM_SETTINGCHANGE: 다른 갱신을 모두 한 뒤, 값이 달라졌으면 알린다.
 const bool was_reduced { std::exchange(reduce_motion_, read_reduce_motion()) };
-// ... 기존 갱신
+// ... 다른 갱신
 if (was_reduced != reduce_motion_)
     post_window_metrics();
 ```
@@ -116,7 +116,7 @@ Android API의 사실은 이렇다.
 
 - 멤버 `reduce_motion_`과 `refresh_reduce_motion()`. 다시 읽어 값이 달라졌으면 `dirty_`를 세우고 `post_metrics()`를 부른다.
 - `start()`에서 `refresh_system_theme()` 곁에서 한 번, `APP_CMD_RESUME`(설정 앱에서 돌아올 때, 고대비와 같은 이유)과 `APP_CMD_GAINED_FOCUS`(분할 화면처럼 재개 상태인 채 초점만 오가는 경우)에서 부른다. 글자 크기 표처럼 큰 조회가 아니므로 `refresh_system_settings()`에 묶지 않는다.
-- `post_metrics()`가 `metrics.reduce_motion`을 채우고, 같은 값 걸러내기에 `reported_reduce_motion_`을 더한다.
+- `post_metrics()`가 `metrics.reduce_motion`을 채우고, 같은 값 걸러내기가 `reported_reduce_motion_`도 견준다.
 - `render()`가 `state.reduce_motion = reduce_motion_`을 채운다.
 - `render()` 끝에서 `reduce_motion_`을 실은 `update_context` 하나를 지어 주 tree와 overlay의 `next_update`가 함께 쓴다.
 

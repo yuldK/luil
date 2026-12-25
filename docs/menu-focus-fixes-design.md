@@ -40,7 +40,7 @@ controller에는 공개 형식이 늘지 않는다. 비공개 상태에 네 칸�
 
 **X-3. Tab은 지금 자리를 대신하는 자리에서 센다.**
 
-- `move_focus`는 `std::find`가 실패하면 `tree->focus_stop_of(snapshot_.focused)`로 다시 찾는다. 찾으면 그 자리에서 한 칸 옮긴다. 그래도 순서에 없으면(앱 정책 `order_focus`가 걸렀다) 지금처럼 끝에서 시작한다.
+- `move_focus`는 `std::find`가 실패하면 `tree->focus_stop_of(snapshot_.focused)`로 다시 찾는다. 찾으면 그 자리에서 한 칸 옮긴다. 그래도 순서에 없으면(앱 정책 `order_focus`가 걸렀다) 끝에서 시작한다.
 - 훑기의 시작점은 `focus_order`와 같다. 가둠이 있으면 가둠에서, 없으면 root에서 내려간다. 가둠 밖의 자리는 순서에 없으므로 nullopt다.
 - 가장 바깥 묶음인 까닭은 `collect_focus_stops`가 처음 만난(가장 바깥) 묶음에서 멈추고 안쪽 묶음까지 함께 접기 때문이다.
 - 판정은 `ui_tree` 안에 둔다. 접기 규칙이 `collect_focus_stops`·`group_entry`와 한 파일에 서야 둘이 어긋나지 않는다. controller가 `ancestry_of`와 `within`으로 다시 짜면 이름 없는 컨테이너(빈 owner)가 여럿일 때 `find`가 엉뚱한 것을 답한다.
@@ -50,14 +50,14 @@ controller에는 공개 형식이 늘지 않는다. 비공개 상태에 네 칸�
 
 - 누를 때 hit 요소가 `left_click` 액션을 갖고 `accessibility().expanded`가 참이면 누른 표면의 tree(`shared_ptr<const ui_tree>`)를 누름 상태에 쥔다. 마우스는 `process_press`의 왼쪽 누름(`pressed_open_tree_`), 터치는 접촉을 만들 때(`touch_contact::open_tree`)다. 액션이 없으면 접근 정보를 읽지 않는다.
 - 액션만 떼어 쥐지 않는다. 드롭다운·묶음 상자의 클릭은 요소를 가리키는 람다(`[this, target]`)이고 메뉴 항목은 메뉴 설정을 가리키는 포인터를 쥔다. 누르는 사이 `set_tree`가 옛 tree를 놓으면 그 요소가 사라져 쥔 액션이 죽은 요소를 부른다(결정 3).
-- 뗌의 판정은 지금과 같다. 뗌 tree에서 같은 id 위에서 뗐는지, 활성인지, 끌기·길게 누르기가 아닌지를 본다. 클릭이 서면 쥔 tree에서 같은 id의 요소를 찾아 그 `left_click` 액션을 낸다. 문맥(자리·수식 키)은 뗌의 것이다. 더블 클릭 판정은 그대로다.
+- 뗌은 뗌 tree로 판정한다. 같은 id 위에서 뗐는지, 활성인지, 끌기·길게 누르기가 아닌지를 본다. 클릭이 서면 쥔 tree에서 같은 id의 요소를 찾아 그 `left_click` 액션을 낸다. 문맥(자리·수식 키)은 뗌의 것이다. 더블 클릭 판정은 그대로다.
 - 터치에서 숨은 부품(`hover_only`) 대신 조상이 탭을 받으면 누른 대상이 아니므로 뗌 tree의 액션이다.
 - 쥔 tree의 액션은 열린 tree가 지은 것이라 `set_open(false)`다. 바깥 누름의 `dismiss`도 `set_open(false)`이고 절대 메시지라 둘이 함께 와도 결과는 닫힘이다. frame이 게시되었든 아니든 같다.
 - 마우스 쪽은 `clear_press`가 지운다(`cancel_pointer_gesture`·드롭 유실도 그것을 부른다). 뗌은 판정 앞에서 `clear_press`를 부르므로 그 전에 지역으로 옮긴다. 터치 쪽은 접촉과 함께 버려진다. 탭 확정 앞에서 `clear_press`가 불리므로 접촉에 둔다. 누름 하나에 요소 하나라 쥐는 tree도 하나다.
-- 펼침을 알리지 않는 요소의 클릭은 지금처럼 뗌 tree의 액션이다. 누르는 동안 바뀐 상태로 실행하는 지금의 계약을 넓게 바꾸지 않는다.
+- 펼침을 알리지 않는 요소의 클릭은 뗌 tree의 액션이다. 누르는 동안 바뀐 상태로 실행하는 것이 보통의 계약이고, 펼친 요소만 예외다.
 - 표면은 popup 밖 누름이 실제로 닫았으면(`dismiss_popups`가 참) 그 누름에 `closed_popup`을 싣는다. Win32 마우스 누름(`WM_*BUTTONDOWN`)과 펜·터치 누름(`WM_POINTERDOWN`), Android의 overlay 밖 누름이다. 비클라이언트 누름은 luil 누름을 내지 않아 싣지 않는다.
 - controller는 `set_tree`·`set_surface_trees`가 갈아 끼우기 전의 tree를 한 벌 쥔다. 누를 때 hit 요소가 `left_click`을 갖지만 펼쳐 있지 않고 누름에 `closed_popup`이 있으면, 그 표면의 직전 tree에서 같은 id의 요소를 찾는다. 거기서 `left_click`이 있고 펼쳐 있었으면 직전 tree를 누름 상태에 쥔다. 뗌은 위와 같이 그 tree의 액션(`set_open(false)`)을 낸다.
-- `closed_popup`이 없는 누름은 직전 tree를 보지 않는다. 항목을 골라 닫힌 칸을 다시 누르면 그대로 연다. 직전 tree에서도 접혀 있던 요소(popup이 열린 동안 누른 다른 칸)도 지금처럼 뗌 tree의 액션이라 연다. popup이 열린 동안 누른 다른 요소의 클릭을 막지 않는다는 계약(결정 2)이 그대로 지켜진다.
+- `closed_popup`이 없는 누름은 직전 tree를 보지 않는다. 항목을 골라 닫힌 칸을 다시 누르면 그대로 연다. 직전 tree에서도 접혀 있던 요소(popup이 열린 동안 누른 다른 칸)도 뗌 tree의 액션이라 연다. popup이 열린 동안 누른 다른 요소의 클릭을 막지 않는다는 계약(결정 2)이 그대로 지켜진다.
 - 하위 메뉴가 열린 메뉴 항목도 `expanded`를 알린다(`menu_element.cpp`). 그 항목의 클릭은 `open_submenu(key)`라 누를 때의 것이어도 같은 메시지다. 초점이 서는 묶음 상자 머리(`group_element`의 제목 줄)는 `set_collapsed`가 있을 때만 `expanded`를 알린다. 펼친 머리의 클릭은 누를 때의 액션이고, `toggle`이 없으면 `set_collapsed(true)`, 있으면 `toggle`이다. `toggle`만 있는 묶음의 제목 줄은 펼침 상태가 없는 단추라 뗌 tree의 액션을 쓰며 펼침은 묶음에서만 읽힌다. 접을 길이 없는 묶음은 펼침을 알리지 않는다. 나무 행의 펼침 칸도 절대 메시지면 같다. 토글 메시지를 쓰는 앱 요소는 누를 때의 상태로 뒤집으므로 이것이 맞다.
 
 ## 결정

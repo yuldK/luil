@@ -35,7 +35,7 @@ Home·End(Shift 포함)는 열려 있어도 글 칸의 caret을 옮긴다. 편�
 
 열린 콤보(`open`이 참이고 `set_open`이 있다)는 root에 `set_focus_leave_action`을 달아, 키보드 초점이 콤보의 가지를
 떠나면 `set_open(false)`를 보낸다. Tab·Shift+Tab·보조 기술의 초점 이동은 플랫폼의 popup 닫힘(`pointer_press_outside`)에
-오지 않아, 이전에는 후보 popup이 떠 있는 채 ↑↓·Enter가 새 칸으로 가고 행만 눌렸다. 초점은 입력 칸(`:input`)에 서지만
+오지 않는다. 이 훅이 없으면 후보 popup이 떠 있는 채 ↑↓·Enter가 새 칸으로 가고 행만 눌린다. 초점은 입력 칸(`:input`)에 서지만
 훅은 root에 있어 칸에 선 초점이 떠나는 것을 받는다. 칸 안의 부품(펼침 단추)을 눌러도 초점은 칸에 남아 떠남이 아니다. 창의 비활성화(Alt+Tab)는 초점의 떠남이 아니라 이 훅은 서지 않는다. 그래도 후보는 닫힌다 — 활성 바뀜은 플랫폼 popup 닫힘(`activation_changed`)으로 오고 후보 popup의 `dismiss`는 계기를 가리지 않는다.
 주 창의 다른 자리를 누르면 플랫폼 닫힘과 이 훅이 함께 와 `set_open(false)`가 두 번 올 수 있다. 목표 상태를 나르는
 메시지라 거듭 와도 결과가 같다. 닫힌 콤보는 훅을 달지 않는다. 계약은 [keyboard-focus-design.md](keyboard-focus-design.md)의
@@ -43,6 +43,6 @@ Home·End(Shift 포함)는 열려 있어도 글 칸의 caret을 옮긴다. 편�
 
 ## 조상 전파 연동
 
-조상 전파(C0, [key-propagation-design.md](key-propagation-design.md))는 main에 들어와 있다. 생성자가
+조상 전파([key-propagation-design.md](key-propagation-design.md))를 쓴다. 생성자가
 `set_key_handler`로 `on_key`를 연결하므로 입력 칸이 쓰지 않은 키가 콤보로 온다. `ancestor_keys_connected()`는
-늘 참이며 옛 호출부를 위해 남겼다. 데스크톱 demo의 변경 작업대가 작성자 칸으로 이 경로를 쓴다.
+늘 참이다. 이 함수를 부르는 앱이 그대로 빌드되게 둔다. 데스크톱 demo의 변경 작업대가 작성자 칸으로 이 경로를 쓴다.

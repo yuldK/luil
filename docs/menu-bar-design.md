@@ -2,7 +2,7 @@
 
 창 위에 "파일·편집·보기" 같은 최상위 메뉴 줄을 세운다. 항목을 누르거나 키보드로 들어오면 그 아래에 기존 메뉴 popup이 뜨고, 열린 동안 ←/→와 hover로 이웃 메뉴로 옮긴다. 공개 형식은 [menu_bar_element.h](../include/luil/ui/menu_bar_element.h)의 `menu_bar_config`·`menu_bar_state`·`menu_bar_element`와 [menu_popup.h](../include/luil/app/menu_popup.h)의 `make_menu_bar_popup`이다.
 
-Alt를 눌렀다 다른 키 없이 떼면 막대 첫 항목에 서고, Alt+글자(접근 키), F10, 좌우 이동, Esc 단계가 된다. 막대가 있는 창에서는 Alt 뗌·Alt 글자 시스템 메시지를 OS에 넘기지 않는다. 막대는 제목 표시줄(caption) 아래 별도 줄이고 `caption_element`는 고치지 않는다. 막대가 기대는 controller 규칙 둘은 [menu-focus-fixes-design.md](menu-focus-fixes-design.md)에 있다.
+Alt를 눌렀다 다른 키 없이 떼면 막대 첫 항목에 서고, Alt+글자(접근 키), F10, 좌우 이동, Esc 단계가 된다. 막대가 있는 창에서는 Alt 뗌·Alt 글자 시스템 메시지를 OS에 넘기지 않는다. 막대는 제목 표시줄(caption) 아래 별도 줄이고 `caption_element`는 막대를 모른다. 막대가 기대는 controller 규칙 둘은 [menu-focus-fixes-design.md](menu-focus-fixes-design.md)에 있다.
 
 ## 문제
 
@@ -93,7 +93,7 @@ public:
 **자리와 그리기.** 막대는 앱이 caption 아래 줄에 놓는 요소다. 앱은 `preferred_size`의 높이에 창 배율을 곱해 줄을 잡고, 항목은 그 줄에 왼쪽부터 선다. 항목 폭은 글 폭(접근 키 덧붙임 포함)에 양옆 `menu_bar_item_padding`이다. 넘치면 오른쪽이 잘리고 키보드로는 닿는다. 글자 크기와 굵기는 메뉴 항목과 같다(`metrics.body_font_size`, `font_weights.body_text`).
 
 - 줄 바탕은 칠하지 않는다. 항목 바탕은 hover·키보드로 선 항목·열린 항목에서만 서고 색은 `text_button_background`([text_button_paint.h](../src/ui/text_button_paint.h))가 정한다. hover와 키보드로 선 항목은 hover 바탕, 열린 항목은 눌림 바탕이다.
-- `menu_bar_config::item_inset`(논리 픽셀, 기본 0)만큼 바탕의 위아래를 줄인다. 칸(눌리는 자리, 접근성 bounds)은 줄 전체 그대로이고 글은 줄 가운데에 선다. caption 바로 아래 붙는 막대에서 바탕이 줄 끝까지 닿지 않고 떠 있는 알약 모양이 된다. 기본 0이면 지금과 같다.
+- `menu_bar_config::item_inset`(논리 픽셀, 기본 0)만큼 바탕의 위아래를 줄인다. 칸(눌리는 자리, 접근성 bounds)은 줄 전체 그대로이고 글은 줄 가운데에 선다. caption 바로 아래 붙는 막대에서 바탕이 줄 끝까지 닿지 않고 떠 있는 알약 모양이 된다. 기본 0이면 줄이지 않는다.
 - 밑줄은 `state.keyboard`일 때만 1 논리 픽셀 선으로 긋는다. "(F)" 덧붙임은 늘 그린다. 폭이 상태마다 흔들리지 않는다.
 - 색은 팔레트 역할만 써서 고대비가 따라온다. 움직임이 없어 움직임 줄이기와 무관하다.
 
@@ -118,11 +118,11 @@ public:
 
 **controller.** `process_key`의 키 잡기 다음, 열린 메뉴 블록 앞에서 `active_menu_bar`를 찾는다. 키가 온 표면의 tree가 먼저이고 없으면 초점 표면이다.
 
-1. `alt_tap`, 그리고 `f10_activates`일 때 수식 키 없는 F10: 막대가 쉬면 세우고, 서 있거나 열려 있으면 `{}`다. Shift+F10은 지금처럼 컨텍스트 메뉴다.
+1. `alt_tap`, 그리고 `f10_activates`일 때 수식 키 없는 F10: 막대가 쉬면 세우고, 서 있거나 열려 있으면 `{}`다. Shift+F10은 컨텍스트 메뉴다.
 2. Alt만 눌린 글자·숫자 키가 접근 키와 맞으면 그 메뉴를 연다. 맞지 않으면 다음 단계로 흐른다. 키 처리기와 앱 정책보다 앞이라 같은 Alt+글자 명령보다 막대가 이긴다. `menu_bar_access_conflicts`가 그 겹침을 알린다.
 3. 막대가 서 있고 열리지 않았으면 `handle_key(event, false)`가 모든 키를 받는다. 막대의 것이 아닌 키는 삼킨다. 열린 메뉴가 갖지 않은 키를 삼키는 지금 규칙과 같다.
 4. 막대가 열려 있으면 메뉴 블록이 먼저다. `process_menu_key`가 깊이 0에서 쓰지 않은 ←/→는 `handle_key(event, true)`로 가고, 깊이 0의 Esc는 앱 정책의 `close_menu` 대신 그리로 간다. 막대가 열린 동안 깊이 0 메뉴는 막대의 것으로 본다(한 번에 하나만).
-5. 키보드로 연 막대 메뉴(`state.keyboard`)가 서거나 그 owner가 바뀌면 `update_focus`가 첫 활성 항목을 강조한다. ←/→로 옮긴 메뉴도 새 메뉴다. 포인터로 연 메뉴는 지금처럼 강조 없이 선다.
+5. 키보드로 연 막대 메뉴(`state.keyboard`)가 서거나 그 owner가 바뀌면 `update_focus`가 첫 활성 항목을 강조한다. ←/→로 옮긴 메뉴도 새 메뉴다. 포인터로 연 메뉴는 강조 없이 선다.
 6. 막대가 쉬지 않는 동안 `snapshot_.menu_keys`가 참이고 글자 입력(`character_typed_event`)은 버린다. 같은 키가 키로 온다(아래 Win32). 열리지 않고 선 막대(`open == false`)의 밖 누름과, 열림과 상관없이 막대 표면의 `surface_focus_lost_event`(결정 9)는 그 액션 앞에 `{}`를 더한다. 열린 동안의 바깥 누름은 popup dismiss의 몫이고 popup 표면 안의 누름은 메뉴의 것이라 더하지 않는다. 더하면 하위 메뉴가 있는 항목의 누름이 메뉴를 닫는다.
 
 **접근 키.** 막대 항목과 막대에서 연 메뉴의 항목(`menu_item_config::access_key`)이 받는다. 맞추기는 `key_code`(`key_a`…`key_z`, `key_0`…`key_9`)로 한다. 이름은 미국 배열 자리라 한국어 입력기가 켜져 있어도 같은 키가 맞는다. 메뉴 안에서 맞는 항목이 하나면 실행하고(하위 메뉴가 있으면 연다) 여럿이면 다음 것으로 강조만 옮긴다. 메뉴 안 접근 키는 `menu_keys` 동안만 받고, 그리기는 결정 8이다.
@@ -140,7 +140,7 @@ public:
 
 **접근성.** 막대는 `access_role::menu_bar`로 UIA MenuBar다. 이름은 `access_name`, 비면 기본 문구다. 항목은 `menu_item`이고 `expanded`가 `current == key && open`이다. `invokable()`이 `expanded`를 가진 요소의 Invoke를 빼므로 ExpandCollapse만 서고, expand는 `{ key, true, false }`, collapse는 `{}`다. `access_info::access_key`("Alt+F")를 UIA AccessKey 속성으로 낸다. 라벨의 "(F)"는 이름에 넣지 않는다.
 
-**기본 문구.** 막대의 기본 접근 이름 `menu_bar_name()`("메뉴 막대")을 [default_text.h](../src/ui/default_text.h) 끝에 더한다. "(F)"와 "Alt+F"는 기호와 키 이름이라 기본 문구가 아니다.
+**기본 문구.** 막대의 기본 접근 이름은 [default_text.h](../src/ui/default_text.h)의 `menu_bar_name()`("메뉴 막대")이다. "(F)"와 "Alt+F"는 기호와 키 이름이라 기본 문구가 아니다.
 
 ## 결정
 

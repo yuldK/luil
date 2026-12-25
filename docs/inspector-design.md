@@ -77,7 +77,7 @@ struct inspector_swatch { std::u8string_view name {}; ui_color color { 0 }; };
 ```
 
 ```cpp
-// include/luil/app/ui_frame.h: ui_frame의 꼬리에 둔다. src/host/frame_state.h: frame_state의 꼬리에 `const inspector_config* inspector`를 둔다.
+// include/luil/app/ui_frame.h: ui_frame의 칸이다. src/host/frame_state.h: frame_state는 `const inspector_config* inspector`로 받는다.
 inspector_config inspector {};
 
 // 앱은 상태 하나로 켠다. 켜는 단축키는 앱이 정한다 (같은 메시지를 메뉴와 단축키에 건다).
@@ -92,7 +92,7 @@ frame->inspector.kind_names = { { card_kind, u8"card" }, { chip_kind, u8"chip" }
 
 - overlay는 `draw_frame`에서 `ui_tree::draw` 바로 뒤에 그린다. tooltip과 끌기 그림 위다. 그리는 본문은 `src/host/inspector_overlay.cpp`에 두고 `draw_frame`과 `draw_overlay`는 호출만 한다. `frame_state`는 `const`라 tree, `interaction_snapshot`, frame을 바꾸지 않는다. 정보 상자와 팔레트 견본도 접근성 tree에 없다. 같은 글을 보조 기술로 읽히려면 앱이 `dump_tree`를 label로 올린다.
 - 켠다고 다시 그릴 계기가 늘지 않는다. 집은 요소가 바뀌는 것은 hover·초점 발행본이나 새 frame으로 오고, 그때 어차피 다시 그린다. 움직임이 없어 `next_update`를 답하지 않는다. [움직임 줄이기](reduce-motion-design.md)와 닿지 않는다.
-- `enabled`가 거짓이거나 tree가 없으면 `draw_frame`의 결과 픽셀은 전과 같다. 비용은 포인터 널 검사 하나다.
+- `enabled`가 거짓이거나 tree가 없으면 `draw_frame`의 결과 픽셀은 검사기가 없을 때와 같다. 비용은 포인터 널 검사 하나다.
 
 **집기.**
 

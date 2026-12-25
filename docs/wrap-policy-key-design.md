@@ -24,7 +24,7 @@ namespace luil {
 
     struct text_style
     {
-        // 한 줄 도우미의 줄바꿈 처리다. host가 frame의 스타일에서 읽어 `set_single_line_break`에 건다 (지금과 같다).
+        // 한 줄 도우미의 줄바꿈 처리다. host가 frame의 스타일에서 읽어 `set_single_line_break`에 건다.
         single_line_break line_break { single_line_break::space };
         // 여러 줄 글이 config에 정책을 적지 않았을 때의 정책이다.
         //  - label·markdown·여러 줄 칸·`text_block_style`의 `line_break`가 비면 이 값이다. 배치·측정은
@@ -54,7 +54,7 @@ struct measure_context
     const text_measurer* measurer { nullptr };
     const ui_metrics* metrics { nullptr };
     // 앱 스타일이다 (`arrange_context::style`에서 온다). 비어 있으면 내장 스타일(`default_ui_style`, LUIL_STYLE로 바꾼 값)이다.
-    //  - 끝에 더해 세 칸만 적은 초기화(`{ scale, &measurer, metrics }`, `{ .scale = 2.0f }`)가 그대로다.
+    //  - 끝 칸이라 앞의 세 칸만 적은 초기화(`{ scale, &measurer, metrics }`, `{ .scale = 2.0f }`)가 읽힌다.
     //  - 포인터만 들고 잰 뒤 잊는다 (`metrics`와 같다).
     const ui_style* style { nullptr };
 
@@ -62,7 +62,7 @@ struct measure_context
     [[nodiscard]] const ui_style& app_style() const noexcept;
     // config가 고른 정책이 있으면 그것, 없으면 앱 스타일의 `text.wrap_policy`다.
     [[nodiscard]] text::line_break_policy line_break_for(std::optional<text::line_break_policy> chosen) const noexcept;
-    // ... 나머지는 지금과 같다
+    // ...
 };
 
 // arrange_context
@@ -73,15 +73,15 @@ struct measure_context
 
 struct draw_context
 {
-    // ... `metrics`까지 지금과 같다
+    // ...
     ui_metrics metrics {};
     // 스타일의 여러 줄 정책이다 (`ui_style::text::wrap_policy`). 그리기에서 줄을 접는 길(배치한 줄 없이 부르는
     // `draw_text_block`)이 config 칸이 빈 글에 쓴다.
-    //  - 기본값은 struct 기본값이라 채우지 않은 문맥은 지금의 그림이다 (`metrics`와 같은 규칙이다).
+    //  - 기본값은 struct 기본값이라 채우지 않은 문맥은 어절 접기로 그린다 (`metrics`와 같은 규칙이다).
     //  - 배치에서 접은 줄을 그리는 label·markdown·여러 줄 칸·info_bar 본문은 이 값을 읽지 않는다.
     text::line_break_policy wrap_policy { text::line_break_policy::hangul_words };
     bool reduce_motion { false };
-    // ... 나머지는 지금과 같다
+    // ...
 };
 ```
 
@@ -125,7 +125,7 @@ luil::label_config title { .text = u8"설정을 저장했습니다", .wrap = tru
 
 **한 곳에 준다.** 앱이 스타일을 `make_arranged_tree`에 `shared_ptr`로 넘기면 tree가 그 값을 든다([테마와 글꼴](concepts/theming.md)). 배치 쪽은 `arrange_context::style`이 tree 끝까지 잇고(`for_child`) `measure()`가 측정 문맥으로 넘긴다. 그리기 쪽은 host가 `draw_frame`에서 `frame_style(state).text.wrap_policy`를 채우고, `frame_style`은 tree의 스타일을 먼저 읽는다. 그래서 다섯 인자 `draw_text_block`이 배치와 같은 정책으로 접는다. tree에 스타일을 싣지 않은 앱은 `ui_frame::style`에 같은 값을 주어야 한다.
 
-**닿지 않는 것.** 한 줄 도우미(`set_single_line_break`)와 `text.lineBreak`는 그대로다. 초점·입력·접근성 이름·UIA 글 범위는 원문이고, 화면 줄 단위 범위만 새 접은 줄을 따른다(지금과 같다). 배율·테마·고대비와 무관하다. 고대비에서 스타일의 색은 쓰이지 않지만 `text`·`metrics`처럼 색이 아닌 칸은 고대비에서도 앱의 값이다. 움직임이 없다.
+**닿지 않는 것.** 한 줄 도우미(`set_single_line_break`)와 `text.lineBreak`는 그대로다. 초점·입력·접근성 이름·UIA 글 범위는 원문이고, 화면 줄 단위 범위만 새 접은 줄을 따른다. 배율·테마·고대비와 무관하다. 고대비에서 스타일의 색은 쓰이지 않지만 `text`·`metrics`처럼 색이 아닌 칸은 고대비에서도 앱의 값이다. 움직임이 없다.
 
 ## 결정
 

@@ -64,7 +64,7 @@ config.number = luil::text_input_number {
 칸은 `text_input_number::change_to`가 있으면 이 함수로 증감을 맡는다.
 
 - **↑는 늘린다.** 막대와 목록은 아래쪽이 큰 값이라 ↑가 줄인다. 숫자 칸과 스핀 단추는 반대다. `key_step_target::up_increases`가 그 갈림이다.
-- ←/→·Home/End는 지금처럼 caret의 것이다. 한 줄 칸의 텍스트 경로가 ↑↓·PageUp/PageDown을 쓰지 않으므로, 그 넷만 증감으로 흐른다.
+- ←/→·Home/End는 caret의 것이다. 한 줄 칸의 텍스트 경로가 ↑↓·PageUp/PageDown을 쓰지 않으므로, 그 넷만 증감으로 흐른다.
 - 조합 중에는 증감하지 않고 키를 삼킨다.
 - 끝에 닿은 걸음도 삼킨다. 흘려보내면 PageDown이 바깥 스크롤로 새어 화면이 함께 뛴다(막대와 같은 이유).
 - 앱은 받은 글로 초안 전체를 바꾼다. `text_edit_command::replace_all`에 `offset = 글 길이`를 담아 `apply_text_edit`에 넘기면, 실행 취소 한 덩어리로 caret이 끝에 선다.
@@ -86,10 +86,10 @@ config.number = luil::text_input_number {
 
 ## 보조 기술
 
-- 이름은 `set_access_name`이 있으면 그것이고, 없으면 지금처럼 안내 글(placeholder)이다. 안내 글이 지워지면 칸이 이름을 잃으므로, 숫자 칸은 이름을 다는 편이 좋다.
+- 이름은 `set_access_name`이 있으면 그것이고, 없으면 안내 글(placeholder)이다. 안내 글이 지워지면 칸이 이름을 잃으므로, 숫자 칸은 이름을 다는 편이 좋다.
 - `access_info::invalid`·`error`가 오류 상태와 글을 싣는다. Windows UIA에서는 다음과 같이 보인다.
   - `IsDataValidForForm`: 오류 상태의 반대다.
-  - `HelpText`: 오류 글이 있으면 오류 글, 없으면 지금처럼 툴팁이다.
+  - `HelpText`: 오류 글이 있으면 오류 글, 없으면 툴팁이다.
   - `FullDescription`: 오류 글이다.
 - **알림**: 오류 글이 새로 생기거나 바뀌면 `UiaRaiseNotificationEvent`로 그 글을 읽게 한다(`ImportantMostRecent`, 활동 id `luil.input-error`). Narrator는 속성 변화만으로는 오류를 읽지 않는다. 이 함수는 Windows 10 1709부터 있으므로 실행 중에 찾아 쓰고, 없으면 속성 변화만 알린다. 오류 상태가 뒤집힐 때는 `IsDataValidForForm` 변화도 함께 쏜다.
 - 범위 값(RangeValue) 패턴은 싣지 않는다. 편집 칸에 Value와 RangeValue가 함께 있으면 읽기 프로그램마다 어느 값을 읽을지가 갈린다. 범위는 오류 글이 말한다.

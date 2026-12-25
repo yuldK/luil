@@ -58,7 +58,7 @@ UI thread는 "이 tree가 새 크기로 배치됐는가"를 앱의 협조 없이
 
 ### `UpdateLayeredWindow`가 보내지 않는 것
 
-`UpdateLayeredWindow`는 위치·크기를 바꿔도 `WM_WINDOWPOSCHANGING`·`WM_WINDOWPOSCHANGED`·`WM_SIZE`·`WM_MOVE`를 보내지 않는다. `GetWindowRect`와 `GetWindowPlacement`의 `rcNormalPosition`은 새 값을 돌려준다. 그 메시지들이 하던 일은 이렇게 옮겼다.
+`UpdateLayeredWindow`는 위치·크기를 바꿔도 `WM_WINDOWPOSCHANGING`·`WM_WINDOWPOSCHANGED`·`WM_SIZE`·`WM_MOVE`를 보내지 않는다. `GetWindowRect`와 `GetWindowPlacement`의 `rcNormalPosition`은 새 값을 돌려준다. 그 메시지들이 하는 일은 레이어드 표시에서 다음 자리가 맡는다.
 
 | 일 | 표준 표시 | 레이어드 표시 |
 | --- | --- | --- |

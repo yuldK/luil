@@ -1,6 +1,6 @@
 # 라이브러리 문구의 표 흡수와 지역 질의
 
-[문자열 표](i18n-design.md)의 첫 소비자로 라이브러리 기본 문구를 표로 옮긴다. `default_text.h`의 선언과 호출부는 그대로이고 `src/ui/default_text.cpp`의 몸통만 표 조회가 된다. 편집 메뉴의 두 벌, 시스템 강조색 라벨, 강조색 이름 25개도 같은 표 규칙으로 옮긴다. OS 지역 값은 주 첫 요일 하나만, 언어 고르기의 근거로 OS 표시 언어 하나를 공개 질의로 읽는다(결정 2). 새 공개 형식은 [platform_services.h](../include/luil/app/platform_services.h) 끝의 `user_first_weekday`·`user_ui_languages`와 [ui_theme.h](../include/luil/theme/ui_theme.h)의 `accent_label`이다.
+[문자열 표](i18n-design.md)의 첫 소비자는 라이브러리 기본 문구다. 부르는 쪽은 `default_text.h`의 함수만 보고, 그 함수의 몸통(`src/ui/default_text.cpp`)이 표를 조회한다. 편집 메뉴의 글, 시스템 강조색 라벨, 강조색 이름 25개도 같은 표 규칙을 따른다. OS 지역 값은 주 첫 요일 하나만, 언어 고르기의 근거로 OS 표시 언어 하나를 공개 질의로 읽는다(결정 2). 공개 형식은 [platform_services.h](../include/luil/app/platform_services.h)의 `user_first_weekday`·`user_ui_languages`와 [ui_theme.h](../include/luil/theme/ui_theme.h)의 `accent_label`이다.
 
 ## 문제
 
@@ -34,7 +34,7 @@
 first_weekday_ = luil::user_first_weekday();
 calendar.first_day = first_weekday_.value_or(std::chrono::Sunday);
 
-// src/ui/default_text.cpp: 선언과 호출부는 그대로다
+// src/ui/default_text.cpp: 몸통이 표를 조회한다
 std::u8string_view info_bar_close() noexcept
 {
     return library_text::text(library_strings(), library_text::key::info_bar_close);
@@ -72,12 +72,12 @@ std::u8string_view info_bar_close() noexcept
 | 시스템 강조색 | `system_accent_label` | 없음 |
 
 - enum 값을 받는 함수는 `<함수>_<값 이름>`이다. 낱말 묶음은 함수가 아니고 `default_text.cpp` 안에서만 찾는다. 이름은 `<요소>_<부품>` 규칙이다.
-- 한국어 글은 지금과 바이트까지 같다. 그래서 기존 기대값이 그대로다. 날짜는 ko `{year}년 {month}월 {day}일`, en `{month_name} {day}, {year}`다. 날 이름은 ko `{year}년 {month}월 {day}일 {weekday}`(요일은 긴 이름 "화요일"), en `{weekday}, {month_name} {day}, {year}`다. 기본 언어 ko 파일이 `arguments`로 `month_name`을 밝혀 en이 쓰게 한다.
-- 틀린 날(`ok()`가 거짓)의 날 이름은 요일 없는 `date_field_text` 문장이다(지금 "2026년 2월 30일"). 1~12 밖의 달은 `month_name`이 숫자 글자다.
-- 숫자는 지금처럼 숫자 글자를 직접 짓는다. 정수는 표의 `format`이 짓고 소수가 끼는 별점 값 글은 `append_number`로 지어 글 인자로 준다. 별점·색 판 값 글의 숫자 모양과 자릿점은 OS 서식을 따르지 않는다([default_text.h](../src/ui/default_text.h)). 언어별 문장만 표로 간다.
-- 영어 글은 저장소의 `en.json`에 있다. 편집 메뉴 여섯은 지금의 영어(`Copy` … `Copy link`) 그대로다. 요일 짧은 이름은 두 글자(`Su`, `Mo`)다. 날 칸 32 논리 픽셀 안에 든다.
+- 날짜는 ko `{year}년 {month}월 {day}일`, en `{month_name} {day}, {year}`다. 날 이름은 ko `{year}년 {month}월 {day}일 {weekday}`(요일은 긴 이름 "화요일"), en `{weekday}, {month_name} {day}, {year}`다. 기본 언어 ko 파일이 `arguments`로 `month_name`을 밝혀 en이 쓰게 한다.
+- 틀린 날(`ok()`가 거짓)의 날 이름은 요일 없는 `date_field_text` 문장이다("2026년 2월 30일"). 1~12 밖의 달은 `month_name`이 숫자 글자다.
+- 숫자는 숫자 글자를 직접 짓는다. 정수는 표의 `format`이 짓고 소수가 끼는 별점 값 글은 `append_number`로 지어 글 인자로 준다. 별점·색 판 값 글의 숫자 모양과 자릿점은 OS 서식을 따르지 않는다([default_text.h](../src/ui/default_text.h)). 언어별 문장만 표로 간다.
+- 영어 글은 저장소의 `en.json`에 있다. 편집 메뉴 여섯은 `Copy` … `Copy link`다. 요일 짧은 이름은 두 글자(`Su`, `Mo`)다. 날 칸 32 논리 픽셀 안에 든다.
 
-**편집 메뉴(결정 1).** `make_text_edit_menu`는 글을 `const string_lookup& strings`에서 찾는다(`src/host` 비공개). Android 호출부가 고르는 선호 목록은 비공개 순수 함수 `text_edit_menu_languages(앱 목록, OS 태그)`가 낸다. 앱이 `set_text_languages`로 정했으면 그 목록이고(빈 목록도 정한 것이라 라이브러리 기본 문구처럼 한국어다), 정하지 않았으면 OS 태그와 그 뒤의 `en`이다. 끝의 `en`은 지금처럼 한국어가 아닌 OS에서 영어로 물러서게 한다. 호출부는 그 목록으로 고른 조회를 `text_edit_menu_strings(OS 태그)`로 받는다. 생성 표 헤더가 `luil_core`의 비공개 include라 `android_app.cpp`가 있는 `luil` target에서는 표를 직접 부르지 않는다. Win32에는 라이브러리가 짓는 편집 메뉴가 없다.
+**편집 메뉴(결정 1).** `make_text_edit_menu`는 글을 `const string_lookup& strings`에서 찾는다(`src/host` 비공개). Android 호출부가 고르는 선호 목록은 비공개 순수 함수 `text_edit_menu_languages(앱 목록, OS 태그)`가 낸다. 앱이 `set_text_languages`로 정했으면 그 목록이고(빈 목록도 정한 것이라 라이브러리 기본 문구처럼 한국어다), 정하지 않았으면 OS 태그와 그 뒤의 `en`이다. 끝의 `en`은 한국어가 아닌 OS에서 영어로 물러서게 한다. 호출부는 그 목록으로 고른 조회를 `text_edit_menu_strings(OS 태그)`로 받는다. 생성 표 헤더가 `luil_core`의 비공개 include라 `android_app.cpp`가 있는 `luil` target에서는 표를 직접 부르지 않는다. Win32에는 라이브러리가 짓는 편집 메뉴가 없다.
 
 **시스템 강조색 라벨.** 표가 `src/text`에 서므로 `make_system_accent`(ui_theme.cpp)가 `system_accent_label`을 라이브러리 언어로 찾는다. 층이 뒤집히지 않는다. `system_accent()`는 부를 때마다 합성하므로 언어를 바꾸면 다음 조회부터 새 이름이다.
 

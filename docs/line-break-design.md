@@ -1,6 +1,6 @@
 # 줄 나눔 규칙
 
-글을 폭에서 접는 자리를 [UAX #14](https://www.unicode.org/reports/tr14/)의 줄 나눔 규칙으로 고른다. 하이픈·슬래시 뒤, 한자·가나 사이에서 바꾸고, 닫는 부호를 줄 머리에 두지 않고, NBSP와 WJ로 붙인 글은 떼지 않는다. 한국어는 지금처럼 어절에서 바꾼다. 공개 형식은 [line_break.h](../include/luil/text/line_break.h)의 `line_break_policy`·`line_break_opportunities`와 `text_layout_request::line_break`다. label·`text_block`·markdown·여러 줄 칸이 같은 규칙으로 접는다.
+글을 폭에서 접는 자리를 [UAX #14](https://www.unicode.org/reports/tr14/)의 줄 나눔 규칙으로 고른다. 하이픈·슬래시 뒤, 한자·가나 사이에서 바꾸고, 닫는 부호를 줄 머리에 두지 않고, NBSP와 WJ로 붙인 글은 떼지 않는다. 한국어는 어절에서 바꾼다. 공개 형식은 [line_break.h](../include/luil/text/line_break.h)의 `line_break_policy`·`line_break_opportunities`와 `text_layout_request::line_break`다. label·`text_block`·markdown·여러 줄 칸이 같은 규칙으로 접는다.
 
 ## 문제
 
@@ -46,7 +46,7 @@ namespace luil::text {
 ```cpp
 struct text_layout_request
 {
-    // text부터 styles까지는 지금과 같다. 끝에 더해 `{ .text = ..., .wrap = true }` 같은 지정 초기화가 그대로다.
+    // 앞의 칸은 글·글자 크기·폭·접기와 구간이다. `{ .text = ..., .wrap = true }`처럼 이 칸을 적지 않아도 된다.
     text::line_break_policy line_break { text::line_break_policy::hangul_words };
 };
 
@@ -58,8 +58,8 @@ struct text_area_config { /* ... */ std::optional<text::line_break_policy> line_
 ```
 
 - `label_element`는 `block_style`에서 `text_block_style::line_break`로 넘긴다. 나머지는 자기 `text_layout_request`에 싣는다.
-- config의 새 필드는 `wrap` 뒤(markdown은 끝)에 둔다. 지정 초기화는 필드를 건너뛸 수 있어 `{ .wrap = true, .max_lines = 2 }` 같은 기존 초기화가 그대로다.
-- 공개 헤더는 [luil.h](../include/luil/luil.h)의 `luil/text/grapheme.h` 옆에 더한다. `verify_umbrella_header.cmake`가 본다.
+- config의 `line_break`는 적지 않아도 된다. 지정 초기화는 필드를 건너뛸 수 있어 `{ .wrap = true, .max_lines = 2 }`처럼 적는다.
+- 공개 헤더는 [luil.h](../include/luil/luil.h)에 들어 있다. `verify_umbrella_header.cmake`가 본다.
 
 ### 비공개 구현
 
@@ -94,13 +94,13 @@ struct text_area_config { /* ... */ std::optional<text::line_break_policy> line_
 2. `fit`에서 매달리는 공백(`line_break_hangs`)을 글자소 단위로 건넌다. 건넌 자리가 후보이거나 문단 끝이면 거기서 자른다. 지금 "넘치는 자리가 공백이면 이어진 공백을 윗줄에 매단다"와 같다.
 3. 아니면 줄 처음 뒤, `fit` 이하의 마지막 후보에서 자른다.
 4. 그런 후보가 없으면 `fit`에서 자른다(비상 분할). URL·긴 숫자·칸보다 긴 한국어 어절이 이 길이다. 한 글자소도 들지 않으면 한 글자소는 둔다.
-5. 보이는 끝은 자른 자리에서 매달리는 공백을 걷어낸 자리다. 줄 폭과 `size()`에는 보이는 끝까지만 든다. 줄의 범위와 caret stop에는 매단 공백이 남는다. 접지 않은 마지막 줄의 공백은 지금처럼 입력 칸의 caret 자리라 폭에 남는다. `draw_text_block`의 끝·가운데 정렬도 접은 줄은 매단 공백을 뺀 폭(`trim_hanging_end`)으로 자리를 잡는다.
+5. 보이는 끝은 자른 자리에서 매달리는 공백을 걷어낸 자리다. 줄 폭과 `size()`에는 보이는 끝까지만 든다. 줄의 범위와 caret stop에는 매단 공백이 남는다. 접지 않은 마지막 줄의 공백은 입력 칸의 caret 자리라 폭에 남는다. `draw_text_block`의 끝·가운데 정렬도 접은 줄은 매단 공백을 뺀 폭(`trim_hanging_end`)으로 자리를 잡는다.
 6. native 길에서 줄 경계 문맥으로 폭이 늘어 다시 줄일 때도 앞 후보로 물러선다. 후보가 없을 때만 글자소로 물러선다. 자른 자리 앞이 매단 공백이면 넘친 폭이 그 공백 몫이라 줄이지 않는다.
 
-- 매다는 공백은 U+0020, U+3000, U+1680, U+205F, U+2000~U+200A 가운데 GL이 아닌 것 같은 너비 있는 Zs다. NBSP(U+00A0)·U+2007·U+202F는 GL이라 매달지 않는다. ZW(U+200B)는 Zs가 아니고 폭이 없어 걷어내지 않아도 같다. 탭은 지금처럼 글자로 둔다. U+3000의 줄 나눔 분류는 SP가 아니라 BA지만 Zs라 매단다.
+- 매다는 공백은 U+0020, U+3000, U+1680, U+205F, U+2000~U+200A 가운데 GL이 아닌 것 같은 너비 있는 Zs다. NBSP(U+00A0)·U+2007·U+202F는 GL이라 매달지 않는다. ZW(U+200B)는 Zs가 아니고 폭이 없어 걷어내지 않아도 같다. 탭은 글자로 둔다. U+3000의 줄 나눔 분류는 SP가 아니라 BA지만 Zs라 매단다.
 - 매다는 것은 그 공백 하나뿐인 글자소다. 공백 뒤 결합 부호는 공백과 한 글자소이고 보이는 글자라 매달지 않는다. 두 접기가 같은 규칙이다.
-- 문단은 지금처럼 CR·LF·CRLF로만 나눈다. 문단 안의 BK·NL(U+000B, U+000C, U+0085, U+2028, U+2029)은 `mandatory`로 보고하지만 접기는 바꿀 수 있는 후보로만 쓴다(결정 5).
-- 접기가 필요 없는 문단(폭에 다 들거나 `wrap`이 거짓)은 후보를 구하지 않는다. 지금처럼 `full.width <= request.width`에서 끝난다. `wrap_paragraph`는 첫 자리를 자를 때 한 번 구한다.
+- 문단은 CR·LF·CRLF로만 나눈다. 문단 안의 BK·NL(U+000B, U+000C, U+0085, U+2028, U+2029)은 `mandatory`로 보고하지만 접기는 바꿀 수 있는 후보로만 쓴다(결정 5).
+- 접기가 필요 없는 문단(폭에 다 들거나 `wrap`이 거짓)은 후보를 구하지 않는다. `full.width <= request.width`에서 끝난다. `wrap_paragraph`는 첫 자리를 자를 때 한 번 구한다.
 
 **두 접기**
 - `build_text_layout`과 `wrap_paragraph`는 `fit`을 찾는 방법이 다르고 그 뒤가 같다. 2~5단계를 `src/ui/line_fold.h`의 `choose_line_fold`로 모으고, 6단계의 물러서기는 `previous_line_fold`다. 두 곳은 후보와 글자소 경계, 줄 처음, `fit`을 넘기고 자른 자리·보이는 끝·끝이 매단 공백인지(`line_fold`)를 받는다.
@@ -133,7 +133,7 @@ struct text_area_config { /* ... */ std::optional<text::line_break_policy> line_
 
 ## 플랫폼
 
-- Win32: 순수 C++이고 `src/win32`를 고치지 않는다. 끈 구성과 켠 구성이 같은 표를 쓴다. TSF 조합 글도 표시 문서의 일부로 같은 규칙에 접힌다.
+- Win32: 순수 C++이고 플랫폼 호출이 없다. 끈 구성과 켠 구성이 같은 표를 쓴다. TSF 조합 글도 표시 문서의 일부로 같은 규칙에 접힌다.
 - Android: 같은 C++이고 Java 소스는 0줄이다. JNI도 부르지 않는다. unsupported인 부분은 없다.
 - 고지: Unicode 데이터는 글자소 표와 같은 Unicode License V3다. [third_party/unicode-LICENSE.txt](../third_party/unicode-LICENSE.txt)가 이미 `cmake/generate_notices.cmake`와 `cmake/install.cmake`에 걸려 있어 새 고지 파일은 없다. 생성물 머리말에 판과 출처를 적는다.
 

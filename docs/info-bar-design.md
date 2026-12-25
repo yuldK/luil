@@ -106,7 +106,7 @@ column.add_fit(std::make_unique<luil::info_bar_element>(std::move(bar)));  // �
 - `info_bar_action`: `text_button_element`(normal). `action_label`과 `action`이 둘 다 있을 때만 만든다. 하나만 있으면 눌러도 아무 일 없는 단추라 만들지 않는다.
 - `info_bar_close`: `button_element(codicons::icon_close, button_visual_role::toolbar)`. `close`가 있을 때만 만든다.
 - 둘 다 손 모양 커서이고 **Tab 자리다.** 만료가 있는 토스트가 비운 까닭(곧 사라지는 알림)이 상주 알림에는 없다.
-- kind 셋은 `ui_element_id.h`의 `end_of_library_kinds` 바로 위에 더한다.
+- kind 셋은 `ui_element_id.h`에 있다.
 
 **그리기.** 치수는 논리 픽셀이고 그릴 때 배율을 곱한다.
 

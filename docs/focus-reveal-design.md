@@ -73,7 +73,7 @@ return luil::route_reveal(tree, focused);
 - 한 겹만 보고 끝내면 초점이 화면 밖에 남는 자리가 있다 — 행은 안쪽 목록 안에서 보이는데 그 목록이 바깥 판에서 밀려 나가 있는 경우다.
 - Delta가 0인 겹은 메시지를 내지 않고, 전부 보이면 빈 목록이다. 표 있는 짝과 같은 방벽이다.
 
-[scroll_area_element](scroll-area-design.md)가 이 값을 스스로 세운다. 그 영역의 bounds는 스크롤 막대 칸까지 품어 안쪽 창보다 넓지만 `scroll_delta_to_reveal()`을 안쪽 창에 그대로 넘긴다. 그래서 휠과 reveal이 **같은 element를 이름 대고도** 마지막 행이 막대 밑에 남지 않는다. 표를 둘로 나눠야 했던 이유가 이 컨테이너에서는 사라진다.
+[scroll_area_element](scroll-area-design.md)가 이 값을 스스로 세운다. 그 영역의 bounds는 스크롤 막대 칸까지 품어 안쪽 창보다 넓지만 `scroll_delta_to_reveal()`을 안쪽 창에 그대로 넘긴다. 그래서 휠과 reveal이 **같은 element를 이름 대고도** 마지막 행이 막대 밑에 남지 않는다. 이 컨테이너에는 표를 둘로 나눌 일이 없다.
 
 표는 지워지지 않는다. `scroll_source`를 세우지 않은 컨테이너는 여전히 표로 이름 댄다.
 

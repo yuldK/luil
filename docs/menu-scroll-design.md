@@ -13,13 +13,13 @@ menu.scroll = [](float delta) { return luil::make_app_action(scroll_recent { del
 menu.scroll_to_percent = [](float percent) { return luil::make_app_action(scroll_recent_to { percent }); };
 ```
 
-- `maximum_height`가 0(기본)이면 지금과 같다. 높이는 항목 수로만 정해지고 기존 배치·raster가 그대로다.
+- `maximum_height`가 0(기본)이면 상한이 없다. 높이는 항목 수로만 정해지고 메뉴는 흐르지 않는다.
 - 흘린 양은 다른 흘리는 창처럼 **앱 상태**다. 게시된 tree는 그 값으로 배치되어 hit test와 그림이 같은 자리를 본다. 앱은 `scroll`의 변화량을 더하고 `menu_element::maximum_scroll_for(config)`로 [0, 끝]에 다듬는다. 다듬지 않아도 `arrange`가 다듬지만 상태가 범위 밖으로 쌓이면 되돌아올 때 그만큼 늦다.
 - `scroll`이 없으면 넘치는 메뉴도 흐르지 않고 아래가 잘린다. 상한을 둔 앱은 이것을 함께 준다.
 
 ## 치수
 
-- `height_for(config)`는 상한을 반영한다 (`min(내용, maximum_height)`). popup 크기는 지금처럼 이 값이다.
+- `height_for(config)`는 상한을 반영한다 (`min(내용, maximum_height)`). popup 크기는 이 값이다.
 - `content_height_for(config)`는 상한 없는 전체 높이다 (둘레 여백 포함).
 - `maximum_scroll_for(config)`는 둘의 차다. 넘치지 않으면 0이다.
 - `arrange`는 실제로 받은 창 높이로 다시 잰다. 다듬은 값은 `scroll_offset()`·`maximum_scroll()`로 읽는다.
@@ -34,7 +34,7 @@ menu.scroll_to_percent = [](float percent) { return luil::make_app_action(scroll
 
 ## 강조 따라가기
 
-↑↓·접근 키가 강조를 이 메뉴 안에서 옮기면 controller가 그 항목을 창 안으로 들이는 `scroll` 메시지를 함께 낸다 (`route_reveal`, [focus-reveal-design.md](focus-reveal-design.md)). 창은 둘레 여백 안이라 첫 항목을 들이면 흘린 양이 꼭 0이고 마지막 항목을 들이면 끝이다. 이미 보이는 항목이면 메시지가 없다. 흐르지 않는 메뉴는 지금처럼 빈 답이다. 포인터 hover는 보이는 항목 위에서만 일어나므로 따라가지 않는다.
+↑↓·접근 키가 강조를 이 메뉴 안에서 옮기면 controller가 그 항목을 창 안으로 들이는 `scroll` 메시지를 함께 낸다 (`route_reveal`, [focus-reveal-design.md](focus-reveal-design.md)). 창은 둘레 여백 안이라 첫 항목을 들이면 흘린 양이 꼭 0이고 마지막 항목을 들이면 끝이다. 이미 보이는 항목이면 메시지가 없다. 흐르지 않는 메뉴는 빈 답이다. 포인터 hover는 보이는 항목 위에서만 일어나므로 따라가지 않는다.
 
 휠로 강조를 창 밖까지 흘리거나 키보드로 연 메뉴의 첫 활성 항목이 창 밖에 있으면, 처음 누른 Enter나 하위 메뉴 열기 키는 항목을 보이게 하는 메시지만 낸다. 기본 항목과 접근 키도 같다. 앱이 새 배치를 게시해 항목이 보인 뒤 다시 눌러야 명령을 실행한다. 스크롤을 처리할 수 없어 항목이 계속 가려져 있으면 실행하지 않는다.
 
@@ -46,7 +46,7 @@ menu.scroll_to_percent = [](float percent) { return luil::make_app_action(scroll
 - 적어도 항목 한 줄과 둘레 여백만큼은 높다.
 - 앱이 `maximum_height`를 이미 주었으면 그대로 둔다.
 - 이렇게 정한 상한은 popup이 든 메뉴에만 적히고 앱이 쥔 `menu_config`에는 없다. 앱의 config로 부른 `maximum_scroll_for`는 0이라 그것으로 다듬으면 흘린 양이 0에 묶인다. 흘린 양의 끝은 돌려받은 popup의 tree 뿌리(`menu_element`)에서 `maximum_scroll()`로 읽는다.
-- 기본은 거짓이다. 그때는 지금처럼 아래에 두어 host가 민다.
+- 기본은 거짓이다. 그때는 아래에 두어 host가 민다.
 
 ## 접근성
 

@@ -9,7 +9,7 @@ luil::set_ui_typeface_families({ u8"Pretendard", u8"Malgun Gothic", u8"Segoe UI"
 
 목록은 DirectWrite에서 읽은 UTF-8 가족 이름이며 정렬과 중복 제거를 거친다. 조회에 실패하면 빈 목록을 반환한다. 기본 UI 글꼴은 앞에서부터 설치된 가족을 선택하며, 빈 목록이나 사용할 수 없는 이름만 지정하면 Segoe UI를 사용한다. 앱 시작 전에 설정한다. 호출 시 내부 글꼴 캐시를 비우지만 이미 만들어진 화면과 글꼴 객체를 갱신하지는 않는다.
 
-고른 글꼴에 없는 글자(한글·한자·이모지)는 기본으로 시스템이 사용자 언어에 맞는 대체 글꼴을 고른다. PC마다 다른 대체 글꼴이 나오지 않게 하려면 `luil::set_ui_fallback_families({ u8"Pretendard", u8"Malgun Gothic" })`로 대체 가족을 앞에서부터 정한다. 그 글자를 담은 첫 가족이 답이고 모두 없으면 시스템이 고른다. 앱 가족(`register_font_family`)이 같은 이름의 설치된 가족보다 앞서고, 굵기·기울임은 가족 안에서 가장 가까운 face다. 바꾸면 글꼴 cache와 글 배치 cache를 비워 다음 배치부터 새 순서로 재고 그린다. 빈 목록이면 지금과 같다.
+고른 글꼴에 없는 글자(한글·한자·이모지)는 기본으로 시스템이 사용자 언어에 맞는 대체 글꼴을 고른다. PC마다 다른 대체 글꼴이 나오지 않게 하려면 `luil::set_ui_fallback_families({ u8"Pretendard", u8"Malgun Gothic" })`로 대체 가족을 앞에서부터 정한다. 그 글자를 담은 첫 가족이 답이고 모두 없으면 시스템이 고른다. 앱 가족(`register_font_family`)이 같은 이름의 설치된 가족보다 앞서고, 굵기·기울임은 가족 안에서 가장 가까운 face다. 바꾸면 글꼴 cache와 글 배치 cache를 비워 다음 배치부터 새 순서로 재고 그린다. 빈 목록이면 시스템이 고른다.
 
 창은 만들 때 글꼴 registry의 글자 대체 해석기를 세운다 (한글·이모지처럼 고른 글꼴에 없는 글자). 창 없이 배치·그리기를 하는 프로세스는 `luil::scoped_registry_font_fallback`을 **배치 전에** 세워 같은 해석기를 얻고, 그것이 사라지면 앞의 해석기로 돌아간다 ([창 없는 frame 그리기](../frame-render-design.md)).
 

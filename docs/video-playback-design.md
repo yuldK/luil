@@ -66,7 +66,7 @@ $player = '.\build\vs2026-examples-release\examples\Release\luil_video.exe'
 
 ## macOS
 
-같은 공개 헤더(`luil::win32` 이름 공간의 `media_player`·`video_frame_player`)를 macOS에서 AVFoundation으로 세운다. 장 재생기 `video_frame_player`는 iOS에서도 macOS와 같은 몸으로 짓고, 표면 재생기 `media_player`는 iOS와 Android에 없다. 앱 코드와 예제의 화면·driver는 고치지 않는다. 몸은 [`media_player_macos.mm`](../src/macos/media_player_macos.mm)·[`video_frame_player_macos.mm`](../src/macos/video_frame_player_macos.mm)이고, 상태 짝·시각 변환·장 크기·URL 판별은 AppKit을 모르는 [`media_rules`](../src/macos/media_rules.h)다.
+같은 공개 헤더(`luil::win32` 이름 공간의 `media_player`·`video_frame_player`)를 macOS에서 AVFoundation으로 세운다. 장 재생기 `video_frame_player`는 iOS에서도 macOS와 같은 몸으로 짓고, 표면 재생기 `media_player`는 iOS와 Android에 없다. 앱 코드와 예제의 화면·driver는 플랫폼마다 같다. 몸은 [`media_player_macos.mm`](../src/macos/media_player_macos.mm)·[`video_frame_player_macos.mm`](../src/macos/video_frame_player_macos.mm)이고, 상태 짝·시각 변환·장 크기·URL 판별은 AppKit을 모르는 [`media_rules`](../src/macos/media_rules.h)다.
 
 | 경계 | Windows | macOS |
 | --- | --- | --- |
