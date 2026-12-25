@@ -1,5 +1,6 @@
 #include "luil/win32/media_player.h"
 
+#include "text/library_text.h"
 #include "win32/media_player_events.h"
 #include "win32/utf8.h"
 #include <windows.h>
@@ -10,9 +11,11 @@
 #include <wrl/client.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cassert>
 #include <cmath>
+#include <cstdio>
 #include <limits>
 #include <mutex>
 #include <optional>
@@ -59,13 +62,38 @@ namespace luil::win32 {
 
     namespace {
         using Microsoft::WRL::ComPtr;
+        using library_text::key;
 
-        bool result(const HRESULT value, std::u8string& error)
+        // OS 호출이 실패한 까닭이다. `message`는 `{code}` 자리가 있는 문구다.
+        [[nodiscard]] std::u8string failure_text(const key message, const HRESULT value)
+        {
+            char code[16] {};
+            (void)std::snprintf(code, sizeof(code), "0x%08lX", static_cast<unsigned long>(value));
+            const std::u8string hex { code, code + std::char_traits<char>::length(code) };
+            return library_text::format(library_strings(), message, std::array { string_argument { u8"code", hex } });
+        }
+
+        bool result(const HRESULT value, const key message, std::u8string& error)
         {
             if (SUCCEEDED(value))
                 return true;
-            error = u8"Media Foundation operation failed.";
+            error = failure_text(message, value);
             return false;
+        }
+
+        // OS를 부르기 전에 거절한 까닭이다. 코드가 없다. 늘 거짓이다.
+        bool refuse(const key message, std::u8string& error)
+        {
+            error = library_text::text(library_strings(), message);
+            return false;
+        }
+
+        [[nodiscard]] HRESULT set_position(IMFPMediaPlayer& player, const std::chrono::milliseconds position)
+        {
+            PROPVARIANT value {};
+            value.vt = VT_I8;
+            value.hVal.QuadPart = position.count() * 10000;
+            return player.SetPosition(MFP_POSITIONTYPE_100NS, &value);
         }
 
         struct media_callbacks
@@ -170,7 +198,7 @@ namespace luil::win32 {
                 try
                 {
                     if (FAILED(status))
-                        state_->error = u8"Media Foundation could not load or play the source.";
+                        state_->error = failure_text(key::video_error_read_media, status);
                     auto event { read_snapshot(header->pMediaPlayer, *state_) };
                     if (state_->deliver != nullptr)
                         state_->deliver(std::move(event));
@@ -240,21 +268,25 @@ namespace luil::win32 {
             window_class.lpfnWndProc = media_player::engine::window_proc;
             window_class.hInstance = GetModuleHandleW(nullptr);
             window_class.lpszClassName = class_name;
-            if (RegisterClassW(&window_class) == 0 && GetLastError() != ERROR_CLASS_ALREADY_EXISTS)
+            if (RegisterClassW(&window_class) == 0)
             {
-                error = u8"Could not register the native video surface.";
-                return nullptr;
+                if (const DWORD code { GetLastError() }; code != ERROR_CLASS_ALREADY_EXISTS)
+                {
+                    error = failure_text(key::video_error_window_surface, HRESULT_FROM_WIN32(code));
+                    return nullptr;
+                }
             }
             engine->window = CreateWindowExW(0, class_name, L"", WS_CHILD | WS_CLIPSIBLINGS, 0, 0, 0, 0, static_cast<HWND>(config.parent_window), nullptr, GetModuleHandleW(nullptr), engine.get());
             if (engine->window == nullptr)
             {
-                error = u8"Could not create the native video surface.";
+                const DWORD code { GetLastError() };
+                error = failure_text(key::video_error_window_surface, HRESULT_FROM_WIN32(code));
                 return nullptr;
             }
         }
         ComPtr<IMFPMediaPlayerCallback> callback {};
         callback.Attach(new media_callback { engine->callbacks });
-        if (result(MFPCreateMediaPlayer(nullptr, FALSE, MFP_OPTION_FREE_THREADED_CALLBACK, callback.Get(), engine->window, &engine->player), error) == false)
+        if (result(MFPCreateMediaPlayer(nullptr, FALSE, MFP_OPTION_FREE_THREADED_CALLBACK, callback.Get(), engine->window, &engine->player), key::video_error_create_player, error) == false)
         {
             if (engine->window != nullptr)
                 (void)DestroyWindow(engine->window);
@@ -266,17 +298,13 @@ namespace luil::win32 {
     bool media_player::open(const std::u8string_view source, std::u8string& error)
     {
         assert(GetCurrentThreadId() == engine_->thread);
-        if (source.empty() || source.find(char8_t {}) != std::u8string_view::npos || engine_->player == nullptr)
-        {
-            error = u8"Invalid media source or stopped player.";
-            return false;
-        }
+        if (engine_->player == nullptr)
+            return refuse(key::video_error_player_stopped, error);
+        if (source.empty() || source.find(char8_t {}) != std::u8string_view::npos)
+            return refuse(key::video_error_source, error);
         const auto wide { utf8_to_utf16(source) };
         if (wide.value.has_value() == false)
-        {
-            error = u8"Media source is not valid UTF-8.";
-            return false;
-        }
+            return refuse(key::video_error_source, error);
         ULONG_PTR generation {};
         {
             const std::scoped_lock lock { engine_->callbacks->gate };
@@ -290,7 +318,7 @@ namespace luil::win32 {
         //  - 번호를 매긴 뒤에 뗀다. 먼저 떼면 앞 `open`의 늦은 callback이 그 사이에 매체를 다시 건다.
         (void)engine_->player->ClearMediaItem();
         const HRESULT requested { engine_->player->CreateMediaItemFromURL(wide.value->c_str(), FALSE, generation, nullptr) };
-        if (result(requested, error))
+        if (result(requested, key::video_error_open, error))
             return true;
         // 청하지 못하면 사건이 오지 않는다. 앞 원본은 이미 뗐으므로 여는 중으로 남기지 않는다.
         const std::scoped_lock lock { engine_->callbacks->gate };
@@ -303,44 +331,49 @@ namespace luil::win32 {
     bool media_player::play(std::u8string& error)
     {
         assert(GetCurrentThreadId() == engine_->thread);
-        return result(engine_->player != nullptr ? engine_->player->Play() : MF_E_SHUTDOWN, error);
+        if (engine_->player == nullptr)
+            return refuse(key::video_error_player_stopped, error);
+        return result(engine_->player->Play(), key::video_error_play, error);
     }
 
     bool media_player::pause(std::u8string& error)
     {
         assert(GetCurrentThreadId() == engine_->thread);
-        return result(engine_->player != nullptr ? engine_->player->Pause() : MF_E_SHUTDOWN, error);
+        if (engine_->player == nullptr)
+            return refuse(key::video_error_player_stopped, error);
+        return result(engine_->player->Pause(), key::video_error_pause, error);
     }
 
     bool media_player::rewind(std::u8string& error)
     {
         assert(GetCurrentThreadId() == engine_->thread);
-        return result(engine_->player != nullptr ? engine_->player->Stop() : MF_E_SHUTDOWN, error) && seek(std::chrono::milliseconds { 0 }, error);
+        if (engine_->player == nullptr)
+            return refuse(key::video_error_player_stopped, error);
+        return result(engine_->player->Stop(), key::video_error_rewind, error)
+            && result(set_position(*engine_->player.Get(), std::chrono::milliseconds { 0 }), key::video_error_rewind, error)
+        ;
     }
 
     bool media_player::seek(const std::chrono::milliseconds position, std::u8string& error)
     {
         assert(GetCurrentThreadId() == engine_->thread);
-        if (position.count() < 0 || position.count() > std::numeric_limits<LONGLONG>::max() / 10000 || engine_->player == nullptr)
-        {
-            error = u8"Invalid media seek position or stopped player.";
-            return false;
-        }
-        PROPVARIANT value {};
-        value.vt = VT_I8;
-        value.hVal.QuadPart = position.count() * 10000;
-        return result(engine_->player->SetPosition(MFP_POSITIONTYPE_100NS, &value), error);
+        if (engine_->player == nullptr)
+            return refuse(key::video_error_player_stopped, error);
+        if (position.count() < 0 || position.count() > std::numeric_limits<LONGLONG>::max() / 10000)
+            return refuse(key::video_error_value, error);
+        return result(set_position(*engine_->player.Get(), position), key::video_error_seek, error);
     }
 
     bool media_player::volume(const float value, const bool muted, std::u8string& error)
     {
         assert(GetCurrentThreadId() == engine_->thread);
-        if (std::isfinite(value) == false || value < 0.0f || value > 1.0f || engine_->player == nullptr)
-        {
-            error = u8"Invalid media volume or stopped player.";
-            return false;
-        }
-        return result(engine_->player->SetVolume(value), error) && result(engine_->player->SetMute(muted), error);
+        if (engine_->player == nullptr)
+            return refuse(key::video_error_player_stopped, error);
+        if (std::isfinite(value) == false || value < 0.0f || value > 1.0f)
+            return refuse(key::video_error_value, error);
+        return result(engine_->player->SetVolume(value), key::video_error_volume, error)
+            && result(engine_->player->SetMute(muted), key::video_error_volume, error)
+        ;
     }
 
     void media_player::set_video_bounds(const rect_f bounds, const bool visible) noexcept

@@ -2271,6 +2271,49 @@ TEST_CASE("media: a missing or non-media file reports failed with a native error
     }
 }
 
+TEST_CASE("media: refusals are told in the library strings and name what was wrong", "[selected][media]")
+{
+    // 언어를 정하지 않은 process의 라이브러리 문구는 한국어다.
+    require_media_foundation();
+    const luil::win32::com_sta_scope com {};
+    std::u8string error {};
+    // 창이 아닌 부모에는 표면을 만들 수 없다. 코드는 ERROR_INVALID_WINDOW_HANDLE이다.
+    CHECK(luil::win32::media_player::create({ .parent_window = reinterpret_cast<void*>(std::uintptr_t { 1 }) }, error) == nullptr);
+    CHECK(error == u8"창의 영상 표면 생성 실패 · 0x80070578");
+
+    const auto player { luil::win32::media_player::create({}, error) };
+    REQUIRE(player != nullptr);
+    const std::u8string not_utf8 { static_cast<char8_t>(0xff), static_cast<char8_t>(0xfe) };
+    for (const std::u8string& source : { std::u8string {}, std::u8string { u8"a\0b", 3 }, not_utf8 })
+    {
+        error.clear();
+        CHECK_FALSE(player->open(source, error));
+        CHECK(error == u8"올바르지 않은 미디어 원본");
+    }
+    error.clear();
+    CHECK_FALSE(player->seek(-1ms, error));
+    CHECK(error == u8"범위를 벗어난 재생 위치나 음량");
+    error.clear();
+    CHECK_FALSE(player->volume(1.5f, false, error));
+    CHECK(error == u8"범위를 벗어난 재생 위치나 음량");
+
+    player->stop();
+    const std::vector<std::function<bool()>> operations {
+        [&] { return player->open(u8"clip.mp4", error); }
+        , [&] { return player->play(error); }
+        , [&] { return player->pause(error); }
+        , [&] { return player->rewind(error); }
+        , [&] { return player->seek(0ms, error); }
+        , [&] { return player->volume(1.0f, false, error); }
+    };
+    for (const auto& operation : operations)
+    {
+        error.clear();
+        CHECK_FALSE(operation());
+        CHECK(error == u8"멈춘 재생기");
+    }
+}
+
 TEST_CASE("media: a snapshot of a failed player carries the reason until the next open", "[selected][media]")
 {
     require_media_foundation();
@@ -2290,7 +2333,9 @@ TEST_CASE("media: a snapshot of a failed player carries the reason until the nex
     CHECK(shot.state == luil::win32::media_state::failed);
     CHECK(shot.native_error != 0);
     CHECK(shot.native_error == told.native_error);
-    CHECK_FALSE(shot.error.empty());
+    // 글은 라이브러리 문구 표의 것이고 실패 코드를 담는다.
+    CHECK(shot.native_error == HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND));
+    CHECK(shot.error == u8"미디어 읽기 실패 · 0x80070002");
     CHECK(shot.error == told.error);
 
     // 새로 열면 앞 원본의 까닭은 남지 않는다.
