@@ -50,6 +50,8 @@ namespace luil::win32 {
             return differs(reinterpret_cast<const MFP_STOP_EVENT&>(header).pMediaItem, opening);
         case MFP_EVENT_TYPE_PLAYBACK_ENDED:
             return differs(reinterpret_cast<const MFP_PLAYBACK_ENDED_EVENT&>(header).pMediaItem, opening);
+        case MFP_EVENT_TYPE_MEDIAITEM_CLEARED:
+            return true;
         default:
             return false;
         }
@@ -283,7 +285,19 @@ namespace luil::win32 {
             engine_->callbacks->error.clear();
             engine_->callbacks->native_error = 0;
         }
-        return result(engine_->player->CreateMediaItemFromURL(wide.value->c_str(), FALSE, generation, nullptr), error);
+        // 앞 원본을 떼지 않으면 새 원본을 열지 못했을 때 그대로 재생되고, 그 사건은 번호가 달라 버려져 앱이 모른다.
+        //  - 멈추기만 하면 실패한 뒤의 `play`가 앞 원본을 다시 튼다.
+        //  - 번호를 매긴 뒤에 뗀다. 먼저 떼면 앞 `open`의 늦은 callback이 그 사이에 매체를 다시 건다.
+        (void)engine_->player->ClearMediaItem();
+        const HRESULT requested { engine_->player->CreateMediaItemFromURL(wide.value->c_str(), FALSE, generation, nullptr) };
+        if (result(requested, error))
+            return true;
+        // 청하지 못하면 사건이 오지 않는다. 앞 원본은 이미 뗐으므로 여는 중으로 남기지 않는다.
+        const std::scoped_lock lock { engine_->callbacks->gate };
+        engine_->callbacks->state = media_state::failed;
+        engine_->callbacks->error = error;
+        engine_->callbacks->native_error = requested;
+        return false;
     }
 
     bool media_player::play(std::u8string& error)
