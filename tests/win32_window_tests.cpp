@@ -905,6 +905,7 @@ TEST_CASE("The window runner hands the app interaction preferences to the contro
 TEST_CASE("A UI Automation client reads the keys that move a row", "[win32][uia][.uia-client-move-keys]")
 {
     // 화면 읽기 프로그램이 쓰는 것과 같은 client로 읽는다. client가 붙으면 그 프로세스의 뒤 test도 UIA 사건을 내므로 숨긴다.
+    // `ctest -L desktop`은 이 표지를 따로 넣어 돌린다.
     luil::list_config list {};
     list.owner = u8"list";
     list.row_height = 30.0f;
