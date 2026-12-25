@@ -1048,19 +1048,40 @@ namespace luil {
             double points { 0.0 };
             // 선끼리 만나거나 가로지르는 자리의 수다.
             double crossings { 0.0 };
+            // 그 가운데 선끼리 정말로 꿰뚫고 지나가, 합친 결과에 점으로 남는 자리의 수다.
+            double crossed { 0.0 };
             // 여기까지 합치는 일이다 (요소 수로 바꾼 값).
             double work { 0.0 };
+            // 바깥 요소의 좌표에 놓인 선들이다. 자리를 모르거나 모으는 상한을 다 썼으면 비어 있다.
+            std::vector<outline_segment> segments {};
         };
 
-        // 윤곽의 점과 스스로 가로지르는 자리를 센다. 곡선은 조절점을 감싼 사각형이 겹치면 가로지르는 것으로 본다.
+        // 선 하나를 다른 요소로 넘기는 일이다. `maximum_outline_checks`에서 빼므로 모으는 선의 메모리도 여기서 막힌다.
+        constexpr std::uint64_t svg_segment_checks { 128 };
+
+        // 선 말고는 모두 옮겨 적고, 선은 상한이 남았을 때만 옮긴다. 하나를 `use` 여럿이 부르면 부를 때마다 옮긴다.
+        [[nodiscard]] svg_outline borrow_outline(const svg_outline& other, std::uint64_t& checks)
+        {
+            svg_outline outline { .measured = other.measured, .placed = other.placed, .bounds = other.bounds, .points = other.points, .crossings = other.crossings, .crossed = other.crossed, .work = other.work };
+            if (const std::uint64_t cost { svg_segment_checks * other.segments.size() }; cost <= checks)
+            {
+                checks -= cost;
+                outline.segments = other.segments;
+            }
+            return outline;
+        }
+
+        // 윤곽의 점과 스스로 가로지르는 자리를 센다. 곡선은 조절점을 감싼 사각형이 겹치면 가로지르는 것으로 본다. 한 경로가 같은
+        // 선을 거듭 지나면 겹친 짝의 일을 더한다.
         void measure_path(const SkPath& path, svg_outline& outline, std::uint64_t& checks)
         {
-            std::vector<outline_segment> segments {};
+            std::vector<outline_segment>& segments { outline.segments };
             SkPathIter iterator { path.iter() };
             while (const std::optional<SkPathIter::Rec> part { iterator.next() })
             {
-                if (part->fVerb != SkPathVerb::kMove)
-                    segments.push_back({ SkRect::BoundsOrEmpty(part->fPoints), part->fPoints.front(), part->fPoints.back(), part->fVerb == SkPathVerb::kLine || part->fVerb == SkPathVerb::kClose });
+                if (part->fVerb == SkPathVerb::kMove)
+                    continue;
+                segments.push_back({ outline_bounds(part->fPoints), part->fPoints.front(), part->fPoints.back(), part->fVerb == SkPathVerb::kLine || part->fVerb == SkPathVerb::kClose });
             }
             outline.points = static_cast<double>(segments.size());
             outline.crossings = outline.points * outline.points / 2.0;
@@ -1068,8 +1089,15 @@ namespace luil {
             outline.placed = path.isFinite();
 
             std::uint64_t crossings { 0 };
-            if (visit_near_segments(segments, checks, [&crossings](const outline_segment& one, const outline_segment& other) { crossings += segments_touch(one, other) ? 1 : 0; }))
+            outline_overlaps overlaps { segments };
+            const auto count_pair = [&](const outline_segment& one, const outline_segment& other) {
+                crossings += segments_touch(one, other) ? 1 : 0;
+                outline.crossed += segments_cross(one, other) ? 1.0 : 0.0;
+                overlaps.add(one, other);
+            };
+            if (visit_near_segments(segments, checks, count_pair))
                 outline.crossings = static_cast<double>(crossings);
+            outline.work = overlap_work(overlaps.pairs(), overlaps.depth());
         }
 
         // `transform`에 적은 변환을 차례로 이은 것이다. 모듈이 읽는 것과 같다고 할 수 없으면 빈 값이다 — 모듈은 하나라도
@@ -1207,11 +1235,14 @@ namespace luil {
                 return std::ranges::find(lengths, name, &length::name)->value;
             };
             svg_outline& own { result.own };
-            const auto place = [&own, plain](const double points, const SkRect& bounds) {
+            const auto place = [&own, plain](const double points, const SkPath& path) {
+                const SkRect& bounds { path.getBounds() };
                 own.points = points;
                 own.crossings = points;
                 own.bounds = bounds;
                 own.placed = plain && bounds.isFinite();
+                if (own.placed)
+                    append_segments(path, 0, own.segments);
             };
             switch (element.outline)
             {
@@ -1232,23 +1263,27 @@ namespace luil {
                     }
                     own.points = std::max(own.points, outline.points);
                     own.crossings = std::max(own.crossings, outline.crossings);
+                    own.crossed = std::max(own.crossed, outline.crossed);
+                    own.work = std::max(own.work, outline.work);
                     own.bounds = outline.bounds;
                     own.placed = outline.placed && data.size() == 1;
+                    if (own.placed)
+                        own.segments = std::move(outline.segments);
                 }
                 break;
             case svg_outline_kind::rectangle:
                 // 모서리를 둥글리면 모서리마다 곡선이 하나씩 더 든다.
-                place(at("rx") != 0.0f || at("ry") != 0.0f || plain == false ? 8.0 : 4.0, SkRect::MakeXYWH(at("x"), at("y"), at("width"), at("height")));
+                place(at("rx") != 0.0f || at("ry") != 0.0f || plain == false ? 8.0 : 4.0, SkPath::Rect(SkRect::MakeXYWH(at("x"), at("y"), at("width"), at("height"))));
                 break;
             case svg_outline_kind::ellipse:
             {
                 const float across { std::max(at("r"), at("rx")) };
                 const float down { std::max(at("r"), at("ry")) };
-                place(4.0, SkRect::MakeLTRB(at("cx") - across, at("cy") - down, at("cx") + across, at("cy") + down));
+                place(4.0, SkPath::Oval(SkRect::MakeLTRB(at("cx") - across, at("cy") - down, at("cx") + across, at("cy") + down)));
                 break;
             }
             case svg_outline_kind::line:
-                place(1.0, SkRect::MakeLTRB(at("x1"), at("y1"), at("x2"), at("y2")).makeSorted());
+                place(1.0, SkPath::Line({ at("x1"), at("y1") }, { at("x2"), at("y2") }));
                 break;
             case svg_outline_kind::text:
                 own.points = element.letters * svg_letter_points;
@@ -1268,13 +1303,16 @@ namespace luil {
         // 자식이나 부른 것의 윤곽을 모듈이 합치는 순서대로 모은다.
         //  - 묶음은 자식마다 한 번씩 합치고(`SkSVGContainer`), 요소에 걸린 `clip-path`도 한 번 더 자른다.
         //  - 자리를 아는 둘이 떨어져 있으면 서로 가로지르지 않는다. 그 밖에는 모든 선이 가로지르는 것으로 본다.
-        [[nodiscard]] svg_outline join_outlines(const svg_element& element, const svg_placed_outline& placed, const std::vector<svg_outline>& parts, const double limit)
+        //  - 앞에서 정말로 가로지른 자리는 합친 결과의 점이 되어, 뒤의 합치기마다 다시 거친다. 이것은 만나는 자리를 하나씩 견주어
+        //    세고, 자리를 모르는 것끼리는 세지 않는다.
+        [[nodiscard]] svg_outline join_outlines(const svg_element& element, const svg_placed_outline& placed, std::vector<svg_outline>& parts, const double limit, std::uint64_t& checks)
         {
             svg_outline joined { .placed = placed.transform.has_value() };
             for (const svg_outline& part : parts)
             {
                 joined.points += part.points;
                 joined.crossings += part.crossings;
+                joined.crossed += part.crossed;
                 joined.work += part.work;
                 joined.placed = joined.placed && part.placed;
                 // 선처럼 넓이가 없는 자리도 빼지 않는다.
@@ -1294,12 +1332,58 @@ namespace luil {
                 return joined;
             }
 
+            // 선들을 모아 바깥 요소의 좌표로 옮긴다.
+            const auto gather = [&joined, &parts](const bool numbered) {
+                for (std::size_t index { 0 }; index < parts.size(); ++index)
+                {
+                    std::vector<outline_segment>& segments { parts[index].segments };
+                    if (parts[index].placed == false)
+                        continue;
+                    if (numbered)
+                        for (outline_segment& segment : segments)
+                            segment.outline = static_cast<std::uint32_t>(index);
+                    if (joined.segments.empty())
+                        joined.segments = std::move(segments);
+                    else
+                        joined.segments.insert(joined.segments.end(), segments.begin(), segments.end());
+                }
+            };
+            const auto leave = [&joined, &placed] {
+                if (joined.placed == false)
+                    joined.segments.clear();
+                else if (placed.transform->isIdentity() == false)
+                    for (outline_segment& segment : joined.segments)
+                        segment = { placed.transform->mapRect(segment.bounds), placed.transform->mapPoint(segment.from), placed.transform->mapPoint(segment.to), segment.straight };
+            };
             const double operations { static_cast<double>(parts.size()) - (element.outline == svg_outline_kind::container ? 0.0 : 1.0) };
             if (operations <= 0.0)
+            {
+                gather(false);
+                leave();
                 return joined;
+            }
             joined.work += joined.points * joined.points * (operations + 2.0) / outline_points_per_element;
             if (joined.work > limit)
                 return joined;
+
+            gather(true);
+            std::vector<double> crossed(parts.size());
+            const auto count_pair = [&crossed](const outline_segment& one, const outline_segment& other) {
+                if (one.outline != other.outline && segments_cross(one, other))
+                    crossed[std::max(one.outline, other.outline)] += 1.0;
+            };
+            // 견주는 상한을 다 썼으면 센 데까지만 쓴다.
+            static_cast<void>(visit_near_segments(joined.segments, checks, count_pair));
+            double points { 0.0 };
+            double settled { 0.0 };
+            for (std::size_t index { 0 }; index < parts.size(); ++index)
+            {
+                points += parts[index].points;
+                joined.work += settled * (settled + 2.0 * points) / outline_points_per_element;
+                settled += parts[index].crossed + crossed[index];
+            }
+            joined.crossed = settled;
+            leave();
             for (std::size_t first { 0 }; first < parts.size(); ++first)
             {
                 for (std::size_t second { first + 1 }; second < parts.size(); ++second)
@@ -1398,8 +1482,11 @@ namespace luil {
                         for (const std::uint32_t definition : definitions)
                         {
                             const svg_outline& other { outlines[definition] };
+                            if (definitions.size() == 1)
+                                outline = borrow_outline(other, outline_checks);
                             outline.points = std::max(outline.points, other.points);
                             outline.crossings = std::max(outline.crossings, other.crossings);
+                            outline.crossed = std::max(outline.crossed, other.crossed);
                             outline.work = std::max(outline.work, other.work);
                             outline.bounds = other.bounds;
                             outline.placed = other.placed && definitions.size() == 1;
@@ -1408,15 +1495,15 @@ namespace luil {
                     else
                     {
                         const svg_element& element { structure.elements[index] };
-                        const svg_placed_outline placed { read_outline(structure, element, outline_checks) };
+                        svg_placed_outline placed { read_outline(structure, element, outline_checks) };
                         parts.clear();
                         if (placed.own.points > 0.0)
-                            parts.push_back(placed.own);
+                            parts.push_back(std::move(placed.own));
                         bool called { false };
                         for_each_target(index, [&](const std::uint32_t target, const svg_reference_kind kind) {
                             if (kind != svg_reference_kind::content || outlines[target].points <= 0.0)
                                 return;
-                            parts.push_back(outlines[target]);
+                            parts.push_back(borrow_outline(outlines[target], outline_checks));
                             if (target < element_count)
                                 return;
                             // `use`가 부른 것은 그 자리에 놓이지만, 자르는 윤곽은 요소의 변환을 다르게 받는다.
@@ -1424,7 +1511,7 @@ namespace luil {
                                 parts.back().placed = false;
                             called = true;
                         });
-                        outline = join_outlines(element, placed, parts, static_cast<double>(structure.element_limit));
+                        outline = join_outlines(element, placed, parts, static_cast<double>(structure.element_limit), outline_checks);
                     }
                     outline.measured = true;
                 }
