@@ -193,8 +193,9 @@ namespace luil {
         // 합친 글자의 앞부분만 돌아왔으면 그만큼을 던다. `before`는 그 글자들 앞의 글이다.
         void take_landed_characters(text_input_document before, const text_input_document& committed);
         // `from`에 보낸 변경을 앞에서부터 얹어 돌아온 글과 같아지는 가장 큰 수다. 앞의 `known`개는 이미 든 것으로 안다. 없으면 nullopt다.
+        //  - `first`개는 앱이 버린 것으로 보고 얹지 않는다.
         //  - 표나 번호로는 모르지만 글에 이미 들어 있는 변경까지 센다. 번호를 돌려주지 않는 앱은 여러 편집을 한꺼번에 답할 수 있다.
-        [[nodiscard]] std::optional<std::size_t> landed(text_input_document from, const text_input_document& committed, std::uint64_t handled, std::size_t known) const;
+        [[nodiscard]] std::optional<std::size_t> landed(text_input_document from, const text_input_document& committed, std::uint64_t handled, std::size_t first, std::size_t known) const;
 
         bool active_ { false };
         // 결과를 모르는 입력의 답을 기다린다. 마지막 입력 하나만 든다. 그 답이 오면 앞의 것도 모두 왔다.

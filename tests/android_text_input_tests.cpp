@@ -1976,6 +1976,7 @@ TEST_CASE("Mobile syllables typed after the app dropped commits all land", "[and
     ticketed_app app {};
     soft_ime ime { app };
     const int dropped { GENERATE(1, 2) };
+    app.numbered = GENERATE(true, false);
     CAPTURE(app.numbered, dropped);
     app.frame();
     ime.compose(u8"말");

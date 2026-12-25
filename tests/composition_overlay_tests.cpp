@@ -577,13 +577,14 @@ TEST_CASE("Every commit the app drops is given up on its own limit", "[host][ime
     REQUIRE(overlay.active() == false);
 }
 
-// 버린 확정의 답은 오지 않는다. 뒤의 확정만 든 글이 그 번호와 함께 오면 앱이 바꾼 글이 아니라 답이다.
+// 버린 확정의 답은 오지 않는다. 뒤의 확정만 든 글이 오면 앱이 바꾼 글이 아니라 답이다. 번호를 돌려주지 않는 앱에서는 글로만 안다.
 TEST_CASE("A commit the app takes after dropping the ones before it is its answer", "[host][ime][unanswered-key]")
 {
     const std::size_t dropped { GENERATE(std::size_t { 1 }, std::size_t { 2 }) };
-    CAPTURE(dropped);
+    const bool numbered { GENERATE(true, false) };
+    CAPTURE(dropped, numbered);
     composition_overlay overlay {};
-    const luil::text_input_document app { document(u8"말", 3, 5) };
+    const luil::text_input_document app { document(u8"말", 3, numbered ? 5 : 0) };
     overlay.begin(app, app, {});
     std::u8string text { app.text };
     std::uint64_t ticket { 0 };
@@ -603,7 +604,7 @@ TEST_CASE("A commit the app takes after dropping the ones before it is its answe
     }
     commit(u8"다");
     const luil::text_input_document next { composing() };
-    const std::uint64_t sequence { 8 + ticket };
+    const std::uint64_t sequence { numbered ? 8 + ticket : 0 };
     const auto later { start + std::chrono::milliseconds { 300 } };
 
     SECTION("the app takes it at once")
@@ -611,6 +612,8 @@ TEST_CASE("A commit the app takes after dropping the ones before it is its answe
         REQUIRE(overlay.follow(document(u8"말다", 6, sequence), ticket, ticket, later, &next) == step::redraw);
         REQUIRE(overlay.place(next)->document.text == u8"말다끝");
         REQUIRE(overlay.deadline().has_value() == false);
+        // 답은 끝났다. 버린 확정을 얹은 글이 와도 앱이 바꾼 것이다.
+        REQUIRE(overlay.follow(document(u8"말다가", 9, sequence), ticket, ticket, later, &next) == step::discard);
     }
     SECTION("the app takes it later")
     {
@@ -623,7 +626,47 @@ TEST_CASE("A commit the app takes after dropping the ones before it is its answe
     {
         const std::u8string_view changed { GENERATE(as<std::u8string_view> {}, u8"앱", u8"앱다", u8"다", u8"말다앱", u8"말끝") };
         REQUIRE(overlay.follow(document(std::u8string { changed }, changed.size(), sequence), ticket, ticket, later, &next) == step::discard);
-        REQUIRE(overlay.ground().text == changed);
+        // 번호가 오지 않았으면 확정의 답은 아직이다. 한도까지 앱의 글에 얹어 둔다.
+        if (numbered)
+            REQUIRE(overlay.ground().text == changed);
+    }
+}
+
+// 앞의 확정을 뺀 글은 그 확정을 처리하고도 답하지 않은 것을 이미 보았을 때만, 앱이 처리한 확정으로만 짓는다. 그 밖에는 앱이 바꾼
+// 글이다.
+TEST_CASE("A text without the first commit is the answer only after that commit went unanswered", "[host][ime][unanswered-key]")
+{
+    const bool numbered { GENERATE(false, true) };
+    CAPTURE(numbered);
+    composition_overlay overlay {};
+    const luil::text_input_document app { document(u8"말", 3, numbered ? 5 : 0) };
+    overlay.begin(app, app, {});
+    REQUIRE(overlay.commit(document(u8"말가", 6), 9).has_value());
+    overlay.note_sent(1);
+    const luil::text_input_document second { document(u8"말가나", 9) };
+    const luil::text_input_document third { document(u8"말가나다", 12) };
+
+    SECTION("both commits are handled in one tree")
+    {
+        REQUIRE(overlay.commit(second, 10).has_value());
+        overlay.note_sent(2);
+        REQUIRE(overlay.follow(document(u8"말나", 6, numbered ? 10 : 0), 2, 2, start, &third) == step::discard);
+    }
+    SECTION("the second commit is not handled yet")
+    {
+        REQUIRE(overlay.follow(app, 1, 1, start, &second) == step::keep);
+        REQUIRE(overlay.commit(second, 10).has_value());
+        overlay.note_sent(2);
+        REQUIRE(overlay.follow(document(u8"말나", 6, numbered ? 5 : 0), 1, 2, start, &third) == step::discard);
+    }
+    SECTION("the number did not move")
+    {
+        // 번호를 돌려주는 앱이면 답에는 번호가 온다.
+        REQUIRE(overlay.follow(app, 1, 1, start, &second) == step::keep);
+        REQUIRE(overlay.commit(second, 10).has_value());
+        overlay.note_sent(2);
+        const step result { overlay.follow(document(u8"말나", 6, numbered ? 5 : 0), 2, 2, start, &third) };
+        REQUIRE(result == (numbered ? step::discard : step::redraw));
     }
 }
 

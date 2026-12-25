@@ -168,15 +168,30 @@ namespace luil {
             }
         }
 
+        // 번호를 돌려주지 않는 앱도 앞의 편집을 버리고 뒤의 것만 적용할 수 있다. 번호가 없으므로 답하지 않은 앞의 편집을 뺀 글로만
+        // 알아본다.
+        if (committed.applied_sequence == 0 && renumbered == false && committed.text != app_.text && landed(app_, committed, handled, 0, known).has_value() == false)
+        {
+            for (std::size_t dropped { 1 }; dropped < sent_.size() && sent_[dropped - 1].handled_at.has_value(); ++dropped)
+            {
+                if (landed(app_, committed, handled, dropped, dropped).has_value())
+                {
+                    late = true;
+                    sent_.erase(sent_.begin(), sent_.begin() + static_cast<std::ptrdiff_t>(dropped));
+                    break;
+                }
+            }
+        }
+
         // 놓은 편집을 앱이 뒤늦게 적용했으면 그 글이 앞에 얹혀 온다. 그 뒤에 보낸 편집까지 함께 들었을 수 있다.
         //  - 보낸 편집만으로 맞는 글이면 그것이 답이다. 앞의 것을 버린 앱에 같은 음절을 다시 확정했을 수 있다.
-        if (late_edits_.empty() == false && committed.text != app_.text && landed(app_, committed, handled, known).has_value() == false)
+        if (late_edits_.empty() == false && committed.text != app_.text && landed(app_, committed, handled, 0, known).has_value() == false)
         {
             text_input_document base { app_ };
             for (auto edit { late_edits_.begin() }; edit != late_edits_.end(); ++edit)
             {
                 apply(base, *edit);
-                if (const std::optional<std::size_t> count { landed(base, committed, handled, known) }; count.has_value())
+                if (const std::optional<std::size_t> count { landed(base, committed, handled, 0, known) }; count.has_value())
                 {
                     late = true;
                     known = *count;
@@ -201,7 +216,7 @@ namespace luil {
         }
 
         // 온 글에 이미 든 편집까지는 답이 왔다. 하나씩 얹어 견주면 함께 온 앞의 것은 답하지 않은 것으로 보인다.
-        const std::size_t taken { committed.text == app_.text ? known : landed(app_, committed, handled, known).value_or(known) };
+        const std::size_t taken { committed.text == app_.text ? known : landed(app_, committed, handled, 0, known).value_or(known) };
         text_input_document expected { app_ };
         for (std::size_t index { 0 }; index < known; ++index)
             apply(expected, sent_[index]);
@@ -238,9 +253,9 @@ namespace luil {
         return known;
     }
 
-    std::optional<std::size_t> composition_overlay::landed(text_input_document from, const text_input_document& committed, const std::uint64_t handled, const std::size_t known) const
+    std::optional<std::size_t> composition_overlay::landed(text_input_document from, const text_input_document& committed, const std::uint64_t handled, const std::size_t first, const std::size_t known) const
     {
-        for (std::size_t index { 0 }; index < known; ++index)
+        for (std::size_t index { first }; index < known; ++index)
             apply(from, sent_[index]);
         std::optional<std::size_t> result {};
         if (from.text == committed.text)
@@ -299,7 +314,7 @@ namespace luil {
         std::erase_if(late_edits_, [now](const change& edit) { return now >= *edit.handled_at + answer_wait; });
         bool late { false };
         const std::size_t known { answered(committed, handled, guessing, shown == nullptr, now, late) };
-        const std::size_t done { landed(app_, committed, handled, known).value_or(known) };
+        const std::size_t done { landed(app_, committed, handled, 0, known).value_or(known) };
         text_input_document before { std::exchange(app_, committed) };
         for (std::size_t index { 0 }; index < done; ++index)
             apply(before, sent_[index]);
