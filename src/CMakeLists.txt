@@ -866,10 +866,7 @@ target_link_libraries(luil_core
         # 같은 검사(cmake/dependencies/skia.cmake)로 다시 만들어 잇는다.
         "$<BUILD_INTERFACE:luil_skia>"
     PRIVATE
-        luil_options
-        # 정적 라이브러리라 PRIVATE 의존도 export의 링크 목록에 남으므로 감싼다 — 감싸지 않으면
-        # install(EXPORT)가 "export set에 없는 target"으로 선다 (아래 luil의 웹뷰 SDK와 같은 까닭).
-        "$<BUILD_INTERFACE:luil_nlohmann_json>")
+        luil_options)
 
 # 자산 checksum 검증은 빌드마다 한 번 실행한다.
 # 별도 target 대신 라이브러리의 빌드 전 단계에 붙여 솔루션 구성 요소를 늘리지 않는다.

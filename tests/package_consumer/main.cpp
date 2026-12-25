@@ -1,10 +1,13 @@
 #include "consumer_strings.h"
 #include "luil/generated/codicons.h"
+#include "luil/net/http_body.h"
 #include "luil/net/http_client.h"
 #include "luil/ui/glyph_element.h"
 #include "luil/ui/image_decode.h"
 #include "luil/ui/image_encode.h"
 #include "luil/ui/markdown_element.h"
+
+#include <nlohmann/json.hpp>
 
 #include <windows.h>
 
@@ -73,6 +76,13 @@ int main()
     if (luil::decode_lottie_bytes(bytes_of(lottie), decode_error).valid() != (LUIL_CONSUMER_LOTTIE != 0))
         return 9;
 
+    // JSON 본문의 형은 nlohmann의 것이다. 설치본에 함께 든 헤더만으로 값을 읽을 수 있어야 한다.
+    luil::net::http_body_parse_options json_options {};
+    json_options.assume_kind = luil::net::http_body_kind::json;
+    constexpr std::string_view json_text { R"({"count":3})" };
+    const auto body { luil::net::decode_http_body({ json_text.begin(), json_text.end() }, {}, json_options) };
+    if (body.json == nullptr || body.json->value("count", 0) != 3)
+        return 13;
 
     luil::net::http_client_config config {};
     config.deliver = [](luil::net::http_response) {};
