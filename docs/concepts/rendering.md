@@ -51,7 +51,7 @@ const auto host { luil::win32::create_renderer_host(window, luil::renderer_mode:
 
 첫 frame은 GPU로 표시되고, 둘째 `render()`는 안에서 실패를 알아채 CPU로 그린다. 예는 [`tests/direct3d_submit_failure_tests.cpp`](../../tests/direct3d_submit_failure_tests.cpp)와 [`tests/macos_metal_submit_failure_tests.mm`](../../tests/macos_metal_submit_failure_tests.mm)에 있다. 하드웨어 어댑터나 Metal device가 없으면 건너뛴다. Direct3D와 Metal 렌더러가 이 주입을 받고, Vulkan 렌더러는 제출 결과를 이미 보고 있어 주입점을 두지 않았다.
 
-백버퍼를 표면으로 감싸다 나는 실패는 Direct3D에만 있어 공용 주입점이 아니라 Win32 확장([`composition_renderer::fail_next_surface_setup`](../../src/win32/skia_renderer.h))이 재현한다. 시험 전용이며, 다음에 표면을 감쌀 때 고른 자리(`GetBuffer` 또는 Skia의 감싸기)에서 한 번만 실패한다. 크기나 글자 픽셀 배치를 바꾸기 바로 앞에 건다. 앞의 백버퍼를 이미 감싼 마지막 백버퍼에서 실패하므로, 감싼 것까지 놓고 다음 그리기에서 다시 만드는지를 본다.
+크기나 글자 픽셀 배치를 바꾸다 Direct3D의 백버퍼를 다시 감싸지 못하는 실패는 공용 주입점이 아니라 Win32 확장([`composition_renderer::fail_next_surface_setup`](../../src/win32/skia_renderer.h))이 재현한다. Vulkan과 Metal 렌더러도 감싸기에 실패하면 오류로 답하지만 그 실패를 재현하는 자리는 없다. 시험 전용이며, 다음에 표면을 감쌀 때 고른 자리(`GetBuffer` 또는 Skia의 감싸기)에서 한 번만 실패한다. 크기나 글자 픽셀 배치를 바꾸기 바로 앞에 건다. 앞의 백버퍼를 이미 감싼 마지막 백버퍼에서 실패하므로, 감싼 것까지 놓고 다음 그리기에서 다시 만드는지를 본다.
 
 ## CPU 전용 빌드
 
