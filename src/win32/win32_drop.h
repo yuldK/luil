@@ -105,6 +105,12 @@ namespace luil::win32 {
         // `key_state`는 OLE가 `Drop`에 실은 그 순간의 키 상태다 (`MK_CONTROL`·`MK_SHIFT`·`MK_ALT`). 다른 프로그램에서
         // 끌어오는 동안 키보드 입력은 그쪽에 있어 이 thread의 `GetKeyState`는 낡은 값이다.
         [[nodiscard]] virtual bool file_drag_dropped(float x, float y, const os_drag_data& drag, IDataObject* data, DWORD key_state) = 0;
+        // 위의 훅이나 페이지의 창구가 던져 이 끌기를 거둔다. 진단을 남길 자리다.
+        //  - OLE는 창 프로시저의 방벽을 지나지 않고 부른다. 던진 것은 COM 껍데기가 거두고 여기로 한 번 알린다.
+        //  - 기본은 아무 일도 하지 않는다.
+        virtual void drop_failed() noexcept
+        {
+        }
 
         // 이 자리의 끌기를 가질 웹 페이지다. 빈 값이면 위의 네 훅이 받는다.
         //  - 값이 있는 자리의 끌기는 위의 훅에 가지 않고 `page_receiver`로 간다. 파일이 아닌 끌기도 그렇다.
@@ -175,6 +181,9 @@ namespace luil::win32 {
         void leave_tree();
         // 끌기 하나가 끝났다. 쥔 것을 모두 놓는다.
         void end_drag() noexcept;
+        // host나 페이지가 던졌다. 알리고, 들어왔다고 들은 쪽에 떠남을 전한 뒤 끌기를 끝낸다.
+        //  - 끌기가 나가지 않아도 끝낸다. 이동마다 다시 던져 같은 진단이 쌓이지 않는다. 다음 끌기는 새로 듣는다.
+        void abandon_drag() noexcept;
 
         HWND window_ { nullptr };
         // 표면이 사라졌으면 비어 있다. host를 부른 뒤에는 다시 본다.

@@ -742,6 +742,7 @@ namespace luil::win32 {
         bool file_drag_moved(float x, float y) override;
         void file_drag_left() override;
         bool file_drag_dropped(float x, float y, const os_drag_data& drag, IDataObject* data, DWORD key_state) override;
+        void drop_failed() noexcept override;
         // 웹뷰 자리의 끌기는 페이지의 것이다. 포인터처럼 client 좌표 그대로 묻는다.
         [[nodiscard]] std::u8string drop_page_at(float x, float y) override;
         [[nodiscard]] page_drop_receiver* page_receiver() noexcept override;

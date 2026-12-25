@@ -74,6 +74,20 @@ namespace luil::win32 {
             }
         }
 
+        // 앱의 함수가 던진 것을 거둔 자리에서 진단을 남긴다. OLE와 TSF가 부르는 길에는 바깥 방벽이 없으므로, 진단 글을
+        // 담을 메모리가 없어도 던지지 않는다.
+        void report_app_failure(surface_context& context, const std::u8string_view error) noexcept
+        {
+            try
+            {
+                context.report_error(std::u8string { error });
+            }
+            catch (...)
+            {
+                // 글을 담지 못했다. 거둔 일은 그대로 물러선다.
+            }
+        }
+
         // input thread의 답을 기다릴 키와 글자에 다는 표다. 표면마다 따로 세면 답이 어느 표면의 것인지 가려지지 않으므로
         // 프로세스에 하나다. UI thread에서만 쓴다.
         [[nodiscard]] std::uint64_t next_input_ticket() noexcept
@@ -607,6 +621,11 @@ namespace luil::win32 {
         // 수락 element가 없으면 지금까지의 물러섬이다 (delegate의 on_file_dropped).
         context_.deliver_file_drop(drag.files);
         return true;
+    }
+
+    void window_surface::drop_failed() noexcept
+    {
+        report_app_failure(context_, u8"The drop handler threw an exception.");
     }
 
     void window_surface::set_dpi(const std::uint32_t dpi) noexcept
