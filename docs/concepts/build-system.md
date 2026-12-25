@@ -57,6 +57,8 @@ Visual Studio용 Catch2가 빌드 직후 기록한 실행 파일 경로를 다�
 tooling을 켜면 소스 스타일 검사 타깃 `luil_style_check`가 생긴다. 검사는 돌 때마다 PATH에서 `pwsh`(PowerShell 7)를 찾으므로 구성 단계는 PowerShell이 없어도 계속된다. 없으면 검사가 그 까닭을 말하고 실패한다. clang-format은 검사하지 않는다. 손으로 고른 줄바꿈을 formatter가 다시 채우기 때문이다. `.clang-format`은 줄 길이 제한 없이 편집기에서 고른 범위에 쓰는 선택 도구다. 실행 파일의 리소스 통합은 [소비자 계약](consumer-contract.md)을 따른다.
 Windows의 `luil_tests`는 사람의 화면에 창을 띄우는 test를 `desktop` 레이블로 갈라 등록한다 (`[desktop]` 태그, [`tests/CMakeLists.txt`](../../tests/CMakeLists.txt)). test preset은 그 레이블을 빼서 일하는 중에도 돌릴 수 있다. CTest에는 build 폴더가 스스로 레이블을 빼는 길이 없어, preset 없이 `ctest --test-dir`로 돌리면 함께 돈다. 따로 돌릴 때는 `ctest --test-dir build/vs2026-tests-debug -C Debug -L desktop`이다. 거르지 않고 `luil_tests` 실행 파일을 직접 부르는 것도 창을 띄운다.
 
+`desktop`으로 등록한 test는 작은 실행기 [`luil_inactive_launcher`](../../tests/inactive_launcher.cpp)가 비활성 시작 정보(`SW_SHOWNOACTIVATE`)로 띄운다. 라이브러리의 주 창은 처음 표시 명령을 프로세스의 시작 정보에서 읽으므로 앞 창의 초점을 가져가지 않는다. 시작 정보는 띄우는 쪽만 정할 수 있어 test 안에서 할 수 없다. 실행기는 명령줄·출력·끝 코드를 그대로 넘기고, ctest가 시간을 넘긴 test를 끝내면 띄운 프로세스도 함께 끝낸다. 남는 것이 둘 있다. 전체 화면 test는 모니터를 덮고, 앱이 뒤에 청한 최대화처럼 시작 정보를 보지 않는 표시는 창을 활성으로 만든다. 실행 파일을 직접 부르면 실행기를 거치지 않는다.
+
 ## 메모리 오류 검사
 
 `LUIL_ENABLE_ASAN`은 라이브러리·테스트·예제를 모두 AddressSanitizer로 짓는다. 기본은 꺼져 있고 프리셋이 켠다. 경계를 넘은 접근과 해제한 메모리의 사용을 만나면 실행 파일이 호출 스택을 찍고 멈춘다.

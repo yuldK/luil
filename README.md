@@ -108,8 +108,9 @@ Windows에서는 구성·빌드·테스트에 같은 이름을 쓴다. Debug와 
 `package` 레이블은 설치 위치를 옮긴 뒤 외부 소비자 프로젝트를 빌드한다.
 
 화면에 창을 띄우는 시험에는 `desktop` 레이블이 붙고 위의 test preset은 그것을 뺀다.
-창이 뜨고 초점을 가져가며 일부는 모니터를 덮는다. 창·렌더러·실행 중 실패를 고쳤으면 손을 뗄 수 있을 때
-따로 돌린다. 레이블을 거르지 않는 `ctest --test-dir`는 `desktop`까지 돈다.
+ctest는 이 시험을 비활성으로 띄워 쓰던 창의 초점을 두지만, 창은 화면에 뜨고 전체 화면 시험은 모니터를 덮으며
+최대화를 청하는 시험은 활성이 될 수 있다. 창·렌더러·실행 중 실패를 고쳤으면 손을 뗄 수 있을 때 따로 돌린다.
+레이블을 거르지 않는 `ctest --test-dir`는 `desktop`까지 돈다.
 
 ```powershell
 ctest --test-dir build/vs2026-tests-debug -C Debug -L desktop
