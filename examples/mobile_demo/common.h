@@ -8,6 +8,8 @@
 // 데스크톱 demo(examples/demo)에서 휴대폰·태블릿에 맞는 페이지만 옮겼다. 별도 창, 웹뷰, 되돌이
 // HTTP, 파일 끌어 놓기·열기 dialog처럼 모바일 앱의 UI와 맞지 않는 것은 뺐다.
 
+#include "demo/sentence.h"
+
 #include "luil/app/app_host.h"
 #include "luil/text/text_edit.h"
 #include "luil/theme/ui_style.h"
@@ -190,8 +192,8 @@ namespace mobile_demo {
     [[nodiscard]] luil::text_input_config make_secret_input_config(std::u8string placeholder, bool reveal, luil::ui_action toggle);
 
     // 페이지 글의 크기와 그 줄의 높이다 (논리 픽셀). 손가락이 가리는 화면이라 데스크톱 demo보다 한
-    // 단계 크게 쓴다. label은 기본이 한 줄이라, 좁은 화면에서 잘릴 만큼 긴 설명은 `page_column::wrapped_note`로
-    // 폭에서 줄을 바꾼다.
+    // 단계 크게 쓴다. 줄 높이는 시스템 글자 크기 1배의 값이다. 페이지는 이 값을 바로 줄 높이로 쓰지 않고 문장은 `demo::make_sentence`에,
+    // 한 줄 글은 `demo::text_row_height`에 건넨다.
     inline constexpr float body_text_size { 15.0f };
     inline constexpr float note_text_size { 13.0f };
     inline constexpr float heading_text_size { 17.0f };
@@ -218,19 +220,21 @@ namespace mobile_demo {
 
     // 위에서 아래로 쌓으며 높이를 함께 세는 페이지 기둥이다. stack은 측정 단계가 없어 흘리는 창에
     // 내용 높이를 앱이 알려 줘야 한다.
+    //  - `page_width`(페이지 전체 폭, 논리 픽셀)와 `scale`(창의 배율)로 글의 줄 수를 센다.
     class page_column
     {
     public:
-        explicit page_column(std::u8string owner, float padding = page_padding);
+        page_column(std::u8string owner, float page_width, float scale, float padding = page_padding);
 
         void add(std::unique_ptr<luil::ui_element> child, float height);
         // 가로 폭이 정해진 항목이다 (나머지는 비운다).
         void add(std::unique_ptr<luil::ui_element> child, float height, float width);
+        // 기둥의 폭에서 그 항목이 바라는 높이로 담는다.
+        void add_fit(std::unique_ptr<luil::ui_element> child);
         void gap(float height);
-        // 회색 설명 한 줄, 본문 한 줄, 머리글 한 줄이다.
+        // 회색 설명, 본문, 머리글이다. 한 줄에 다 들지 못하면 폭에서 줄을 바꾼다.
         void note(std::u8string owner, std::u8string text);
-        // 폭에서 줄을 바꾸는 회색 설명이다. 한 줄 `note`는 좁은 화면(384dp에 글꼴 배율 1.1)에서 긴 설명의 끝이 말줄임으로
-        // 잘리므로, 긴 설명은 이쪽을 쓴다. 높이는 `page_width`(페이지 전체 폭)에서 바꾼 줄 수만큼 잡는다.
+        // 줄 수를 고를 수 있는 회색 설명이다. 높이는 `page_width`(페이지 전체 폭)에서 바꾼 줄 수만큼 잡는다.
         //  - `measurer`는 글 폭을 재는 쪽이다. 비면 설치 글꼴로 잰다. 글꼴이 없는 test가 고정 폭 측정기를 넣는다.
         //  - `minimum_lines`는 잡아 두는 줄 수다. 값이 바뀌는 상태 줄에 주면 아래가 덜 들썩인다.
         void wrapped_note(
@@ -242,6 +246,8 @@ namespace mobile_demo {
 
     private:
         std::unique_ptr<luil::stack_element> column_ {};
+        float content_width_ { 0.0f };
+        float scale_ { 1.0f };
         float padding_ { page_padding };
         float height_ { 0.0f };
     };

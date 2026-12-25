@@ -2,6 +2,7 @@
 
 #include "luil/generated/codicons.h"
 #include "luil/ui/dialog_elements.h"
+#include "luil/ui/font_scale.h"
 #include "luil/ui/grouped_list_element.h"
 #include "luil/ui/list_element.h"
 #include "luil/ui/scroll_view_element.h"
@@ -11,6 +12,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <limits>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -18,19 +20,28 @@
 
 namespace demo {
     namespace {
-        // 목록 배치의 길이들이다 (논리 픽셀).
-        constexpr float list_row_height { 30.0f };
-        constexpr float tree_row_height { 24.0f };
+        // 목록 배치의 길이들이다 (논리 픽셀). 행의 높이는 시스템 글자를 따라 큰다.
+        [[nodiscard]] float list_row_height() noexcept
+        {
+            return luil::scaled_control_height(30.0f);
+        }
+        [[nodiscard]] float tree_row_height() noexcept
+        {
+            return luil::scaled_control_height(24.0f);
+        }
         constexpr float panel_inset { 8.0f };
         constexpr float top_row_gap { 12.0f };
-        constexpr float grouped_row_height { 22.0f };
+        [[nodiscard]] float grouped_row_height() noexcept
+        {
+            return luil::scaled_control_height(22.0f);
+        }
         // 두 판이 반드시 받는 높이와, 나눈 자리를 잡는 손잡이의 두께다.
         // 손잡이는 두 판 사이의 한 칸을 차지하며, 그 칸의 총량은 배치 계산에 포함된다.
         constexpr float list_panel_minimum { 120.0f };
         constexpr float grouped_minimum { 88.0f };
         constexpr float split_handle_height { 16.0f };
-        // 두 판 밖에서 늘 자리를 차지하는 것들의 합이다 (여백·힌트·간격·손잡이).
-        constexpr float split_fixed { page_padding.top + page_padding.bottom + page_header_height + split_handle_height + 18.0f + 6.0f };
+        // 아래 판의 힌트와 판 사이 간격이다.
+        constexpr float grouped_hint_gap { 6.0f };
 
         // tree view가 보여 주는 고정 트리다 (pre-order).
         // 무엇이 펼쳐졌는지는 **앱 상태**이고, 목록에는 "지금 보이는 줄들"만 준다 —
@@ -58,10 +69,16 @@ namespace demo {
 
         // --- 가상 목록 (세 번째 판) ---
         // 치수와 모델 크기다.
-        constexpr float log_row_height { 26.0f };
+        [[nodiscard]] float log_row_height() noexcept
+        {
+            return luil::scaled_control_height(26.0f);
+        }
         // 격자로 볼 때의 열 수와 칸 높이다.
         constexpr std::size_t log_grid_columns { 3 };
-        constexpr float log_tile_height { 52.0f };
+        [[nodiscard]] float log_tile_height() noexcept
+        {
+            return luil::scaled_control_height(52.0f);
+        }
         // 커서와 고른 항목을 함께 적는 아래 줄이다.
         // 둘이 갈라져 있다는 것이 화면에 보여야 `move`와 `select`를 왜 나눴는지가
         // 예제에서 읽힌다 — 상태 이름만으로는 아무도 그 차이를 보지 못한다.
@@ -106,6 +123,10 @@ namespace demo {
             return u8"(없음)";
         }
 
+        // 회차 번호와 걸린 시간 칸에서 글이 쓰지 않는 폭이다. 글자가 커져도 그대로라 이름의 자리가 덜 줄어든다.
+        constexpr float log_index_padding { 24.0f };
+        constexpr float log_elapsed_padding { 18.0f };
+
         // 행 하나의 **내용**이다.
         // 자리표·선택 표시·누름 액션·글자 탐색 이름은 그래도 목록이 쥔다 — 앱이
         // 행을 통째로 만들면 앱마다 선택과 키보드를 다시 짜고 그중 하나를 반드시 틀린다.
@@ -127,14 +148,14 @@ namespace demo {
             badge.color = luil::label_color_role::dim;
             badge.background = luil::label_background_role::raised;
             badge.padding = 6.0f;
-            row->add(std::make_unique<luil::label_element>(luil::ui_element_id { kind_text, u8"log-index-" + item.key }, std::move(badge)), 52.0f);
+            row->add(std::make_unique<luil::label_element>(luil::ui_element_id { kind_text, u8"log-index-" + item.key }, std::move(badge)), text_column_width(10.0f, 52.0f, log_index_padding));
 
             // 고름의 판정은 목록이 한다 — 앱은 그 답을 받아 글의 색만 고른다.
             const luil::label_color_role color { selected ? luil::label_color_role::primary : luil::label_color_role::dim };
             row->add_flexible(make_label(luil::ui_element_id { kind_text, u8"log-label-" + item.key }, item.label, 11.0f, color));
             // 오른쪽 끝의 보조 칸이다. 고정 길이를 마지막에 담으면 남는 자리를 앞의
             // 유연 항목이 다 먹으므로 이 칸이 오른쪽 끝에 붙는다.
-            row->add(make_label(luil::ui_element_id { kind_text, u8"log-elapsed-" + item.key }, log_elapsed_text(index), 10.0f, luil::label_color_role::dim), 56.0f);
+            row->add(make_label(luil::ui_element_id { kind_text, u8"log-elapsed-" + item.key }, log_elapsed_text(index), 10.0f, luil::label_color_role::dim), text_column_width(10.0f, 56.0f, log_elapsed_padding));
             return row;
         }
     }
@@ -245,8 +266,8 @@ namespace demo {
         {
             // 맨 위 줄의 첫 항목이 새 배치에서도 맨 위 줄에 서게 한다. 줄 높이도 함께 바뀐다.
             if (grid->grid != log_grid_)
-                log_scroll_ = grid->grid ? luil::virtual_list_grid_offset_keeping(log_scroll_, 1, log_row_height, log_grid_columns, log_tile_height)
-                                         : luil::virtual_list_grid_offset_keeping(log_scroll_, log_grid_columns, log_tile_height, 1, log_row_height);
+                log_scroll_ = grid->grid ? luil::virtual_list_grid_offset_keeping(log_scroll_, 1, log_row_height(), log_grid_columns, log_tile_height())
+                                         : luil::virtual_list_grid_offset_keeping(log_scroll_, log_grid_columns, log_tile_height(), 1, log_row_height());
             log_grid_ = grid->grid;
             return true;
         }
@@ -287,18 +308,23 @@ namespace demo {
 
     std::unique_ptr<luil::ui_element> lists_page::build(const float width, const float height, const float scale)
     {
-        static_cast<void>(width);
-        static_cast<void>(scale);
-        luil::stack_config config {};
-        config.padding = page_padding;
-        auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"lists" }, config) };
-        add_page_header(*column, page_lists, u8"lists-hint", u8"순서 바꾸기·접는 트리·가상 목록이다. ↑↓·Page·Home/End·글자로 옮기고 판 사이를 끌어 나눈다.");
+        const float content_width { std::max(0.0f, width - page_padding.left - page_padding.right) };
+        auto header { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"lists-header" }, luil::stack_config {}) };
+        add_page_header(*header, page_lists, u8"lists-hint", u8"순서 바꾸기·접는 트리·가상 목록이다. ↑↓·Page·Home/End·글자로 옮기고 판 사이를 끌어 나눈다.");
 
         // 두 목록이 나머지를 나눠 갖고, 나눈 자리는 손잡이가 옮긴다.
         // 아래 판의 높이가 앱 상태이고 위 판이 나머지를 갖는다 (창이 커지면 위가 먹는다).
-        const float budget { height - split_fixed };
+        //  - 나누는 것은 여백, 머리, 손잡이, 힌트를 뺀 높이다. 머리와 힌트의 높이는 글자 크기와 줄 수를 따른다.
+        auto hint { make_sentence(luil::ui_element_id { kind_text, u8"grouped-hint" }, u8"그룹 머리행은 스크롤 중에도 위에 붙고 다음 머리행에 밀려난다.", 11.0f, luil::label_color_role::dim, 18.0f) };
+        const float fixed_height { page_padding.top + page_padding.bottom + fitted_height(*header, content_width, scale) + split_handle_height + fitted_height(*hint, content_width, scale) + grouped_hint_gap };
+        // 위 판의 셋은 폭을 똑같이 나눈다.
+        const float panel_width { std::max(0.0f, (content_width - 2.0f * top_row_gap) / 3.0f - 2.0f * panel_inset) };
+        auto footer { make_log_footer(panel_width, scale) };
+        // 가상 목록의 아래 줄이 높아지면 위 판의 하한도 그만큼 는다. 적어도 두 줄은 보인다.
+        const float panel_minimum { std::max(list_panel_minimum, 2.0f * panel_inset + footer.height + log_footer_gap + 2.0f * log_row_height()) };
+        const float budget { height - fixed_height };
         float grouped_height { grouped_height_ };
-        const float grouped_maximum { budget - list_panel_minimum };
+        const float grouped_maximum { budget - panel_minimum };
         if (grouped_height > grouped_maximum)
             grouped_height = grouped_maximum;
         if (grouped_height < grouped_minimum)
@@ -311,14 +337,17 @@ namespace demo {
             grouped_height_ = grouped_height;
         // 위 판의 하한은 넘침을 만든다 (아래로 밀려난다). stack의 하한과 같은 규칙이다.
         float panel_height { budget - grouped_height };
-        if (panel_height < list_panel_minimum)
-            panel_height = list_panel_minimum;
+        if (panel_height < panel_minimum)
+            panel_height = panel_minimum;
 
-        column->add(make_top_row(panel_height - 2.0f * panel_inset), panel_height);
+        luil::stack_config config {};
+        config.padding = page_padding;
+        auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"lists" }, config) };
+        column->add_fit(std::move(header));
+        column->add(make_top_row(panel_height - 2.0f * panel_inset, std::move(footer)), panel_height);
         column->add(make_split_handle(), split_handle_height);
-        column->add(
-            make_label(luil::ui_element_id { kind_text, u8"grouped-hint" }, u8"그룹 머리행은 스크롤 중에도 위에 붙고 다음 머리행에 밀려난다.", 11.0f, luil::label_color_role::dim), 18.0f);
-        column->add_gap(6.0f);
+        column->add_fit(std::move(hint));
+        column->add_gap(grouped_hint_gap);
         column->add(make_grouped_section(grouped_height), grouped_height);
         return column;
     }
@@ -337,7 +366,7 @@ namespace demo {
         return handle;
     }
 
-    std::unique_ptr<luil::ui_element> lists_page::make_top_row(const float viewport_height)
+    std::unique_ptr<luil::ui_element> lists_page::make_top_row(const float viewport_height, log_footer footer)
     {
         // 목록 셋을 나란히 세운다.
         // 왼쪽 둘은 같은 `list_element`의 파생이다 — 왼쪽은 `reorder`만, 가운데는
@@ -351,7 +380,7 @@ namespace demo {
         auto row { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"top-lists" }, config) };
         row->add_flexible(make_list_panel(viewport_height));
         row->add_flexible(make_tree_panel(viewport_height));
-        row->add_flexible(make_log_panel(viewport_height));
+        row->add_flexible(make_log_panel(viewport_height, std::move(footer)));
         return row;
     }
 
@@ -381,9 +410,9 @@ namespace demo {
                 hidden_below = node.depth;
         }
 
-        const float content_height { static_cast<float>(config.items.size()) * tree_row_height };
+        const float content_height { static_cast<float>(config.items.size()) * tree_row_height() };
         tree_scroll_ = luil::clamp_scroll(content_height, viewport_height, tree_scroll_);
-        config.row_height = tree_row_height;
+        config.row_height = tree_row_height();
         config.scroll_offset = tree_scroll_;
         config.selected = tree_selected_;
         config.select = [](const std::u8string& key) { return luil::make_app_action(tree_select_intent { key }); };
@@ -411,7 +440,7 @@ namespace demo {
     {
         // 스크롤 값을 창 높이에 맞춰 다듬는다.
         // clamp_scroll은 목록의 arrange와 같은 식이라 앱 상태와 목록이 같은 값을 본다.
-        const float content_height { static_cast<float>(items_.size()) * list_row_height };
+        const float content_height { static_cast<float>(items_.size()) * list_row_height() };
         scroll_ = luil::clamp_scroll(content_height, viewport_height, scroll_);
 
         // 앱이 대는 것은 항목·스크롤 값과 메시지 factory뿐이다.
@@ -425,7 +454,7 @@ namespace demo {
             item.label = value;
             config.items.push_back(std::move(item));
         }
-        config.row_height = list_row_height;
+        config.row_height = list_row_height();
         config.scroll_offset = scroll_;
         config.reorder = [](const std::u8string& moved, const std::u8string& target) { return luil::make_app_action(reorder_intent { moved, target }); };
         // 세로 목록이라 끄는 동안은 위아래 화살표다 (평소 모양 grab은 라이브러리가 고른다).
@@ -450,17 +479,52 @@ namespace demo {
         return panel;
     }
 
-    std::unique_ptr<luil::ui_element> lists_page::make_log_panel(const float viewport_height)
+    lists_page::log_footer lists_page::make_log_footer(const float width, const float scale) const
+    {
+        // 커서와 고른 항목을 함께 적는다. 화살표로 훑기만 하면 앞의 값만 움직이고,
+        // 눌러야 뒤의 값이 따라온다 — 둘을 가른 이유가 이 한 줄에서 보인다.
+        std::u8string text { u8"커서 " + log_label_of(*log_items_, log_cursor_) + u8"  ·  고른 것 " + log_label_of(*log_items_, log_selected_) };
+        // 두 번 누른 줄이다. 한 번 누름은 고르기만 하므로 이 값은 따라오지 않는다.
+        if (log_opened_.empty() == false)
+            text += u8"  ·  연 것 " + log_label_of(*log_items_, log_opened_);
+        auto status { make_sentence(luil::ui_element_id { kind_text, u8"log-footer" }, std::move(text), 10.0f, luil::label_color_role::dim, log_footer_height) };
+        // 목록 ↔ 격자 전환이다. ↑/↓는 한 줄, ←/→는 한 칸이 된다.
+        luil::text_button_config toggle_config { .text = log_grid_ ? u8"목록으로 보기" : u8"격자로 보기", .visual = luil::text_button_visual::link };
+        auto toggle { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_layout, u8"log-grid" }, std::move(toggle_config)) };
+        toggle->set_cursor(luil::ui_cursor::hand);
+        toggle->set_action(luil::ui_trigger::left_click, luil::make_message_action(log_grid_intent { log_grid_ == false }));
+
+        // 글과 단추가 한 줄에 서지 못하면 글을 위에 두고 줄을 바꾼다.
+        constexpr float spacing { 8.0f };
+        const float button_height { control_slot(app_metrics(), log_footer_height) };
+        const luil::measure_context measure { .scale = scale > 0.0f ? scale : 1.0f };
+        const float unlimited { std::numeric_limits<float>::infinity() };
+        const float text_width { status->preferred_size(measure, unlimited).value_or(luil::size_f {}).width };
+        const float toggle_width { toggle->preferred_size(measure, unlimited).value_or(luil::size_f {}).width };
+        const bool one_line { text_width + spacing + toggle_width <= width };
+        const luil::stack_direction direction { one_line ? luil::stack_direction::row : luil::stack_direction::column };
+        auto row { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"log-footer-row" }, luil::stack_config { .direction = direction, .spacing = one_line ? spacing : 0.0f }) };
+        if (one_line)
+        {
+            row->add_flexible(std::move(status));
+            row->add_fit(std::move(toggle));
+            return { std::move(row), button_height };
+        }
+        const float text_height { fitted_height(*status, width, scale) };
+        row->add(std::move(status), text_height);
+        row->add(std::move(toggle), luil::stack_item { .length = button_height, .cross_length = toggle_width });
+        return { std::move(row), text_height + button_height };
+    }
+
+    std::unique_ptr<luil::ui_element> lists_page::make_log_panel(const float viewport_height, log_footer footer)
     {
         // 목록이 받는 높이는 아래 줄과 그 사이 간격을 뺀 나머지다.
         // 다듬기의 기준이 실제 창 높이여야 하므로 여기서 미리 뺀다 — `add_flexible`이
         // 나눠 줄 값을 눈대중으로 적으면 앱과 목록이 다른 창을 재게 된다.
-        // 아래 줄에는 링크 단추가 선다.
-        const float footer_height { control_slot(app_metrics(), log_footer_height) };
-        const float list_height { viewport_height - footer_height - log_footer_gap };
+        const float list_height { viewport_height - footer.height - log_footer_gap };
         // 격자는 칸이 모두 한 줄 높이라 줄 수로 잰다 (`virtual_list_config::columns`).
         const std::size_t grid_rows { (log_items_->size() + log_grid_columns - 1) / log_grid_columns };
-        const float content_height { log_grid_ ? static_cast<float>(grid_rows) * log_tile_height : luil::virtual_list_content_height(*log_items_, log_row_height) };
+        const float content_height { log_grid_ ? static_cast<float>(grid_rows) * log_tile_height() : luil::virtual_list_content_height(*log_items_, log_row_height()) };
         // 다른 두 목록과 같은 자리에서 같은 식으로 다듬는다.
         // 앱이 든 값과 목록이 재는 값이 어긋나면 커서를 따라가는 스크롤이 한 번에
         // 닿지 못한다 — 목록은 다듬은 값에서, 앱은 원값에서 델타를 세기 때문이다.
@@ -473,7 +537,7 @@ namespace demo {
         config.shared_items = log_items_;
         config.selected = log_selected_;
         config.cursor = log_cursor_;
-        config.row_height = log_grid_ ? log_tile_height : log_row_height;
+        config.row_height = log_grid_ ? log_tile_height() : log_row_height();
         config.columns = log_grid_ ? log_grid_columns : 0;
         config.scroll_offset = log_scroll_;
         // 기본 행은 이름 한 줄이다. 색인 badge와 오른쪽 보조 칸은 앱의 것이라
@@ -494,24 +558,7 @@ namespace demo {
         log->set_access_name(u8"가상 목록");
         column->add_flexible(std::move(log));
         column->add_gap(log_footer_gap);
-        // 커서와 고른 항목을 함께 적는다. 화살표로 훑기만 하면 앞의 값만 움직이고,
-        // 눌러야 뒤의 값이 따라온다 — 둘을 가른 이유가 이 한 줄에서 보인다.
-        std::u8string footer { u8"커서 " + log_label_of(*log_items_, log_cursor_) + u8"  ·  고른 것 " + log_label_of(*log_items_, log_selected_) };
-        // 두 번 누른 줄이다. 한 번 누름은 고르기만 하므로 이 값은 따라오지 않는다.
-        if (log_opened_.empty() == false)
-            footer += u8"  ·  연 것 " + log_label_of(*log_items_, log_opened_);
-        luil::stack_config footer_config {};
-        footer_config.direction = luil::stack_direction::row;
-        footer_config.spacing = 8.0f;
-        auto footer_row { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"log-footer-row" }, footer_config) };
-        footer_row->add_flexible(make_label(luil::ui_element_id { kind_text, u8"log-footer" }, footer, 10.0f, luil::label_color_role::dim));
-        // 목록 ↔ 격자 전환이다. ↑/↓는 한 줄, ←/→는 한 칸이 된다.
-        luil::text_button_config toggle_config { .text = log_grid_ ? u8"목록으로 보기" : u8"격자로 보기", .visual = luil::text_button_visual::link };
-        auto toggle { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_layout, u8"log-grid" }, std::move(toggle_config)) };
-        toggle->set_cursor(luil::ui_cursor::hand);
-        toggle->set_action(luil::ui_trigger::left_click, luil::make_message_action(log_grid_intent { log_grid_ == false }));
-        footer_row->add_fit(std::move(toggle));
-        column->add(std::move(footer_row), footer_height);
+        column->add(std::move(footer.row), footer.height);
 
         luil::panel_config surface_panel {};
         surface_panel.background = [](const luil::ui_color_palette& palette) { return palette.surface_background; };
@@ -534,7 +581,7 @@ namespace demo {
             for (int index = 1; index <= count; ++index)
                 rows->add(make_label(luil::ui_element_id { kind_text, std::u8string { prefix } + u8"-" + to_u8(index) }, u8"    " + std::u8string { prefix } + u8" 문서 " + to_u8(index), 11.0f,
                               luil::label_color_role::primary),
-                    grouped_row_height);
+                    grouped_row_height());
             return rows;
         };
 
@@ -543,7 +590,7 @@ namespace demo {
             luil::list_group group {};
             group.key = std::move(key);
             group.title = std::move(title);
-            group.content_height = static_cast<float>(count) * grouped_row_height;
+            group.content_height = static_cast<float>(count) * grouped_row_height();
             group.content = make_rows(group.key, count);
             groups.push_back(std::move(group));
         };

@@ -443,7 +443,7 @@ namespace mobile_demo {
     page_content smb_page::build(const float width, const float scale)
     {
         const float field_width { std::min(width - 2.0f * page_padding, 420.0f) };
-        page_column column { u8"smb" };
+        page_column column { u8"smb", width, scale };
         column.heading(u8"smb-heading", u8"SMB 공유");
         if (transport_.send == nullptr)
         {

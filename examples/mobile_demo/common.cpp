@@ -75,8 +75,10 @@ namespace mobile_demo {
         return reason == luil::popup_dismiss_reason::activation_changed;
     }
 
-    page_column::page_column(std::u8string owner, const float padding)
-        : padding_ { padding }
+    page_column::page_column(std::u8string owner, const float page_width, const float scale, const float padding)
+        : content_width_ { std::max(0.0f, page_width - 2.0f * padding) }
+        , scale_ { scale }
+        , padding_ { padding }
         , height_ { 2.0f * padding }
     {
         luil::stack_config config {};
@@ -96,6 +98,12 @@ namespace mobile_demo {
         height_ += height;
     }
 
+    void page_column::add_fit(std::unique_ptr<luil::ui_element> child)
+    {
+        const float height { demo::fitted_height(*child, content_width_, scale_) };
+        add(std::move(child), height);
+    }
+
     void page_column::gap(const float height)
     {
         column_->add_gap(height);
@@ -104,8 +112,7 @@ namespace mobile_demo {
 
     void page_column::note(std::u8string owner, std::u8string text)
     {
-        add(make_label(luil::ui_element_id { kind_text, std::move(owner) }, std::move(text), note_text_size, luil::label_color_role::dim),
-            luil::text_line_height(note_text_size, note_line_height - note_text_size));
+        add_fit(demo::make_sentence(luil::ui_element_id { kind_text, std::move(owner) }, std::move(text), note_text_size, luil::label_color_role::dim, note_line_height));
     }
 
     void page_column::wrapped_note(
@@ -119,7 +126,7 @@ namespace mobile_demo {
         // 줄 나눔 규칙을 스타일에 맡기면 여기서 잴 때와 배치할 때의 규칙이 갈려 줄 수가 달라질 수 있다.
         config.line_break = luil::text::line_break_policy::hangul_words;
         // 한 줄이면 한 줄 `note`와 같은 높이를 지켜 위아래 간격이 그대로다.
-        const float one_line { luil::text_line_height(note_text_size, note_line_height - note_text_size) };
+        const float one_line { demo::text_row_height(note_text_size, note_line_height) };
         const float measured { luil::label_element::measure_wrap(config, luil::measure_context { .scale = scale, .measurer = measurer }, page_width - 2.0f * padding_).height };
         add(std::make_unique<luil::label_element>(luil::ui_element_id { kind_text, std::move(owner) }, std::move(config))
             , std::max(static_cast<float>(minimum_lines) * one_line, measured)
@@ -128,21 +135,14 @@ namespace mobile_demo {
 
     void page_column::body(std::u8string owner, std::u8string text)
     {
-        add(make_label(luil::ui_element_id { kind_text, std::move(owner) }, std::move(text), body_text_size, luil::label_color_role::primary),
-            luil::text_line_height(body_text_size, body_line_height - body_text_size));
+        add_fit(demo::make_sentence(luil::ui_element_id { kind_text, std::move(owner) }, std::move(text), body_text_size, luil::label_color_role::primary, body_line_height));
     }
 
     void page_column::heading(std::u8string owner, std::u8string text)
     {
         // 페이지의 이름은 앱 바가 들고 있어 구역 제목은 그 아래 수준이다.
-        luil::label_config config {};
-        config.text = std::move(text);
-        config.font_size = heading_text_size;
-        config.color = luil::label_color_role::primary;
-        config.heading_level = 2;
-        add(std::make_unique<luil::label_element>(luil::ui_element_id { kind_text, std::move(owner) }, std::move(config))
-            , luil::text_line_height(heading_text_size, heading_line_height - heading_text_size)
-        );
+        constexpr int section_level { 2 };
+        add_fit(demo::make_sentence(luil::ui_element_id { kind_text, std::move(owner) }, std::move(text), heading_text_size, luil::label_color_role::primary, heading_line_height, section_level));
     }
 
     page_content page_column::finish()
@@ -167,7 +167,7 @@ namespace mobile_demo {
     float search_menu_height(const luil::menu_config& menu, const luil::ui_metrics& metrics) noexcept
     {
         // 둘레 여백 두 번 + 검색 칸 + 칸과 메뉴 사이 한 번.
-        return 3.0f * search_menu_padding + search_menu_field_height + luil::menu_element::height_for(menu, metrics);
+        return 3.0f * search_menu_padding + luil::scaled_control_height(search_menu_field_height) + luil::menu_element::height_for(menu, metrics);
     }
 
     std::vector<luil::menu_item_config> narrow_menu_items(std::vector<luil::menu_item_config> items, const luil::text_input_view& search)
@@ -214,7 +214,7 @@ namespace mobile_demo {
         auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"search-" + owner }, config) };
         luil::text_input_config search_config {};
         search_config.placeholder = std::move(placeholder);
-        column->add(std::make_unique<luil::text_input_element>(luil::ui_element_id { search_kind }, std::move(search), std::move(search_config)), search_menu_field_height);
+        column->add(std::make_unique<luil::text_input_element>(luil::ui_element_id { search_kind }, std::move(search), std::move(search_config)), luil::scaled_control_height(search_menu_field_height));
         column->add(std::make_unique<luil::menu_element>(std::move(menu)), menu_height);
 
         // popup 창 전체를 칠한다. 메뉴는 자기 배경과 테두리를 그 위에 그린다.

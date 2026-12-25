@@ -23,6 +23,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <limits>
 #include <span>
 #include <string_view>
 #include <utility>
@@ -1071,7 +1072,6 @@ namespace demo {
 
     std::unique_ptr<luil::ui_element> workbench_page::build(const float width, const float height, const float scale)
     {
-        static_cast<void>(width);
         static_cast<void>(height);
         // 표의 커서가 옮겨 갔거나 행이 지워졌으면 보기도 따라간다.
         refresh_diff();
@@ -1081,7 +1081,8 @@ namespace demo {
         config.spacing = 12.0f;
         auto root { std::make_unique<luil::stack_element>(workbench_id(u8"root"), config) };
         // 머리 줄과 양식은 내용 크기로 담는다 — 버튼 글·라벨 폭이 언어와 글꼴에 따라 바뀌어도 손으로 고칠 길이가 없다.
-        root->add_fit(make_header(scale));
+        const float content_width { std::max(0.0f, width - page_padding.left - page_padding.right) };
+        root->add_fit(make_header(content_width, scale));
         root->add_fit(make_history_bar());
 
         luil::stack_config body_config {};
@@ -1101,17 +1102,13 @@ namespace demo {
         return root;
     }
 
-    std::unique_ptr<luil::ui_element> workbench_page::make_header(const float scale)
+    std::unique_ptr<luil::ui_element> workbench_page::make_header(const float width, const float scale)
     {
-        static_cast<void>(scale);
-        luil::stack_config config {};
-        config.direction = luil::stack_direction::row;
-        config.spacing = 12.0f;
-        config.cross_alignment = luil::stack_alignment::center;
-        auto row { std::make_unique<luil::stack_element>(workbench_id(u8"header"), config) };
-        row->add_fit(std::make_unique<luil::label_element>(
-            workbench_id(u8"title"), luil::label_config { .text = std::u8string { navigation_label(page_workbench) }, .font_size = page_title_font, .color = luil::label_color_role::primary, .heading_level = page_title_level }));
-        row->add_flexible_gap();
+        constexpr float spacing { 12.0f };
+        auto title { std::make_unique<luil::label_element>(
+            workbench_id(u8"title"), luil::label_config { .text = std::u8string { navigation_label(page_workbench) }, .font_size = page_title_font, .color = luil::label_color_role::primary, .heading_level = page_title_level })
+        };
+        auto tools { std::make_unique<flow_row_element>(workbench_id(u8"header-tools"), spacing) };
 
         // 패치 파일은 공용 파일 대화상자로 고른다. 요청과 결과는 셸이 frame으로 나른다 (file-dialog-design.md).
         luil::text_button_config import_config {};
@@ -1120,7 +1117,7 @@ namespace demo {
         auto import { std::make_unique<luil::text_button_element>(workbench_id(u8"import"), std::move(import_config)) };
         import->set_action(luil::ui_trigger::left_click, luil::make_message_action(workbench_import_intent {}));
         import->set_tooltip(u8".patch·.diff 파일을 골라 변경 내용 보기에 띄운다");
-        row->add_fit(std::move(import));
+        tools->add(std::move(import));
 
         // 전체 스테이지 체크다. 일부만 스테이지했으면 일부 상태로 그리고 읽힌다.
         std::vector<luil::check_state> states {};
@@ -1133,7 +1130,7 @@ namespace demo {
         all_config.checked = all == luil::check_state::checked;
         all_config.mixed = all == luil::check_state::mixed;
         all_config.toggle = luil::make_message_action(workbench_stage_all_intent {});
-        row->add_fit(std::make_unique<luil::check_element>(std::move(all_config)));
+        tools->add(std::make_unique<luil::check_element>(std::move(all_config)));
 
         // 커밋 버튼 모서리에 스테이지한 수를 겹쳐 둔다 (겹침 배치).
         const auto staged { std::count_if(changes_.begin(), changes_.end(), [](const change& item) { return item.staged; }) };
@@ -1150,22 +1147,39 @@ namespace demo {
         if (staged > 0)
             layer->add(std::make_unique<luil::badge_element>(workbench_id(u8"commit-count"), luil::badge_config { .text = to_u8(static_cast<int>(staged)), .tone = luil::badge_tone::accent }),
                 { .horizontal = luil::layout_alignment::end, .vertical = luil::layout_alignment::start, .margin = { 0.0f, -8.0f, -8.0f, 0.0f } });
-        row->add_fit(std::move(layer));
+        tools->add(std::move(layer));
 
         // 제목 줄 아래의 설명이다. 단추가 제목과 한 줄이라 `add_page_header`를 쓰지 않고 같은 두 줄을 세운다.
         auto header { std::make_unique<luil::stack_element>(workbench_id(u8"header-block"), luil::stack_config {}) };
-        header->add_fit(std::move(row));
-        header->add(make_label({ kind_text, u8"workbench-hint" }, u8"저장소 트리, 변경 표, 차이 보기, 커밋 양식을 한 화면에 조립했다.", page_description_font, luil::label_color_role::dim), page_description_height);
+        const luil::measure_context measure { .scale = scale };
+        const float unlimited { std::numeric_limits<float>::infinity() };
+        const float single_line { title->preferred_size(measure, unlimited).value_or(luil::size_f {}).width + spacing + tools->preferred_size(measure, unlimited).value_or(luil::size_f {}).width };
+        if (single_line <= width)
+        {
+            luil::stack_config config {};
+            config.direction = luil::stack_direction::row;
+            config.spacing = spacing;
+            config.cross_alignment = luil::stack_alignment::center;
+            auto row { std::make_unique<luil::stack_element>(workbench_id(u8"header"), config) };
+            row->add_fit(std::move(title));
+            row->add_flexible_gap();
+            row->add_fit(std::move(tools));
+            header->add_fit(std::move(row));
+        }
+        else
+        {
+            // 큰 글자에서는 제목과 단추가 한 줄에 들지 않는다. 단추가 제목 아래로 내려간다.
+            header->add_fit(std::move(title));
+            header->add_fit(std::move(tools));
+        }
+        header->add_fit(make_sentence({ kind_text, u8"workbench-hint" }, u8"저장소 트리, 변경 표, 차이 보기, 커밋 양식을 한 화면에 조립했다.", page_description_font, luil::label_color_role::dim, page_description_height));
         return header;
     }
 
     std::unique_ptr<luil::ui_element> workbench_page::make_history_bar()
     {
-        luil::stack_config config {};
-        config.direction = luil::stack_direction::row;
-        config.spacing = 8.0f;
-        config.cross_alignment = luil::stack_alignment::center;
-        auto row { std::make_unique<luil::stack_element>(workbench_id(u8"history-bar"), config) };
+        // 단추와 상태 글이 한 줄에 들지 못하면 다음 줄로 넘어간다.
+        auto row { std::make_unique<flow_row_element>(workbench_id(u8"history-bar"), 8.0f) };
 
         // 툴팁(글과 단축키)과 켜짐은 팔레트와 같은 명령표에서 읽는다.
         //  - 단추는 키와 같은 요청을 포인터·보조 기술로 낸다. 읽기 전용 차이 보기는 Ctrl+Z·Ctrl+Y를 삼키지 않고 칸 밖으로
@@ -1180,7 +1194,7 @@ namespace demo {
             button->set_action(luil::ui_trigger::left_click, std::move(action));
             button->set_tooltip(luil::command_tooltip(command));
             button->set_enabled(command.enabled);
-            row->add_fit(std::move(button));
+            row->add(std::move(button));
         };
         history_button(u8"workbench-undo", u8"실행 취소", luil::codicons::icon_discard, commands[0], luil::make_message_action(workbench_undo_intent {}));
         history_button(u8"workbench-redo", u8"다시 실행", luil::codicons::icon_redo, commands[1], luil::make_message_action(workbench_redo_intent {}));
@@ -1192,7 +1206,7 @@ namespace demo {
         auto saved { std::make_unique<luil::text_button_element>(workbench_id(u8"workbench-mark-saved"), std::move(saved_config)) };
         saved->set_action(luil::ui_trigger::left_click, luil::make_message_action(workbench_mark_saved_intent {}));
         saved->set_tooltip(u8"지금 자리를 저장 지점으로 삼는다");
-        row->add_fit(std::move(saved));
+        row->add(std::move(saved));
 
         // 경로 열 고정이다. 눌러도 실행 취소 걸음은 쌓이지 않는다 (보기 상태). 서 있는지는 창이 넓어야 하므로 UIA로 되읽는다.
         luil::check_config freeze_config {};
@@ -1202,14 +1216,14 @@ namespace demo {
         freeze_config.checked = freeze_path_;
         freeze_config.toggle = luil::make_message_action(workbench_freeze_intent {});
         freeze_config.tooltip = u8"가로로 스크롤해도 경로 열을 제자리에 둔다";
-        row->add_fit(std::make_unique<luil::check_element>(std::move(freeze_config)));
-        row->add_fit(std::make_unique<luil::label_element>(workbench_id(u8"workbench-freeze-state"), luil::label_config { .text = freeze_text(), .color = luil::label_color_role::dim }));
+        row->add(std::make_unique<luil::check_element>(std::move(freeze_config)));
+        row->add(std::make_unique<luil::label_element>(workbench_id(u8"workbench-freeze-state"), luil::label_config { .text = freeze_text(), .color = luil::label_color_role::dim }));
         // 끌기 자동 스크롤이 흘린 거리를 되읽는 자리다 (앱이 든 가로 위치, 논리 픽셀).
-        row->add_fit(std::make_unique<luil::label_element>(workbench_id(u8"workbench-scroll-x-state")
+        row->add(std::make_unique<luil::label_element>(workbench_id(u8"workbench-scroll-x-state")
             , luil::label_config { .text = u8"가로 위치 " + to_u8(static_cast<int>(std::lround(changes_scroll_x_))), .color = luil::label_color_role::dim }
         ));
 
-        row->add_flexible(std::make_unique<luil::label_element>(workbench_id(u8"workbench-history"), luil::label_config { .text = history_text(), .color = luil::label_color_role::dim }));
+        row->add(make_sentence(workbench_id(u8"workbench-history"), history_text(), app_metrics().body_font_size, luil::label_color_role::dim, 18.0f));
         return row;
     }
 
@@ -1223,7 +1237,7 @@ namespace demo {
         luil::virtual_list_config list {};
         list.owner = u8"workbench-tree";
         list.items = luil::tree_row_items(rows);
-        list.row_height = 22.0f;
+        list.row_height = text_row_height(app_metrics().body_font_size, 22.0f);
         list.selected = tree_cursor_;
         list.cursor = tree_cursor_;
         list.scroll_offset = tree_scroll_;
@@ -1383,7 +1397,7 @@ namespace demo {
         std::u8string count {};
         if (matched_query_.empty() == false)
             count = matches_.empty() ? std::u8string { u8"없음" } : to_u8(static_cast<int>(current_match_ + 1)) + u8"/" + to_u8(static_cast<int>(matches_.size()));
-        head->add(std::make_unique<luil::label_element>(workbench_id(u8"find-count"), luil::label_config { .text = count, .align = luil::text_align::end }), 48.0f);
+        head->add(std::make_unique<luil::label_element>(workbench_id(u8"find-count"), luil::label_config { .text = count, .align = luil::text_align::end }), text_column_width(app_metrics().body_font_size, 48.0f));
         const auto step_button = [this](std::u8string owner, const char32_t glyph, const std::u8string& name, const int direction) {
             auto button { std::make_unique<luil::text_button_element>(workbench_id(std::move(owner)), luil::text_button_config { .glyph = glyph }) };
             button->set_action(luil::ui_trigger::left_click, luil::make_message_action(workbench_find_step_intent { direction }));
@@ -1424,7 +1438,7 @@ namespace demo {
         auto column { std::make_unique<luil::stack_element>(workbench_id(u8"diff-column"), column_config) };
         column->add(std::move(head), button_row_height(app_metrics()));
         if (patch_error_.empty() == false)
-            column->add(std::make_unique<luil::label_element>(workbench_id(u8"patch-error"), luil::label_config { .text = patch_error_, .color = luil::label_color_role::error }), 20.0f);
+            column->add_fit(make_sentence(workbench_id(u8"patch-error"), patch_error_, app_metrics().body_font_size, luil::label_color_role::error, 20.0f));
         column->add_flexible(std::make_unique<luil::text_area_element>(
             luil::ui_element_id { kind_workbench_diff }, luil::make_text_input_view(diff_, std::nullopt, target_workbench_diff), std::move(view)));
 
@@ -1443,7 +1457,7 @@ namespace demo {
         config.columns = { luil::grid_track::fit(), luil::grid_track::flexible() };
         // 작성자 줄은 콤보가 검증 글을 칸 아래에 둘 자리만큼 높아진다.
         const float field_height { button_row_height(app_metrics()) };
-        const float author_height { author_error_.empty() ? field_height : field_height + 20.0f };
+        const float author_height { author_error_.empty() ? field_height : field_height + text_row_height(app_metrics().body_font_size, 20.0f) };
         config.rows = { luil::grid_track::fit(field_height), luil::grid_track::fixed(author_height), luil::grid_track::fit(field_height) };
         config.column_spacing = 12.0f;
         config.row_spacing = 6.0f;

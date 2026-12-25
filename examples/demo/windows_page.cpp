@@ -38,7 +38,9 @@ namespace demo {
         // 본문은 이 줄 아래의 영역에서 흐르므로 영역이 받는 높이는 페이지 높이에서 이 줄을 뺀 값이다.
         constexpr luil::edge_insets scroll_status_padding { page_padding.left, 8.0f, page_padding.right, 4.0f };
         constexpr float scroll_status_line_height { 18.0f };
+        // 글자 크기 1배에서의 상태 줄 높이다. 큰 글자에서는 글이 커진 만큼 높다 (`make_scroll_page`).
         constexpr float scroll_status_height { scroll_status_padding.top + scroll_status_line_height + scroll_status_padding.bottom };
+        constexpr float scroll_status_font { 11.0f };
 
         // 작업 표시줄 구역이다 (논리 픽셀).
         // 독립 창은 만들 때 한 번만 이 크기와 자리를 쓴다.
@@ -847,10 +849,12 @@ namespace demo {
     std::unique_ptr<luil::ui_element> windows_page::make_scroll_page(std::unique_ptr<luil::stack_element> content, const float width, const float height, const float scale)
     {
         // 내용 높이는 담긴 줄에서 읽는다. 구역이 줄을 더해도 손으로 센 합이 어긋날 일이 없다.
-        //  - 줄은 모두 고정 길이라 글 측정기는 이 높이에 닿지 않는다. 맞춤 줄을 더해도 같은 식이 센다.
+        //  - 문장 줄은 폭에서 줄을 바꾸는 맞춤 줄이라 막대를 뺀 폭으로 잰다.
         const luil::measure_context measure { .scale = scale };
         const float content_height { content->preferred_size(measure, std::max(0.0f, width - luil::scroll_area_bar_width)).value_or(luil::size_f {}).height };
-        const float viewport_height { std::max(0.0f, height - scroll_status_height) };
+        const float status_line { text_row_height(scroll_status_font, scroll_status_line_height) };
+        const float status_height { scroll_status_height - scroll_status_line_height + status_line };
+        const float viewport_height { std::max(0.0f, height - status_height) };
         // 창이 커져 흘릴 것이 줄었으면 쌓인 위치도 되돌린다. 그대로 두면 끝에서 돌린 휠이 보이지 않는 곳에 쌓여
         // 되돌릴 때 아무 일도 없는 것처럼 보인다.
         scroll_ = luil::clamp_scroll(content_height, viewport_height, scroll_);
@@ -874,11 +878,11 @@ namespace demo {
         luil::stack_config status_config {};
         status_config.padding = scroll_status_padding;
         auto status { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"windows-scroll-status" }, status_config) };
-        status->add(make_label(luil::ui_element_id { kind_text, u8"windows-scroll" }, std::move(status_text), 11.0f, luil::label_color_role::dim), scroll_status_line_height);
+        status->add(make_label(luil::ui_element_id { kind_text, u8"windows-scroll" }, std::move(status_text), scroll_status_font, luil::label_color_role::dim), status_line);
 
         luil::stack_config page_config {};
         auto page { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"windows-page" }, page_config) };
-        page->add(std::move(status), scroll_status_height);
+        page->add(std::move(status), status_height);
         page->add_flexible(std::move(area));
         return page;
     }
@@ -890,9 +894,7 @@ namespace demo {
         config.padding = { page_padding.left, page_padding.top - scroll_status_height, page_padding.right, page_padding.bottom };
         auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"windows" }, config) };
         add_page_header(*column, page_windows, u8"windows-hint", u8"보조 창은 자기 캡션·테두리·DPI를 갖는 진짜 창이다. 열림·닫힘은 앱 상태다.");
-        column->add(make_label(luil::ui_element_id { kind_text, u8"windows-resize-hint" }, u8"창을 끌어 옮기고 가장자리로 크기를 바꿔 본다 — 내용이 새 크기에 맞춰 다시 배치된다.", 11.0f,
-                        luil::label_color_role::dim),
-            18.0f);
+        column->add_fit(make_sentence(luil::ui_element_id { kind_text, u8"windows-resize-hint" }, u8"창을 끌어 옮기고 가장자리로 크기를 바꿔 본다 — 내용이 새 크기에 맞춰 다시 배치된다.", 11.0f, luil::label_color_role::dim, 18.0f));
         column->add_gap(14.0f);
 
         luil::text_button_config toggle_config {};
@@ -919,13 +921,9 @@ namespace demo {
         // 페이지는 지금 전체 화면인지 **모르고** 단추 글도 상태를 따라 바뀌지 않는다 —
         // 아는 것은 배치 보고를 받는 셸이고, 캡션 줄을 접는 것도 그쪽이다
         // (demo_main.cpp의 make_frame).
-        column->add(make_label(luil::ui_element_id { kind_text, u8"windows-fullscreen-hint" }, u8"전체 화면은 테두리 없는 창이다 — 모니터를 덮고 캡션 줄은 접힌다.", 11.0f,
-                        luil::label_color_role::dim),
-            18.0f);
+        column->add_fit(make_sentence(luil::ui_element_id { kind_text, u8"windows-fullscreen-hint" }, u8"전체 화면은 테두리 없는 창이다 — 모니터를 덮고 캡션 줄은 접힌다.", 11.0f, luil::label_color_role::dim, 18.0f));
         column->add_gap(2.0f);
-        column->add(make_label(luil::ui_element_id { kind_text, u8"windows-fullscreen-restore-hint" }, u8"다시 누르면 들어가기 전 자리로 돌아오고, 그 자리는 종료할 때 함께 저장된다.",
-                        11.0f, luil::label_color_role::dim),
-            18.0f);
+        column->add_fit(make_sentence(luil::ui_element_id { kind_text, u8"windows-fullscreen-restore-hint" }, u8"다시 누르면 들어가기 전 자리로 돌아오고, 그 자리는 종료할 때 함께 저장된다.", 11.0f, luil::label_color_role::dim, 18.0f));
         column->add_gap(4.0f);
         // id는 이 페이지의 전환 단추 종류를 이름으로 갈라 쓴다.
         auto fullscreen { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_tool_toggle, u8"fullscreen" }, luil::text_button_config { .text = u8"전체 화면 전환" }) };
@@ -956,9 +954,7 @@ namespace demo {
         // 캡션이 선 자리를 읽어 따라간다 — 라이브러리에 앵커를 따로 알리지 않는다.
         column->add_gap(18.0f);
         const bool bottom { caption_bottom_ };
-        column->add(make_label(luil::ui_element_id { kind_text, u8"windows-caption-position" }, bottom ? u8"캡션 위치: 아래" : u8"캡션 위치: 위", 11.0f,
-                        luil::label_color_role::dim),
-            18.0f);
+        column->add_fit(make_sentence(luil::ui_element_id { kind_text, u8"windows-caption-position" }, bottom ? u8"캡션 위치: 아래" : u8"캡션 위치: 위", 11.0f, luil::label_color_role::dim, 18.0f));
         column->add_gap(4.0f);
         luil::text_button_config position_config {};
         position_config.text = bottom ? u8"캡션을 위로" : u8"캡션을 아래로";
@@ -970,9 +966,7 @@ namespace demo {
         // 위·왼쪽 끝을 옮기는 크기 변경이다. 캡션을 아래에 두고 누르면, 표준 표시에서는 크기가 바뀐 직후 한 합성 동안
         // 캡션이 창 맨 위에 보이고, 레이어드 표시에서는 그 frame이 없다.
         column->add_gap(18.0f);
-        column->add(make_label(luil::ui_element_id { kind_text, u8"windows-presentation" },
-                        layered_ ? u8"표시 방식: 레이어드 — 창 위치와 화면을 함께 갱신한다" : u8"표시 방식: 표준 — --presentation=layered로 켠다", 11.0f, luil::label_color_role::dim),
-            18.0f);
+        column->add_fit(make_sentence(luil::ui_element_id { kind_text, u8"windows-presentation" }, layered_ ? u8"표시 방식: 레이어드 — 창 위치와 화면을 함께 갱신한다" : u8"표시 방식: 표준 — --presentation=layered로 켠다", 11.0f, luil::label_color_role::dim, 18.0f));
         column->add_gap(4.0f);
         luil::stack_config edges_config {};
         edges_config.direction = luil::stack_direction::row;
@@ -1006,7 +1000,7 @@ namespace demo {
         if (platform_report_.empty() == false)
         {
             column->add_gap(4.0f);
-            column->add(make_label(luil::ui_element_id { kind_text, u8"windows-platform-report" }, platform_report_, 11.0f, luil::label_color_role::dim), 18.0f);
+            column->add_fit(make_sentence(luil::ui_element_id { kind_text, u8"windows-platform-report" }, platform_report_, 11.0f, luil::label_color_role::dim, 18.0f));
         }
         add_instance_section(*column);
         add_taskbar_section(*column);
@@ -1041,27 +1035,22 @@ namespace demo {
     {
         column.add_gap(18.0f);
         const std::u8string hint { u8"같은 이름의 둘째 실행이 인자와 작업 폴더를 넘기면 아래 줄에 보인다. 둘째는 luil_demo.exe --send-to-first 뒤에 인자를 적어 띄운다." };
-        column.add(make_label(luil::ui_element_id { kind_text, u8"windows-instance-hint" }, hint, 11.0f, luil::label_color_role::dim), 18.0f);
+        column.add_fit(make_sentence(luil::ui_element_id { kind_text, u8"windows-instance-hint" }, hint, 11.0f, luil::label_color_role::dim, 18.0f));
         column.add_gap(4.0f);
         std::u8string received { u8"둘째 인스턴스 인자: " + instance_arguments_text(instance_arguments_) };
-        column.add(make_label(luil::ui_element_id { kind_text, u8"windows-instance-arguments" }, std::move(received), 12.0f, luil::label_color_role::primary), 18.0f);
+        column.add_fit(make_sentence(luil::ui_element_id { kind_text, u8"windows-instance-arguments" }, std::move(received), 12.0f, luil::label_color_role::primary, 18.0f));
     }
 
     void windows_page::add_taskbar_section(luil::stack_element& column)
     {
         column.add_gap(18.0f);
-        column.add(make_label(luil::ui_element_id { kind_text, u8"windows-taskbar-hint" }, u8"작업 표시줄 단추에 진행률과 오버레이를 건다 — 창을 최소화해도 단추에 보인다.", 11.0f,
-                       luil::label_color_role::dim),
-            18.0f);
+        column.add_fit(make_sentence(luil::ui_element_id { kind_text, u8"windows-taskbar-hint" }, u8"작업 표시줄 단추에 진행률과 오버레이를 건다 — 창을 최소화해도 단추에 보인다.", 11.0f, luil::label_color_role::dim, 18.0f));
         column.add_gap(4.0f);
         // 세 줄이 UIA로 읽힌다: 이 프로세스가 셸에 낼 수 있는가, 앱이 바라는 것, 셸에 닿은 정도.
         const bool capable { luil::current_ui_platform().capabilities.taskbar };
-        column.add(make_label(luil::ui_element_id { kind_text, u8"windows-taskbar-capability" }, capable ? u8"작업 표시줄 능력: 있음" : u8"작업 표시줄 능력: 없음", 12.0f, luil::label_color_role::primary),
-            18.0f);
-        column.add(make_label(luil::ui_element_id { kind_text, u8"windows-taskbar-request" },
-                       u8"작업 표시줄 요청: " + taskbar_state_text(taskbar_state_, taskbar_percent_) + u8" · 오버레이 " + (taskbar_overlay_on_ ? u8"켬" : u8"끔"), 12.0f, luil::label_color_role::primary),
-            18.0f);
-        column.add(make_label(luil::ui_element_id { kind_text, u8"windows-taskbar-report" }, u8"작업 표시줄 반영: " + taskbar_report_text(taskbar_report_), 12.0f, luil::label_color_role::primary), 18.0f);
+        column.add_fit(make_sentence(luil::ui_element_id { kind_text, u8"windows-taskbar-capability" }, capable ? u8"작업 표시줄 능력: 있음" : u8"작업 표시줄 능력: 없음", 12.0f, luil::label_color_role::primary, 18.0f));
+        column.add_fit(make_sentence(luil::ui_element_id { kind_text, u8"windows-taskbar-request" }, u8"작업 표시줄 요청: " + taskbar_state_text(taskbar_state_, taskbar_percent_) + u8" · 오버레이 " + (taskbar_overlay_on_ ? u8"켬" : u8"끔"), 12.0f, luil::label_color_role::primary, 18.0f));
+        column.add_fit(make_sentence(luil::ui_element_id { kind_text, u8"windows-taskbar-report" }, u8"작업 표시줄 반영: " + taskbar_report_text(taskbar_report_), 12.0f, luil::label_color_role::primary, 18.0f));
         column.add_gap(6.0f);
 
         luil::stack_config row_config {};
@@ -1103,8 +1092,8 @@ namespace demo {
         std::u8string window_text { u8"작업 표시줄 독립 창: 닫힘" };
         if (taskbar_window_open_)
             window_text = u8"작업 표시줄 독립 창: 요청 " + taskbar_state_text(taskbar_window_state(taskbar_window_step_), taskbar_window_percent) + u8" · 반영 " + taskbar_report_text(taskbar_window_report_);
-        column.add(make_label(luil::ui_element_id { kind_text, u8"windows-taskbar-window" }, std::move(window_text), 12.0f, luil::label_color_role::primary), 18.0f);
-        column.add(make_label(luil::ui_element_id { kind_text, u8"windows-taskbar-placement" }, u8"독립 창의 저장 배치: " + placement_text(taskbar_window_placement_), 12.0f, luil::label_color_role::primary), 18.0f);
+        column.add_fit(make_sentence(luil::ui_element_id { kind_text, u8"windows-taskbar-window" }, std::move(window_text), 12.0f, luil::label_color_role::primary, 18.0f));
+        column.add_fit(make_sentence(luil::ui_element_id { kind_text, u8"windows-taskbar-placement" }, u8"독립 창의 저장 배치: " + placement_text(taskbar_window_placement_), 12.0f, luil::label_color_role::primary, 18.0f));
         add_jump_list_section(column);
     }
 
@@ -1112,11 +1101,11 @@ namespace demo {
     {
         column.add_gap(12.0f);
         const std::u8string hint { u8"점프 목록은 작업 표시줄 단추를 오른쪽 클릭하면 보인다. 작업을 누르면 둘째 실행이 떠 위의 둘째 인스턴스 인자 줄에 닿는다." };
-        column.add(make_label(luil::ui_element_id { kind_text, u8"windows-jump-list-hint" }, hint, 11.0f, luil::label_color_role::dim), 18.0f);
+        column.add_fit(make_sentence(luil::ui_element_id { kind_text, u8"windows-jump-list-hint" }, hint, 11.0f, luil::label_color_role::dim, 18.0f));
         column.add_gap(4.0f);
         // 두 줄이 UIA로 읽힌다: 앱이 바라는 것, 셸에 닿은 정도.
-        column.add(make_label(luil::ui_element_id { kind_text, u8"windows-jump-list-request" }, u8"점프 목록 요청: " + jump_list_request_text(jump_list_filled_), 12.0f, luil::label_color_role::primary), 18.0f);
-        column.add(make_label(luil::ui_element_id { kind_text, u8"windows-jump-list-report" }, u8"점프 목록 반영: " + jump_list_report_text(jump_list_report_), 12.0f, luil::label_color_role::primary), 18.0f);
+        column.add_fit(make_sentence(luil::ui_element_id { kind_text, u8"windows-jump-list-request" }, u8"점프 목록 요청: " + jump_list_request_text(jump_list_filled_), 12.0f, luil::label_color_role::primary, 18.0f));
+        column.add_fit(make_sentence(luil::ui_element_id { kind_text, u8"windows-jump-list-report" }, u8"점프 목록 반영: " + jump_list_report_text(jump_list_report_), 12.0f, luil::label_color_role::primary, 18.0f));
         column.add_gap(6.0f);
 
         luil::stack_config row_config {};
@@ -1159,17 +1148,15 @@ namespace demo {
     {
         column.add_gap(18.0f);
         const std::u8string hint { u8"알림 영역에 데모 아이콘을 세운다. 오른쪽 클릭하면 시스템 메뉴가 뜬다. Windows 11은 넘침 칸에 둘 수 있다." };
-        column.add(make_label(luil::ui_element_id { kind_text, u8"windows-tray-hint" }, hint, 11.0f, luil::label_color_role::dim), 18.0f);
+        column.add_fit(make_sentence(luil::ui_element_id { kind_text, u8"windows-tray-hint" }, hint, 11.0f, luil::label_color_role::dim, 18.0f));
         column.add_gap(4.0f);
         // 네 줄이 UIA로 읽힌다: 이 프로세스가 아이콘을 세울 수 있는가, 앱이 바라는 것, 셸에 닿은 정도, 마지막 사건.
         const bool capable { luil::current_ui_platform().capabilities.tray };
-        column.add(make_label(luil::ui_element_id { kind_text, u8"windows-tray-capability" }, capable ? u8"트레이 능력: 있음" : u8"트레이 능력: 없음", 12.0f, luil::label_color_role::primary), 18.0f);
+        column.add_fit(make_sentence(luil::ui_element_id { kind_text, u8"windows-tray-capability" }, capable ? u8"트레이 능력: 있음" : u8"트레이 능력: 없음", 12.0f, luil::label_color_role::primary, 18.0f));
         const std::u8string request { tray_on_ ? u8"켬 · 그림 " + to_u8(tray_picture_ + 1) + u8" · 메뉴 있음" : u8"끔" };
-        column.add(make_label(luil::ui_element_id { kind_text, u8"windows-tray-request" }, u8"트레이 요청: " + request, 12.0f, luil::label_color_role::primary), 18.0f);
-        column.add(make_label(luil::ui_element_id { kind_text, u8"windows-tray-report" }, u8"트레이 반영: " + tray_report_text(tray_report_), 12.0f, luil::label_color_role::primary), 18.0f);
-        column.add(make_label(luil::ui_element_id { kind_text, u8"windows-tray-event" }, u8"트레이 사건: " + (tray_event_.empty() ? std::u8string { u8"없음" } : tray_event_), 12.0f,
-                       luil::label_color_role::primary),
-            18.0f);
+        column.add_fit(make_sentence(luil::ui_element_id { kind_text, u8"windows-tray-request" }, u8"트레이 요청: " + request, 12.0f, luil::label_color_role::primary, 18.0f));
+        column.add_fit(make_sentence(luil::ui_element_id { kind_text, u8"windows-tray-report" }, u8"트레이 반영: " + tray_report_text(tray_report_), 12.0f, luil::label_color_role::primary, 18.0f));
+        column.add_fit(make_sentence(luil::ui_element_id { kind_text, u8"windows-tray-event" }, u8"트레이 사건: " + (tray_event_.empty() ? std::u8string { u8"없음" } : tray_event_), 12.0f, luil::label_color_role::primary, 18.0f));
         column.add_gap(6.0f);
 
         luil::stack_config row_config {};
@@ -1208,12 +1195,11 @@ namespace demo {
     {
         column.add_gap(18.0f);
         const std::u8string hint { u8"앱이 뒤에 있거나 창이 숨어 있어도 Ctrl+Shift+Alt+F11을 받는다. 다른 프로그램이 쓰는 조합은 걸리지 않고 충돌로 보인다." };
-        column.add(make_label(luil::ui_element_id { kind_text, u8"windows-hotkey-hint" }, hint, 11.0f, luil::label_color_role::dim), 18.0f);
+        column.add_fit(make_sentence(luil::ui_element_id { kind_text, u8"windows-hotkey-hint" }, hint, 11.0f, luil::label_color_role::dim, 18.0f));
         column.add_gap(4.0f);
         // 네 줄이 UIA로 읽힌다: 이 프로세스가 걸 수 있는가, 앱이 바라는 것, OS에 닿은 정도, 눌린 횟수.
         const bool capable { luil::current_ui_platform().capabilities.global_hotkeys };
-        column.add(make_label(luil::ui_element_id { kind_text, u8"windows-hotkey-capability" }, capable ? u8"전역 단축키 능력: 있음" : u8"전역 단축키 능력: 없음", 12.0f, luil::label_color_role::primary),
-            18.0f);
+        column.add_fit(make_sentence(luil::ui_element_id { kind_text, u8"windows-hotkey-capability" }, capable ? u8"전역 단축키 능력: 있음" : u8"전역 단축키 능력: 없음", 12.0f, luil::label_color_role::primary, 18.0f));
         std::u8string request { u8"끔" };
         if (hotkey_on_)
         {
@@ -1221,10 +1207,9 @@ namespace demo {
             if (hotkey_conflict_)
                 request += u8" · 충돌 시험";
         }
-        column.add(make_label(luil::ui_element_id { kind_text, u8"windows-hotkey-request" }, u8"전역 단축키 요청: " + request, 12.0f, luil::label_color_role::primary), 18.0f);
-        column.add(make_label(luil::ui_element_id { kind_text, u8"windows-hotkey-report" }, u8"전역 단축키 반영: " + hotkey_report_text(hotkey_on_, hotkey_conflict_, hotkey_reports_), 12.0f, luil::label_color_role::primary),
-            18.0f);
-        column.add(make_label(luil::ui_element_id { kind_text, u8"windows-hotkey-pressed" }, u8"전역 단축키 눌림: " + to_u8(hotkey_presses_) + u8"번", 12.0f, luil::label_color_role::primary), 18.0f);
+        column.add_fit(make_sentence(luil::ui_element_id { kind_text, u8"windows-hotkey-request" }, u8"전역 단축키 요청: " + request, 12.0f, luil::label_color_role::primary, 18.0f));
+        column.add_fit(make_sentence(luil::ui_element_id { kind_text, u8"windows-hotkey-report" }, u8"전역 단축키 반영: " + hotkey_report_text(hotkey_on_, hotkey_conflict_, hotkey_reports_), 12.0f, luil::label_color_role::primary, 18.0f));
+        column.add_fit(make_sentence(luil::ui_element_id { kind_text, u8"windows-hotkey-pressed" }, u8"전역 단축키 눌림: " + to_u8(hotkey_presses_) + u8"번", 12.0f, luil::label_color_role::primary, 18.0f));
         column.add_gap(6.0f);
 
         luil::stack_config row_config {};
@@ -1255,20 +1240,20 @@ namespace demo {
     {
         column.add_gap(18.0f);
         const std::u8string hint { u8"주 모니터 가장자리에 붙는 판을 세운다. 캡션·작업 표시줄 단추가 없고 언제나 위에 뜨며 눌러도 활성화되지 않는다. 판에 파일·그림·링크를 끌어다 놓는다." };
-        column.add(make_label(luil::ui_element_id { kind_text, u8"windows-docked-hint" }, hint, 11.0f, luil::label_color_role::dim), 18.0f);
+        column.add_fit(make_sentence(luil::ui_element_id { kind_text, u8"windows-docked-hint" }, hint, 11.0f, luil::label_color_role::dim, 18.0f));
         column.add_gap(4.0f);
         // 네 줄이 UIA로 읽힌다: 앱이 바라는 자리, 라이브러리가 알린 모니터, 판의 실제 크기, 마지막 끌어 놓기.
         std::u8string request { u8"끔" };
         if (docked_open_)
             request = u8"켬 · 주 모니터 " + std::u8string { edge_name(docked_edge_) } + u8" 가장자리 · " + (docked_thin_ ? std::u8string { u8"3px 띠" } : std::u8string { u8"위젯" });
-        column.add(make_label(luil::ui_element_id { kind_text, u8"windows-docked-request" }, u8"도킹 요청: " + request, 12.0f, luil::label_color_role::primary), 18.0f);
-        column.add(make_label(luil::ui_element_id { kind_text, u8"windows-docked-displays" }, u8"모니터: " + displays_text(displays_), 12.0f, luil::label_color_role::primary), 18.0f);
+        column.add_fit(make_sentence(luil::ui_element_id { kind_text, u8"windows-docked-request" }, u8"도킹 요청: " + request, 12.0f, luil::label_color_role::primary, 18.0f));
+        column.add_fit(make_sentence(luil::ui_element_id { kind_text, u8"windows-docked-displays" }, u8"모니터: " + displays_text(displays_), 12.0f, luil::label_color_role::primary, 18.0f));
         const std::u8string size { docked_metrics_.width > 0.0f
             ? to_u8(static_cast<int>(docked_metrics_.width)) + u8"x" + to_u8(static_cast<int>(docked_metrics_.height)) + u8" · 배율 " + to_u8(static_cast<int>(std::lround(docked_metrics_.scale * 100.0f))) + u8"%"
             : std::u8string { u8"없음" }
         };
-        column.add(make_label(luil::ui_element_id { kind_text, u8"windows-docked-size" }, u8"도킹 크기: " + size, 12.0f, luil::label_color_role::primary), 18.0f);
-        column.add(make_label(luil::ui_element_id { kind_text, u8"windows-docked-drop" }, u8"도킹 끌어 놓기: " + docked_drop_text(docked_drop_), 12.0f, luil::label_color_role::primary), 18.0f);
+        column.add_fit(make_sentence(luil::ui_element_id { kind_text, u8"windows-docked-size" }, u8"도킹 크기: " + size, 12.0f, luil::label_color_role::primary, 18.0f));
+        column.add_fit(make_sentence(luil::ui_element_id { kind_text, u8"windows-docked-drop" }, u8"도킹 끌어 놓기: " + docked_drop_text(docked_drop_), 12.0f, luil::label_color_role::primary, 18.0f));
         column.add_gap(6.0f);
 
         luil::stack_config row_config {};
@@ -1324,8 +1309,8 @@ namespace demo {
         luil::stack_config config {};
         config.padding = luil::edge_insets::all(10.0f);
         auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"docked-drop-zone" }, config) };
-        column->add(make_label(luil::ui_element_id { kind_text, u8"docked-title" }, u8"여기에 끌어다 놓기", 12.0f, luil::label_color_role::primary), 18.0f);
-        column->add(make_label(luil::ui_element_id { kind_text, u8"docked-last" }, u8"마지막: " + docked_drop_text(docked_drop_), 11.0f, luil::label_color_role::dim), 16.0f);
+        column->add_fit(make_sentence(luil::ui_element_id { kind_text, u8"docked-title" }, u8"여기에 끌어다 놓기", 12.0f, luil::label_color_role::primary, 18.0f));
+        column->add_fit(make_sentence(luil::ui_element_id { kind_text, u8"docked-last" }, u8"마지막: " + docked_drop_text(docked_drop_), 11.0f, luil::label_color_role::dim, 16.0f));
         // 들어온 순간에는 형식만 보고 받는다. OS에서 온 끌기면 무엇이든 받는다 — 무엇이 실렸는지 보이는 것이 이 칸의 일이다.
         luil::drop_target target {};
         target.accepts = [](const luil::drag_payload& payload) { return payload.external(); };
@@ -1451,12 +1436,11 @@ namespace demo {
         luil::stack_config config {};
         config.padding = luil::edge_insets::all(16.0f);
         auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"tool" }, config) };
-        column->add(make_label(luil::ui_element_id { kind_text, u8"tool-hint" }, u8"앱 상태의 창 목록에 있으면 생기고 빠지면 사라진다.", 11.0f, luil::label_color_role::dim), 18.0f);
+        column->add_fit(make_sentence(luil::ui_element_id { kind_text, u8"tool-hint" }, u8"앱 상태의 창 목록에 있으면 생기고 빠지면 사라진다.", 11.0f, luil::label_color_role::dim, 18.0f));
         column->add_gap(2.0f);
-        column->add(
-            make_label(luil::ui_element_id { kind_text, u8"tool-caption-hint" }, u8"캡션에 닫기만 둔 창이다 — 더블클릭·Win+↑로도 최대화되지 않는다.", 11.0f, luil::label_color_role::dim), 18.0f);
+        column->add_fit(make_sentence(luil::ui_element_id { kind_text, u8"tool-caption-hint" }, u8"캡션에 닫기만 둔 창이다 — 더블클릭·Win+↑로도 최대화되지 않는다.", 11.0f, luil::label_color_role::dim, 18.0f));
         column->add_gap(12.0f);
-        column->add(make_label(luil::ui_element_id { kind_text, u8"tool-input-label" }, u8"텍스트 박스 — 주 창과 같은 입력 경로다 (IME 포함)", 11.0f, luil::label_color_role::dim), 18.0f);
+        column->add_fit(make_sentence(luil::ui_element_id { kind_text, u8"tool-input-label" }, u8"텍스트 박스 — 주 창과 같은 입력 경로다 (IME 포함)", 11.0f, luil::label_color_role::dim, 18.0f));
         column->add_gap(4.0f);
         luil::text_input_config note_config {};
         note_config.placeholder = u8"메모";
@@ -1514,11 +1498,9 @@ namespace demo {
         luil::stack_config config {};
         config.padding = luil::edge_insets::all(16.0f);
         auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"taskbar-window" }, config) };
-        column->add(make_label(luil::ui_element_id { kind_text, u8"taskbar-window-hint" }, u8"독립 창이다 — 작업 표시줄에 따로 서고 자기 단추에 진행률이 걸린다.", 11.0f, luil::label_color_role::dim), 18.0f);
+        column->add_fit(make_sentence(luil::ui_element_id { kind_text, u8"taskbar-window-hint" }, u8"독립 창이다 — 작업 표시줄에 따로 서고 자기 단추에 진행률이 걸린다.", 11.0f, luil::label_color_role::dim, 18.0f));
         column->add_gap(4.0f);
-        column->add(make_label(luil::ui_element_id { kind_text, u8"taskbar-window-state" }, u8"이 창의 진행: " + taskbar_state_text(taskbar_window_state(taskbar_window_step_), taskbar_window_percent), 12.0f,
-                        luil::label_color_role::primary),
-            18.0f);
+        column->add_fit(make_sentence(luil::ui_element_id { kind_text, u8"taskbar-window-state" }, u8"이 창의 진행: " + taskbar_state_text(taskbar_window_state(taskbar_window_step_), taskbar_window_percent), 12.0f, luil::label_color_role::primary, 18.0f));
         column->arrange({ .slot = { 0.0f, caption_height, width, height - caption_height }, .scale = scale, .style = style.get() });
         root->add(std::move(column));
         return std::make_shared<const luil::ui_tree>(std::move(root), style);

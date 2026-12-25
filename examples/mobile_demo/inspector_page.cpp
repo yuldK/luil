@@ -63,7 +63,7 @@ namespace mobile_demo {
     page_content inspector_page::assemble() const
     {
         const luil::inspector_config names { config() };
-        page_column column { u8"inspector-page" };
+        page_column column { u8"inspector-page", width_, scale_ };
         column.note(u8"inspector-help", u8"켜고 칸을 탭하면 그 요소의 윤곽과 정보가 얹힌다");
         column.body(u8"inspector-state", state_.state_text());
         column.body(u8"inspector-pick", state_.pick_text());
@@ -115,15 +115,15 @@ namespace mobile_demo {
         sample_stack_config.spacing = row_spacing;
         sample_stack_config.padding = luil::edge_insets::symmetric(12.0f, 8.0f);
         auto sample_stack { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"inspector-sample-stack" }, sample_stack_config) };
-        sample_stack->add(make_label({ kind_text, u8"inspector-sample-a" }, u8"견본 첫째 줄", body_text_size, luil::label_color_role::primary), body_line_height);
-        sample_stack->add(make_label({ kind_text, u8"inspector-sample-b" }, u8"견본 둘째 줄", body_text_size, luil::label_color_role::dim), body_line_height);
+        sample_stack->add_fit(demo::make_sentence({ kind_text, u8"inspector-sample-a" }, u8"견본 첫째 줄", body_text_size, luil::label_color_role::primary, body_line_height));
+        sample_stack->add_fit(demo::make_sentence({ kind_text, u8"inspector-sample-b" }, u8"견본 둘째 줄", body_text_size, luil::label_color_role::dim, body_line_height));
         auto sample_button { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_layout, u8"inspector-sample-button" }, luil::text_button_config { .text = u8"견본 단추" }) };
         // 아무 일도 하지 않는 단추다. 탭해도 검사 대상의 상태가 달라지지 않으면서 초점을 받는다.
         sample_button->set_action(luil::ui_trigger::left_click, [](const luil::ui_action_context&) { return std::vector<luil::input_action> {}; });
         sample_stack->add(std::move(sample_button), touch_height);
+        const float sample_height { demo::fitted_height(*sample_stack, width_ - 2.0f * page_padding, scale_) };
         sample->set_content(std::move(sample_stack));
-        // 안쪽 여백 위아래 8, 줄 둘과 단추, 간격 8 둘이다.
-        column.add(std::move(sample), body_line_height * 2.0f + touch_height + row_spacing * 4.0f);
+        column.add(std::move(sample), sample_height);
         return column.finish();
     }
 }

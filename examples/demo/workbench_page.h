@@ -403,7 +403,7 @@ namespace demo {
         void query_authors(std::chrono::steady_clock::time_point now);
         void set_author(std::u8string text);
 
-        [[nodiscard]] std::unique_ptr<luil::ui_element> make_header(float scale);
+        [[nodiscard]] std::unique_ptr<luil::ui_element> make_header(float width, float scale);
         [[nodiscard]] std::unique_ptr<luil::ui_element> make_history_bar();
         [[nodiscard]] std::unique_ptr<luil::ui_element> make_tree_panel();
         [[nodiscard]] std::unique_ptr<luil::ui_element> make_changes_table();

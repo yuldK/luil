@@ -116,14 +116,17 @@ namespace demo {
     {
         const std::u8string owner { page };
         auto header { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, owner + u8"/header" }, luil::stack_config {}) };
-        header->add(make_label({ kind_text, owner + u8"/heading/0" }, std::u8string { navigation_label(page) }, page_title_font, luil::label_color_role::primary, page_title_level), page_title_height);
-        header->add(make_label({ kind_text, std::move(description_key) }, std::move(description), page_description_font, luil::label_color_role::dim), page_description_height);
+        header->add_fit(make_sentence({ kind_text, owner + u8"/heading/0" }, std::u8string { navigation_label(page) }, page_title_font, luil::label_color_role::primary, page_title_height, page_title_level));
+        header->add_fit(make_sentence({ kind_text, std::move(description_key) }, std::move(description), page_description_font, luil::label_color_role::dim, page_description_height));
         // 담는 stack의 간격이 머리 뒤에도 붙으므로 그만큼 아래 여백을 덜 잡는다.
-        column.add(std::move(header), page_header_height - spacing);
+        header->add_gap(page_header_gap - spacing);
+        column.add_fit(std::move(header));
     }
 
-    page_layout::page_layout(std::u8string owner, const float max_width)
+    page_layout::page_layout(std::u8string owner, const float width, const float scale, const float max_width)
         : owner_ { std::move(owner) }
+        , width_ { width }
+        , scale_ { scale }
         , max_width_ { max_width }
     {
         luil::stack_config config {};
@@ -160,6 +163,13 @@ namespace demo {
         (card_ != nullptr ? card_height_ : height_) += item.length;
     }
 
+    void page_layout::add_fit(std::unique_ptr<luil::ui_element> element)
+    {
+        const float available { card_ != nullptr ? card_content_width(width_, max_width_) : content_width(width_, max_width_) };
+        const float height { fitted_height(*element, available, scale_) };
+        add(std::move(element), height);
+    }
+
     void page_layout::gap(const float height)
     {
         target().add_gap(height);
@@ -171,8 +181,8 @@ namespace demo {
         if (heading_ == 0)
             first_heading_ = title;
         const std::u8string key { owner_ + u8"/heading/" + to_u8(heading_++) };
-        add(make_label({ kind_text, key }, std::move(title), page_title_font, luil::label_color_role::primary, page_title_level), page_title_height);
-        add(make_label({ kind_text, key + u8"/description" }, std::move(description), page_description_font, luil::label_color_role::dim), page_description_height);
+        add_fit(make_sentence({ kind_text, key }, std::move(title), page_title_font, luil::label_color_role::primary, page_title_height, page_title_level));
+        add_fit(make_sentence({ kind_text, key + u8"/description" }, std::move(description), page_description_font, luil::label_color_role::dim, page_description_height));
         gap(page_header_gap);
     }
 
@@ -184,9 +194,9 @@ namespace demo {
         card_ = std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, key + u8"/body" }, config);
         card_height_ = card_padding * 2.0f;
         if (title.empty() == false)
-            add(make_label({ kind_text, key + u8"/title" }, std::move(title), 14.0f, luil::label_color_role::primary, section_title_level), 22.0f);
+            add_fit(make_sentence({ kind_text, key + u8"/title" }, std::move(title), 14.0f, luil::label_color_role::primary, 22.0f, section_title_level));
         if (description.empty() == false)
-            add(make_label({ kind_text, key + u8"/description" }, std::move(description), 11.0f, luil::label_color_role::dim), 18.0f);
+            add_fit(make_sentence({ kind_text, key + u8"/description" }, std::move(description), 11.0f, luil::label_color_role::dim, 18.0f));
         gap(10.0f);
     }
 
@@ -281,7 +291,7 @@ namespace demo {
     float search_menu_height(const luil::menu_config& menu, const luil::ui_metrics& metrics) noexcept
     {
         // 둘레 여백 두 번 + 검색 칸 + 칸과 메뉴 사이 한 번.
-        return 3.0f * search_menu_padding + search_menu_field_height + luil::menu_element::height_for(menu, metrics);
+        return 3.0f * search_menu_padding + luil::scaled_control_height(search_menu_field_height) + luil::menu_element::height_for(menu, metrics);
     }
 
     std::vector<luil::menu_item_config> narrow_menu_items(std::vector<luil::menu_item_config> items, const luil::text_input_view& search)
@@ -328,7 +338,7 @@ namespace demo {
         auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"search-" + owner }, config) };
         luil::text_input_config search_config {};
         search_config.placeholder = std::move(placeholder);
-        column->add(std::make_unique<luil::text_input_element>(luil::ui_element_id { search_kind }, std::move(search), std::move(search_config)), search_menu_field_height);
+        column->add(std::make_unique<luil::text_input_element>(luil::ui_element_id { search_kind }, std::move(search), std::move(search_config)), luil::scaled_control_height(search_menu_field_height));
         column->add(std::make_unique<luil::menu_element>(std::move(menu)), menu_height);
 
         // popup 창 전체를 칠한다. 메뉴는 자기 배경과 테두리를 그 위에 그린다.

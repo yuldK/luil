@@ -20,6 +20,7 @@
 
 #include "luil/generated/codicons.h"
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstddef>
@@ -50,6 +51,8 @@ namespace demo {
         // 클립보드 줄의 단추 폭과 줄 높이다.
         constexpr float clipboard_button_width { 120.0f };
         constexpr float clipboard_row_height { 28.0f };
+        // 미리 보기 아래 상태 글의 줄 높이다 (글자 크기 1배).
+        constexpr float status_height { 16.0f };
 
         [[nodiscard]] float clamp_width(const float value) noexcept
         {
@@ -97,11 +100,10 @@ namespace demo {
             return joined;
         }
 
-        // 칸 가운데에 한 줄을 그린다. 좁은 칸에서는 자른 글의 폭으로 가운데 둔다 (`draw_text_block`).
-        void draw_centered_line(luil::draw_context& context, const std::u8string_view text, const luil::rect_f& box, const float font_size, const SkPaint& paint)
+        // 칸 가운데에 두는 안내 글의 모양이다. 좁은 칸이나 큰 글자에서는 줄을 바꾼다.
+        [[nodiscard]] luil::text_block_style centered_text(const float font_size)
         {
-            const luil::text_block_style style { .font = { .size = font_size }, .align = luil::text_align::center };
-            static_cast<void>(luil::draw_text_block(context, text, box, style, paint));
+            return { .font = { .size = font_size }, .align = luil::text_align::center, .vertical = luil::text_vertical_align::center, .wrap = true };
         }
 
         // 그림 위에 얹는 이름이다. 그림이 밝든 어둡든 읽히도록 글자에 바탕색 테두리를 두른다.
@@ -163,6 +165,9 @@ namespace demo {
             void arrange(const luil::arrange_context& context) override
             {
                 set_bounds(context.slot);
+                const float text_width { std::max(1.0f, context.slot.width / (context.scale > 0.0f ? context.scale : 1.0f) - text_padding * 2.0f) };
+                title_layout_ = luil::measure_text_block(context.measure(), title_, centered_text(title_font), text_width);
+                hint_layout_ = luil::measure_text_block(context.measure(), hint_, centered_text(hint_font), text_width);
             }
 
             void draw(luil::draw_context& context, const luil::interaction_snapshot& interaction) const override
@@ -192,10 +197,10 @@ namespace demo {
                 const float inset { border.getStrokeWidth() * 0.5f };
                 context.canvas.drawRRect(SkRRect::MakeRectXY(shape.makeInset(inset, inset), radius, radius), border);
 
-                // 글리프 한 줄 + 글 두 줄을 칸 가운데에 쌓는다.
+                // 글리프 한 줄 + 글 둘을 칸 가운데에 쌓는다. 글의 자리는 글자 크기와 줄 수를 따른다.
                 const float glyph_height { 30.0f * scale };
-                const float title_height { 20.0f * scale };
-                const float hint_height { 18.0f * scale };
+                const float title_height { std::max(text_row_height(title_font, 20.0f), title_layout_.height) * scale };
+                const float hint_height { std::max(text_row_height(hint_font, 18.0f), hint_layout_.height) * scale };
                 const float spacing { 6.0f * scale };
                 const float total { glyph_height + spacing + title_height + hint_height };
                 float top { box.y + (box.height - total) * 0.5f };
@@ -208,17 +213,24 @@ namespace demo {
                     { box.x, top, box.width, glyph_height }, glyph_font, accent_text);
                 top += glyph_height + spacing;
 
-                const float padding { 12.0f * scale };
+                const float padding { text_padding * scale };
                 const float text_x { box.x + padding };
                 const float text_width { box.width - padding * 2.0f };
-                draw_centered_line(context, title_, { text_x, top, text_width, title_height }, 12.0f, luil::solid_paint(context.palette.primary_foreground));
+                static_cast<void>(luil::draw_text_block(context, title_, { text_x, top, text_width, title_height }, centered_text(title_font), luil::solid_paint(context.palette.primary_foreground), title_layout_));
                 top += title_height;
-                draw_centered_line(context, hint_, { text_x, top, text_width, hint_height }, 11.0f, accent_text);
+                static_cast<void>(luil::draw_text_block(context, hint_, { text_x, top, text_width, hint_height }, centered_text(hint_font), accent_text, hint_layout_));
             }
 
         private:
+            static constexpr float title_font { 12.0f };
+            static constexpr float hint_font { 11.0f };
+            // 글의 왼쪽과 오른쪽 여백이다 (논리 픽셀).
+            static constexpr float text_padding { 12.0f };
+
             std::u8string title_ {};
             std::u8string hint_ {};
+            luil::text_block_layout title_layout_ {};
+            luil::text_block_layout hint_layout_ {};
         };
     }
 
@@ -400,14 +412,14 @@ namespace demo {
         add_page_header(*column, page_images, u8"images-hint", u8"그림 파일을 왼쪽 영역에 끌어다 놓거나 눌러서 고르면 오른쪽에 미리 보기가 나타난다.");
         column->add_flexible(std::move(row));
         column->add_gap(10.0f);
-        column->add(make_status(), 16.0f);
+        column->add_fit(make_status());
         if (webp_summary_.empty() == false)
-            column->add(make_label(luil::ui_element_id { kind_text, u8"images-webp" }, webp_summary_, 11.0f, luil::label_color_role::dim), 16.0f);
+            column->add_fit(make_sentence(luil::ui_element_id { kind_text, u8"images-webp" }, webp_summary_, 11.0f, luil::label_color_role::dim, 16.0f));
         column->add_gap(10.0f);
         column->add(make_clipboard_row(), control_slot(app_metrics(), clipboard_row_height));
         column->add_gap(4.0f);
-        column->add(make_label(luil::ui_element_id { kind_text, u8"images-clipboard-result" }, clipboard_result_, 12.0f, luil::label_color_role::primary), 18.0f);
-        column->add(make_label(luil::ui_element_id { kind_text, u8"images-clipboard-copy" }, clipboard_copy_, 11.0f, luil::label_color_role::dim), 16.0f);
+        column->add_fit(make_sentence(luil::ui_element_id { kind_text, u8"images-clipboard-result" }, clipboard_result_, 12.0f, luil::label_color_role::primary, 18.0f));
+        column->add_fit(make_sentence(luil::ui_element_id { kind_text, u8"images-clipboard-copy" }, clipboard_copy_, 11.0f, luil::label_color_role::dim, 16.0f));
         return column;
     }
 
@@ -439,8 +451,8 @@ namespace demo {
         // 영역이 남는 높이를 다 갖고, 안내는 그 아래에 고정 두 줄이다.
         column->add_flexible(std::move(zone));
         column->add_gap(8.0f);
-        column->add(make_label(luil::ui_element_id { kind_text, u8"images-extensions-1" }, u8"지원 형식: " + join_extensions(0, 4), 11.0f, luil::label_color_role::dim), 16.0f);
-        column->add(make_label(luil::ui_element_id { kind_text, u8"images-extensions-2" }, join_extensions(4, image_extensions.size()), 11.0f, luil::label_color_role::dim), 16.0f);
+        column->add_fit(make_sentence(luil::ui_element_id { kind_text, u8"images-extensions-1" }, u8"지원 형식: " + join_extensions(0, 4), 11.0f, luil::label_color_role::dim, 16.0f));
+        column->add_fit(make_sentence(luil::ui_element_id { kind_text, u8"images-extensions-2" }, join_extensions(4, image_extensions.size()), 11.0f, luil::label_color_role::dim, 16.0f));
         return column;
     }
 
@@ -481,15 +493,15 @@ namespace demo {
             const int count { static_cast<int>(frames_.durations.size()) };
             std::u8string summary { u8"가운데 장 " + to_u8(count / 2 + 1) + u8"/" + to_u8(count) };
             summary += u8" · 한 바퀴 " + to_u8(static_cast<int>(total.count())) + u8" ms (장 목록은 픽셀 없이, 이 장은 하나만 읽었다)";
-            row->add_flexible(make_label(luil::ui_element_id { kind_text, u8"images-middle" }, summary, 11.0f, luil::label_color_role::dim));
+            row->add_flexible(make_sentence(luil::ui_element_id { kind_text, u8"images-middle" }, summary, 11.0f, luil::label_color_role::dim, status_height));
             column->add_gap(8.0f);
-            column->add(std::move(row), thumbnail_row_height);
+            column->add(std::move(row), text_row_height(11.0f, thumbnail_row_height));
         }
         panel->set_content(std::move(column));
         return panel;
     }
 
-    std::unique_ptr<luil::label_element> images_page::make_status() const
+    std::unique_ptr<sentence_element> images_page::make_status() const
     {
         const luil::ui_element_id id { kind_text, u8"images-status" };
         // **두 가지를 따로 묻는다.** `valid()`가 "그림이 있는가"이고
@@ -500,8 +512,8 @@ namespace demo {
         if (animation_.valid() == false)
         {
             if (picture_error_.empty())
-                return make_label(id, u8"아직 고른 그림이 없다.", 11.0f, luil::label_color_role::dim);
-            return make_label(id, u8"그림을 읽지 못했다 — " + picture_name_ + u8": " + picture_error_.message, 11.0f, luil::label_color_role::primary);
+                return make_sentence(id, u8"아직 고른 그림이 없다.", 11.0f, luil::label_color_role::dim, status_height);
+            return make_sentence(id, u8"그림을 읽지 못했다 — " + picture_name_ + u8": " + picture_error_.message, 11.0f, luil::label_color_role::primary, status_height);
         }
         const std::u8string playback { animation_.animated() ? u8" 장 애니메이션으로 읽었다." : u8" 장으로 읽었다." };
         const std::u8string measured { to_u8(animation_.width()) + u8"×" + to_u8(animation_.height()) + u8" 픽셀, " + to_u8(static_cast<int>(animation_.frame_count())) };
@@ -514,8 +526,8 @@ namespace demo {
         if (picture_error_.empty() == false)
         {
             const std::u8string reason { picture_error_.kind == luil::image_decode_error_kind::incomplete_input ? u8" 다만 파일이 도중에 끝나 " : u8" 다만 " };
-            return make_label(id, read + reason + to_u8(static_cast<int>(picture_error_.frame)) + u8"번째 장부터는 읽지 못했다.", 11.0f, luil::label_color_role::primary);
+            return make_sentence(id, read + reason + to_u8(static_cast<int>(picture_error_.frame)) + u8"번째 장부터는 읽지 못했다.", 11.0f, luil::label_color_role::primary, status_height);
         }
-        return make_label(id, read, 11.0f, luil::label_color_role::dim);
+        return make_sentence(id, read, 11.0f, luil::label_color_role::dim, status_height);
     }
 }

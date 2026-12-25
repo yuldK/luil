@@ -126,7 +126,7 @@ namespace mobile_demo {
 
     page_content make_page_list(const float width, const std::u8string_view selected, const bool chevron, const float scale, const luil::text_measurer* const measurer)
     {
-        page_column column { u8"navigation", 0.0f };
+        page_column column { u8"navigation", width, scale, 0.0f };
         column.gap(8.0f);
         for (const page_entry& entry : entries)
         {

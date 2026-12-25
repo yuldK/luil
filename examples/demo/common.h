@@ -5,6 +5,7 @@
 //  - 셸 수준 메시지 (종료·창 크기·페이지 이동·사이드바·팝업 닫기·토스트 요청)
 //  - 페이지들이 같이 쓰는 작은 element와 도우미
 
+#include "demo/sentence.h"
 #include "luil/app/app_host.h"
 #include "luil/app/file_dialog.h"
 #include "luil/text/text_edit.h"
@@ -296,7 +297,6 @@ namespace demo {
     inline constexpr float page_title_height { 28.0f };
     inline constexpr float page_description_height { 20.0f };
     inline constexpr float page_header_gap { 20.0f };
-    inline constexpr float page_header_height { page_title_height + page_description_height + page_header_gap };
     // 페이지 머리의 제목과 설명 글자 크기다.
     inline constexpr float page_title_font { 18.0f };
     inline constexpr float page_description_font { 12.0f };
@@ -311,22 +311,26 @@ namespace demo {
     //  - `column`은 머리를 담을 세로 stack이고 `spacing`은 그 stack의 항목 간격이다.
     //    머리 다음 요소는 `page_layout`의 첫 내용과 같은 자리에서 시작한다.
     //  - `description_key`는 설명 label의 owner다.
+    //  - 머리는 제 높이를 스스로 바라는 맞춤 항목이다. 폭이 모자라 설명이 여러 줄이 되면 그만큼 아래 내용이 내려간다.
     void add_page_header(luil::stack_element& column, std::u8string_view page, std::u8string description_key, std::u8string description, float spacing = 0.0f);
 
     // 고정 높이 예제의 내용 높이를 함께 모아 공용 scroll_area에 넘긴다.
     // 페이지가 길어지거나 창이 작아져도 휠·막대·초점 드러내기가 함께 동작한다.
-    //  - 본문은 `max_width`를 넘지 않는다. 폭에서 높이를 재는 element는 `content_width`를 쓴다.
+    //  - 본문은 `max_width`를 넘지 않는다. 폭에서 높이를 재는 element는 `add_fit`으로 담거나 `content_width`로 잰다.
     //  - `begin_card`와 `end_card` 사이에 담은 것은 카드 하나(옅은 바탕·1px 테·8px 모서리)에 들어간다.
     class page_layout
     {
     public:
-        explicit page_layout(std::u8string owner, float max_width = page_max_width);
+        // `width`와 `scale`은 페이지가 받은 폭(논리 픽셀)과 창의 배율이다. 문장의 줄 수를 여기서 센다. 폭이 0이면 한 줄로 센다.
+        explicit page_layout(std::u8string owner, float width = 0.0f, float scale = 1.0f, float max_width = page_max_width);
         // 페이지가 `width`(논리 픽셀)를 받았을 때 본문 한 줄이 실제로 받는 폭이다.
         // 카드 안이면 카드의 안쪽 여백까지 뺀다.
         [[nodiscard]] static float content_width(float width, float max_width = page_max_width) noexcept;
         [[nodiscard]] static float card_content_width(float width, float max_width = page_max_width) noexcept;
         void add(std::unique_ptr<luil::ui_element> element, float height);
         void add(std::unique_ptr<luil::ui_element> element, luil::stack_item item);
+        // 지금 담는 자리(본문이나 열린 카드)의 폭에서 element가 바라는 높이로 담는다.
+        void add_fit(std::unique_ptr<luil::ui_element> element);
         void gap(float height = 12.0f);
         // 첫 제목은 흘림 영역의 이름도 된다 (`finish`).
         void heading(std::u8string title, std::u8string description);
@@ -340,6 +344,8 @@ namespace demo {
         [[nodiscard]] luil::stack_element& target() noexcept;
 
         std::u8string owner_ {};
+        float width_ { 0.0f };
+        float scale_ { 1.0f };
         float max_width_ { page_max_width };
         std::unique_ptr<luil::stack_element> column_ {};
         float height_ { 0.0f };

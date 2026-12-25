@@ -333,7 +333,7 @@ namespace demo {
     {
         static_cast<void>(height);
         page_root_ = nullptr;
-        page_layout page { u8"toasts" };
+        page_layout page { u8"toasts", width, scale };
         page.heading(std::u8string { navigation_label(page_toasts) }, u8"토스트는 오른쪽 아래에 쌓이고, 시간이 다 되면 흐려진다.");
         add_tip_card(page);
 
@@ -417,9 +417,9 @@ namespace demo {
             const bar_text text { bar_text_of(severity) };
             const bool open { bars_open_[bar_index(severity)] };
             any_closed = any_closed || open == false;
-            page.add(make_label({ kind_text, u8"info-bar-state-" + std::u8string { text.owner } }, std::u8string { text.word } + u8" 막대: " + (open ? u8"열림" : u8"닫힘"), 12.0f, luil::label_color_role::dim), 22.0f);
+            page.add_fit(make_sentence({ kind_text, u8"info-bar-state-" + std::u8string { text.owner } }, std::u8string { text.word } + u8" 막대: " + (open ? u8"열림" : u8"닫힘"), 12.0f, luil::label_color_role::dim, 22.0f));
         }
-        page.add(make_label({ kind_text, u8"info-bar-last-action" }, std::u8string { u8"마지막 동작: " } + (last_bar_action_.empty() ? std::u8string { u8"없음" } : last_bar_action_), 12.0f, luil::label_color_role::dim), 22.0f);
+        page.add_fit(make_sentence({ kind_text, u8"info-bar-last-action" }, std::u8string { u8"마지막 동작: " } + (last_bar_action_.empty() ? std::u8string { u8"없음" } : last_bar_action_), 12.0f, luil::label_color_role::dim, 22.0f));
         if (any_closed)
         {
             // 닫은 막대는 tree에 없다. 다시 열 길은 앱이 따로 둔다.
@@ -480,7 +480,7 @@ namespace demo {
         state += u8" · 마지막 닫힘: ";
         state += tip_last_close_.empty() ? std::u8string { u8"없음" } : tip_last_close_;
         tip_label_found_ = tip_target_found_;
-        page.add(make_label({ kind_text, u8"toasts/tip-state" }, std::move(state), 12.0f, luil::label_color_role::dim), 22.0f);
+        page.add_fit(make_sentence({ kind_text, u8"toasts/tip-state" }, std::move(state), 12.0f, luil::label_color_role::dim, 22.0f));
         page.end_card();
     }
 
@@ -539,16 +539,16 @@ namespace demo {
         add_button(u8"os-notification-permission", u8"알림 권한 묻기", os_notification_action::request_permission);
         page.add(std::move(row), button_row_height(app_metrics()));
         page.gap(8.0f);
-        page.add(make_label({ kind_text, u8"os-notification-status" }, u8"OS 알림 상태: " + availability_text(os_status_), 12.0f, luil::label_color_role::dim), 22.0f);
-        page.add(make_label({ kind_text, u8"os-notification-result" }, u8"OS 알림 결과: " + result_text(os_result_), 12.0f, luil::label_color_role::dim), 22.0f);
-        page.add(make_label({ kind_text, u8"os-notification-event" }, u8"OS 알림 사건: " + event_text(os_event_), 12.0f, luil::label_color_role::dim), 22.0f);
-        page.add(make_label({ kind_text, u8"os-notification-permission" }, u8"OS 알림 권한: " + permission_text(os_permission_), 12.0f, luil::label_color_role::dim), 22.0f);
+        page.add_fit(make_sentence({ kind_text, u8"os-notification-status" }, u8"OS 알림 상태: " + availability_text(os_status_), 12.0f, luil::label_color_role::dim, 22.0f));
+        page.add_fit(make_sentence({ kind_text, u8"os-notification-result" }, u8"OS 알림 결과: " + result_text(os_result_), 12.0f, luil::label_color_role::dim, 22.0f));
+        page.add_fit(make_sentence({ kind_text, u8"os-notification-event" }, u8"OS 알림 사건: " + event_text(os_event_), 12.0f, luil::label_color_role::dim, 22.0f));
+        page.add_fit(make_sentence({ kind_text, u8"os-notification-permission" }, u8"OS 알림 권한: " + permission_text(os_permission_), 12.0f, luil::label_color_role::dim, 22.0f));
 #ifdef _WIN32
         // 데모는 시작할 때마다 앱 식별 `luil.Demo`를 HKCU에 쓴다. 지우는 길을 함께 적는다.
-        page.add(make_label({ kind_text, u8"os-notification-hint" }, u8"앱 식별 luil.Demo를 HKCU에 쓴다. 지우려면 luil_demo.exe --unregister-app-identity로 띄운다.", 11.0f, luil::label_color_role::dim), 22.0f);
+        page.add_fit(make_sentence({ kind_text, u8"os-notification-hint" }, u8"앱 식별 luil.Demo를 HKCU에 쓴다. 지우려면 luil_demo.exe --unregister-app-identity로 띄운다.", 11.0f, luil::label_color_role::dim, 22.0f));
 #else
         // macOS는 앱 번들에서만 알림 센터가 서고, 처음 한 번 권한을 묻는다.
-        page.add(make_label({ kind_text, u8"os-notification-hint" }, u8"앱 번들(luil_demo.app)에서만 올라간다. 보내기 전에 알림 권한을 한 번 묻는다.", 11.0f, luil::label_color_role::dim), 22.0f);
+        page.add_fit(make_sentence({ kind_text, u8"os-notification-hint" }, u8"앱 번들(luil_demo.app)에서만 올라간다. 보내기 전에 알림 권한을 한 번 묻는다.", 11.0f, luil::label_color_role::dim, 22.0f));
 #endif
         page.end_card();
     }

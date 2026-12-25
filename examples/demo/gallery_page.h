@@ -85,8 +85,8 @@ namespace demo {
         // 셸이 고른 앱 스타일이다. 마크다운 tooltip의 내용은 주인보다 먼저 지어지므로 앱이 넘긴 값으로 배치한다.
         // 컨트롤 화면을 짓기 전에 부른다. 비었으면 내장 스타일이다.
         void set_app_style(std::shared_ptr<const luil::ui_style> style) noexcept;
-        [[nodiscard]] std::unique_ptr<luil::ui_element> build_overview(float width);
-        [[nodiscard]] std::unique_ptr<luil::ui_element> build_controls();
+        [[nodiscard]] std::unique_ptr<luil::ui_element> build_overview(float width, float scale = 1.0f);
+        [[nodiscard]] std::unique_ptr<luil::ui_element> build_controls(float width = 0.0f, float scale = 1.0f);
 
     private:
         bool autosave_ { true };

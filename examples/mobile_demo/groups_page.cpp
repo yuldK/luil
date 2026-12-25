@@ -70,7 +70,7 @@ namespace mobile_demo {
         view.name = u8"보기 방식";
         const float view_height { luil::choice_group_element::height_for(view) };
 
-        page_column column { u8"groups" };
+        page_column column { u8"groups", width, scale };
         column.note(u8"groups-hint", u8"제목 줄을 누르면 접힌다.");
         column.note(u8"groups-hint-2", u8"접힌 내용은 보이지도 눌리지도 않는다.");
         column.gap(10.0f);

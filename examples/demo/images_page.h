@@ -82,7 +82,7 @@ namespace demo {
 
         [[nodiscard]] std::unique_ptr<luil::ui_element> make_drop_column(float width) const;
         [[nodiscard]] std::unique_ptr<luil::ui_element> make_preview() const;
-        [[nodiscard]] std::unique_ptr<luil::label_element> make_status() const;
+        [[nodiscard]] std::unique_ptr<sentence_element> make_status() const;
 
         // 그림은 만들 때 한 번 준비되는 불변 값이라 페이지가 들고 있는다 —
         // frame마다 config에 실리는 것은 손잡이뿐이다 (image-design.md).

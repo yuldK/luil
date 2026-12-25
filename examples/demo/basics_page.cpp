@@ -51,6 +51,9 @@ namespace demo {
             return u8"쓰기·읽기·덮어쓰기·지우기를 모두 확인했다 (luil-demo/sample).";
         }
 
+        // 입력 칸과 그 위 라벨의 사이다 (논리 픽셀).
+        constexpr float input_label_gap { 4.0f };
+
         // 숫자 칸의 범위다. 검사·거르기·증감이 같은 범위를 본다.
         [[nodiscard]] luil::number_input_range number_range()
         {
@@ -316,7 +319,6 @@ namespace demo {
 
     std::unique_ptr<luil::ui_element> basics_page::build(const float width, const float height, const float scale)
     {
-        static_cast<void>(width);
         static_cast<void>(height);
         // 그림은 한 번만 읽는다.
         // frame마다 읽으면 디스크와 디코딩이 매 frame 선다 (image-decode-design.md).
@@ -339,33 +341,32 @@ namespace demo {
         }
         code_spans_ = highlighter_.spans();
 
-        page_layout page { u8"basics" };
+        page_layout page { u8"basics", width, scale };
+        const float content_width { page_layout::content_width(width) };
         page.heading(std::u8string { navigation_label(page_basics) }, u8"IME 조합 · 여러 줄 편집 · 기본 단추와 확인 흐름");
         page.add(make_counter_row(), control_slot(app_metrics(), 32.0f));
         page.gap(16.0f);
-        // 숫자 칸의 오류 줄 자리를 늘 잡아 둔다 — 오류가 생겨도 아래 줄이 밀리지 않는다.
-        // 라벨과 사이(22), 입력 칸, 오류 줄이다.
-        page.add(make_input_row(), 22.0f + button_row_height(app_metrics()) + luil::scaled_control_height(luil::text_input_error_height));
-        page.gap(16.0f);
-        page.add(make_memo(), 118.0f);
-        page.gap(16.0f);
-        page.add(make_link_view(), 106.0f);
-        page.gap(16.0f);
-        page.add(make_code(), 202.0f);
-        page.gap(22.0f);
         {
-            float line_break_height { 0.0f };
-            auto line_break { make_line_break(scale, line_break_height) };
-            page.add(std::move(line_break), line_break_height);
+            float inputs_height { 0.0f };
+            auto inputs { make_input_row(content_width, scale, inputs_height) };
+            page.add(std::move(inputs), inputs_height);
         }
-        page.gap(22.0f);
-        page.add(make_image_row(), 78.0f);
-        page.gap(4.0f);
-        page.add(make_picture_status(), 16.0f);
         page.gap(16.0f);
-        page.add(make_film_row(), 118.0f);
+        page.add_fit(make_memo());
+        page.gap(16.0f);
+        page.add_fit(make_link_view(content_width, scale));
+        page.gap(16.0f);
+        page.add_fit(make_code());
+        page.gap(22.0f);
+        page.add_fit(make_line_break(scale));
+        page.gap(22.0f);
+        page.add_fit(make_image_row());
         page.gap(4.0f);
-        page.add(make_film_status(), 16.0f);
+        page.add_fit(make_picture_status());
+        page.gap(16.0f);
+        page.add_fit(make_film_row());
+        page.gap(4.0f);
+        page.add_fit(make_film_status());
         // 멈출 것이 없으면 단추도 두지 않는다 — 라이브러리가 없는 것을 두지 않는
         // 것과 같은 규칙이고, 눌러도 아무 일도 없는 단추가 화면에서 고장으로
         // 보이는 자리를 여기서 자른다.
@@ -380,24 +381,28 @@ namespace demo {
             luil::stack_config secret_config {};
             secret_config.direction = luil::stack_direction::row;
             secret_config.spacing = 12.0f;
+            constexpr float check_width { 132.0f };
             auto secret { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"basics-secret" }, secret_config) };
             auto check { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_layout, u8"secret-check" }, luil::text_button_config { .text = u8"비밀 저장소 확인" }) };
             check->set_action(luil::ui_trigger::left_click, luil::make_message_action(secret_check_intent {}));
-            secret->add(std::move(check), 132.0f);
+            // 결과 글이 여러 줄이 되어도 단추는 제 높이다.
+            const float check_height { control_slot(app_metrics(), 26.0f) };
+            secret->add(std::move(check), { .length = check_width, .cross_length = check_height });
             const std::u8string report { secret_report_.empty() ? u8"자격 증명 관리자에 쓰고·읽고·지워 본다." : secret_report_ };
-            secret->add_flexible(make_label(luil::ui_element_id { kind_text, u8"secret-report" }, report, 11.0f, luil::label_color_role::dim));
-            page.add(std::move(secret), control_slot(app_metrics(), 26.0f));
+            auto report_line { make_sentence(luil::ui_element_id { kind_text, u8"secret-report" }, report, 11.0f, luil::label_color_role::dim, 18.0f) };
+            const float secret_height { std::max(check_height, fitted_height(*report_line, content_width - check_width - secret_config.spacing, scale)) };
+            secret->add_flexible(std::move(report_line));
+            page.add(std::move(secret), secret_height);
         }
         page.gap(12.0f);
-        page.add(make_label(luil::ui_element_id { kind_text, u8"basics-hint" }, u8"확인 대화 상자는 Esc나 바깥을 눌러 닫는다. 초기화 대화는 취소에 초점이 서서 Enter도 취소다.", 11.0f, luil::label_color_role::dim),
-            18.0f);
+        page.add_fit(make_sentence(luil::ui_element_id { kind_text, u8"basics-hint" }, u8"확인 대화 상자는 Esc나 바깥을 눌러 닫는다. 초기화 대화는 취소에 초점이 서서 Enter도 취소다.", 11.0f, luil::label_color_role::dim, 18.0f));
         page.gap(10.0f);
         page.add(make_dialog_row(), control_slot(app_metrics(), 32.0f));
         // 대화 상태를 글로도 보인다. 화면과 보조 기술이 같은 말을 읽는다.
         page.gap(8.0f);
-        page.add(make_label(luil::ui_element_id { kind_text, u8"dialog-state" }, dialog_open() ? u8"대화: 열림" : u8"대화: 닫힘", 11.0f, luil::label_color_role::primary), 18.0f);
+        page.add_fit(make_sentence(luil::ui_element_id { kind_text, u8"dialog-state" }, dialog_open() ? u8"대화: 열림" : u8"대화: 닫힘", 11.0f, luil::label_color_role::primary, 18.0f));
         page.gap(4.0f);
-        page.add(make_label(luil::ui_element_id { kind_text, u8"dialog-result" }, u8"마지막 결과: " + (dialog_result_.empty() ? std::u8string { u8"없음" } : dialog_result_), 11.0f, luil::label_color_role::dim), 18.0f);
+        page.add_fit(make_sentence(luil::ui_element_id { kind_text, u8"dialog-result" }, u8"마지막 결과: " + (dialog_result_.empty() ? std::u8string { u8"없음" } : dialog_result_), 11.0f, luil::label_color_role::dim, 18.0f));
         return page.finish(page_scroll_, [](const float delta) { return luil::make_app_action(basics_scroll_intent { delta }); });
     }
 
@@ -442,32 +447,29 @@ namespace demo {
         return row;
     }
 
-    std::unique_ptr<luil::stack_element> basics_page::make_image_row() const
+    std::unique_ptr<luil::ui_element> basics_page::make_image_row() const
     {
-        luil::stack_config config {};
-        config.direction = luil::stack_direction::row;
-        config.spacing = 24.0f;
-        auto row { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"pictures" }, config) };
+        auto row { std::make_unique<flow_row_element>(luil::ui_element_id { kind_layout, u8"pictures" }, 24.0f) };
         row->add(make_labeled_picture(u8"contain", u8"이미지 (contain — 남는 자리는 배경)", luil::image_fit::contain, u8"그러데이션 견본, 전부 보이게"), 220.0f);
         row->add(make_labeled_picture(u8"cover", u8"이미지 (cover — 넘친 만큼 잘림)", luil::image_fit::cover, u8"그러데이션 견본, 칸을 덮게"), 220.0f);
         return row;
     }
 
-    std::unique_ptr<luil::label_element> basics_page::make_picture_status() const
+    std::unique_ptr<luil::ui_element> basics_page::make_picture_status() const
     {
         // 읽지 못한 파일은 조용히 비지 않는다 — 이유가 화면에 남는다.
         // 라이브러리가 내는 글은 진단용 영문이고, 사람에게 보일 문장은 앱이 짓는다.
         if (picture_.valid() == false)
-            return make_label(luil::ui_element_id { kind_text, u8"picture-status" }, u8"그림을 읽지 못했다 — " + picture_error_.message, 11.0f, luil::label_color_role::primary);
-        return make_label(luil::ui_element_id { kind_text, u8"picture-status" },
-            u8"assets/gradient.png을 " + to_u8(picture_.width()) + u8"×" + to_u8(picture_.height()) + u8" 픽셀로 읽었다 (원본 480×240).", 11.0f, luil::label_color_role::dim);
+            return make_sentence(luil::ui_element_id { kind_text, u8"picture-status" }, u8"그림을 읽지 못했다 — " + picture_error_.message, 11.0f, luil::label_color_role::primary, 16.0f);
+        return make_sentence(luil::ui_element_id { kind_text, u8"picture-status" },
+            u8"assets/gradient.png을 " + to_u8(picture_.width()) + u8"×" + to_u8(picture_.height()) + u8" 픽셀로 읽었다 (원본 480×240).", 11.0f, luil::label_color_role::dim, 16.0f);
     }
 
     std::unique_ptr<luil::stack_element> basics_page::make_labeled_picture(std::u8string owner, std::u8string label, const luil::image_fit fit, std::u8string description) const
     {
         luil::stack_config config {};
         auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"picture-" + owner }, config) };
-        column->add(make_label(luil::ui_element_id { kind_text, u8"picture-" + owner }, std::move(label), 11.0f, luil::label_color_role::dim), 18.0f);
+        column->add_fit(make_sentence(luil::ui_element_id { kind_text, u8"picture-" + owner }, std::move(label), 11.0f, luil::label_color_role::dim, 18.0f));
         column->add_gap(4.0f);
         column->add(
             std::make_unique<luil::image_element>(luil::ui_element_id { kind_picture, std::move(owner) }, luil::image_config { .image = picture_, .fit = fit, .description = std::move(description) }),
@@ -475,37 +477,33 @@ namespace demo {
         return column;
     }
 
-    std::unique_ptr<luil::stack_element> basics_page::make_film_row() const
+    std::unique_ptr<luil::ui_element> basics_page::make_film_row() const
     {
-        luil::stack_config config {};
-        config.direction = luil::stack_direction::row;
-        config.spacing = 24.0f;
-        auto row { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"films" }, config) };
+        auto row { std::make_unique<flow_row_element>(luil::ui_element_id { kind_layout, u8"films" }, 24.0f) };
         // 형식을 둘 다 세운다 — 코덱이 우리 것이 된 자리가 한 화면에 함께 선다.
         // gif 쪽은 배경이 비쳐, 테마를 바꾸면 같은 파일이 다른 바탕 위에서 돈다.
         row->add(make_labeled_film(u8"sweep", u8"움직이는 webp (16장 · 80 ms)", sweep_, u8"띠 하나가 왼쪽에서 오른쪽으로 훑고 지나가는 그러데이션"), 220.0f);
         row->add(make_labeled_film(u8"spinner", u8"움직이는 gif (12장 · 90 ms)", spinner_, u8"점 열둘이 둥글게 놓이고 밝은 점 하나가 시계 방향으로 도는 표시 — 배경이 비친다"), 160.0f);
-        row->add_flexible_gap();
         return row;
     }
 
-    std::unique_ptr<luil::label_element> basics_page::make_film_status() const
+    std::unique_ptr<luil::ui_element> basics_page::make_film_status() const
     {
         // 정지 그림과 같은 규칙이다 — 읽지 못한 파일은 조용히 비지 않는다.
         if (sweep_.valid() == false || spinner_.valid() == false)
-            return make_label(luil::ui_element_id { kind_text, u8"film-status" }, u8"움직이는 그림을 읽지 못했다 — " + film_error_.message, 11.0f, luil::label_color_role::primary);
-        return make_label(luil::ui_element_id { kind_text, u8"film-status" },
+            return make_sentence(luil::ui_element_id { kind_text, u8"film-status" }, u8"움직이는 그림을 읽지 못했다 — " + film_error_.message, 11.0f, luil::label_color_role::primary, 16.0f);
+        return make_sentence(luil::ui_element_id { kind_text, u8"film-status" },
             u8"assets/sweep.webp를 " + to_u8(sweep_.width()) + u8"×" + to_u8(sweep_.height()) + u8" " + to_u8(static_cast<int>(sweep_.frame_count())) + u8"장으로, assets/spinner.gif를 "
                 + to_u8(spinner_.width()) + u8"×" + to_u8(spinner_.height()) + u8" " + to_u8(static_cast<int>(spinner_.frame_count()))
                 + u8"장으로 읽었다. 둘이 한 재생 시계를 타고, 창은 장이 바뀌는 경계에만 깨어난다.",
-            11.0f, luil::label_color_role::dim);
+            11.0f, luil::label_color_role::dim, 16.0f);
     }
 
     std::unique_ptr<luil::stack_element> basics_page::make_labeled_film(std::u8string owner, std::u8string label, const luil::ui_animated_image& film, std::u8string description) const
     {
         luil::stack_config config {};
         auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"film-" + owner }, config) };
-        column->add(make_label(luil::ui_element_id { kind_text, u8"film-" + owner }, std::move(label), 11.0f, luil::label_color_role::dim), 18.0f);
+        column->add_fit(make_sentence(luil::ui_element_id { kind_text, u8"film-" + owner }, std::move(label), 11.0f, luil::label_color_role::dim, 18.0f));
         column->add_gap(4.0f);
         // element는 재생 시계를 들지 않는다. frame마다 이 config에 실리는 것이
         // 시계이고, 어느 장인지는 그리는 시각에서 매번 새로 나온다
@@ -533,11 +531,20 @@ namespace demo {
         return button;
     }
 
-    std::unique_ptr<luil::stack_element> basics_page::make_input_row() const
+    std::unique_ptr<luil::stack_element> basics_page::make_input_row(const float width, const float scale, float& height) const
     {
+        constexpr float number_width { 160.0f };
+        constexpr float note_minimum { 160.0f };
         luil::stack_config config {};
         config.direction = luil::stack_direction::row;
         config.spacing = 24.0f;
+        // 두 라벨 가운데 줄이 많은 쪽에 맞춰 두 칸의 윗변을 나란히 둔다.
+        const std::u8string number_label { u8"숫자 칸 (0–3600, ↑↓ 5씩)" };
+        const std::u8string note_label { u8"아무 글이나 받는 칸 (IME 조합·붙여넣기·파일 드롭·주소 링크)" };
+        const auto label_height_at = [scale](const std::u8string& text, const float room) { return fitted_height(*make_sentence({}, text, 11.0f, luil::label_color_role::dim, 18.0f), room, scale); };
+        const float label_height { std::max(label_height_at(number_label, number_width), label_height_at(note_label, std::max(note_minimum, width - number_width - config.spacing))) };
+        // 숫자 칸의 오류 줄 자리를 늘 잡아 둔다 — 오류가 생겨도 아래 줄이 밀리지 않는다.
+        height = label_height + input_label_gap + button_row_height(app_metrics()) + luil::scaled_control_height(luil::text_input_error_height);
         auto row { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"inputs" }, config) };
         // 숫자 칸이다 (number-input-design.md). 0–3600을 5씩, ↑↓·PageUp/PageDown·스핀 단추로 늘리고 줄인다.
         //  - 거르기(`number_input_filter`)는 친 글자 하나만 거른다(전각 숫자는 ASCII로). 붙여넣기와 IME 확정 조각은 그대로 들어가고,
@@ -552,7 +559,7 @@ namespace demo {
             .increase_tooltip = u8"5 늘리기",
             .decrease_tooltip = u8"5 줄이기",
         };
-        row->add(make_labeled_input(u8"number", u8"숫자 칸 (0–3600, ↑↓ 5씩)", kind_number_input, make_input_view(number_, target_number), std::move(number)), 160.0f);
+        row->add(make_labeled_input(u8"number", number_label, label_height, kind_number_input, make_input_view(number_, target_number), std::move(number)), number_width);
 
         // OS에서 끌어 온 파일을 받는 칸이다 (os-dragdrop-design.md).
         // 수락은 "밖에서 온 끌기인가" 한 줄이고, 놓이면 첫 경로가 칸의 글이 된다.
@@ -570,8 +577,8 @@ namespace demo {
         note.activate_link = [](const std::u8string_view destination) { return luil::make_app_action(open_link_intent { std::u8string { destination } }); };
         note.link_hint = u8"Ctrl+클릭하여 열기";
         row->add(
-            make_labeled_input(u8"note", u8"아무 글이나 받는 칸 (IME 조합·붙여넣기·파일 드롭·주소 링크)", kind_note_input, make_input_view(note_, target_note), std::move(note), std::move(note_drop)),
-            { .weight = 1.0f, .minimum = 160.0f });
+            make_labeled_input(u8"note", note_label, label_height, kind_note_input, make_input_view(note_, target_note), std::move(note), std::move(note_drop)),
+            { .weight = 1.0f, .minimum = note_minimum });
         return row;
     }
 
@@ -580,9 +587,7 @@ namespace demo {
         // 줄 바꿈·세로 스크롤·여러 줄 붙여넣기를 받는 칸이다. 글과 스크롤은 앱 상태이고 편집은 한 줄 칸과 같은 길이다.
         luil::stack_config config {};
         auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"input-memo" }, config) };
-        column->add(
-            make_label(luil::ui_element_id { kind_text, u8"memo" }, u8"여러 줄 메모 (Enter 줄 바꿈 · ↑↓ 줄 이동 · 휠 스크롤 · 주소는 Ctrl+클릭으로 연다)", 11.0f, luil::label_color_role::primary),
-            18.0f);
+        column->add_fit(make_sentence(luil::ui_element_id { kind_text, u8"memo" }, u8"여러 줄 메모 (Enter 줄 바꿈 · ↑↓ 줄 이동 · 휠 스크롤 · 주소는 Ctrl+클릭으로 연다)", 11.0f, luil::label_color_role::primary, 18.0f));
         column->add_gap(4.0f);
         luil::text_area_config memo {};
         memo.placeholder = u8"여러 줄 메모";
@@ -594,7 +599,7 @@ namespace demo {
         memo.links = std::make_shared<const std::vector<luil::text_link>>(luil::detect_text_links(memo_.text));
         memo.activate_link = [](const std::u8string_view destination) { return luil::make_app_action(open_link_intent { std::u8string { destination } }); };
         memo.link_hint = u8"Ctrl+클릭하여 열기";
-        column->add(std::make_unique<luil::text_area_element>(luil::ui_element_id { kind_memo_input }, make_input_view(memo_, target_memo), std::move(memo)), 96.0f);
+        column->add(std::make_unique<luil::text_area_element>(luil::ui_element_id { kind_memo_input }, make_input_view(memo_, target_memo), std::move(memo)), text_area_height(96.0f));
         return column;
     }
 
@@ -603,7 +608,7 @@ namespace demo {
         // 편집하는 코드 글이다. 줄을 칠하는 렉서는 앱의 것(code_lexer.h)이고, 도우미가 편집이 닿은 줄부터 다시 칠한 구간을 칸에 건넨다.
         // 상태 줄은 마지막 편집이 렉서에 보낸 줄 수까지 그려, 증분이 한 줄에서 끝나는지 화면으로 되읽는다.
         auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"input-code" }, luil::stack_config {}) };
-        column->add(make_label(luil::ui_element_id { kind_text, u8"code" }, u8"코드 칸 (구문 강조 · 키워드는 굵게 · 주석은 기울임 · 편집한 줄부터 다시 칠한다)", 11.0f, luil::label_color_role::primary), 18.0f);
+        column->add_fit(make_sentence(luil::ui_element_id { kind_text, u8"code" }, u8"코드 칸 (구문 강조 · 키워드는 굵게 · 주석은 기울임 · 편집한 줄부터 다시 칠한다)", 11.0f, luil::label_color_role::primary, 18.0f));
         column->add_gap(4.0f);
         luil::text_area_config code {};
         code.placeholder = u8"코드 칸";
@@ -613,20 +618,19 @@ namespace demo {
         code.scroll_to = [](const float offset) { return luil::make_app_action(code_scroll_to_intent { offset }); };
         code.wrap_cache = code_wrap_;
         code.spans = code_spans_;
-        column->add(std::make_unique<luil::text_area_element>(luil::ui_element_id { kind_code_input }, make_input_view(code_, target_code), std::move(code)), 160.0f);
+        column->add(std::make_unique<luil::text_area_element>(luil::ui_element_id { kind_code_input }, make_input_view(code_, target_code), std::move(code)), text_area_height(160.0f));
         column->add_gap(4.0f);
         const code_span_counts counts { code_spans_ != nullptr ? count_code_spans(*code_spans_) : code_span_counts {} };
-        column->add(make_label(luil::ui_element_id { kind_text, u8"code-status" }, code_status_text(counts, highlighter_.stats().relexed), 11.0f, luil::label_color_role::dim), 16.0f);
+        column->add_fit(make_sentence(luil::ui_element_id { kind_text, u8"code-status" }, code_status_text(counts, highlighter_.stats().relexed), 11.0f, luil::label_color_role::dim, 16.0f));
         return column;
     }
 
-    std::unique_ptr<luil::stack_element> basics_page::make_line_break(const float scale, float& height) const
+    std::unique_ptr<luil::stack_element> basics_page::make_line_break(const float scale) const
     {
         // 같은 글을 같은 폭의 여러 줄 label과 여러 줄 칸에 놓는다. 둘이 같은 줄 나눔 규칙으로 접는지, 정책이 접는 자리를
         // 바꾸는지를 상태 줄로 되읽는다 (line-break-design.md).
         auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"input-line-break" }, luil::stack_config {}) };
-        column->add(make_label(luil::ui_element_id { kind_text, u8"line-break" }, u8"줄 나눔 (한국어는 어절 · 하이픈·슬래시 뒤 · 닫는 부호는 줄 머리에 두지 않는다)", 11.0f, luil::label_color_role::primary),
-            18.0f);
+        column->add_fit(make_sentence(luil::ui_element_id { kind_text, u8"line-break" }, u8"줄 나눔 (한국어는 어절 · 하이픈·슬래시 뒤 · 닫는 부호는 줄 머리에 두지 않는다)", 11.0f, luil::label_color_role::primary, 18.0f));
         column->add_gap(4.0f);
         // 스위치의 글은 켜면 무엇이 되는지를 말한다.
         const bool syllables { line_break_policy_ == luil::text::line_break_policy::unicode };
@@ -637,7 +641,7 @@ namespace demo {
         policy.checked = syllables;
         policy.toggle = luil::make_message_action(line_break_policy_intent { syllables ? luil::text::line_break_policy::hangul_words : luil::text::line_break_policy::unicode });
         const float policy_height { luil::check_element::height_for(policy, app_metrics()) };
-        column->add(std::make_unique<luil::check_element>(std::move(policy)), { .length = policy_height, .cross_length = 2.0f * line_break_cell_width + 16.0f });
+        column->add(std::make_unique<luil::check_element>(std::move(policy)), { .length = policy_height, .cross_length = text_column_width(app_metrics().body_font_size, 2.0f * line_break_cell_width + 16.0f) });
         column->add_gap(4.0f);
 
         // 칸을 그 폭으로 배치하고 label을 같은 폭으로 재어 상태 줄을 짓는다. 칸은 배치한 채로 tree에 넣는다.
@@ -648,26 +652,26 @@ namespace demo {
         area->set_access_name(u8"줄 나눔 칸");
         const std::u8string status { measure_line_break_status(line_break_policy_, label, *area, scale) };
         const float label_height { luil::label_element::measure_wrap(label, luil::measure_context { .scale = scale }, line_break_cell_width).height };
-        const float row_height { std::max(label_height, line_break_area_height) };
+        const float area_height { text_area_height(line_break_area_height) };
+        const float row_height { std::max(label_height, area_height) };
 
         luil::stack_config row_config {};
         row_config.direction = luil::stack_direction::row;
         row_config.spacing = 16.0f;
         auto row { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"line-break-row" }, row_config) };
         row->add(std::make_unique<luil::label_element>(luil::ui_element_id { kind_text, u8"line-break-label" }, std::move(label)), line_break_cell_width);
-        row->add(std::move(area), { .length = line_break_cell_width, .cross_length = line_break_area_height });
+        row->add(std::move(area), { .length = line_break_cell_width, .cross_length = area_height });
         row->add_flexible_gap();
         column->add(std::move(row), row_height);
         column->add_gap(4.0f);
-        column->add(make_label(luil::ui_element_id { kind_text, u8"line-break-status" }, status, 11.0f, luil::label_color_role::dim), 16.0f);
-        height = 18.0f + 4.0f + policy_height + 4.0f + row_height + 4.0f + 16.0f;
+        column->add_fit(make_sentence(luil::ui_element_id { kind_text, u8"line-break-status" }, status, 11.0f, luil::label_color_role::dim, 16.0f));
         return column;
     }
 
-    std::unique_ptr<luil::stack_element> basics_page::make_link_view() const
+    std::unique_ptr<luil::stack_element> basics_page::make_link_view(const float width, const float scale) const
     {
         auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"input-links" }, luil::stack_config {}) };
-        column->add(make_label(luil::ui_element_id { kind_text, u8"links" }, u8"읽기 전용 안내 (링크는 그냥 클릭으로 연다 · 머무르면 주소)", 11.0f, luil::label_color_role::primary), 18.0f);
+        column->add_fit(make_sentence(luil::ui_element_id { kind_text, u8"links" }, u8"읽기 전용 안내 (링크는 그냥 클릭으로 연다 · 머무르면 주소)", 11.0f, luil::label_color_role::primary, 18.0f));
         column->add_gap(4.0f);
         luil::text_area_config view {};
         view.read_only = true;
@@ -675,24 +679,23 @@ namespace demo {
         view.activate_link = [](const std::u8string_view destination) { return luil::make_app_action(open_link_intent { std::u8string { destination } }); };
         auto area { std::make_unique<luil::text_area_element>(luil::ui_element_id { kind_link_view_input }, make_input_view(link_view_, target_link_view), std::move(view)) };
         area->set_access_name(u8"읽기 전용 안내 칸");
-        column->add(std::move(area), 44.0f);
+        const float area_height { whole_text_height(*area, 44.0f, width, scale) };
+        column->add(std::move(area), area_height);
         column->add_gap(4.0f);
-        column->add(
-            make_label(luil::ui_element_id { kind_text, u8"link-report" }, link_report_.empty() ? std::u8string { u8"아직 연 링크가 없다." } : link_report_, 11.0f, luil::label_color_role::dim),
-            16.0f);
+        column->add_fit(make_sentence(luil::ui_element_id { kind_text, u8"link-report" }, link_report_.empty() ? std::u8string { u8"아직 연 링크가 없다." } : link_report_, 11.0f, luil::label_color_role::dim, 16.0f));
         // 칸을 눌러 초점을 둔 채 Ctrl+Z나 Ctrl+Y를 누르면 센다. 칸은 되돌릴 글이 없어 키를 삼키지 않고 앱으로 넘긴다.
         column->add_gap(4.0f);
-        column->add(make_label(luil::ui_element_id { kind_text, u8"readonly-undo-keys" }, undo_keys_.text(), 11.0f, luil::label_color_role::dim), 16.0f);
+        column->add_fit(make_sentence(luil::ui_element_id { kind_text, u8"readonly-undo-keys" }, undo_keys_.text(), 11.0f, luil::label_color_role::dim, 16.0f));
         return column;
     }
 
     std::unique_ptr<luil::stack_element> basics_page::make_labeled_input(
-        std::u8string owner, std::u8string label, const luil::ui_element_kind input_kind, luil::text_input_view view, luil::text_input_config input_config, luil::drop_target drop) const
+        std::u8string owner, std::u8string label, const float label_height, const luil::ui_element_kind input_kind, luil::text_input_view view, luil::text_input_config input_config, luil::drop_target drop) const
     {
         luil::stack_config config {};
         auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"input-" + owner }, config) };
-        column->add(make_label(luil::ui_element_id { kind_text, std::move(owner) }, label, 11.0f, luil::label_color_role::dim), 18.0f);
-        column->add_gap(4.0f);
+        column->add(make_sentence(luil::ui_element_id { kind_text, std::move(owner) }, label, 11.0f, luil::label_color_role::dim, 18.0f), label_height);
+        column->add_gap(input_label_gap);
         // 오류 줄이 있으면 칸이 그만큼 키를 더 받는다 (측정 단계가 없어 담는 쪽이 더한다).
         const float height { button_row_height(app_metrics()) + luil::text_input_element::error_height_for(input_config) };
         auto input { std::make_unique<luil::text_input_element>(luil::ui_element_id { input_kind }, std::move(view), std::move(input_config)) };

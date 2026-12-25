@@ -2108,7 +2108,7 @@ TEST_CASE("A wrapped note reserves the height of the lines it breaks into", "[mo
     const luil::measure_context measure { .scale = 1.0f, .measurer = &wide_sans_measurer };
     const std::u8string long_text { u8"alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron" };
 
-    mobile_demo::page_column column { u8"notes", 0.0f };
+    mobile_demo::page_column column { u8"notes", 288.0f, 1.0f, 0.0f };
     column.wrapped_note(u8"long", long_text, 288.0f, 1.0f, &wide_sans_measurer);
     column.wrapped_note(u8"short", u8"short", 288.0f, 1.0f, &wide_sans_measurer);
     mobile_demo::page_content content { column.finish() };

@@ -41,6 +41,8 @@ namespace demo {
         constexpr float webview_window_height { 420.0f };
         constexpr std::u8string_view window_document { u8"이 탭의 문서는 따로 띄운 창의 웹뷰가 그린다. 창을 닫으면 웹뷰가 이 자리로 돌아온다." };
 
+        // 확인란 글의 크기다 (글자 크기 1배). 나란히 선 확인란의 폭을 글자와 함께 늘린다.
+        constexpr float check_font_size { 12.0f };
         constexpr float floating_width { 380.0f };
         constexpr float floating_height { 240.0f };
         constexpr float floating_margin { 12.0f };
@@ -328,9 +330,6 @@ namespace demo {
 
     std::unique_ptr<luil::ui_element> webview_page::build(const float width, const float height, const float scale)
     {
-        static_cast<void>(width);
-        static_cast<void>(scale);
-
         luil::tab_bar_config bar {};
         bar.owner = u8"webview";
         for (const tab& entry : tabs_)
@@ -395,8 +394,7 @@ namespace demo {
         };
         mismatch->set_action(luil::ui_trigger::left_click, luil::make_message_action(webview_post_intent { false }));
         buttons->add(std::move(mismatch), 150.0f);
-        const float buttons_height { control_slot(app_metrics(), 26.0f) };
-        column->add(std::move(buttons), buttons_height);
+        column->add(std::move(buttons), control_slot(app_metrics(), 26.0f));
         column->add_gap(6.0f);
 
         // 웹뷰를 본문 위에 떠 있는 판에 붙인다. 모서리는 목표 상태로 말하는 확인란 둘이 고른다.
@@ -409,24 +407,23 @@ namespace demo {
         floating.toggle = luil::make_message_action(webview_floating_toggle_intent { floating_ == false });
         column->add(std::make_unique<luil::check_element>(std::move(floating)), check_line_height(app_metrics()));
         column->add_gap(6.0f);
-        luil::stack_config corner_row {};
-        corner_row.direction = luil::stack_direction::row;
-        auto corners { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"webview-floating-corner" }, corner_row) };
+        const float corner_width { text_column_width(check_font_size, 200.0f) };
+        auto corners { std::make_unique<flow_row_element>(luil::ui_element_id { kind_layout, u8"webview-floating-corner" }, 0.0f, check_line_height(app_metrics())) };
         luil::check_config left {};
         left.owner = u8"webview-floating-left";
         left.style = luil::check_style::checkbox;
         left.label = u8"판을 왼쪽에 둔다";
         left.checked = floating_left_;
         left.toggle = luil::make_message_action(webview_floating_corner_intent { floating_left_ == false, floating_top_ });
-        corners->add(std::make_unique<luil::check_element>(std::move(left)), 200.0f);
+        corners->add(std::make_unique<luil::check_element>(std::move(left)), corner_width);
         luil::check_config top {};
         top.owner = u8"webview-floating-top";
         top.style = luil::check_style::checkbox;
         top.label = u8"판을 위에 둔다";
         top.checked = floating_top_;
         top.toggle = luil::make_message_action(webview_floating_corner_intent { floating_left_, floating_top_ == false });
-        corners->add(std::make_unique<luil::check_element>(std::move(top)), 200.0f);
-        column->add(std::move(corners), check_line_height(app_metrics()));
+        corners->add(std::make_unique<luil::check_element>(std::move(top)), corner_width);
+        column->add_fit(std::move(corners));
         column->add_gap(6.0f);
         // 웹뷰를 보조 창으로 옮긴다. 웹뷰가 다른 표면(창)에 서는 길이다.
         luil::check_config detached {};
@@ -440,12 +437,20 @@ namespace demo {
         column->add_gap(6.0f);
 
         const tab* const current { selected() };
-        // 본문 위아래의 바깥 여백과 머리, 그 사이의 탭 막대·확인란·단추 줄(294)을 뺀 나머지다.
-        // 컨트롤이 커진 스타일에서는 확인란 줄 넷과 단추 줄이 자란 만큼 더 뺀다.
-        const float check_height { check_line_height(app_metrics()) };
-        const float grown { 4.0f * (check_height - luil::check_row_height) + (buttons_height - 26.0f) };
-        const float above { page_padding.top + page_padding.bottom + page_header_height + 294.0f + grown };
-        const float body { height > 0.0f ? height - above - (check_height + 6.0f) : 320.0f };
+        // 사건은 하나가 한 줄에서 시작하고 길면 줄을 바꾼다.
+        constexpr float events_gap { 8.0f };
+        auto events { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"webview-events" }, luil::stack_config {}) };
+        for (std::size_t index = 0; index < 4; ++index)
+        {
+            std::u8string id { u8"webview-event-" };
+            id.push_back(static_cast<char8_t>('0' + index));
+            const std::u8string text { index < recent_events_.size() ? recent_events_[index] : (index == 0 ? std::u8string { u8"아직 알려 온 것이 없다" } : std::u8string {}) };
+            events->add_fit(make_sentence(luil::ui_element_id { kind_text, id }, text, 11.0f, luil::label_color_role::dim, 16.0f));
+        }
+        // 본문은 위에 담은 줄들(바깥 여백까지)과 아래의 사건 줄을 뺀 나머지다. 맨 아래는 조금 비워 둔다.
+        constexpr float bottom_spare { 30.0f };
+        const float events_height { fitted_height(*events, width - page_padding.left - page_padding.right, scale) };
+        const float body { height > 0.0f ? height - fitted_height(*column, width, scale) - events_gap - events_height - bottom_spare : 320.0f };
         const float body_height { body > 80.0f ? body : 80.0f };
 
         // 웹뷰의 자리표다. 본문에 서든 떠 있는 판 안에 서든 같은 element고, 웹뷰는 이것이 배치된 자리를 따라간다.
@@ -472,7 +477,7 @@ namespace demo {
         {
             // 글 탭이면 글 문서를, 웹뷰가 판으로 옮겨 간 HTML 탭이면 그 사정을 적은 글을 둔다.
             const bool html { current != nullptr && current->path.empty() == false };
-            content = make_label(luil::ui_element_id { kind_text, u8"webview-text" }, std::u8string { html ? (window_open_ ? window_document : floating_document) : text_document }, 13.0f, luil::label_color_role::primary);
+            content = make_sentence(luil::ui_element_id { kind_text, u8"webview-text" }, std::u8string { html ? (window_open_ ? window_document : floating_document) : text_document }, 13.0f, luil::label_color_role::primary, 20.0f);
         }
 
         if (floating_)
@@ -491,7 +496,7 @@ namespace demo {
             title_row.padding = luil::edge_insets::symmetric(8.0f, 0.0f);
             auto title { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"webview-floating-title-row" }, title_row) };
             title->add_flexible(make_label(luil::ui_element_id { kind_text, u8"webview-floating-title" }, u8"떠 있는 웹뷰", 11.0f, luil::label_color_role::dim));
-            card->add(std::move(title), floating_title_height);
+            card->add(std::move(title), text_row_height(11.0f, floating_title_height));
             card->add_flexible(make_slot());
             luil::panel_config surface {};
             surface.border = [](const luil::ui_color_palette& palette) { return palette.control_border; };
@@ -511,15 +516,8 @@ namespace demo {
         else
             column->add(std::move(content), { .length = body_height });
 
-        column->add_gap(8.0f);
-        // 사건 한 줄에 label 하나다 (label은 줄바꿈을 그리지 않는다).
-        for (std::size_t index = 0; index < 4; ++index)
-        {
-            std::u8string id { u8"webview-event-" };
-            id.push_back(static_cast<char8_t>('0' + index));
-            const std::u8string text { index < recent_events_.size() ? recent_events_[index] : (index == 0 ? std::u8string { u8"아직 알려 온 것이 없다" } : std::u8string {}) };
-            column->add(make_label(luil::ui_element_id { kind_text, id }, text, 11.0f, luil::label_color_role::dim), 16.0f);
-        }
+        column->add_gap(events_gap);
+        column->add_fit(std::move(events));
         return column;
     }
 }

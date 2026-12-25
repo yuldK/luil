@@ -240,7 +240,7 @@ namespace mobile_demo {
         const luil::ui_platform_capabilities capabilities { luil::current_ui_platform().capabilities };
         const float choice_width { std::min(width - 2.0f * page_padding, 360.0f) };
 
-        page_column column { u8"device" };
+        page_column column { u8"device", width, scale };
         // 창 폭 등급은 모든 플랫폼에서 같은 함수다. 화면 분할·창 크기를 바꾸면 이 줄과 셸의 판 수가 함께 바뀐다.
         const float logical_width { window.scale > 0.0f ? window.width / window.scale : 0.0f };
         column.heading(u8"window-heading", u8"창 폭");

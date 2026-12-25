@@ -82,7 +82,7 @@ public:
 
 그 밖의 공개 모양이다.
 
-- `menu_bar_element`는 `preferred_size`(항목 폭의 합과 `menu_bar_height`)를 낸다. 항목과 막대는 `set_preserve_pointer_focus(true)`라 눌러도 텍스트 칸의 초점을 가져가지 않는다.
+- `menu_bar_element`는 `preferred_size`를 낸다. 폭은 항목 폭의 합이고, 높이는 배치하는 스타일의 `controls.control_height`에 시스템 글자 배율을 곱한 값이다(내장 스타일과 글자 크기 1배에서 `menu_bar_height`와 같다). 항목과 막대는 `set_preserve_pointer_focus(true)`라 눌러도 텍스트 칸의 초점을 가져가지 않는다.
 - `handle_key`의 `menu_shown`이 참이면 막대는 메뉴가 쓰지 않은 ←/→와 깊이 0의 Esc, 그리고 언제나 받는 Alt 단독·F10·Alt+접근 키만 받는다. 거짓이면 선 막대의 표 전부다. 열렸다고 했는데 메뉴가 아직 서지 않은 사이(게시 사이)의 키도 거짓으로 받는다.
 - `make_menu_bar_popup`은 `popup.below`의 간격을 0으로 둬 메뉴가 항목 바로 아래에 붙는다. 막대에 `set_state`가 없으면 dismiss와 `after_select`를 건드리지 않는다.
 - 메뉴 항목도 라벨에 접근 키 글자가 없으면 "(N)"을 붙여 그리고 폭(`menu_element::width_for`)에 넣는다. 밑줄은 `menu_config::show_access_underline`이 정하고, 비어 있으면 `interaction_snapshot::menu_keys`일 때 긋는다. `make_menu_bar_popup`은 그 칸을 `state.keyboard`로 채운다. `access_info::access_key`는 수식 키 없는 글자("N")다(결정 8).
@@ -90,7 +90,7 @@ public:
 
 ## 규칙
 
-**자리와 그리기.** 막대는 앱이 caption 아래 줄에 놓는 요소다. 높이는 `menu_bar_height`에 배율을 곱한 값이고 항목은 왼쪽부터 선다. 항목 폭은 글 폭(접근 키 덧붙임 포함)에 양옆 `menu_bar_item_padding`이다. 넘치면 오른쪽이 잘리고 키보드로는 닿는다. 글자 크기와 굵기는 메뉴 항목과 같다(`metrics.body_font_size`, `font_weights.body_text`).
+**자리와 그리기.** 막대는 앱이 caption 아래 줄에 놓는 요소다. 앱은 `preferred_size`의 높이에 창 배율을 곱해 줄을 잡고, 항목은 그 줄에 왼쪽부터 선다. 항목 폭은 글 폭(접근 키 덧붙임 포함)에 양옆 `menu_bar_item_padding`이다. 넘치면 오른쪽이 잘리고 키보드로는 닿는다. 글자 크기와 굵기는 메뉴 항목과 같다(`metrics.body_font_size`, `font_weights.body_text`).
 
 - 줄 바탕은 칠하지 않는다. 항목 바탕은 hover·키보드로 선 항목·열린 항목에서만 서고 색은 `text_button_background`([text_button_paint.h](../src/ui/text_button_paint.h))가 정한다. hover와 키보드로 선 항목은 hover 바탕, 열린 항목은 눌림 바탕이다.
 - `menu_bar_config::item_inset`(논리 픽셀, 기본 0)만큼 바탕의 위아래를 줄인다. 칸(눌리는 자리, 접근성 bounds)은 줄 전체 그대로이고 글은 줄 가운데에 선다. caption 바로 아래 붙는 막대에서 바탕이 줄 끝까지 닿지 않고 떠 있는 알약 모양이 된다. 기본 0이면 지금과 같다.
