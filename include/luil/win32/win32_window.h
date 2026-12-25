@@ -144,6 +144,8 @@ namespace luil::win32 {
     // 값만 바꾸면 되도록 한곳에 모아 둔다 (단위를 별도로 적지 않은 크기는 논리 96 DPI 기준 px).
     struct window_config
     {
+        // 주 창의 클래스 이름이다.
+        //  - 보조 표면(보조 창, popup, 도킹 표면)의 클래스는 이 이름에 접미사를 붙여 만든다. 접미사까지 255자를 넘으면 그 표면을 만들지 못한다.
         std::wstring class_name { L"Luil.Window" };
         // caption의 제목·아이콘·툴팁이다.
         // Win32 창 제목도 title에서 만든다.

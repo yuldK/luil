@@ -42,3 +42,31 @@ TEST_CASE("A surface window class that could not be registered is tried again", 
     CHECK(*name == L"luil.tests.retried_class");
     CHECK(UnregisterClassW(L"luil.tests.retried_class", instance) != FALSE);
 }
+
+TEST_CASE("A surface window class takes names of one to 255 characters", "[win32][surface-class]")
+{
+    const HINSTANCE instance { GetModuleHandleW(nullptr) };
+    luil::win32::surface_window_class subject {};
+    CHECK(subject.ensure(instance, {}, 0, &DefWindowProcW) == nullptr);
+    CHECK(subject.ensure(instance, std::wstring(256, L'x'), 0, &DefWindowProcW) == nullptr);
+
+    const std::wstring longest(255, L'x');
+    const std::wstring* const name { subject.ensure(instance, longest, 0, &DefWindowProcW) };
+    REQUIRE(name != nullptr);
+    CHECK(*name == longest);
+    CHECK(UnregisterClassW(longest.c_str(), instance) != FALSE);
+}
+
+TEST_CASE("A surface window class that the system refused is tried again", "[win32][surface-class]")
+{
+    const HINSTANCE instance { GetModuleHandleW(nullptr) };
+    luil::win32::surface_window_class subject {};
+    // 이름은 맞고 스타일이 틀렸다. 이름을 보는 자리를 지나 OS가 거절한다.
+    constexpr UINT invalid_style { 0x80000000u };
+    CHECK(subject.ensure(instance, L"luil.tests.refused_class", invalid_style, &DefWindowProcW) == nullptr);
+
+    const std::wstring* const name { subject.ensure(instance, L"luil.tests.refused_class", 0, &DefWindowProcW) };
+    REQUIRE(name != nullptr);
+    CHECK(*name == L"luil.tests.refused_class");
+    CHECK(UnregisterClassW(L"luil.tests.refused_class", instance) != FALSE);
+}
