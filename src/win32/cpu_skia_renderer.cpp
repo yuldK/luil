@@ -95,7 +95,7 @@ namespace luil::win32 {
                     StretchDIBits(device_context, 0, 0, width_, height_, 0, 0, width_, height_, pixels.addr(), &bitmap_info, DIB_RGB_COLORS, SRCCOPY),
                 };
                 ReleaseDC(window_, device_context);
-                if (copied_lines == GDI_ERROR || copied_lines == 0)
+                if (copied_lines == static_cast<int>(GDI_ERROR) || copied_lines == 0)
                 {
                     error = u8"The CPU renderer failed to copy the raster frame to the window.";
                     return false;

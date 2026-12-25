@@ -2,6 +2,7 @@
 
 #include <windows.h>
 
+#include <cstdint>
 #include <limits>
 #include <new>
 
@@ -123,9 +124,11 @@ namespace luil::win32 {
         {
             if (pending.has_value() == false)
                 return std::nullopt;
-            const char32_t high { *pending };
+            // 문자 형끼리 셈하지 않고 부호 없는 정수로 바꿔 셈한다.
+            const std::uint32_t high { static_cast<std::uint32_t>(*pending) - static_cast<std::uint32_t>(high_first) };
+            const std::uint32_t low { static_cast<std::uint32_t>(code_unit) - static_cast<std::uint32_t>(low_first) };
             pending.reset();
-            return 0x10000u + ((high - high_first) << 10u) + (code_unit - low_first);
+            return static_cast<char32_t>(0x10000u + (high << 10u) + low);
         }
 
         // 짝을 기다리던 조각은 여기서 버려진다.

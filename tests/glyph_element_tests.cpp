@@ -154,7 +154,7 @@ TEST_CASE("The loading arc stays on one circle as the spinner turns", "[ui][glyp
     bitmap.allocN32Pixels(40, 40);
     SkCanvas canvas { bitmap };
 
-    for (const auto [size, scale] : { std::pair { 11.0f, 1.25f }, std::pair { 16.0f, 1.0f }, std::pair { 16.0f, 1.5f } })
+    for (const auto& [size, scale] : { std::pair { 11.0f, 1.25f }, std::pair { 16.0f, 1.0f }, std::pair { 16.0f, 1.5f } })
     {
         luil::spinner_element spinner { {}, { .size = size } };
         spinner.arrange({ .slot = box, .scale = scale });
