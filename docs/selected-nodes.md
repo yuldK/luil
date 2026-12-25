@@ -204,6 +204,7 @@ request.subprotocols = { u8"chat.v2", u8"chat.v1" };
 기다린다. 마감 시간을 넘기거나 닫기 frame 전송이 실패하면 비정상 종료 코드 1006과 오류를 전달한다.
 열지 못한 연결의 `closed`가 싣는 `error.kind`는 네 플랫폼이 같다. 서버가 101이 아닌 답을 하거나 청하지 않은 subprotocol을 고르면
 `cannot_connect`, 연결 시한을 넘기면 `timed_out`이고, TLS 실패를 비롯한 그 밖의 전송 실패는 `system_error`다.
+101이 아닌 답이라도 상태 줄이나 헤더가 플랫폼의 한도를 넘으면 `system_error`로 올 수 있다.
 `system_error`의 까닭은 Windows는 `native_error`의 WinHTTP 코드가, macOS·iOS는 `native_error`와 `message`의 NSError 코드가,
 Android는 `message`에 실린 Java 예외의 클래스 이름과 글이 말한다.
 `stop`은 소켓을 끊고 reader/writer를 join한다. 돌아온 뒤 callback은 없다.
