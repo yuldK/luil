@@ -337,6 +337,11 @@ namespace luil {
 
         // 편집 동작을 앱 메시지로 바꾼다.
         // 기본은 무시(monostate)다.
+        // 던지면 그 편집은 앱에 가지 않는다. 뒤의 일은 부른 thread에 따라 다르다.
+        //  - host가 UI thread에서 부른 호출이면 host가 부른 자리에서 예외를 거두고 진단 하나를 남긴다. 그 편집은 확정한
+        //    글이어도 버려지고 다시 부르지 않는다. 앱은 계속 돈다.
+        //  - input thread의 `interaction_controller`가 부른 호출(키와 포인터가 낸 편집)이면 다른 훅처럼 거두지 않는다.
+        //    예외가 thread의 입구까지 나가 입력 처리가 멈추고 `worker_stopped`로 알린다 (docs/concepts/threading-model.md).
         [[nodiscard]] virtual input_action make_text_edit_action(const text_edit_request& request) const
         {
             static_cast<void>(request);
@@ -356,7 +361,9 @@ namespace luil {
 
         // IME 조합 표시를 앱 메시지로 바꾼다.
         // 기본은 무시(monostate)다.
-        // UI thread (TSF session)에서도 불리므로 구현은 순수 변환이어야 한다.
+        // host가 UI thread에서 부르므로(Windows는 TSF session 안이다) 구현은 순수 변환이어야 한다.
+        //  - 던지면 `make_text_edit_action`의 UI thread 호출과 같다. host가 예외를 거두어 진단 하나를 남기고, 그 조합 표시는
+        //    앱에 가지 않으며 다시 부르지 않는다.
         [[nodiscard]] virtual input_action make_text_composition_action(const text_composition_event& event) const
         {
             static_cast<void>(event);
