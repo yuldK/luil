@@ -79,7 +79,7 @@ Draw 뒤 owner는 모든 surface의 가장 이른 `next_update`를 schedule한�
 
 - 저장하지 못하면 `app_delegate::on_runtime_failure`가 `capture_failed`로 요청한 경로와 surface를 알린다. 성공은 알리지 않는다.
 
-PNG가 아닌 이유는 Skia package에 png encoder가 없기 때문이다(`skia_use_libpng_encode = false`, rust encoder도 build되지 않았다). WebP encoder는 있고 `SkWebpEncoder::EncodeAnimated`까지 있다.
+PNG가 아닌 이유는 창 계층이 창이 있는 모든 앱에 링크되기 때문이다. 여기서 PNG 인코더를 부르면 캡처를 쓰지 않는 앱도 그 인코더를 싣는다. WebP 인코더는 `SkWebpEncoder::EncodeAnimated`로 여러 장도 낸다. PNG가 필요하면 캡처 파일을 읽어 `encode_png`로 다시 짓는다 ([이미지 인코딩](image-encode-design.md)).
 
 ## 녹화
 

@@ -111,7 +111,7 @@ struct rich_text_command_labels { std::u8string bold {}, italic {}, underline {}
 
 **다음 글자 서식과 명령.**
 
-- 고른 구간이 없을 때 서식 명령은 `typing_marks`만 바꾼다(넣을 글이 이어받을 서식, 곧 `text_edit_typing_marks`에서 그 비트를 뒤집는다). 다음에 넣는 글이 그것을 받고 넣은 뒤 비운다. 그 뒤의 글은 앞 글자를 이어받아 같은 서식이다. 글을 바꾸는 편집(넣기·지우기), caret 이동, 놓기, 선택, 실행 취소, `set_text`가 비운다. IME가 같은 글을 다시 알린 `replace_all`은 caret이 그대로면 비우지 않는다. 조합 중에 누른 명령이 확정 글까지 살아 있어야 해서다.
+- 고른 구간이 없을 때 서식 명령은 `typing_marks`만 바꾼다(넣을 글이 이어받을 서식, 곧 `text_edit_typing_marks`에서 그 비트를 뒤집는다). 다음에 넣는 글이 그것을 받고 넣은 뒤 비운다. 그 뒤의 글은 앞 글자를 이어받아 같은 서식이다. 글을 바꾸는 편집(넣기·지우기), caret 이동, 놓기, 선택, 실행 취소, `text_edit_set_text`가 비운다. IME가 같은 글을 다시 알린 `replace_all`은 caret이 그대로면 비우지 않는다. 조합 중에 누른 명령이 확정 글까지 살아 있어야 해서다.
 - 고른 구간이 모두 그 서식이면 끄고 아니면 켠다(`text_marks_cover`). `clear_format`은 고른 구간의 `runs`만 지운다. 링크 걷기는 `set_rich_text_link(state, {})`다. `code`는 다른 서식과 함께 걸린다.
 - `apply_rich_text_command`는 바뀐 것이 있으면 참이다. 고른 구간의 서식이 그대로면(지울 것 없는 `clear_format`) 거짓이고 걸음도 없다. `link`·`copy`·`cut`·`paste`·`paste_plain`에는 거짓을 돌려준다. 링크는 앱이 주소를 받는 대화 상자를 띄운 뒤 `set_rich_text_link`로 걸고, 나머지는 교환 문서의 helper가 한다.
 - `set_rich_text_link`는 고른 구간이 없으면 caret이 선 링크(안이거나 바로 뒤, `text_input_snapshot::link`와 같은 판정)의 주소를 바꾸거나 걷는다. 그런 링크가 없으면 거짓이다. 맞닿은 이웃 링크는 주소가 같을 때 하나로 합친다.

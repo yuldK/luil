@@ -1433,6 +1433,18 @@ add_test(NAME luil_source_style_check
         "-DBINARY_DIR=${PROJECT_BINARY_DIR}"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/style_check_tests.cmake")
 
+# 문서가 저장소에 있는 것만 가리키는지 본다.
+add_test(NAME luil_doc_links
+    COMMAND "${CMAKE_COMMAND}"
+        "-DROOT_DIRECTORY=${PROJECT_SOURCE_DIR}"
+        -P "${LUIL_CMAKE_DIRECTORY}/run_doc_check.cmake")
+# 그 검사 자체를 본다.
+add_test(NAME luil_doc_links_check
+    COMMAND "${CMAKE_COMMAND}"
+        "-DSOURCE_DIR=${PROJECT_SOURCE_DIR}"
+        "-DBINARY_DIR=${PROJECT_BINARY_DIR}"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/doc_check_tests.cmake")
+
 add_test(NAME luil_smoke_cpu
     COMMAND "$<TARGET_FILE:luil_demo>" --renderer=cpu --smoke-test)
 add_test(NAME luil_smoke_auto
