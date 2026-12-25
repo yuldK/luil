@@ -63,6 +63,31 @@ TEST_CASE("A new document named without a folder keeps its revision once the fil
     REQUIRE(save(saves, u8"document.txt", 3, true));
 }
 
+#if defined(_WIN32)
+// 대소문자를 가리는 파일 시스템에서는 서로 다른 문서라 Windows에서만 본다.
+TEST_CASE("Names that differ only in case are one document on Windows before the file exists", "[document-saves]")
+{
+    const document_folder folder {};
+    luil::detail::document_saves saves {};
+    bool same_name_saved { true };
+    bool other_case_saved { true };
+    // 5를 쓰는 동안 낮은 판본이 온다. 문서는 아직 디스크에 없다.
+    const auto overlapped = [&](const std::u8string_view path, const std::span<const std::uint8_t> bytes) {
+        same_name_saved = save(saves, u8"Document.txt", 3, true);
+        other_case_saved = save(saves, u8"document.TXT", 3, true);
+        return create_document(path, bytes);
+    };
+    const std::uint8_t revision { 5 };
+    REQUIRE(saves.save(u8"Document.txt", { &revision, 1 }, { revision, false }, overlapped).ok());
+    REQUIRE_FALSE(same_name_saved);
+    REQUIRE_FALSE(other_case_saved);
+    REQUIRE_FALSE(save(saves, u8"document.TXT", 3, true));
+    // 기록을 지우는 이름도 같은 규칙으로 찾는다.
+    REQUIRE(saves.reset(u8"DOCUMENT.txt"));
+    REQUIRE(save(saves, u8"document.TXT", 3, true));
+}
+#endif
+
 // 링크는 대역으로 읽는다. 링크를 만들 권한 없이 어느 플랫폼에서나 두 규칙을 본다.
 TEST_CASE("A save through a dangling link and a save to its target are one document where writes follow links", "[document-saves]")
 {

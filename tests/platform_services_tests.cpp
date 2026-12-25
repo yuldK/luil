@@ -458,6 +458,31 @@ TEST_CASE("A late save cannot replace a newer published revision even after the 
     REQUIRE(luil::reset_file_save_revision(path));
 }
 
+// 바꾸기는 디스크의 이름도 저장에 쓴 대소문자로 바꾼다. 판본의 기록은 그 앞뒤로 같은 문서를 가리켜야 한다.
+TEST_CASE("A late save cannot replace a newer revision saved under a name that differs only in case", "[platform][atomic-file]")
+{
+    const scratch_folder folder {};
+    const auto lower { folder.file(L"document.txt") };
+    const auto upper { folder.file(L"DOCUMENT.TXT") };
+    REQUIRE(luil::replace_file_atomically(lower, bytes_of("five"), { 5, false }).ok());
+    REQUIRE(luil::replace_file_atomically(upper, bytes_of("six"), { 6, false }).ok());
+    REQUIRE(std::filesystem::directory_iterator { folder.path() }->path().filename() == L"DOCUMENT.TXT");
+    REQUIRE_FALSE(luil::replace_file_atomically(lower, bytes_of("three"), { 3, true }).ok());
+    REQUIRE(read_text(lower) == "six");
+    REQUIRE(luil::reset_file_save_revision(lower));
+}
+
+TEST_CASE("A late save is refused when the file on disk was spelled in another case", "[platform][atomic-file]")
+{
+    const scratch_folder folder {};
+    const auto path { folder.file(L"document.txt") };
+    REQUIRE(luil::replace_file_atomically(folder.file(L"Document.txt"), bytes_of("old")).ok());
+    REQUIRE(luil::replace_file_atomically(path, bytes_of("five"), { 5, false }).ok());
+    REQUIRE_FALSE(luil::replace_file_atomically(path, bytes_of("three"), { 3, true }).ok());
+    REQUIRE(read_text(path) == "five");
+    REQUIRE(luil::reset_file_save_revision(path));
+}
+
 TEST_CASE("A path that is not valid UTF-8 fails a save instead of throwing", "[platform][atomic-file]")
 {
     const scratch_folder folder {};
