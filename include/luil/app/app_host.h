@@ -193,8 +193,10 @@ namespace luil {
         //  - 플랫폼이 창 명령의 길을 꽂지 않았으면(`wake_signals::ui_command`가 비었다) 아무 일도 없고 거짓이다.
         bool post_ui_command(ui_command command) noexcept;
         // 앱 정의 UI 명령(`app_ui_command` — 셸 실행·파일 대화상자 같은 것)을 UI thread에 넘긴다. **어느 thread에서 불러도
-        // 된다.** 오래 걸리는 작업이 끝난 순간 logic thread가 앱 상태에서 정한 명령을 내는 길이다. element 액션이 같은
-        // 명령을 돌려주면 같은 큐로 가서, 둘이 섞여도 낸 차례대로 `app_delegate::execute_app_ui_command`에 간다.
+        // 된다.** 오래 걸리는 작업이 끝난 순간 logic thread가 앱 상태에서 정한 명령을 내는 길이다. input thread가 배분하는
+        // element 액션이 같은 명령을 돌려주면 같은 큐로 가서, 둘이 섞여도 낸 차례대로 `app_delegate::execute_app_ui_command`에 간다.
+        //  - 표면이 바로 배분하는 액션(보조 기술의 실행, 놓기, caption 단추, popup 닫힘 등)의 명령은 이 큐를 지나지 않는다.
+        //    Windows는 그 메시지가 끝난 뒤, 이 큐에 든 명령보다 먼저 실행한다 (docs/multi-window-design.md의 「앱 UI 명령의 차례」).
         //  - 플랫폼이 길을 꽂지 않았으면(`wake_signals::app_ui_command`가 비었다) 아무 일도 없고 거짓이다.
         bool post_app_ui_command(app_ui_command command) noexcept;
         // 화면 남기기·녹화 요청(`capture_command`)을 UI thread에 넘긴다. **어느 thread에서 불러도 된다.** element 액션이
