@@ -1433,6 +1433,58 @@ TEST_CASE("Android WebSocket reports the null answer of its transport as timed o
     CHECK(scope.state().popped == scope.state().pushed);
 }
 
+TEST_CASE("Android WebSocket says why opening failed and names the Java transport only when its class is missing", "[android][websocket][jni_order]")
+{
+    using namespace luil::net;
+    const fake_vm_scope vm {};
+    capture_app_context();
+    http_error error {};
+    const auto run = [&error](JNIEnv&) {
+        // 예외의 `toString`이 주는 글이다.
+        current->clip_text = u"java.io.IOException: refused";
+        const auto transport { make_android_websocket_transport() };
+        error = {};
+        return transport->open({ .url = u8"ws://test.invalid/" }, 1, error) ? 1 : 0;
+    };
+    const auto success { run_once(run) };
+    REQUIRE(success.answer == 1);
+
+    int missing_class { 0 };
+    int rejected { 0 };
+    // 지점 1은 틀을 여는 호출이라 예외의 글이 없다. 뒤쪽의 지점은 `open`이 돌아온 뒤의 정리라 실패가 아니다.
+    for (int point { 2 }; point <= success.state.calls; ++point)
+    {
+        INFO("failure point " << point);
+        const auto failing { run_once(run, point) };
+        check_clean(failing, point);
+        if (failing.answer == 1)
+            continue;
+        // 가짜 환경은 모든 예외를 `ProtocolException`으로 답한다. Java의 `open`이 던진 지점 하나만 거절로 읽어야 한다.
+        if (error.kind == http_error_kind::cannot_connect)
+        {
+            ++rejected;
+            CHECK((error.message == u8"WebSocket upgrade was rejected."));
+        }
+        else
+        {
+            CHECK(error.kind == http_error_kind::system_error);
+            CHECK(error.message.find(u8"java.io.IOException: refused") != std::u8string::npos);
+            if (error.message.find(u8"Include the luil Java transport in the APK.") != std::u8string::npos)
+                ++missing_class;
+        }
+
+        // 종류를 가르고 까닭을 읽는 호출이 또 실패해도 예외가 남지 않는다. 글을 읽는 데 다섯 번 부른다 (클래스, 메서드,
+        // `toString`, 길이, 글자).
+        for (int second { point + 1 }; second <= point + 5; ++second)
+        {
+            INFO("second failure point " << second);
+            check_clean(run_once(run, point, second), point);
+        }
+    }
+    CHECK(missing_class == 1);
+    CHECK(rejected == 1);
+}
+
 TEST_CASE("Android WebSocket keeps its reader and writer threads attached to the JVM", "[android][websocket][jni_order]")
 {
     using namespace luil::net;
