@@ -656,6 +656,8 @@ TEST_CASE("Pages that share the window and pages that scroll put the title at th
         const luil::ui_element* const title { tree.find({ demo::kind_text, key + u8"/heading/0" }) };
         REQUIRE(title != nullptr);
         REQUIRE(title->accessibility().name == demo::navigation_label(page));
+        REQUIRE(title->accessibility().role == luil::access_role::heading);
+        REQUIRE(title->accessibility().heading_level == 1);
         REQUIRE(title->bounds().x == demo::page_padding.left);
         REQUIRE(title->bounds().y == demo::page_padding.top);
         REQUIRE(title->bounds().height == demo::page_title_height);
@@ -678,6 +680,29 @@ TEST_CASE("Pages that share the window and pages that scroll put the title at th
     REQUIRE(title != nullptr);
     REQUIRE(title->bounds().x == demo::page_padding.left);
     REQUIRE(title->accessibility().name == demo::navigation_label(demo::page_workbench));
+    REQUIRE(title->accessibility().role == luil::access_role::heading);
+    REQUIRE(title->accessibility().heading_level == 1);
+}
+
+TEST_CASE("The section titles of a demo page are headings under the page title", "[demo][accessibility]")
+{
+    const auto level_of = [](const luil::ui_tree& tree, const std::u8string& owner) {
+        const luil::ui_element* const label { tree.find({ demo::kind_text, owner }) };
+        REQUIRE(label != nullptr);
+        return luil::access_heading_level(label->accessibility());
+    };
+
+    // 카드의 제목과, 카드 없이 이어지는 페이지의 구역 제목이다. 설명 글은 제목이 아니다.
+    demo::toasts_page toasts {};
+    const luil::ui_tree cards { arranged(toasts.build(800.0f, 600.0f, 1.0f)) };
+    CHECK(level_of(cards, u8"toasts/heading/0") == 1);
+    CHECK(level_of(cards, u8"toasts/heading/0/description") == 0);
+    CHECK(level_of(cards, u8"toasts/card/0/title") == 2);
+    CHECK(level_of(cards, u8"toasts/card/0/description") == 0);
+    demo::popups_page popups {};
+    CHECK(level_of(arranged(popups.build(800.0f, 600.0f, 1.0f)), u8"split-title") == 2);
+    demo::gallery_page gallery {};
+    CHECK(level_of(arranged(gallery.build_controls()), u8"gallery/shortcut-title") == 2);
 }
 
 TEST_CASE("Each page body and its scroll bar read the first heading of the page", "[demo][scroll]")

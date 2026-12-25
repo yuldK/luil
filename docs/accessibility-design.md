@@ -63,7 +63,7 @@ Modal dialog(`modal_host_config::name`)와 선택 묶음(`choice_group_config::n
 
 선택 묶음(`choice_group_element`)은 그리는 style과 무관하게 `radio_group`이다. Radio 행이든 toggle 칸이든 하는 일은 여럿 가운데 하나를 고르는 것이라, 항목은 `radio_button`으로 서고 묶음이 그 선택 container가 된다. Toggle 칸은 트랙 위에 고른 칸만 판이 뜨는 자기 element라, radio 행처럼 `selected`로 자기 선택을 싣는다. 상태를 든 것은 그 상태의 패턴으로 실행하므로([접근성 동작](accessibility-action-design.md)의 `invokable`) toggle 칸의 자리도 Invoke가 아니라 Select다.
 
-`heading`은 글의 제목이다. 화면 읽기는 제목 단위로 건너뛰므로 역할과 함께 수준(`access_info::heading_level`)을 낸다. Platform은 `access_heading_level`로 수준을 읽는다. 적지 않았거나 범위 밖인 수준은 거기서 1~9로 다듬는다 — 제목이라고 말하고 수준이 없으면 제목 이동에서 빠진다. UIA의 Level 속성은 계층의 깊이라 제목에는 쓰지 않는다. `set_access_role`은 제목을 받지 않는다. 수준을 함께 줄 자리가 없기 때문이다.
+`heading`은 글의 제목이다. 화면 읽기는 제목 단위로 건너뛰므로 역할과 함께 수준(`access_info::heading_level`)을 낸다. Platform은 `access_heading_level`로 수준을 읽는다. 적지 않았거나 범위 밖인 수준은 거기서 1~9로 다듬는다 — 제목이라고 말하고 수준이 없으면 제목 이동에서 빠진다. UIA의 Level 속성은 계층의 깊이라 제목에는 쓰지 않는다. `set_access_role`은 제목을 받지 않는다. 수준을 함께 줄 자리가 없기 때문이다. `label_element`는 `label_config::heading_level`이 0보다 크면 같은 역할과 수준을 낸다.
 
 긴 글은 블록마다 조각으로 낸다. 문서 전체를 이름 하나로 내면 처음부터 끝까지 한 덩어리로 듣는 수밖에 없다. `markdown_element`는 `group`이고 자식은 문서 순서의 조각이다. 제목은 `heading`, 구분선은 `separator`, 문단·목록 항목·인용·코드 블록은 `static_text`다. 링크는 그 블록 조각의 자식이 아니라 바로 뒤의 형제다 — 글 역할은 보조 기술에 잎이라 iOS에서는 그 안의 요소가 읽히지 않는다. `set_access_leaf(true)`면 문서 전체를 이름으로 읽는 글 하나로 접힌다.
 

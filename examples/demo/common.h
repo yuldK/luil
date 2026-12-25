@@ -300,6 +300,9 @@ namespace demo {
     // 페이지 머리의 제목과 설명 글자 크기다.
     inline constexpr float page_title_font { 18.0f };
     inline constexpr float page_description_font { 12.0f };
+    // 화면 읽기에 알리는 제목의 수준이다. 페이지 제목 하나 아래에 카드와 구역의 제목이 선다.
+    inline constexpr int page_title_level { 1 };
+    inline constexpr int section_title_level { 2 };
 
     // 사이드바 목록에서 그 페이지의 이름을 찾는다. 없는 키면 빈 글이다.
     [[nodiscard]] std::u8string_view navigation_label(std::u8string_view page) noexcept;
@@ -348,7 +351,9 @@ namespace demo {
         int cards_ { 0 };
     };
 
-    [[nodiscard]] std::unique_ptr<luil::label_element> make_label(luil::ui_element_id id, std::u8string text, float font_size, luil::label_color_role color);
+    // `heading_level`이 0보다 크면 화면 읽기가 건너뛰어 서는 제목이다 (`label_config::heading_level`). 페이지 제목은 `page_title_level`,
+    // 카드와 구역의 제목은 `section_title_level`이다.
+    [[nodiscard]] std::unique_ptr<luil::label_element> make_label(luil::ui_element_id id, std::u8string text, float font_size, luil::label_color_role color, int heading_level = 0);
 
     // --- 검색 칸이 달린 메뉴 popup ---
     // popup은 keyboard focus를 받지 못해 자기 IME session이 없다.

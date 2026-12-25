@@ -1110,7 +1110,7 @@ namespace demo {
         config.cross_alignment = luil::stack_alignment::center;
         auto row { std::make_unique<luil::stack_element>(workbench_id(u8"header"), config) };
         row->add_fit(std::make_unique<luil::label_element>(
-            workbench_id(u8"title"), luil::label_config { .text = std::u8string { navigation_label(page_workbench) }, .font_size = page_title_font, .color = luil::label_color_role::primary }));
+            workbench_id(u8"title"), luil::label_config { .text = std::u8string { navigation_label(page_workbench) }, .font_size = page_title_font, .color = luil::label_color_role::primary, .heading_level = page_title_level }));
         row->add_flexible_gap();
 
         // 패치 파일은 공용 파일 대화상자로 고른다. 요청과 결과는 셸이 frame으로 나른다 (file-dialog-design.md).

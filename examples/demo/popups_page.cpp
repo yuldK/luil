@@ -481,7 +481,7 @@ namespace demo {
         auto field { std::make_unique<luil::dropdown_element>(std::move(dropdown)) };
         field->set_access_name(u8"문서 표시 방식");
         dropdown_ = field.get();
-        page.add(make_label({ kind_text, u8"presentation-label" }, u8"문서 표시 방식 (검색 가능)", 15.0f, luil::label_color_role::primary), 28.0f);
+        page.add(make_label({ kind_text, u8"presentation-label" }, u8"문서 표시 방식 (검색 가능)", 15.0f, luil::label_color_role::primary, section_title_level), 28.0f);
         page.add(std::move(field), button_row_height(app_metrics()));
         page.gap(24.0f);
 
@@ -533,7 +533,7 @@ namespace demo {
 
         // 분할 버튼과 드롭다운 단추다. 본체를 누르면 동작이 나가고, 화살표를 누르면(Alt+↓·F4도) 필드 아래에 메뉴가 뜬다.
         // 열림과 마지막 동작은 label로도 그려 보조 기술과 자동화가 되읽는다.
-        page.add(make_label({ kind_text, u8"split-title" }, u8"분할 단추와 드롭다운 단추", 15.0f, luil::label_color_role::primary), 28.0f);
+        page.add(make_label({ kind_text, u8"split-title" }, u8"분할 단추와 드롭다운 단추", 15.0f, luil::label_color_role::primary, section_title_level), 28.0f);
         luil::split_button_config save {};
         save.owner = u8"save";
         save.look.text = u8"저장";
@@ -568,7 +568,7 @@ namespace demo {
         page.gap(16.0f);
 
         // 색 칸이다. 누르면(Alt+↓·F4·↓도) 칸 아래에 색 고르기 popup이 뜨고 초점이 판으로 간다. Esc로 닫으면 칸으로 돌아온다.
-        page.add(make_label({ kind_text, u8"color-field-title" }, u8"색 칸 (팝업에서 판·막대·16진 칸으로 고르기)", 15.0f, luil::label_color_role::primary), 28.0f);
+        page.add(make_label({ kind_text, u8"color-field-title" }, u8"색 칸 (팝업에서 판·막대·16진 칸으로 고르기)", 15.0f, luil::label_color_role::primary, section_title_level), 28.0f);
         luil::color_field_config color {};
         color.owner = std::u8string { color_field_owner };
         color.value = field_color_;
@@ -584,7 +584,7 @@ namespace demo {
         page.gap(16.0f);
 
         // 날짜 칸이다. 누르면(Alt+↓·F4·↓도) 칸 아래에 달력 popup이 뜨고 초점이 커서 날로 간다. Esc나 날 고르기로 닫으면 칸으로 돌아온다.
-        page.add(make_label({ kind_text, u8"date-field-title" }, u8"날짜 칸 (팝업 달력에서 화살표·Page·Home·End로 고르기)", 15.0f, luil::label_color_role::primary), 28.0f);
+        page.add(make_label({ kind_text, u8"date-field-title" }, u8"날짜 칸 (팝업 달력에서 화살표·Page·Home·End로 고르기)", 15.0f, luil::label_color_role::primary, section_title_level), 28.0f);
         luil::date_field_config date {};
         date.owner = std::u8string { date_field_owner };
         date.value = date_value_;
@@ -617,7 +617,7 @@ namespace demo {
         page.gap(16.0f);
 
         // 인라인 달력이다. 범위(오늘 앞 30일, 뒤 60일) 밖과 주말은 고를 수 없다. 커서와 고른 날은 label로도 그린다.
-        page.add(make_label({ kind_text, u8"calendar-title" }, u8"인라인 달력 (주말과 범위 밖은 고를 수 없음)", 15.0f, luil::label_color_role::primary), 28.0f);
+        page.add(make_label({ kind_text, u8"calendar-title" }, u8"인라인 달력 (주말과 범위 밖은 고를 수 없음)", 15.0f, luil::label_color_role::primary, section_title_level), 28.0f);
         luil::calendar_config calendar { calendar_messages(inline_calendar_owner) };
         calendar.value = calendar_value_;
         calendar.cursor = calendar_cursor_;
@@ -660,7 +660,7 @@ namespace demo {
         case luil::popup_corner::system:
             break;
         }
-        page.add(make_label({ kind_text, u8"popup-shape-title" }, u8"팝업 모양 (드롭다운·문서 작업 메뉴)", 15.0f, luil::label_color_role::primary), 28.0f);
+        page.add(make_label({ kind_text, u8"popup-shape-title" }, u8"팝업 모양 (드롭다운·문서 작업 메뉴)", 15.0f, luil::label_color_role::primary, section_title_level), 28.0f);
         page.add(shape_choice(u8"corner", u8"팝업 모서리", { { u8"system", u8"OS 기본" }, { u8"round", u8"둥글게" }, { u8"small", u8"작게 둥글게" }, { u8"square", u8"직각" } }, corner_value),
             choice_row_height(app_metrics()));
         page.gap(4.0f);

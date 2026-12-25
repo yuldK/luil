@@ -1199,6 +1199,19 @@ TEST_CASE("The mobile toasts page lists four info bars with finger sized buttons
     REQUIRE(screen.tree.find({ mobile_demo::kind_toast_trigger, u8"info-bar-reopen" }) == nullptr);
 }
 
+TEST_CASE("The section titles of the mobile toasts page are headings", "[ui][toast][mobile-demo][accessibility]")
+{
+    mobile_demo::toasts_page page {};
+    const toasts_screen screen { build_toasts_screen(page, 400.0f) };
+    for (const std::u8string_view owner : { u8"tip-heading", u8"info-bar-heading" })
+    {
+        const luil::ui_element* const heading { screen.tree.find({ mobile_demo::kind_text, std::u8string { owner } }) };
+        REQUIRE(heading != nullptr);
+        // 페이지의 이름은 앱 바가 들고 있어 구역 제목은 그 아래 수준이다.
+        CHECK(luil::access_heading_level(heading->accessibility()) == 2);
+    }
+}
+
 TEST_CASE("Pressing a mobile bar action records it and closing a bar removes it until it is reopened", "[ui][info-bar][mobile-demo]")
 {
     mobile_demo::toasts_page page {};
