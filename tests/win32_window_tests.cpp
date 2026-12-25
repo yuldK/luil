@@ -1463,10 +1463,14 @@ TEST_CASE("Popups can be replaced while their dismiss commands are running", "[w
         auto menu { std::make_shared<luil::ui_frame>() };
         menu->popups.push_back(command_popup(u8"menu", 1));
         menu->popups.push_back(command_popup(u8"submenu", 3, u8"menu"));
+        // 명령을 낸 popup 뒤에 하나가 더 있어야 순회가 이어진다. 마지막 것이 내면 목록이 바뀌어도 순회는 그대로 끝난다.
+        menu->popups.push_back(command_popup(u8"another submenu", 5, u8"menu"));
         probe.exercise = [&](luil::app_host& host) {
             probe.publish(host, std::make_shared<luil::ui_frame>(*menu));
             probe.command = [&](luil::app_host& running, const luil::app_ui_command& received) {
                 commands.push_back(received.command);
+                if (commands.size() != 1)
+                    return;
                 auto replaced { std::make_shared<luil::ui_frame>(*first) };
                 for (int index { 0 }; index < 8; ++index)
                     replaced->popups.push_back(command_popup(u8"extra" + std::u8string(static_cast<std::size_t>(index) + 1u, u8'.'), 4));
@@ -1477,7 +1481,7 @@ TEST_CASE("Popups can be replaced while their dismiss commands are running", "[w
             probe.command = {};
         };
         probe.run(saved, menu);
-        REQUIRE(commands == std::vector<std::uint32_t> { 3 });
+        REQUIRE(commands == std::vector<std::uint32_t> { 3, 5 });
     }
 }
 
