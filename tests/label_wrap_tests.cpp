@@ -11,6 +11,7 @@
 #include <cmath>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -52,6 +53,27 @@ namespace {
         const auto on_boundary = [&boundaries](const std::size_t offset) { return std::find(boundaries.begin(), boundaries.end(), offset) != boundaries.end(); };
         return std::all_of(wrap.lines.begin(), wrap.lines.end(), [&](const luil::label_wrap::line& line) { return on_boundary(line.begin) && on_boundary(line.end); });
     }
+}
+
+TEST_CASE("A label with a heading level reads as a heading and keeps its size", "[ui][label][accessibility]")
+{
+    luil::label_config config { .text = u8"설정", .font_size = 12.0f };
+    const luil::label_element plain { { luil::application_element_kind(0) }, config };
+    CHECK(plain.accessibility().role == luil::access_role::static_text);
+    CHECK(luil::access_heading_level(plain.accessibility()) == 0);
+
+    config.heading_level = 2;
+    const luil::label_element title { { luil::application_element_kind(0) }, config };
+    const luil::access_info info { title.accessibility() };
+    CHECK(info.role == luil::access_role::heading);
+    CHECK(info.name == u8"설정");
+    CHECK(luil::access_heading_level(info) == 2);
+    const std::optional<luil::size_f> before { plain.preferred_size(context_at(1.0f), 200.0f) };
+    const std::optional<luil::size_f> after { title.preferred_size(context_at(1.0f), 200.0f) };
+    REQUIRE(before.has_value());
+    REQUIRE(after.has_value());
+    CHECK(after->width == before->width);
+    CHECK(after->height == before->height);
 }
 
 TEST_CASE("A wrapping label breaks at spaces first", "[ui][label][wrap]")

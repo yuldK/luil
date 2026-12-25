@@ -51,6 +51,9 @@ namespace luil {
         // 글꼴 종류다. `code`면 경로·해시·식별자를 고정폭 코드 글꼴로 그리고 그 글꼴로 잰다 (`preferred_size`·`measure_wrap`).
         //  - 문맥에 코드 글꼴이 없으면 UI 글꼴이다.
         text_layout_face face { text_layout_face::ui };
+        // 0보다 크면 이 글은 그 수준의 제목이다 (`access_role::heading`, 1이 가장 바깥, 9까지). 화면 읽기가 제목 단위로 건너뛰는 자리다.
+        //  - 그림과 크기는 달라지지 않는다. 글자 크기와 굵기는 위의 칸으로 따로 준다.
+        int heading_level { 0 };
     };
 
     // 줄을 바꾼 결과다 (`label_element::measure_wrap`). 직접 그리는 글과 같은 값이다 (`measure_text_block`).

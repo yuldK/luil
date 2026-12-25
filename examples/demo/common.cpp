@@ -116,7 +116,7 @@ namespace demo {
     {
         const std::u8string owner { page };
         auto header { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, owner + u8"/header" }, luil::stack_config {}) };
-        header->add(make_label({ kind_text, owner + u8"/heading/0" }, std::u8string { navigation_label(page) }, page_title_font, luil::label_color_role::primary), page_title_height);
+        header->add(make_label({ kind_text, owner + u8"/heading/0" }, std::u8string { navigation_label(page) }, page_title_font, luil::label_color_role::primary, page_title_level), page_title_height);
         header->add(make_label({ kind_text, std::move(description_key) }, std::move(description), page_description_font, luil::label_color_role::dim), page_description_height);
         // 담는 stack의 간격이 머리 뒤에도 붙으므로 그만큼 아래 여백을 덜 잡는다.
         column.add(std::move(header), page_header_height - spacing);
@@ -171,7 +171,7 @@ namespace demo {
         if (heading_ == 0)
             first_heading_ = title;
         const std::u8string key { owner_ + u8"/heading/" + to_u8(heading_++) };
-        add(make_label({ kind_text, key }, std::move(title), page_title_font, luil::label_color_role::primary), page_title_height);
+        add(make_label({ kind_text, key }, std::move(title), page_title_font, luil::label_color_role::primary, page_title_level), page_title_height);
         add(make_label({ kind_text, key + u8"/description" }, std::move(description), page_description_font, luil::label_color_role::dim), page_description_height);
         gap(page_header_gap);
     }
@@ -184,7 +184,7 @@ namespace demo {
         card_ = std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, key + u8"/body" }, config);
         card_height_ = card_padding * 2.0f;
         if (title.empty() == false)
-            add(make_label({ kind_text, key + u8"/title" }, std::move(title), 14.0f, luil::label_color_role::primary), 22.0f);
+            add(make_label({ kind_text, key + u8"/title" }, std::move(title), 14.0f, luil::label_color_role::primary, section_title_level), 22.0f);
         if (description.empty() == false)
             add(make_label({ kind_text, key + u8"/description" }, std::move(description), 11.0f, luil::label_color_role::dim), 18.0f);
         gap(10.0f);
@@ -242,12 +242,13 @@ namespace demo {
         return reason == luil::popup_dismiss_reason::surface_moved || reason == luil::popup_dismiss_reason::activation_changed;
     }
 
-    std::unique_ptr<luil::label_element> make_label(luil::ui_element_id id, std::u8string text, const float font_size, const luil::label_color_role color)
+    std::unique_ptr<luil::label_element> make_label(luil::ui_element_id id, std::u8string text, const float font_size, const luil::label_color_role color, const int heading_level)
     {
         luil::label_config config {};
         config.text = std::move(text);
         config.font_size = font_size;
         config.color = color;
+        config.heading_level = heading_level;
         return std::make_unique<luil::label_element>(std::move(id), std::move(config));
     }
 

@@ -104,6 +104,8 @@ namespace luil {
     }
     access_info label_element::accessibility() const
     {
+        if (config_.heading_level > 0)
+            return { .role = access_role::heading, .name = config_.text, .heading_level = config_.heading_level };
         return { .role = access_role::static_text, .name = config_.text };
     }
 

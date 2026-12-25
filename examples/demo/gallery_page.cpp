@@ -554,7 +554,7 @@ namespace demo {
         page.begin_card(u8"마크다운 도움말", u8"도움말 안으로 마우스를 옮겨도 유지된다. 링크를 누르거나 Esc로 닫아 본다.");
 
         // 단축키 잡기 칸: 초점을 가진 동안 Tab·Esc·Alt 조합까지 모든 키가 이 칸의 것이다.
-        page.add(make_label({ kind_text, u8"gallery/shortcut-title" }, u8"단축키 잡기", 15.0f, luil::label_color_role::primary), 28.0f);
+        page.add(make_label({ kind_text, u8"gallery/shortcut-title" }, u8"단축키 잡기", 15.0f, luil::label_color_role::primary, section_title_level), 28.0f);
         page.add(make_label({ kind_text, u8"gallery/shortcut-help" }, u8"칸을 누르고 키를 누른다. Tab·Esc도 잡힌다. 빠져나가려면 다른 곳을 누른다.", 12.0f, luil::label_color_role::dim), 24.0f);
         auto shortcut_row { row(u8"gallery/shortcut-row") };
         const std::u8string current { luil::shortcut_label(shortcut_) };
