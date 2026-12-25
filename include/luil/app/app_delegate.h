@@ -190,6 +190,8 @@ namespace luil {
 
         // 클립보드의 파일 목록을 읽었다 (`clipboard_files_paste_request`의 답). 반환 메시지는 app inbox로 간다.
         // 빈 메시지는 게시하지 않는다. 파일이 없거나 플랫폼이 다루지 않아도(`supported` 거짓) 답은 온다.
+        //  - 이 메시지는 app inbox가 가득 차도 잃지 않는 길로 간다 (`app_host::post_app_message_holding`). 훅이 던지거나 빈 메시지를
+        //    돌려주면 답은 없다 (던진 것은 진단만 남는다).
         [[nodiscard]] virtual app_message make_file_clipboard_message(const file_clipboard_content& content)
         {
             static_cast<void>(content);
@@ -231,6 +233,8 @@ namespace luil {
         //  - 그래도 받으려면 logic thread에서 `app_host::post_clipboard_request`에 `max_units`를 올린
         //    `clipboard_paste_request`를 넣거나, `clipboard_data_paste_request`로 글을 직접 읽어 앱이 다룬다.
         //  - UI thread에서 불린다. 메시지만 짓는다.
+        //  - 이 메시지는 app inbox가 가득 차도 잃지 않는 길로 간다 (`app_host::post_app_message_holding`). 훅이 던지거나 빈 메시지를
+        //    돌려주면 답은 없다 (던진 것은 진단만 남는다).
         [[nodiscard]] virtual app_message make_paste_rejected_message(const clipboard_paste_rejection& rejection)
         {
             static_cast<void>(rejection);
@@ -240,6 +244,8 @@ namespace luil {
         // 클립보드의 글과 그림을 읽었다 (`clipboard_data_paste_request`의 답, image-clipboard-design.md). 반환 메시지는 app inbox로 간다.
         // 빈 메시지는 게시하지 않는다. 그림이 없거나 읽지 못해도 답은 온다. 그림은 풀지 않은 바이트라 앱이 logic thread에서
         // `decode_clipboard_image`로 푼다 — 이 훅은 UI thread에서 불리므로 여기서 풀지 않는다.
+        //  - 이 메시지는 app inbox가 가득 차도 잃지 않는 길로 간다 (`app_host::post_app_message_holding`). 훅이 던지거나 빈 메시지를
+        //    돌려주면 답은 없다 (던진 것은 진단만 남는다).
         [[nodiscard]] virtual app_message make_clipboard_data_message(const clipboard_data& data)
         {
             static_cast<void>(data);
