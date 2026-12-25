@@ -54,3 +54,13 @@ target_compile_definitions(package_consumer PRIVATE UNICODE _UNICODE
     "LUIL_CONSUMER_SVG=$<BOOL:${LUIL_ENABLE_SVG}>"
     "LUIL_CONSUMER_LOTTIE=$<BOOL:${LUIL_ENABLE_LOTTIE}>")
 luil_add_string_table(package_consumer NAME consumer_strings DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/strings" BASE ko)
+
+# 창 타입의 새 이름만 쓰는 소스는 경고를 오류로 보아도 빌드되고, 옛 이름은 지울 판을 알린다.
+add_library(consumer_new_names OBJECT new_names.cpp)
+target_link_libraries(consumer_new_names PRIVATE luil::luil)
+if(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
+    target_compile_options(consumer_new_names PRIVATE /W4 /WX /sdl)
+else()
+    target_compile_options(consumer_new_names PRIVATE -Wall -Wextra -Werror)
+endif()
+include(old_names.cmake)
