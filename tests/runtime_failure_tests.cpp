@@ -677,13 +677,15 @@ TEST_CASE("A window that ends inside the start hook still ends the app", "[win32
 
 TEST_CASE("A start hook that throws reaches the caller of the run and leaves nothing behind", "[win32][window][runtime-failure][exception-barrier][desktop]")
 {
-    // 이 thread의 COM이 서 있는가. 창이 세운 겹까지 거뒀으면 부르기 전과 답이 같다.
+    // 이 thread가 자기 apartment를 쥐고 있는가. 창이 세운 겹까지 거뒀으면 부르기 전과 답이 같다.
+    // 프로세스의 다른 곳이 올린 암묵 MTA는 이 thread의 것이 아니라 세지 않는다.
     const auto apartment = [] {
         APTTYPE type {};
         APTTYPEQUALIFIER qualifier {};
-        return CoGetApartmentType(&type, &qualifier);
+        const HRESULT answer { CoGetApartmentType(&type, &qualifier) };
+        return SUCCEEDED(answer) && qualifier != APTTYPEQUALIFIER_IMPLICIT_MTA;
     };
-    const HRESULT before { apartment() };
+    const bool before { apartment() };
     failure_probe probe {};
     probe.start_throws = true;
     probe.exercise = [](luil::app_host& host) { host.post_ui_command(luil::ui_command::application_exit); };
