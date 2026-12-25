@@ -28,6 +28,7 @@ namespace luil::win32 {
         std::shared_ptr<const ui_frame> frame {};
         if (host_ != nullptr)
             frame = host_->acquire_frame();
+        const std::uint64_t frame_ticket { host_ != nullptr ? host_->acquired_frame_ticket() : 0 };
 
         std::vector<std::u8string> alive {};
         alive.reserve(windows_.size());
@@ -79,6 +80,7 @@ namespace luil::win32 {
             // adopt는 tree 말고도 metrics·close factory와 빗장을 갱신하므로
             // 판정과 무관하게 부른다.
             static_cast<void>(alive_window->adopt(source));
+            alive_window->set_tree_ticket(frame_ticket);
         }
         return contents;
     }

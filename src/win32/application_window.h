@@ -32,6 +32,7 @@
 
 #include <cstdint>
 #include <deque>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -282,6 +283,8 @@ namespace luil::win32 {
 
         // --- 클립보드, 화면 남기기, 파일 대화상자: application_window_requests.cpp ---
         void execute_clipboard_request(const clipboard_request& request) noexcept;
+        // 표면마다 하나인 입력기 연결을 모두 본다 (popup은 자기 것이 없다).
+        void for_each_text_input(const std::function<void(tsf_input_session&)>& visit);
         void post_clipboard_change() noexcept;
         void execute_capture(const capture_request& request);
         void execute_record(const record_request& request);

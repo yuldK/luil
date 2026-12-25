@@ -43,6 +43,7 @@ namespace luil::win32 {
         std::shared_ptr<const ui_frame> frame {};
         if (host_ != nullptr)
             frame = host_->acquire_frame();
+        const std::uint64_t frame_ticket { host_ != nullptr ? host_->acquired_frame_ticket() : 0 };
         // 원격 연결이 붙고 떨어지면 둥근 모서리를 쓸 수 있는지가 바뀐다. popup을 대조할 때마다 다시 본다.
         publish_platform();
 
@@ -139,6 +140,7 @@ namespace luil::win32 {
             // 새 frame이 popup을 계속 실었다는 것은 앱이 상태를 유지하기로 했다는 뜻이다.
             // adopt는 tree 말고도 닫힘 factory와 빗장을 갱신하므로 판정과 무관하게 부른다.
             static_cast<void>(alive_popup->adopt(popup, popup_shape_for(*frame, popup)));
+            alive_popup->set_tree_ticket(frame_ticket);
             // 앵커가 다른 배율의 모니터로 옮겼으면 popup도 그 배율로 그린다. 물리 자리·크기는 위의 대조가 새 배율로 옮겼다.
             if (const auto found { std::find_if(wanted.begin(), wanted.end(), [&popup](const popup_placement& item) { return item.id == popup.id; }) };
                 found != wanted.end())

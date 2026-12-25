@@ -73,6 +73,15 @@ namespace luil::win32 {
                 return LoadCursorW(nullptr, IDC_ARROW);
             }
         }
+
+        // input thread의 답을 기다릴 키와 글자에 다는 표다. 표면마다 따로 세면 답이 어느 표면의 것인지 가려지지 않으므로
+        // 프로세스에 하나다. UI thread에서만 쓴다.
+        [[nodiscard]] std::uint64_t next_input_ticket() noexcept
+        {
+            static std::uint64_t last { 0 };
+            return ++last;
+        }
+
         // 녹화의 마지막 장이 머무는 시간이다 (한 장짜리 녹화의 몫이기도 하다).
         // 이을 frame이 없어 잴 수 없는 자리의 값이라, 60Hz 한 frame으로 둔다.
         constexpr int default_frame_milliseconds { 16 };
@@ -820,8 +829,13 @@ namespace luil::win32 {
             // 어느 popup도 닫자고 하지 않으면(전부 빈 액션) Esc는 그대로 앱으로 간다.
             if (word_parameter == VK_ESCAPE && input_dismisses_popups() && context_.dismiss_popups(popup_dismiss_reason::escape_key))
                 return LRESULT { 0 };
-            if (post_key_event(word_parameter, long_parameter))
+            if (const std::uint64_t ticket { next_input_ticket() }; post_key_event(word_parameter, long_parameter, ticket))
+            {
+                // 입력기도 안다. 이 키의 결과가 돌아오기 전에 시작한 조합을 앱이 바꾼 글로 보고 버리지 않는다.
+                if (text_input_ != nullptr)
+                    text_input_->note_key(ticket);
                 return LRESULT { 0 };
+            }
             return std::nullopt;
         case WM_SYSKEYDOWN:
             // Alt 조합 키다 — 앱 단축키(Alt+X 등)를 같은 경로로 나른다.
@@ -842,12 +856,13 @@ namespace luil::win32 {
                     alt_chord_.reset();
                 if (word_parameter != VK_F4 || capturing)
                 {
-                    static std::uint64_t next_ticket { 0 };
-                    const std::uint64_t ticket { capturing ? 0 : ++next_ticket };
+                    const std::uint64_t ticket { capturing ? 0 : next_input_ticket() };
                     if (post_key_event(word_parameter, long_parameter, ticket))
                     {
                         if (ticket != 0)
                             alt_chord_ = alt_chord { ticket };
+                        if (text_input_ != nullptr)
+                            text_input_->note_key(ticket);
                         return LRESULT { 0 };
                     }
                 }
@@ -884,11 +899,12 @@ namespace luil::win32 {
             {
                 if (const std::optional<char32_t> codepoint { merge_utf16_code_unit(pending_high_surrogate_, static_cast<char16_t>(word_parameter)) }; codepoint.has_value())
                 {
-                    host->post_raw_input(character_typed_event { *codepoint, std::chrono::steady_clock::now() });
+                    const std::uint64_t ticket { next_input_ticket() };
+                    host->post_raw_input(character_typed_event { *codepoint, std::chrono::steady_clock::now(), ticket });
                     // 입력기도 이 글자를 안다. 다음 음절의 조합이 앱보다 먼저 시작해도 글자 뒤에 선다.
                     //  - controller가 버리는 글자(키 잡기, 메뉴 막대)는 칸에 닿지 않는다.
                     if (text_input_ != nullptr && key_capturing() == false && menu_keys_active() == false)
-                        text_input_->note_typed_character(*codepoint);
+                        text_input_->note_typed_character(*codepoint, ticket);
                 }
                 return LRESULT { 0 };
             }
@@ -2031,6 +2047,17 @@ namespace luil::win32 {
             return;
         if (context_->policy() != nullptr)
             context_->dispatch_action(context_->policy()->make_text_edit_action(std::move(request)));
+    }
+
+    std::uint64_t surface_tsf_host::posted_ticket() const
+    {
+        return context_->host() != nullptr ? context_->host()->posted_app_message_ticket() : 0;
+    }
+
+    std::uint64_t surface_tsf_host::handled_ticket() const
+    {
+        const window_surface* const surface { text_surface() };
+        return surface != nullptr ? surface->tree_ticket() : 0;
     }
 
     const ui_element* surface_tsf_host::focused_element(const window_surface& surface) const

@@ -69,6 +69,7 @@ namespace luil::win32 {
         // 앱이 보낸 편집의 번호(`text_edit_request::sequence`)를 돌려주지 않을 때, 앱의 글을 믿기 전에 기다리는 한도다.
         // 번호를 옮기지 않거나 편집을 버리는 앱에서도 옛 그림자가 남지 않는다.
         //  - 번호를 돌려준 초안의 글과 번호가 편집을 보낼 때 그대로면 한도를 넘겨도 기다린다 (`synchronize`).
+        //  - host가 표를 알면(`text_input_host::handled_ticket`) 앱이 편집을 처리한 때부터 센다. 처리하기 전에는 한도가 없다.
         static constexpr std::chrono::milliseconds acknowledge_wait { 500 };
 
         // 초점과 글이 바뀌었을 수 있다.
@@ -94,7 +95,19 @@ namespace luil::win32 {
         //    서고, 돌아온 글자를 앱이 바꾼 글로 읽게 된다. 그래서 그림자에 먼저 넣고 돌아오기를 기다린다.
         //  - 글자에는 처리 번호가 없다. 앱이 버린 글자를 오래 기다리지 않도록, 조합이 없을 때는 앱이 앞서 답하는 데 걸린
         //    시간을 보아 짧게 기다린다.
-        void note_typed_character(char32_t character);
+        //  - 글자에 표(`character_typed_event::report_ticket`)를 달았으면 함께 넘긴다. 그러면 시간으로 짐작하지 않고 앱이
+        //    처리했는지를 표로 안다 (`note_key`).
+        void note_typed_character(char32_t character, std::uint64_t ticket = 0);
+
+        // 입력기가 먹지 않아 input thread로 보낸 키다. 보낸 **뒤에** 부른다. `ticket`은 그 키의 `report_ticket`이다.
+        //  - Enter, 붙여넣기, 화살표, 실행 취소의 결과는 앱을 거쳐야 안다. 답이 오기 전에 시작한 조합은 앱이 바꾼 글로 보고
+        //    버리지 않고, 답으로 온 글과 caret 위로 옮긴다. TIP의 문서는 조합이 끝날 때까지 그대로 둔다 (`composition_overlay`).
+        //  - host가 표(`posted_ticket`, `handled_ticket`)를 모르면 다음 `synchronize`에서 기다림이 끝난다.
+        void note_key(std::uint64_t ticket);
+        // input thread가 표를 단 키나 글자를 처리했다 (`app_host::wake_signals::key_report`). 다른 session의 표여도 된다.
+        void note_input_report(std::uint64_t ticket);
+        // UI thread가 이 칸의 글을 바꾸는 메시지를 앱에 곧바로 보냈다 (붙여넣기와 잘라내기의 결과). 보낸 뒤에 부른다.
+        void note_posted_edit();
 
         // 진행 중인 조합을 TSF를 통해 확정한다. 조합이 없으면 아무 일도 없다.
         // 확정 글(`replace_all`)과 조합 표시 해제를 **이 호출 안에서** host에 보낸다.

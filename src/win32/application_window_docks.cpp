@@ -28,6 +28,7 @@ namespace luil::win32 {
         std::shared_ptr<const ui_frame> frame {};
         if (host_ != nullptr)
             frame = host_->acquire_frame();
+        const std::uint64_t frame_ticket { host_ != nullptr ? host_->acquired_frame_ticket() : 0 };
         if (displays_read_ == false)
         {
             displays_ = enumerate_displays();
@@ -71,6 +72,7 @@ namespace luil::win32 {
             // 보조 창처럼 **adopt보다 먼저** 견준다.
             contents.push_back(surface_content { source.id, fresh ? nullptr : alive->tree(), source.tree.get() });
             static_cast<void>(alive->adopt(source));
+            alive->set_tree_ticket(frame_ticket);
             alive->apply_bounds(bounds);
         }
         return contents;

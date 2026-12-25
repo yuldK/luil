@@ -15,6 +15,7 @@ namespace luil::win32 {
         // 다른 표면은 frame의 목록이 실어 준다.
         //  - **크기를 정하기 전에 집는다.** 미룬 배치는 이 tree가 어느 크기 메시지까지 반영했는지로 고른다.
         static_cast<void>(set_tree(host->acquire_ui_tree()));
+        set_tree_ticket(host->acquired_tree_ticket());
         if (presenting == false || placement_host_ == nullptr)
             return;
         const std::optional<screen_bounds> placement { placement_host_->take_layered_placement(host->acquired_tree_ticket()) };

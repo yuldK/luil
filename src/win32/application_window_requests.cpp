@@ -9,6 +9,22 @@
 #include <variant>
 
 namespace luil::win32 {
+    void application_window::for_each_text_input(const std::function<void(tsf_input_session&)>& visit)
+    {
+        if (main_.text_input() != nullptr)
+            visit(*main_.text_input());
+        for (const std::unique_ptr<secondary_surface>& secondary : windows_)
+        {
+            if (secondary->text_input() != nullptr)
+                visit(*secondary->text_input());
+        }
+        for (const std::unique_ptr<docked_surface>& docked : docks_)
+        {
+            if (docked->text_input() != nullptr)
+                visit(*docked->text_input());
+        }
+    }
+
     // 클립보드 요청을 실행한다.
     // 클립보드는 Win32 자원이라 UI thread 전용이다.
     // 붙여넣기는 읽은 글을 그 텍스트 박스의 insert 편집으로 바꿔 logic에 보낸다.
@@ -25,7 +41,10 @@ namespace luil::win32 {
             try
             {
                 if (const auto edit { complete_text_copy(*copy, true) }; edit && environment_.policy != nullptr)
+                {
                     dispatch_action(environment_.policy->make_text_edit_action(*edit));
+                    for_each_text_input([](tsf_input_session& session) { session.note_posted_edit(); });
+                }
             }
             catch (...)
             {
@@ -123,6 +142,7 @@ namespace luil::win32 {
         try
         {
             dispatch_action(environment_.policy->make_text_edit_action(edit));
+            for_each_text_input([](tsf_input_session& session) { session.note_posted_edit(); });
         }
         catch (...)
         {
