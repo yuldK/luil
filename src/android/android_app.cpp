@@ -1817,7 +1817,7 @@ namespace luil::android {
                 overlay_frame_ticket_ = host_->acquired_frame_ticket();
                 if (frame == overlay_frame_ && frame != nullptr)
                     return;
-                // router의 자리가 앞 frame의 스타일과 tree를 가리킨다. 끝에서 자리를 다시 넘길 때까지 놓지 않는다.
+                // router의 자리가 앞 frame의 tree를 가리킨다 (스타일은 자리가 함께 쥔다). 끝에서 자리를 다시 넘길 때까지 놓지 않는다.
                 const std::shared_ptr<const ui_frame> previous_frame { std::exchange(overlay_frame_, frame) };
                 auto previous { std::move(overlays_) };
                 overlays_.clear();
