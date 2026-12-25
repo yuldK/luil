@@ -97,7 +97,7 @@ namespace demo {
                 luil::key_step_target steps {};
                 steps.axis = luil::focus_axis::both;
                 steps.up_increases = true;
-                steps.on_step = [this](const luil::value_step step) { return std::optional { turn_to(target_of(step)) }; };
+                steps.on_step = [this](const luil::value_step step) { return std::optional { actions_of(step) }; };
                 set_key_step_target(std::move(steps));
             }
 
@@ -153,33 +153,42 @@ namespace demo {
                 return 3.0f * step_;
             }
 
-            [[nodiscard]] float target_of(const luil::value_step step) const noexcept
+            // 화살표와 Page는 변화량을, Home과 End는 목표 각도를 낸다.
+            [[nodiscard]] std::vector<luil::input_action> actions_of(const luil::value_step step) const
             {
                 switch (step)
                 {
                 case luil::value_step::decrease:
-                    return rotation_ - step_;
+                    return turn_by(-step_);
                 case luil::value_step::increase:
-                    return rotation_ + step_;
+                    return turn_by(step_);
                 case luil::value_step::decrease_page:
-                    return rotation_ - page();
+                    return turn_by(-page());
                 case luil::value_step::increase_page:
-                    return rotation_ + page();
+                    return turn_by(page());
                 case luil::value_step::minimum:
-                    return 0.0f;
+                    return turn_to(0.0f);
                 case luil::value_step::maximum:
-                    return 180.0f;
+                    return turn_to(180.0f);
                 }
-                return rotation_;
+                return {};
             }
 
-            // 단추·키와 같은 `rotate_intent`는 상대 각도다. 180도를 넘는 값은 확대 보기의 계산이 접는다.
+            // 걸음은 단추와 같은 상대 각도다. 다음 frame이 서기 전에 겹친 걸음도 저마다 한 걸음이다.
+            // 180도를 넘는 값은 확대 보기의 계산이 접는다.
+            [[nodiscard]] std::vector<luil::input_action> turn_by(const float degrees) const
+            {
+                return { luil::make_app_action(rotate_intent { degrees, {} }) };
+            }
+
+            // 목표가 정해진 요청은 절대 각도를 낸다. 여기서 변화량으로 바꾸면 이 요소가 그려진 때의 각도를 기준으로 재므로,
+            // 다음 frame이 서기 전에 같은 요청이 두 번 오면 두 배로 돈다.
             // 지금 각도면 빈 목록이라 키를 삼키되 할 일이 없다.
             [[nodiscard]] std::vector<luil::input_action> turn_to(const float target) const
             {
                 if (target == rotation_)
                     return {};
-                return { luil::make_app_action(rotate_intent { target - rotation_, {} }) };
+                return { luil::make_app_action(rotate_to_intent { target }) };
             }
 
             float rotation_ { 0.0f };
@@ -215,6 +224,8 @@ namespace demo {
             state_ = luil::zoom_about(config(), viewport_, target->value / state_.zoom, {});
         else if (const auto* const rotate { message.get<rotate_intent>() }; rotate != nullptr)
             state_ = luil::rotate_about(config(), viewport_, rotate->degrees, rotate->anchor);
+        else if (const auto* const turned { message.get<rotate_to_intent>() }; turned != nullptr)
+            state_ = luil::rotate_about(config(), viewport_, turned->degrees - state_.rotation, {});
         else if (const auto* const labels { message.get<zoom_labels_intent>() }; labels != nullptr)
             english_labels_ = labels->english;
         else
@@ -264,7 +275,7 @@ namespace demo {
         controls->add(std::move(language_toggle), 136.0f);
         controls->add(make_label({ kind_text, u8"zoom-label-language" }, english_labels_ ? u8"줌 단추 글: English" : u8"줌 단추 글: 기본", 13.0f, luil::label_color_role::primary), 148.0f);
         column->add(std::move(controls), controls_row);
-        // 회전 단추 셋과 지금 각도다. 단추는 키(Shift+←/→/Home)와 같은 `rotate_by` 메시지를 보내 UIA가 Invoke로 되풀이한다.
+        // 회전 단추 셋과 지금 각도다. 단추는 확대 보기의 키(Shift+←/→/Home)와 같은 `rotate_by` 메시지를 보내 UIA가 Invoke로 되풀이한다.
         //  - 0도 복귀는 지금 각도를 되돌리는 상대 각도다. 이미 0도면 할 일이 없으므로 단추를 끈다. 켜 둔 채 빈 동작을 내면
         //    보조 기술의 Invoke가 오류로 끝난다.
         luil::stack_config rotation_controls_config {};

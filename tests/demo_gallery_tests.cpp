@@ -1028,7 +1028,7 @@ TEST_CASE("The rotation dial of the desktop zoom page is a slider that keys and 
     REQUIRE(info.range->value == Catch::Approx(30.0f));
     REQUIRE(info.range->step == Catch::Approx(15.0f));
 
-    // 값 정하기는 상대 각도 메시지가 되어 페이지의 각도가 그 값이 된다. 범위 밖은 끝으로 자른다.
+    // 값 정하기는 절대 각도 메시지가 되어 페이지의 각도가 그 값이 된다. 범위 밖은 끝으로 자른다.
     const auto set_value = [&dial](const float value) {
         luil::access_request request { .command = luil::access_command::set_value };
         request.value = value;
@@ -1073,6 +1073,49 @@ TEST_CASE("The rotation dial of the desktop zoom page is a slider that keys and 
     REQUIRE(degrees() == Catch::Approx(0.0f));
     press(luil::key_code::end);
     REQUIRE(degrees() == Catch::Approx(180.0f));
+}
+
+TEST_CASE("Repeating an absolute turn of the zoom page dial lands on one angle while repeated arrow steps add up", "[demo][zoom][accessibility]")
+{
+    // 다음 frame이 서기 전에 겹친 요청이다. tree를 다시 짓지 않고 메시지만 페이지에 넘긴다.
+    const luil::ui_element_id id { demo::kind_layout, u8"zoom-rotation-dial" };
+    const auto deliver = [](demo::zoom_page& page, const std::vector<luil::input_action>& actions) {
+        for (const luil::input_action& action : actions)
+            if (const auto* const message { std::get_if<luil::app_message>(&action) }; message != nullptr)
+                static_cast<void>(page.handle(*message));
+    };
+    const auto degrees = [&id](demo::zoom_page& page) { return luil::access_info_of(*zoom_tree(page).find(id)).range->value; };
+
+    demo::zoom_page spoken {};
+    send(spoken, demo::rotate_intent { 10.0f, {} });
+    const auto published { zoom_tree(spoken) };
+    luil::access_request request { .command = luil::access_command::set_value };
+    request.value = 30.0f;
+    for (int count { 0 }; count < 2; ++count)
+    {
+        const auto actions { published.find(id)->access_actions(request) };
+        REQUIRE(actions.has_value());
+        deliver(spoken, *actions);
+    }
+    CHECK(degrees(spoken) == Catch::Approx(30.0f));
+
+    const auto press_twice = [&](const luil::key_code code) {
+        demo::zoom_page page {};
+        send(page, demo::rotate_intent { 10.0f, {} });
+        luil::interaction_controller controller {};
+        controller.set_tree(std::make_shared<const luil::ui_tree>(zoom_tree(page)));
+        for (int count { 0 }; count < 40 && controller.snapshot().focused != id; ++count)
+            static_cast<void>(controller.process(luil::key_pressed_event { luil::key_code::tab }));
+        REQUIRE(controller.snapshot().focused == id);
+        for (int count { 0 }; count < 2; ++count)
+            deliver(page, controller.process(luil::key_pressed_event { code }));
+        return degrees(page);
+    };
+    CHECK(press_twice(luil::key_code::home) == Catch::Approx(0.0f).margin(0.001f));
+    CHECK(press_twice(luil::key_code::end) == Catch::Approx(180.0f));
+    // 화살표와 Page는 변화량이라 두 번이 두 걸음이다.
+    CHECK(press_twice(luil::key_code::arrow_right) == Catch::Approx(40.0f));
+    CHECK(press_twice(luil::key_code::page_up) == Catch::Approx(100.0f));
 }
 
 TEST_CASE("The desktop zoom page puts the language switch after the fit buttons in the same row", "[demo][zoom][default-text]")

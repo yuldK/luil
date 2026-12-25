@@ -23,6 +23,11 @@ namespace demo {
         float degrees { 0.0f };
         luil::zoom_point anchor {};
     };
+    // 도면을 `degrees`도로 세우자는 메시지다. 다이얼의 값 정하기와 Home·End가 보낸다. 목표를 그대로 실어 거듭 와도 결과가 같다.
+    struct rotate_to_intent
+    {
+        float degrees { 0.0f };
+    };
     // 줌 단추의 글을 영어로 쓸지다. 누른 때의 반대 언어를 절대 값으로 담아 거듭 와도 결과가 같다.
     struct zoom_labels_intent
     {
