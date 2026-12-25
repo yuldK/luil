@@ -145,8 +145,8 @@ namespace luil {
         // SVG의 요소 수와 Lottie의 객체 수 상한이다. 0이면 라이브러리 기본값(100만)이다.
         //
         // 참조(`<use>`, `url(#…)`, `refId`)를 펼쳐 센 수이고, 참조를 적은 수도 같은 값으로 막는다.
-        // 적은 양보다 일이 불어나는 것(같은 결과를 거듭 받는 filter, 이어 건 흐림과 그림자, 윤곽을 합치는
-        // `clipPath`·offset·merge, 도형을 되풀이하는 repeater)은 요소 몇 개만큼의 일인지로 바꿔 더한다. 넘으면
+        // 적은 양보다 일이 불어나는 것(같은 결과를 거듭 받는 filter, 이어 건 흐림과 그림자, 글자마다 흐린 글,
+        // 옥타브가 많은 잡음, 윤곽을 합치는 `clipPath`·offset·merge, 도형을 되풀이하는 repeater)은 요소 몇 개만큼의 일인지로 바꿔 더한다. 넘으면
         // `unsupported_format`이다. 기본값에서 한 레이어나 filter에 이어 건 흐림과 그림자는 열다섯,
         // SVG의 `feMorphology`는 넷까지다.
         // 일의 종류마다 더하는 값과 기본값에서 열리는 경계는 docs/vector-image-design.md의 "불어나는 일"에 있다.
