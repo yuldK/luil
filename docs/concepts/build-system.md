@@ -12,6 +12,9 @@ luil의 [CMake 구성](../../CMakeLists.txt)은 준비된 의존성을 검사하
 | 컴파일러 | MSVC 19.40 이상 | NDK r27d의 clang | Xcode의 clang | Xcode의 clang |
 | SDK·런타임 | Windows SDK 10.0.22621.0 이상 | NDK libc++ 정적판(`c++_static`) | Xcode의 macOS SDK | Xcode의 iphoneos·iphonesimulator SDK |
 | 언어 | C++20 | C++20 | C++20 | C++20 |
+| PowerShell | 7 이상(`pwsh`) | 7 이상(`pwsh`) | 7 이상(`pwsh`) | 7 이상(`pwsh`) |
+
+PowerShell은 의존성을 받는 `scripts/`의 스크립트와 소스 스타일 검사가 쓴다. Windows에 기본으로 든 Windows PowerShell 5.1에서는 그 스크립트가 돌지 않는다.
 
 [`dependencies.cmake`](../../cmake/dependencies.cmake)는 Skia와 nlohmann/json을 모든 라이브러리 구성에서 찾는다. HTTP를 호출하지 않는 앱에도 이 빌드 의존성은 필요하다. 공개 헤더 [`http_body.h`](../../include/luil/net/http_body.h)가 nlohmann의 전방 선언을 include하고 JSON 본문을 `nlohmann::json`으로 담는다. `luil_core`의 소스는 nlohmann을 쓰지 않아 링크하지도 않는다. include 경로는 `luil`이 PUBLIC으로 전하고(빌드 트리), 설치본은 헤더 사본을 `include/nlohmann`에 함께 둔다. 그래서 `luil/net` 아래의 공개 헤더와 `luil/luil.h`는 `luil::luil`을 링크해야 컴파일된다. 스타일 JSON은 실행 중이 아니라 빌드 때 C++ 값으로 바뀐다. WebView2 SDK는 `LUIL_ENABLE_WEBVIEW`가 켜진 구성에서 찾는다. 끄면 SDK 준비·정적 로더 링크·고지 항목이 빠지고, 공개 API는 그대로이되 frame에 실은 웹뷰는 placeholder로만 남는다. 이 옵션의 기본값은 `LUIL_ENABLE_DIRECT3D`를 따른다. Catch2는 테스트를 켰을 때 필요하다.
 
