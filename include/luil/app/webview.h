@@ -77,6 +77,8 @@ namespace luil {
         //  - `post message: navigation in progress` — 주 문서가 새 문서로 옮겨 가는 중이다.
         //  - `post message: origin mismatch` — 주 문서의 출처가 `post_origin`과 다르다.
         //  - `post message: invalid JSON` — `post_message`가 JSON이 아니다. 출처의 까닭이 있으면 그것을 먼저 알린다.
+        //  - macOS·iOS에서는 앞 frame에 연 `navigate_url`의 항해가 시작을 알리기 전에 host가 버리면(`post_origin`이 갈 곳의
+        //    출처와 다르다) `url`이 주 문서가 아니라 갈 곳의 주소다.
         //  - `post_revision`마다 한 번이다. 페이지가 일으킨 사건이 아니라 상한(`maximum_events_per_second`)을 지나지 않는다.
         post_message_dropped,
     };
