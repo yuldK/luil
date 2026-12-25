@@ -1824,7 +1824,10 @@ namespace {
             request.target = luil::text_input_target { 1 };
             request.command = command;
             request.text = text;
-            return [this, request](luil::text::text_edit_state& state) { luil::apply_text_edit(state, request, filter); };
+            return [this, request](luil::text::text_edit_state& state) {
+                if (request.text.empty() || request.text != refused)
+                    luil::apply_text_edit(state, request, filter);
+            };
         }
 
         // input thread가 밀린 입력을 처리한다. 앱으로 가는 메시지가 나가고, UI thread로 가는 알림은 `report`까지 밀려 있다.
@@ -1895,6 +1898,8 @@ namespace {
         std::optional<luil::text_input_target> focused { luil::text_input_target { 1 } };
         luil::text::text_edit_state draft {};
         luil::text_insert_filter filter {};
+        // 앱의 처리 함수가 받고도 넣지 않는 글자다. 초안은 버린 것을 모른다 (`filter`와 다르다).
+        std::u8string refused {};
         std::optional<luil::text_composition_event> shown {};
         std::vector<luil::text_edit_request> edits {};
         // 거짓이면 표를 모르는 host다.
@@ -2243,6 +2248,81 @@ TEST_CASE("A syllable after a slow space keeps its place", "[win32][tsf][unanswe
     REQUIRE(tip.commit());
     app.settle();
     REQUIRE(app.draft.text == (dropped ? u8"가나다" : u8"가 나다"));
+}
+
+// 필터 없이 앱의 처리 함수가 글자를 버리면 초안에 그 흔적이 없다. 버린 글자를 담은 바탕으로 확정하면 음절마다 거절된다.
+TEST_CASE("Syllables typed after a character the app handler drops all land", "[win32][tsf][unanswered-key][dropped-character]")
+{
+    const com_scope com {};
+    if (com.ready() == false)
+        SKIP("COM apartment initialization failed.");
+    ticketed_app app {};
+    const std::unique_ptr<luil::win32::tsf_input_session> session { luil::win32::tsf_input_session::create(nullptr, app) };
+    if (session == nullptr)
+        SKIP("Text Services Framework is not available on this machine.");
+    app.session = session.get();
+    app.refused = u8" ";
+    app.frame();
+    fake_tip tip {};
+    REQUIRE(tip.compose(L"가"));
+    REQUIRE(tip.commit());
+    // 번호를 돌려준 적이 있는 초안과 처음 치는 초안이다.
+    if (GENERATE(false, true))
+        app.settle();
+    app.type(U' ');
+
+    SECTION("the app is quicker than the next syllable")
+    {
+        app.settle();
+        REQUIRE(tip.compose(L"나"));
+        app.settle();
+        REQUIRE(tip.commit_then_compose(L"다"));
+        app.settle();
+        REQUIRE(tip.commit_then_compose(L"라"));
+        app.settle();
+    }
+    SECTION("the next syllable starts before the app handles the character")
+    {
+        REQUIRE(tip.compose(L"나"));
+        app.settle(stalled_frame);
+        REQUIRE(tip.commit_then_compose(L"다"));
+        app.settle();
+        REQUIRE(tip.commit_then_compose(L"라"));
+        app.settle();
+    }
+    SECTION("the app is a syllable behind")
+    {
+        REQUIRE(tip.compose(L"나"));
+        app.input();
+        app.report();
+        REQUIRE(tip.commit_then_compose(L"다"));
+        app.settle();
+        REQUIRE(tip.commit_then_compose(L"라"));
+        app.frame(stalled_frame);
+        app.settle();
+    }
+    SECTION("the app handles everything at the end")
+    {
+        REQUIRE(tip.compose(L"나"));
+        app.frame(stalled_frame);
+        REQUIRE(tip.commit_then_compose(L"다"));
+        app.frame(stalled_frame);
+        REQUIRE(tip.commit_then_compose(L"라"));
+        app.input();
+        app.report();
+        while (app.idle() == false)
+        {
+            app.handle(1);
+            app.frame();
+            REQUIRE(session->composing());
+        }
+    }
+    REQUIRE(session->composing());
+    REQUIRE(app.shown->text == u8"가나다라");
+    REQUIRE(tip.commit());
+    app.settle();
+    REQUIRE(app.draft.text == u8"가나다라");
+    REQUIRE(tip.terminated == 0);
 }
 
 // 입력기의 문서에서는 고른 글이 그대로인 것과 같은 글을 다시 친 것이 똑같이 보인다. 쓴 것만 앱의 caret에 넣는다.
