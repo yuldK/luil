@@ -1041,6 +1041,13 @@ if(LUIL_PLATFORM STREQUAL "macos")
 endif()
 luil_disable_automatic_windows_manifest(luil_core_tests)
 
+# Windows의 UBSan 구성은 core test만 짓고 돌린다. 그것을 짓는 clang-cl은 Skia Debug 패키지와 표준 라이브러리 함수 일부의
+# 호출 규약이 어긋나, 그 함수를 지나는 렌더러 test가 계측과 상관없이 죽을 수 있다.
+if(LUIL_ENABLE_UBSAN)
+    catch_discover_tests(luil_core_tests PROPERTIES TIMEOUT 600)
+    return()
+endif()
+
 add_test(NAME luil_accent_catalog
     COMMAND "${CMAKE_COMMAND}" "-DSOURCE_DIR=${PROJECT_SOURCE_DIR}"
         "-DBINARY_DIR=${PROJECT_BINARY_DIR}" -P "${CMAKE_CURRENT_SOURCE_DIR}/accent_catalog_tests.cmake")

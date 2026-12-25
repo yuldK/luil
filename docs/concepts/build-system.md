@@ -74,7 +74,31 @@ ctest --preset vs2026-asan
 - Skia 패키지는 계측하지 않은 것을 그대로 쓴다. Skia 안에서 난 오류는 heap 함수와 `memcpy` 같은 가로챈 함수를 지날 때만 잡힌다.
 - 표준 라이브러리의 컨테이너 주석(`_DISABLE_STL_ANNOTATION`)은 끈다. 계측하지 않은 Skia와 링크되지 않기 때문이다. 그래서 `vector`의 size와 capacity 사이를 읽는 오류는 잡지 못한다.
 - Skia의 일부 형은 ASan으로 컴파일하면 멤버가 하나 늘어 패키지와 크기가 어긋난다. [skia_asan_layout.h](../../cmake/compiler/skia_asan_layout.h)를 모든 소스의 맨 앞에 들여 배치를 맞춘다. ASan을 건 소비자 앱이 같은 것을 거는 길은 [소비자 계약](consumer-contract.md#addresssanitizer를-건-앱)에 있다.
-- MSVC에는 UndefinedBehaviorSanitizer와 ThreadSanitizer가 없다. 이 구성은 메모리 오류만 본다.
+- 이 구성은 메모리 오류만 본다. MSVC에는 UndefinedBehaviorSanitizer가 없어 그것은 clang으로 [따로 짓는다](#정의되지-않은-동작-검사).
+- ThreadSanitizer는 MSVC에도 Windows의 clang에도 없다. thread 사이의 경쟁을 도구로 찾는 구성은 두지 않는다.
+
+### 정의되지 않은 동작 검사
+
+`LUIL_ENABLE_UBSAN`은 라이브러리와 테스트를 clang의 UndefinedBehaviorSanitizer로 짓는다. 기본은 꺼져 있고 프리셋이 켠다. 부호 있는 정수의 넘침, 범위를 벗어난 shift와 배열 색인, 맞지 않는 정렬의 접근 같은 것을 만나면 `runtime error:`로 시작하는 줄에 자리를 찍고 프로세스를 끝낸다. 이어 달리게 두면 테스트가 통과로 끝나 ctest가 그 줄을 감추기 때문이다.
+
+```powershell
+cmake --preset vs2026-ubsan
+cmake --build --preset vs2026-ubsan
+ctest --preset vs2026-ubsan
+```
+
+| 선택 | 컴파일러 | 계측하는 것 |
+| --- | --- | --- |
+| `LUIL_ENABLE_ASAN` | Windows의 MSVC, Release | 메모리 오류. 라이브러리·테스트·예제 전부 |
+| `LUIL_ENABLE_UBSAN` | Windows의 clang-cl, Debug | 정의되지 않은 동작. 플랫폼을 모르는 층(`luil_core`)과 그 테스트 |
+| `LUIL_ENABLE_UBSAN` | macOS의 Xcode clang, Android의 NDK clang | 정의되지 않은 동작. 켠 구성이 짓는 target 전부 |
+
+- luil이 최상위 프로젝트일 때만 서고 `LUIL_INSTALL`을 함께 끈다. 컴파일러가 clang이 아니면 configure가 멈춘다. 두 선택은 컴파일러가 달라 한 빌드에 함께 켤 수 없고, 함께 켜도 configure가 멈춘다.
+- Windows의 프리셋은 Visual Studio의 "C++ Clang Compiler for Windows" 구성 요소를 쓴다(`-T ClangCL`). 배포하는 라이브러리를 짓는 컴파일러는 여전히 MSVC이고, clang-cl은 이 검사에만 쓴다. 런타임 라이브러리의 자리는 configure가 컴파일러에게 물어 찾는다 ([`clang_sanitizers.cmake`](../../cmake/compiler/clang_sanitizers.cmake)).
+- Windows에서는 core 테스트만 짓는다. clang-cl로 지은 코드는 미리 지은 Skia Debug와 표준 라이브러리 함수 일부의 호출 규약이 어긋나, 그 함수를 지나는 렌더러 테스트는 계측과 상관없이 죽을 수 있다.
+- macOS와 Android에는 프리셋이 없다. 그 플랫폼의 프리셋에 `-DLUIL_ENABLE_UBSAN=ON`과 새 빌드 폴더(`-B`)를 준다.
+- Skia 패키지는 계측하지 않은 것을 그대로 쓴다. Skia 안에서 난 것은 잡지 못한다.
+- `vptr`(잘못된 형으로 부른 가상 함수)와 `function`(다른 서명으로 부른 함수 포인터) 검사는 끈다. 부르는 쪽과 불리는 쪽이 모두 형 정보를 가져야 하는데 Skia 패키지에는 없다.
 
 ### 퍼징
 
