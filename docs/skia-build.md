@@ -349,7 +349,7 @@ configure가 멈춘다. `NOTICE.json`이 없는 앞 판번은 전처럼 `NOTICE.
    구조를 훑는 코드의 목록과 견준다. 훑기가 모르는 길은 깊이와 순환의 상한을 비켜 가
    작은 파일 하나가 stack을 넘친다 ([문서의 구조](vector-image-design.md#문서의-구조)).
    - SVG: 다른 요소를 가리키는 속성(`href`, `url(#…)`를 받는 속성)과 filter primitive.
-     `src/ui/svg_decode.cpp`의 `add_attribute`, `add_property_references`, `element_kind`다.
+     `src/ui/svg_decode.cpp`의 `add_attribute`, `add_property_references`, `element_kind`, `built_element`다.
      `feImage`의 `href`처럼 지금은 따라가지 않는 속성을 따라가게 되었는지도 본다.
    - Lottie: 다른 레이어나 asset을 가리키는 키(`refId`, `parent`)와 앞의 것을 감싸는 도형
      항목·효과. `src/ui/lottie_decode.cpp`의 `scan_lottie`, `shape_modifier`, `effect_control`이다.
