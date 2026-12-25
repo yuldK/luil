@@ -2015,6 +2015,69 @@ TEST_CASE("Mobile syllables typed after the app dropped commits all land", "[and
     }
 }
 
+// 번호를 돌려주지 않는 앱이 밀린 확정 둘을 함께 적용하고, 그다음 것은 다시 미룬다. 앞의 것이 늦은 답을 기다리는 채로 남으면 그다음
+// 것의 늦은 답을 알아보지 못한다.
+TEST_CASE("Mobile syllables all land when an app without numbers applies held commits in batches", "[android][ime][unanswered-key]")
+{
+    ticketed_app app {};
+    soft_ime ime { app };
+    app.numbered = false;
+    app.frame();
+    ime.compose(u8"말");
+    ime.commit();
+    app.settle();
+    app.holds_edits = true;
+    std::u8string all { u8"말가나다라" };
+
+    SECTION("the third commit is held behind a key and the first two")
+    {
+        app.press({});
+        ime.compose(u8"가");
+        ime.commit();
+        ime.compose(u8"나");
+        ime.commit();
+        ime.compose(u8"다");
+        app.input();
+        app.frame();
+        ime.commit();
+        ime.compose(u8"라");
+        app.handle();
+        app.apply_held(2);
+        app.frame(std::chrono::milliseconds { 30 });
+        REQUIRE(ime.session.composing());
+        app.apply_held();
+        app.frame(std::chrono::milliseconds { 60 });
+        REQUIRE(ime.session.composing());
+    }
+    SECTION("the first ones land while nothing is composed")
+    {
+        all = u8"말가나다라마";
+        ime.compose(u8"가");
+        ime.commit();
+        ime.compose(u8"나");
+        app.settle(std::chrono::milliseconds { 30 });
+        ime.commit();
+        ime.compose(u8"다");
+        ime.commit();
+        app.handle();
+        app.apply_held();
+        app.frame(std::chrono::milliseconds { 60 });
+        ime.compose(u8"라");
+        ime.commit();
+        app.settle(std::chrono::milliseconds { 90 });
+        ime.compose(u8"마");
+        app.apply_held();
+        app.frame(std::chrono::milliseconds { 120 });
+        REQUIRE(ime.session.composing());
+    }
+    REQUIRE(app.shown->text == all);
+    app.holds_edits = false;
+    ime.commit();
+    app.settle(std::chrono::milliseconds { 150 });
+    REQUIRE(app.draft.text == all);
+    REQUIRE(ime.restarted == 0);
+}
+
 // 앱이 처리했는지를 표로 안다. 번호가 0인 첫 초안에서 앱이 오래 멈춰도 이어 친 음절이 남는다.
 TEST_CASE("Mobile syllables land in an unnumbered draft while the app stalls", "[android][ime][unanswered-key]")
 {
