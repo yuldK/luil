@@ -98,7 +98,8 @@ public final class WebSocketTransport {
                         .createSocket(raw, host, port, true);
                 SSLParameters parameters = tls.getSSLParameters();
                 parameters.setEndpointIdentificationAlgorithm("HTTPS");
-                // Android 9까지의 기본 socket은 TLS 1.0·1.1도 켜 둔다. 켜진 것에서 빼기만 하고 더하지 않는다.
+                // 플랫폼의 기본 socket은 TLS 1.0·1.1도 켜 둔다. 플랫폼이 둘을 막는 것은 Android 15부터, 대상 SDK가 35 이상인
+                // 앱에서만이다. 켜진 것에서 빼기만 하고 더하지 않는다.
                 parameters.setProtocols(Arrays.stream(parameters.getProtocols())
                         .filter(name -> "TLSv1.2".equals(name) || "TLSv1.3".equals(name))
                         .toArray(String[]::new));
