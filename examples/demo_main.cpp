@@ -741,12 +741,13 @@ namespace demo {
                     images_.set_clipboard_has_image(changed->change.has_image);
 
                 // 서식 있는 글 페이지다 (rich-edit-exchange-design.md). 복사·붙여넣기는 페이지가 클립보드 요청을 지어 쥐고, 셸이
-                // 여기(logic thread)서 가져가 host에 넣는다. 편집 메시지는 target이 다르면 거짓이라 다음 페이지가 받는다.
+                // 여기(logic thread)서 host에 넣어 받아들였는지를 답한다. 편집 메시지는 target이 다르면 거짓이라 다음 페이지가 받는다.
                 if (rich_text_.handle(message))
                 {
-                    if (std::optional<luil::clipboard_request> request { rich_text_.take_clipboard_request() }; request.has_value())
-                        if (luil::app_host* const host { host_.load() }; host != nullptr)
-                            host->post_clipboard_request(std::move(*request));
+                    rich_text_.post_clipboard_request([this](luil::clipboard_request request) {
+                        luil::app_host* const host { host_.load() };
+                        return host != nullptr && host->post_clipboard_request(std::move(request));
+                    });
                     return;
                 }
 

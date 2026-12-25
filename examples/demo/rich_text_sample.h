@@ -4,7 +4,7 @@
 // 짓는다. 페이지는 kind와 편집 대상, 조합 상태만 넘긴다.
 //  - 도구 막대 토글과 칸의 Ctrl+B·I·U·K가 같은 메시지(`rich_text_command_intent`)를 낸다.
 //  - 서식 복사·붙여넣기(docs/rich-edit-exchange-design.md)는 단추와 칸의 키가 같은 메시지를 낸다. 견본이 클립보드 요청을 지어
-//    쥐고, host를 쥔 셸이 가져가 넣는다. 붙여넣기 답은 표식(`rich_text_clipboard_tag`)으로 갈라 `rich_text_clipboard_intent`로 온다.
+//    쥐고, host를 쥔 셸이 `post_clipboard_request`로 넣는다. 상태 글과 잘라내기의 지우기는 host가 받은 뒤에 정한다. 붙여넣기 답은 표식(`rich_text_clipboard_tag`)으로 갈라 `rich_text_clipboard_intent`로 온다.
 //  - 상태 글은 label로 그려 UIA Name과 화면으로 되읽는다.
 
 #include "demo/sentence.h"
@@ -23,6 +23,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -91,7 +92,7 @@ namespace demo {
         }
 
         // 서식 명령과 클립보드 답, 스크롤 메시지를 받는다. 받았으면 참이다.
-        //  - 복사·잘라내기·붙여넣기는 클립보드 요청을 지어 쥐어 둔다. host를 쥔 셸이 `take_clipboard_request`로 가져가 넣는다.
+        //  - 복사·잘라내기·붙여넣기는 클립보드 요청을 지어 쥐어 둔다. host를 쥔 셸이 이어서 `post_clipboard_request`를 부른다.
         bool handle(const luil::app_message& message)
         {
             if (const auto* const command { message.get<rich_text_command_intent>() }; command != nullptr)
@@ -130,10 +131,44 @@ namespace demo {
             return state_;
         }
 
-        // 쥐어 둔 클립보드 요청을 내준다. 한 번만 나온다.
-        [[nodiscard]] std::optional<luil::clipboard_request> take_clipboard_request()
+        // 쥐어 둔 클립보드 요청을 `post`로 host에 넣고, 받아들였는지에 맞춰 마무리한다. 쥔 것이 없으면 아무 일도 없다.
+        //  - `post`는 `app_host::post_clipboard_request`의 답을 그대로 돌려준다. host가 없으면 거짓이다.
+        //  - 거짓은 요청이 클립보드에 닿지 않는다는 뜻이다. 잘라낼 글을 지우지 않고 상태 글에 적는다. 지우면 글이 어디에도 남지 않는다.
+        void post_clipboard_request(const std::function<bool(luil::clipboard_request)>& post)
         {
-            return std::exchange(outgoing_, std::nullopt);
+            std::optional<outgoing_request> outgoing { std::exchange(outgoing_, std::nullopt) };
+            if (outgoing.has_value() == false)
+                return;
+
+            const bool accepted { post(std::move(outgoing->request)) };
+            switch (outgoing->command)
+            {
+            case luil::rich_text_command::copy:
+                clipboard_status_ = accepted ? u8"복사 · " + outgoing->summary : std::u8string { u8"복사하지 못함 · 클립보드 요청이 거절됨" };
+                return;
+            case luil::rich_text_command::cut:
+                if (accepted == false)
+                {
+                    clipboard_status_ = u8"잘라내지 못함 · 글은 그대로 있음";
+                    return;
+                }
+                // 요청을 지은 뒤 글이나 고른 곳이 바뀌었으면 복사만 한 셈이다. 엉뚱한 글을 지우지 않는다.
+                if (outgoing->still_selects(state_) == false || luil::text::text_edit_erase_selection(state_) == false)
+                {
+                    clipboard_status_ = u8"복사 · " + outgoing->summary;
+                    return;
+                }
+                presenter_.update(state_);
+                clipboard_status_ = u8"잘라내기 · " + outgoing->summary;
+                return;
+            default:
+                // 거절된 붙여넣기는 답이 오지 않는다. 먼저 넣은 붙여넣기의 답이 남아 있을 수 있어 그 답의 넣는 법은 두고 간다.
+                if (accepted)
+                    paste_plain_ = outgoing->command == luil::rich_text_command::paste_plain;
+                else
+                    clipboard_status_ = u8"붙여넣지 못함 · 클립보드 요청이 거절됨";
+                return;
+            }
         }
 
         // label `rich-clipboard`가 그리는 글이다. 마지막 복사·붙여넣기가 실은 HTML의 크기와 굵게 구간 수, 링크 수다.
@@ -230,6 +265,24 @@ namespace demo {
         }
 
     private:
+        // host에 넣을 요청과, 그 답을 받고 마무리할 일이다.
+        struct outgoing_request
+        {
+            luil::clipboard_request request {};
+            luil::rich_text_command command { luil::rich_text_command::copy };
+            // 복사·잘라내기가 실은 HTML의 요약이다.
+            std::u8string summary {};
+            // 요청을 지은 때의 글과 고른 곳이다. 잘라내기가 이것과 같을 때만 지운다.
+            std::uint64_t edit_revision { 0 };
+            std::size_t caret { 0 };
+            std::size_t anchor { 0 };
+
+            [[nodiscard]] bool still_selects(const luil::text::text_edit_state& state) const noexcept
+            {
+                return state.edit_revision == edit_revision && state.caret == caret && state.anchor == anchor;
+            }
+        };
+
         [[nodiscard]] static std::u8string number(const std::size_t value)
         {
             const std::string text { std::to_string(value) };
@@ -245,8 +298,8 @@ namespace demo {
             return u8"HTML " + number(html.size()) + u8"바이트 · 굵게 " + number(static_cast<std::size_t>(bold)) + u8" · 링크 " + number(fragment.format.links.size());
         }
 
-        // 복사·잘라내기·붙여넣기 명령이면 클립보드 요청을 쥐고 참이다.
-        //  - 복사는 고른 구간의 글과 HTML을 한 클립에 넣는 요청이다. 잘라내기는 그 뒤에 고른 구간을 지운다 (실행 취소 한 걸음).
+        // 복사·잘라내기·붙여넣기 명령이면 클립보드 요청을 쥐고 참이다. 아직 넣지 않은 앞의 요청은 버린다.
+        //  - 복사는 고른 구간의 글과 HTML을 한 클립에 넣는 요청이다. 잘라내기는 host가 받은 뒤에 고른 구간을 지운다 (실행 취소 한 걸음).
         //  - 붙여넣기는 글과 HTML을 함께 읽는 요청이다. 답은 `rich_text_clipboard_intent`로 온다.
         bool clipboard_command(const luil::rich_text_command command)
         {
@@ -254,22 +307,27 @@ namespace demo {
             {
             case luil::rich_text_command::copy:
             case luil::rich_text_command::cut: {
+                outgoing_.reset();
                 luil::clipboard_data_copy_request request { luil::rich_text_copy_request(state_) };
                 if (request.text.empty())
                 {
                     clipboard_status_ = u8"복사할 글 없음";
                     return true;
                 }
-                clipboard_status_ = (command == luil::rich_text_command::cut ? u8"잘라내기 · " : u8"복사 · ") + html_summary(request.html);
-                outgoing_ = luil::clipboard_request { std::move(request) };
-                if (command == luil::rich_text_command::cut && luil::text::text_edit_erase_selection(state_))
-                    presenter_.update(state_);
+                std::u8string summary { html_summary(request.html) };
+                outgoing_ = outgoing_request {
+                    .request = luil::clipboard_request { std::move(request) },
+                    .command = command,
+                    .summary = std::move(summary),
+                    .edit_revision = state_.edit_revision,
+                    .caret = state_.caret,
+                    .anchor = state_.anchor,
+                };
                 return true;
             }
             case luil::rich_text_command::paste:
             case luil::rich_text_command::paste_plain:
-                paste_plain_ = command == luil::rich_text_command::paste_plain;
-                outgoing_ = luil::clipboard_request { luil::clipboard_data_paste_request { rich_text_clipboard_tag } };
+                outgoing_ = outgoing_request { .request = luil::clipboard_request { luil::clipboard_data_paste_request { rich_text_clipboard_tag } }, .command = command };
                 return true;
             default:
                 return false;
@@ -292,8 +350,8 @@ namespace demo {
         luil::rich_text_presenter presenter_ {};
         float scroll_ { 0.0f };
         std::shared_ptr<luil::text_area_wrap_cache> wrap_ { std::make_shared<luil::text_area_wrap_cache>() };
-        // host에 넣을 클립보드 요청이다. 셸이 가져간다.
-        std::optional<luil::clipboard_request> outgoing_ {};
+        // host에 넣을 클립보드 요청이다. 셸이 `post_clipboard_request`로 넣는다.
+        std::optional<outgoing_request> outgoing_ {};
         // 붙여넣기 답을 서식 없이 넣는가 (Ctrl+Shift+V).
         bool paste_plain_ { false };
         std::u8string clipboard_status_ { u8"복사·붙여넣기 전" };

@@ -2015,6 +2015,17 @@ namespace {
         REQUIRE(page.handle(std::get<luil::app_message>(pressed)));
     }
 
+    // 셸처럼 페이지가 쥔 클립보드 요청을 넣는다. 넣은 요청을 돌려주고, 쥔 것이 없으면 비어 있다. `accepted`는 host의 답이다.
+    [[nodiscard]] std::optional<luil::clipboard_request> posted_request(demo::rich_text_page& page, const bool accepted = true)
+    {
+        std::optional<luil::clipboard_request> posted {};
+        page.post_clipboard_request([&posted, accepted](luil::clipboard_request request) {
+            posted = std::move(request);
+            return accepted;
+        });
+        return posted;
+    }
+
     [[nodiscard]] std::string number_text(const std::size_t value)
     {
         return std::to_string(value);
@@ -2035,15 +2046,15 @@ TEST_CASE("The rich text page copies and pastes formatted text through clipboard
 
     // 고른 곳이 없으면 넣을 것이 없다.
     press_rich_button(page, u8"rich-copy", u8"서식 복사");
-    REQUIRE(page.take_clipboard_request().has_value() == false);
+    REQUIRE(posted_request(page).has_value() == false);
     REQUIRE(rich_clipboard(page) == narrow(u8"복사할 글 없음"));
 
     // 모두 골라 복사하면 글과 HTML을 한 클립에 넣는 요청이 한 번 나온다. 견본의 굵게 구간은 하나, 링크도 하나다.
     send_rich_edit(page, luil::text::text_edit_command::select_all);
     press_rich_button(page, u8"rich-copy", u8"서식 복사");
-    std::optional<luil::clipboard_request> request { page.take_clipboard_request() };
+    std::optional<luil::clipboard_request> request { posted_request(page) };
     REQUIRE(request.has_value());
-    REQUIRE(page.take_clipboard_request().has_value() == false);
+    REQUIRE(posted_request(page).has_value() == false);
     REQUIRE(std::holds_alternative<luil::clipboard_data_copy_request>(*request));
     // 아래에서 요청 칸을 다시 쓰므로 값으로 옮겨 둔다.
     const luil::clipboard_data_copy_request copied { std::get<luil::clipboard_data_copy_request>(*request) };
@@ -2057,7 +2068,7 @@ TEST_CASE("The rich text page copies and pastes formatted text through clipboard
     // 끝에 붙여넣는다. 요청은 표식을 단 읽기이고, 답은 표식으로 갈라 온다.
     send_rich_edit(page, luil::text::text_edit_command::move_right);
     press_rich_button(page, u8"rich-paste", u8"서식 붙여넣기");
-    request = page.take_clipboard_request();
+    request = posted_request(page);
     REQUIRE(request.has_value());
     const auto* const paste { std::get_if<luil::clipboard_data_paste_request>(&*request) };
     REQUIRE(paste != nullptr);
@@ -2083,6 +2094,84 @@ TEST_CASE("The rich text page copies and pastes formatted text through clipboard
     REQUIRE(rich_clipboard(page) == narrow(u8"붙여넣을 글 없음"));
 }
 
+TEST_CASE("Cutting in the rich text page erases the text only when the clipboard request is accepted", "[demo][rich-text][clipboard]")
+{
+    demo::rich_text_page page {};
+    const luil::text::text_edit_state& state { page.sample().state() };
+    const std::u8string before { state.text };
+    const auto command = [&page](const luil::rich_text_command value) {
+        send(page, demo::rich_text_command_intent { value });
+    };
+    const auto cut_all = [&page, &command] {
+        send_rich_edit(page, luil::text::text_edit_command::select_all);
+        command(luil::rich_text_command::cut);
+    };
+
+    // 거절된 요청은 클립보드에 닿지 않는다. 글과 고른 곳이 그대로이고 상태 글이 그것을 말한다.
+    cut_all();
+    REQUIRE(state.text == before);
+    REQUIRE(posted_request(page, false).has_value());
+    REQUIRE(state.text == before);
+    REQUIRE(std::min(state.caret, state.anchor) == 0);
+    REQUIRE(std::max(state.caret, state.anchor) == before.size());
+    REQUIRE(state.undo.empty());
+    REQUIRE(rich_clipboard(page) == narrow(u8"잘라내지 못함 · 글은 그대로 있음"));
+    // 거절된 뒤에는 기다리는 것이 없다.
+    REQUIRE(posted_request(page).has_value() == false);
+    REQUIRE(state.text == before);
+    command(luil::rich_text_command::copy);
+    REQUIRE(posted_request(page, false).has_value());
+    REQUIRE(rich_clipboard(page).starts_with(narrow(u8"복사하지 못함")));
+
+    // 요청을 넣기 전에 다른 명령이 오면 앞의 잘라내기는 없던 일이다.
+    cut_all();
+    command(luil::rich_text_command::copy);
+    REQUIRE(posted_request(page).has_value());
+    REQUIRE(state.text == before);
+    REQUIRE(rich_clipboard(page).starts_with(narrow(u8"복사 · HTML ")));
+    cut_all();
+    send_rich_edit(page, luil::text::text_edit_command::move_right);
+    command(luil::rich_text_command::copy);
+    REQUIRE(posted_request(page).has_value() == false);
+    REQUIRE(state.text == before);
+    REQUIRE(rich_clipboard(page) == narrow(u8"복사할 글 없음"));
+
+    // 요청을 지은 뒤 고른 곳이 바뀌었으면 엉뚱한 글을 지우지 않는다.
+    cut_all();
+    send_rich_edit(page, luil::text::text_edit_command::move_right);
+    REQUIRE(posted_request(page).has_value());
+    REQUIRE(state.text == before);
+    REQUIRE(rich_clipboard(page).starts_with(narrow(u8"복사 · HTML ")));
+
+    // 받아들인 요청은 고른 글을 한 걸음으로 지운다.
+    cut_all();
+    const std::optional<luil::clipboard_request> accepted { posted_request(page) };
+    REQUIRE(accepted.has_value());
+    REQUIRE(std::get<luil::clipboard_data_copy_request>(*accepted).text == before);
+    REQUIRE(state.text.empty());
+    REQUIRE(rich_clipboard(page).starts_with(narrow(u8"잘라내기 · HTML ")));
+    send_rich_edit(page, luil::text::text_edit_command::undo);
+    REQUIRE(state.text == before);
+}
+
+TEST_CASE("A refused paste in the rich text page keeps how the earlier paste goes in", "[demo][rich-text][clipboard]")
+{
+    demo::rich_text_page page {};
+    send(page, demo::rich_text_command_intent { luil::rich_text_command::paste });
+    REQUIRE(posted_request(page).has_value());
+    send(page, demo::rich_text_command_intent { luil::rich_text_command::paste_plain });
+    REQUIRE(posted_request(page, false).has_value());
+    REQUIRE(rich_clipboard(page).starts_with(narrow(u8"붙여넣지 못함")));
+
+    // 답은 받아들인 앞의 붙여넣기의 것이다. 서식째 들어간다.
+    luil::clipboard_data answer {};
+    answer.tag = demo::rich_text_clipboard_tag;
+    answer.text = u8"굵게";
+    answer.html = u8"<b>굵게</b>";
+    send(page, demo::rich_text_clipboard_intent { answer });
+    REQUIRE(rich_clipboard(page).starts_with(narrow(u8"붙여넣기 · HTML ")));
+}
+
 TEST_CASE("Ctrl+C and Ctrl+Shift+V on the rich text editor reach the page as clipboard commands", "[demo][rich-text][clipboard]")
 {
     demo::rich_text_page page {};
@@ -2093,12 +2182,12 @@ TEST_CASE("Ctrl+C and Ctrl+Shift+V on the rich text editor reach the page as cli
     luil::key_pressed_event copy { luil::key_code::key_c };
     copy.control = true;
     REQUIRE(page.handle(std::get<luil::app_message>(first_action(*(*handler)(copy)))));
-    REQUIRE(page.take_clipboard_request().has_value());
+    REQUIRE(posted_request(page).has_value());
     luil::key_pressed_event plain { luil::key_code::key_v };
     plain.control = true;
     plain.shift = true;
     REQUIRE(page.handle(std::get<luil::app_message>(first_action(*(*handler)(plain)))));
-    REQUIRE(std::holds_alternative<luil::clipboard_data_paste_request>(*page.take_clipboard_request()));
+    REQUIRE(std::holds_alternative<luil::clipboard_data_paste_request>(*posted_request(page)));
     // 서식 없이 붙이면 HTML이 있어도 글을 넣는다.
     luil::clipboard_data answer {};
     answer.tag = demo::rich_text_clipboard_tag;
@@ -2326,7 +2415,7 @@ TEST_CASE("Clipboard keys in the focused rich text editor copy and paste with th
 
     // 칸이 키를 쓰지 않고 처리기로 넘겨 복사는 글과 HTML을 한 클립에 넣는 요청이다. 누름이 낸 caret 이동은 페이지에 주지 않아 모두 고른 채다.
     REQUIRE(deliver_rich_keys(page, controller.process(rich_chord(luil::key_code::key_c, true, false))) == false);
-    std::optional<luil::clipboard_request> request { page.take_clipboard_request() };
+    std::optional<luil::clipboard_request> request { posted_request(page) };
     REQUIRE(request.has_value());
     const auto* const copy { std::get_if<luil::clipboard_data_copy_request>(&*request) };
     REQUIRE(copy != nullptr);
@@ -2334,18 +2423,18 @@ TEST_CASE("Clipboard keys in the focused rich text editor copy and paste with th
 
     // Ctrl+Insert도 같은 서식 복사이고, Ctrl+V와 Shift+Insert는 표식을 단 읽기다.
     REQUIRE(deliver_rich_keys(page, controller.process(rich_chord(luil::key_code::insert, true, false))) == false);
-    request = page.take_clipboard_request();
+    request = posted_request(page);
     REQUIRE(request.has_value());
     REQUIRE(std::holds_alternative<luil::clipboard_data_copy_request>(*request));
     // Shift가 함께 서도 칸이 넘기는 키이고 처리기가 같은 복사로 받는다. 버리면 이 키가 어디에도 닿지 않는다.
     REQUIRE(deliver_rich_keys(page, controller.process(rich_chord(luil::key_code::insert, true, true))) == false);
-    request = page.take_clipboard_request();
+    request = posted_request(page);
     REQUIRE(request.has_value());
     REQUIRE(std::holds_alternative<luil::clipboard_data_copy_request>(*request));
     for (const luil::key_pressed_event& paste : { rich_chord(luil::key_code::key_v, true, false), rich_chord(luil::key_code::insert, false, true) })
     {
         REQUIRE(deliver_rich_keys(page, controller.process(paste)) == false);
-        request = page.take_clipboard_request();
+        request = posted_request(page);
         REQUIRE(request.has_value());
         const auto* const read { std::get_if<luil::clipboard_data_paste_request>(&*request) };
         REQUIRE(read != nullptr);

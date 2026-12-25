@@ -147,11 +147,12 @@ namespace mobile_demo {
         }
         // 페이지들의 메시지다. 타입이 겹치지 않아 처음 받는 쪽이 임자다. 편집 메시지만 타입이 같고
         // target으로 나뉜다 — 남의 target이면 handle이 거짓을 돌려준다.
-        // 기본 페이지의 서식 칸이 쥔 클립보드 요청은 받은 자리에서 host에 넣는다.
+        // 기본 페이지의 서식 칸이 쥔 클립보드 요청은 받은 자리에서 host에 넣고, 받아들였는지를 답한다.
         if (basics_.handle(message))
         {
-            if (std::optional<luil::clipboard_request> request { basics_.take_clipboard_request() }; request.has_value() && host_ != nullptr)
-                host_->post_clipboard_request(std::move(*request));
+            basics_.post_clipboard_request([this](luil::clipboard_request request) {
+                return host_ != nullptr && host_->post_clipboard_request(std::move(request));
+            });
             return;
         }
         // OS 값과 언어 고르기는 페이지에도 간다. 언어를 라이브러리에 잇는 일만 셸이 한다. 페이지와 그 test는 전역 언어를 건드리지 않는다.
