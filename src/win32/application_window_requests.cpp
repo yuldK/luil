@@ -68,7 +68,7 @@ namespace luil::win32 {
             try
             {
                 if (app_message message { environment_.delegate->make_file_clipboard_message(content) }; message.empty() == false)
-                    host_->post_app_message(std::move(message));
+                    host_->post_app_message_holding(std::move(message), {});
             }
             catch (...)
             {
@@ -92,7 +92,7 @@ namespace luil::win32 {
             try
             {
                 if (app_message message { environment_.delegate->make_clipboard_data_message(data) }; message.empty() == false)
-                    host_->post_app_message(std::move(message));
+                    host_->post_app_message_holding(std::move(message), {});
             }
             catch (...)
             {
@@ -124,7 +124,7 @@ namespace luil::win32 {
             {
                 const clipboard_paste_rejection rejection { paste->target, paste->multiline, rejected_units, max_units };
                 if (app_message message { environment_.delegate->make_paste_rejected_message(rejection) }; message.empty() == false)
-                    host_->post_app_message(std::move(message));
+                    host_->post_app_message_holding(std::move(message), {});
             }
             catch (...)
             {
