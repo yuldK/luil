@@ -107,4 +107,15 @@ namespace luil::net {
         }
         return make_http_error(http_error_kind::system_error, u8"The request failed.", code);
     }
+
+    http_error make_winhttp_websocket_error(const unsigned long code, const websocket_phase phase)
+    {
+        if (code != ERROR_WINHTTP_TIMEOUT)
+            return { .kind = http_error_kind::system_error, .message = u8"WinHTTP WebSocket operation failed.", .native_error = code };
+        return {
+            .kind = http_error_kind::timed_out,
+            .message = phase == websocket_phase::opening ? u8"The WebSocket connection timed out." : u8"The WebSocket peer stopped responding.",
+            .native_error = code,
+        };
+    }
 }

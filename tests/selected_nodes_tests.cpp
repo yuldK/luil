@@ -1997,6 +1997,21 @@ TEST_CASE("websocket: an idle connection outlives connect_timeout", "[selected][
     client->stop();
 }
 
+TEST_CASE("websocket: a TCP connection that is never accepted ends as timed out", "[selected][websocket]")
+{
+    const held_connect_port held {};
+    REQUIRE(held.port() != 0);
+    const std::string url { "ws://127.0.0.1:" + std::to_string(held.port()) + "/" };
+    ws_log log {};
+    std::u8string error {};
+    auto client { luil::net::websocket_client::create({ .url = { url.begin(), url.end() }, .connect_timeout = 300ms, .use_system_proxy = false }, { .deliver = [&log](auto e) { log.push(std::move(e)); } }, error) };
+    REQUIRE(client != nullptr);
+    // WinHTTP는 시한보다 몇 초 늦게 포기하기도 한다.
+    REQUIRE(log.wait([](const auto& e) { return has_kind(e, luil::net::websocket_event_kind::closed); }, 20000ms));
+    CHECK(log.snapshot().back().error.kind == luil::net::http_error_kind::timed_out);
+    client->stop();
+}
+
 TEST_CASE("websocket: close waits for the reply only up to close_timeout", "[selected][websocket]")
 {
     const luil::testing::websocket_test_server server {};

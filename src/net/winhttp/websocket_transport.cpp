@@ -1,6 +1,7 @@
 #include "net/websocket_transport.h"
 
 #include "net/winhttp/http_url.h"
+#include "net/winhttp/winhttp_error.h"
 #include "net/winhttp/winhttp_handle.h"
 #include "net/winhttp/winhttp_session.h"
 #include "win32/utf8.h"
@@ -220,19 +221,19 @@ namespace luil::net {
                 };
                 const DWORD code { socket_->run(socket_->incoming, start) };
                 if (code != NO_ERROR)
-                    return fail(error, code);
+                    return fail_opened(error, code);
                 const DWORD read { socket_->incoming.status.dwBytesTransferred };
                 const WINHTTP_WEB_SOCKET_BUFFER_TYPE type { socket_->incoming.status.eBufferType };
                 if (type == WINHTTP_WEB_SOCKET_CLOSE_BUFFER_TYPE)
                 {
                     const winhttp_handle::use borrowed { socket_->handle.borrow() };
                     if (borrowed.get() == nullptr)
-                        return fail(error, ERROR_WINHTTP_OPERATION_CANCELLED);
+                        return fail_opened(error, ERROR_WINHTTP_OPERATION_CANCELLED);
                     USHORT status {};
                     DWORD length {};
                     const auto queried { WinHttpWebSocketQueryCloseStatus(borrowed.get(), &status, buffer.data(), 123, &length) };
                     if (queried != NO_ERROR)
-                        return fail(error, queried);
+                        return fail_opened(error, queried);
                     packet.closed = true;
                     packet.code = status;
                     packet.bytes.assign(buffer.begin(), buffer.begin() + length);
@@ -257,7 +258,7 @@ namespace luil::net {
                     return WinHttpWebSocketSend(handle, type, const_cast<std::uint8_t*>(bytes.data()), static_cast<DWORD>(bytes.size()));
                 };
                 const DWORD code { socket_->run(socket_->outgoing, start) };
-                return code == NO_ERROR || fail(error, code);
+                return code == NO_ERROR || fail_opened(error, code);
             }
 
             bool close(const std::uint16_t code, const std::u8string_view reason, http_error& error) override
@@ -267,7 +268,7 @@ namespace luil::net {
                     return WinHttpWebSocketShutdown(handle, code, const_cast<char8_t*>(reason.data()), static_cast<DWORD>(reason.size()));
                 };
                 const DWORD result { socket_->run(socket_->outgoing, start) };
-                return result == NO_ERROR || fail(error, result);
+                return result == NO_ERROR || fail_opened(error, result);
             }
 
             void shutdown() noexcept override
@@ -378,9 +379,18 @@ namespace luil::net {
                 }
             }
 
+            // 여는 중의 실패다.
             static bool fail(http_error& error, const DWORD code = GetLastError())
             {
-                error = { .kind = http_error_kind::system_error, .message = u8"WinHTTP WebSocket operation failed.", .native_error = code };
+                error = make_winhttp_websocket_error(code, websocket_phase::opening);
+                return false;
+            }
+
+            // 열린 뒤의 실패다. 받기에는 시한을 걸지 않으므로(`complete_upgrade`) 여기 오는 시한 초과는 우리가 건
+            // 값을 넘긴 것이 아니다. WinHTTP는 답 없는 상대를 TCP가 포기한 것도 같은 코드로 알린다.
+            static bool fail_opened(http_error& error, const DWORD code)
+            {
+                error = make_winhttp_websocket_error(code, websocket_phase::opened);
                 return false;
             }
 

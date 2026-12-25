@@ -14,6 +14,13 @@
 #include <utility>
 #include <vector>
 
+#if defined(_WIN32)
+#include "net/winhttp/winhttp_error.h"
+
+#include <windows.h>
+#include <winhttp.h>
+#endif
+
 // 진짜 전송이 upgrade 요청에 무엇을 싣고 서버의 답을 어떻게 받는지 되돌이 서버로 본다.
 // 공용 규칙과 협상 결과의 판정은 전송 대역을 쓰는 core test에 있다 (websocket_client_tests.cpp).
 namespace {
@@ -87,7 +94,7 @@ namespace {
             }, error);
             REQUIRE(client != nullptr);
             std::unique_lock lock { mutex };
-            REQUIRE(changed.wait_for(lock, 10s, [this] { return events.empty() == false; }));
+            REQUIRE(changed.wait_for(lock, 20s, [this] { return events.empty() == false; }));
         }
 
         connection(const connection&) = delete;
@@ -188,6 +195,59 @@ TEST_CASE("WebSocket upgrade replaces the default User-Agent with an empty one",
     const std::vector<std::string> sent { header_values(requests[0], "user-agent") };
     REQUIRE(sent.size() == 1u);
     CHECK(sent[0].find_first_not_of(" \t") == std::string::npos);
+}
+
+TEST_CASE("Only a WinHTTP timeout becomes a WebSocket timeout and every code is kept", "[net][websocket]")
+{
+    using luil::net::http_error;
+    using luil::net::make_winhttp_websocket_error;
+    using luil::net::websocket_phase;
+
+    const http_error opening { make_winhttp_websocket_error(ERROR_WINHTTP_TIMEOUT, websocket_phase::opening) };
+    CHECK(opening.kind == http_error_kind::timed_out);
+    CHECK((opening.message == u8"The WebSocket connection timed out."));
+    CHECK(opening.native_error == ERROR_WINHTTP_TIMEOUT);
+
+    const http_error opened { make_winhttp_websocket_error(ERROR_WINHTTP_TIMEOUT, websocket_phase::opened) };
+    CHECK(opened.kind == http_error_kind::timed_out);
+    CHECK((opened.message == u8"The WebSocket peer stopped responding."));
+    CHECK(opened.native_error == ERROR_WINHTTP_TIMEOUT);
+
+    constexpr unsigned long others[] {
+        NO_ERROR,
+        ERROR_WINHTTP_CANNOT_CONNECT,
+        ERROR_WINHTTP_NAME_NOT_RESOLVED,
+        ERROR_WINHTTP_CONNECTION_ERROR,
+        ERROR_WINHTTP_SECURE_FAILURE,
+        ERROR_WINHTTP_OPERATION_CANCELLED,
+        ERROR_INVALID_OPERATION,
+    };
+
+    for (const unsigned long code : others)
+    {
+        for (const websocket_phase phase : { websocket_phase::opening, websocket_phase::opened })
+        {
+            CAPTURE(code);
+            const http_error failure { make_winhttp_websocket_error(code, phase) };
+            CHECK(failure.kind == http_error_kind::system_error);
+            CHECK((failure.message == u8"WinHTTP WebSocket operation failed."));
+            CHECK(failure.native_error == code);
+        }
+    }
+}
+
+TEST_CASE("WebSocket reports a server that never answers the upgrade as timed out", "[net][websocket]")
+{
+    websocket_test_server server {};
+    REQUIRE(server.port() != 0);
+    connection socket { { .url = server.url("/mute"), .connect_timeout = 300ms } };
+    const websocket_event event { socket.first() };
+    CHECK(event.kind == websocket_event_kind::closed);
+    CHECK(event.close_code == 1006);
+    CHECK(event.error.kind == http_error_kind::timed_out);
+    CHECK((event.error.message == u8"The WebSocket connection timed out."));
+    CHECK(event.error.native_error == ERROR_WINHTTP_TIMEOUT);
+    CHECK(server.upgrades() == 1);
 }
 #endif
 
