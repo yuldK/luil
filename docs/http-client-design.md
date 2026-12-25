@@ -126,6 +126,8 @@ Transport 실패 시 partial body는 공개하지 않는다. 일부 byte를 정�
 
 `max_body_bytes` 기본값은 64 MiB다. 선언된 `Content-Length`가 제한을 넘으면 읽기 전에 거부하며, 길이가 없거나 부정확하면 누적 byte로 검사한다. Decompression 시에는 WinHTTP가 제공하는 expanded byte에 제한을 적용한다. HEAD처럼 의미상 body가 없는 response는 header가 resource 길이를 나타내더라도 실패하지 않는다.
 
+읽을 수 없는 `Content-Length`(숫자가 아님, 넘침, 서로 다른 값의 목록)는 모르는 길이다. luil은 그 까닭으로 response를 거절하지 않는다. Body의 끝은 플랫폼의 전송이 정하고 luil이 읽는 값은 미리 보는 힌트이기 때문이다. `Transfer-Encoding` 없이 길이로 body를 끊는 response에서 못 읽는 값을 어떻게 할지는 플랫폼마다 다르다. WinHTTP는 `connection_lost`로 끝내고, Android는 모르는 길이로 받는다.
+
 Transport가 끝나면 delivery 전에 `decode_http_body`를 호출한다. `http_body`는 원래 response byte를 shared 형태로 항상 보존하며, shared JSON, immutable image frame 또는 shared UTF-8 text도 포함할 수 있다. Parsing 오류는 `parse_error`에 남고 `http_response::error`를 바꾸거나 선택된 kind를 bytes로 되돌리지 않는다.
 
 분류 순서는 다음과 같다.

@@ -4,7 +4,6 @@
 #include "win32/utf8.h"
 
 #include <algorithm>
-#include <limits>
 #include <mutex>
 #include <string_view>
 #include <unordered_map>
@@ -59,26 +58,6 @@ namespace luil::net {
         {
             const auto converted { win32::utf16_to_utf8(text) };
             return converted.value.has_value() ? *converted.value : std::u8string {};
-        }
-
-        // `Content-Length` 하나를 읽는다. 숫자가 아니거나 넘치면 상한 검사에 걸리도록
-        // 가장 큰 값을 답한다 — 밖에서 오는 글이라 "못 읽었으니 통과"가 되면 안 된다.
-        [[nodiscard]] std::size_t parse_content_length(const std::u8string_view text) noexcept
-        {
-            if (text.empty())
-                return 0;
-
-            std::size_t value { 0 };
-            for (const char8_t character : text)
-            {
-                if (character < u8'0' || character > u8'9')
-                    return std::numeric_limits<std::size_t>::max();
-                const std::size_t digit { static_cast<std::size_t>(character - u8'0') };
-                if (value > (std::numeric_limits<std::size_t>::max() - digit) / 10u)
-                    return std::numeric_limits<std::size_t>::max();
-                value = value * 10u + digit;
-            }
-            return value;
         }
 
         // `RAW_HEADERS_CRLF`는 상태 줄로 시작해 줄마다 "이름: 값"이 이어진다.
@@ -171,7 +150,7 @@ namespace luil::net {
         }
         context.headers.clear();
         parse_raw_headers(text, context.headers);
-        context.content_length_hint = parse_content_length(find_header(context.headers, u8"content-length"));
+        context.content_length_hint = content_length_or_zero(find_header(context.headers, u8"content-length"));
 
         // 최종 URL은 재지정을 따라간 뒤의 주소다. 못 얻으면 요청한 주소를 그대로 둔다.
         DWORD url_size { 0 };

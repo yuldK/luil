@@ -17,7 +17,7 @@
 
 // 전송을 직접 모는 백엔드(Android·macOS·iOS)가 함께 쓰는 순수 규칙이다. OS 호출이 없어 어느 플랫폼에서나 시험한다
 // (http_engine_rules_tests.cpp). WinHTTP 백엔드는 `stall_watch`(큰 몸을 나눠 쓸 때 보내기 시한을 직접 잰다), 글자·
-// charset 이름 도우미, 답과 되풀이의 판정을 함께 쓴다. 출처 판정과 별칭표, 길이 헤더의 해석은 제 것이 있다 — 주소는
+// charset 이름 도우미, 길이 헤더의 해석, 답과 되풀이의 판정을 함께 쓴다. 출처 판정과 별칭표는 제 것이 있다 — 주소는
 // WinHTTP가 읽는 규칙으로 갈라야 하고, 이름은 코드 페이지 번호로 옮긴다.
 namespace luil::net {
     [[nodiscard]] inline char8_t lower_ascii(const char8_t byte) noexcept
@@ -238,7 +238,7 @@ namespace luil::net {
     }
 
     // 답의 `Content-Length`다. 없거나 숫자가 아니거나 넘치면 0이다. 길이를 모르는 답으로 다루고, 몸의 상한은 받는
-    // 동안 잰다. WinHTTP 백엔드는 못 읽은 길이를 상한 초과로 본다 (net/winhttp/http_request_context.cpp).
+    // 동안 잰다. 몸의 끝은 플랫폼의 스택이 정하고 이 값은 미리 보는 힌트라, 못 읽었다고 답을 거절하지 않는다.
     [[nodiscard]] inline std::size_t content_length_or_zero(const std::u8string_view text) noexcept
     {
         std::size_t value { 0 };
