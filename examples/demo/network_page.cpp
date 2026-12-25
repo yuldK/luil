@@ -24,6 +24,23 @@ namespace demo {
         //  - json은 여덟 줄이면 형태가 보인다. 글은 더 보여 주되 상한을 둔다 —
         //    몸이 64 MiB까지 올 수 있는 자리라(3.15) 줄 수가 곧 element 수다.
         constexpr float preview_line_height { 16.0f };
+        // 결과 칸의 안쪽 여백이다.
+        constexpr float preview_padding { 12.0f };
+        // 맥박 줄의 칸 사이 간격과 맥박 글의 줄 높이다.
+        constexpr float control_spacing { 12.0f };
+        constexpr float beat_line_height { 18.0f };
+        // 단추와 확인란의 글자 크기다 (글자 크기 1배). 이 글에 맞춘 폭은 글자와 함께 는다.
+        constexpr float button_font_size { 12.0f };
+
+        [[nodiscard]] float beat_check_width() noexcept
+        {
+            return text_column_width(button_font_size, 150.0f);
+        }
+
+        [[nodiscard]] float cancel_button_width() noexcept
+        {
+            return text_column_width(button_font_size, 88.0f);
+        }
         constexpr std::size_t json_preview_lines { 8 };
         constexpr std::size_t text_preview_lines { 200 };
         // 한 줄에서 담아 둘 바이트 상한이다. 흘리는 창이 가로로 잘라 주지만,
@@ -220,7 +237,7 @@ namespace demo {
                     units += 0.6f;
                 else if ((character & 0xC0) != 0x80)
                     units += 1.0f;
-            return 24.0f + 12.0f * units;
+            return 24.0f + luil::scaled_font_size(12.0f) * units;
         }
 
         // 실행 파일이 있는 디렉터리다 (자산은 그 옆에 선다).
@@ -652,9 +669,8 @@ namespace demo {
 
     std::unique_ptr<luil::ui_element> network_page::build(const float width, const float height, const float scale)
     {
-        static_cast<void>(width);
         static_cast<void>(height);
-        static_cast<void>(scale);
+        const float content_width { std::max(0.0f, width - page_padding.left - page_padding.right) };
 
         luil::stack_config config {};
         config.padding = page_padding;
@@ -664,17 +680,27 @@ namespace demo {
         column->add_gap(8.0f);
         column->add(make_preset_strip(), control_slot(app_metrics(), 28.0f));
         column->add_gap(10.0f);
-        column->add(make_control_row(), check_line_height(app_metrics()));
+        // 맥박 글은 확인란과 취소 단추 사이에 선다. 그 사이의 한 줄에 다 들지 못하면 줄 아래로 내려가 온 폭을 쓴다.
+        auto beat { make_sentence(luil::ui_element_id { kind_text, u8"network-beat" }, beat_text(), 11.0f, luil::label_color_role::dim, beat_line_height) };
+        const float beat_room { content_width - beat_check_width() - cancel_button_width() - 2.0f * control_spacing };
+        if (fitted_height(*beat, beat_room, scale) <= text_row_height(11.0f, beat_line_height))
+            column->add(make_control_row(std::move(beat)), check_line_height(app_metrics()));
+        else
+        {
+            column->add(make_control_row({}), check_line_height(app_metrics()));
+            column->add_gap(6.0f);
+            column->add_fit(std::move(beat));
+        }
         column->add_gap(14.0f);
-        column->add(make_label(luil::ui_element_id { kind_text, u8"network-header" }, header_text(), 12.0f, luil::label_color_role::primary), 18.0f);
+        column->add_fit(make_sentence(luil::ui_element_id { kind_text, u8"network-header" }, header_text(), 12.0f, luil::label_color_role::primary, 18.0f));
         column->add_gap(6.0f);
-        column->add_flexible(make_preview());
+        column->add_flexible(make_preview(content_width, scale));
 
         // 없는 줄은 두지 않는다 — 빈 자리를 잡으면 화면이 무엇을 말하는지 흐려진다.
         if (const std::u8string note { note_text() }; note.empty() == false)
         {
             column->add_gap(6.0f);
-            column->add(make_label(luil::ui_element_id { kind_text, u8"network-note" }, note, 11.0f, luil::label_color_role::primary), 18.0f);
+            column->add_fit(make_sentence(luil::ui_element_id { kind_text, u8"network-note" }, note, 11.0f, luil::label_color_role::primary, 18.0f));
         }
         return column;
     }
@@ -698,7 +724,7 @@ namespace demo {
         send->set_tooltip(u8"주소 칸의 주소로 GET을 보낸다");
         send->set_enabled(url_text().empty() == false);
         send->set_action(luil::ui_trigger::left_click, luil::make_message_action(network_send_intent { url_text(), false }));
-        row->add(std::move(send), 88.0f);
+        row->add(std::move(send), text_column_width(button_font_size, 88.0f));
         return row;
     }
 
@@ -742,11 +768,11 @@ namespace demo {
         return strip;
     }
 
-    std::unique_ptr<luil::ui_element> network_page::make_control_row() const
+    std::unique_ptr<luil::ui_element> network_page::make_control_row(std::unique_ptr<luil::ui_element> beat_line) const
     {
         luil::stack_config config {};
         config.direction = luil::stack_direction::row;
-        config.spacing = 12.0f;
+        config.spacing = control_spacing;
         auto row { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"network-controls" }, config) };
 
         // 확인란은 스스로 바뀌지 않는다 — **바뀐 뒤의 상태**를 실은 액션을 매
@@ -759,9 +785,12 @@ namespace demo {
         beat.tooltip = u8"/beat을 1초 쉬고 되풀이해 부른다";
         if (base_url_.empty() == false)
             beat.toggle = luil::make_message_action(network_heartbeat_intent { heartbeat_on_ == false });
-        row->add(std::make_unique<luil::check_element>(std::move(beat)), 150.0f);
+        row->add(std::make_unique<luil::check_element>(std::move(beat)), beat_check_width());
 
-        row->add_flexible(make_label(luil::ui_element_id { kind_text, u8"network-beat" }, beat_text(), 11.0f, luil::label_color_role::dim));
+        if (beat_line != nullptr)
+            row->add_flexible(std::move(beat_line));
+        else
+            row->add_flexible(std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"network-controls-space" }, luil::stack_config {}));
 
         auto cancel { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_network_cancel }, luil::text_button_config { .text = u8"취소" }) };
         cancel->set_cursor(luil::ui_cursor::hand);
@@ -770,11 +799,11 @@ namespace demo {
         // 열려, 누르는 것이 맥박을 접는 일이 된다 — 단추의 과녁은 본문 하나뿐이다.
         cancel->set_enabled(static_cast<bool>(pending_));
         cancel->set_action(luil::ui_trigger::left_click, luil::make_message_action(network_cancel_intent {}));
-        row->add(std::move(cancel), 88.0f);
+        row->add(std::move(cancel), cancel_button_width());
         return row;
     }
 
-    std::unique_ptr<luil::ui_element> network_page::make_preview() const
+    std::unique_ptr<luil::ui_element> network_page::make_preview(const float width, const float scale) const
     {
         luil::panel_config config {};
         config.corner_radius = 6.0f;
@@ -782,7 +811,7 @@ namespace demo {
         auto panel { std::make_unique<luil::panel_element>(luil::ui_element_id { kind_network_preview, u8"panel" }, config) };
 
         luil::stack_config inner {};
-        inner.padding = luil::edge_insets::all(12.0f);
+        inner.padding = luil::edge_insets::all(preview_padding);
         auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"network-preview" }, inner) };
         if (has_last_ && last_.body.kind == luil::net::http_body_kind::image && last_.body.image.valid())
         {
@@ -792,12 +821,12 @@ namespace demo {
                 luil::image_config { .fit = luil::image_fit::contain, .description = request_line_, .animation = last_.body.image, .playback = playback_ }));
         }
         else
-            column->add_flexible(make_lines_view());
+            column->add_flexible(make_lines_view(width - 2.0f * preview_padding, scale));
         panel->set_content(std::move(column));
         return panel;
     }
 
-    std::unique_ptr<luil::ui_element> network_page::make_lines_view() const
+    std::unique_ptr<luil::ui_element> network_page::make_lines_view(const float width, const float scale) const
     {
         // 흘리는 창 하나에 막대·치수·휠·되살리기가 딸려 온다.
         //
@@ -805,9 +834,14 @@ namespace demo {
         // 받은 높이를 알아야 하는데 그 높이는 배치가 정해져야 나오고, 앱은 그것을
         // 추측할 수밖에 없었다 — 추측이 틀리면 thumb와 흘릴 수 있는 양이 어긋난다.
         // 여기 설정 하나가 그 다섯을 `arrange` 안으로 가져간다 (scroll-area-design.md).
+        auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"network-lines" }, luil::stack_config {}) };
+        for (std::size_t index = 0; index < preview_lines_.size(); ++index)
+            column->add_fit(make_sentence(luil::ui_element_id { kind_text, u8"network-line-" + to_u8_number(static_cast<std::uint64_t>(index)) }, preview_lines_[index], 11.0f, luil::label_color_role::dim, preview_line_height));
+
         luil::scroll_area_config config {};
         config.owner = u8"network-preview";
-        config.content_height = static_cast<float>(preview_lines_.size()) * preview_line_height;
+        // 긴 줄은 막대가 선 폭에서 줄을 바꾼 높이로 센다.
+        config.content_height = fitted_height(*column, width - luil::scroll_area_bar_width, scale);
         config.scroll_offset = preview_scroll_;
         // **이 하나가 넷을 함께 켠다** — 휠, 막대의 끌기와 키, 그리고 초점 되살리기다.
         config.scroll = [](const float delta) { return luil::make_app_action(network_preview_scroll_intent { delta }); };
@@ -816,12 +850,6 @@ namespace demo {
         config.scroll_to = [](const float offset) { return luil::make_app_action(network_preview_scroll_to_intent { offset }); };
         auto view { std::make_unique<luil::scroll_area_element>(std::move(config)) };
 
-        luil::stack_config inner {};
-        auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"network-lines" }, inner) };
-        for (std::size_t index = 0; index < preview_lines_.size(); ++index)
-            column->add(
-                make_label(luil::ui_element_id { kind_text, u8"network-line-" + to_u8_number(static_cast<std::uint64_t>(index)) }, preview_lines_[index], 11.0f, luil::label_color_role::dim),
-                preview_line_height);
         view->set_content(std::move(column));
         return view;
     }

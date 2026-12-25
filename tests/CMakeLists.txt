@@ -1201,6 +1201,39 @@ target_sources(luil_tests PRIVATE
     "${PROJECT_SOURCE_DIR}/examples/demo/webview_page.cpp"
     demo_webview_page_tests.cpp
     demo_control_size_tests.cpp)
+# 두 데모의 나머지 페이지 원본이다. 큰 시스템 글자에서 글이 잘리지 않는지는 실제 글꼴로 재므로 core test가 아니라 여기서 본다.
+target_sources(luil_tests PRIVATE
+    "${PROJECT_SOURCE_DIR}/examples/demo/gallery_page.cpp"
+    "${PROJECT_SOURCE_DIR}/examples/demo/groups_page.cpp"
+    "${PROJECT_SOURCE_DIR}/examples/demo/images_page.cpp"
+    "${PROJECT_SOURCE_DIR}/examples/demo/ink_page.cpp"
+    "${PROJECT_SOURCE_DIR}/examples/demo/inspector_page.cpp"
+    "${PROJECT_SOURCE_DIR}/examples/demo/lists_page.cpp"
+    "${PROJECT_SOURCE_DIR}/examples/demo/popups_page.cpp"
+    "${PROJECT_SOURCE_DIR}/examples/demo/rich_text_page.cpp"
+    "${PROJECT_SOURCE_DIR}/examples/demo/tabs_page.cpp"
+    "${PROJECT_SOURCE_DIR}/examples/demo/theme_page.cpp"
+    "${PROJECT_SOURCE_DIR}/examples/demo/toasts_page.cpp"
+    "${PROJECT_SOURCE_DIR}/examples/demo/workbench_page.cpp"
+    "${PROJECT_SOURCE_DIR}/examples/demo/zoom_page.cpp"
+    "${PROJECT_SOURCE_DIR}/examples/demo/shell_menu.cpp"
+    "${PROJECT_SOURCE_DIR}/examples/mobile_demo/common.cpp"
+    "${PROJECT_SOURCE_DIR}/examples/mobile_demo/basics_page.cpp"
+    "${PROJECT_SOURCE_DIR}/examples/mobile_demo/device_page.cpp"
+    "${PROJECT_SOURCE_DIR}/examples/mobile_demo/files_page.cpp"
+    "${PROJECT_SOURCE_DIR}/examples/mobile_demo/groups_page.cpp"
+    "${PROJECT_SOURCE_DIR}/examples/mobile_demo/ink_page.cpp"
+    "${PROJECT_SOURCE_DIR}/examples/mobile_demo/inspector_page.cpp"
+    "${PROJECT_SOURCE_DIR}/examples/mobile_demo/lists_page.cpp"
+    "${PROJECT_SOURCE_DIR}/examples/mobile_demo/popups_page.cpp"
+    "${PROJECT_SOURCE_DIR}/examples/mobile_demo/sheets_page.cpp"
+    "${PROJECT_SOURCE_DIR}/examples/mobile_demo/smb_page.cpp"
+    "${PROJECT_SOURCE_DIR}/examples/mobile_demo/tabs_page.cpp"
+    "${PROJECT_SOURCE_DIR}/examples/mobile_demo/theme_page.cpp"
+    "${PROJECT_SOURCE_DIR}/examples/mobile_demo/toasts_page.cpp"
+    "${PROJECT_SOURCE_DIR}/examples/mobile_demo/zoom_page.cpp"
+    mobile_demo_assets_stub.cpp
+    demo_text_scale_tests.cpp)
 # widgets 예제의 화면 원본이다. 진입점(main.cpp)은 뺀다.
 target_sources(luil_tests PRIVATE
     "${PROJECT_SOURCE_DIR}/examples/widgets/app.cpp"
@@ -1222,6 +1255,13 @@ luil_add_string_table(luil_tests NAME video_strings DIRECTORY "${PROJECT_SOURCE_
 if(CMAKE_GENERATOR MATCHES "^Visual Studio")
     set_property(SOURCE "${PROJECT_SOURCE_DIR}/examples/selected_nodes/scene.cpp" APPEND PROPERTY VS_SETTINGS
         "ModuleDependenciesFile=$(IntDir)selected_nodes.scene.cpp.module.json")
+    get_target_property(windows_test_sources luil_tests SOURCES)
+    foreach(source IN LISTS windows_test_sources)
+        if(source MATCHES "/examples/(demo|mobile_demo)/([^/]+[.]cpp)$")
+            set_property(SOURCE "${source}" APPEND PROPERTY VS_SETTINGS
+                "ModuleDependenciesFile=$(IntDir)${CMAKE_MATCH_1}.${CMAKE_MATCH_2}.module.json")
+        endif()
+    endforeach()
 endif()
 target_include_directories(luil_tests
     PRIVATE

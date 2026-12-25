@@ -73,7 +73,7 @@ namespace demo {
         {
             const luil::stack_config line { .direction = luil::stack_direction::row, .spacing = 12.0f };
             auto row { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"tabs-setting/" + setting }, line) };
-            row->add(make_label({ kind_text, u8"tabs-setting-title/" + setting }, title, 12.0f, luil::label_color_role::dim), 110.0f);
+            row->add(make_label({ kind_text, u8"tabs-setting-title/" + setting }, title, 12.0f, luil::label_color_role::dim), text_column_width(12.0f, 110.0f));
             luil::choice_group_config choices {};
             choices.owner = u8"tabs-setting/" + setting;
             choices.name = std::move(title);
@@ -413,9 +413,9 @@ namespace demo {
         luil::stack_config content_config {};
         content_config.padding = luil::edge_insets::all(16.0f);
         auto content { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"tab-content" }, content_config) };
-        content->add(make_label(luil::ui_element_id { kind_text, u8"tab-current" }, std::move(current), 20.0f, luil::label_color_role::primary), 36.0f);
-        content->add(make_label({ kind_text, u8"tab-shortcuts" }, u8"Ctrl+Tab / Ctrl+Shift+Tab 전환 · Ctrl+T 새 탭 · Ctrl+W 닫기 · Ctrl+Shift+T 복원", 12.0f, luil::label_color_role::dim), 28.0f);
-        content->add(make_label({ kind_text, u8"tab-detach-help" }, u8"분리된 창의 탭을 이 탭 막대에 끌어 놓으면 다시 합쳐진다.", 12.0f, luil::label_color_role::dim), 28.0f);
+        content->add_fit(make_sentence(luil::ui_element_id { kind_text, u8"tab-current" }, std::move(current), 20.0f, luil::label_color_role::primary, 36.0f));
+        content->add_fit(make_sentence({ kind_text, u8"tab-shortcuts" }, u8"Ctrl+Tab / Ctrl+Shift+Tab 전환 · Ctrl+T 새 탭 · Ctrl+W 닫기 · Ctrl+Shift+T 복원", 12.0f, luil::label_color_role::dim, 28.0f));
+        content->add_fit(make_sentence({ kind_text, u8"tab-detach-help" }, u8"분리된 창의 탭을 이 탭 막대에 끌어 놓으면 다시 합쳐진다.", 12.0f, luil::label_color_role::dim, 28.0f));
         content_panel->set_content(std::move(content));
         column->add_flexible(std::move(content_panel));
         return std::make_unique<style_scope>(&style_, std::move(column));
@@ -613,8 +613,8 @@ namespace demo {
             luil::stack_config body_config {};
             body_config.padding = luil::edge_insets::all(24.0f);
             auto body { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"detached-body" }, body_config) };
-            body->add(make_label({ kind_text, u8"detached-title" }, item.tab.label, 22.0f, luil::label_color_role::primary), 40.0f);
-            body->add(make_label({ kind_text, u8"detached-help" }, u8"탭을 원래 창의 탭 막대에 끌어 놓아 합친다.", 12.0f, luil::label_color_role::dim), 28.0f);
+            body->add_fit(make_sentence({ kind_text, u8"detached-title" }, item.tab.label, 22.0f, luil::label_color_role::primary, 40.0f));
+            body->add_fit(make_sentence({ kind_text, u8"detached-help" }, u8"탭을 원래 창의 탭 막대에 끌어 놓아 합친다.", 12.0f, luil::label_color_role::dim, 28.0f));
             body->add_gap(16.0f);
             luil::text_button_config restore_config { .text = u8"원래 창으로 돌려놓기", .visual = luil::text_button_visual::accent };
             auto restore { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_layout, u8"detached-restore" }, std::move(restore_config)) };

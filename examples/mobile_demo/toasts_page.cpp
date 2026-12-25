@@ -229,7 +229,7 @@ namespace mobile_demo {
 
     page_content toasts_page::build(const float width, const float scale)
     {
-        page_column column { u8"toasts" };
+        page_column column { u8"toasts", width, scale };
         column.note(u8"toasts-hint", u8"토스트는 아래쪽에 쌓인다.");
         column.note(u8"toasts-hint-2", u8"시간이 다 되면 흐려지며 사라진다.");
         column.wrapped_note(u8"toasts-hint-3", u8"누르고 있는 동안은 시계가 멈추고, 닫기 단추로 바로 지운다.", width, scale);

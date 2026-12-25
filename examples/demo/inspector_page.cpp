@@ -14,9 +14,6 @@ namespace demo {
         // 단추 줄의 높이와 줄 사이 간격이다 (논리 픽셀).
         constexpr float controls_height { 32.0f };
         constexpr float row_spacing { 8.0f };
-        // 아래 `assemble`이 쌓는 내용의 높이다: 줄 아홉(20·24·24·32·32·104·20·24·24), 줄 사이 여덟, 위아래 여백 16.
-        // 바깥 여백과 머리, 그 아래 줄 여덟의 높이 합(284)과 사이 간격 일곱이다. 머리는 뒤의 간격까지 `page_header_height`다.
-        constexpr float content_height { page_padding.top + page_padding.bottom + page_header_height + 284.0f + 7.0f * row_spacing };
 
         // 검사기가 앱 kind에 붙이는 이름이다. 라이브러리 kind는 이름표가 알고 있다.
         [[nodiscard]] std::vector<luil::inspector_kind_name> demo_kind_names()
@@ -29,7 +26,7 @@ namespace demo {
     {
         if (const auto* const scroll { message.get<inspector_scroll_intent>() }; scroll != nullptr)
         {
-            scroll_ = std::clamp(scroll_ + scroll->delta, 0.0f, std::max(0.0f, content_height - height_));
+            scroll_ = std::clamp(scroll_ + scroll->delta, 0.0f, std::max(0.0f, content_height_ - height_));
             return true;
         }
         const auto* const intent { message.get<inspector_command_intent>() };
@@ -58,7 +55,8 @@ namespace demo {
 
     luil::ui_tree inspector_page::page_tree() const
     {
-        return luil::make_arranged_tree(assemble(), { 0.0f, 0.0f, width_ * scale_, height_ * scale_ }, scale_, {}, style_);
+        float content_height { 0.0f };
+        return luil::make_arranged_tree(assemble(content_height), { 0.0f, 0.0f, width_ * scale_, height_ * scale_ }, scale_, {}, style_);
     }
 
     std::unique_ptr<luil::ui_element> inspector_page::build(const float width, const float height, const float scale)
@@ -68,25 +66,23 @@ namespace demo {
         scale_ = scale > 0.0f ? scale : 1.0f;
         // 요소 수는 이 페이지의 tree를 지어 센 값이다. 상태 글이 달라져도 요소 수는 같으므로 한 번 센 뒤 다시 짓는다.
         state_.note_elements(luil::inspect_nodes(page_tree()).size());
-        return assemble();
+        return assemble(content_height_);
     }
 
-    std::unique_ptr<luil::ui_element> inspector_page::assemble() const
+    std::unique_ptr<luil::ui_element> inspector_page::assemble(float& content_height) const
     {
         const luil::inspector_config names { config() };
         auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"inspector-page" }, luil::stack_config { .spacing = row_spacing, .padding = page_padding }) };
         add_page_header(*column, page_inspector, u8"inspector-help", u8"Ctrl+Shift+I로 켠다 / 마우스를 올린 요소에 윤곽과 정보 상자가 얹힌다 / 단추로 조상과 선택을 옮긴다", row_spacing);
 
-        luil::stack_config status_config {};
-        status_config.direction = luil::stack_direction::row;
-        status_config.spacing = 16.0f;
-        auto status { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"inspector-status" }, status_config) };
-        status->add(make_label({ kind_text, u8"inspector-state" }, state_.state_text(), 14.0f, luil::label_color_role::primary), 112.0f);
-        status->add(make_label({ kind_text, u8"inspector-pick" }, state_.pick_text(), 14.0f, luil::label_color_role::primary), 136.0f);
-        status->add(make_label({ kind_text, u8"inspector-levels" }, state_.levels_text(), 14.0f, luil::label_color_role::primary), 128.0f);
-        status->add(make_label({ kind_text, u8"inspector-count" }, state_.count_text(), 14.0f, luil::label_color_role::primary), 96.0f);
-        column->add(std::move(status), 24.0f);
-        column->add(make_label({ kind_text, u8"inspector-selected" }, state_.selected_text(names), 14.0f, luil::label_color_role::primary), 24.0f);
+        constexpr float status_spacing { 16.0f };
+        auto status { std::make_unique<flow_row_element>(luil::ui_element_id { kind_layout, u8"inspector-status" }, status_spacing) };
+        status->add(make_sentence({ kind_text, u8"inspector-state" }, state_.state_text(), 14.0f, luil::label_color_role::primary, 24.0f), text_column_width(14.0f, 112.0f));
+        status->add(make_sentence({ kind_text, u8"inspector-pick" }, state_.pick_text(), 14.0f, luil::label_color_role::primary, 24.0f), text_column_width(14.0f, 136.0f));
+        status->add(make_sentence({ kind_text, u8"inspector-levels" }, state_.levels_text(), 14.0f, luil::label_color_role::primary, 24.0f), text_column_width(14.0f, 128.0f));
+        status->add(make_sentence({ kind_text, u8"inspector-count" }, state_.count_text(), 14.0f, luil::label_color_role::primary, 24.0f), text_column_width(14.0f, 96.0f));
+        column->add_fit(std::move(status));
+        column->add_fit(make_sentence({ kind_text, u8"inspector-selected" }, state_.selected_text(names), 14.0f, luil::label_color_role::primary, 24.0f));
 
         luil::stack_config row_config {};
         row_config.direction = luil::stack_direction::row;
@@ -120,27 +116,31 @@ namespace demo {
         sample_stack_config.spacing = 8.0f;
         sample_stack_config.padding = luil::edge_insets::symmetric(12.0f, 8.0f);
         auto sample_stack { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"inspector-sample-stack" }, sample_stack_config) };
-        sample_stack->add(make_label({ kind_text, u8"inspector-sample-a" }, u8"견본 첫째 줄", 14.0f, luil::label_color_role::primary), 22.0f);
-        sample_stack->add(make_label({ kind_text, u8"inspector-sample-b" }, u8"견본 둘째 줄", 14.0f, luil::label_color_role::dim), 22.0f);
+        const float sample_line { text_row_height(14.0f, 22.0f) };
+        sample_stack->add(make_label({ kind_text, u8"inspector-sample-a" }, u8"견본 첫째 줄", 14.0f, luil::label_color_role::primary), sample_line);
+        sample_stack->add(make_label({ kind_text, u8"inspector-sample-b" }, u8"견본 둘째 줄", 14.0f, luil::label_color_role::dim), sample_line);
         auto sample_button { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_layout, u8"inspector-sample-button" }, luil::text_button_config { .text = u8"견본 단추" }) };
         // 아무 일도 하지 않는 단추다. 눌러서 검사 대상의 상태가 달라지지 않게 하면서도 hover와 초점을 받는다.
         sample_button->set_action(luil::ui_trigger::left_click, [](const luil::ui_action_context&) { return std::vector<luil::input_action> {}; });
         sample_stack->add(std::move(sample_button), button_row_height(metrics_of(style_)));
+        // 줄 셋과 간격 둘, 안쪽 여백을 더한 높이다. 줄은 모두 고정 길이라 폭을 묻지 않는다.
+        const float sample_height { fitted_height(*sample_stack, 0.0f, scale_) };
         sample->set_content(std::move(sample_stack));
-        // 안쪽 여백 위아래 8, 줄 22와 22, 단추 28, 간격 8 둘이라 높이는 104다.
-        column->add(std::move(sample), 104.0f);
+        column->add(std::move(sample), sample_height);
 
         // 데모 셸의 지금 상태다. 글이 비어도 label은 늘 세운다 — 요소 수와 선택 이동이 글에 따라 달라지지 않는다.
-        column->add(make_label({ kind_text, u8"inspector-shell-title" }, u8"데모 셸의 지금 상태", 12.0f, luil::label_color_role::dim), 20.0f);
-        auto menu_status { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"inspector-shell-menu" }, status_config) };
-        menu_status->add(make_label({ kind_text, u8"shell-menu-state" }, shell_status_.menu_state, 14.0f, luil::label_color_role::primary), 160.0f);
-        menu_status->add(make_label({ kind_text, u8"shell-menu-last" }, shell_status_.menu_last, 14.0f, luil::label_color_role::primary), 240.0f);
-        column->add(std::move(menu_status), 24.0f);
-        auto motion_status { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"inspector-shell-motion" }, status_config) };
-        motion_status->add(make_label({ kind_text, u8"sidebar-motion" }, shell_status_.sidebar_motion, 14.0f, luil::label_color_role::primary), 160.0f);
-        motion_status->add(make_label({ kind_text, u8"page-transition-state" }, shell_status_.page_transition, 14.0f, luil::label_color_role::primary), 280.0f);
-        column->add(std::move(motion_status), 24.0f);
+        column->add_fit(make_sentence({ kind_text, u8"inspector-shell-title" }, u8"데모 셸의 지금 상태", 12.0f, luil::label_color_role::dim, 20.0f));
+        auto menu_status { std::make_unique<flow_row_element>(luil::ui_element_id { kind_layout, u8"inspector-shell-menu" }, status_spacing) };
+        menu_status->add(make_sentence({ kind_text, u8"shell-menu-state" }, shell_status_.menu_state, 14.0f, luil::label_color_role::primary, 24.0f), text_column_width(14.0f, 160.0f));
+        menu_status->add(make_sentence({ kind_text, u8"shell-menu-last" }, shell_status_.menu_last, 14.0f, luil::label_color_role::primary, 24.0f), text_column_width(14.0f, 240.0f));
+        column->add_fit(std::move(menu_status));
+        auto motion_status { std::make_unique<flow_row_element>(luil::ui_element_id { kind_layout, u8"inspector-shell-motion" }, status_spacing) };
+        motion_status->add(make_sentence({ kind_text, u8"sidebar-motion" }, shell_status_.sidebar_motion, 14.0f, luil::label_color_role::primary, 24.0f), text_column_width(14.0f, 160.0f));
+        motion_status->add(make_sentence({ kind_text, u8"page-transition-state" }, shell_status_.page_transition, 14.0f, luil::label_color_role::primary, 24.0f), text_column_width(14.0f, 280.0f));
+        column->add_fit(std::move(motion_status));
 
+        // 막대가 서면 본문이 그만큼 좁아진다. 줄이 가장 많아지는 폭에서 세어 내용이 잘리지 않게 한다.
+        content_height = fitted_height(*column, std::max(0.0f, width_ - luil::scroll_area_bar_width), scale_);
         luil::scroll_area_config scroll_config {};
         scroll_config.owner = u8"inspector-page";
         scroll_config.content_height = content_height;

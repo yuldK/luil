@@ -140,9 +140,8 @@ namespace mobile_demo {
         luil::stack_config config {};
         config.padding = luil::edge_insets::all(page_padding);
         auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"tabs" }, config) };
-        column->add(make_label(luil::ui_element_id { kind_text, u8"tabs-hint" }, u8"옆으로 쓸어 넘기고 끌어서 옮긴다.", note_text_size, luil::label_color_role::dim), note_line_height);
-        column->add(make_label(luil::ui_element_id { kind_text, u8"tabs-hint-2" }, u8"길게 누르면 탭 메뉴가, 넘치면 오른쪽 끝에 넘침 메뉴가 나온다.", note_text_size, luil::label_color_role::dim),
-            note_line_height);
+        column->add_fit(demo::make_sentence(luil::ui_element_id { kind_text, u8"tabs-hint" }, u8"옆으로 쓸어 넘기고 끌어서 옮긴다.", note_text_size, luil::label_color_role::dim, note_line_height));
+        column->add_fit(demo::make_sentence(luil::ui_element_id { kind_text, u8"tabs-hint-2" }, u8"길게 누르면 탭 메뉴가, 넘치면 오른쪽 끝에 넘침 메뉴가 나온다.", note_text_size, luil::label_color_role::dim, note_line_height));
         column->add_gap(8.0f);
         column->add(std::move(bar), tab_bar_height);
         column->add_gap(16.0f);
@@ -159,7 +158,7 @@ namespace mobile_demo {
         luil::stack_config content_config {};
         content_config.padding = luil::edge_insets::all(16.0f);
         auto content { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"tab-content" }, content_config) };
-        content->add(make_label(luil::ui_element_id { kind_text, u8"tab-current" }, std::move(current), body_text_size, luil::label_color_role::primary), body_line_height);
+        content->add_fit(demo::make_sentence(luil::ui_element_id { kind_text, u8"tab-current" }, std::move(current), body_text_size, luil::label_color_role::primary, body_line_height));
         content_panel->set_content(std::move(content));
         column->add_flexible(std::move(content_panel));
         return column;

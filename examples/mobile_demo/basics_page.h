@@ -188,7 +188,8 @@ namespace mobile_demo {
         [[nodiscard]] luil::color_picker_config make_color_config(float width) const;
         // 16진 초안을 지금 색의 글로 다시 쓴다.
         void reset_color_hex();
-        [[nodiscard]] std::unique_ptr<luil::stack_element> make_pair_row(std::u8string owner, std::unique_ptr<luil::ui_element> left, std::unique_ptr<luil::ui_element> right) const;
+        // 두 칸을 폭의 절반씩 나란히 담는다.
+        void add_pair_row(page_column& column, float width, float scale, std::u8string owner, std::unique_ptr<luil::ui_element> left, std::unique_ptr<luil::ui_element> right) const;
         [[nodiscard]] std::unique_ptr<luil::stack_element> make_labeled_picture(std::u8string owner, std::u8string label, luil::image_fit fit, std::u8string description) const;
         [[nodiscard]] std::unique_ptr<luil::stack_element> make_labeled_film(std::u8string owner, std::u8string label, const luil::ui_animated_image& film, std::u8string description) const;
         [[nodiscard]] std::unique_ptr<luil::ui_element> make_playback_button() const;

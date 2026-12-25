@@ -142,12 +142,12 @@ namespace mobile_demo {
         [[nodiscard]] std::unique_ptr<luil::ui_element> make_history_controls() const;
         // 실행 취소 기록의 상태를 말하는 글이다 ("되돌리기 2 · 다시 실행 1 · 다음: 순서 바꿈").
         [[nodiscard]] std::u8string history_text() const;
-        [[nodiscard]] std::unique_ptr<luil::ui_element> make_top_row(float width, float viewport_height);
+        [[nodiscard]] std::unique_ptr<luil::ui_element> make_top_row(float width, float viewport_height, float scale);
         // 좁은 화면에서 위 판의 목록을 고르는 토글 묶음이다.
         [[nodiscard]] std::unique_ptr<luil::ui_element> make_view_choice() const;
         [[nodiscard]] std::unique_ptr<luil::ui_element> make_list_panel(float viewport_height);
         [[nodiscard]] std::unique_ptr<luil::ui_element> make_tree_panel(float viewport_height);
-        [[nodiscard]] std::unique_ptr<luil::ui_element> make_log_panel(float viewport_height);
+        [[nodiscard]] std::unique_ptr<luil::ui_element> make_log_panel(float width, float viewport_height, float scale);
         [[nodiscard]] std::unique_ptr<luil::ui_element> make_grouped_section(float viewport_height);
         // 그 키가 펼쳐진 가지인가.
         [[nodiscard]] bool is_expanded(const std::u8string& key) const;

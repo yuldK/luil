@@ -128,10 +128,17 @@ namespace demo {
 
     private:
         [[nodiscard]] static std::unique_ptr<luil::ui_element> make_split_handle();
-        [[nodiscard]] std::unique_ptr<luil::ui_element> make_top_row(float viewport_height);
+        // 가상 목록의 아래 줄과 그 높이다 (논리 픽셀). 폭이 모자라면 글과 단추가 위아래로 선다.
+        struct log_footer
+        {
+            std::unique_ptr<luil::ui_element> row {};
+            float height { 0.0f };
+        };
+        [[nodiscard]] log_footer make_log_footer(float width, float scale) const;
+        [[nodiscard]] std::unique_ptr<luil::ui_element> make_top_row(float viewport_height, log_footer footer);
         [[nodiscard]] std::unique_ptr<luil::ui_element> make_list_panel(float viewport_height);
         [[nodiscard]] std::unique_ptr<luil::ui_element> make_tree_panel(float viewport_height);
-        [[nodiscard]] std::unique_ptr<luil::ui_element> make_log_panel(float viewport_height);
+        [[nodiscard]] std::unique_ptr<luil::ui_element> make_log_panel(float viewport_height, log_footer footer);
         [[nodiscard]] std::unique_ptr<luil::ui_element> make_grouped_section(float viewport_height);
         // 그 키가 펼쳐진 가지인가.
         [[nodiscard]] bool is_expanded(const std::u8string& key) const;

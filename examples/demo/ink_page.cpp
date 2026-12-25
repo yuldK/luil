@@ -32,14 +32,11 @@ namespace demo {
         auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"ink-page" }, luil::stack_config { .spacing = row_spacing, .padding = page_padding }) };
         add_page_header(*column, page_ink, u8"ink-help", u8"펜으로 그린다 / 지우개 끝이나 지우개 도구로 닿은 획을 지운다 / 손가락은 켜기 전까지 그리지 않는다", row_spacing);
 
-        luil::stack_config status_config {};
-        status_config.direction = luil::stack_direction::row;
-        status_config.spacing = 16.0f;
-        auto status { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"ink-status" }, status_config) };
-        status->add(make_label({ kind_text, u8"ink-count" }, sketch_.count_text(), 14.0f, luil::label_color_role::primary), 96.0f);
-        status->add(make_label({ kind_text, u8"ink-tool" }, sketch_.tool_text(), 14.0f, luil::label_color_role::primary), 112.0f);
-        status->add_flexible(make_label({ kind_text, u8"ink-last" }, sketch_.last_text(), 14.0f, luil::label_color_role::primary));
-        column->add(std::move(status), 24.0f);
+        auto status { std::make_unique<flow_row_element>(luil::ui_element_id { kind_layout, u8"ink-status" }, 16.0f) };
+        status->add(make_sentence({ kind_text, u8"ink-count" }, sketch_.count_text(), 14.0f, luil::label_color_role::primary, 24.0f), text_column_width(14.0f, 96.0f));
+        status->add(make_sentence({ kind_text, u8"ink-tool" }, sketch_.tool_text(), 14.0f, luil::label_color_role::primary, 24.0f), text_column_width(14.0f, 112.0f));
+        status->add(make_sentence({ kind_text, u8"ink-last" }, sketch_.last_text(), 14.0f, luil::label_color_role::primary, 24.0f));
+        column->add_fit(std::move(status));
 
         // 도구·지우기·되돌리기는 키보드가 닿는 단추다 (결정 9). 견본 단추는 캔버스가 내는 것과 같은 메시지를 낸다.
         luil::stack_config controls_config {};

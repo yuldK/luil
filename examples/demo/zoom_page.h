@@ -41,6 +41,9 @@ namespace demo {
 
     private:
         [[nodiscard]] luil::zoom_view_config config() const;
+        // 줌·맞춤 단추 줄과 회전 단추 줄이다. `row_height`는 한 줄의 높이이고, 폭이 모자라면 칸이 다음 줄로 넘어간다.
+        [[nodiscard]] std::unique_ptr<luil::ui_element> make_zoom_controls(float row_height) const;
+        [[nodiscard]] std::unique_ptr<luil::ui_element> make_rotation_controls(float row_height) const;
         luil::zoom_view_state state_ { 1.0f, {} };
         luil::zoom_point viewport_ {};
         // 줌 단추의 글을 영어로 주는가. 거짓이면 config 칸을 비워 기본 문구가 서게 한다.

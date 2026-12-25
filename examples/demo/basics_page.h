@@ -154,24 +154,25 @@ namespace demo {
         void toggle_playback();
         [[nodiscard]] luil::text_input_view make_input_view(const luil::text::text_edit_state& state, luil::text_input_target target) const;
         [[nodiscard]] std::unique_ptr<luil::stack_element> make_counter_row() const;
-        [[nodiscard]] std::unique_ptr<luil::stack_element> make_input_row() const;
+        // 폭 `width`에서의 줄이다. 오류 줄 자리까지 넣은 높이를 `height`에 돌려준다 (논리 픽셀).
+        [[nodiscard]] std::unique_ptr<luil::stack_element> make_input_row(float width, float scale, float& height) const;
         [[nodiscard]] std::unique_ptr<luil::stack_element> make_memo() const;
         // 구문 강조를 보이는 코드 칸과 그 상태 줄이다 (`code_lexer.h`).
         [[nodiscard]] std::unique_ptr<luil::stack_element> make_code() const;
         // 줄 나눔 정책을 바꾸는 스위치와 같은 폭의 여러 줄 label·칸, 그 상태 줄이다 (`line_break_sample.h`).
-        //  - 상태 줄의 줄 수는 배율 `scale`에서 잰 값이다. 칸 전체의 높이를 `height`에 돌려준다 (논리 픽셀).
-        [[nodiscard]] std::unique_ptr<luil::stack_element> make_line_break(float scale, float& height) const;
+        //  - 상태 줄의 줄 수는 배율 `scale`에서 잰 값이다.
+        [[nodiscard]] std::unique_ptr<luil::stack_element> make_line_break(float scale) const;
         // 읽기 전용 안내 칸과 링크를 연 결과 한 줄이다.
-        [[nodiscard]] std::unique_ptr<luil::stack_element> make_link_view() const;
-        [[nodiscard]] std::unique_ptr<luil::stack_element> make_image_row() const;
-        [[nodiscard]] std::unique_ptr<luil::label_element> make_picture_status() const;
+        [[nodiscard]] std::unique_ptr<luil::stack_element> make_link_view(float width, float scale) const;
+        [[nodiscard]] std::unique_ptr<luil::ui_element> make_image_row() const;
+        [[nodiscard]] std::unique_ptr<luil::ui_element> make_picture_status() const;
         [[nodiscard]] std::unique_ptr<luil::stack_element> make_labeled_picture(std::u8string owner, std::u8string label, luil::image_fit fit, std::u8string description) const;
-        [[nodiscard]] std::unique_ptr<luil::stack_element> make_film_row() const;
-        [[nodiscard]] std::unique_ptr<luil::label_element> make_film_status() const;
+        [[nodiscard]] std::unique_ptr<luil::ui_element> make_film_row() const;
+        [[nodiscard]] std::unique_ptr<luil::ui_element> make_film_status() const;
         [[nodiscard]] std::unique_ptr<luil::stack_element> make_labeled_film(std::u8string owner, std::u8string label, const luil::ui_animated_image& film, std::u8string description) const;
         [[nodiscard]] std::unique_ptr<luil::ui_element> make_playback_button() const;
         [[nodiscard]] std::unique_ptr<luil::stack_element> make_labeled_input(
-            std::u8string owner, std::u8string label, luil::ui_element_kind input_kind, luil::text_input_view view, luil::text_input_config input, luil::drop_target drop = {}) const;
+            std::u8string owner, std::u8string label, float label_height, luil::ui_element_kind input_kind, luil::text_input_view view, luil::text_input_config input, luil::drop_target drop = {}) const;
         // 대화를 여는 단추 둘이다.
         [[nodiscard]] std::unique_ptr<luil::stack_element> make_dialog_row() const;
 

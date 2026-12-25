@@ -15,7 +15,12 @@
 
 namespace demo {
     namespace {
-        constexpr float row_height { 26.0f };
+        // 목록 행의 높이다. 행의 글이 12라 글자를 따라 함께 큰다.
+        [[nodiscard]] float list_row_height() noexcept
+        {
+            return text_row_height(12.0f, 26.0f);
+        }
+
         constexpr float grip_width { 22.0f };
         constexpr float panel_inset { 8.0f };
         constexpr float archive_width { 180.0f };
@@ -23,15 +28,6 @@ namespace demo {
         constexpr float button_height { 28.0f };
         constexpr std::u8string_view watch_file { u8"a.txt" };
         constexpr std::u8string_view renamed_file { u8"b.txt" };
-
-        // 목록 위아래의 고정 칸이다 (안내·상태 셋·버튼 줄과 그 사이 간격, 바깥 여백, 감시 구역의 상태 둘과 버튼 줄).
-        // 버튼 줄의 높이는 스타일을 따른다.
-        [[nodiscard]] constexpr float fixed_height(const float buttons) noexcept
-        {
-            const float watch_height { 8.0f + 2.0f * status_height + 8.0f + buttons };
-            const float dialog_height { 8.0f + status_height + buttons };
-            return page_padding.top + page_padding.bottom + page_header_height + 3.0f * status_height + 8.0f + 8.0f + buttons + watch_height + dialog_height;
-        }
 
         [[nodiscard]] std::u8string kind_name(const luil::file_change_kind kind)
         {
@@ -277,7 +273,7 @@ namespace demo {
 
     float files_page::clamp(const float offset) const
     {
-        return luil::clamp_scroll(luil::virtual_list_content_height(items_, row_height), list_height_, offset);
+        return luil::clamp_scroll(luil::virtual_list_content_height(items_, list_row_height()), list_height_, offset);
     }
 
     std::vector<std::u8string> files_page::selected_paths() const
@@ -370,7 +366,7 @@ namespace demo {
             if (range_.has_value())
             {
                 const float travel { (moved->y - range_->press_y) / scale_ + (scroll_ - range_->press_scroll) };
-                const long long rows { std::llround(travel / row_height) };
+                const long long rows { std::llround(travel / list_row_height()) };
                 const long long last { static_cast<long long>(items_.size()) - 1 };
                 const std::size_t target { static_cast<std::size_t>(std::clamp(static_cast<long long>(range_->anchor) + rows, 0LL, last)) };
                 select_range(range_->anchor, target);
@@ -461,40 +457,55 @@ namespace demo {
 
     std::unique_ptr<luil::ui_element> files_page::build(const float width, const float height, const float scale)
     {
-        static_cast<void>(width);
         scale_ = scale > 0.0f ? scale : 1.0f;
         const float buttons_row { control_slot(app_metrics(), button_height) };
-        list_height_ = std::max(height - fixed_height(buttons_row) - 2.0f * panel_inset, 4.0f * row_height);
+
+        // 목록 위의 머리와 상태 셋이다.
+        auto above { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"files-above" }, luil::stack_config {}) };
+        add_page_header(*above, page_files, u8"files-hint", u8"Ctrl·Shift+클릭으로 여럿을 고르고 폴더에 끌어 놓는다(Ctrl은 복사). 손잡이를 끌면 범위를 고른다.");
+        // 목록에 보이는 이름을 적는다. 키는 화면에 없는 글이다.
+        std::u8string selected {};
+        for (std::size_t index = 0; index < selection_.size() && index < 6u; ++index)
+            for (const luil::virtual_list_item& item : items_)
+                if (item.key == selection_[index])
+                {
+                    selected += (index == 0 ? u8"" : u8", ") + item.label;
+                    break;
+                }
+        if (selection_.size() > 6u)
+            selected += u8", …";
+        above->add_fit(make_sentence(luil::ui_element_id { kind_text, u8"files-selection" }, u8"고른 것 " + count_text(selection_.size()) + u8": " + selected
+            , 11.0f, luil::label_color_role::primary, status_height)
+        );
+        above->add_fit(make_sentence(luil::ui_element_id { kind_text, u8"files-action" }, u8"마지막 동작: " + last_action_, 11.0f, luil::label_color_role::primary, status_height));
+        above->add_fit(make_sentence(luil::ui_element_id { kind_text, u8"files-clipboard" }, u8"클립보드: " + clipboard_text_ + (cut_keys_.empty() ? u8"" : u8"  ·  잘라 둔 것 " + count_text(cut_keys_.size()))
+            , 11.0f, luil::label_color_role::primary, status_height)
+        );
+        above->add_gap(8.0f);
+
+        // 목록 아래의 버튼 줄과 감시·대화 구역이다.
+        auto below { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"files-below" }, luil::stack_config {}) };
+        below->add_gap(8.0f);
+        below->add(make_buttons(), buttons_row);
+        below->add_gap(8.0f);
+        below->add_fit(make_sentence(luil::ui_element_id { kind_text, u8"files-watch-state" }, watch_state_, 11.0f, luil::label_color_role::dim, status_height));
+        below->add_fit(make_sentence(luil::ui_element_id { kind_text, u8"files-watch-batch" }, watch_text_, 11.0f, luil::label_color_role::primary, status_height));
+        below->add_gap(8.0f);
+        below->add(make_watch_buttons(), buttons_row);
+        below->add_gap(8.0f);
+        below->add_fit(make_sentence(luil::ui_element_id { kind_text, u8"files-dialog-result" }, dialog_text_, 11.0f, luil::label_color_role::primary, status_height));
+        below->add(make_dialog_buttons(), buttons_row);
+
+        // 위아래가 바라는 높이를 뺀 나머지가 목록의 몫이다.
+        const float content_width { std::max(0.0f, width - page_padding.left - page_padding.right) };
+        const float fixed_height { page_padding.top + page_padding.bottom + fitted_height(*above, content_width, scale_) + fitted_height(*below, content_width, scale_) };
+        list_height_ = std::max(height - fixed_height - 2.0f * panel_inset, 4.0f * list_row_height());
         scroll_ = clamp(scroll_);
 
         luil::stack_config config {};
         config.padding = page_padding;
         auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"files" }, config) };
-        add_page_header(*column, page_files, u8"files-hint", u8"Ctrl·Shift+클릭으로 여럿을 고르고 폴더에 끌어 놓는다(Ctrl은 복사). 손잡이를 끌면 범위를 고른다.");
-        column->add(make_label(
-                        luil::ui_element_id { kind_text, u8"files-selection" },
-                        u8"고른 것 " + count_text(selection_.size()) + u8": " +
-                            [this] {
-                                std::u8string text {};
-                                // 목록에 보이는 이름을 적는다. 키는 화면에 없는 글이다.
-                                for (std::size_t index = 0; index < selection_.size() && index < 6u; ++index)
-                                    for (const luil::virtual_list_item& item : items_)
-                                        if (item.key == selection_[index])
-                                        {
-                                            text += (index == 0 ? u8"" : u8", ") + item.label;
-                                            break;
-                                        }
-                                if (selection_.size() > 6u)
-                                    text += u8", …";
-                                return text;
-                            }(),
-                        11.0f, luil::label_color_role::primary),
-            status_height);
-        column->add(make_label(luil::ui_element_id { kind_text, u8"files-action" }, u8"마지막 동작: " + last_action_, 11.0f, luil::label_color_role::primary), status_height);
-        column->add(make_label(luil::ui_element_id { kind_text, u8"files-clipboard" },
-                        u8"클립보드: " + clipboard_text_ + (cut_keys_.empty() ? u8"" : u8"  ·  잘라 둔 것 " + count_text(cut_keys_.size())), 11.0f, luil::label_color_role::primary),
-            status_height);
-        column->add_gap(8.0f);
+        column->add_fit(std::move(above));
 
         luil::stack_config row_config {};
         row_config.direction = luil::stack_direction::row;
@@ -503,16 +514,7 @@ namespace demo {
         lists->add_flexible(make_surface(u8"files", make_files_list()));
         lists->add(make_surface(u8"archive", make_archive_list()), archive_width);
         column->add(std::move(lists), list_height_ + 2.0f * panel_inset);
-        column->add_gap(8.0f);
-        column->add(make_buttons(), buttons_row);
-        column->add_gap(8.0f);
-        column->add(make_label(luil::ui_element_id { kind_text, u8"files-watch-state" }, watch_state_, 11.0f, luil::label_color_role::dim), status_height);
-        column->add(make_label(luil::ui_element_id { kind_text, u8"files-watch-batch" }, watch_text_, 11.0f, luil::label_color_role::primary), status_height);
-        column->add_gap(8.0f);
-        column->add(make_watch_buttons(), buttons_row);
-        column->add_gap(8.0f);
-        column->add(make_label(luil::ui_element_id { kind_text, u8"files-dialog-result" }, dialog_text_, 11.0f, luil::label_color_role::primary), status_height);
-        column->add(make_dialog_buttons(), buttons_row);
+        column->add_fit(std::move(below));
         return column;
     }
 
@@ -521,7 +523,7 @@ namespace demo {
         luil::virtual_list_config config {};
         config.owner = u8"files";
         config.items = items_;
-        config.row_height = row_height;
+        config.row_height = list_row_height();
         config.multiple_selection = true;
         config.selection = selection_;
         config.cursor = cursor_;
@@ -602,7 +604,7 @@ namespace demo {
             const std::u8string label { name };
             config.items.push_back({ u8"folder-" + label, u8"[" + label + u8"]" });
         }
-        config.row_height = row_height;
+        config.row_height = list_row_height();
         config.accepts_drop = [](const std::u8string& key, const luil::drag_payload& payload) { return payload.external() == false && payload.carries(archive_list_id, key) == false; };
         config.drop = [](const std::u8string& key, const luil::drag_payload& payload, const luil::ui_action_context& context) {
             std::vector<std::u8string> items { payload.dragged_owners.empty() ? std::vector<std::u8string> { payload.dragged_owner } : payload.dragged_owners };

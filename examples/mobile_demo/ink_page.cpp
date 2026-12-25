@@ -29,10 +29,10 @@ namespace mobile_demo {
         static_cast<void>(scale);
         const luil::stack_config column_config { .spacing = row_spacing, .padding = luil::edge_insets::all(page_padding) };
         auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"ink-page" }, column_config) };
-        column->add(make_label({ kind_text, u8"ink-help" }, u8"스타일러스로 그리고 지우개 끝으로 지운다", note_text_size, luil::label_color_role::dim), note_line_height);
-        column->add(make_label({ kind_text, u8"ink-count" }, sketch_.count_text(), body_text_size, luil::label_color_role::primary), body_line_height);
-        column->add(make_label({ kind_text, u8"ink-tool" }, sketch_.tool_text(), body_text_size, luil::label_color_role::primary), body_line_height);
-        column->add(make_label({ kind_text, u8"ink-last" }, sketch_.last_text(), body_text_size, luil::label_color_role::primary), body_line_height);
+        column->add_fit(demo::make_sentence({ kind_text, u8"ink-help" }, u8"스타일러스로 그리고 지우개 끝으로 지운다", note_text_size, luil::label_color_role::dim, note_line_height));
+        column->add_fit(demo::make_sentence({ kind_text, u8"ink-count" }, sketch_.count_text(), body_text_size, luil::label_color_role::primary, body_line_height));
+        column->add_fit(demo::make_sentence({ kind_text, u8"ink-tool" }, sketch_.tool_text(), body_text_size, luil::label_color_role::primary, body_line_height));
+        column->add_fit(demo::make_sentence({ kind_text, u8"ink-last" }, sketch_.last_text(), body_text_size, luil::label_color_role::primary, body_line_height));
 
         // 손가락으로 누르는 단추 줄과 켜는 칸 줄이다. 견본 단추는 캔버스가 내는 것과 같은 메시지를 낸다.
         luil::stack_config row_config {};

@@ -7,6 +7,8 @@
 //    쥐고, host를 쥔 셸이 가져가 넣는다. 붙여넣기 답은 표식(`rich_text_clipboard_tag`)으로 갈라 `rich_text_clipboard_intent`로 온다.
 //  - 상태 글은 label로 그려 UIA Name과 화면으로 되읽는다.
 
+#include "demo/sentence.h"
+
 #include "luil/text/text_edit.h"
 #include "luil/ui/app_message.h"
 #include "luil/ui/check_element.h"
@@ -160,14 +162,12 @@ namespace demo {
             return editor;
         }
 
-        // 서식 토글 다섯 줄이다. 누르는 동안 초점이 칸에 남아 IME 조합이 끊기지 않는다 (`set_preserve_pointer_focus`).
-        [[nodiscard]] std::unique_ptr<luil::stack_element> make_toolbar(const luil::ui_element_kind layout_kind, const float spacing) const
+        // 서식 토글 다섯이다. 누르는 동안 초점이 칸에 남아 IME 조합이 끊기지 않는다 (`set_preserve_pointer_focus`).
+        //  - `line_height`는 토글 줄 하나의 높이이고, 폭이 모자라면 토글이 다음 줄로 넘어간다.
+        [[nodiscard]] std::unique_ptr<flow_row_element> make_toolbar(const luil::ui_element_kind layout_kind, const float spacing, const float line_height) const
         {
             const luil::rich_text_state on { luil::rich_text_state_of(state_) };
-            luil::stack_config config {};
-            config.direction = luil::stack_direction::row;
-            config.spacing = spacing;
-            auto row { std::make_unique<luil::stack_element>(luil::ui_element_id { layout_kind, u8"rich-toolbar" }, config) };
+            auto row { std::make_unique<flow_row_element>(luil::ui_element_id { layout_kind, u8"rich-toolbar" }, spacing, line_height) };
             const auto add = [&row](std::u8string owner, std::u8string label, const bool checked, const luil::rich_text_command command) {
                 luil::check_config toggle {};
                 toggle.owner = std::move(owner);
@@ -177,7 +177,7 @@ namespace demo {
                 toggle.toggle = luil::make_message_action(rich_text_command_intent { command });
                 auto element { std::make_unique<luil::check_element>(std::move(toggle)) };
                 element->set_preserve_pointer_focus(true);
-                row->add_fit(std::move(element));
+                row->add(std::move(element));
             };
             add(u8"rich-bold", u8"굵게", on.bold, luil::rich_text_command::bold);
             add(u8"rich-italic", u8"기울임", on.italic, luil::rich_text_command::italic);

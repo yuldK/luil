@@ -257,7 +257,7 @@ namespace mobile_demo {
         send_ = nullptr;
         date_field_ = nullptr;
 
-        page_column column { u8"popups" };
+        page_column column { u8"popups", width, scale };
         column.wrapped_note(u8"popups-hint", u8"팝업은 화면 위에 겹쳐 뜬다. 바깥을 누르거나 뒤로 가기로 닫는다.", width, scale);
         column.gap(16.0f);
 
@@ -292,11 +292,12 @@ namespace mobile_demo {
         luil::stack_config card_config {};
         card_config.padding = luil::edge_insets::all(16.0f);
         auto card_content { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"card" }, card_config) };
-        card_content->add(make_label(luil::ui_element_id { kind_text, u8"card-title" }, u8"보고서.md", body_text_size, luil::label_color_role::primary), body_line_height);
-        card_content->add(make_label(luil::ui_element_id { kind_text, u8"card-body" }, u8"고르면 토스트로 알려 준다.", note_text_size, luil::label_color_role::dim), note_line_height);
-        card_content->add(make_label(luil::ui_element_id { kind_text, u8"card-body-2" }, u8"항목 하나는 비활성이다.", note_text_size, luil::label_color_role::dim), note_line_height);
+        card_content->add_fit(demo::make_sentence(luil::ui_element_id { kind_text, u8"card-title" }, u8"보고서.md", body_text_size, luil::label_color_role::primary, body_line_height));
+        card_content->add_fit(demo::make_sentence(luil::ui_element_id { kind_text, u8"card-body" }, u8"고르면 토스트로 알려 준다.", note_text_size, luil::label_color_role::dim, note_line_height));
+        card_content->add_fit(demo::make_sentence(luil::ui_element_id { kind_text, u8"card-body-2" }, u8"항목 하나는 비활성이다.", note_text_size, luil::label_color_role::dim, note_line_height));
+        const float card_height { demo::fitted_height(*card_content, width - 2.0f * page_padding, scale) };
         card->set_content(std::move(card_content));
-        column.add(std::move(card), 32.0f + body_line_height + 2.0f * note_line_height);
+        column.add(std::move(card), card_height);
         column.gap(24.0f);
 
         // 분할 버튼과 드롭다운 단추다. 본체를 누르면 동작이 나가고, 화살표를 누르면 필드 아래에 메뉴가 뜬다.

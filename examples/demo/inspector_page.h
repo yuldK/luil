@@ -59,7 +59,7 @@ namespace demo {
 
     private:
         // 흘리는 창까지 지은 페이지다. 글 길이가 달라도 요소 수는 같다.
-        [[nodiscard]] std::unique_ptr<luil::ui_element> assemble() const;
+        [[nodiscard]] std::unique_ptr<luil::ui_element> assemble(float& content_height) const;
         [[nodiscard]] luil::ui_tree page_tree() const;
 
         inspector_state state_ { luil::inspector_pick::hovered };
@@ -69,6 +69,8 @@ namespace demo {
         // 마지막으로 지은 크기다. 선택 이동이 같은 크기의 tree 위에서 움직인다.
         float width_ { 1000.0f };
         float height_ { 700.0f };
+        // 지난 build가 센 내용의 높이다 (논리 픽셀). 흘림의 한계를 이 값으로 다듬는다.
+        float content_height_ { 0.0f };
         float scale_ { 1.0f };
     };
 }

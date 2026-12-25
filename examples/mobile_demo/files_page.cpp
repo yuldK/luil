@@ -148,7 +148,7 @@ namespace mobile_demo {
     {
         static_cast<void>(width);
         static_cast<void>(scale);
-        page_column column { u8"files" };
+        page_column column { u8"files", width, scale };
         column.note(u8"files-hint", u8"앱 전용 폴더의 a.txt를 바꾸면");
         column.note(u8"files-hint-2", u8"감시자가 낸 묶음이 아래에 적힌다.");
         column.gap(10.0f);

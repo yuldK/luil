@@ -826,7 +826,10 @@ namespace demo {
                 const float caption_top { caption_bottom ? height - caption_height : 0.0f };
                 // 메뉴 막대는 caption 아래 별도 줄이다 (caption이 아래면 창 위). 본문을 그만큼 내린다 (docs/menu-bar-design.md).
                 //  - 막대는 앱 내용이라 전체 화면에서도 남는다. caption만 접힌다.
-                const float menu_bar_row { luil::menu_bar_height * scale };
+                //  - 높이는 막대가 바라는 값이다. 고른 모양 세트의 컨트롤 높이와 시스템 글자 크기를 따른다.
+                auto bar { shell_menu_.make_bar() };
+                const std::optional<luil::size_f> bar_size { bar->preferred_size(luil::measure_context { .scale = scale, .style = style }, width / scale) };
+                const float menu_bar_row { bar_size.value_or(luil::size_f { 0.0f, luil::menu_bar_height }).height * scale };
                 const float menu_bar_top { caption_bottom ? 0.0f : caption_height };
                 const float content_top { menu_bar_top + menu_bar_row };
                 // 명령 찾기 단추다 (command-palette-design.md). caption client 표시와 툴팁의 단축키는 라이브러리가 단다.
@@ -880,13 +883,9 @@ namespace demo {
                 root->add(std::move(shell));
 
                 // 메뉴 막대다. 메뉴 popup의 자리를 정하므로 아래에서 다시 읽는다.
-                const luil::menu_bar_element* menu_bar { nullptr };
-                {
-                    auto bar { shell_menu_.make_bar() };
-                    bar->arrange({ .slot = { 0.0f, menu_bar_top, width, menu_bar_row }, .scale = scale, .style = style });
-                    menu_bar = bar.get();
-                    root->add(std::move(bar));
-                }
+                bar->arrange({ .slot = { 0.0f, menu_bar_top, width, menu_bar_row }, .scale = scale, .style = style });
+                const luil::menu_bar_element* const menu_bar { bar.get() };
+                root->add(std::move(bar));
                 if (placement_.fullscreen == false && caption_height <= 0.0f)
                     add_search(menu_bar_top, menu_bar_row);
 
@@ -1258,9 +1257,9 @@ namespace demo {
                 for (styled_page* const page : std::initializer_list<styled_page*> { &basics_, &files_, &groups_, &images_, &ink_, &lists_, &network_, &popups_, &rich_text_, &toasts_, &webview_, &windows_, &workbench_, &zoom_ })
                     page->set_app_style(theme_.style());
                 if (page_ == page_overview)
-                    return gallery_.build_overview(width);
+                    return gallery_.build_overview(width, scale);
                 if (page_ == page_controls)
-                    return gallery_.build_controls();
+                    return gallery_.build_controls(width, scale);
                 if (page_ == page_lists)
                     return lists_.build(width, height, scale);
                 if (page_ == page_files)

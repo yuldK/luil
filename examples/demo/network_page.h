@@ -142,9 +142,9 @@ namespace demo {
 
         [[nodiscard]] std::unique_ptr<luil::ui_element> make_address_row() const;
         [[nodiscard]] std::unique_ptr<luil::ui_element> make_preset_strip() const;
-        [[nodiscard]] std::unique_ptr<luil::ui_element> make_control_row() const;
-        [[nodiscard]] std::unique_ptr<luil::ui_element> make_preview() const;
-        [[nodiscard]] std::unique_ptr<luil::ui_element> make_lines_view() const;
+        [[nodiscard]] std::unique_ptr<luil::ui_element> make_control_row(std::unique_ptr<luil::ui_element> beat_line) const;
+        [[nodiscard]] std::unique_ptr<luil::ui_element> make_preview(float width, float scale) const;
+        [[nodiscard]] std::unique_ptr<luil::ui_element> make_lines_view(float width, float scale) const;
 
         std::u8string base_url_ {};
         luil::text::text_edit_state url_ {};

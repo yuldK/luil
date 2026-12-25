@@ -61,7 +61,7 @@ namespace mobile_demo {
         themes.select = [](const luil::theme_preference value) { return luil::make_app_action(theme_intent { value }); };
         const float themes_height { luil::theme_picker_element::height_for(themes, themes_width) };
 
-        page_column column { u8"theme" };
+        page_column column { u8"theme", width, scale };
         column.note(u8"theme-hint", u8"테마 선호");
         column.gap(6.0f);
         column.add(std::make_unique<luil::theme_picker_element>(std::move(themes)), themes_height, themes_width);

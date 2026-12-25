@@ -20,10 +20,11 @@ namespace mobile_demo {
         constexpr float side_sheet_width { 600.0f };
         constexpr int row_count { 30 };
         constexpr float row_height { 44.0f };
-        // 시트 안 머리(설명 한 줄과 단추 줄)의 높이다.
-        constexpr float sheet_header_height { note_line_height + touch_height + 3.0f * 8.0f };
-        // 아래 시트에는 놓기를 되풀이하는 줄이 하나 더 있다.
-        constexpr float sheet_motion_row_height { touch_height + 8.0f };
+        constexpr float row_text_size { body_text_size };
+        // 시트 안 줄 사이의 간격이고, 내용의 위아래 여백도 같다.
+        constexpr float sheet_spacing { 8.0f };
+        // "튕기기" 단추의 폭이다.
+        constexpr float fling_width { 80.0f };
         // "튕기기" 단추가 놓는 속도다 (초당 논리 픽셀). 손으로 힘껏 튕기는 정도다.
         constexpr float fling_speed { 1800.0f };
 
@@ -168,8 +169,7 @@ namespace mobile_demo {
 
     page_content sheets_page::build(const float width, const float scale)
     {
-        static_cast<void>(scale);
-        page_column column { u8"sheets" };
+        page_column column { u8"sheets", width, scale };
         column.note(u8"sheets-note-1", u8"열린 시트·멈춤점·목록 스크롤은 앱 상태다.");
         column.note(u8"sheets-note-2", u8"돌리거나 화면을 나눠도 그대로 남는다.");
         column.gap(12.0f);
@@ -242,11 +242,13 @@ namespace mobile_demo {
         // 시트 안 자리의 높이다. 아래 시트는 지금 보이는 높이에서 손잡이(24)를 뺀다.
         const float inner_height { kind == luil::sheet_kind::bottom ? std::max(0.0f, luil::sheet_visible_height(sheet, logical_height) - 24.0f) : logical_height };
 
+        const float sheet_width { luil::sheet_surface_bounds(sheet, { 0.0f, 0.0f, width, height }, scale).width / scale };
+
         luil::stack_config column_config {};
-        column_config.spacing = 8.0f;
-        column_config.padding = luil::edge_insets::symmetric(page_padding, 8.0f);
+        column_config.spacing = sheet_spacing;
+        column_config.padding = luil::edge_insets::symmetric(page_padding, sheet_spacing);
         auto content { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"sheet-content" }, column_config) };
-        content->add(make_label({ kind_text, u8"sheet-help" }, u8"목록이 맨 위일 때 아래로 끌면 시트가 내려간다.", note_text_size, luil::label_color_role::dim), note_line_height);
+        content->add_fit(demo::make_sentence({ kind_text, u8"sheet-help" }, u8"목록이 맨 위일 때 아래로 끌면 시트가 내려간다.", note_text_size, luil::label_color_role::dim, note_line_height));
 
         // 회전을 시스템 설정 없이 시험하는 단추다. 방향 요청은 기기 페이지의 상태다.
         luil::stack_config row_config {};
@@ -271,19 +273,22 @@ namespace mobile_demo {
                 state = u8"도는 중 · 목표 높이 " + to_u8(static_cast<int>(std::lround(target_height_)));
             luil::stack_config motion_config {};
             motion_config.direction = luil::stack_direction::row;
-            motion_config.spacing = 8.0f;
+            motion_config.spacing = sheet_spacing;
             auto motion_row { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"sheet-motion-row" }, motion_config) };
-            motion_row->add(make_button(u8"fling", u8"튕기기", luil::make_message_action(sheet_release_intent { make_fling(sheet, logical_height) })), 80.0f);
-            motion_row->add_flexible(make_label({ kind_text, u8"sheets-motion" }, std::move(state), note_text_size, luil::label_color_role::dim));
-            content->add(std::move(motion_row), touch_height);
+            motion_row->add(make_button(u8"fling", u8"튕기기", luil::make_message_action(sheet_release_intent { make_fling(sheet, logical_height) })), { .length = fling_width, .cross_length = touch_height });
+            auto state_text { demo::make_sentence({ kind_text, u8"sheets-motion" }, std::move(state), note_text_size, luil::label_color_role::dim, note_line_height) };
+            const float motion_height { std::max(touch_height, demo::fitted_height(*state_text, sheet_width - 2.0f * page_padding - fling_width - sheet_spacing, scale)) };
+            motion_row->add_flexible(std::move(state_text));
+            content->add(std::move(motion_row), motion_height);
         }
 
         // 시트 안의 세로 목록이다. 위치는 이 페이지의 상태이고, 맨 위인지를 함께 싣는다.
-        page_column rows { u8"sheet-rows", 0.0f };
+        page_column rows { u8"sheet-rows", sheet_width, scale, 0.0f };
         for (int index { 0 }; index < row_count; ++index)
-            rows.add(make_label({ kind_text, u8"sheet-row-" + to_u8(index) }, u8"항목 " + to_u8(index + 1), body_text_size, luil::label_color_role::primary), row_height);
+            rows.add(make_label({ kind_text, u8"sheet-row-" + to_u8(index) }, u8"항목 " + to_u8(index + 1), row_text_size, luil::label_color_role::primary), demo::text_row_height(row_text_size, row_height));
         page_content list { rows.finish() };
-        const float viewport { std::max(0.0f, inner_height - sheet_header_height - (kind == luil::sheet_kind::bottom ? sheet_motion_row_height : 0.0f)) };
+        // 목록은 위에 담은 줄들(위아래 여백까지)과 그 뒤의 간격을 뺀 나머지다.
+        const float viewport { std::max(0.0f, inner_height - demo::fitted_height(*content, sheet_width, scale) - sheet_spacing) };
         list_offset_ = luil::clamp_scroll(list.height, viewport, list_offset_);
         auto view { std::make_unique<luil::scroll_view_element>(luil::ui_element_id { kind_page_scroll, u8"sheet-list" }, luil::scroll_view_config { list.height, list_offset_ }) };
         view->set_content(std::move(list.element));
