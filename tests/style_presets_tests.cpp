@@ -1,7 +1,6 @@
 #include "luil/theme/ui_style.h"
 
 #include "text_languages_guard.h"
-#include "theme/style_preset_data.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -232,26 +231,30 @@ TEST_CASE("The touch shape uses the finger sizes and only resizes the default lo
     resized.metrics.controls = touch->metrics.controls;
     CHECK(*touch == resized);
 
-    // 모바일에서는 내장 기본과 같은 값이고, 데스크톱에서는 줄과 누름 자리가 44다.
+    // 줄의 높이는 모바일에서 플랫폼의 최소 누름 자리이고, 데스크톱에서는 누름 자리와 함께 44다.
     using luil::control_platform;
-    STATIC_REQUIRE(luil::touch_control_sizes(control_platform::ios) == luil::default_control_sizes(control_platform::ios));
-    STATIC_REQUIRE(luil::touch_control_sizes(control_platform::android) == luil::default_control_sizes(control_platform::android));
+    STATIC_REQUIRE(luil::touch_control_sizes(control_platform::ios) == luil::touch_control_sizes(44.0f));
+    STATIC_REQUIRE(luil::touch_control_sizes(control_platform::android) == luil::touch_control_sizes(48.0f));
     STATIC_REQUIRE(luil::touch_control_sizes(control_platform::desktop).control_height == 44.0f);
     STATIC_REQUIRE(luil::min_hit_size_of(luil::touch_control_sizes(control_platform::desktop), control_platform::desktop) == 44.0f);
 }
 
-TEST_CASE("A preset never shrinks a control below the finger size on a touch platform", "[theme][presets][control-sizes]")
+TEST_CASE("A preset draws the control sizes its file writes over the base it names", "[theme][presets][control-sizes]")
 {
-    using luil::control_platform;
-    constexpr luil::ui_control_sizes compact { .control_height = 24.0f, .row_height = 60.0f, .check_size = 12.0f };
-    STATIC_REQUIRE(luil::preset_control_sizes(compact, control_platform::desktop) == compact);
-    for (const control_platform platform : { control_platform::ios, control_platform::android })
-    {
-        // 큰 칸은 프리셋의 것이 남고 나머지는 모두 내장 기본까지 올라온다.
-        luil::ui_control_sizes expected { luil::default_control_sizes(platform) };
-        expected.row_height = 60.0f;
-        CHECK(luil::preset_control_sizes(compact, platform) == expected);
-    }
+    if (repository_presets == false)
+        SKIP("The compact and comfortable shapes are repository presets.");
+    const std::shared_ptr<const luil::ui_shape_style> dense { luil::find_shape_style(u8"dense") };
+    REQUIRE(dense != nullptr);
+    CHECK(dense->metrics.controls.control_height == 24.0f);
+    CHECK(dense->metrics.controls.row_height == 22.0f);
+    CHECK(dense->metrics.controls.tab_close_size == luil::default_control_sizes().tab_close_size);
+
+    // 손가락 크기를 바탕으로 한 프리셋도 적은 칸은 그 숫자이고, 적지 않은 칸만 바탕의 것이다.
+    const std::shared_ptr<const luil::ui_shape_style> comfort { luil::find_shape_style(u8"comfort") };
+    REQUIRE(comfort != nullptr);
+    CHECK(comfort->metrics.controls.control_height == 40.0f);
+    CHECK(comfort->metrics.controls.header_height == 40.0f);
+    CHECK(comfort->metrics.controls.knob_size == luil::touch_control_sizes().knob_size);
 }
 
 TEST_CASE("An app's presets are listed after the built-in ones and replaced in place", "[theme][presets]")

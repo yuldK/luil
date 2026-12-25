@@ -13,8 +13,8 @@ namespace luil_test {
         return metrics;
     }
 
-    // 데스크톱 크기를 고정한 치수다. 컨트롤 크기의 내장 기본은 플랫폼마다 다르므로, 공개 상수로 자리를 셈하는 시험은
-    // 이것을 넘겨 어느 플랫폼에서나 같은 자리를 본다. 누름 자리도 넓히지 않는다.
+    // 데스크톱 크기를 고정하고 누름 자리를 넓히지 않는 치수다. 내장 스타일의 크기는 빌드가 고른 파일(LUIL_STYLE)이, 최소
+    // 누름 자리는 플랫폼이 정하므로, 공개 상수로 자리를 셈하는 시험은 이것을 넘겨 어느 빌드에서나 같은 자리를 본다.
     [[nodiscard]] inline const luil::ui_metrics& desktop_metrics()
     {
         static const luil::ui_metrics metrics { with_desktop_controls(luil::default_ui_style().metrics) };

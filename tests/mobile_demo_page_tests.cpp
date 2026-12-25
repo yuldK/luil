@@ -16,6 +16,7 @@
 #include "mobile_demo/theme_page.h"
 #include "mobile_demo/toasts_page.h"
 #include "mobile_demo/zoom_page.h"
+#include "demo_control_sizes.h"
 #include "sample_image_bytes.h"
 #include "text_languages_guard.h"
 
@@ -2478,8 +2479,8 @@ TEST_CASE("The rich text toolbar and the text fields of the mobile basics page f
             REQUIRE(element != nullptr);
             CHECK(element->bounds().height == expected);
         }
-        // 토글은 제 스타일 높이로 그려진다. 줄이 낮으면 거기서 잘린다. 모바일의 내장 기본은 스타일 높이가 터치 크기라
-        // 그 줄을 채운다.
+        // 토글은 제 스타일 높이로 그려진다. 줄이 낮으면 거기서 잘린다. 내장 기본은 어느 플랫폼에서나 줄보다 낮아 줄의
+        // 가운데 선다.
         const float toggle_height { luil::check_element::height_for(luil::check_config { .style = luil::check_style::toggle_button }) };
         for (const std::u8string_view owner : { u8"rich-bold", u8"rich-link" })
         {
@@ -3626,6 +3627,230 @@ TEST_CASE("The mobile theme page offers every color scheme and composes the chos
     const std::shared_ptr<const luil::ui_style> kept { page.style() };
     deliver(page, mobile_demo::color_scheme_intent { u8"no-such-scheme" });
     REQUIRE(page.style() == kept);
+}
+
+namespace {
+    // 시스템 글자 배율을 세웠다가 되돌린다.
+    struct text_scale_scope
+    {
+        explicit text_scale_scope(const float ratio)
+        {
+            std::vector<float> sizes {};
+            for (int size { 0 }; size <= 64; ++size)
+                sizes.push_back(static_cast<float>(size) * ratio);
+            REQUIRE(luil::set_system_font_sizes(std::move(sizes)));
+        }
+
+        ~text_scale_scope()
+        {
+            static_cast<void>(luil::set_system_font_sizes({}));
+        }
+    };
+
+    // 컨트롤의 줄 높이가 모두 `height`인 스타일이다.
+    [[nodiscard]] std::shared_ptr<const luil::ui_style> style_of_height(const float height)
+    {
+        luil::ui_style style { luil::default_ui_style() };
+        style.metrics.controls = luil::touch_control_sizes(height);
+        return std::make_shared<const luil::ui_style>(std::move(style));
+    }
+
+    // 폭 400의 페이지를 그 스타일로 지어 놓은 tree다.
+    template<typename Build>
+    [[nodiscard]] luil::ui_tree styled_page(Build&& build, const std::shared_ptr<const luil::ui_style>& style)
+    {
+        mobile_demo::page_content content { build(400.0f, 1.0f, style) };
+        const float height { content.height };
+        return luil::make_arranged_tree(std::move(content.element), { 0.0f, 0.0f, 400.0f, height }, 1.0f, {}, style);
+    }
+
+    [[nodiscard]] float height_in(const luil::ui_tree& tree, const luil::ui_element_id& id)
+    {
+        const luil::ui_element* const element { tree.find(id) };
+        REQUIRE(element != nullptr);
+        return element->bounds().height;
+    }
+}
+
+TEST_CASE("The mobile demo reserves the height the chosen style wants for every control", "[mobile-demo][control-sizes]")
+{
+    // 자리를 내장 스타일로 셈하면 큰 글자에서 자리가 컨트롤보다 낮아져 컨트롤이 줄어든다.
+    for (const float ratio : { 1.0f, 2.0f })
+        for (const float line : { 44.0f, 56.0f })
+        {
+            CAPTURE(ratio, line);
+            const text_scale_scope scale { ratio };
+            const std::shared_ptr<const luil::ui_style> style { style_of_height(line) };
+            const auto require_full = [&](const std::string_view name, const luil::ui_tree& tree) {
+                std::vector<std::string> found {};
+                demo_tests::collect_short_controls(*tree.root(), luil::scaled_control_height(line), found);
+                CAPTURE(name, found);
+                CHECK(found.empty());
+            };
+
+            mobile_demo::basics_page basics {};
+            require_full("basics", styled_page([&](auto... given) { return basics.build(given...); }, style));
+            mobile_demo::files_page files {};
+            require_full("files", styled_page([&](auto... given) { return files.build(given...); }, style));
+            mobile_demo::popups_page popups {};
+            require_full("popups", styled_page([&](auto... given) { return popups.build(given...); }, style));
+            mobile_demo::sheets_page sheets {};
+            require_full("sheets", styled_page([&](auto... given) { return sheets.build(given...); }, style));
+            mobile_demo::inspector_page inspector {};
+            require_full("inspector", styled_page([&](auto... given) { return inspector.build(given...); }, style));
+            smb_fixture smb {};
+            require_full("smb", styled_page([&](auto... given) { return smb.page.build(given...); }, style));
+            mobile_demo::device_page device {};
+            const auto build_device = [&](const float width, const float window_scale, const std::shared_ptr<const luil::ui_style>& given) {
+                return device.build(width, window_scale, { .width = width, .height = 800.0f }, given);
+            };
+            require_full("device", styled_page(build_device, style));
+
+            // 화면을 채우는 페이지다.
+            const luil::rect_f slot { 0.0f, 0.0f, 400.0f, 1600.0f };
+            const auto fill = [&](std::unique_ptr<luil::ui_element> page) {
+                return luil::make_arranged_tree(std::move(page), slot, 1.0f, {}, style);
+            };
+            mobile_demo::ink_page ink {};
+            require_full("ink", fill(ink.build(slot.width, slot.height, 1.0f, style)));
+            mobile_demo::zoom_page zoom {};
+            require_full("zoom", fill(zoom.build(slot.width, slot.height, 1.0f, style)));
+            for (const auto& [view, row] : { std::pair { u8"list", luil::ui_element_id { luil::ui_element_kind::list_row, u8"항목 1" } }
+                , std::pair { u8"tree", luil::ui_element_id { luil::ui_element_kind::list_row, u8"src" } }
+                , std::pair { u8"log", luil::virtual_list_row_id(u8"log", u8"log-00000") }
+            })
+            {
+                mobile_demo::lists_page lists {};
+                deliver(lists, mobile_demo::list_view_intent { view });
+                const luil::ui_tree tree { fill(lists.build(slot.width, slot.height, 1.0f, style)) };
+                require_full("lists", tree);
+                CHECK(height_in(tree, row) == luil::scaled_control_height(line));
+            }
+
+            // 토스트 페이지의 정보 막대는 앱이 단추 크기를 정하므로 페이지의 단추만 본다.
+            mobile_demo::toasts_page toasts {};
+            const luil::ui_tree toasts_tree { styled_page([&](auto... given) { return toasts.build(given...); }, style) };
+            for (const std::u8string_view owner : { u8"info", u8"error", u8"sticky", u8"focus-toasts", u8"tip-open-modal" })
+                CHECK(height_in(toasts_tree, { mobile_demo::kind_toast_trigger, std::u8string { owner } }) == luil::scaled_control_height(line));
+        }
+}
+
+TEST_CASE("The default look keeps the mobile demo rows at the finger height", "[mobile-demo][control-sizes]")
+{
+    const auto style { std::make_shared<const luil::ui_style>(luil::default_ui_style()) };
+    mobile_demo::popups_page popups {};
+    const luil::ui_tree popups_tree { styled_page([&](auto... given) { return popups.build(given...); }, style) };
+    CHECK(height_in(popups_tree, { luil::ui_element_kind::dropdown, u8"renderer" }) == mobile_demo::touch_height);
+
+    mobile_demo::files_page files {};
+    const luil::ui_tree files_tree { styled_page([&](auto... given) { return files.build(given...); }, style) };
+    std::vector<std::string> found {};
+    demo_tests::collect_short_controls(*files_tree.root(), mobile_demo::touch_height, found);
+    CAPTURE(found);
+    CHECK(found.empty());
+}
+
+TEST_CASE("The mobile theme page offers every shape style and starts from the finger one", "[mobile-demo][theme-switcher][control-sizes]")
+{
+    mobile_demo::theme_page page {};
+    REQUIRE(page.style() != nullptr);
+    const auto tree_of = [&page] {
+        auto content { page.build(360.0f, 1.0f) };
+        const float height { content.height };
+        return luil::make_arranged_tree(std::move(content.element), { 0.0f, 0.0f, 360.0f, height }, 1.0f, {}, page.style());
+    };
+    const auto shape_id = [](const std::u8string& id) { return luil::ui_element_id { luil::ui_element_kind::choice, u8"shape-" + id }; };
+    const auto selected = [&](const luil::ui_tree& tree, const std::u8string& id) {
+        const luil::ui_element* const cell { tree.find(shape_id(id)) };
+        REQUIRE(cell != nullptr);
+        return cell->accessibility().selected == true;
+    };
+
+    // 프리셋을 넣지 않은 빌드에는 손가락용 모양 세트가 없다.
+    const std::u8string first { luil::find_shape_style(u8"touch") != nullptr ? u8"touch" : u8"default" };
+    CHECK(page.style()->metrics == luil::find_shape_style(first)->metrics);
+    {
+        const luil::ui_tree tree { tree_of() };
+        CHECK(selected(tree, first));
+        const luil::ui_element* const group { tree.find({ luil::ui_element_kind::choice_group, u8"shape-style" }) };
+        REQUIRE(group != nullptr);
+        CHECK(group->accessibility().name == u8"모양 세트");
+
+        // 항목은 라이브러리의 목록과 같고, 색 칸과 id가 겹치지 않아 모두 저마다 선다.
+        std::vector<std::u8string> expected {};
+        for (const luil::style_preset_info& scheme : luil::color_schemes())
+            expected.push_back(u8"color-" + scheme.id);
+        for (const luil::style_preset_info& shape : luil::shape_styles())
+            expected.push_back(u8"shape-" + shape.id);
+        std::vector<std::u8string> cells {};
+        for (const luil::ui_element_id& id : tree.ids_of_kind(luil::ui_element_kind::choice))
+            if (id.owner.starts_with(u8"color-") || id.owner.starts_with(u8"shape-"))
+                cells.push_back(id.owner);
+        CHECK(cells == expected);
+    }
+
+    for (const luil::style_preset_info& shape : luil::shape_styles())
+    {
+        INFO("shape style " << std::string(shape.id.begin(), shape.id.end()));
+        const luil::ui_color_scheme colors { luil::color_scheme_of(*page.style()) };
+        deliver(page, mobile_demo::shape_style_intent { shape.id });
+        CHECK(luil::shape_style_of(*page.style()) == *luil::find_shape_style(shape.id));
+        CHECK(luil::color_scheme_of(*page.style()) == colors);
+        CHECK(selected(tree_of(), shape.id));
+    }
+
+    // 색을 바꿔도 고른 모양이 남고, 모르는 id는 지금 것을 둔다.
+    const std::u8string last_shape { luil::shape_styles().back().id };
+    const std::u8string last_color { luil::color_schemes().back().id };
+    deliver(page, mobile_demo::color_scheme_intent { last_color });
+    CHECK(luil::shape_style_of(*page.style()) == *luil::find_shape_style(last_shape));
+    CHECK(page.style()->dark == luil::find_color_scheme(last_color)->dark);
+    const std::shared_ptr<const luil::ui_style> kept { page.style() };
+    deliver(page, mobile_demo::shape_style_intent { u8"no-such-shape" });
+    CHECK(page.style() == kept);
+}
+
+TEST_CASE("The sample row of the mobile theme page stands at the chosen style's own height", "[mobile-demo][theme-switcher][control-sizes]")
+{
+    for (const float ratio : { 1.0f, 2.0f })
+    {
+        const text_scale_scope scale { ratio };
+        for (const luil::style_preset_info& shape : luil::shape_styles())
+        {
+            CAPTURE(ratio, std::string(shape.id.begin(), shape.id.end()));
+            mobile_demo::theme_page page {};
+            deliver(page, mobile_demo::shape_style_intent { shape.id });
+            const luil::ui_control_sizes& sizes { page.style()->metrics.controls };
+            auto content { page.build(360.0f, 1.0f) };
+            const luil::ui_tree tree { luil::make_arranged_tree(std::move(content.element), { 0.0f, 0.0f, 360.0f, content.height }, 1.0f, {}, page.style()) };
+
+            // 바닥(`touch_height`)으로 키우지 않는다. 기본 모양이면 데스크톱의 높이다.
+            const luil::ui_element* const button { tree.find({ mobile_demo::kind_layout, u8"shape-sample-button" }) };
+            const luil::ui_element* const check { tree.find({ luil::ui_element_kind::check, u8"shape-sample-check" }) };
+            const luil::ui_element* const dropdown { tree.find({ luil::ui_element_kind::dropdown, u8"shape-sample-dropdown" }) };
+            REQUIRE(button != nullptr);
+            REQUIRE(check != nullptr);
+            REQUIRE(dropdown != nullptr);
+            CHECK(button->bounds().height == luil::scaled_control_height(sizes.control_height));
+            CHECK(check->bounds().height == luil::scaled_control_height(sizes.row_height));
+            CHECK(dropdown->bounds().height == luil::scaled_control_height(sizes.control_height));
+            CHECK(button->accessibility().name == u8"견본 단추");
+            CHECK(check->accessibility().name == u8"견본 확인란");
+            CHECK(dropdown->accessibility().name == u8"견본 드롭다운");
+            // 사이를 띄워 넓힌 누름 자리가 이웃의 그림에 닿지 않는다.
+            CHECK(check->bounds().x >= button->bounds().x + button->bounds().width + 16.0f);
+            CHECK(dropdown->bounds().x >= check->bounds().x + check->bounds().width + 16.0f);
+        }
+    }
+
+    // 누른 횟수가 화면에 선다.
+    mobile_demo::theme_page page {};
+    deliver(page, mobile_demo::shape_sample_intent {});
+    auto content { page.build(360.0f, 1.0f) };
+    const luil::ui_tree tree { luil::make_arranged_tree(std::move(content.element), { 0.0f, 0.0f, 360.0f, content.height }, 1.0f, {}, page.style()) };
+    const luil::ui_element* const count { tree.find({ mobile_demo::kind_text, u8"shape-sample-count" }) };
+    REQUIRE(count != nullptr);
+    CHECK(count->accessibility().name == u8"견본을 누른 횟수: 1");
 }
 
 TEST_CASE("The mobile demo popups carry the chosen style and take their sizes from it", "[mobile-demo][theme-switcher]")

@@ -235,8 +235,10 @@ namespace mobile_demo {
         return page_transition_turning_ ? u8"페이지 전환: 켜짐 · 도는 중" : u8"페이지 전환: 켜짐 · 멈춤";
     }
 
-    page_content device_page::build(const float width, const float scale, const window_metrics_intent& window)
+    page_content device_page::build(const float width, const float scale, const window_metrics_intent& window, const std::shared_ptr<const luil::ui_style>& style)
     {
+        const luil::ui_metrics& metrics { metrics_of(style) };
+        const float button_height { pressable_height(metrics.controls.control_height) };
         const luil::ui_platform_capabilities capabilities { luil::current_ui_platform().capabilities };
         const float choice_width { std::min(width - 2.0f * page_padding, 360.0f) };
 
@@ -260,7 +262,7 @@ namespace mobile_demo {
         transition.label = u8"페이지 전환";
         transition.checked = page_transition_;
         transition.toggle = luil::make_message_action(page_transition_toggle_intent { page_transition_ == false });
-        const float transition_height { luil::check_element::height_for(transition) };
+        const float transition_height { luil::check_element::height_for(transition, metrics) };
         column.gap(10.0f);
         column.add(std::make_unique<luil::check_element>(std::move(transition)), std::max(transition_height, touch_height), choice_width);
         column.body(u8"page-transition-state", page_transition_text());
@@ -277,7 +279,7 @@ namespace mobile_demo {
         languages.items = { { language_cell(u8"system"), u8"시스템" }, { language_cell(u8"ko"), u8"한국어" }, { language_cell(u8"en"), u8"English" } };
         languages.selected = language_cell(language_);
         languages.select = [](const std::u8string& key) { return luil::make_app_action(device_language_intent { key.substr(language_cell_prefix.size()) }); };
-        const float languages_height { luil::choice_group_element::height_for(languages) };
+        const float languages_height { luil::choice_group_element::height_for(languages, metrics) };
         column.gap(6.0f);
         column.add(std::make_unique<luil::choice_group_element>(std::move(languages)), languages_height, choice_width);
         column.gap(6.0f);
@@ -306,7 +308,7 @@ namespace mobile_demo {
                         return luil::make_app_action(orientation_intent { choice.value });
                 return luil::input_action {};
             };
-            const float height { luil::choice_group_element::height_for(orientations) };
+            const float height { luil::choice_group_element::height_for(orientations, metrics) };
             column.gap(6.0f);
             column.add(std::make_unique<luil::choice_group_element>(std::move(orientations)), height, choice_width);
             column.gap(6.0f);
@@ -329,7 +331,7 @@ namespace mobile_demo {
             bars.selected = request_.system_bars == luil::system_bars_mode::immersive ? u8"immersive" : u8"visible";
             bars.select
                 = [](const std::u8string& key) { return luil::make_app_action(system_bars_intent { key == u8"immersive" ? luil::system_bars_mode::immersive : luil::system_bars_mode::visible }); };
-            const float bars_height { luil::choice_group_element::height_for(bars) };
+            const float bars_height { luil::choice_group_element::height_for(bars, metrics) };
             column.gap(6.0f);
             column.add(std::make_unique<luil::choice_group_element>(std::move(bars)), bars_height, std::min(choice_width, 240.0f));
             column.gap(6.0f);
@@ -341,7 +343,7 @@ namespace mobile_demo {
             cutout.label = u8"컷아웃 밑까지 그리기";
             cutout.checked = request_.draw_under_cutout;
             cutout.toggle = luil::make_message_action(cutout_intent { request_.draw_under_cutout == false });
-            const float cutout_height { luil::check_element::height_for(cutout) };
+            const float cutout_height { luil::check_element::height_for(cutout, metrics) };
             column.gap(10.0f);
             column.add(std::make_unique<luil::check_element>(std::move(cutout)), std::max(cutout_height, touch_height), choice_width);
         }
@@ -358,7 +360,7 @@ namespace mobile_demo {
             volume.label = u8"볼륨 키로 쪽 넘기기";
             volume.checked = request_.volume_keys;
             volume.toggle = luil::make_message_action(volume_keys_intent { request_.volume_keys == false });
-            const float volume_height { luil::check_element::height_for(volume) };
+            const float volume_height { luil::check_element::height_for(volume, metrics) };
             column.gap(6.0f);
             column.add(std::make_unique<luil::check_element>(std::move(volume)), std::max(volume_height, touch_height), choice_width);
             column.body(u8"volume-count", u8"받은 키: 올림 " + to_u8(volume_up_count_) + u8" · 내림 " + to_u8(volume_down_count_) + u8" · 반복 " + to_u8(volume_repeat_count_));
@@ -377,7 +379,7 @@ namespace mobile_demo {
             // 단추의 액션이 햅틱 요청을 그대로 돌려준다. 앱 상태가 아니라 logic을 거치지 않는다.
             luil::wrap_config grid_config {};
             grid_config.item_width = 104.0f;
-            grid_config.item_height = touch_height;
+            grid_config.item_height = button_height;
             grid_config.spacing = 8.0f;
             grid_config.line_spacing = 8.0f;
             auto grid { std::make_unique<luil::wrap_element>(luil::ui_element_id { kind_layout, u8"haptics" }, grid_config) };
@@ -438,7 +440,7 @@ namespace mobile_demo {
             auto ask { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_layout, u8"local-network-ask" }, luil::text_button_config { .text = u8"묻기" }) };
             ask->set_action(luil::ui_trigger::left_click,
                 [](const luil::ui_action_context&) -> std::vector<luil::input_action> { return { luil::input_action { luil::app_ui_command { command_request_local_network } } }; });
-            column.add(std::move(ask), touch_height);
+            column.add(std::move(ask), button_height);
             break;
         }
 
@@ -463,7 +465,7 @@ namespace mobile_demo {
                 auto ask { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_layout, u8"notification-ask" }, luil::text_button_config { .text = u8"알림 권한 묻기" }) };
                 ask->set_action(luil::ui_trigger::left_click,
                     [](const luil::ui_action_context&) -> std::vector<luil::input_action> { return { luil::input_action { luil::app_ui_command { command_request_notifications } } }; });
-                column.add(std::move(ask), touch_height);
+                column.add(std::move(ask), button_height);
                 break;
             }
             column.gap(8.0f);
@@ -471,7 +473,7 @@ namespace mobile_demo {
             auto send { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_layout, u8"notification-send" }, luil::text_button_config { .text = u8"알림 보내기" }) };
             send->set_action(luil::ui_trigger::left_click,
                 [](const luil::ui_action_context&) -> std::vector<luil::input_action> { return { luil::input_action { luil::app_ui_command { command_send_notification } } }; });
-            column.add(std::move(send), touch_height);
+            column.add(std::move(send), button_height);
             std::u8string sent { u8"알림 결과: 없음" };
             if (notification_sent_.has_value())
                 sent = notification_sent_->ok() ? std::u8string { u8"알림 결과: ok" } : u8"알림 결과: 실패 · " + notification_sent_->error;
@@ -484,7 +486,7 @@ namespace mobile_demo {
         column.heading(u8"secret-heading", u8"비밀 저장소");
         auto check { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_layout, u8"secret-check" }, luil::text_button_config { .text = u8"한 바퀴 돌려 보기" }) };
         check->set_action(luil::ui_trigger::left_click, luil::make_message_action(secret_check_intent {}));
-        column.add(std::move(check), touch_height);
+        column.add(std::move(check), button_height);
         if (secret_report_.empty() == false)
             column.note(u8"secret-report", secret_report_);
         return column.finish();

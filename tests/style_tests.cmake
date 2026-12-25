@@ -104,12 +104,12 @@ if(NOT position EQUAL -1)
     message(FATAL_ERROR "A style without selectedTab still wrote selected_tab")
 endif()
 
-# 컨트롤 크기는 빠져도 된다. 빠진 칸은 컴파일하는 플랫폼의 내장 기본이라, 내장 스타일은 아무 칸도 적지 않는다.
+# 컨트롤 크기는 빠져도 된다. 빠진 칸은 라이브러리의 내장 기본이라, 내장 스타일은 아무 칸도 적지 않는다.
 luil_expect_generation("${style}" TRUE "the built-in style without control sizes")
 file(READ "${output}" header)
 string(FIND "${header}" ".controls" position)
 if(NOT position EQUAL -1)
-    message(FATAL_ERROR "The built-in style wrote control sizes and would pin one platform's sizes everywhere")
+    message(FATAL_ERROR "The built-in style wrote control sizes and would repeat the defaults of the library")
 endif()
 string(JSON custom SET "${style}" metrics controls "{\"minHitSize\": 0, \"controlHeight\": 36, \"knobSize\": 14.5}")
 luil_expect_generation("${custom}" TRUE "a style with some control sizes")
@@ -368,6 +368,27 @@ luil_generate_presets(result error "${presets}/missing" "${SOURCE_DIR}/assets/st
 if(result EQUAL 0)
     message(FATAL_ERROR "A preset directory that does not exist must stop the generation")
 endif()
+
+# 프리셋이 숫자로 적은 컨트롤 크기는 어느 플랫폼에서나 그 숫자다. 크기에 플랫폼을 읽는 호출은 `base`의 `touch`뿐이다.
+string(JSON sized_metrics GET "${style}" metrics)
+string(JSON sized_metrics SET "${sized_metrics}" controls "{\"controlHeight\": 24, \"rowHeight\": 22}")
+file(WRITE "${presets}/sized.json" "{\"metrics\": ${sized_metrics}}")
+string(JSON sized_metrics SET "${sized_metrics}" controls "{\"base\": \"touch\", \"rowHeight\": 40}")
+file(WRITE "${presets}/touched.json" "{\"metrics\": ${sized_metrics}}")
+luil_expect_presets("presets with control sizes" ".controls = preset_sized_controls()," ".controls = preset_touched_controls(),")
+foreach(expected
+    "ui_control_sizes preset_sized_controls() noexcept\n    {\n        ui_control_sizes sizes { default_control_sizes() };\n        sizes.control_height = 24.0f;\n        sizes.row_height = 22.0f;\n        return sizes;\n"
+    "ui_control_sizes preset_touched_controls() noexcept\n    {\n        ui_control_sizes sizes { touch_control_sizes() };\n        sizes.row_height = 40.0f;\n        return sizes;\n")
+    string(FIND "${header}" "${expected}" position)
+    if(position EQUAL -1)
+        message(FATAL_ERROR "A preset does not pass its control sizes as written:\n${expected}")
+    endif()
+endforeach()
+string(FIND "${header}" "preset_control_sizes" position)
+if(NOT position EQUAL -1)
+    message(FATAL_ERROR "A preset adjusts its control sizes to the platform")
+endif()
+file(REMOVE "${presets}/sized.json" "${presets}/touched.json")
 
 # 이름을 적지 않은 파일은 id가 이름이다.
 file(WRITE "${presets}/plain.json" "${style}")

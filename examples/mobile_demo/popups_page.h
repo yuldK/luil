@@ -126,7 +126,7 @@ namespace mobile_demo {
         [[nodiscard]] static std::chrono::year_month_day local_today() noexcept;
 
         bool handle(const luil::app_message& message);
-        [[nodiscard]] page_content build(float width, float scale);
+        [[nodiscard]] page_content build(float width, float scale, const std::shared_ptr<const luil::ui_style>& style = {});
 
         // 떠 있는 드롭다운·컨텍스트 메뉴·필드 메뉴를 popup으로 만든다.
         // 같은 frame에서 build가 만든 element의 자리(bounds)를 쓰므로 build 뒤에 불러야 한다.

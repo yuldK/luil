@@ -174,6 +174,69 @@ TEST_CASE("Widened areas stay inside the clip and the surface", "[ui][hit-size]"
     REQUIRE(owner_at(tree, 151.0f, 130.0f).empty());
 }
 
+TEST_CASE("A button drawn at the built-in size answers over the platform press area", "[ui][hit-size][control-sizes]")
+{
+    constexpr float drawn { luil::default_control_sizes().control_height };
+    for (const auto& [platform, side] : { std::pair { luil::control_platform::ios, 44.0f }, std::pair { luil::control_platform::android, 48.0f } })
+    {
+        CAPTURE(side);
+        auto root { page() };
+        root->put(u8"button", { 100.0f, 100.0f, 120.0f, drawn }).press();
+        const luil::ui_tree tree { tree_of(std::move(root), luil::min_hit_size_of(luil::default_control_sizes(), platform)) };
+
+        // 그림은 그대로이고, 모자란 높이를 위아래로 반씩 넓힌다.
+        const float grown { (side - drawn) / 2.0f };
+        REQUIRE(tree.find(luil::ui_element_id { part_kind, u8"button" })->bounds().height == drawn);
+        REQUIRE(owner_at(tree, 160.0f, 100.0f - grown) == u8"button");
+        REQUIRE(owner_at(tree, 160.0f, 100.0f + drawn + grown - 0.5f) == u8"button");
+        REQUIRE(owner_at(tree, 160.0f, 99.5f - grown).empty());
+        REQUIRE(owner_at(tree, 160.0f, 100.0f + drawn + grown + 0.5f).empty());
+        // 이미 넓은 가로는 넓히지 않는다.
+        REQUIRE(owner_at(tree, 99.0f, 110.0f).empty());
+    }
+
+    auto root { page() };
+    root->put(u8"button", { 100.0f, 100.0f, 120.0f, drawn }).press();
+    const luil::ui_tree tree { tree_of(std::move(root), luil::min_hit_size_of(luil::default_control_sizes(), luil::control_platform::desktop)) };
+    REQUIRE(owner_at(tree, 160.0f, 99.0f).empty());
+}
+
+TEST_CASE("Stacked rows keep the presses on their own drawn area and only the ends widen outward", "[ui][hit-size][control-sizes]")
+{
+    constexpr float top { 100.0f };
+    const std::vector<std::u8string> owners { u8"first", u8"second", u8"third", u8"last" };
+    for (const float row : { luil::default_control_sizes().row_height, luil::default_control_sizes().menu_item_height })
+        for (const bool clipped : { false, true })
+        {
+            CAPTURE(row, clipped);
+            auto root { page() };
+            const float bottom { top + row * static_cast<float>(owners.size()) };
+            part& list { root->put(u8"list", { 0.0f, top, 400.0f, bottom - top }) };
+            list.set_clip_children(clipped);
+            for (std::size_t index { 0 }; index < owners.size(); ++index)
+                list.put(owners[index], { 0.0f, top + row * static_cast<float>(index), 400.0f, row }).press();
+            const luil::ui_tree tree { tree_of(std::move(root), luil::min_hit_size_of(luil::default_control_sizes(), luil::control_platform::android)) };
+
+            // 위 끝, 가운데, 아래 끝의 어디를 눌러도 이웃이 빼앗지 않는다.
+            for (std::size_t index { 0 }; index < owners.size(); ++index)
+            {
+                const float row_top { top + row * static_cast<float>(index) };
+                for (const float inside : { 0.0f, 0.5f, row / 2.0f, row - 0.5f })
+                {
+                    CAPTURE(index, inside);
+                    CHECK(owner_at(tree, 200.0f, row_top + inside) == owners[index]);
+                }
+            }
+
+            // 바깥은 맨 위와 맨 아래 줄의 것이다. 잘라 그리는 부모는 제 상자 밖의 누름을 받지 않는다.
+            const float grown { (48.0f - row) / 2.0f };
+            CHECK(owner_at(tree, 200.0f, top - grown + 0.5f) == (clipped ? std::u8string {} : owners.front()));
+            CHECK(owner_at(tree, 200.0f, bottom + grown - 0.5f) == (clipped ? std::u8string {} : owners.back()));
+            CHECK(owner_at(tree, 200.0f, top - grown - 0.5f).empty());
+            CHECK(owner_at(tree, 200.0f, bottom + grown + 0.5f).empty());
+        }
+}
+
 TEST_CASE("Hidden, disabled and opted-out elements are not widened", "[ui][hit-size]")
 {
     auto root { page() };

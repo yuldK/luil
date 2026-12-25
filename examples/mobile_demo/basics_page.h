@@ -147,7 +147,7 @@ namespace mobile_demo {
         bool handle(const luil::app_message& message);
 
         // 페이지 내용과 그 높이다. width는 내용 영역의 논리 픽셀 폭이다.
-        [[nodiscard]] page_content build(float width, float scale);
+        [[nodiscard]] page_content build(float width, float scale, const std::shared_ptr<const luil::ui_style>& style = {});
 
         // dialog가 열려 있으면 창 전체를 덮는 modal host를 root에 얹는다.
         // 어느 페이지가 보이든 dialog는 창 전체를 덮는다.
@@ -179,7 +179,8 @@ namespace mobile_demo {
         // 멈춰 있으면 잇고, 돌고 있으면 멈춘다.
         void toggle_playback();
         [[nodiscard]] luil::text_input_view make_input_view(const luil::text::text_edit_state& state, luil::text_input_target target) const;
-        [[nodiscard]] std::unique_ptr<luil::stack_element> make_counter_row() const;
+        // `button_side`는 정사각형 단추의 한 변이다.
+        [[nodiscard]] std::unique_ptr<luil::stack_element> make_counter_row(float button_side) const;
         // 별점 설정이다. 손가락 크기(44)의 칸이고, 별 수가 다섯이면 폭 220이다.
         [[nodiscard]] luil::rating_config make_stars_config() const;
         [[nodiscard]] luil::rating_config make_strip_rating_config() const;
@@ -193,8 +194,9 @@ namespace mobile_demo {
         [[nodiscard]] std::unique_ptr<luil::stack_element> make_labeled_picture(std::u8string owner, std::u8string label, luil::image_fit fit, std::u8string description) const;
         [[nodiscard]] std::unique_ptr<luil::stack_element> make_labeled_film(std::u8string owner, std::u8string label, const luil::ui_animated_image& film, std::u8string description) const;
         [[nodiscard]] std::unique_ptr<luil::ui_element> make_playback_button() const;
+        // `field_height`는 입력 상자의 높이다. 오류 줄의 높이는 따로 더한다.
         [[nodiscard]] std::unique_ptr<luil::stack_element> make_labeled_input(
-            std::u8string owner, std::u8string label, luil::ui_element_kind input_kind, luil::text_input_view view, luil::text_input_config input) const;
+            float field_height, std::u8string owner, std::u8string label, luil::ui_element_kind input_kind, luil::text_input_view view, luil::text_input_config input) const;
 
         // 그림은 만들 때 한 번 준비되는 불변 값이라 페이지가 들고 있는다 —
         // frame마다 config에 실리는 것은 손잡이뿐이다 (image-design.md).

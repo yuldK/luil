@@ -167,8 +167,9 @@ namespace mobile_demo {
         return false;
     }
 
-    page_content sheets_page::build(const float width, const float scale)
+    page_content sheets_page::build(const float width, const float scale, const std::shared_ptr<const luil::ui_style>& style)
     {
+        const luil::ui_metrics& metrics { metrics_of(style) };
         page_column column { u8"sheets", width, scale };
         column.note(u8"sheets-note-1", u8"열린 시트·멈춤점·목록 스크롤은 앱 상태다.");
         column.note(u8"sheets-note-2", u8"돌리거나 화면을 나눠도 그대로 남는다.");
@@ -176,7 +177,7 @@ namespace mobile_demo {
 
         luil::wrap_config grid {};
         grid.item_width = 120.0f;
-        grid.item_height = touch_height;
+        grid.item_height = pressable_height(metrics.controls.control_height);
         grid.spacing = 8.0f;
         grid.line_spacing = 8.0f;
         auto buttons { std::make_unique<luil::wrap_element>(luil::ui_element_id { kind_layout, u8"sheet-buttons" }, grid) };
@@ -191,7 +192,7 @@ namespace mobile_demo {
         adaptive.label = u8"600dp부터 아래 시트를 옆 시트로";
         adaptive.checked = adaptive_;
         adaptive.toggle = luil::make_message_action(sheet_adaptive_intent { adaptive_ == false });
-        column.add(std::make_unique<luil::check_element>(std::move(adaptive)), touch_height, std::min(width - 2.0f * page_padding, 360.0f));
+        column.add(std::make_unique<luil::check_element>(std::move(adaptive)), pressable_height(metrics.controls.row_height), std::min(width - 2.0f * page_padding, 360.0f));
         column.gap(12.0f);
         column.body(u8"sheets-dismissed", u8"마지막으로 닫은 계기: " + (last_dismiss_.has_value() ? reason_name(*last_dismiss_) : std::u8string { u8"없음" }));
         return column.finish();
@@ -229,6 +230,7 @@ namespace mobile_demo {
     {
         if (open_.has_value() == false)
             return;
+        const float button_height { pressable_height(metrics_of(style).controls.control_height) };
         luil::sheet_host_config sheet { config(now) };
         const float logical_height { height / scale };
         const luil::sheet_kind kind { luil::resolve_sheet_kind(sheet, width / scale) };
@@ -262,7 +264,7 @@ namespace mobile_demo {
             row->add(make_button(u8"system", u8"시스템", luil::make_message_action(orientation_intent { luil::screen_orientation::system })), 68.0f);
         }
         row->add(make_button(u8"close", u8"닫기", luil::make_message_action(sheet_dismiss_intent { luil::sheet_dismiss_reason::scrim })), 68.0f);
-        content->add(std::move(row), touch_height);
+        content->add(std::move(row), button_height);
 
         // 아래 시트만이다 (옆 시트와 서랍에는 멈춤점이 없다). 단추가 같은 놓기를 되풀이하고, 글이 스프링의 상태를 말한다.
         if (kind == luil::sheet_kind::bottom)
@@ -275,9 +277,9 @@ namespace mobile_demo {
             motion_config.direction = luil::stack_direction::row;
             motion_config.spacing = sheet_spacing;
             auto motion_row { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"sheet-motion-row" }, motion_config) };
-            motion_row->add(make_button(u8"fling", u8"튕기기", luil::make_message_action(sheet_release_intent { make_fling(sheet, logical_height) })), { .length = fling_width, .cross_length = touch_height });
+            motion_row->add(make_button(u8"fling", u8"튕기기", luil::make_message_action(sheet_release_intent { make_fling(sheet, logical_height) })), { .length = fling_width, .cross_length = button_height });
             auto state_text { demo::make_sentence({ kind_text, u8"sheets-motion" }, std::move(state), note_text_size, luil::label_color_role::dim, note_line_height) };
-            const float motion_height { std::max(touch_height, demo::fitted_height(*state_text, sheet_width - 2.0f * page_padding - fling_width - sheet_spacing, scale)) };
+            const float motion_height { std::max(button_height, demo::fitted_height(*state_text, sheet_width - 2.0f * page_padding - fling_width - sheet_spacing, scale)) };
             motion_row->add_flexible(std::move(state_text));
             content->add(std::move(motion_row), motion_height);
         }

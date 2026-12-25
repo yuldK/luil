@@ -29,9 +29,9 @@ namespace mobile_demo {
         return false;
     }
 
-    page_content groups_page::build(const float width, const float scale)
+    page_content groups_page::build(const float width, const float scale, const std::shared_ptr<const luil::ui_style>& style)
     {
-        static_cast<void>(scale);
+        const luil::ui_metrics& metrics { metrics_of(style) };
 
         // 라디오 묶음이다: 접이식 섹션의 내용으로 넣는다.
         luil::choice_group_config coffee {};
@@ -42,7 +42,7 @@ namespace mobile_demo {
         coffee.select = [](const std::u8string& value) { return luil::make_app_action(coffee_intent { value }); };
         // 묶음의 이름이 「무엇을 고르는 중인가」다. 화면의 머리글과 같은 말을 적는다.
         coffee.name = u8"음료";
-        const float coffee_height { luil::choice_group_element::height_for(coffee) };
+        const float coffee_height { luil::choice_group_element::height_for(coffee, metrics) };
 
         luil::stack_config inner_config {};
         inner_config.padding = luil::edge_insets::all(8.0f);
@@ -56,7 +56,7 @@ namespace mobile_demo {
         advanced.content_height = coffee_height + 16.0f;
         // 절대 메시지 하나로 제목 줄 누름(지금 상태의 반대)과 보조 기술의 Expand·Collapse가 함께 선다.
         advanced.set_collapsed = [](const bool collapsed) { return luil::make_app_action(group_collapse_intent { collapsed }); };
-        const float group_height { luil::group_element::height_for(advanced) };
+        const float group_height { luil::group_element::height_for(advanced, metrics) };
         auto group { std::make_unique<luil::group_element>(std::move(advanced), std::move(inner)) };
 
         // 선택 묶음이다: 폰 화면에서는 slot 폭을 같은 크기로 나눠 갖는다.
@@ -68,7 +68,7 @@ namespace mobile_demo {
         view.selected = view_;
         view.select = [](const std::u8string& value) { return luil::make_app_action(view_intent { value }); };
         view.name = u8"보기 방식";
-        const float view_height { luil::choice_group_element::height_for(view) };
+        const float view_height { luil::choice_group_element::height_for(view, metrics) };
 
         page_column column { u8"groups", width, scale };
         column.note(u8"groups-hint", u8"제목 줄을 누르면 접힌다.");

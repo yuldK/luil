@@ -88,7 +88,7 @@ namespace mobile_demo {
     {
     public:
         bool handle(const luil::app_message& message);
-        [[nodiscard]] page_content build(float width, float scale);
+        [[nodiscard]] page_content build(float width, float scale, const std::shared_ptr<const luil::ui_style>& style = {});
 
         // 화면 오른쪽 아래에 쌓이는 토스트 오버레이와 안내 풍선이다.
         // 어느 페이지가 보이든 창 전체 위에 얹는다. 토스트도 풍선도 없으면 nullptr다. 풍선은 끝에 서서 Tab 순서의 끝이다.
@@ -137,7 +137,7 @@ namespace mobile_demo {
         // 다루는 중이면 시계를 멈추고, 끝났으면 다시 흘린다.
         void attend(std::u8string_view id, bool attended);
         // 안내 풍선 구역(대상 단추, 여는 단추 둘, 상태 설명)을 페이지에 더한다.
-        void add_tip_section(page_column& column, float width, float scale);
+        void add_tip_section(page_column& column, float width, float scale, float button_height);
         void finish_tip(std::u8string reason);
         [[nodiscard]] std::unique_ptr<luil::ui_element> make_tip(const luil::ui_element* scope);
         [[nodiscard]] std::unique_ptr<luil::ui_element> make_toast_stack() const;

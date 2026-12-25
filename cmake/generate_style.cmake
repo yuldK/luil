@@ -286,7 +286,8 @@ set(font_weight_fields
 
 # `metrics.controls`다 (`ui_control_sizes`). 짝은 `key|field|최솟값`이다. 간격과 최소 누름 자리는 0이 뜻을 갖고, 나머지는
 # 크기라 1보다 작을 수 없다.
-#  - `base`는 칸을 덮을 바탕이다. 빠지면 플랫폼의 내장 기본이고, `touch`는 손가락에 맞는 크기(`touch_control_sizes`)다.
+#  - `base`는 칸을 덮을 바탕이다. 빠지면 어느 플랫폼에서나 데스크톱 크기인 내장 기본(`default_control_sizes`)이고,
+#    `touch`는 손가락에 맞는 크기(`touch_control_sizes`)다. 적은 칸은 어느 플랫폼에서나 그 숫자다.
 #    터치 값을 파일에 숫자로 되풀이하지 않게 한다.
 set(control_size_fields
     "controlHeight|control_height|1"
@@ -376,8 +377,8 @@ function(luil_style_component output_variable json_key cpp_field field_specs)
     set(${output_variable} "${text}" PARENT_SCOPE)
 endfunction()
 
-# 컨트롤 크기를 플랫폼의 내장 기본 위에 덮는 함수(`function_name`)로 적는다. 칸이 없으면 아무것도 적지 않는다.
-#  - 지정 초기화로 적으면 빠진 칸이 데스크톱 값이 된다. 기본은 컴파일하는 플랫폼이 정하므로 준 칸만 고쳐 적는다.
+# 컨트롤 크기를 바탕 위에 덮는 함수(`function_name`)로 적는다. 칸이 없으면 아무것도 적지 않는다.
+#  - 바탕은 함수로 부르고 준 칸만 고쳐 적는다. `touch`의 값은 컴파일하는 플랫폼이 정하므로 숫자로 옮겨 적을 수 없다.
 function(luil_style_control_sizes output_variable metrics_json function_name)
     set(path "metrics.controls")
     set(${output_variable} "" PARENT_SCOPE)
@@ -430,9 +431,9 @@ function(luil_style_colors output_variable)
 endfunction()
 
 # 모양 세트의 칸(metrics와 컴포넌트 칸)을 지정 초기화로 적는다.
-#  - 컨트롤 크기를 적은 파일이면 `functions_variable`에 그 값을 짓는 함수(`controls_function`)가 서고, metrics는
-#    `controls_value`로 그 값을 받는다. `controls_value`는 그 함수를 부르는 C++ 식이다.
-function(luil_style_shape output_variable functions_variable controls_function controls_value)
+#  - 컨트롤 크기를 적은 파일이면 `functions_variable`에 그 값을 짓는 함수(`controls_function`)가 서고, metrics는 그 함수가
+#    답한 값을 그대로 받는다.
+function(luil_style_shape output_variable functions_variable controls_function)
     # 치수는 논리 픽셀이라 위가 열려 있다 (상한은 실수 방지용이다).
     luil_style_numbers(metrics_text "metrics" "${metric_fields}" "" 0 1000 "fontWeights" "controls")
     # 굵기 묶음과 컨트롤 크기는 metrics의 마지막 두 칸이다 (struct 선언 순서). 닫는 줄 앞에 끼운다.
@@ -443,7 +444,7 @@ function(luil_style_shape output_variable functions_variable controls_function c
     endif()
     luil_style_control_sizes(functions_text "${metrics_json}" "${controls_function}")
     if(NOT functions_text STREQUAL "")
-        string(REGEX REPLACE "        },\n$" "            .controls = ${controls_value},\n        },\n" metrics_text "${metrics_text}")
+        string(REGEX REPLACE "        },\n$" "            .controls = ${controls_function}(),\n        },\n" metrics_text "${metrics_text}")
     endif()
 
     set(components_text "")
@@ -739,7 +740,7 @@ if(DEFINED INPUT_FILE)
     luil_style_read_file(style_json style_name "${INPUT_FILE}")
     luil_style_expect_keys("${style_json}" "root" "${color_keys};metrics" ${component_keys} label description accents)
     luil_style_colors(colors_text)
-    luil_style_shape(shape_text controls_text "default_style_controls" "default_style_controls()")
+    luil_style_shape(shape_text controls_text "default_style_controls")
 
     set(output_text "#pragma once\n\n")
     string(APPEND output_text "// 스타일 JSON에서 생성된 파일이다. 직접 고치지 않는다.\n")
@@ -863,7 +864,7 @@ foreach(preset_id IN LISTS preset_ids)
         string(APPEND row "            .colors = &${prefix}_colors,\n")
     endif()
     if(has_shape)
-        luil_style_shape(shape_text controls_text "${prefix}_controls" "preset_control_sizes(${prefix}_controls())")
+        luil_style_shape(shape_text controls_text "${prefix}_controls")
         string(APPEND output_text "${controls_text}    inline constexpr ui_shape_style ${prefix}_shape {\n${shape_text}    };\n")
         string(APPEND row "            .shape = &${prefix}_shape,\n")
     endif()

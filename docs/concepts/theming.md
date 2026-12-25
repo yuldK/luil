@@ -138,13 +138,14 @@ current_style = chosen_preset;                             // 뺀다
 
 ### 컨트롤 크기
 
-단추·체크·선택 묶음·메뉴 줄·강조색 견본 같은 컨트롤의 크기는 `ui_metrics::controls`(`ui_control_sizes`, JSON `metrics.controls`)에 있다. 내장 기본은 플랫폼마다 달라 데스크톱은 마우스, iOS와 Android는 손가락에 맞는 크기다.
+단추·체크·선택 묶음·메뉴 줄·강조색 견본 같은 컨트롤의 크기는 `ui_metrics::controls`(`ui_control_sizes`, JSON `metrics.controls`)에 있다. 내장 기본은 어느 플랫폼에서나 같은 데스크톱 크기라, 라이브러리를 올리는 것만으로 기존 화면의 배치가 달라지지 않는다. iOS와 Android는 누름 자리만 플랫폼의 값(44, 48)으로 넓힌다.
 
 - 앱이 stack의 길이를 정하는 산수에는 `check_element::height_for(config, metrics)` 같은 높이 함수를 쓰고, 배치에 싣는 스타일의 치수를 준다.
-- `check_row_height` 같은 `inline constexpr`는 데스크톱의 기본값이다. 그것으로 잡은 자리가 스타일의 크기보다 작으면 컨트롤이 자리에 맞춰 줄어든다.
+- 손가락에 맞는 높이는 앱이 고른다. 모양 세트 `touch`를 고르거나 `metrics.controls`에 `touch_control_sizes()`를 넣는다. 프리셋이 숫자로 적은 칸은 어느 플랫폼에서나 그 숫자다.
+- `check_row_height` 같은 `inline constexpr`는 기본 크기다. 그것으로 잡은 자리가 스타일의 크기보다 작으면 컨트롤이 자리에 맞춰 줄어든다.
 - 작은 요소의 누름 자리는 `min_hit_size`가 그림과 따로 넓힌다.
 
-표와 플랫폼별 값은 [컨트롤 크기](../theme-preset-design.md#컨트롤-크기)에 있다.
+표와 플랫폼별 손가락 크기는 [컨트롤 크기](../theme-preset-design.md#컨트롤-크기)에 있다.
 
 ### 컴포넌트 칸 — 공용 스타일
 
