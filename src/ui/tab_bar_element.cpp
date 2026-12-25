@@ -923,7 +923,8 @@ namespace luil {
                     draw_badge_dot(context, right - radius, box.y + box.height / 2.0f, radius, badge.tone);
                     return right - 2.0f * radius;
                 }
-                const float height { badge_element::height_for({ .font_size = tab_badge_font_size }) * scale };
+                // 알약은 커진 글자를 따라 높아지되 탭보다 높지 않다.
+                const float height { fitted_extent(badge_pill_height(tab_badge_font_size), badge_element::height_for({ .font_size = tab_badge_font_size }), box.height / scale) * scale };
                 const float width { std::min(badge_pill_width(context, badge.text, badge.tone, tab_badge_font_size, glyph), right - left) };
                 draw_badge_pill(context, { right - width, box.y + (box.height - height) / 2.0f, width, height }, badge.text, badge.tone, tab_badge_font_size, glyph, badge.spinning);
                 return right - width;

@@ -1,12 +1,25 @@
 #include "luil/ui/badge_element.h"
 
+#include "luil/ui/font_scale.h"
 #include "luil/ui/label_element.h"
 #include "luil/ui/ui_element.h"
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <limits>
+#include <string_view>
+
 namespace {
     constexpr luil::ui_element_kind kind_badge { luil::application_element_kind(0) };
+
+    // 시스템 글자 크기 표는 전역이다. test가 중간에 그만두어도 비운다.
+    struct font_scale_reset
+    {
+        ~font_scale_reset()
+        {
+            static_cast<void>(luil::set_system_font_sizes({}));
+        }
+    };
 }
 
 TEST_CASE("A badge is as tall as a label of the same size", "[ui][badge]")
@@ -15,6 +28,27 @@ TEST_CASE("A badge is as tall as a label of the same size", "[ui][badge]")
     STATIC_REQUIRE(luil::badge_element::height_for(luil::badge_config {}) == 18.0f);
     STATIC_REQUIRE(luil::badge_element::height_for(luil::badge_config { .font_size = 13.0f }) == 20.0f);
     REQUIRE(luil::badge_element::height_for(luil::badge_config { .font_size = 11.0f }) == luil::label_element::height_for(luil::label_config { .font_size = 11.0f }));
+}
+
+TEST_CASE("A badge grows in proportion to a large text size and keeps its usual size below one", "[ui][badge][font-scale]")
+{
+    const font_scale_reset reset {};
+    // 글자마다 글자 크기의 절반 폭이다.
+    const luil::text_measurer half_width { [](const std::u8string_view text, const float size) { return static_cast<float>(text.size()) * size * 0.5f; } };
+    const luil::measure_context context { .scale = 1.0f, .measurer = &half_width };
+    const luil::badge_element badge { luil::ui_element_id { kind_badge }, luil::badge_config { .text = u8"1234", .font_size = 12.0f } };
+    const auto wanted = [&] { return badge.preferred_size(context, std::numeric_limits<float>::infinity()).value_or(luil::size_f {}); };
+
+    REQUIRE(wanted() == luil::size_f { 24.0f + 12.0f, 19.0f });
+    REQUIRE(luil::set_system_font_sizes({ 0.0f, 1.0f }));
+    REQUIRE(wanted() == luil::size_f { 24.0f + 12.0f, 19.0f });
+
+    // 글, 위아래 여백, 좌우 여백이 모두 두 배다.
+    REQUIRE(luil::set_system_font_sizes({ 0.0f, 2.0f }));
+    REQUIRE(wanted() == luil::size_f { 48.0f + 24.0f, 38.0f });
+
+    REQUIRE(luil::set_system_font_sizes({ 0.0f, 0.5f }));
+    REQUIRE(wanted() == luil::size_f { 12.0f + 12.0f, 19.0f });
 }
 
 TEST_CASE("A badge says severity with a glyph, not with colour alone", "[ui][badge]")

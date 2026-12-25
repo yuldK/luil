@@ -45,9 +45,10 @@ namespace luil {
     public:
         badge_element(ui_element_id id, badge_config config);
 
-        // 이 설정으로 배지가 차지할 높이다 (논리 픽셀).
+        // 이 설정으로 시스템 글자 배율이 1일 때 배지가 차지할 높이다 (논리 픽셀).
         // 글자 크기 + 7이다. 라벨 한 줄의 기본 높이와 같은 식이라 같은 줄에 나란히 서면 높이가 맞는다.
-        //  - 시스템 글자 크기 표(`set_system_font_sizes`)가 서면 라벨 줄은 커진 글자를 따르고 배지는 그대로라 어긋난다.
+        //  - 상수식이라 시스템 글자 크기를 읽지 못한다. 글자를 키운 화면의 높이는 `preferred_size`가 답한다. 이 높이로 고정해
+        //    담으면 커진 글자의 위아래가 알약을 넘는다.
         [[nodiscard]] static constexpr float height_for(const badge_config& config) noexcept
         {
             return config.font_size + 7.0f;
@@ -61,7 +62,8 @@ namespace luil {
         }
 
         void arrange(const arrange_context& context) override;
-        // 글과 글리프를 담는 알약 폭(그리기와 같은 식)과 `height_for` 높이다.
+        // 글과 글리프를 담는 알약 폭(그리기와 같은 식)과 높이다. 높이는 `height_for`이고 시스템 글자를 키우면 글자가 커진
+        // 비율로 높다.
         [[nodiscard]] std::optional<size_f> preferred_size(const measure_context& context, float available_width) const override;
         void draw(draw_context& context, const interaction_snapshot& interaction) const override;
         [[nodiscard]] access_info accessibility() const override;

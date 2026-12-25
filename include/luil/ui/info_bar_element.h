@@ -19,7 +19,7 @@ namespace luil {
     // 제목과 본문을 놓는 배치다.
     enum class info_bar_layout
     {
-        // 제목 아래에 본문이 선다 (기본). 본문은 폭에서 줄을 바꾼다.
+        // 제목 아래에 본문이 선다 (기본). 둘 다 폭에서 줄을 바꾼다.
         stacked,
         // 제목 뒤에 본문이 같은 줄에 선다. 본문은 흐린 색이고 줄을 바꾸지 않는다(`max_lines`는 읽지 않는다).
         //  - 폭이 모자라면 본문의 끝부터 줄이고, 본문이 다 사라진 뒤에야 제목의 끝을 줄인다.
@@ -31,7 +31,7 @@ namespace luil {
         // 막대와 두 단추의 owner다.
         std::u8string owner {};
         ui_severity severity { ui_severity::info };
-        // 한 줄이다. 길면 끝을 줄인다. 비면 줄이 서지 않는다.
+        // 폭에서 줄을 바꾸고 막대가 그만큼 높아진다. 비면 줄이 서지 않는다. `inline_text`에서는 한 줄이다.
         std::u8string title {};
         // 폭에서 줄을 바꾼다. 규칙은 label의 `wrap`과 같다.
         std::u8string message {};
@@ -76,7 +76,7 @@ namespace luil {
     };
 
     // 화면 안에 남아 있는 상태 알림이다. 토스트는 시간이 지나면 사라지지만 막대는 사용자가 닫거나 앱이 지울 때까지 남는다.
-    // 심각도 글리프, 한 줄 제목, 줄이 바뀌는 본문, 동작 단추 하나, 닫기 단추를 담는다.
+    // 심각도 글리프, 제목, 본문, 동작 단추 하나, 닫기 단추를 담는다.
     //
     // root는 `alert` 몸통이다. 바탕·테·글리프·제목·본문은 root가 직접 그리므로 접근 tree에 글 노드가 따로 서지 않는다.
     // 자식은 최대 둘(`info_bar_action`·`info_bar_close`)이고 둘 다 손 모양 커서이며 Tab 자리다.
@@ -112,6 +112,7 @@ namespace luil {
             float top_padding { 0.0f };
             float text_width { 0.0f };
             float title_height { 0.0f };
+            text_block_layout title {};
             text_block_layout message {};
             // `inline_text`에서 제목과 본문의 폭이다.
             float inline_title_width { 0.0f };

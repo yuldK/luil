@@ -2,12 +2,15 @@
 
 #include "luil/ui/dialog_elements.h"
 #include "luil/ui/label_element.h"
+#include "ui/control_fit.h"
 #include "ui/default_text.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <limits>
 #include <numbers>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -45,6 +48,21 @@ namespace luil {
                 return { -1.0, 0.0 };
             const double radians { folded * std::numbers::pi / 180.0 };
             return { std::cos(radians), std::sin(radians) };
+        }
+
+        // 줌 단추 줄의 폭이다 (논리 픽셀, 글자 배율 1).
+        constexpr float control_button_width { 56.0f };
+        constexpr float control_label_width { 64.0f };
+        constexpr float control_gap { 4.0f };
+
+        // 배율의 글이다. 정수로 옮겨 적는다. 실수를 글로 바꾸면 소수점이 앱의 C 로캘을 따라 '.'이 아닐 수 있다.
+        //  - 정수에 담을 수 없는 배율은 상한에서 멈춘다.
+        [[nodiscard]] std::u8string percent_text(const float zoom)
+        {
+            const std::string digits { std::to_string(std::llround(std::min(static_cast<double>(zoom) * 100.0, 1.0e18))) };
+            std::u8string text { digits.begin(), digits.end() };
+            text += u8'%';
+            return text;
         }
 
         [[nodiscard]] bool valid_config(const zoom_view_config& config) noexcept
@@ -439,12 +457,9 @@ namespace luil {
             return [change, factor](const ui_action_context&) -> std::vector<input_action> { return { change(factor, {}) }; };
         };
         button(ui_element_kind::zoom_decrease, config.decrease_label, default_text::zoom_decrease(), zoom_action(1.0f / 1.2f), config.view.zoom_by != nullptr && config.view.zoom > config.view.minimum_zoom);
-        // 정수로 옮겨 적는다. 실수를 글로 바꾸면 소수점이 앱의 C 로캘을 따라 '.'이 아닐 수 있다.
-        //  - 정수에 담을 수 없는 배율은 상한에서 멈춘다.
-        const double scaled { static_cast<double>(std::clamp(config.view.zoom, config.view.minimum_zoom, config.view.maximum_zoom)) * 100.0 };
-        std::string percent { std::to_string(std::llround(std::min(scaled, 1.0e18))) };
-        percent += "%";
-        add_child(std::make_unique<label_element>(ui_element_id { ui_element_kind::zoom_label, config.view.owner }, label_config { .text = std::u8string { percent.begin(), percent.end() } }));
+        longest_percent_ = percent_text(config.view.maximum_zoom);
+        std::u8string percent { percent_text(std::clamp(config.view.zoom, config.view.minimum_zoom, config.view.maximum_zoom)) };
+        add_child(std::make_unique<label_element>(ui_element_id { ui_element_kind::zoom_label, config.view.owner }, label_config { .text = std::move(percent) }));
         button(ui_element_kind::zoom_increase, config.increase_label, default_text::zoom_increase(), zoom_action(1.2f), config.view.zoom_by != nullptr && config.view.zoom < config.view.maximum_zoom);
         if (config.view.content_bounds.has_value())
             button(
@@ -457,16 +472,72 @@ namespace luil {
         set_bounds(context.slot);
         const float scale { std::isfinite(context.scale) && context.scale > 0.0f ? context.scale : 1.0f };
         const float gaps { static_cast<float>(children().size() - 1u) };
-        const float natural { (64.0f + gaps * 60.0f) * scale };
-        const float fit { std::clamp(context.slot.width / natural, 0.0f, 1.0f) };
-        float x { context.slot.x };
+        // 글자 배율 1의 폭만큼을 받지 못한 줄은 모든 부품을 같은 비율로 줄인다.
+        const float usual { (control_label_width + gaps * (control_button_width + control_gap)) * scale };
+        const float fit { std::clamp(context.slot.width / usual, 0.0f, 1.0f) };
+
+        const measure_context measure { context.measure() };
+        std::vector<float> widths {};
+        float label { 0.0f };
+        float buttons { 0.0f };
         for (const std::unique_ptr<ui_element>& child : children())
         {
-            const float width { (child->id().kind == ui_element_kind::zoom_label ? 64.0f : 56.0f) * scale * fit };
-            child->set_parent_enabled(enabled());
-            child->arrange(context.for_child({ x, context.slot.y, width, context.slot.height }));
-            x += width + 4.0f * scale * fit;
+            const float width { wanted_width(*child, measure) };
+            widths.push_back(width);
+            (child->id().kind == ui_element_kind::zoom_label ? label : buttons) += width;
         }
+        // 글자가 커져 늘어난 몫이 자리에 다 들지 않으면 단추만 더 줄인다. 배율 값은 줄이면 다른 값으로 읽힌다.
+        float button_fit { fit };
+        if (label > control_label_width || buttons > gaps * control_button_width)
+        {
+            const float room { context.slot.width - (label + gaps * control_gap) * scale * fit };
+            button_fit = std::clamp(room / (buttons * scale), 0.0f, 1.0f);
+        }
+
+        float x { context.slot.x };
+        for (std::size_t index { 0 }; index < widths.size(); ++index)
+        {
+            ui_element& child { *children()[index] };
+            const float width { widths[index] * scale * (child.id().kind == ui_element_kind::zoom_label ? fit : button_fit) };
+            child.set_parent_enabled(enabled());
+            child.arrange(context.for_child({ x, context.slot.y, width, context.slot.height }));
+            x += width + control_gap * scale * fit;
+        }
+    }
+
+    float zoom_controls_element::wanted_width(const ui_element& child, const measure_context& context) const
+    {
+        const float unlimited { std::numeric_limits<float>::infinity() };
+        const bool label { child.id().kind == ui_element_kind::zoom_label };
+        const float usual { label ? control_label_width : control_button_width };
+        const float growth { text_growth(label ? label_config {}.font_size : context.style_metrics().body_font_size) };
+        if (growth <= 1.0f)
+            return usual;
+        if (label == false)
+            return std::clamp(child.preferred_size(context, unlimited).value_or(size_f {}).width, usual, usual * growth);
+
+        // 자릿수가 같아도 숫자마다 폭이 다른 글꼴이 있다. 가장 넓은 숫자로 채운 글이 가장 긴 글이다.
+        float widest { usual };
+        for (char8_t digit { u8'0' }; digit <= u8'9'; ++digit)
+        {
+            std::u8string text { longest_percent_ };
+            std::fill(text.begin(), text.end() - 1, digit);
+            const label_element sample { child.id(), label_config { .text = std::move(text) } };
+            widest = std::max(widest, sample.preferred_size(context, unlimited).value_or(size_f {}).width);
+        }
+        return std::min(widest, usual * growth);
+    }
+
+    std::optional<size_f> zoom_controls_element::preferred_size(const measure_context& context, const float available_width) const
+    {
+        static_cast<void>(available_width);
+        size_f size { control_gap * static_cast<float>(children().size() - 1u), 0.0f };
+        for (const std::unique_ptr<ui_element>& child : children())
+        {
+            size.width += wanted_width(*child, context);
+            size.height = std::max(size.height, child->preferred_size(context, std::numeric_limits<float>::infinity()).value_or(size_f {}).height);
+        }
+        return size;
     }
 
     void zoom_controls_element::draw(draw_context& context, const interaction_snapshot& interaction) const

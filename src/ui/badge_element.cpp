@@ -35,6 +35,6 @@ namespace luil {
     {
         static_cast<void>(available_width);
         const float text_width { std::ceil(context.text_width(config_.text, config_.font_size)) };
-        return size_f { badge_pill_width_for(text_width, config_.text.empty() == false, config_.tone, config_.font_size), height_for(config_) };
+        return size_f { badge_pill_width_for(text_width, config_.text.empty() == false, config_.tone, config_.font_size), badge_pill_height(config_.font_size) };
     }
 }

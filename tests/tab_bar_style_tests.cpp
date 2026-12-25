@@ -7,6 +7,7 @@
 #include "luil/theme/ui_theme.h"
 #include "luil/ui/accessibility.h"
 #include "luil/ui/app_message.h"
+#include "luil/ui/font_scale.h"
 #include "luil/ui/layer_element.h"
 #include "luil/ui/tab_bar_element.h"
 #include "luil/ui/ui_element.h"
@@ -16,6 +17,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <memory>
 #include <optional>
@@ -608,6 +610,58 @@ TEST_CASE("A neutral or accent badge makes room for the app's glyph and severity
     const luil::update_context moving { .now = at(1000) };
     REQUIRE(tab_at(bar_of(*tree), 0).next_update(moving, {}).has_value());
     REQUIRE(tab_at(bar_of(*tree), 1).next_update(moving, {}).has_value() == false);
+}
+
+TEST_CASE("A tab badge grows with the system text size and stays inside the tab", "[ui][raster][tab][badge][font-scale]")
+{
+    // 시스템 글자 크기 표는 전역이다. test가 중간에 그만두어도 비운다.
+    struct font_scale_reset
+    {
+        ~font_scale_reset()
+        {
+            static_cast<void>(luil::set_system_font_sizes({}));
+        }
+    };
+
+    const font_scale_reset reset {};
+    // 고르지 않은 탭의 강조 배지에서 강조색으로 꽉 찬 화소의 수다. 가장 긴 세로줄, 탭의 맨 위 줄, 가운데 줄이다.
+    struct pill_ink
+    {
+        int height { 0 };
+        int top { 0 };
+        int middle { 0 };
+    };
+    const auto draw_pill = [] {
+        luil::tab_bar_config config { make_config(1) };
+        config.items[0].badge = luil::tab_badge { .text = u8"2", .tone = luil::badge_tone::accent };
+        const auto tree { bar_tree(std::move(config), 400.0f) };
+        const auto palette { luil::color_palette_for(luil::color_theme::dark) };
+        luil::testing::raster_frame frame { 400, 36, palette, 1.0f };
+        frame.draw(*tree, {}, at(1000));
+        pill_ink ink {};
+        for (int x { 0 }; x < 400; ++x)
+        {
+            int rows { 0 };
+            for (int y { 0 }; y < 36; ++y)
+                rows += frame.pixel_at(x, y) == palette.accent ? 1 : 0;
+            ink.height = std::max(ink.height, rows);
+            ink.top += frame.pixel_at(x, 0) == palette.accent ? 1 : 0;
+            ink.middle += frame.pixel_at(x, 18) == palette.accent ? 1 : 0;
+        }
+        return ink;
+    };
+
+    // 높이 17이 탭의 가운데(9.5부터 26.5까지)에 서서 꽉 찬 줄은 열여섯이다.
+    REQUIRE(draw_pill().height == 16);
+    // 높이 34다. 둥근 끝의 맨 위와 아래 줄은 옅다.
+    REQUIRE(luil::set_system_font_sizes({ 0.0f, 2.0f }));
+    REQUIRE(draw_pill().height >= 32);
+    REQUIRE(draw_pill().top == 0);
+    // 글자가 세 배면 51이 되지만 탭의 높이에서 멈춘다. 탭 밖으로 나갔다면 둥근 끝이 잘려 맨 위 줄도 넓다.
+    REQUIRE(luil::set_system_font_sizes({ 0.0f, 3.0f }));
+    const pill_ink capped { draw_pill() };
+    REQUIRE(capped.height >= 34);
+    REQUIRE(capped.top * 2 < capped.middle);
 }
 
 TEST_CASE("A preview freezes the busy arc and spinning badge unless animated", "[ui][raster][tab][preview]")

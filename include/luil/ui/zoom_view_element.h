@@ -137,11 +137,22 @@ namespace luil {
     };
 
     // 축소·배율·확대·맞춤 단추다. 맞춤은 내용 경계를 받은 때만 선다.
+    //  - 단추는 56, 배율 값은 64이고 사이는 4다 (논리 픽셀). 시스템 글자를 키우면 글이 드는 만큼, 많아도 글자가 커진 비율만큼
+    //    넓어진다. 배율 값의 폭은 `maximum_zoom`의 글에서 정해 배율이 바뀌어도 단추가 움직이지 않는다.
+    //  - 받은 폭이 모자라면 배율 값의 폭을 먼저 지키고 단추를 줄인다. 글자를 키운 화면의 폭은 `preferred_size`로 묻는다.
     class zoom_controls_element final : public ui_element
     {
     public:
         explicit zoom_controls_element(zoom_controls_config config);
         void arrange(const arrange_context& context) override;
         void draw(draw_context& context, const interaction_snapshot& interaction) const override;
+        [[nodiscard]] std::optional<size_f> preferred_size(const measure_context& context, float available_width) const override;
+
+    private:
+        // 자식의 폭이다 (논리 픽셀).
+        [[nodiscard]] float wanted_width(const ui_element& child, const measure_context& context) const;
+
+        // 가장 큰 배율의 글이다.
+        std::u8string longest_percent_ {};
     };
 }

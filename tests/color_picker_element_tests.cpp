@@ -7,6 +7,7 @@
 #include "luil/ui/app_message.h"
 #include "luil/ui/dialog_elements.h"
 #include "luil/ui/dropdown_element.h"
+#include "luil/ui/font_scale.h"
 #include "luil/ui/ui_element.h"
 #include "luil/ui/ui_events.h"
 #include "luil/ui/ui_interaction.h"
@@ -266,6 +267,41 @@ TEST_CASE("The logical size is the plane, the bars, the swatch line and the pres
     touch.plane_size = 100.0f;
     touch.bar_height = 32.0f;
     REQUIRE(luil::color_picker_element::size_for(touch, desktop_metrics()) == luil::size_f { 100.0f, 100.0f + 40.0f + 40.0f + 40.0f });
+}
+
+TEST_CASE("The hex field widens with the text and the body follows it past the plane", "[ui][color-picker][font-scale]")
+{
+    // 시스템 글자 크기 표는 전역이다. test가 중간에 그만두어도 비운다.
+    struct font_scale_reset
+    {
+        ~font_scale_reset()
+        {
+            static_cast<void>(luil::set_system_font_sizes({}));
+        }
+    };
+
+    const font_scale_reset reset {};
+    REQUIRE(luil::set_system_font_sizes({ 0.0f, 2.0f }));
+    // 칸은 96의 두 배이고 견본(32)과 간격(8)을 더한 줄이 판(200)보다 넓다. 판과 막대는 그대로다.
+    const luil::size_f size { luil::color_picker_element::size_for(make_full_config(), desktop_metrics()) };
+    REQUIRE(size.width == 232.0f);
+    const auto picker { make_picker(make_full_config(), { 10.0f, 20.0f, size.width, size.height }) };
+    REQUIRE(picker->bounds().width == 232.0f);
+    REQUIRE(picker->bounds().height == size.height);
+    REQUIRE(find(*picker, plane_id).bounds().width == 200.0f);
+    REQUIRE(find(*picker, hue_id).bounds().width == 200.0f);
+    REQUIRE(find(*picker, hex_id).bounds().x == 50.0f);
+    REQUIRE(find(*picker, hex_id).bounds().width == 192.0f);
+
+    // 자리가 판의 폭뿐이면 칸은 그 안에 남는다. 판이 줄지는 않는다.
+    const auto narrow { make_picker(make_full_config(), { 10.0f, 20.0f, 200.0f, size.height }) };
+    REQUIRE(find(*narrow, hex_id).bounds().width == 160.0f);
+    REQUIRE(narrow->bounds().width == 200.0f);
+
+    // 16진 칸이 없으면 폭은 판이다. 글자를 줄여도 칸을 줄이지 않는다.
+    REQUIRE(luil::color_picker_element::size_for(make_config(), desktop_metrics()).width == 200.0f);
+    REQUIRE(luil::set_system_font_sizes({ 0.0f, 0.5f }));
+    REQUIRE(luil::color_picker_element::size_for(make_full_config(), desktop_metrics()) == luil::size_f { 200.0f, 320.0f });
 }
 
 TEST_CASE("The parts are stacked with the gap and the slot narrows the plane", "[ui][color-picker]")

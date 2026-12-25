@@ -22,7 +22,7 @@ namespace luil {
     inline constexpr float color_picker_swatch_size { 32.0f };
     // 미리 정한 견본 칸의 한 변이다.
     inline constexpr float color_picker_preset_size { 24.0f };
-    // 16진 칸의 폭이다. 판이 좁으면 남는 자리까지 줄인다.
+    // 시스템 글자 배율 1에서 16진 칸의 폭이다. 판이 좁으면 남는 자리까지 줄인다. 글자가 커지면 같은 비율로 넓어진다.
     inline constexpr float color_picker_hex_width { 96.0f };
     // 16진 칸의 데스크톱 기본 높이다. 실제 높이는 스타일이 정하고(`ui_control_sizes::control_height`), 칸은 견본 줄의
     // 세로 가운데에 선다.
@@ -102,7 +102,8 @@ namespace luil {
         explicit color_picker_element(color_picker_config config);
 
         // 본체의 논리 크기다. 폭은 판의 한 변이고 높이는 부분과 간격의 합이다 (견본 칸은 그 폭에 맞춰 줄을 넘긴다).
-        //  - 글 폭을 재지 않는 논리 상수의 합이라 배율과 글자 크기에 매이지 않는다.
+        //  - 글 폭을 재지 않아 화면 배율에 매이지 않는다. 시스템 글자 배율이 1보다 크면 16진 칸의 폭과 높이가 그만큼 커지고,
+        //    견본과 그 칸의 줄이 판보다 넓으면 폭이 그 줄을 따른다. 판과 막대의 폭은 그대로다.
         //  - `metrics`는 배치에 쓸 스타일의 치수다. 주지 않으면 내장 스타일의 것이다.
         [[nodiscard]] static size_f size_for(const color_picker_config& config) noexcept;
         [[nodiscard]] static size_f size_for(const color_picker_config& config, const ui_metrics& metrics) noexcept;

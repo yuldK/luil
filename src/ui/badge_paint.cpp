@@ -2,6 +2,8 @@
 
 #include "luil/generated/codicons.h"
 #include "luil/ui/draw_primitives.h"
+#include "luil/ui/font_scale.h"
+#include "ui/control_fit.h"
 
 #include "include/core/SkCanvas.h"
 #include "include/core/SkFont.h"
@@ -14,9 +16,15 @@
 
 namespace luil {
     namespace {
-        // 알약 안쪽의 좌우 여백과, 글리프와 글자 사이다 (논리 픽셀).
+        // 알약 안쪽의 좌우 여백과, 글리프와 글자 사이다 (논리 픽셀, 글자 배율 1).
         constexpr float badge_padding { 6.0f };
         constexpr float badge_glyph_gap { 4.0f };
+
+        // 좌우 여백은 알약의 높이와 같은 비율로 커진다. 끝의 둥근 부분이 높이를 따라 커져, 여백이 그대로면 글이 그 안으로 든다.
+        [[nodiscard]] float pill_padding(const float font_size) noexcept
+        {
+            return badge_padding * text_growth(font_size);
+        }
 
         // tone이 나르는 색이다. 테가 이 색을 쓴다.
         [[nodiscard]] ui_color tone_color(const ui_color_palette& palette, const badge_tone tone) noexcept
@@ -79,9 +87,16 @@ namespace luil {
         return tone_color(palette, tone);
     }
 
+    float badge_pill_height(const float font_size) noexcept
+    {
+        // 위아래 여백도 함께 커진다. 글자 크기에 고정 여백을 더한 높이는 큰 글자에서 글꼴의 줄 높이보다 낮아, 글자의 끝이 테에
+        // 닿는다.
+        return badge_element::height_for({ .font_size = font_size }) * text_growth(font_size);
+    }
+
     float badge_pill_width_for(const float text_width, const bool has_text, const badge_tone tone, const float font_size, const bool app_glyph) noexcept
     {
-        float width { 2.0f * badge_padding };
+        float width { 2.0f * pill_padding(font_size) };
         const bool glyph { badge_element::shows_glyph(tone) || app_glyph };
         if (glyph)
             width += font_size;
@@ -92,7 +107,7 @@ namespace luil {
                 width += badge_glyph_gap;
         }
         // 알약이 원보다 좁아지지 않는다.
-        return std::max(width, badge_element::height_for({ .font_size = font_size }));
+        return std::max(width, badge_pill_height(font_size));
     }
 
     float badge_pill_width(const draw_context& context, const std::u8string_view text, const badge_tone tone, const float font_size, const char32_t glyph)
@@ -138,7 +153,7 @@ namespace luil {
 
         const SkFont font { sk_ref_sp(context.ui_typeface), scaled_font_size(font_size, scale) };
         const SkPaint foreground { solid_paint(categorized ? *category : tone_foreground(context.palette, tone)) };
-        const float padding { badge_padding * scale };
+        const float padding { pill_padding(font_size) * scale };
         float text_left { box.x + padding };
 
         if (glyph != 0)

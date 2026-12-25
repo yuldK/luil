@@ -277,7 +277,7 @@ namespace demo {
             zoom_buttons.fit_label = u8"Fit";
         }
 
-        controls->add(std::make_unique<luil::zoom_controls_element>(std::move(zoom_buttons)), 244.0f);
+        controls->add(std::make_unique<luil::zoom_controls_element>(std::move(zoom_buttons)));
         const auto fit_button = [this](std::u8string owner, std::u8string text, const luil::zoom_fit axis) {
             auto button { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_layout, std::move(owner) }, luil::text_button_config { .text = std::move(text) }) };
             button->set_action(
