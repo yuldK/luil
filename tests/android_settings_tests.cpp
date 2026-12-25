@@ -1,10 +1,14 @@
 #include "android/android_settings.h"
 
+#include "luil/app/app_host.h"
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <jni.h>
 
+#include <chrono>
 #include <cstdarg>
+#include <memory>
 #include <string_view>
 
 // 가짜 JNIEnv로 설정 읽기의 JNI 흐름을 잠근다. JVM이 없어도 기기 셸에서 돈다.
@@ -278,6 +282,64 @@ TEST_CASE("Input settings keep their answer when any JNI call fails", "[android]
         CHECK(failing.state().calls_while_pending == 0);
         CHECK(failing.state().popped == failing.state().pushed);
     }
+}
+
+namespace {
+    // 터치 설정만 보는 시험이라 아무것도 하지 않는 driver다.
+    class idle_driver final : public luil::logic_driver
+    {
+    public:
+        void handle(luil::app_message) override
+        {
+        }
+
+        [[nodiscard]] std::shared_ptr<const luil::ui_frame> make_frame() override
+        {
+            return std::make_shared<luil::ui_frame>();
+        }
+
+        [[nodiscard]] luil::app_message make_close_message() override
+        {
+            return {};
+        }
+
+        [[nodiscard]] bool shutdown_completed() const override
+        {
+            return true;
+        }
+    };
+}
+
+TEST_CASE("System touch settings cover the app's times and distances and leave its gestures", "[android][settings][touch]")
+{
+    using namespace std::chrono_literals;
+
+    idle_driver driver {};
+    luil::app_host::config config {};
+    config.interaction.touch.pan_start_time = 800ms;
+    config.interaction.touch.long_press_time = 1000ms;
+    luil::app_host host { std::move(config), driver, nullptr };
+    const auto cover = [&host](const luil::android::system_input_settings settings) {
+        host.set_touch_config_overlay([settings](const luil::touch_gesture_config& app) { return luil::android::apply_system_input_settings(app, settings); });
+        return host.touch_config_in_effect().value;
+    };
+
+    const luil::touch_gesture_config shorter { cover({ .long_press_time = 400ms, .touch_slop = 6.0f }) };
+    CHECK(shorter.long_press_time == 400ms);
+    CHECK(shorter.pan_start_time == 399ms);
+    CHECK(shorter.pan_start_distance == 6.0f);
+    CHECK(shorter.press_move_tolerance == 6.0f);
+    // 시스템의 시간이 다시 길어지면 앱의 값이 돌아온다.
+    CHECK(cover({ .long_press_time = 1500ms }).pan_start_time == 800ms);
+
+    luil::touch_gesture_config off {};
+    off.pan_enabled = false;
+    off.long_press_enabled = false;
+    REQUIRE(host.set_touch_gesture_config(off));
+    const luil::touch_gesture_config covered { cover({ .long_press_time = 500ms }) };
+    CHECK_FALSE(covered.pan_enabled);
+    CHECK_FALSE(covered.long_press_enabled);
+    CHECK(covered.long_press_time == 500ms);
 }
 
 TEST_CASE("Font sizes keep their answer when any JNI call fails", "[android][settings]")

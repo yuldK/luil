@@ -28,6 +28,7 @@ luil이 Android(arm64-v8a)에서 서는 층과 경계, 그 모양을 고른 까�
 | 자산 | interface를 두지 않는다. codicon 글꼴은 빌드가 바이트 배열로 만들어 라이브러리에 싣는다. 앱이 APK assets에 넣는 단계가 없다 |
 | 시스템 외양 | 해석은 core가 하고 플랫폼은 OS 값을 읽어 넣기만 한다 |
 | 배율 | `density / 160`이라 논리 픽셀 1이 1dp다 |
+| 터치 설정 | 길게 누름 시간과 이동 허용 거리를 `ViewConfiguration`에서 읽어 앱이 준 설정 위에 덮는다. 앱이 끈 몸짓은 구성 변경 뒤에도 꺼져 있다 ([터치·펜 입력](touch-pen-input-design.md#런타임-설정)) |
 | 안전 영역 | host가 시스템 막대와 컷아웃을 비켜 tree를 놓고, 배경은 표면 전체에 칠한다 |
 | 텍스트 입력 | `text_input_host`가 초점 대상, 확정 문서, 표면 좌표의 범위 사각형, 조합·편집 게시를 맡는다. TSF와 GameTextInput이 같은 창구를 쓴다 ([텍스트 입력](concepts/text-input.md)) |
 | popup | 주 표면 안의 layer로 그린다 ([Popup overlay 표면](popup-overlay-design.md)) |
