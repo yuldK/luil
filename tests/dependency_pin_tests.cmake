@@ -2,6 +2,7 @@ cmake_minimum_required(VERSION 4.2)
 
 # Skia·WebView2 설치본과 핀의 대조(cmake/dependencies/skia.cmake·webview2.cmake)를 지어낸 폴더로 본다.
 # 인자: SOURCE_DIR(luil 소스 트리), BINARY_DIR. `CHECK_KIND`를 주면 설치본 하나를 대조한다.
+#  - `skia_missing`은 대조 대신 없는 패키지를 찾게 해 그때의 안내를 본다.
 #  - `CHECK_FLAVORS`는 아카이브까지 볼 Skia 구성이고 `CHECK_PINS=OFF`는 대조를 끄는 선택 항목이다.
 
 if(DEFINED CHECK_KIND)
@@ -12,6 +13,11 @@ if(DEFINED CHECK_KIND)
         include("${SOURCE_DIR}/cmake/dependencies/skia.cmake")
         string(REPLACE "," ";" flavors "${CHECK_FLAVORS}")
         luil_check_skia_pin("${CHECK_ROOT}" "${CHECK_PIN}" ${flavors})
+    elseif(CHECK_KIND STREQUAL "skia_missing")
+        include("${SOURCE_DIR}/cmake/dependencies/skia.cmake")
+        set(LUIL_SKIA_ROOT "${CHECK_ROOT}")
+        set(LUIL_SKIA_TARGET "android-arm64")
+        luil_find_skia()
     else()
         include("${SOURCE_DIR}/cmake/dependencies/webview2.cmake")
         luil_check_webview2_pin("${CHECK_ROOT}" "${CHECK_PIN}")
@@ -44,9 +50,12 @@ function(skia_manifest output_variable)
 \"Release\": { \"archive_sha256\": \"${record_RELEASE}\" } } }" PARENT_SCOPE)
 endfunction()
 
+# `installed_json`이 비면 기록이 없는 폴더이고, `<empty>`면 내용이 없는 기록이다.
 function(check kind case_name installed_json result_variable output_variable)
     file(MAKE_DIRECTORY "${work}/${case_name}")
-    if(NOT installed_json STREQUAL "")
+    if(installed_json STREQUAL "<empty>")
+        file(WRITE "${work}/${case_name}/VERSION.json" "")
+    elseif(NOT installed_json STREQUAL "")
         file(WRITE "${work}/${case_name}/VERSION.json" "${installed_json}")
     endif()
     execute_process(
@@ -82,6 +91,33 @@ function(expect_mismatch kind case_name installed_json expected_text)
     endforeach()
 endfunction()
 
+# 기록을 읽지 못한 설치본이다. 받기 스크립트는 그 폴더를 자기 것으로 알아보지 못해 거절하므로 먼저 지우라고 안내해야 한다.
+function(expect_unreadable kind case_name installed_json)
+    check("${kind}" "${case_name}" "${installed_json}" result output ${ARGN})
+    if(result EQUAL 0)
+        message(FATAL_ERROR "The package of ${case_name} was accepted.")
+    endif()
+    string(REGEX REPLACE "[ \t\r\n]+" " " folded "${output}")
+    foreach(expected IN ITEMS "VERSION.json could not be read" "Delete the folder first" "LUIL_CHECK_DEPENDENCY_PINS=OFF")
+        string(FIND "${folded}" "${expected}" found)
+        if(found EQUAL -1)
+            message(FATAL_ERROR "${case_name} stopped for another reason.\nExpected: ${expected}\nGot: ${output}")
+        endif()
+    endforeach()
+    if(folded MATCHES "installed ''|installed: ,")
+        message(FATAL_ERROR "${case_name} showed the values it could not read.\n${output}")
+    endif()
+endfunction()
+
+# 안내하는 명령은 그대로 붙여 쓸 수 있게 한 줄로 찍힌다. `message`는 들여쓰지 않은 줄을 접고 줄마다 두 칸을 더 붙인다.
+function(expect_command kind case_name installed_json command)
+    check("${kind}" "${case_name}" "${installed_json}" result output ${ARGN})
+    string(FIND "${output}" "\n    ${command}\n" found)
+    if(result EQUAL 0 OR found EQUAL -1)
+        message(FATAL_ERROR "${case_name} did not print the command on its own line.\nExpected: ${command}\nGot: ${output}")
+    endif()
+endfunction()
+
 set(both -DCHECK_FLAVORS=Debug,Release)
 
 skia_manifest(same)
@@ -109,7 +145,31 @@ expect_mismatch(skia old_archive "${old_archive}" "Debug archive sha256: install
 expect_match(skia old_archive_unused "${old_archive}" -DCHECK_FLAVORS=Release)
 skia_manifest(interrupted EXTRA "\"incomplete\": true, ")
 expect_mismatch(skia interrupted "${interrupted}" "the installation is incomplete" ${both})
-expect_mismatch(skia broken_manifest "{" "skia_commit: installed ''" ${both})
+foreach(field IN ITEMS package_revision png_codec target)
+    string(JSON without_field REMOVE "${same}" ${field})
+    expect_mismatch(skia no_${field} "${without_field}" "${field}: installed ''" ${both})
+endforeach()
+string(JSON without_field REMOVE "${same}" toolchain compiler)
+expect_mismatch(skia no_compiler "${without_field}" "toolchain: installed ''" ${both})
+string(JSON without_field REMOVE "${same}" configurations Debug)
+expect_mismatch(skia no_debug "${without_field}" "Debug archive sha256: installed ''" ${both})
+# 받기 스크립트가 제 설치본을 알아보는 두 칸이다.
+string(JSON without_field REMOVE "${same}" skia)
+expect_unreadable(skia no_commit "${without_field}" ${both})
+string(JSON without_field REMOVE "${same}" configurations)
+expect_unreadable(skia no_configurations "${without_field}" ${both})
+expect_unreadable(skia broken_manifest "{" ${both})
+expect_unreadable(skia cut_manifest "{ \"package_revision\": 2, \"skia\": { \"comm" ${both})
+expect_unreadable(skia empty_manifest "<empty>" ${both})
+expect_unreadable(skia empty_object "{}" ${both})
+expect_unreadable(skia empty_array "[]" ${both})
+expect_unreadable(skia null_manifest "null" ${both})
+expect_match(skia broken_switched_off "{" ${both} -DCHECK_PINS=OFF)
+set(fetch_command "pwsh -Command \"& ./scripts/fetch_skia.ps1 -Target win-x64 -Configuration Debug,Release\"")
+expect_command(skia mismatch_command "${old_commit}" "${fetch_command}" ${both})
+expect_command(skia unreadable_command "{" "${fetch_command}" ${both})
+expect_command(skia_missing missing_command ""
+    "pwsh -Command \"& ./scripts/fetch_skia.ps1 -Target android-arm64 -Configuration Debug,Release\"")
 expect_match(skia switched_off "${old_revision}" ${both} -DCHECK_PINS=OFF)
 
 expect_match(webview2 wv_same [=[{ "version": "1.2.3", "sha256": "ABCDEF" }]=])
@@ -118,6 +178,12 @@ expect_mismatch(webview2 wv_old_version [=[{ "version": "1.0.0", "sha256": "abcd
 expect_mismatch(webview2 wv_other_archive [=[{ "version": "1.2.3", "sha256": "000000" }]=] "sha256 000000")
 expect_mismatch(webview2 wv_interrupted [=[{ "version": "1.2.3", "sha256": "abcdef", "incomplete": true }]=]
     "the installation is incomplete")
+expect_unreadable(webview2 wv_broken "{")
+expect_unreadable(webview2 wv_empty "<empty>")
+expect_unreadable(webview2 wv_empty_object "{}")
+expect_unreadable(webview2 wv_no_version [=[{ "sha256": "abcdef" }]=])
+expect_unreadable(webview2 wv_no_sha256 [=[{ "version": "1.2.3" }]=])
+expect_command(webview2 wv_command [=[{ "version": "1.0.0", "sha256": "abcdef" }]=] "pwsh -File scripts/fetch_webview2.ps1")
 expect_match(webview2 wv_switched_off [=[{ "version": "1.0.0", "sha256": "abcdef" }]=] -DCHECK_PINS=OFF)
 
 # 저장소의 핀이 이 검사가 읽는 꼴이다. 핀에서 지어낸 설치본은 맞아야 한다.

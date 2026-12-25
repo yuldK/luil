@@ -17,7 +17,7 @@ function(luil_check_skia_arguments build_directory)
         message(FATAL_ERROR
             "Skia args.gn was not found: ${arguments_file}\n"
             "It is part of the package, so this is not a complete one.\n"
-            "Fetch it again: ${luil_skia_refetch}\n"
+            "Fetch it again:\n  ${luil_skia_refetch}\n"
             "See docs/skia-build.md.")
     endif()
 
@@ -73,7 +73,7 @@ function(luil_check_skia_toolchain flavor build_directory arguments_text)
             "luil needs it for the CPU raster path: SkRasterPipeline only "
             "vectorises under clang or gcc, so a Skia built with anything else "
             "links fine and then rasterises one pixel at a time.\n"
-            "With the pinned package: ${luil_skia_refetch}\n"
+            "With the pinned package:\n  ${luil_skia_refetch}\n"
             "  The package is already compiled - nothing here needs a clang "
             "installation, and your own compiler stays MSVC.\n"
             "With a Skia tree you built by hand: build it with clang-cl and "
@@ -99,8 +99,8 @@ function(luil_check_skia_abi flavor build_directory arguments_text)
             "luil and its consumers compile the same headers with MSVC, "
             "where the attribute does not exist - the two halves would "
             "disagree at run time while linking cleanly.\n"
-            "Fetch the pinned package (${luil_skia_refetch}), or "
-            "rebuild Skia with the argument file in third_party/skia-args.")
+            "Fetch the pinned package:\n  ${luil_skia_refetch}\n"
+            "or rebuild Skia with the argument file in third_party/skia-args.")
     endif()
 
     # CRT 검사는 MSVC CRT가 있는 대상의 것이다. 대상은 이름으로 가른다 — 설치본의 package config도
@@ -147,8 +147,7 @@ function(luil_check_skia_abi flavor build_directory arguments_text)
             "${expected_runtime} flavour of it. Mixing them is what the "
             "linker's /FAILIFMISMATCH would report later, without the "
             "reason.\n"
-            "Fetch the pinned package for this configuration: "
-            "${luil_skia_refetch}")
+            "Fetch the pinned package for this configuration:\n  ${luil_skia_refetch}")
     endif()
 endfunction()
 
@@ -160,7 +159,7 @@ function(luil_check_skia_android_api build_directory arguments_text)
         message(FATAL_ERROR
             "Skia's args.gn does not record ndk_api.\n"
             "Build directory: ${build_directory}\n"
-            "Fetch the pinned package: ${luil_skia_refetch}")
+            "Fetch the pinned package:\n  ${luil_skia_refetch}")
     endif()
     set(package_api "${CMAKE_MATCH_1}")
     if(ANDROID_PLATFORM_LEVEL LESS package_api)
@@ -189,7 +188,7 @@ function(luil_check_skia_macos_deployment build_directory)
         message(FATAL_ERROR
             "Skia's toolchain.json does not record macos_deployment_target.\n"
             "Build directory: ${build_directory}\n"
-            "Fetch the pinned package: ${luil_skia_refetch}")
+            "Fetch the pinned package:\n  ${luil_skia_refetch}")
     endif()
     if(CMAKE_OSX_DEPLOYMENT_TARGET VERSION_LESS package_minimum)
         message(FATAL_ERROR
@@ -223,7 +222,7 @@ function(luil_check_skia_ios_deployment build_directory)
         message(FATAL_ERROR
             "Skia's toolchain.json does not record ios_deployment_target.\n"
             "Build directory: ${build_directory}\n"
-            "Fetch the pinned package: ${luil_skia_refetch}")
+            "Fetch the pinned package:\n  ${luil_skia_refetch}")
     endif()
     if(CMAKE_OSX_DEPLOYMENT_TARGET VERSION_LESS package_minimum)
         message(FATAL_ERROR
@@ -257,6 +256,8 @@ endfunction()
 # 검사를 모두 지나 옛 Skia로 조용히 빌드되기 때문이다. 판정의 근거는 받기 스크립트가 설치본에 적은 VERSION.json이고,
 # 견주는 값은 그 스크립트가 설치를 생략할 때 보는 것과 같다 (scripts/fetch_skia.ps1).
 #  - VERSION.json이 없으면 손으로 빌드한 트리다. 견줄 것이 없으므로 지나간다.
+#  - 있는데 읽지 못하면 칸마다 다르다고 말하지 않고 따로 알린다. 받기 스크립트는 `skia.commit`과 `configurations`로 제
+#    설치본을 알아보며, 그것을 읽지 못한 폴더는 건드리지 않는다. 그래서 폴더를 먼저 지우라고 안내한다.
 #  - 남은 인자는 이 패키지의 `out/` 산출물을 쓰는 구성(Debug·Release)이다. 그 구성은 아카이브의 해시까지 본다.
 #  - `-Symbols`로 받은 Release는 심볼 자산의 해시를 적으므로 그것도 받아들인다.
 function(luil_check_skia_pin package_root pin_file)
@@ -271,6 +272,28 @@ function(luil_check_skia_pin package_root pin_file)
     endif()
     file(READ "${pin_file}" pin_text)
     file(READ "${package_root}/VERSION.json" installed_text)
+
+    set(flavors ${ARGN})
+    if(NOT flavors)
+        set(flavors Debug Release)
+    endif()
+    string(JOIN "," flavor_list ${flavors})
+    luil_read_skia_record(target "${pin_text}" target)
+    set(fetch_command
+        "pwsh -Command \"& ./scripts/fetch_skia.ps1 -Target ${target} -Configuration ${flavor_list}\"")
+
+    luil_read_skia_record(installed_commit "${installed_text}" skia commit)
+    luil_read_skia_record(installed_configurations "${installed_text}" configurations)
+    if(installed_commit STREQUAL "" OR installed_configurations STREQUAL "")
+        message(FATAL_ERROR
+            "The Skia package's VERSION.json could not be read, so the package cannot be compared with the pin file.\n"
+            "Package: ${package_root}\n"
+            "Pin    : ${pin_file}\n"
+            "The fetch script only replaces a folder it can recognise by that file. "
+            "Delete the folder first, then fetch it:\n"
+            "  ${fetch_command}\n"
+            "To build with this package anyway, set LUIL_CHECK_DEPENDENCY_PINS=OFF.")
+    endif()
 
     set(differences "")
     foreach(field IN ITEMS
@@ -315,19 +338,13 @@ function(luil_check_skia_pin package_root pin_file)
     if(differences STREQUAL "")
         return()
     endif()
-    set(flavors ${ARGN})
-    if(NOT flavors)
-        set(flavors Debug Release)
-    endif()
-    string(JOIN "," flavor_list ${flavors})
-    luil_read_skia_record(target "${pin_text}" target)
     string(JOIN "\n  " difference_text ${differences})
     message(FATAL_ERROR
         "The Skia package does not match the pin file.\n"
         "Package: ${package_root}\n"
         "Pin    : ${pin_file}\n"
         "  ${difference_text}\n"
-        "Fetch it: pwsh -Command \"& ./scripts/fetch_skia.ps1 -Target ${target} -Configuration ${flavor_list}\"\n"
+        "Fetch it:\n  ${fetch_command}\n"
         "To build with this package anyway, set LUIL_CHECK_DEPENDENCY_PINS=OFF.")
 endfunction()
 
@@ -335,6 +352,7 @@ endfunction()
 # Skia 빌드는 skia.lib 하나가 아니라 external별 라이브러리를 함께 낸다.
 function(luil_check_skia_build flavor build_directory)
     # 이 아래의 검사가 안내하는 명령이다. CMake의 변수는 부르는 함수에도 보인다.
+    #  - 안내하는 글은 명령을 두 칸 들여쓴 제 줄에 둔다. `message`는 들여쓰지 않은 줄을 접어 그대로 붙여 쓸 수 없게 한다.
     # 받기 스크립트는 요청하지 않은 구성을 남기므로 걸린 구성만 다시 받게 한다.
     set(luil_skia_refetch
         "pwsh -File scripts/fetch_skia.ps1 -Target ${LUIL_SKIA_TARGET} -Configuration ${flavor} -Force")
@@ -345,7 +363,7 @@ function(luil_check_skia_build flavor build_directory)
                 "${build_directory}/${component}\n"
                 "This configure builds a ${flavor}-flavored configuration, "
                 "so that Skia flavour is required.\n"
-                "Fetch it: pwsh -File scripts/fetch_skia.ps1 -Target ${LUIL_SKIA_TARGET} -Configuration ${flavor}\n"
+                "Fetch it:\n  pwsh -File scripts/fetch_skia.ps1 -Target ${LUIL_SKIA_TARGET} -Configuration ${flavor}\n"
                 "or point LUIL_SKIA_BUILD_DEBUG/RELEASE at existing builds.")
         endif()
     endforeach()
@@ -453,7 +471,7 @@ function(luil_find_skia)
         OR NOT EXISTS "${LUIL_SKIA_ROOT}/include/core/SkCanvas.h")
         message(FATAL_ERROR
             "The Skia package was not found: ${LUIL_SKIA_ROOT}\n"
-            "Fetch it: pwsh -Command \"& ./scripts/fetch_skia.ps1 -Target ${LUIL_SKIA_TARGET} -Configuration Debug,Release\"\n"
+            "Fetch it:\n  pwsh -Command \"& ./scripts/fetch_skia.ps1 -Target ${LUIL_SKIA_TARGET} -Configuration Debug,Release\"\n"
             "It downloads the package pinned by third_party/skia-prep*.json - "
             "headers, static libraries and notices, nothing else.\n"
             "See docs/skia-build.md. To use a Skia tree you built by hand "

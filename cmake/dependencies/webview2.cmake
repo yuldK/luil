@@ -14,6 +14,7 @@ include_guard(GLOBAL)
 
 # 설치본이 핀이 말하는 그 판인지 본다. 핀을 올리고 받기 스크립트를 다시 돌리지 않으면 파일 검사만으로는 옛 SDK로
 # 조용히 빌드된다. 판정의 근거는 받기 스크립트가 설치본에 적은 VERSION.json이고, 없으면 손으로 둔 폴더라 지나간다.
+#  - 있는데 읽지 못하면 따로 알린다. 받기 스크립트가 제 것으로 알아보지 못하는 폴더라 먼저 지워야 한다.
 function(luil_check_webview2_pin package_root pin_file)
     if(DEFINED LUIL_CHECK_DEPENDENCY_PINS AND NOT LUIL_CHECK_DEPENDENCY_PINS)
         return()
@@ -29,7 +30,6 @@ function(luil_check_webview2_pin package_root pin_file)
     string(JSON pinned_version GET "${pin_text}" version)
     string(JSON pinned_sha256 GET "${pin_text}" asset sha256)
 
-    # 읽지 못한 값은 비워 두어 "다르다"가 되게 한다.
     string(JSON installed_version ERROR_VARIABLE version_error GET "${installed_text}" version)
     if(version_error)
         set(installed_version "")
@@ -37,6 +37,16 @@ function(luil_check_webview2_pin package_root pin_file)
     string(JSON installed_sha256 ERROR_VARIABLE sha256_error GET "${installed_text}" sha256)
     if(sha256_error)
         set(installed_sha256 "")
+    endif()
+    if(installed_version STREQUAL "" OR installed_sha256 STREQUAL "")
+        message(FATAL_ERROR
+            "The WebView2 SDK package's VERSION.json could not be read, so the package cannot be compared with the pin file.\n"
+            "Package: ${package_root}\n"
+            "Pin    : ${pin_file}\n"
+            "The fetch script only replaces a folder it can recognise by that file. "
+            "Delete the folder first, then fetch it:\n"
+            "  pwsh -File scripts/fetch_webview2.ps1\n"
+            "To build with this package anyway, set LUIL_CHECK_DEPENDENCY_PINS=OFF.")
     endif()
     string(JSON incomplete ERROR_VARIABLE incomplete_error GET "${installed_text}" incomplete)
     if(incomplete_error)
@@ -55,7 +65,7 @@ function(luil_check_webview2_pin package_root pin_file)
             "Package  : ${package_root}\n"
             "installed: ${installed_version}, sha256 ${installed_sha256}${state}\n"
             "pinned   : ${pinned_version}, sha256 ${pinned_sha256}\n"
-            "Fetch it: pwsh -File scripts/fetch_webview2.ps1\n"
+            "Fetch it:\n  pwsh -File scripts/fetch_webview2.ps1\n"
             "To build with this package anyway, set LUIL_CHECK_DEPENDENCY_PINS=OFF.")
     endif()
 endfunction()
@@ -65,7 +75,7 @@ function(luil_find_webview2)
         OR NOT EXISTS "${LUIL_WEBVIEW2_ROOT}/WebView2.h")
         message(FATAL_ERROR
             "The WebView2 SDK package was not found: ${LUIL_WEBVIEW2_ROOT}\n"
-            "Fetch it: pwsh -File scripts/fetch_webview2.ps1\n"
+            "Fetch it:\n  pwsh -File scripts/fetch_webview2.ps1\n"
             "It downloads the package pinned by third_party/webview2-prep.json - "
             "two headers, one static loader and the licence, nothing else "
             "(13 MB, no NuGet client needed).\n"
@@ -81,7 +91,7 @@ function(luil_find_webview2)
             message(FATAL_ERROR
                 "The WebView2 SDK package is incomplete: "
                 "${LUIL_WEBVIEW2_ROOT}/${component}\n"
-                "Fetch it again: pwsh -File scripts/fetch_webview2.ps1 -Force")
+                "Fetch it again:\n  pwsh -File scripts/fetch_webview2.ps1 -Force")
         endif()
     endforeach()
 

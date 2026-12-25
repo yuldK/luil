@@ -1,6 +1,6 @@
 # 빌드 체계
 
-luil의 [CMake 구성](../../CMakeLists.txt)은 준비된 의존성을 검사하며 configure 과정에서 다운로드하지 않는다. Skia와 WebView2 SDK는 각각 [`fetch_skia.ps1`](../../scripts/fetch_skia.ps1), [`fetch_webview2.ps1`](../../scripts/fetch_webview2.ps1)로 준비한다. 직접 빌드한 Skia도 필요한 헤더·라이브러리·GN 설정을 제공하면 사용할 수 있다. 받아 온 설치본(`VERSION.json`이 있는 폴더)이 `third_party`의 핀과 다르면 configure가 받기 명령을 알리고 멈춘다. 일부러 다른 판을 쓸 때만 `LUIL_CHECK_DEPENDENCY_PINS=OFF`로 끈다 ([Skia 빌드 준비](../skia-build.md#구성-검사)).
+luil의 [CMake 구성](../../CMakeLists.txt)은 준비된 의존성을 검사하며 configure 과정에서 다운로드하지 않는다. Skia와 WebView2 SDK는 각각 [`fetch_skia.ps1`](../../scripts/fetch_skia.ps1), [`fetch_webview2.ps1`](../../scripts/fetch_webview2.ps1)로 준비한다. 직접 빌드한 Skia도 필요한 헤더·라이브러리·GN 설정을 제공하면 사용할 수 있다. 받아 온 설치본(`VERSION.json`이 있는 폴더)이 `third_party`의 핀과 다르면 configure가 받기 명령을 알리고 멈춘다. `VERSION.json`을 읽지 못하면 그 사실과 함께 폴더를 먼저 지우고 받으라고 알린다. 받기 스크립트는 그 파일로 알아본 제 설치본만 갈아 끼우기 때문이다. 일부러 다른 판을 쓸 때만 `LUIL_CHECK_DEPENDENCY_PINS=OFF`로 끈다 ([Skia 빌드 준비](../skia-build.md#구성-검사)).
 
 ## 요구 환경과 의존성
 
