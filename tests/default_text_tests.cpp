@@ -19,8 +19,8 @@ namespace {
 
 TEST_CASE("Every default text is a non-empty Korean word, the same as the ones the elements wrote themselves", "[ui][default-text]")
 {
-    // 요소마다 박혀 있던 낱말을 옮긴 것이라 글자가 전과 같아야 한다. 열다섯 낱말에 확인 대화 상자의 표준 단추 넷과 별점의 이름,
-    // 실행 취소 명령표의 두 이름, 잉크 캔버스의 이름, 색 고르기의 이름 다섯, 서식 명령표의 여섯 이름, 메뉴 막대의 이름, 표 머리글의 정렬 상태 둘을 더한 서른일곱이다.
+    // 요소마다 박혀 있던 낱말을 옮긴 것이라 글자가 전과 같아야 한다. 라이브러리가 스스로 보이는 낱말은 여기서 글자까지
+    // 고정한다.
     // 분할 버튼의 이름은 문자열을 새로 짓는다. view로 들기 전에 수명을 잡아 둔다.
     const std::u8string arrow_name { luil::default_text::split_button_arrow_name(u8"저장") };
     const std::array<std::pair<std::u8string_view, std::u8string_view>, 38> words {
