@@ -72,8 +72,11 @@ TEST_CASE("A window without a saved placement opens inside the work area", "[win
     check(luil::win32::first_window_area({ 0, 0, 9000, 9000 }, 200, 120, work), -1280, 40, 0, 1024);
     // 최소 크기가 작업 영역보다 크면 최소 크기까지만 줄고 왼쪽 위가 맞는다.
     check(luil::win32::first_window_area({ 0, 0, 9000, 9000 }, 1500, 120, work), -1280, 40, 220, 1024);
-    // 청한 크기가 최소 크기보다 작아도 늘리지 않는다.
-    check(luil::win32::first_window_area({ -1000, 100, -900, 150 }, 200, 120, work), -1000, 100, -900, 150);
+    // 청한 크기가 최소 크기보다 작으면 최소 크기로 연다. 늘린 크기가 넘치면 안으로 민다.
+    check(luil::win32::first_window_area({ -1000, 100, -900, 150 }, 200, 120, work), -1000, 100, -800, 220);
+    check(luil::win32::first_window_area({ -100, 1000, -50, 1010 }, 200, 120, work), -200, 904, 0, 1024);
+    // 청한 크기는 작업 영역에 들지만 최소 크기가 들지 않는 축은 왼쪽이 맞는다.
+    check(luil::win32::first_window_area({ -1000, 100, -600, 400 }, 1500, 120, work), -1280, 100, 220, 400);
 }
 
 TEST_CASE("A maximized window leaves a sliver where an autohide appbar hides", "[win32][window]")

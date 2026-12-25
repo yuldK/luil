@@ -2394,6 +2394,61 @@ TEST_CASE("A minimum size beyond the work area wins over the first fit", "[win32
     CHECK(probe.before_show.bottom - probe.before_show.top == MulDiv(cramped.minimum_client_height, static_cast<int>(probe.dpi), 96));
 }
 
+TEST_CASE("A first window asked for less than its minimum size opens at that minimum inside the work area", "[win32][window][first-fit][desktop]")
+{
+    const MONITORINFO monitor { test_monitor() };
+    const RECT& work { monitor.rcWork };
+
+    // 청한 크기로 자리를 정하면, 뒤에 OS가 최소 크기까지 늘리면서 오른쪽·아래가 화면 밖으로 나간다.
+    luil::win32::window_config undersized {};
+    undersized.initial_position = luil::win32::window_position { work.right - 400, work.bottom - 300 };
+    undersized.initial_width = 300;
+    undersized.initial_height = 200;
+    undersized.minimum_client_width = 500;
+    undersized.minimum_client_height = 340;
+    const placement_probe grown { run_placement_probe(undersized) };
+    CHECK(grown.before_show.right == work.right);
+    CHECK(grown.before_show.bottom == work.bottom);
+    CHECK(grown.before_show.right - grown.before_show.left == MulDiv(undersized.minimum_client_width, static_cast<int>(grown.dpi), 96));
+    CHECK(grown.before_show.bottom - grown.before_show.top == MulDiv(undersized.minimum_client_height, static_cast<int>(grown.dpi), 96));
+
+    // 최소 크기가 작업 영역보다 크면 넘치되 캡션이 있는 왼쪽 위는 작업 영역에 맞는다.
+    luil::win32::window_config cramped { undersized };
+    cramped.minimum_client_width = work.right - work.left + 100;
+    cramped.minimum_client_height = work.bottom - work.top + 100;
+    const placement_probe spilled { run_placement_probe(cramped) };
+    CHECK(spilled.before_show.left == work.left);
+    CHECK(spilled.before_show.top == work.top);
+    CHECK(spilled.before_show.right - spilled.before_show.left == MulDiv(cramped.minimum_client_width, static_cast<int>(spilled.dpi), 96));
+    CHECK(spilled.before_show.bottom - spilled.before_show.top == MulDiv(cramped.minimum_client_height, static_cast<int>(spilled.dpi), 96));
+}
+
+TEST_CASE("A secondary window asked for less than its minimum size opens at that minimum inside the work area", "[win32][window][first-fit][desktop]")
+{
+    const MONITORINFO monitor { test_monitor() };
+    const RECT available { luil::win32::maximized_window_bounds(monitor) };
+    // 보조 창을 만드는 동안에는 OS도 최소 크기까지 늘리지 않는다.
+    luil::ui_window undersized { .id = u8"small", .width = 300, .height = 200, .minimum_width = 500, .minimum_height = 340 };
+    undersized.caption.title = u8"small window";
+    undersized.screen_anchor = luil::window_screen_anchor { .screen = { available.right - 400, available.bottom - 300 } };
+    undersized.tree = std::make_shared<const luil::ui_tree>(std::make_unique<luil::root_element>());
+    auto frame { std::make_shared<luil::ui_frame>() };
+    frame->windows = { undersized };
+
+    live_placement_delegate probe {};
+    probe.exercise = [&](luil::app_host&) {
+        const HWND window { FindWindowW(L"Luil.Test.LivePlacement.Secondary", L"small window") };
+        REQUIRE(window != nullptr);
+        const RECT bounds { actual_bounds(window) };
+        const int dpi { static_cast<int>(GetDpiForWindow(window)) };
+        CHECK(bounds.right == available.right);
+        CHECK(bounds.bottom == available.bottom);
+        CHECK(bounds.right - bounds.left == MulDiv(500, dpi, 96));
+        CHECK(bounds.bottom - bounds.top == MulDiv(340, dpi, 96));
+    };
+    probe.run(saved_test_placement(monitor), frame);
+}
+
 TEST_CASE("Initial placement respects inactive startup policies", "[win32][window][desktop]")
 {
     wchar_t executable[32768] {};
