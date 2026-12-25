@@ -16,6 +16,14 @@ namespace luil::net {
     //  - 실패하면 null이고 `GetLastError`에 까닭이 남는다.
     [[nodiscard]] HINTERNET open_winhttp_session(const wchar_t* user_agent, bool use_system_proxy, DWORD flags) noexcept;
 
+    // 이 요청을 proxy 없이 곧바로 잇게 못박는다. 시스템 proxy를 쓰지 않는 요청의 손잡이에 `WinHttpSendRequest` 전에 건다.
+    //  - 세션을 proxy 없이 열어도 WinHTTP는 요청마다 프로세스 밖 proxy 해석 RPC를 띄운다. 그 RPC가 아직 바인딩 중일 때
+    //    손잡이를 닫으면 WinHTTP의 취소 경로가 RPCRT4 안에서 접근 위반이나 `RPC_NT_INTERNAL_ERROR`로 프로세스를 끝낸다.
+    //    보낸 직후의 취소와 정지는 정상적인 사용이라 피할 수 없고, 요청 손잡이에 적은 직접 연결은 그 해석 자체를
+    //    건너뛴다.
+    //  - 걸지 못해도 세션의 설정대로 곧바로 이어지므로 실패를 알리지 않는다.
+    void connect_winhttp_request_directly(HINTERNET request) noexcept;
+
     // 앱이 적지 않은 것이 요청에 실리지 않게 한다. `WinHttpSendRequest` 전의 요청 손잡이에 건다.
     //  - cookie를 저장하지도 다시 보내지도 않는다.
     //  - `use_integrated_authentication`이 거짓이면 서버와 proxy의 인증 요구에 OS 자격 증명으로 답하지 않는다.

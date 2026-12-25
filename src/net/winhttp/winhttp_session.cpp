@@ -29,6 +29,12 @@ namespace luil::net {
         return session;
     }
 
+    void connect_winhttp_request_directly(const HINTERNET request) noexcept
+    {
+        WINHTTP_PROXY_INFO direct { WINHTTP_ACCESS_TYPE_NO_PROXY, nullptr, nullptr };
+        static_cast<void>(WinHttpSetOption(request, WINHTTP_OPTION_PROXY, &direct, static_cast<DWORD>(sizeof(direct))));
+    }
+
     bool restrict_winhttp_request(const HINTERNET request, const bool use_integrated_authentication) noexcept
     {
         // 켠 손잡이는 WinHTTP의 기본 등급(로컬 인트라넷에만 응답)을 그대로 둔다.

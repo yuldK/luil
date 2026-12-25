@@ -173,7 +173,7 @@ namespace luil::net {
                 const auto parsed { parse_http_url(url, error) };
                 if (parsed.has_value() == false)
                     return false;
-                session_ = open_winhttp_session(L"luil", true, WINHTTP_FLAG_ASYNC);
+                session_ = open_winhttp_session(L"luil", request.use_system_proxy, WINHTTP_FLAG_ASYNC);
                 if (session_ == nullptr)
                     return fail(error);
                 // WebSocket의 닫기 완료는 `ALL_COMPLETIONS`에 들어 있지 않다.
@@ -293,6 +293,8 @@ namespace luil::net {
                 }
 
                 const winhttp_handle::use borrowed { request_->handle.attach(opened) };
+                if (request.use_system_proxy == false)
+                    connect_winhttp_request_directly(opened);
                 DWORD redirects { WINHTTP_OPTION_REDIRECT_POLICY_NEVER };
                 if (add_headers(opened, request.headers, error) == false)
                     return false;

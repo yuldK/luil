@@ -48,6 +48,12 @@ namespace luil::net {
         //    그 subprotocol이 꼭 필요한 앱은 그 칸을 보고 닫는다.
         //  - 청하지 않은 것을 고른 서버와는 열지 않는다 (RFC 6455).
         std::vector<std::u8string> subprotocols {};
+        // 시스템 proxy 설정을 따른다. 뜻과 기본값은 `http_client_config::use_system_proxy`와 같다. 거짓이면 proxy를 찾지
+        // 않고 곧바로 잇는다. 되돌이 주소나 proxy가 없는 망에서는 거짓으로 둔다.
+        //  - Windows: 참이면 연결 직후의 `stop()`이나 소멸이 WinHTTP의 proxy 찾기와 겹칠 때 드물게 프로세스가 끝날 수
+        //    있다. HTTP client의 같은 설정과 같은 한계다 (docs/http-client-design.md의 「정지와 파괴」).
+        //  - Android: 읽지 않는다. 시스템의 HTTP proxy를 보지 않고 늘 곧바로 잇는다.
+        bool use_system_proxy { true };
     };
 
     struct websocket_client_config

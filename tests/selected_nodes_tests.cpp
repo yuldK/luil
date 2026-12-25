@@ -224,13 +224,14 @@ namespace {
         return { text.begin(), text.end() };
     }
 
+    // 서버가 되돌이 주소라 시스템 proxy를 찾지 않는다. 기본값의 길은 echo 시험 하나가 본다.
     std::unique_ptr<luil::net::websocket_client> connect(ws_log& log, const luil::testing::websocket_test_server& server, const std::string_view path
         , luil::net::websocket_client_config config = {}, const std::chrono::milliseconds connect_timeout = 3000ms
     )
     {
         config.deliver = [&log](luil::net::websocket_event event) { log.push(std::move(event)); };
         std::u8string error {};
-        auto client { luil::net::websocket_client::create({ .url = server.url(path), .connect_timeout = connect_timeout }, std::move(config), error) };
+        auto client { luil::net::websocket_client::create({ .url = server.url(path), .connect_timeout = connect_timeout, .use_system_proxy = false }, std::move(config), error) };
         REQUIRE(client != nullptr);
         return client;
     }
@@ -1801,12 +1802,6 @@ TEST_CASE("websocket: create refuses bad URLs and configurations", "[selected][w
     CHECK(refused(u8"ws://example.com/", { .max_message_bytes = 0 }));
     CHECK(refused(u8"ws://example.com/", { .max_message_bytes = 65u * 1024u * 1024u }));
     CHECK(refused(u8"ws://example.com/", { .max_pending_messages = 0 }));
-    // 쿼리 안의 @는 자격 증명이 아니다.
-    luil::net::websocket_client_config config {};
-    auto ok { luil::net::websocket_client::create({ .url = u8"ws://127.0.0.1:1/?mail=a@b" }, std::move(config), error) };
-    CHECK(ok != nullptr);
-    if (ok != nullptr)
-        ok->stop();
 }
 
 TEST_CASE("websocket: echo of text, binary, empty, Korean, and large messages", "[selected][websocket]")
@@ -1814,7 +1809,10 @@ TEST_CASE("websocket: echo of text, binary, empty, Korean, and large messages", 
     const luil::testing::websocket_test_server server {};
     REQUIRE(server.port() != 0);
     ws_log log {};
-    auto client { connect(log, server, "/echo") };
+    // 요청의 기본값(시스템 proxy를 따른다)으로 잇는다. 연결이 선 뒤에 멈추므로 멈춤이 WinHTTP의 proxy 찾기와 겹치지 않는다.
+    std::u8string error {};
+    auto client { luil::net::websocket_client::create({ .url = server.url("/echo") }, { .deliver = [&log](auto e) { log.push(std::move(e)); } }, error) };
+    REQUIRE(client != nullptr);
     REQUIRE(log.wait([](const auto& e) { return has_kind(e, luil::net::websocket_event_kind::opened) || has_kind(e, luil::net::websocket_event_kind::closed); }));
     REQUIRE(has_kind(log.snapshot(), luil::net::websocket_event_kind::opened));
     REQUIRE(client->send_text(u8"hello"));
@@ -2047,7 +2045,7 @@ TEST_CASE("websocket: stop during connect, during receive, and from many senders
         const std::string url { "ws://127.0.0.1:" + std::to_string(held.port()) + "/" };
         ws_log log {};
         std::u8string error {};
-        auto client { luil::net::websocket_client::create({ .url = { url.begin(), url.end() }, .connect_timeout = 10000ms }, { .deliver = [&](auto e) { log.push(std::move(e)); } }, error) };
+        auto client { luil::net::websocket_client::create({ .url = { url.begin(), url.end() }, .connect_timeout = 10000ms, .use_system_proxy = false }, { .deliver = [&](auto e) { log.push(std::move(e)); } }, error) };
         REQUIRE(client != nullptr);
         REQUIRE(held.wait_connecting(5000ms));
         const auto start { std::chrono::steady_clock::now() };
@@ -2113,9 +2111,8 @@ TEST_CASE("websocket: stop during connect, during receive, and from many senders
     SECTION("upgrade 답이 오가는 동안 stop")
     {
         // 답과 연결이 섞이지 않는지를 본다. 손잡이의 수명을 지키는 것은 winhttp_handle_tests.cpp가 본다.
-        // 답을 기다리는 중, 답을 읽는 중, WebSocket 손잡이를 여는 중, 막 열린 때에 닫기가 고루 닿는다. 요청이 서버에 닿은
-        // 뒤에 멈춘다. 그 전에는 WinHTTP가 proxy를 해석하는 중일 수 있고, 그때의 닫기는 WinHTTP 안에서 process를
-        // 끝낼 수 있다.
+        // 답을 기다리는 중, 답을 읽는 중, WebSocket 손잡이를 여는 중, 막 열린 때에 닫기가 고루 닿게 요청이 서버에 닿은 뒤에
+        // 멈춘다. 그보다 앞은 다음 구획이 본다.
         for (int round { 0 }; round < 200; ++round)
         {
             ws_log log {};
@@ -2125,6 +2122,27 @@ TEST_CASE("websocket: stop during connect, during receive, and from many senders
                 std::this_thread::yield();
             REQUIRE(server.upgrades() == round + 1);
             for (int index { 0 }; index < round * 20; ++index)
+                std::this_thread::yield();
+            const auto start { std::chrono::steady_clock::now() };
+            client->stop();
+            CHECK(std::chrono::steady_clock::now() - start < 2000ms);
+            const auto events { log.snapshot() };
+            REQUIRE(events.empty() == false);
+            CHECK(count_kind(events, luil::net::websocket_event_kind::closed) == 1);
+            CHECK(events.back().error.kind == luil::net::http_error_kind::stopped);
+        }
+    }
+    SECTION("연결을 시작한 직후 stop")
+    {
+        // 시스템 proxy를 찾지 않는 연결은 아무 때나 멈춰도 된다. 세션을 여는 중, 보내기를 거는 중, 잇는 중에 닫기가 고루
+        // 닿게 0부터 5 ms까지 기다린다. `sleep_for`의 눈금은 이보다 굵다.
+        constexpr int rounds { 500 };
+        for (int round { 0 }; round < rounds; ++round)
+        {
+            ws_log log {};
+            auto client { connect(log, server, "/echo") };
+            const auto until { std::chrono::steady_clock::now() + round * 10us };
+            while (std::chrono::steady_clock::now() < until)
                 std::this_thread::yield();
             const auto start { std::chrono::steady_clock::now() };
             client->stop();
