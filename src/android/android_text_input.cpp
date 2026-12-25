@@ -215,7 +215,7 @@ namespace luil::android {
                 {
                     // 거절된 전송은 다시 시도한다. 그때 같은 편집이 나오게 사본에서 짓는다.
                     overlay = overlay_;
-                    edit = overlay->commit(composed_, sequence).value_or(text_edit_request {});
+                    edit = overlay->commit(composed_, sequence, composition_written_).value_or(text_edit_request {});
                 }
                 else
                 {
@@ -502,7 +502,7 @@ namespace luil::android {
         event.composing = true;
         if (overlay_.active())
         {
-            if (const auto placed { overlay_.place(composed_) }; placed.has_value())
+            if (const auto placed { overlay_.place(composed_, composition_written_) }; placed.has_value())
             {
                 event.text = placed->document.text;
                 event.caret = placed->document.caret;
@@ -580,8 +580,10 @@ namespace luil::android {
         const std::size_t anchor { utf8_offset_from_utf16(state.text, state.selection.start) };
         if (state.composing.defined() && state.composing.start != state.composing.end)
         {
-            composing_ = true;
             composed_ = text_input_document { state.text, caret, anchor };
+            // 있던 글에 조합 구간만 씌우면 글도 선택도 그대로다. 고른 글과 같은 글을 다시 쳤으면 선택이 풀려 있다.
+            composition_written_ = (composing_ && composition_written_) || composed_ != document_;
+            composing_ = true;
             composing_begin_ = utf8_offset_from_utf16(state.text, state.composing.start);
             composing_end_ = utf8_offset_from_utf16(state.text, state.composing.end);
             show_composition();
@@ -593,7 +595,7 @@ namespace luil::android {
         const text_input_document document { state.text, caret, anchor };
         if (document != document_)
             // 조합 없이 IME가 곧바로 쓴 글이거나 조합이 끝난 글이다. 확정된 글이므로 초안으로 보낸다.
-            post_document(document, was_composing || document.text != document_.text);
+            post_document(document, (was_composing && composition_written_) || document.text != document_.text);
         if (was_composing)
         {
             text_composition_event clear {};
@@ -691,7 +693,7 @@ namespace luil::android {
             return;
         composing_ = false;
         // 조합 중이던 글을 그대로 확정한다 (TSF가 초점 상실에서 하는 것과 같다).
-        post_document(composed_);
+        post_document(composed_, composition_written_);
         text_composition_event clear {};
         clear.target = *target_;
         clear.composing = false;

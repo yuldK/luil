@@ -229,7 +229,7 @@ namespace luil {
         return text.substr(head.size(), text.size() - head.size() - tail.size());
     }
 
-    std::optional<composition_overlay::placement> composition_overlay::place(const text_input_document& shown) const
+    std::optional<composition_overlay::placement> composition_overlay::place(const text_input_document& shown, const bool written) const
     {
         const std::optional<std::u8string_view> text { inserted(shown) };
         if (text.has_value() == false)
@@ -237,12 +237,18 @@ namespace luil {
         placement result {};
         result.document = ground_;
         const auto [begin, end] { std::minmax({ std::min(ground_.caret, ground_.text.size()), std::min(ground_.anchor, ground_.text.size()) }) };
-        // 조합 글을 비웠으면 앱의 선택은 그대로다. 지우는 것은 확정할 때 정한다.
-        if (text->empty() == false)
-            result.document.text.replace(begin, end - begin, *text);
         result.source = std::min(rest_.caret, rest_.anchor);
         result.target = begin;
         result.length = text->size();
+        if (written == false)
+        {
+            // 고른 글이 그대로 있을 뿐이다. 앱의 선택이 풀렸으면 조합은 앱의 caret에 빈 채로 선다.
+            if (std::u8string_view { ground_.text }.substr(begin, end - begin) != *text)
+                result.length = 0;
+        }
+        // 조합 글을 비웠으면 앱의 선택은 그대로다. 지우는 것은 확정할 때 정한다.
+        else if (text->empty() == false)
+            result.document.text.replace(begin, end - begin, *text);
         result.document.caret = result.map(shown.caret);
         result.document.anchor = result.map(shown.anchor);
         return result;

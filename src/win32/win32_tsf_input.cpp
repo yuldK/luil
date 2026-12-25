@@ -1116,7 +1116,7 @@ namespace luil::win32 {
             // 갈려 있는 동안 조합이 화면에서 설 자리다.
             [[nodiscard]] std::optional<composition_overlay::placement> placement() const
             {
-                return composing_ && overlay_.active() ? overlay_.place(document_) : std::nullopt;
+                return composing_ && overlay_.active() ? overlay_.place(document_, written_) : std::nullopt;
             }
 
             [[nodiscard]] bool read_locked() const noexcept
