@@ -627,6 +627,65 @@ TEST_CASE("A commit the app takes after dropping the ones before it is its answe
     }
 }
 
+// 번호를 돌려주지 않는 앱이 밀린 확정을 한꺼번에 적용했다. 앞의 것도 그 글에 들었으므로 더 기다릴 답이 없다.
+TEST_CASE("Commits that land together leave no late answer behind", "[host][ime][unanswered-key]")
+{
+    // 답을 모르는 키가 앞에 있으면 조합 중에도 확정을 놓고 뒤늦은 답만 받는다.
+    const bool key { GENERATE(false, true) };
+    CAPTURE(key);
+    composition_overlay overlay {};
+    const luil::text_input_document app { document(u8"말", 3) };
+    overlay.begin(app, app, {});
+    if (key)
+        overlay.note_input(1, start);
+    REQUIRE(overlay.commit(document(u8"말가", 6), 1).has_value());
+    overlay.note_sent(1);
+    const luil::text_input_document second { document(u8"말가나", 9) };
+    REQUIRE(overlay.follow(app, key ? 0 : 1, 1, start, &second) == step::keep);
+    REQUIRE(overlay.commit(second, 2).has_value());
+    overlay.note_sent(2);
+    if (key)
+        overlay.note_report(1, 2);
+    const luil::text_input_document third { document(u8"말가나다", 12) };
+
+    SECTION("the app applies them together")
+    {
+        static_cast<void>(overlay.follow(second, 2, 2, start, key ? &third : nullptr));
+        REQUIRE(overlay.ground().text == u8"말가나");
+        REQUIRE(overlay.deadline().has_value() == false);
+        if (overlay.active() == false)
+            overlay.begin(second, second, {});
+
+        SECTION("the next commit comes late")
+        {
+            REQUIRE(overlay.commit(third, 3).has_value());
+            overlay.note_sent(3);
+            static_cast<void>(overlay.follow(second, 3, 3, start, nullptr));
+            overlay.loaded();
+            const luil::text_input_document fourth { document(u8"말가나라", 12) };
+            REQUIRE(overlay.follow(document(u8"말가나다", 12), 3, 3, start, &fourth) == step::redraw);
+            REQUIRE(overlay.place(fourth)->document.text == u8"말가나다라");
+        }
+        SECTION("the app changes its text")
+        {
+            // 이미 든 확정을 한 번 더 얹은 글이다. 그 확정의 늦은 답이 아니다.
+            const std::u8string_view changed { GENERATE(as<std::u8string_view> {}, u8"말가나가", u8"말가나나", u8"앱") };
+            REQUIRE(overlay.follow(document(std::u8string { changed }, changed.size()), 3, 3, start, &third) == step::discard);
+        }
+    }
+    SECTION("the app changes its text instead")
+    {
+        // 확정 둘을 얹은 글이 아니다.
+        const std::u8string_view changed { GENERATE(as<std::u8string_view> {}, u8"말가나앱", u8"앱가나", u8"가나", u8"말나가") };
+        if (key)
+        {
+            // 키의 답이 온 글까지는 앱이 바꾼 것과 갈리지 않는다.
+            REQUIRE(overlay.follow(app, 2, 2, start, &third) == step::redraw);
+        }
+        REQUIRE(overlay.follow(document(std::u8string { changed }, changed.size()), 3, 3, start, &third) == step::discard);
+    }
+}
+
 // 멈춘 앱에 글자를 한도보다 많이 쳤다. 넘친 글자도 앱의 글에 얹혀 있어야 조합이 제자리에 선다.
 TEST_CASE("Characters beyond the kept count still stand on the app text", "[host][ime][unanswered-key]")
 {

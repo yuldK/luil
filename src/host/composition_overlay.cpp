@@ -200,6 +200,8 @@ namespace luil {
                 edit.handled_at = now;
         }
 
+        // 온 글에 이미 든 편집까지는 답이 왔다. 하나씩 얹어 견주면 함께 온 앞의 것은 답하지 않은 것으로 보인다.
+        const std::size_t taken { committed.text == app_.text ? known : landed(app_, committed, handled, known).value_or(known) };
         text_input_document expected { app_ };
         for (std::size_t index { 0 }; index < known; ++index)
             apply(expected, sent_[index]);
@@ -217,7 +219,7 @@ namespace luil {
             // 앱은 메시지를 처리했는데 번호를 옮기지 않았다. 번호를 돌려주지 않는 앱이면 글이 같은 것을 답으로 본다. 편집을
             // 미뤄 두고 나중에 적용하는 앱일 수도 있어, 다른 글이면 한도까지만 답을 받는다.
             //  - 번호가 다른 초안의 것이면 그 편집의 번호는 오지 않는다.
-            if (renumbered == false && (chained || committed.text != expected.text))
+            if (known >= taken && renumbered == false && (chained || committed.text != expected.text))
             {
                 if (now < *next.handled_at + answer_wait)
                 {

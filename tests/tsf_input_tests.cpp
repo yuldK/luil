@@ -2950,6 +2950,72 @@ TEST_CASE("Syllables typed after the app dropped commits all land", "[win32][tsf
     }
 }
 
+// 번호를 돌려주지 않는 앱이 밀린 확정 둘을 함께 적용하고, 그다음 것은 다시 미룬다. 앞의 것이 늦은 답을 기다리는 채로 남으면 그다음
+// 것의 늦은 답을 알아보지 못한다.
+TEST_CASE("Syllables all land when an app without numbers applies held commits in batches", "[win32][tsf][unanswered-key]")
+{
+    const com_scope com {};
+    if (com.ready() == false)
+        SKIP("COM apartment initialization failed.");
+    ticketed_app app {};
+    const std::unique_ptr<luil::win32::tsf_input_session> session { luil::win32::tsf_input_session::create(nullptr, app) };
+    if (session == nullptr)
+        SKIP("Text Services Framework is not available on this machine.");
+    app.session = session.get();
+    app.numbered = false;
+    app.frame();
+    fake_tip tip {};
+    REQUIRE(tip.compose(L"말"));
+    REQUIRE(tip.commit());
+    app.settle();
+    app.holds_edits = true;
+    std::u8string all { u8"말가나다라" };
+
+    SECTION("the third commit is held behind a key and the first two")
+    {
+        app.press({});
+        REQUIRE(tip.compose(L"가"));
+        REQUIRE(tip.commit_then_compose(L"나"));
+        REQUIRE(tip.commit_then_compose(L"다"));
+        app.input();
+        app.report();
+        app.frame();
+        REQUIRE(tip.commit_then_compose(L"라"));
+        app.handle();
+        app.apply_held(2);
+        app.frame(std::chrono::milliseconds { 30 });
+        REQUIRE(session->composing());
+        app.apply_held();
+        app.frame(std::chrono::milliseconds { 60 });
+        REQUIRE(session->composing());
+    }
+    SECTION("the first ones land while nothing is composed")
+    {
+        all = u8"말가나다라마";
+        REQUIRE(tip.compose(L"가"));
+        REQUIRE(tip.commit_then_compose(L"나"));
+        app.settle(std::chrono::milliseconds { 30 });
+        REQUIRE(tip.commit_then_compose(L"다"));
+        REQUIRE(tip.commit());
+        app.handle();
+        app.apply_held();
+        app.frame(std::chrono::milliseconds { 60 });
+        REQUIRE(tip.compose(L"라"));
+        REQUIRE(tip.commit());
+        app.settle(std::chrono::milliseconds { 90 });
+        REQUIRE(tip.compose(L"마"));
+        app.apply_held();
+        app.frame(std::chrono::milliseconds { 120 });
+        REQUIRE(session->composing());
+    }
+    REQUIRE(app.shown->text == all);
+    app.holds_edits = false;
+    REQUIRE(tip.commit());
+    app.settle(std::chrono::milliseconds { 150 });
+    REQUIRE(app.draft.text == all);
+    REQUIRE(tip.terminated == 0);
+}
+
 // 글자의 답도 표로 안다. 앱이 답하는 데 걸린 시간보다 늦어도 다음 음절이 그 글자를 잃지 않는다.
 TEST_CASE("A syllable after a slow space keeps its place", "[win32][tsf][unanswered-key]")
 {
