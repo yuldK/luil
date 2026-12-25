@@ -51,6 +51,9 @@ namespace luil {
         // 앱을 계속 돌릴 수 없다. 훅이 돌아오면 라이브러리가 창(Android는 Activity)을 닫는다.
         //  - `worker_stopped`와 주 창의 `render_failed`가 그렇다.
         //  - iOS 앱은 스스로 끝나지 않는다. 창을 닫지 않고 마지막 화면을 남긴 채 더 그리지 않는다.
+        //  - iOS에서 앱이 받지 않은(`on_runtime_failure`가 거짓) 치명 실패 뒤에는 터치·키·글 입력·보조 기술의 실행도
+        //    버리고 웹뷰의 페이지도 눌리지 않는다. 앱이 받았으면 입력은 앱의 몫이다 (docs/concepts/threading-model.md
+        //    "실행 중 실패").
         bool fatal { false };
 
         [[nodiscard]] bool operator==(const runtime_failure&) const noexcept = default;
