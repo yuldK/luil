@@ -264,7 +264,8 @@ namespace luil {
             const bool up { step == value_step::increase || step == value_step::increase_page };
             // 넘친 값은 그 끝에서 시작한다. 자릿수보다 자세한 값은 어림한 자리가 눈금 사이에 선다.
             const double current { parsed.overflow ? (parsed.value < 0.0 ? -static_cast<double>(unit_limit) : static_cast<double>(unit_limit))
-                                                   : (parsed.precise ? static_cast<double>(parsed.units) : parsed.value * static_cast<double>(scale)) };
+                                                   : (parsed.precise ? static_cast<double>(parsed.units) : parsed.value * static_cast<double>(scale))
+            };
             const long long base { has_minimum(range) ? lowest : 0 };
             const double grid { (current - static_cast<double>(base)) / static_cast<double>(step_units) };
             const double nearest { std::round(grid) };

@@ -128,6 +128,11 @@ function Add-CodeLayoutErrors {
             continue
         }
         if ($character -eq "'") {
+            # 숫자의 자리 구분(`1'000`)은 문자 리터럴을 열지 않는다. 연다고 읽으면 그 뒤에서 코드와 글이
+            # 뒤집혀 위반을 놓친다. `u8'x'`의 8처럼 이름 안에 있는 숫자는 숫자의 시작이 아니다.
+            if ($text.Substring($line_start, $index - $line_start) -match "(?<!\w)[0-9][\w.']*$") {
+                continue
+            }
             $state = 'character'
             continue
         }
