@@ -323,6 +323,14 @@ namespace demo {
             return caption;
         }
 
+        [[nodiscard]] std::u8string placement_text(const std::optional<luil::window_placement>& placement)
+        {
+            if (placement.has_value() == false)
+                return u8"없음";
+            return to_u8(placement->x) + u8", " + to_u8(placement->y) + u8" · " + to_u8(placement->width) + u8" x " + to_u8(placement->height)
+                + (placement->maximized ? u8" · 최대화" : u8" · 보통");
+        }
+
         // 작업 표시줄 독립 창의 캡션이다. 최소화·최대화·닫기를 모두 둔다 — 독립 창은 작업 표시줄에서 따로 최소화된다.
         [[nodiscard]] luil::caption_config make_taskbar_window_caption()
         {
@@ -650,7 +658,7 @@ namespace demo {
         }
         if (const auto* const toggle { message.get<taskbar_window_toggle_intent>() }; toggle != nullptr)
         {
-            // 다시 열면 요청 크기에서 시작하고 보고도 새로 받는다 (창을 다시 만들면 처음부터 다시 알린다).
+            // 다시 열면 마지막 배치로 서고 크기와 보고는 새로 받는다 (창을 다시 만들면 처음부터 다시 알린다).
             if (toggle->open && taskbar_window_open_ == false)
             {
                 taskbar_window_metrics_ = {};
@@ -669,6 +677,11 @@ namespace demo {
         if (const auto* const metrics { message.get<taskbar_window_metrics_intent>() }; metrics != nullptr)
         {
             taskbar_window_metrics_ = *metrics;
+            return true;
+        }
+        if (const auto* const moved { message.get<taskbar_window_placement_intent>() }; moved != nullptr)
+        {
+            taskbar_window_placement_ = moved->placement;
             return true;
         }
         if (const auto* const report { message.get<taskbar_report_intent>() }; report != nullptr)
@@ -1091,6 +1104,7 @@ namespace demo {
         if (taskbar_window_open_)
             window_text = u8"작업 표시줄 독립 창: 요청 " + taskbar_state_text(taskbar_window_state(taskbar_window_step_), taskbar_window_percent) + u8" · 반영 " + taskbar_report_text(taskbar_window_report_);
         column.add(make_label(luil::ui_element_id { kind_text, u8"windows-taskbar-window" }, std::move(window_text), 12.0f, luil::label_color_role::primary), 18.0f);
+        column.add(make_label(luil::ui_element_id { kind_text, u8"windows-taskbar-placement" }, u8"독립 창의 저장 배치: " + placement_text(taskbar_window_placement_), 12.0f, luil::label_color_role::primary), 18.0f);
         add_jump_list_section(column);
     }
 
@@ -1368,6 +1382,8 @@ namespace demo {
             taskbar.independent = true;
             taskbar.tree = make_taskbar_window_tree(style);
             taskbar.metrics = [](const float width, const float height, const float scale) { return luil::app_message { taskbar_window_metrics_intent { width, height, scale } }; };
+            taskbar.initial_placement = taskbar_window_placement_;
+            taskbar.placement = [](const luil::window_placement& placement) { return luil::app_message { taskbar_window_placement_intent { placement } }; };
             taskbar.close = [] { return luil::make_app_action(taskbar_window_toggle_intent { false }); };
             taskbar.taskbar = make_taskbar_window_request();
             windows.push_back(std::move(taskbar));

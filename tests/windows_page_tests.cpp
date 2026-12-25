@@ -286,6 +286,30 @@ TEST_CASE("The independent window carries its own taskbar request and cycles it"
     REQUIRE(page.make_taskbar_request().progress.state == luil::taskbar_progress_state::none);
 }
 
+TEST_CASE("The independent window reopens at the placement it last reported", "[windows-page][placement]")
+{
+    demo::windows_page page {};
+    deliver(page, demo::taskbar_window_toggle_intent { true });
+    const luil::window_placement moved { -40, 60, 500, 300, true };
+    {
+        const std::vector<luil::ui_window> windows { page.make_windows() };
+        const luil::ui_window* const window { find_window(windows, u8"taskbar-window") };
+        REQUIRE(window != nullptr);
+        REQUIRE(window->initial_placement.has_value() == false);
+        REQUIRE(window->placement != nullptr);
+        const luil::app_message message { window->placement(moved) };
+        REQUIRE(message.get<demo::taskbar_window_placement_intent>() != nullptr);
+        deliver(page, *message.get<demo::taskbar_window_placement_intent>());
+    }
+    REQUIRE(name_of(page_tree(page), u8"windows-taskbar-placement") == u8"독립 창의 저장 배치: -40, 60 · 500 x 300 · 최대화");
+    deliver(page, demo::taskbar_window_toggle_intent { false });
+    deliver(page, demo::taskbar_window_toggle_intent { true });
+    const std::vector<luil::ui_window> windows { page.make_windows() };
+    const luil::ui_window* const window { find_window(windows, u8"taskbar-window") };
+    REQUIRE(window != nullptr);
+    REQUIRE(window->initial_placement == moved);
+}
+
 TEST_CASE("Reports reach the line of the window they name and closing forgets them", "[windows-page][taskbar]")
 {
     demo::windows_page page {};
