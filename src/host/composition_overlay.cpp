@@ -207,10 +207,9 @@ namespace luil {
 
         // 앞의 편집에 가려 아직 답을 따지지 못해도 한도는 처리한 때부터 센다.
         //  - 위의 판정은 이 tree보다 먼저 처리한 것만 '답하지 않은 것'으로 읽는다. 그 뒤에 적는다.
-        for (change& edit : sent_)
+        for (std::size_t index { known }; index < sent_.size() && sent_[index].ticket <= handled; ++index)
         {
-            if (handled < edit.ticket)
-                break;
+            change& edit { sent_[index] };
             if (edit.sequence != 0 && edit.handled_at.has_value() == false)
                 edit.handled_at = now;
         }

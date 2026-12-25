@@ -739,6 +739,25 @@ TEST_CASE("Commits that land together leave no late answer behind", "[host][ime]
     }
 }
 
+// 글자는 input thread를 거치고 확정은 곧바로 간다. 앱이 글자를 처리하기 전에 그 뒤의 확정에 답해도 다음 확정의 기다림이 선다.
+TEST_CASE("A commit answered before the character it follows leaves the next one waiting", "[host][ime][unanswered-key]")
+{
+    composition_overlay overlay {};
+    const luil::text_input_document app { document(u8"말", 3, 5) };
+    overlay.begin(app, app, {});
+    overlay.note_input(1, start);
+    overlay.note_character(U' ', 1, document(u8"말 ", 4));
+    REQUIRE(overlay.commit(document(u8"말 가", 7), 9).has_value());
+    overlay.note_sent(1);
+    REQUIRE(overlay.commit(document(u8"말 가나", 10), 10).has_value());
+    overlay.note_sent(2);
+
+    const luil::text_input_document next { document(u8"말 가나다", 13) };
+    REQUIRE(overlay.follow(document(u8"말가", 6, 9), 2, 2, start, &next) == step::redraw);
+    // 글자의 알림을 기다리는 한도와 확정의 한도가 같은 때다.
+    REQUIRE(overlay.deadline() == start + composition_overlay::answer_wait);
+}
+
 // 멈춘 앱에 글자를 한도보다 많이 쳤다. 넘친 글자도 앱의 글에 얹혀 있어야 조합이 제자리에 선다.
 TEST_CASE("Characters beyond the kept count still stand on the app text", "[host][ime][unanswered-key]")
 {
