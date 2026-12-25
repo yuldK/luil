@@ -806,8 +806,8 @@ namespace luil::android {
                 };
                 apply_interaction_preferences(host_config.interaction, config_.interaction);
                 host_config.interaction.double_click_time = system_input_.double_tap_time;
-                host_config.interaction.touch = config_.use_system_touch_settings ? apply_system_input_settings(config_.touch, system_input_) : config_.touch;
-                router_.set_touch_config(host_config.interaction.touch);
+                // 앱이 준 값 그대로다. 시스템 값은 host를 세운 뒤 그 위에 덮는다 (`cover_touch_settings`).
+                host_config.interaction.touch = config_.touch;
                 host_config.interaction.text_edit_menu = true;
                 // 권한이다. 상태는 이 thread가 갱신하고(시작·초점을 되찾음·물은 뒤 1초), 앱은 아무 thread에서 읽는다.
                 target_sdk_ = jni_ != nullptr ? read_target_sdk(*jni_, app_->activity->javaGameActivity) : 0;
@@ -832,6 +832,7 @@ namespace luil::android {
                 if (app_message message { observe_appearance() }; message.empty() == false)
                     host_config.initial_messages.push_back(std::move(message));
                 host_ = std::make_unique<app_host>(std::move(host_config), *environment_.driver, environment_.policy);
+                cover_touch_settings();
 
                 // IME다. 상태를 넘기고 키보드를 띄우는 일만 GameActivity에 맡긴다.
                 ime_ = std::make_unique<ime_session>(*this,
@@ -1191,12 +1192,16 @@ namespace luil::android {
                 }
                 if (const auto settings { read_system_input_settings(*jni_, context, scale_) }; settings.has_value())
                     system_input_ = *settings;
-                if (host_ != nullptr && config_.use_system_touch_settings)
-                {
-                    const touch_gesture_config touch { apply_system_input_settings(config_.touch, system_input_) };
-                    static_cast<void>(host_->set_touch_gesture_config(touch));
-                    router_.set_touch_config(touch);
-                }
+                cover_touch_settings();
+            }
+
+            // 시스템의 길게 누름 시간과 이동 허용 거리를 앱이 준 터치 설정 위에 덮는다. 앱이 실행 중 바꾼 설정은 남는다.
+            void cover_touch_settings()
+            {
+                if (host_ == nullptr || config_.use_system_touch_settings == false)
+                    return;
+                // 앱이 설정을 바꾸는 thread에서도 불리므로 값을 복사해 쥔다.
+                host_->set_touch_config_overlay([settings = system_input_](const touch_gesture_config& app) { return apply_system_input_settings(app, settings); });
             }
 
             // 시스템의 애니메이션 배율이 0인지 다시 읽는다. 달라졌으면 다시 그리고 앱에 알린다.
@@ -1563,6 +1568,8 @@ namespace luil::android {
 
             void post_events(std::vector<raw_input_event> events)
             {
+                // 앱은 새 frame 없이도 터치 설정을 바꾼다. popup의 흘리기가 옛 설정으로 서지 않게 보내기 전에 맞춘다.
+                router_.follow_touch_config(host_->touch_config_in_effect());
                 for (raw_input_event& event : events)
                 {
                     if (route_edit_menu(event))
