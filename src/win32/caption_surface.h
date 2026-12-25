@@ -269,8 +269,7 @@ namespace luil::win32 {
         bool window_active_ { false };
         caption_config caption_ {};
         // 전체 화면이면 값이 있고 아니면 비어 있다.
-        // **곁에 `bool`을 두지 않는다** — 없음이 곧 상태다 (app_host.h의 "빈 값이 곧
-        // 스위치"와 같은 규칙). 둘로 나누면 "전체 화면인데 되돌릴 것이 없는" 상태가
+        // **곁에 `bool`을 두지 않는다** — 없음이 곧 상태다. 둘로 나누면 "전체 화면인데 되돌릴 것이 없는" 상태가
         // 표현 가능해지고, 그 상태로 빠지면 창은 영영 화면에 붙박인다.
         std::optional<saved_window_frame> before_fullscreen_ {};
         std::optional<window_frame_theme> frame_theme_ {};

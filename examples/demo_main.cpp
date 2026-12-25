@@ -162,7 +162,7 @@ namespace demo {
         //  - **다섯 개짜리도 받는다.** 전체 화면 칸이 생기기 전에 저장된 파일이 그것이고,
         //    그때의 창은 전체 화면이 아니었으므로 뜻이 분명하다. 지난 설정 하나 때문에
         //    사용자가 창 자리를 잃는 것이 형식을 엄히 지키는 것보다 나쁘다.
-        //  - 전체 화면이면 앞의 넷은 **돌아갈 자리**다 (app_host.h의 `window_placement`).
+        //  - 전체 화면이면 앞의 넷은 **돌아갈 자리**다 (window_values.h의 `window_placement`).
         //    한 줄에 둘이 함께 실려 있어 따로 저장할 것이 없다.
         [[nodiscard]] std::optional<luil::window_placement> parse_placement(const std::u8string_view text) noexcept
         {

@@ -254,7 +254,7 @@ namespace luil {
     // 자기 창을 갖는 popup(메뉴·목록·떠 있는 판)의 모서리다 (`ui_popup::corner`).
     //  - 둥근 모서리는 OS가 창을 잘라 내는 것이다 (Windows 11의 DWM). 그것을 못 하는 OS·환경(Windows 10 이하,
     //    원격 데스크톱)에서는 모두 직각으로 물러서고 처음부터의 모양(창 그림자 + 1px 선)이다.
-    //  - 고른 모서리의 실제 반지름은 `popup_corner_radius`가 답한다 (app_host.h).
+    //  - 고른 모서리의 실제 반지름은 `popup_corner_radius`가 답한다 (luil/app/ui_popup.h).
     enum class popup_corner
     {
         // 이 OS가 popup에 쓰는 모양이다. Windows 11은 메뉴·tooltip처럼 작게 둥글다.
