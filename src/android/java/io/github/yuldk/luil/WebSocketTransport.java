@@ -200,17 +200,22 @@ public final class WebSocketTransport {
         output.flush();
         ByteArrayOutputStream header = new ByteArrayOutputStream();
         int tail = 0;
+        boolean accepted = false;
         while (tail != 0x0d0a0d0a) {
             int value = input.read();
             if (value < 0) throw new EOFException();
             if (header.size() >= 16384) throw new IOException("WebSocket upgrade headers are too large");
             header.write(value);
             tail = (tail << 8) | value;
+            // 첫 줄을 받는 대로 본다. 거절의 머리가 한도를 넘어도 거절로 알린다.
+            // native는 이 예외를 101이 아닌 답으로 읽어 `cannot_connect`로 알린다. `open`의 다른 실패에는 쓰지 않는다.
+            if (!accepted && (tail & 0xffff) == 0x0d0a) {
+                String status = header.toString("US-ASCII");
+                accepted = status.startsWith("HTTP/1.1 101 ") || status.equals("HTTP/1.1 101\r\n");
+                if (!accepted) throw new ProtocolException("WebSocket upgrade rejected");
+            }
         }
         String[] lines = header.toString("US-ASCII").split("\r\n");
-        // native는 이 예외를 101이 아닌 답으로 읽어 `cannot_connect`로 알린다. `open`의 다른 실패에는 쓰지 않는다.
-        if (!lines[0].startsWith("HTTP/1.1 101 ") && !lines[0].equals("HTTP/1.1 101"))
-            throw new ProtocolException("WebSocket upgrade rejected");
         HashMap<String, String> headers = new HashMap<>();
         for (int i = 1; i < lines.length; ++i) {
             int colon = lines[i].indexOf(':');
