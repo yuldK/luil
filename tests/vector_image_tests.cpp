@@ -1073,6 +1073,14 @@ TEST_CASE("Svg content whose work outgrows what is written is refused by count",
         };
         REQUIRE(opens(used(doubled(6), 1)));
         REQUIRE(opens(used(doubled(7), 1)) == false);
+        // 한 primitive가 같은 결과를 두 입력으로 받는 것은 한 번이다. 이름으로 받든 바로 앞의 것을 받든 같다.
+        for (const std::string_view blend : { "<feBlend/>", R"(<feBlend in="m" in2="m"/>)", R"(<feBlend in="m"/>)", R"(<feMerge><feMergeNode in="m"/><feMergeNode/><feMergeNode in="m"/></feMerge>)" })
+        {
+            CAPTURE(blend);
+            const std::string once { R"(<feMorphology radius="60" result="m"/>)" + std::string { blend } };
+            REQUIRE(opens(used(once, 120)));
+            REQUIRE(opens(used(once, 123)) == false);
+        }
 
         // 흐림과 섞어 이은 것은 한 사슬이다. 따로 세면 넷과 넷이 저마다 상한 아래다.
         REQUIRE(opens(used(chained(blur, 4), 1)));
@@ -1085,6 +1093,33 @@ TEST_CASE("Svg content whose work outgrows what is written is refused by count",
         const std::string outline { R"(<feMorphology in="SourceAlpha" operator="dilate" radius="2" result="m"/><feFlood flood-color="#fff"/><feComposite in2="m" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>)" };
         REQUIRE(opens(used(outline, 30)));
         REQUIRE(opens(svg_with("<defs><filter id=\"f\">" + chained(R"(<feMorphology operator="dilate" radius="2"/>)", 3) + "</filter></defs><g filter=\"url(#f)\"><rect width=\"4\" height=\"4\"/><rect width=\"2\" height=\"2\"/></g>")));
+
+        // 디자인 도구가 번진 그림자를 내보내는 꼴이다. 카드마다 filter가 하나이고, 그림자마다 깎고 밀고 흐려 앞의 것 위에
+        // 얹는다. `BackgroundImageFix`는 읽히지 않는 이름이라 첫 그림자의 `feBlend`는 두 입력이 같은 결과다.
+        const auto cards = [](const int count, const int layers) {
+            std::string content {};
+            for (int card { 0 }; card < count; ++card)
+            {
+                std::string text { R"(<feFlood flood-opacity="0" result="BackgroundImageFix"/>)" };
+                std::string below { "BackgroundImageFix" };
+                for (int layer { 0 }; layer < layers; ++layer)
+                {
+                    const std::string shadow { "shadow" + std::to_string(layer) };
+                    text += R"(<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hard"/>)";
+                    text += "<feMorphology in=\"SourceAlpha\" operator=\"erode\" radius=\"2\" result=\"" + shadow + "\"/>";
+                    text += R"(<feOffset dy="4"/><feGaussianBlur stdDeviation="3"/><feComposite in2="hard" operator="out"/>)";
+                    text += R"(<feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.1 0"/>)";
+                    text += "<feBlend in2=\"" + below + "\" result=\"" + shadow + "\"/>";
+                    below = shadow;
+                }
+                const std::string name { "card" + std::to_string(card) };
+                content += "<filter id=\"" + name + "\">" + text + "<feBlend in=\"SourceGraphic\" in2=\"" + below + "\"/></filter>";
+                content += "<g filter=\"url(#" + name + ")\"><rect width=\"4\" height=\"4\"/></g>";
+            }
+            return svg_with(content);
+        };
+        REQUIRE(opens(cards(40, 1)));
+        REQUIRE(opens(cards(25, 2)));
     }
 
     SECTION("a filter that reads the paint draws its pattern again every time")

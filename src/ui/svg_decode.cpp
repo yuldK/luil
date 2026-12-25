@@ -893,11 +893,13 @@ namespace luil {
             std::uint32_t depth { 0 };
             // 이 결과를 읽는 그리기에 드는 텍스처다. 그림 하나에 뒤로 미룬 색 표를 더한다.
             std::uint32_t textures { 1 };
-            // 이어받은 흐림과 morphology의 수, 하나마다의 값을 더한 것, 그 가운데 morphology가 있는가다.
+            // 이어받은 흐림과 morphology의 수, 하나마다의 값을 더한 것, 그 가운데 morphology의 수다.
             double spreads { 0.0 };
             double spread_weight { 0.0 };
-            bool morphology { false };
-            // 이 결과를 한 번 얻으며 morphology가 든 사슬을 그리는 일이다. 같은 결과를 두 번 받으면 두 번 센다.
+            double morphologies { 0.0 };
+            // 몇째 primitive의 결과인가다. 0이면 primitive의 결과가 아니다.
+            std::uint32_t order { 0 };
+            // 이 결과를 한 번 얻으며 morphology가 든 사슬을 그리는 일이다. 저마다 다른 primitive가 받으면 받는 만큼 센다.
             double morphology_work { 0.0 };
             // 이 결과를 한 번 얻으며 primitive를 그리는 수다. 같은 결과를 두 번 받으면 두 번 센다.
             double evaluations { 0.0 };
@@ -913,9 +915,11 @@ namespace luil {
         };
 
         // 흐림과 morphology를 이은 사슬 하나의 일이다. 모두 같은 것이면 하나의 값에 이은 수의 세제곱을 곱한 것이다.
+        //  - 섞은 것은 morphology의 수를 한 번 곱한다. 앞의 morphology는 뒤의 흐림이 넓힌 면만큼 커질 뿐이라, 흐림 하나가
+        //    붙었다고 morphology가 하나 더 붙은 만큼 무거워지지 않는다.
         [[nodiscard]] double spread_chain_work(const svg_filter_cost& cost) noexcept
         {
-            return cost.spread_weight * cost.spreads * cost.spreads;
+            return std::max(cost.spread_weight * cost.spreads * cost.morphologies, svg_blur_elements * cost.spreads * cost.spreads * cost.spreads);
         }
 
         // filter의 primitive를 따라가 가장 큰 값을 잰다.
@@ -926,7 +930,8 @@ namespace luil {
         //  - 색 표는 어느 primitive를 지나도 남는 것으로 본다. 새로 그려 비우는 primitive도 값에 따라(흐림의
         //    크기가 0일 때 따위) 입력을 그대로 넘긴다.
         //  - 흐림만 이은 것은 가장 긴 사슬 하나로 센다. morphology가 든 사슬은 하나하나가 무거워 나란한 것을 더하고, 결과를
-        //    거듭 받으면 받는 만큼 센다.
+        //    거듭 받으면 받는 만큼 센다. primitive 하나가 같은 결과를 두 입력으로 받는 것은 한 번이다 — Skia가 한 번 그려
+        //    함께 쓴다.
         [[nodiscard]] svg_filter_cost measure_filter(const svg_structure& structure, const svg_element& filter)
         {
             const auto widen = [](svg_filter_cost& cost, const svg_filter_cost& other) {
@@ -934,7 +939,7 @@ namespace luil {
                 cost.textures = std::max(cost.textures, other.textures);
                 cost.spreads = std::max(cost.spreads, other.spreads);
                 cost.spread_weight = std::max(cost.spread_weight, other.spread_weight);
-                cost.morphology = cost.morphology || other.morphology;
+                cost.morphologies = std::max(cost.morphologies, other.morphologies);
                 cost.morphology_work = std::max(cost.morphology_work, other.morphology_work);
                 cost.evaluations = std::max(cost.evaluations, other.evaluations);
                 cost.paints = std::max(cost.paints, other.paints);
@@ -947,11 +952,14 @@ namespace luil {
             // 가장 무거운 사슬 하나와, morphology가 든 사슬을 적은 만큼 모두 더한 것이다.
             double chained { 0.0 };
             double written { 0.0 };
+            // 결과마다 마지막으로 받은 primitive의 번호다.
+            std::vector<std::uint32_t> receivers { 0 };
             for (std::uint32_t child { filter.first_child }; child != no_svg_index; child = structure.elements[child].next_sibling)
             {
                 const svg_element& primitive { structure.elements[child] };
                 if (primitive.kind < svg_element_kind::primitive || primitive.kind == svg_element_kind::merge_node)
                     continue;
+                const std::uint32_t order { static_cast<std::uint32_t>(receivers.size()) };
                 svg_filter_cost before { .source = false };
                 // 두 입력을 받는 primitive는 둘을 그리기 하나에서 함께 읽는다.
                 std::uint32_t read_together { 0 };
@@ -962,7 +970,8 @@ namespace luil {
                     widen(before, input);
                     evaluations += input.evaluations;
                     paints += input.paints;
-                    morphology_work += input.morphology_work;
+                    if (std::exchange(receivers[input.order], order) != order)
+                        morphology_work += input.morphology_work;
                     read_together = std::min(read_together, maximum_filter_textures) + input.textures;
                 };
                 const auto follow = [&](const svg_element& element, const bool two_inputs) {
@@ -1006,14 +1015,16 @@ namespace luil {
                 previous.textures = std::min(before.textures, maximum_filter_textures) + (primitive.kind == svg_element_kind::transfer ? 1 : 0);
                 previous.spreads = before.spreads;
                 previous.spread_weight = before.spread_weight;
-                previous.morphology = before.morphology || primitive.kind == svg_element_kind::morphology;
+                previous.morphologies = before.morphologies + (primitive.kind == svg_element_kind::morphology ? 1.0 : 0.0);
+                previous.order = order;
                 previous.morphology_work = morphology_work;
+                receivers.push_back(0);
                 if (primitive.kind == svg_element_kind::blur || primitive.kind == svg_element_kind::morphology)
                 {
                     previous.spreads += 1.0;
                     previous.spread_weight += primitive.kind == svg_element_kind::blur ? svg_blur_elements : svg_morphology_elements;
                     chained = std::max(chained, spread_chain_work(previous));
-                    if (previous.morphology)
+                    if (previous.morphologies > 0.0)
                     {
                         const double added { spread_chain_work(previous) - spread_chain_work(before) };
                         written += added;
@@ -1030,7 +1041,10 @@ namespace luil {
                 if (primitive.result == no_svg_index)
                     continue;
                 if (const auto [found, added] { results.try_emplace(primitive.result, previous) }; added == false)
+                {
                     widen(found->second, previous);
+                    found->second.order = order;
+                }
             }
             largest.repeated = std::max(largest.evaluations - primitives, 0.0);
             largest.drawn_paints = largest.paints > 0.0 && largest.source ? largest.paints + 1.0 : largest.paints;
