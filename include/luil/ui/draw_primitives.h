@@ -153,6 +153,8 @@ namespace luil {
 
     // 한 줄 글을 baseline `y`에 그린다. 글 안의 줄바꿈은 `set_single_line_break`의 값을 따른다
     // (`measure_text`도 같은 값으로 잰다).
+    //  - 탭 멈춤은 `text`의 처음에서 센다. 한 줄을 조각으로 나눠 그을 때 탭이 든 조각을 그대로 넘기면 자리가 어긋난다
+    //    (`measure_text`의 설명).
     void draw_text(SkCanvas& canvas, std::u8string_view text, float x, float y, const SkFont& font, const SkPaint& paint);
 
     // `with_alpha`는 theme/ui_theme.h로 옮겼다 — 팔레트 합성이 같은 함수로 tone을 얹는다.
@@ -163,6 +165,10 @@ namespace luil {
     // 반투명 색이라 기존 배경 위에 겹쳐 칠한다 — 배경을 대체하지 않는다.
     void draw_hover_fill(draw_context& context, const rect_f& box, const ui_element_id& id, const interaction_snapshot& interaction, bool enabled = true, float radius = 0.0f);
 
+    // 한 줄 글의 폭이다.
+    //  - 탭의 폭은 글의 처음에서 세는 탭 멈춤에 달려, 조각마다 잰 폭의 합은 이은 글의 폭과 다를 수 있다. 조각의 자리는
+    //    줄 처음부터 그 조각 앞까지를 이어 잰 값으로 잡고, 조각 안의 탭에서는 다시 나눠 긋는다. 색만 나눌 때는
+    //    `make_text_layout`으로 줄 전체를 배치해 `draw_text_layout`의 구간을 긋는다.
     [[nodiscard]] float measure_text(std::u8string_view text, const SkFont& font);
 
     // `max_width` 안에 들어가도록 뒤를 잘라 `…`를 붙인 문자열이다.
