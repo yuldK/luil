@@ -173,8 +173,8 @@ macOS의 `webview_profile_isolation`은 macOS 14 이상에서 참이다. 그 아
   | core·Windows (`interaction_config`, `window_config`) | 끔 | Windows에는 햅틱 출력이 없다. 켜도 아무 일이 없지만 controller의 액션 목록을 바꾸지 않는다 |
   | Android (`application_config::touch`) | 켬 | 길게 눌러 메뉴가 열릴 때의 짧은 진동은 Android의 관례다. 사용자가 시스템에서 터치 피드백을 끄면 울리지 않는다 |
 
-  Android에서는 이 설정을 적지 않은 앱도 길게 누르기에 진동이 생긴다. 이 문서의 다른 기능은 앱이 청해야
-  일하는데 이것만 다른 이유는 진동이 없는 것이 그 플랫폼의 관례를 어기는 쪽이기 때문이다. 앱이 끄려면
+  Android에서는 이 설정을 적지 않은 앱도 길게 누르기에 진동이 생긴다. 다른 설정은 적지 않으면
+  동작을 더하지 않는데 이것만 다른 이유는 진동이 없는 것이 그 플랫폼의 관례를 어기는 쪽이기 때문이다. 앱이 끄려면
   `application_config::touch.long_press_haptic`을 거짓으로 둔다.
 
 ## 창 폭 등급
