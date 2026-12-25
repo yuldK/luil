@@ -66,6 +66,8 @@ namespace luil::net {
         std::size_t max_message_bytes { 8u * 1024u * 1024u };
         std::size_t max_pending_messages { 64 };
         std::size_t max_pending_bytes { 8u * 1024u * 1024u };
+        // 닫기의 시한이다. `close()`를 부른 때가 아니라 Close를 보낸 뒤부터 상대의 Close를 기다리는 시간을 잰다. 상대의
+        // Close가 먼저 오면 그때부터 이미 시작한 송신이 끝나기를 이만큼 기다린다. 넘기면 `closed`가 1006과 `timed_out`으로 온다.
         std::chrono::milliseconds close_timeout { 3000 };
     };
 
@@ -79,8 +81,17 @@ namespace luil::net {
         // URL·헤더·subprotocol·설정 오류는 여기서 실패한다. 연결·TLS·upgrade 오류는 closed 이벤트로 온다.
         [[nodiscard]] static std::unique_ptr<websocket_client> create(websocket_request request, websocket_client_config config, std::u8string& error);
         // 큐가 찼거나 연결이 아직 열리지 않았거나 닫는 중이면 false다. 숨은 무한 큐가 없다.
+        //
+        // 참은 큐에 넣었다는 뜻이다. 상대가 읽지 않으면 보내기가 끝나지 않을 수 있고, 끊는 때가 플랫폼마다 다르다.
+        //  - Windows와 macOS·iOS: 한도가 없다. 상대가 살아 있으면서 읽지 않기만 하면 계속 기다린다.
+        //  - Android: 상대가 조용하면 약 60초 뒤에 끊는다. 30초 동안 받는 것이 없으면 ping을 보내고, 그 뒤 30초 동안 쓰기가
+        //    나아가지 않으면 끊는다. 상대가 계속 보내거나 앱이 받은 것을 처리하는 중이면 끊지 않는다.
+        //  - 까닭과 산 연결을 살피는 법은 docs/selected-nodes.md의 「WebSocket 연결」에 있다.
         [[nodiscard]] bool send_text(std::u8string_view text);
         [[nodiscard]] bool send_binary(std::span<const std::uint8_t> bytes);
+        // 닫기를 큐에 넣는다. 거짓인 때는 위와 같고, 코드나 이유가 규칙에 맞지 않아도 거짓이다.
+        //  - 앞선 송신이 막혀 있으면 닫기는 그 뒤에 선다. `close_timeout`은 Close를 보낸 뒤부터 재므로, 상대가
+        //    닫지 않고 위의 한도도 없으면 `closed`가 오지 않는다. 반드시 끝내려면 `stop()`을 부른다.
         [[nodiscard]] bool close(std::uint16_t code = 1000, std::u8string_view reason = {});
         // 연결을 끊고 join한다. 돌아온 뒤에는 deliver가 없다. 어느 앱 thread에서든 멱등으로 부른다.
         void stop() noexcept;
