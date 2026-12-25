@@ -820,7 +820,7 @@ namespace luil::win32 {
             return std::nullopt;
         case WM_CAPTURECHANGED:
             if (pointer_capture_lost(long_parameter))
-                cancel_pointer_press();
+                cancel_captured_presses();
             return std::nullopt;
         case WM_SETCURSOR:
             // 비클라이언트(크기 조절 테두리)는 시스템에 맡긴다.
@@ -1402,9 +1402,21 @@ namespace luil::win32 {
         return true;
     }
 
+    void window_surface::cancel_captured_presses()
+    {
+        context_.cancel_webview_pointer(id_);
+        for (const pointer_button button : { pointer_button::left, pointer_button::right, pointer_button::middle })
+            post_cancelled_release(button);
+    }
+
     void window_surface::cancel_pointer_press(const pointer_button button)
     {
         context_.cancel_webview_pointer(id_);
+        post_cancelled_release(button);
+    }
+
+    void window_surface::post_cancelled_release(const pointer_button button)
+    {
         app_host* const host { context_.host() };
         if (host == nullptr)
             return;

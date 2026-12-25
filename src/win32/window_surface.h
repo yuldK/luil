@@ -638,10 +638,14 @@ namespace luil::win32 {
         // 무장 없이 좌표만 보면 정상 클릭의 뗌보다 합성 뗌이 먼저 들어가
         // 모든 클릭이 무효가 된다.
         [[nodiscard]] bool pointer_capture_lost(LPARAM long_parameter) noexcept;
-        // 캡처를 빼앗겨 `WM_xBUTTONUP`이 오지 않는 경우의 정리다.
-        // 먼 좌표의 왼쪽 뗌을 합성해 press·끌기를 전부 푼다 —
-        // hit가 없는 뗌은 클릭이 되지 않고 상태만 정리된다.
-        void cancel_pointer_press(pointer_button button = pointer_button::left);
+        // 캡처를 빼앗겨 `WM_xBUTTONUP`이 오지 않는 경우의 정리다. 캡처를 쥐게 하는 세 단추의 취소된 뗌을 모두 보낸다.
+        //  - controller는 뗀 단추를 누른 단추와 견준다. 쥔 단추의 뗌이 빠지면 그 누름이 남아 뒤의 터치를 삼키고, 늦게 온
+        //    진짜 뗌이 클릭이 된다. 쥐지 않은 단추의 뗌은 controller가 버린다.
+        void cancel_captured_presses();
+        // 그 단추의 누름 하나만 취소한다. 다른 단추는 아직 쥐고 있을 수 있다.
+        void cancel_pointer_press(pointer_button button);
+        // 취소된 뗌 하나를 먼 좌표로 합성해 보낸다. 클릭이 되지 않고 그 단추의 press·끌기만 풀린다.
+        void post_cancelled_release(pointer_button button);
         // 이동·뗌 이벤트에 화면 자리를 싣고, 이 창이 포인터를 잡은 채 내부 끌기 중이면 포인터 밑에 실제로 보이는
         // 표면도 싣는다 (`pointer_over`). 잡은 창 밖으로 끌고 나가도 다른 창의 tree에 놓을 수 있는 것이 이것이다.
         //  - 밑의 창은 OS hit test(`WindowFromPoint`)로 찾는다 — 그 점에서 맨 위에 보이는 창이 답이다(Z 순서).

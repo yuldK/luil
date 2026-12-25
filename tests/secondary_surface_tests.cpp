@@ -14,6 +14,7 @@
 #include "luil/win32/app_host.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <array>
 #include <atomic>
@@ -1320,6 +1321,194 @@ TEST_CASE("Win32 mouse capture loss cancels the owning surface through the input
             host.shutdown();
         }
     }
+}
+
+namespace {
+    // 표면을 덮은 행 하나가 받은 클릭을 단추마다 센다.
+    class button_click_driver final : public luil::logic_driver
+    {
+    public:
+        explicit button_click_driver(const bool popup)
+            : popup_ { popup }
+        {
+            auto root { std::make_unique<tool_panel>(luil::ui_element_id { luil::ui_element_kind::root, u8"root" }) };
+            root->arrange({ { 0.0f, 0.0f, 200.0f, 300.0f }, 1.0f });
+            auto row { std::make_unique<tool_panel>(luil::ui_element_id { luil::application_element_kind(0), u8"row" }) };
+            row->arrange({ { 0.0f, 0.0f, 200.0f, 300.0f }, 1.0f });
+            const auto count = [](std::atomic<int>& clicks) {
+                return [&clicks](const luil::ui_action_context&) {
+                    ++clicks;
+                    return std::vector<luil::input_action> {};
+                };
+            };
+            row->set_action(luil::ui_trigger::left_click, count(left));
+            row->set_action(luil::ui_trigger::right_click, count(right));
+            row->set_action(luil::ui_trigger::middle_click, count(middle));
+            root->add_child(std::move(row));
+            tree = std::make_shared<const luil::ui_tree>(std::move(root));
+        }
+
+        void handle(luil::app_message message) override
+        {
+            if (message.get<capture_close>() != nullptr)
+                closed_.store(true);
+        }
+
+        [[nodiscard]] std::shared_ptr<const luil::ui_frame> make_frame() override
+        {
+            auto frame { std::make_shared<luil::ui_frame>() };
+            if (popup_)
+                frame->popups.push_back(luil::ui_popup { .id = u8"tool", .tree = tree });
+            else
+                frame->windows.push_back(luil::ui_window { .id = u8"tool", .tree = tree });
+            return frame;
+        }
+
+        [[nodiscard]] luil::app_message make_close_message() override
+        {
+            return luil::app_message { capture_close {} };
+        }
+
+        [[nodiscard]] bool shutdown_completed() const override
+        {
+            return closed_.load();
+        }
+
+        std::shared_ptr<const luil::ui_tree> tree {};
+        std::atomic<int> left { 0 };
+        std::atomic<int> right { 0 };
+        std::atomic<int> middle { 0 };
+
+    private:
+        bool popup_ { false };
+        std::atomic<bool> closed_ { false };
+    };
+
+    void wait_for_frame(luil::app_host& host)
+    {
+        const auto deadline { std::chrono::steady_clock::now() + std::chrono::seconds { 3 } };
+        while (host.acquire_frame() == nullptr && std::chrono::steady_clock::now() < deadline)
+            std::this_thread::sleep_for(std::chrono::milliseconds { 1 });
+        REQUIRE(host.acquire_frame() != nullptr);
+    }
+}
+
+TEST_CASE("Losing the mouse capture ends the press of whichever button held it", "[win32][capture][surface-input]")
+{
+    struct held_button
+    {
+        const char* name { "" };
+        UINT down { 0 };
+        UINT up { 0 };
+        WPARAM key { 0 };
+    };
+    enum class next_input
+    {
+        late_release,
+        touch_tap,
+        mouse_click,
+    };
+    const auto button {
+        GENERATE(held_button { "left", WM_LBUTTONDOWN, WM_LBUTTONUP, MK_LBUTTON }
+            , held_button { "right", WM_RBUTTONDOWN, WM_RBUTTONUP, MK_RBUTTON }
+            , held_button { "middle", WM_MBUTTONDOWN, WM_MBUTTONUP, MK_MBUTTON }
+        ),
+    };
+    const auto next { GENERATE(next_input::late_release, next_input::touch_tap, next_input::mouse_click) };
+    CAPTURE(button.name, static_cast<int>(next));
+
+    button_click_driver driver { false };
+    capture_policy policy {};
+    luil::app_host host { {}, driver, &policy };
+    fake_surface_context context {};
+    context.input_host = &host;
+    luil::win32::secondary_surface surface { context, u8"tool" };
+    luil::win32::secondary_surface thief { context, u8"other" };
+    const test_window window { surface, true };
+    const test_window other { thief, true };
+    REQUIRE(window.handle() != nullptr);
+    REQUIRE(other.handle() != nullptr);
+    wait_for_frame(host);
+
+    SendMessageW(window.handle(), button.down, button.key, MAKELPARAM(30, 60));
+    REQUIRE(GetCapture() == window.handle());
+    REQUIRE(SetCapture(other.handle()) == window.handle());
+    REQUIRE(ReleaseCapture());
+    REQUIRE(context.canceled_surfaces == std::vector<std::u8string> { u8"tool" });
+    input_fence(host, policy);
+
+    switch (next)
+    {
+    case next_input::late_release:
+        // 캡처를 잃은 뒤 같은 자리에서 뗀 것은 클릭이 아니다.
+        SendMessageW(window.handle(), button.up, 0, MAKELPARAM(30, 60));
+        break;
+    case next_input::touch_tap: {
+        const auto now { std::chrono::steady_clock::now() };
+        luil::pointer_pressed_event down { 60.0f, 60.0f, luil::pointer_button::left, now };
+        down.device = luil::pointer_device::touch;
+        down.pointer_id = 7;
+        down.surface = u8"tool";
+        luil::pointer_released_event up { 60.0f, 60.0f, luil::pointer_button::left, now + std::chrono::milliseconds { 20 } };
+        up.device = luil::pointer_device::touch;
+        up.pointer_id = 7;
+        up.surface = u8"tool";
+        host.post_raw_input(down);
+        host.post_raw_input(up);
+        break;
+    }
+    case next_input::mouse_click:
+        SendMessageW(window.handle(), WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(30, 60));
+        SendMessageW(window.handle(), WM_LBUTTONUP, 0, MAKELPARAM(30, 60));
+        break;
+    }
+    input_fence(host, policy);
+    CHECK(driver.left.load() == (next == next_input::late_release ? 0 : 1));
+    CHECK(driver.right.load() == 0);
+    CHECK(driver.middle.load() == 0);
+    CHECK(context.canceled_surfaces.size() == 1u);
+    host.shutdown();
+}
+
+TEST_CASE("Releasing one button over a popup scroll strip leaves the other held button its click", "[win32][capture][popup]")
+{
+    button_click_driver driver { true };
+    capture_policy policy {};
+    luil::app_host host { {}, driver, &policy };
+    fake_surface_context context {};
+    context.input_host = &host;
+    luil::win32::popup_surface surface { context, u8"tool", {} };
+    const popup_test_window window { surface };
+    REQUIRE(window.handle() != nullptr);
+    wait_for_frame(host);
+    luil::ui_popup source {};
+    source.tree = driver.tree;
+    REQUIRE(surface.adopt(source, {}));
+
+    // y 90은 아래쪽 흘리기 칸이고 30은 행이다.
+    SECTION("the left button over the strip, the right button over the row")
+    {
+        SendMessageW(window.handle(), WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(30, 30));
+        SendMessageW(window.handle(), WM_RBUTTONDOWN, MK_LBUTTON | MK_RBUTTON, MAKELPARAM(30, 30));
+        SendMessageW(window.handle(), WM_LBUTTONUP, MK_RBUTTON, MAKELPARAM(30, 90));
+        SendMessageW(window.handle(), WM_RBUTTONUP, 0, MAKELPARAM(30, 30));
+        input_fence(host, policy);
+        CHECK(driver.left.load() == 0);
+        CHECK(driver.right.load() == 1);
+        CHECK(driver.middle.load() == 0);
+    }
+    SECTION("the middle button over the strip, the left button over the row")
+    {
+        SendMessageW(window.handle(), WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(30, 30));
+        SendMessageW(window.handle(), WM_MBUTTONDOWN, MK_LBUTTON | MK_MBUTTON, MAKELPARAM(30, 30));
+        SendMessageW(window.handle(), WM_MBUTTONUP, MK_LBUTTON, MAKELPARAM(30, 90));
+        SendMessageW(window.handle(), WM_LBUTTONUP, 0, MAKELPARAM(30, 30));
+        input_fence(host, policy);
+        CHECK(driver.left.load() == 1);
+        CHECK(driver.right.load() == 0);
+        CHECK(driver.middle.load() == 0);
+    }
+    host.shutdown();
 }
 
 TEST_CASE("A screen anchor puts the grabbed client point on the drop point", "[win32][window]")

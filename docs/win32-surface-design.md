@@ -49,7 +49,7 @@ Custom caption을 가진 main·secondary surface는 `caption_surface::handle_cap
 
 Pointer coordinate는 physical client pixel이다. Wheel의 screen coordinate는 수신 surface의 client coordinate로 바꾼다. Double-click message는 일반 두 번째 press가 되며 click count 해석은 interaction controller가 맡는다. Modifier 없는 printable character는 `WM_CHAR`로, named key와 modifier가 있는 character key는 공통 key vocabulary로 전달한다.
 
-Pointer capture는 `surface_context`가 관리하는 process-global state다. `SetCapture`가 실제로 성공했을 때만 cancellation을 준비한다. 자체 `ReleaseCapture` 전에 해제 상태로 바꾸는데, Win32가 `WM_CAPTURECHANGED`를 동기적으로 보내기 때문이다. 다른 window가 capture를 가져가면 tree 밖 release를 합성해 click 없이 press와 drag state를 정리한다.
+Pointer capture는 `surface_context`가 관리하는 process-global state다. `SetCapture`가 실제로 성공했을 때만 cancellation을 준비한다. 자체 `ReleaseCapture` 전에 해제 상태로 바꾸는데, Win32가 `WM_CAPTURECHANGED`를 동기적으로 보내기 때문이다. 다른 window가 capture를 가져가면 capture를 쥐게 하는 왼쪽·오른쪽·가운데 button의 취소된 release를 tree 밖 좌표로 모두 합성해 click 없이 press와 drag state를 정리한다. Controller는 release를 같은 button의 press와만 짝짓고, 누르지 않은 button의 것은 버린다.
 
 ## Rendering
 
