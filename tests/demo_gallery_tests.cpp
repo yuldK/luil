@@ -1203,7 +1203,7 @@ TEST_CASE("The desktop zoom page puts the language switch after the fit buttons 
 
 namespace {
     // 글꼴이 넓은 쪽을 본뜬 측정기다: 로마자는 글자 크기의 0.6배, 그 밖(한글)은 1배. 이 폭이면 56dp 단추에 글꼴 배율 1.1에서
-    // 일곱 글자쯤 들어, 실기기에서 "Zoom out"이 "Zoom o…"로 잘린 것과 맞는다. 설치 글꼴에 기대지 않아 어느 기기에서나 같다.
+    // 일곱 글자쯤 들어, 여덟 글자인 "Zoom out"이 들지 않는다. 설치 글꼴에 기대지 않아 어느 기기에서나 같다.
     [[nodiscard]] float wide_sans_width(const std::u8string_view text, const float pixel_size)
     {
         float em { 0.0f };

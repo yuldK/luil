@@ -479,7 +479,7 @@ namespace {
                 DestroyWindow(board);
                 return;
             }
-            // 둘 다 맨 위 띠에 두고 판을 표면 **바로 아래**로 끼운다. 표면만 맨 위로 올리면 판이 그 위에 남는 것을 실측에서 봤다.
+            // 둘 다 맨 위 띠에 두고 판을 표면 **바로 아래**로 끼운다. 표면만 맨 위로 올리면 판이 그 위에 남을 수 있다.
             const POINT center { window_x + window_width / 2, window_y + window_height / 2 };
             for (int attempt = 0; attempt < 10 && WindowFromPoint(center) != window; ++attempt)
             {

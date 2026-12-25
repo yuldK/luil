@@ -1738,7 +1738,7 @@ TEST_CASE("The language row of the zoom page fits the 400dp window below the rot
 
 namespace {
     // 글꼴이 넓은 쪽을 본뜬 측정기다: 로마자는 글자 크기의 0.6배, 그 밖(한글)은 1배. 이 폭이면 56dp 단추에 글꼴 배율 1.1에서
-    // 일곱 글자쯤 들어, 실기기에서 "Zoom out"이 "Zoom o…"로 잘린 것과 맞는다. 설치 글꼴에 기대지 않아 어느 기기에서나 같다.
+    // 일곱 글자쯤 들어, 여덟 글자인 "Zoom out"이 들지 않는다. 설치 글꼴에 기대지 않아 어느 기기에서나 같다.
     [[nodiscard]] float wide_sans_width(const std::u8string_view text, const float pixel_size)
     {
         float em { 0.0f };
@@ -2173,7 +2173,7 @@ TEST_CASE("The long notes of the basics page break lines instead of ending in an
 
 TEST_CASE("The device page breaks the tray note into lines instead of an ellipsis", "[mobile-demo][tray]")
 {
-    // 실기기 폭 384dp·글꼴 배율 1.1에서 한 줄 설명이 "…알림은 OS 알림이…"로 잘렸다. 폭 320dp 쪽은 어느 글꼴에서나 두 줄 이상이다.
+    // 폭 384dp·글꼴 배율 1.1이면 글꼴에 따라 설명이 한 줄에 들지 않는다. 폭 320dp 쪽은 어느 글꼴에서나 두 줄 이상이다.
     // 한 줄 label로 되돌아가면 preferred_size가 한 줄 높이에 머문다. 성질은 프로세스 전역이라 시험 뒤에 되돌린다.
     const luil::ui_platform previous { luil::current_ui_platform() };
     luil::ui_platform platform { previous };

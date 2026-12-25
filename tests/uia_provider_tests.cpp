@@ -2240,7 +2240,7 @@ TEST_CASE("A full UIA sibling traversal of thousands of items stays flat", "[win
 {
     // 형제 이동마다 root에서 부모를 재귀 탐색하면 긴 평면 목록의 순회가 항목
     // 수의 제곱이 된다 — 색인 답은 목록 길이와 무관하다. 시간 상한은 색인
-    // 걸음(수 ms)에는 헐겁고 제곱 걸음(수십 초)에는 한참 모자라는 값이다.
+    // 걸음에는 헐겁고 제곱 걸음에는 한참 모자라는 값이다.
     constexpr std::size_t item_count { 4000 };
     fake_uia_host host {};
     auto page { std::make_unique<test_panel>(luil::ui_element_id { kind_panel, u8"root" }) };

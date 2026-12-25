@@ -462,7 +462,7 @@ TEST_CASE("A live jump list is committed and deleted under a test identity", "[.
             written.push_back(name);
     }
 
-    // 지우기는 결과와 상관없이 늘 한다. 실측이 남긴 목록이 사용자 프로필에 남지 않게 한다.
+    // 지우기는 결과와 상관없이 늘 한다. 이 test가 만든 목록이 사용자 프로필에 남지 않게 한다.
     const jump_list_report deleted { writer.run(luil::jump_list_call { .kind = luil::jump_list_call_kind::remove }) };
     UNSCOPED_INFO("delete error: " << narrow(deleted.error));
     const auto after_delete { custom_destination_files() };
@@ -479,7 +479,7 @@ TEST_CASE("A live jump list is committed and deleted under a test identity", "[.
     REQUIRE(after_delete.contains(written.front()) == false);
 }
 
-// 실측이 중간에 멈췄을 때 남은 목록을 지운다. ctest는 돌리지 않는다.
+// 위 test가 중간에 멈췄을 때 남은 목록을 지운다. ctest는 돌리지 않는다.
 TEST_CASE("The live jump list test identity is deleted", "[.jump-list-live-cleanup]")
 {
     const luil::win32::com_sta_scope com {};

@@ -36,7 +36,7 @@ TEST_CASE("A standard window raises the system backdrop for each effect", "[win3
 
 TEST_CASE("A layered window raises acrylic through the accent path and refuses mica", "[win32][backdrop]")
 {
-    // 레이어드 창의 시스템 배경 효과는 단색 판이다 (실측). acrylic은 accent로, mica는 길이 없다.
+    // 레이어드 창의 시스템 배경 효과는 단색 판이다. acrylic은 accent로, mica는 길이 없다.
     REQUIRE(decide_backdrop(window_backdrop::acrylic, layered_window()) == backdrop_decision { backdrop_mechanism::accent_acrylic, backdrop_status::applied });
     REQUIRE(decide_backdrop(window_backdrop::mica, layered_window()).status == backdrop_status::unsupported_presentation);
     REQUIRE(decide_backdrop(window_backdrop::mica_alt, layered_window()).active() == false);
@@ -95,7 +95,7 @@ namespace {
 
 TEST_CASE("A surface that never activates raises acrylic through the accent path and refuses mica", "[win32][backdrop]")
 {
-    // 활성화되지 않는 표면의 시스템 효과는 비활성 대체 색이다 (실측). 레이어드 창과 같은 길이다.
+    // 활성화되지 않는 표면의 시스템 효과는 비활성 대체 색이다. 레이어드 창과 같은 길이다.
     REQUIRE(decide_backdrop(window_backdrop::acrylic, never_active_surface()) == backdrop_decision { backdrop_mechanism::accent_acrylic, backdrop_status::applied });
     REQUIRE(decide_backdrop(window_backdrop::mica, never_active_surface()) == backdrop_decision { backdrop_mechanism::none, backdrop_status::unsupported_presentation });
     REQUIRE(decide_backdrop(window_backdrop::mica_alt, never_active_surface()).status == backdrop_status::unsupported_presentation);

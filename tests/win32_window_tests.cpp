@@ -162,7 +162,7 @@ namespace {
     }
 
     // 이 스레드에 살아 있는 그 클래스의 창 수다.
-    // FindWindowW는 이 PC에서 답을 놓친 적이 있어 스레드의 창을 직접 훑는다.
+    // FindWindowW는 창을 놓칠 수 있어 스레드의 창을 직접 훑는다.
     [[nodiscard]] int windows_of_class(const wchar_t* const class_name)
     {
         class_window_count state { class_name, 0 };

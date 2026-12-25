@@ -182,7 +182,7 @@ TEST_CASE("A wide json document does not pay for the depth check", "[net][body]"
     // O(n)이 아니라 값마다 되돌아보는 꼴이면 **너비**에 상한이 걸려 이 문서가
     // 초 단위로 늘어진다 (nlohmann의 `parser_callback_t`를 버린 이유가 그것이다).
     //  - 재는 것은 차수이지 절대 시각이 아니라 상한을 아주 넉넉히 잡는다.
-    //    느린 CI 기계에서 흔들리는 값으로는 무엇도 잠글 수 없다.
+    //    느린 기계에서 흔들리는 값으로는 무엇도 잠글 수 없다.
     const std::vector<std::uint8_t> wide { wide_object_bytes(20000u) };
     REQUIRE(wide.size() > 400u * 1024u);
 

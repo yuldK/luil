@@ -12,11 +12,11 @@
 #include <utility>
 #include <vector>
 
-// 가상 목록의 기하 함수가 모델 크기에 비례하는 비용을 잰다 (virtual-list-design.md의 "모델 크기 계측").
+// 가상 목록의 기하 함수가 모델 크기에 비례하는 비용을 잰다 (virtual-list-design.md의 "모델 크기와 비용").
 //
 // 기본 실행에서는 숨는다(`[.]`). Release 구성에서 이렇게 돌린다.
 //   luil_core_tests "[benchmark][list]" --benchmark-samples 20
-// 잰 값은 문서의 표에 옮기고, 누적 높이 캐시를 넣을지는 그 표로 정한다.
+// 잰 값은 문서에 옮기지 않는다. 누적 높이 캐시를 넣을지 정할 때 돌려 본다.
 namespace {
     [[nodiscard]] std::u8string row_key(std::size_t index)
     {

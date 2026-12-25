@@ -687,7 +687,7 @@ TEST_CASE("A live tray icon is added and deleted", "[.tray-live]")
     const luil::tray_appearance appearance { host.appearance() };
     const std::optional<tray_report> added { host.apply(make_tray(make_square(40), u8"luil tray live test")) };
 
-    // 지우기는 결과와 상관없이 늘 한다. 실측이 남긴 아이콘이 알림 영역에 남지 않게 한다.
+    // 지우기는 결과와 상관없이 늘 한다. 이 test가 올린 아이콘이 알림 영역에 남지 않게 한다.
     const std::optional<tray_report> removed { host.remove() };
     NOTIFYICONDATAW again {};
     again.cbSize = sizeof(again);

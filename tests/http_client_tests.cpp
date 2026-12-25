@@ -80,7 +80,7 @@ namespace {
 
     // 답을 모아 개수로 기다린다.
     //
-    // 시각이 아니라 **개수**로 기다리는 것이 요점이다 — CI 러너에서 시각은 흔들리고,
+    // 시각이 아니라 **개수**로 기다리는 것이 요점이다 — 부하가 걸린 기계에서 시각은 흔들리고,
     // 이 축이 묻는 것은 "몇 개가 왔는가"이지 "언제 왔는가"가 아니다.
     class collector
     {
@@ -148,7 +148,7 @@ namespace {
         std::size_t late_ { 0 };
     };
 
-    // 되돌이 주소를 쓰므로 proxy를 끈다 — CI 기계의 proxy가 127.0.0.1을 가로채면
+    // 되돌이 주소를 쓰므로 proxy를 끈다 — 시스템 proxy가 127.0.0.1을 가로채면
     // 이 파일 전체가 소음이 된다.
     [[nodiscard]] std::unique_ptr<http_client> make_client(
         collector& sink, const std::chrono::milliseconds stop_budget = 1000ms, const std::size_t max_in_flight = 32, const std::size_t max_pending = 128)
@@ -2419,8 +2419,7 @@ TEST_CASE("http client survives stop right after send without a proxy", "[net][c
 
     // 요청이 아직 WinHTTP의 proxy 해석 RPC 안에 있을 때 닫는 자리다. 직접 연결을
     // 요청마다 못박지 않으면 WinHTTP가 그 RPC를 취소하다 RPCRT4 안에서 프로세스가
-    // 끝난다. 확률로 걸리는 축이라 한 번의 통과가 증명은 아니다 — 고치기 전에는
-    // 이 1000회가 병렬 부하 아래서 여덟 번에 한 번꼴로 죽었다. 의심되면
+    // 끝난다. 확률로 걸리는 축이라 한 번의 통과가 증명은 아니다. 의심되면
     // `ctest -R "survives stop right after send" --repeat until-fail:200`으로 되풀이한다.
     for (int round { 0 }; round < 1000; ++round)
     {
