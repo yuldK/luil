@@ -51,17 +51,24 @@ namespace luil {
             return config.max_lines > 0 ? config.max_lines : 1;
         }
 
-        // 동작 단추의 높이이자 닫기 단추의 한 변이다. 스타일의 컨트롤 줄 높이를 따르고, 내장 데스크톱 크기보다 작아지지 않는다.
-        [[nodiscard]] float button_size_of(const ui_metrics& metrics) noexcept
+        // 두 단추의 높이다. 스타일의 컨트롤 줄 높이와 시스템 글자 배율을 따르고, 내장 데스크톱 크기보다 작아지지 않는다.
+        [[nodiscard]] float button_height_of(const ui_metrics& metrics) noexcept
         {
             return std::max(toast_close_size, scaled_control_height(metrics.controls.row_height));
         }
 
+        // 닫기 단추의 폭이다. 글리프는 시스템 글자 배율을 따르지 않으므로 폭도 따르지 않는다. 폭까지 키우면 글자가 커질수록
+        // 글 자리가 줄어든다.
+        [[nodiscard]] float close_width_of(const ui_metrics& metrics) noexcept
+        {
+            return std::max(toast_close_size, metrics.controls.row_height);
+        }
+
         // 글을 뺀 나머지 폭이다. 맞춤 폭을 잴 때 더하고 높이를 재거나 그릴 때 뺀다.
-        [[nodiscard]] float reserved_width(const toast_config& config, const float button_size) noexcept
+        [[nodiscard]] float reserved_width(const toast_config& config, const float close_width) noexcept
         {
             const float action { has_action(config) ? action_width_of(config) : 0.0f };
-            const float close { config.dismiss != nullptr ? button_size : 0.0f };
+            const float close { config.dismiss != nullptr ? close_width : 0.0f };
             const float between { action > 0.0f && close > 0.0f ? toast_button_gap : 0.0f };
             const float buttons { action + between + close };
             const float trailing { buttons > 0.0f ? buttons + toast_action_reserve : toast_inset };
@@ -140,14 +147,13 @@ namespace luil {
 
     float toast_element::height_for(const toast_config& config, const measure_context& context, const float width)
     {
-        const float button_size { button_size_of(context.style_metrics()) };
         // 단추가 커지면 위아래에 단추 사이의 틈만큼을 남기도록 토스트도 높인다.
         const bool buttons { has_action(config) || config.dismiss != nullptr };
-        const float lowest { buttons ? std::max(toast_height, button_size + 2.0f * toast_button_gap) : toast_height };
+        const float lowest { buttons ? std::max(toast_height, button_height_of(context.style_metrics()) + 2.0f * toast_button_gap) : toast_height };
         const std::size_t max_lines { max_lines_of(config) };
         if (max_lines <= 1)
             return lowest;
-        const float text_width { width - reserved_width(config, button_size) };
+        const float text_width { width - reserved_width(config, close_width_of(context.style_metrics())) };
         if (text_width <= 0.0f || config.text.empty())
             return lowest;
         const text_block_layout layout { measure_text_block(context, config.text, wrapped_style(context.style_metrics(), max_lines), text_width) };
@@ -162,7 +168,7 @@ namespace luil {
             // 가로 맞춤 항목은 폭 제한 없이 묻는다. 글 한 줄과 양옆 부품이 들어갈 자리를 먼저 알린다.
             const ui_metrics& metrics { context.style_metrics() };
             const float text { context.text_width(config_.text, metrics.body_font_size, { metrics.font_weights.body_text }) };
-            width = std::ceil(text) + reserved_width(config_, button_size_of(metrics));
+            width = std::ceil(text) + reserved_width(config_, close_width_of(metrics));
             if (std::isfinite(width) == false)
                 return std::nullopt;
         }
@@ -190,16 +196,18 @@ namespace luil {
     {
         set_bounds(context.slot);
         const float scale { context.scale > 0.0f ? context.scale : 1.0f };
-        button_size_ = button_size_of(context.measure().style_metrics());
-        const float button_height { button_size_ * scale };
+        const ui_metrics& metrics { context.measure().style_metrics() };
+        close_width_ = close_width_of(metrics);
+        const float button_height { button_height_of(metrics) * scale };
+        const float close_width { close_width_ * scale };
         const float top { context.slot.y + (context.slot.height - button_height) / 2.0f };
         float right { context.slot.x + context.slot.width - toast_button_inset * scale };
         // 단추는 토스트의 부품이라 토스트가 꺼지면 함께 꺼진다. 닫기가 오른쪽 끝이고 동작 단추가 그 왼쪽이다.
         if (close_ != nullptr)
         {
             close_->set_parent_enabled(enabled());
-            close_->arrange(context.for_child({ right - button_height, top, button_height, button_height }));
-            right -= button_height + toast_button_gap * scale;
+            close_->arrange(context.for_child({ right - close_width, top, close_width, button_height }));
+            right -= close_width + toast_button_gap * scale;
         }
         if (action_ != nullptr)
         {
@@ -235,7 +243,7 @@ namespace luil {
         draw_centered_glyph(context.canvas, severity_glyph(config_.severity), { box.x + inset, box.y, glyph_size, box.height }, glyph_font, severity);
 
         const float text_left { box.x + inset + glyph_size + toast_glyph_gap * scale };
-        const float text_width { box.width - reserved_width(config_, button_size_) * scale };
+        const float text_width { box.width - reserved_width(config_, close_width_) * scale };
         const std::size_t max_lines { max_lines_of(config_) };
         if (text_width > 0.0f && max_lines > 1)
         {
