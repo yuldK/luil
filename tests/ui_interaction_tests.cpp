@@ -6,6 +6,7 @@
 #include "luil/ui/app_message.h"
 #include "luil/ui/menu_element.h"
 #include "luil/ui/pager_element.h"
+#include "luil/ui/toast_element.h"
 #include "luil/ui/ui_element.h"
 #include "luil/ui/ui_tree.h"
 
@@ -15,6 +16,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -5207,6 +5209,143 @@ TEST_CASE("Losing the pointer ends every button it held", "[ui][interaction]")
     REQUIRE(controller.process(lost).empty());
     REQUIRE(controller.snapshot().pressed == luil::ui_element_id {});
     REQUIRE(controller.process(luil::pointer_released_event { 20.0f, 20.0f, luil::pointer_button::middle, at(30) }).empty());
+}
+
+namespace {
+    const luil::ui_element_id toast_origin { kind_button, u8"origin" };
+    const luil::ui_element_id toast_close { luil::ui_element_kind::toast_close, u8"note" };
+
+    [[nodiscard]] luil::input_action toast_command()
+    {
+        return luil::input_action { luil::ui_command::focus_toasts };
+    }
+
+    // 닫기 단추를 가진 토스트 하나와 단추 하나가 있는 화면이다. 단추는 초점이 떠나면 알린다. `prepare`가 단추에 역할을 단다.
+    [[nodiscard]] std::shared_ptr<const luil::ui_tree> toast_tree(const std::function<void(test_panel&)>& prepare = {}, const bool origin_last = false)
+    {
+        auto root { std::make_unique<test_panel>(luil::ui_element_id { luil::ui_element_kind::root }) };
+        root->arrange({ { 0.0f, 0.0f, 600.0f, 400.0f }, 1.0f });
+        auto origin { std::make_unique<test_panel>(toast_origin) };
+        origin->arrange({ { 10.0f, 10.0f, 40.0f, 20.0f }, 1.0f });
+        origin->set_action(luil::ui_trigger::left_click, [](const luil::ui_action_context&) -> std::vector<luil::input_action> { return {}; });
+        origin->set_focus_leave_action([](const luil::ui_action_context&) -> std::vector<luil::input_action> { return { luil::make_app_action(fake_intent { u8"left" }) }; });
+        if (prepare)
+            prepare(*origin);
+        luil::toast_config toast {};
+        toast.id = u8"note";
+        toast.text = u8"text";
+        toast.dismiss = [](const luil::ui_action_context&) -> std::vector<luil::input_action> { return {}; };
+        toast.attention = [](const bool attended) { return luil::make_app_action(fake_intent { attended ? u8"attended" : u8"unattended" }); };
+        std::vector<luil::toast_config> toasts {};
+        toasts.push_back(std::move(toast));
+        auto stack { std::make_unique<luil::toast_stack_element>(luil::toast_stack_config { .owner = u8"toasts" }, std::move(toasts)) };
+        stack->arrange({ { 0.0f, 0.0f, 600.0f, 400.0f }, 1.0f });
+        if (origin_last)
+        {
+            root->add(std::move(stack));
+            root->add(std::move(origin));
+        }
+        else
+        {
+            root->add(std::move(origin));
+            root->add(std::move(stack));
+        }
+        return std::make_shared<const luil::ui_tree>(std::move(root));
+    }
+
+    // 토스트로 가는 명령이 초점을 옮기는 데 쓰였고, 떠난 가지와 토스트의 알림만 밖으로 나왔는지 본다.
+    void require_moved_to_toast(const luil::interaction_controller& controller, const std::vector<luil::input_action>& actions)
+    {
+        REQUIRE(std::ranges::none_of(actions, [](const luil::input_action& action) { return std::holds_alternative<luil::ui_command>(action); }));
+        REQUIRE(controller.snapshot().focused == toast_close);
+        std::vector<std::u8string> names {};
+        for (const luil::input_action& action : actions)
+            if (const fake_intent* const intent { intent_of(action) }; intent != nullptr)
+                names.push_back(intent->name);
+        REQUIRE(names == std::vector<std::u8string> { u8"left", u8"attended" });
+    }
+}
+
+TEST_CASE("The toast focus command works from the actions that do not come from an event", "[ui][interaction][toast][focus]")
+{
+    // 초점이 옮겨지면 알림을 내는 것과 같은 자리에서 명령을 돌려주는 policy다.
+    class reveal_policy final : public luil::interaction_policy
+    {
+    public:
+        [[nodiscard]] std::vector<luil::input_action> on_focus_moved(const luil::ui_tree&, const luil::ui_element_id&) override
+        {
+            if (armed == false)
+                return {};
+            return { toast_command() };
+        }
+
+        bool armed { false };
+    };
+
+    reveal_policy policy {};
+    luil::interaction_controller controller { &policy };
+    const auto focus_origin = [&controller] {
+        static_cast<void>(controller.process(luil::access_focus_event { toast_origin }));
+        REQUIRE(controller.snapshot().focused == toast_origin);
+    };
+
+    SECTION("a hover region that disappears under a resting pointer")
+    {
+        controller.set_tree(toast_tree([](test_panel& origin) { origin.set_hover_region(luil::hover_region_target { .on_leave = toast_command }); }));
+        focus_origin();
+        static_cast<void>(controller.process(luil::pointer_moved_event { 20.0f, 20.0f, at(10) }));
+        controller.set_tree(toast_tree());
+        require_moved_to_toast(controller, controller.refresh_hover_tracking());
+    }
+    SECTION("a drag handle that lost its input")
+    {
+        controller.set_tree(toast_tree([](test_panel& origin) {
+            luil::pointer_drag_target drag {};
+            drag.on_move = [](const luil::ui_action_context&, const luil::ui_action_context&) -> std::vector<luil::input_action> { return {}; };
+            drag.on_release = [](const luil::ui_action_context&, const luil::drag_velocity) -> std::vector<luil::input_action> { return { toast_command() }; };
+            origin.set_pointer_drag_target(std::move(drag));
+        }));
+        focus_origin();
+        static_cast<void>(controller.process(luil::pointer_pressed_event { 20.0f, 20.0f, luil::pointer_button::left, at(10) }));
+        require_moved_to_toast(controller, controller.cancel_dropped_gestures());
+    }
+    SECTION("a reordered item that moved")
+    {
+        const auto movable = [](test_panel& origin) {
+            origin.set_key_reorder_target(luil::key_reorder_target { .on_move = [](const bool) -> std::vector<luil::input_action> { return { luil::make_app_action(fake_intent { u8"move" }) }; } });
+        };
+        controller.set_tree(toast_tree(movable));
+        focus_origin();
+        REQUIRE(controller.process(luil::key_pressed_event { .key = luil::key_code::arrow_down, .control = true, .shift = true, .time = at(10) }).size() == 1u);
+        controller.set_tree(toast_tree(movable, true));
+        policy.armed = true;
+        require_moved_to_toast(controller, controller.follow_moved_item());
+    }
+    SECTION("a panning contact that a settings change ended")
+    {
+        controller.set_tree(toast_tree([](test_panel& origin) {
+            luil::scroll_source source {};
+            source.scroll = [](const float) { return luil::input_action {}; };
+            source.settle = [](const float, const float) { return toast_command(); };
+            origin.set_scroll_source(std::move(source));
+        }));
+        focus_origin();
+        luil::pointer_pressed_event press { 20.0f, 28.0f, luil::pointer_button::left, at(10) };
+        press.device = luil::pointer_device::touch;
+        static_cast<void>(controller.process(press));
+        luil::pointer_moved_event move { 20.0f, 0.0f, at(30) };
+        move.device = luil::pointer_device::touch;
+        move.in_contact = true;
+        static_cast<void>(controller.process(move));
+        luil::touch_gesture_config off {};
+        off.pan_enabled = false;
+        REQUIRE(controller.set_touch_config(off));
+        // 삼키는 이벤트가 먼저 와도 명령은 밖으로 나가지 않는다.
+        luil::pointer_pressed_event eraser { 200.0f, 200.0f, luil::pointer_button::left, at(40) };
+        eraser.device = luil::pointer_device::pen;
+        eraser.pen = luil::pen_sample { .eraser = true };
+        require_moved_to_toast(controller, controller.process(eraser));
+    }
 }
 
 TEST_CASE("Dropped input forgets a held middle press", "[ui][interaction]")
