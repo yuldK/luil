@@ -19,6 +19,7 @@ $errors = [System.Collections.Generic.List[string]]::new()
 # 주석·문자열 밖의 코드만 보는 두 규칙이다.
 #  - 여러 줄 블록의 닫는 `}`는 제 줄에 혼자 선다.
 #  - 여러 줄 식을 끊을 때 `&&`·`||`는 줄 끝이 아니라 다음 줄 처음에 둔다.
+# 주석과 문자열의 글을 빈칸으로 지운 코드를 돌려준다 (자리와 줄은 원문 그대로다).
 function Add-CodeLayoutErrors {
     param(
         [Parameter(Mandatory)]
@@ -40,6 +41,7 @@ function Add-CodeLayoutErrors {
     $raw_terminator = ''
     $line_number = 1
     $line_start = 0
+    $code = $text.ToCharArray()
 
     for ($index = 0; $index -lt $text.Length; $index++) {
         $character = $text[$index]
@@ -55,6 +57,9 @@ function Add-CodeLayoutErrors {
             continue
         }
 
+        if ($state -ne 'code') {
+            $code[$index] = ' '
+        }
         if ($state -eq 'line_comment') {
             continue
         }
@@ -63,6 +68,7 @@ function Add-CodeLayoutErrors {
                 $text[$index + 1] -eq '/') {
                 $state = 'code'
                 $index++
+                $code[$index] = ' '
             }
             continue
         }
@@ -102,12 +108,16 @@ function Add-CodeLayoutErrors {
         $next_character = if ($index + 1 -lt $text.Length) { $text[$index + 1] } else { '' }
         if ($character -eq '/' -and $next_character -eq '/') {
             $state = 'line_comment'
+            $code[$index] = ' '
             $index++
+            $code[$index] = ' '
             continue
         }
         if ($character -eq '/' -and $next_character -eq '*') {
             $state = 'block_comment'
+            $code[$index] = ' '
             $index++
+            $code[$index] = ' '
             continue
         }
         if ($character -eq 'R' -and $next_character -eq '"') {
@@ -161,6 +171,47 @@ function Add-CodeLayoutErrors {
                     $errors.Add(
                         "$relative`:$line_number`: The closing brace of a multiline block must be on its own line.")
                 }
+            }
+        }
+    }
+    return [string]::new($code)
+}
+
+# 타입과 namespace의 이름은 snake_case다. 우리가 이름을 짓는 자리, 곧 몸통이 있는 정의만 본다.
+#  - 전방 선언(`class SkFont;`)은 바깥 라이브러리와 SDK의 이름을 그대로 적는 자리다.
+#  - 주석과 문자열을 지운 코드에 댄다. 이름과 `{` 사이에는 특수화 인자, `final`, 상속 목록이나 바탕 형만 온다.
+#  - Objective-C의 `@interface`·`@implementation`은 그 언어의 관례를 따르므로 보지 않는다.
+$name_definition_pattern = '\b(?:namespace|class|struct|enum\s+class)\s+(?:(?:\[\[[^\]]*\]\]|alignas\([^)]*\))\s*)*' +
+    '([A-Za-z_]\w*(?:::[A-Za-z_]\w*)*)\s*(?:<[^;{}]*>\s*)?(?:final\b\s*)?(?::(?!:)[^;{}]*)?\{'
+
+# 바깥 라이브러리의 이름공간을 열거나 그 template을 특수화하는 자리는 그쪽의 이름을 쓸 수밖에 없다.
+$external_names = @(
+    # Skia: 헤더를 끌어오지 않고 전방 선언하려고 연다.
+    'SkOpts', 'SkShapers', 'VulkanMemoryAllocators',
+    # Catch2: 시험이 값을 글로 찍는 특수화다.
+    'Catch', 'StringMaker'
+)
+
+function Add-NameErrors {
+    param(
+        [Parameter(Mandatory)]
+        [AllowEmptyString()]
+        [string]$code,
+
+        [Parameter(Mandatory)]
+        [string]$relative,
+
+        [Parameter(Mandatory)]
+        [AllowEmptyCollection()]
+        [System.Collections.Generic.List[string]]$errors
+    )
+
+    foreach ($definition in [regex]::Matches($code, $name_definition_pattern)) {
+        foreach ($identifier in $definition.Groups[1].Value -split '::') {
+            # 대소문자를 가리는 연산자만 쓴다. `-notmatch`와 `-notcontains`는 가리지 않아 규칙이 죽는다.
+            if ($identifier -cnotmatch '^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$' -and $external_names -cnotcontains $identifier) {
+                $line_number = 1 + ([regex]::Matches($code.Substring(0, $definition.Index), "`n")).Count
+                $errors.Add("$relative`:$line_number`: Type or namespace is not snake_case: $identifier")
             }
         }
     }
@@ -326,22 +377,13 @@ foreach ($file in $files) {
         if ($text -match 'template[ \t]*<[^\r\n]+>[ \t]+\S') {
             $errors.Add("$relative`: A template declaration and its signature must be on separate lines.")
         }
-        Add-CodeLayoutErrors -text $text -relative $relative -errors $errors -skip_closing_brace:($file.Extension -eq '.mm')
+        $code = Add-CodeLayoutErrors -text $text -relative $relative -errors $errors -skip_closing_brace:($file.Extension -eq '.mm')
+        Add-NameErrors -code $code -relative $relative -errors $errors
         Add-JsonBraceErrors -text $text -relative $relative -errors $errors
         # 빈 몸통은 선언과 같은 줄의 `{}`이거나 `{`와 `}`가 각자 제 줄이다. 줄을 바꾼 뒤 합치지 않는다.
         foreach ($empty_body in [regex]::Matches($text, '(?m)^[ ]*\{\};?[ ]*\r?$')) {
             $empty_line = 1 + ([regex]::Matches($text.Substring(0, $empty_body.Index), "`n")).Count
             $errors.Add("$relative`:$empty_line`: An empty body on its own line must put '{' and '}' on separate lines.")
-        }
-
-        $declarations = [regex]::Matches(
-            $text,
-            '\b(?:namespace|class|struct|enum\s+class)\s+([A-Za-z_][A-Za-z0-9_]*)')
-        foreach ($declaration in $declarations) {
-            $identifier = $declaration.Groups[1].Value
-            if ($identifier -notmatch '^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$') {
-                $errors.Add("$relative`: Type or namespace is not snake_case: $identifier")
-            }
         }
     }
 }
