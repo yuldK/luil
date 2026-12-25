@@ -614,7 +614,7 @@ namespace luil {
         //    앱 상태 밖에서 갈린다 (multi-window-design.md).
         window_toggle_fullscreen,
         window_close,
-        // 초점 텍스트 칸의 터치 편집 메뉴다. 지원하는 host만 실행한다 (Android).
+        // 초점 텍스트 칸의 터치 편집 메뉴다. 지원하는 host만 실행한다 (Android, iOS).
         text_edit_menu,
         // 앱을 끝낸다. 주 창의 닫힘을 앱이 받아 가도(`ui_frame::close`) 이 명령은 그 훅을 거치지 않는다.
         //  - `window_close`는 주 창을 닫자는 **요청**이라 훅이 있으면 훅으로 간다. 훅을 단 앱이 정말로 끝낼 때
