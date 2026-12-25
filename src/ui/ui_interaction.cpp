@@ -365,6 +365,8 @@ namespace luil {
         // 설정 변경이 거둔 접촉의 끝이 이 이벤트보다 먼저다. 삼키는 이벤트와 tooltip이 가져가는 이벤트도 끝을 나르도록
         // 이벤트의 판정 밖에서 꺼낸다.
         std::vector<input_action> actions { take_ended_touch() };
+        if (actions.empty() == false)
+            settle_toast_focus(actions, std::nullopt);
         for (input_action& action : process_event(event))
             actions.push_back(std::move(action));
         return actions;
@@ -2636,7 +2638,7 @@ namespace luil {
         if (pointer_inside_)
             update_hover_regions(pointer_moved_event { last_pointer_x_, last_pointer_y_, last_pointer_time_, last_pointer_surface_ }, actions, false);
         // 새 tree에서 초점 단추나 다루던 토스트가 사라졌을 수 있다.
-        update_toast_attention(actions);
+        settle_toast_focus(actions, std::nullopt);
         return actions;
     }
 
@@ -2813,14 +2815,7 @@ namespace luil {
         // 손을 뗄 때까지 열린 메뉴 밑에서 내용이 흐른다.
         settle_auto_scroll();
         // 길게 누른 메뉴의 액션이 토스트로 가는 명령일 수 있다.
-        const ui_element_id focused_before { snapshot_.focused };
-        const std::u8string focused_surface_before { snapshot_.focused_surface };
-        take_toast_focus(actions, now);
-        for (input_action& action : focus_leave_actions(focused_before, focused_surface_before))
-            actions.push_back(std::move(action));
-        if (is_toast_button(snapshot_.focused) == false)
-            toast_return_.reset();
-        update_toast_attention(actions);
+        settle_toast_focus(actions, now);
         return actions;
     }
 
@@ -3809,6 +3804,7 @@ namespace luil {
             if (delta != 0.0f)
                 actions.push_back(element->scroll()->scroll(delta));
         }
+        settle_toast_focus(actions, std::nullopt);
         return actions;
     }
 
@@ -5190,7 +5186,9 @@ namespace luil {
         moved_item_.reset();
         if (policy_ == nullptr || part)
             return {};
-        return policy_->on_focus_moved(*tree, snapshot_.focused);
+        std::vector<input_action> actions { policy_->on_focus_moved(*tree, snapshot_.focused) };
+        settle_toast_focus(actions, std::nullopt);
+        return actions;
     }
 
     std::optional<std::vector<input_action>> interaction_controller::process_step_key(const key_pressed_event& event)
@@ -5665,6 +5663,19 @@ namespace luil {
         set_keyboard_focus(surface, buttons.front(), time);
     }
 
+    void interaction_controller::settle_toast_focus(std::vector<input_action>& actions, const std::optional<std::chrono::steady_clock::time_point> time)
+    {
+        const ui_element_id focused_before { snapshot_.focused };
+        const std::u8string focused_surface_before { snapshot_.focused_surface };
+        take_toast_focus(actions, time);
+        for (input_action& action : focus_leave_actions(focused_before, focused_surface_before))
+            actions.push_back(std::move(action));
+        // 초점이 다른 길로 토스트를 떠났으면 돌아갈 자리를 잊는다.
+        if (is_toast_button(snapshot_.focused) == false)
+            toast_return_.reset();
+        update_toast_attention(actions);
+    }
+
     void interaction_controller::leave_toasts(const std::optional<std::chrono::steady_clock::time_point> time)
     {
         if (toast_return_.has_value() == false)
@@ -5793,6 +5804,7 @@ namespace luil {
         // OS 파일 끌기의 강조도 거둔다. 유실분에 떠남이 있었으면 거둘 이벤트가 더 오지 않는다.
         abandon_drag();
         auto_scroll_.reset();
+        settle_toast_focus(actions, std::nullopt);
         return actions;
     }
 
