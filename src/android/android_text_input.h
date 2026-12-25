@@ -99,6 +99,7 @@ namespace luil::android {
         static constexpr std::chrono::milliseconds focus_commit_wait { 500 };
         // 보낸 편집의 답(`text_input_document::applied_sequence`)이 오지 않을 때, 앱의 글을 믿기 전에 기다리는 한도다.
         //  - 앱이 편집을 실은 메시지를 아직 처리하지 않은 것을 표로 알면(`text_input_host::handled_ticket`) 한도를 넘겨도 기다린다.
+        //    처리한 것을 알고도 번호가 0 그대로면, 조합이 없을 때는 기다리지 않고 앱의 글을 넘긴다 (`composition_overlay`).
         //  - 표를 모르는 host에서는 글과 번호가 편집을 보낼 때 그대로면 한도를 넘겨도 기다린다. 다만 번호가 0이면 새로 지은
         //    초안일 수 있어 한도를 지킨다.
         static constexpr std::chrono::milliseconds answer_wait { 500 };

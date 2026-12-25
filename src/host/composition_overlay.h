@@ -68,6 +68,8 @@ namespace luil {
 
         // 키를 처리했다는 알림이 오지 않을 때와, 앱이 메시지를 처리하고도 편집의 번호를 돌려주지 않을 때 기다리는 한도다.
         //  - 앱이 메시지를 처리하지 못한 동안에는 한도가 없다. 그동안의 앱의 글은 옛것이다.
+        //  - 번호가 0인 초안은 처리하고 새로 지어도 번호가 그대로다. 조합이 없으면 편집을 곧바로 놓고 앱의 글을 싣는다. 앱이 편집을
+        //    미뤄 적용하는 것일 수도 있어, 한도까지는 갈림을 두고 뒤늦은 번호를 그 편집의 답으로 받는다.
         static constexpr std::chrono::milliseconds answer_wait { 500 };
 
         // 앱에 보냈고 아직 앱의 글에서 확인하지 못한 변경 하나다.
@@ -185,8 +187,8 @@ namespace luil {
     private:
         // `shown`에서 고른 구간을 대신한 글이다. 다른 곳까지 바꿨으면 nullopt다.
         [[nodiscard]] std::optional<std::u8string_view> inserted(const text_input_document& shown) const noexcept;
-        // 앱이 처리한 것이 확실한 앞쪽 변경의 수다.
-        [[nodiscard]] std::size_t answered(const text_input_document& committed, std::uint64_t handled, bool guessing, clock::time_point now, bool& late);
+        // 앱이 처리한 것이 확실한 앞쪽 변경의 수다. `idle`은 조합이 없는가다. `late`는 바뀐 글이 앱의 것이 아니라 보낸 편집의 답이면 참이 된다.
+        [[nodiscard]] std::size_t answered(const text_input_document& committed, std::uint64_t handled, bool guessing, bool idle, clock::time_point now, bool& late);
         // 합친 글자의 앞부분만 돌아왔으면 그만큼을 던다. `before`는 그 글자들 앞의 글이다.
         void take_landed_characters(text_input_document before, const text_input_document& committed);
         // 표나 번호로는 모르지만 돌아온 글에 이미 들어 있는 변경까지 센다. 번호를 돌려주지 않는 앱은 여러 편집을 한꺼번에 답할 수 있다.
@@ -209,5 +211,7 @@ namespace luil {
         std::uint64_t seen_sequence_ { 0 };
         // 처리된 것으로 보고 놓은 편집의 마지막 번호다. 앱이 뒤늦게 그 번호를 돌려주면 앱이 바꾼 글이 아니라 그 답이다.
         std::uint64_t released_ { 0 };
+        // 한도 전에 놓은 편집의 뒤늦은 답을 받는 끝이다. 그때까지 갈림을 끝내지 않는다.
+        std::optional<clock::time_point> late_until_ {};
     };
 }
