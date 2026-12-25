@@ -4,6 +4,7 @@
 #include "luil/ui/scroll_area_element.h"
 #include "luil/ui/ui_interaction.h"
 #include "luil/ui/ui_platform.h"
+#include "luil/win32/win32_window.h"
 
 #include <catch2/catch_test_macros.hpp>
 
