@@ -6,6 +6,7 @@
 #include "ui/image_codecs.h"
 #include "ui/image_source.h"
 #include "ui/text_shaping.h"
+#include "ui/vector_work.h"
 
 #include "include/core/SkCanvas.h"
 #include "include/core/SkData.h"
@@ -19,6 +20,7 @@
 #include "include/core/SkPoint.h"
 #include "include/core/SkRect.h"
 #include "include/core/SkRefCnt.h"
+#include "include/core/SkScalar.h"
 #include "include/core/SkSize.h"
 #include "include/core/SkStream.h"
 #include "include/utils/SkParse.h"
@@ -33,6 +35,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <optional>
 #include <span>
 #include <string>
@@ -130,15 +133,10 @@ namespace luil {
         // 한 filter에서 이어받은 흐림이다. 하나마다 앞의 것을 더 넓어진 면에 다시 그려, 일이 이은 수의 세제곱으로 는다.
         // 그 세제곱에 이 값을 곱한 만큼을 filter를 쓰는 요소마다 더한다. Lottie의 `lottie_spread_objects`와 같은 값이다.
         constexpr double svg_blur_elements { 256.0 };
-        // `clipPath`는 자식의 윤곽을 하나씩 합친다. 합치는 일은 모인 점의 제곱이고, 선들이 서로 가로지르면 그
-        // 자리의 수의 제곱이 더 크다.
-        constexpr double svg_outline_points_per_element { 1024.0 };
-        constexpr double svg_outline_crossings_per_element { 65536.0 };
-        // 글자 하나의 윤곽에 드는 점과, 겹쳐 놓은 두 글자가 서로 가로지르는 자리의 어림이다.
+        // `clipPath`는 자식의 윤곽을 하나씩 합친다 (`vector_work.h`). 글은 윤곽을 짓지 않고 센다. 글자 하나의 윤곽에
+        // 드는 점과, 겹쳐 놓은 두 글자가 서로 가로지르는 자리의 어림이다.
         constexpr double svg_letter_points { 24.0 };
         constexpr double svg_letter_crossings { 4.0 };
-        // 가로지르는 자리를 세며 견주는 선의 짝의 상한이다. 넘으면 모든 짝이 가로지르는 것으로 본다.
-        constexpr std::uint64_t maximum_outline_checks { std::uint64_t { 1 } << 28 };
         // 훑는 동안 접었는지를 묻는 간격이다 (요소 수).
         constexpr std::size_t svg_scan_cancel_elements { 4096 };
         constexpr std::uint32_t no_svg_index { 0xFFFFFFFFu };
@@ -927,28 +925,10 @@ namespace luil {
             double work { 0.0 };
         };
 
-        // 두 선분이 만나는가. 끝이 닿거나 한 직선에 놓인 것도 만난다고 본다.
-        [[nodiscard]] bool lines_touch(const SkPoint a, const SkPoint b, const SkPoint c, const SkPoint d) noexcept
-        {
-            const auto side = [](const SkPoint from, const SkPoint to, const SkPoint point) {
-                return (double { to.x() } - from.x()) * (double { point.y() } - from.y()) - (double { to.y() } - from.y()) * (double { point.x() } - from.x());
-            };
-            const auto apart = [](const double first, const double second) { return (first > 0.0 && second > 0.0) || (first < 0.0 && second < 0.0); };
-            return apart(side(a, b, c), side(a, b, d)) == false && apart(side(c, d, a), side(c, d, b)) == false;
-        }
-
         // 윤곽의 점과 스스로 가로지르는 자리를 센다. 곡선은 조절점을 감싼 사각형이 겹치면 가로지르는 것으로 본다.
         void measure_path(const SkPath& path, svg_outline& outline, std::uint64_t& checks)
         {
-            struct segment
-            {
-                SkRect bounds { SkRect::MakeEmpty() };
-                SkPoint from {};
-                SkPoint to {};
-                bool straight { false };
-            };
-
-            std::vector<segment> segments {};
+            std::vector<outline_segment> segments {};
             SkPathIter iterator { path.iter() };
             while (const std::optional<SkPathIter::Rec> part { iterator.next() })
             {
@@ -960,48 +940,79 @@ namespace luil {
             outline.bounds = path.getBounds();
             outline.placed = path.isFinite();
 
-            std::ranges::sort(segments, {}, [](const segment& part) { return part.bounds.left(); });
             std::uint64_t crossings { 0 };
-            for (std::size_t first { 0 }; first < segments.size(); ++first)
-            {
-                const segment& own { segments[first] };
-                for (std::size_t second { first + 1 }; second < segments.size() && segments[second].bounds.left() <= own.bounds.right(); ++second)
-                {
-                    if (checks == 0)
-                        return;
-                    --checks;
-                    const segment& other { segments[second] };
-                    if (other.bounds.top() > own.bounds.bottom() || own.bounds.top() > other.bounds.bottom())
-                        continue;
-                    if (own.straight == false || other.straight == false || lines_touch(own.from, own.to, other.from, other.to))
-                        ++crossings;
-                }
-            }
-            outline.crossings = static_cast<double>(crossings);
+            if (visit_near_segments(segments, checks, [&crossings](const outline_segment& one, const outline_segment& other) { crossings += segments_touch(one, other) ? 1 : 0; }))
+                outline.crossings = static_cast<double>(crossings);
         }
 
-        // 옮기거나 늘이는 변환 하나만 적은 `transform`이다. 나머지는 빈 값이다.
+        // `transform`에 적은 변환을 차례로 이은 것이다. 모듈이 읽는 것과 같다고 할 수 없으면 빈 값이다 — 모듈은 하나라도
+        // 읽지 못하면 목록을 통째로 버린다.
+        //  - 변환 사이에는 빈칸이나 쉼표 하나를 받는다. 빈칸 뒤의 쉼표는 모듈이 읽지 못한다.
         [[nodiscard]] std::optional<SkMatrix> read_transform(const std::string_view value)
         {
-            const std::size_t open { value.find('(') };
-            const std::size_t close { value.find(')') };
-            if (open == std::string_view::npos || close == std::string_view::npos || close < open || trimmed(value.substr(close + 1)).empty() == false)
-                return std::nullopt;
-            const std::string_view name { trimmed(value.substr(0, open)) };
-            const std::string numbers { value.substr(open + 1, close - open - 1) };
-            float values[6] {};
-            if (name == "matrix" && SkParse::FindScalars(numbers.c_str(), values, 6) != nullptr)
-                return SkMatrix::MakeAll(values[0], values[2], values[4], values[1], values[3], values[5], 0.0f, 0.0f, 1.0f);
-            if (name != "translate" && name != "scale")
-                return std::nullopt;
-            const bool translates { name == "translate" };
-            if (SkParse::FindScalars(numbers.c_str(), values, 2) == nullptr)
+            const std::string text { value };
+            const char* cursor { text.c_str() };
+            const char* const end { cursor + text.size() };
+            const auto skip = [&cursor](const std::string_view characters) {
+                const char* const start { cursor };
+                while (*cursor != '\0' && characters.find(*cursor) != std::string_view::npos)
+                    ++cursor;
+                return cursor != start;
+            };
+            constexpr std::string_view spaces { " \t\r\n" };
+            constexpr std::string_view separators { " \t\r\n,;" };
+            constexpr std::string_view names[] { "matrix", "translate", "scale", "rotate", "skewX", "skewY" };
+
+            SkMatrix result { SkMatrix::I() };
+            skip(spaces);
+            do
             {
-                if (SkParse::FindScalar(numbers.c_str(), values) == nullptr)
+                const auto name { std::ranges::find_if(names, [cursor, end](const std::string_view known) { return std::string_view { cursor, end }.starts_with(known); }) };
+                if (name == std::end(names))
                     return std::nullopt;
-                values[1] = translates ? 0.0f : values[0];
-            }
-            return translates ? SkMatrix::Translate(values[0], values[1]) : SkMatrix::Scale(values[0], values[1]);
+                cursor += name->size();
+                skip(spaces);
+                if (*cursor++ != '(')
+                    return std::nullopt;
+
+                float values[6] {};
+                std::size_t count { 0 };
+                for (bool more { true }; more;)
+                {
+                    const char* const next { count < std::size(values) ? SkParse::FindScalar(cursor, &values[count]) : nullptr };
+                    if (next == nullptr || std::isfinite(values[count]) == false)
+                        return std::nullopt;
+                    cursor = next;
+                    ++count;
+                    const bool spaced { skip(spaces) };
+                    more = *cursor != ')';
+                    if (more && skip(separators) == false && spaced == false)
+                        return std::nullopt;
+                }
+                ++cursor;
+
+                if (*name == "matrix" && count == 6)
+                    result.preConcat(SkMatrix::MakeAll(values[0], values[2], values[4], values[1], values[3], values[5], 0.0f, 0.0f, 1.0f));
+                else if (*name == "translate" && count <= 2)
+                    result.preConcat(SkMatrix::Translate(values[0], values[1]));
+                else if (*name == "scale" && count <= 2)
+                    result.preConcat(SkMatrix::Scale(values[0], count == 1 ? values[0] : values[1]));
+                else if (*name == "rotate" && (count == 1 || count == 3))
+                    result.preConcat(SkMatrix::RotateDeg(values[0], { values[1], values[2] }));
+                else if (*name == "skewX" && count == 1)
+                    result.preConcat(SkMatrix::Skew(std::tan(SkDegreesToRadians(values[0])), 0.0f));
+                else if (*name == "skewY" && count == 1)
+                    result.preConcat(SkMatrix::Skew(0.0f, std::tan(SkDegreesToRadians(values[0]))));
+                else
+                    return std::nullopt;
+
+                if (skip(spaces) == false && *cursor == ',')
+                {
+                    ++cursor;
+                    skip(spaces);
+                }
+            } while (*cursor != '\0');
+            return result;
         }
 
         // 요소가 스스로 내는 윤곽과, 요소가 놓인 변환이다. 어디에 놓이는지 읽지 못하면 변환이 없다.
@@ -1159,7 +1170,7 @@ namespace luil {
             const double operations { static_cast<double>(parts.size()) - (element.outline == svg_outline_kind::container ? 0.0 : 1.0) };
             if (operations <= 0.0)
                 return joined;
-            joined.work += joined.points * joined.points * (operations + 2.0) / svg_outline_points_per_element;
+            joined.work += joined.points * joined.points * (operations + 2.0) / outline_points_per_element;
             if (joined.work > limit)
                 return joined;
             for (std::size_t first { 0 }; first < parts.size(); ++first)
@@ -1173,7 +1184,7 @@ namespace luil {
                         joined.crossings += one.points * other.points;
                 }
             }
-            joined.work += joined.crossings * joined.crossings / svg_outline_crossings_per_element;
+            joined.work += joined.crossings * joined.crossings / outline_crossings_per_element;
             return joined;
         }
 
