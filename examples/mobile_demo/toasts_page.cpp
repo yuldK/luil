@@ -227,8 +227,10 @@ namespace mobile_demo {
         return {};
     }
 
-    page_content toasts_page::build(const float width, const float scale)
+    page_content toasts_page::build(const float width, const float scale, const std::shared_ptr<const luil::ui_style>& style)
     {
+        const luil::ui_metrics& metrics { metrics_of(style) };
+        const float button_height { pressable_height(metrics.controls.control_height) };
         page_column column { u8"toasts", width, scale };
         column.note(u8"toasts-hint", u8"토스트는 아래쪽에 쌓인다.");
         column.note(u8"toasts-hint-2", u8"시간이 다 되면 흐려지며 사라진다.");
@@ -274,11 +276,11 @@ namespace mobile_demo {
         luil::stack_element& rest { narrow ? *second : *first };
         rest.add_flexible(make_trigger(u8"warning", u8"경고", luil::toast_severity::warning));
         rest.add_flexible(make_trigger(u8"error", u8"오류", luil::toast_severity::error));
-        column.add(std::move(first), touch_height);
+        column.add(std::move(first), button_height);
         if (second != nullptr)
         {
             column.gap(8.0f);
-            column.add(std::move(second), touch_height);
+            column.add(std::move(second), button_height);
         }
         column.gap(16.0f);
 
@@ -286,7 +288,7 @@ namespace mobile_demo {
         auto sticky { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_toast_trigger, u8"sticky" }, luil::text_button_config { .text = u8"실행 취소가 있는 토스트" }) };
         sticky->set_cursor(luil::ui_cursor::hand);
         sticky->set_action(luil::ui_trigger::left_click, luil::make_message_action(toast_request_intent { u8"항목을 지웠다.", luil::toast_severity::info, std::chrono::milliseconds { 0 } }));
-        column.add(std::move(sticky), touch_height, std::min(width - 2.0f * page_padding, 260.0f));
+        column.add(std::move(sticky), button_height, std::min(width - 2.0f * page_padding, 260.0f));
         column.gap(8.0f);
 
         // 사라지는 토스트의 단추에 키보드로 들어가는 길이다. F8이 없는 키보드에서도 닿도록 단추로도 둔다.
@@ -295,12 +297,12 @@ namespace mobile_demo {
         enter->set_action(luil::ui_trigger::left_click, [](const luil::ui_action_context&) -> std::vector<luil::input_action> {
             return { luil::input_action { luil::ui_command::focus_toasts } };
         });
-        column.add(std::move(enter), touch_height, std::min(width - 2.0f * page_padding, 260.0f));
+        column.add(std::move(enter), button_height, std::min(width - 2.0f * page_padding, 260.0f));
         column.gap(8.0f);
         column.wrapped_note(u8"toasts-keys", u8"키보드는 F8이나 이 단추로 토스트의 단추에 들어가고 Esc로 온 자리에 돌아온다.", width, scale);
         column.gap(24.0f);
 
-        add_tip_section(column, width, scale);
+        add_tip_section(column, width, scale, button_height);
 
         // 정보 막대다. 토스트와 달리 닫기 전까지 남고, 본문은 폭에서 줄을 바꾼다. 회전하면 폭이 바뀌어 높이가 달라지므로
         // 폭을 받아 매번 짓는 이 페이지가 다시 잰다. 페이지 열은 높이만 받아 막대 높이를 같은 폭에서 재서 담는다.
@@ -313,7 +315,7 @@ namespace mobile_demo {
             if (bars_open_[bar_index(severity)] == false)
                 continue;
             luil::info_bar_config bar { make_info_bar(severity) };
-            const float bar_height { luil::info_bar_element::measure(bar, luil::measure_context { .scale = scale }, bar_width).height };
+            const float bar_height { luil::info_bar_element::measure(bar, luil::measure_context { .scale = scale, .metrics = &metrics }, bar_width).height };
             column.add(std::make_unique<luil::info_bar_element>(std::move(bar)), bar_height);
             column.gap(8.0f);
         }
@@ -334,12 +336,12 @@ namespace mobile_demo {
             reopen->set_cursor(luil::ui_cursor::hand);
             reopen->set_action(luil::ui_trigger::left_click, luil::make_message_action(info_bar_reopen_intent {}));
             column.gap(8.0f);
-            column.add(std::move(reopen), touch_height, std::min(width - 2.0f * page_padding, 260.0f));
+            column.add(std::move(reopen), button_height, std::min(width - 2.0f * page_padding, 260.0f));
         }
         return column.finish();
     }
 
-    void toasts_page::add_tip_section(page_column& column, const float width, const float scale)
+    void toasts_page::add_tip_section(page_column& column, const float width, const float scale, const float button_height)
     {
         tip_built_ = true;
         column.heading(u8"tip-heading", u8"안내 풍선");
@@ -383,7 +385,7 @@ namespace mobile_demo {
         };
         add_opener(u8"tip-open-modal", u8"덮개", true);
         add_opener(u8"tip-open-modeless", u8"비모달", false);
-        column.add(std::move(row), touch_height);
+        column.add(std::move(row), button_height);
         column.gap(24.0f);
     }
 

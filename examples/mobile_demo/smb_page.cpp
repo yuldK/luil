@@ -440,8 +440,10 @@ namespace mobile_demo {
         detail_ = pending_ ? std::u8string {} : error;
     }
 
-    page_content smb_page::build(const float width, const float scale)
+    page_content smb_page::build(const float width, const float scale, const std::shared_ptr<const luil::ui_style>& style)
     {
+        const luil::ui_metrics& metrics { metrics_of(style) };
+        const float button_height { pressable_height(metrics.controls.control_height) };
         const float field_width { std::min(width - 2.0f * page_padding, 420.0f) };
         page_column column { u8"smb", width, scale };
         column.heading(u8"smb-heading", u8"SMB 공유");
@@ -457,10 +459,10 @@ namespace mobile_demo {
         column.gap(8.0f);
 
         const auto input
-            = [this, &column, field_width](const luil::ui_element_kind kind, const luil::text::text_edit_state& state, const luil::text_input_target target, luil::text_input_config config) {
+            = [this, &column, field_width, button_height](const luil::ui_element_kind kind, const luil::text::text_edit_state& state, const luil::text_input_target target, luil::text_input_config config) {
                   luil::text_input_view view { luil::make_text_input_view(state, composition_, target) };
                   auto element { std::make_unique<luil::text_input_element>(luil::ui_element_id { kind }, std::move(view), std::move(config)) };
-                  column.add(std::move(element), pressable_height(luil::default_ui_style().metrics.controls.control_height), field_width);
+                  column.add(std::move(element), button_height, field_width);
                   column.gap(8.0f);
               };
         input(kind_smb_address_input, address_, target_smb_address, { .placeholder = u8"192.168.0.10/photos" });
@@ -473,7 +475,7 @@ namespace mobile_demo {
         encrypt.label = u8"SMB3 암호화 요구";
         encrypt.checked = encrypt_;
         encrypt.toggle = luil::make_message_action(smb_encrypt_intent { encrypt_ == false });
-        column.add(std::make_unique<luil::check_element>(std::move(encrypt)), touch_height, field_width);
+        column.add(std::make_unique<luil::check_element>(std::move(encrypt)), pressable_height(metrics.controls.row_height), field_width);
         column.gap(8.0f);
 
         luil::choice_group_config signing {};
@@ -495,7 +497,7 @@ namespace mobile_demo {
         };
         signing.name = u8"SMB 서명";
         column.note(u8"smb-signing-label", u8"서명");
-        column.add(std::make_unique<luil::choice_group_element>(std::move(signing)), pressable_height(luil::default_ui_style().metrics.controls.choice_height), field_width);
+        column.add(std::make_unique<luil::choice_group_element>(std::move(signing)), pressable_height(metrics.controls.choice_height), field_width);
         column.wrapped_note(u8"smb-signing-help", u8"자동은 계정으로 붙을 때 서명을 요구한다. 서명을 못 하는 서버에 계정으로 붙으려면 \"서버 따름\"을 고른다.", width, scale);
         column.gap(8.0f);
 
@@ -506,14 +508,14 @@ namespace mobile_demo {
         row->add(make_button(u8"open", u8"열기", luil::make_message_action(smb_open_intent {})), 96.0f);
         row->add(make_button(u8"up", u8"위로", luil::make_message_action(smb_up_intent {})), 96.0f);
         row->add(make_button(u8"discover", u8"찾기", luil::make_message_action(smb_discover_intent {})), 96.0f);
-        column.add(std::move(row), touch_height);
+        column.add(std::move(row), button_height);
         column.gap(8.0f);
-        column.add(make_button(u8"close-idle", u8"연결 닫기", luil::make_message_action(smb_close_idle_intent {})), touch_height, 120.0f);
+        column.add(make_button(u8"close-idle", u8"연결 닫기", luil::make_message_action(smb_close_idle_intent {})), button_height, 120.0f);
         // 읽던 파일이 더 있으면 다음 구간을 읽는다.
         if (file_.empty() == false && more_)
         {
             column.gap(8.0f);
-            column.add(make_button(u8"next-range", u8"다음 구간 (1 MB)", luil::make_message_action(smb_next_range_intent {})), touch_height, field_width);
+            column.add(make_button(u8"next-range", u8"다음 구간 (1 MB)", luil::make_message_action(smb_next_range_intent {})), button_height, field_width);
         }
         column.gap(12.0f);
         column.body(u8"smb-status", status_);
@@ -523,7 +525,7 @@ namespace mobile_demo {
         column.gap(8.0f);
 
         // 서버·공유·항목의 행은 누르는 행이다.
-        const float entry_row_height { pressable_height(luil::default_ui_style().metrics.controls.row_height) };
+        const float entry_row_height { pressable_height(metrics.controls.row_height) };
 
         // 찾은 서버다. 누르면 그 서버의 공유 목록을 연다.
         for (const luil::net::smb_server_found& found : servers_)

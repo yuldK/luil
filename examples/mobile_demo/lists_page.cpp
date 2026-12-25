@@ -60,12 +60,6 @@ namespace mobile_demo {
             { u8"README.md", u8"README.md", 0, false },
         };
 
-        // 누르는 목록 행의 높이다 (끌어 옮기기·펼치기·고르기).
-        [[nodiscard]] float pressed_row_height() noexcept
-        {
-            return pressable_height(luil::default_ui_style().metrics.controls.row_height);
-        }
-
         // --- 가상 목록 (세 번째 판) ---
         // 치수와 모델 크기다.
         // 커서와 고른 항목을 함께 적는 아래 줄이다.
@@ -307,8 +301,9 @@ namespace mobile_demo {
         return false;
     }
 
-    std::unique_ptr<luil::ui_element> lists_page::build(const float width, const float height, const float scale)
+    std::unique_ptr<luil::ui_element> lists_page::build(const float width, const float height, const float scale, const std::shared_ptr<const luil::ui_style>& style)
     {
+        const luil::ui_metrics& metrics { metrics_of(style) };
         const bool narrow { width < wide_lists_width };
         luil::stack_config config {};
         config.padding = luil::edge_insets::all(page_padding);
@@ -316,7 +311,7 @@ namespace mobile_demo {
         // 좁은 화면은 목록 셋 가운데 하나만 보인다. 넓으면 셋이 나란히 선다.
         if (narrow)
         {
-            column->add(make_view_choice(), pressable_height(luil::default_ui_style().metrics.controls.choice_height));
+            column->add(make_view_choice(), pressable_height(metrics.controls.choice_height));
             column->add_gap(8.0f);
         }
         else
@@ -327,7 +322,7 @@ namespace mobile_demo {
             column->add_gap(8.0f);
         }
         // 재배열을 되돌리는 단추와 기록의 상태다.
-        column->add(make_history_controls(), touch_height);
+        column->add(make_history_controls(), pressable_height(metrics.controls.control_height));
         column->add_gap(history_label_gap);
         column->add_fit(demo::make_sentence(luil::ui_element_id { kind_text, u8"list-history" }, history_text(), note_text_size, luil::label_color_role::dim, note_line_height));
         column->add_gap(8.0f);
@@ -351,7 +346,9 @@ namespace mobile_demo {
         if (panel_height < list_panel_minimum)
             panel_height = list_panel_minimum;
 
-        column->add(make_top_row(width, panel_height - 2.0f * panel_inset, scale), panel_height);
+        // 누르는 목록 행의 높이다 (끌어 옮기기·펼치기·고르기).
+        const float row_height { pressable_height(metrics.controls.row_height) };
+        column->add(make_top_row(width, panel_height - 2.0f * panel_inset, row_height, scale), panel_height);
         column->add(make_split_handle(), split_handle_height);
         column->add(std::move(grouped_hint), hint_height);
         column->add_gap(6.0f);
@@ -413,16 +410,16 @@ namespace mobile_demo {
         return handle;
     }
 
-    std::unique_ptr<luil::ui_element> lists_page::make_top_row(const float width, const float viewport_height, const float scale)
+    std::unique_ptr<luil::ui_element> lists_page::make_top_row(const float width, const float viewport_height, const float row_height, const float scale)
     {
         const float content_width { width - 2.0f * page_padding };
         if (width < wide_lists_width)
         {
             if (view_ == u8"tree")
-                return make_tree_panel(viewport_height);
+                return make_tree_panel(viewport_height, row_height);
             if (view_ == u8"log")
-                return make_log_panel(content_width, viewport_height, scale);
-            return make_list_panel(viewport_height);
+                return make_log_panel(content_width, viewport_height, row_height, scale);
+            return make_list_panel(viewport_height, row_height);
         }
         // 목록 셋을 나란히 세운다.
         // 왼쪽 둘은 같은 `list_element`의 파생이다 — 왼쪽은 `reorder`만, 가운데는
@@ -434,13 +431,13 @@ namespace mobile_demo {
         config.direction = luil::stack_direction::row;
         config.spacing = top_row_gap;
         auto row { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"top-lists" }, config) };
-        row->add_flexible(make_list_panel(viewport_height));
-        row->add_flexible(make_tree_panel(viewport_height));
-        row->add_flexible(make_log_panel((content_width - 2.0f * top_row_gap) / 3.0f, viewport_height, scale));
+        row->add_flexible(make_list_panel(viewport_height, row_height));
+        row->add_flexible(make_tree_panel(viewport_height, row_height));
+        row->add_flexible(make_log_panel((content_width - 2.0f * top_row_gap) / 3.0f, viewport_height, row_height, scale));
         return row;
     }
 
-    std::unique_ptr<luil::ui_element> lists_page::make_tree_panel(const float viewport_height)
+    std::unique_ptr<luil::ui_element> lists_page::make_tree_panel(const float viewport_height, const float row_height)
     {
         // 펼친 가지만 따라 내려가며 **지금 보이는 줄들**을 편다.
         // 접힌 가지의 자식은 아예 담지 않으므로 라이브러리는 계층을 몰라도 된다.
@@ -466,7 +463,6 @@ namespace mobile_demo {
                 hidden_below = node.depth;
         }
 
-        const float row_height { pressed_row_height() };
         const float content_height { static_cast<float>(config.items.size()) * row_height };
         tree_scroll_ = luil::clamp_scroll(content_height, viewport_height, tree_scroll_);
         config.row_height = row_height;
@@ -493,11 +489,10 @@ namespace mobile_demo {
         return panel;
     }
 
-    std::unique_ptr<luil::ui_element> lists_page::make_list_panel(const float viewport_height)
+    std::unique_ptr<luil::ui_element> lists_page::make_list_panel(const float viewport_height, const float row_height)
     {
         // 스크롤 값을 창 높이에 맞춰 다듬는다.
         // clamp_scroll은 목록의 arrange와 같은 식이라 앱 상태와 목록이 같은 값을 본다.
-        const float row_height { pressed_row_height() };
         const float content_height { static_cast<float>(items_.size()) * row_height };
         scroll_ = luil::clamp_scroll(content_height, viewport_height, scroll_);
 
@@ -537,7 +532,7 @@ namespace mobile_demo {
         return panel;
     }
 
-    std::unique_ptr<luil::ui_element> lists_page::make_log_panel(const float width, const float viewport_height, const float scale)
+    std::unique_ptr<luil::ui_element> lists_page::make_log_panel(const float width, const float viewport_height, const float row_height, const float scale)
     {
         // 커서와 고른 항목을 함께 적는다. 화살표로 훑기만 하면 앞의 값만 움직이고,
         // 눌러야 뒤의 값이 따라온다 — 둘을 가른 이유가 이 한 줄에서 보인다.
@@ -550,7 +545,6 @@ namespace mobile_demo {
         // 다듬기의 기준이 실제 창 높이여야 하므로 여기서 미리 뺀다 — `add_flexible`이
         // 나눠 줄 값을 눈대중으로 적으면 앱과 목록이 다른 창을 재게 된다.
         const float list_height { viewport_height - footer_height - log_footer_gap };
-        const float row_height { pressed_row_height() };
         const float content_height { luil::virtual_list_content_height(log_items_, row_height) };
         // 다른 두 목록과 같은 자리에서 같은 식으로 다듬는다.
         // 앱이 든 값과 목록이 재는 값이 어긋나면 커서를 따라가는 스크롤이 한 번에

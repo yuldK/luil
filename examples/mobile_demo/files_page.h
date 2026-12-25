@@ -60,7 +60,7 @@ namespace mobile_demo {
     {
     public:
         bool handle(const luil::app_message& message);
-        [[nodiscard]] page_content build(float width, float scale);
+        [[nodiscard]] page_content build(float width, float scale, const std::shared_ptr<const luil::ui_style>& style = {});
 
         // 감시자를 멈춘다. 묶음이 앱 host를 거쳐 오므로 host보다 먼저 부른다 (`stop_workers`).
         void stop()

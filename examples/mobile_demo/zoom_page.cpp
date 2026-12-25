@@ -81,8 +81,7 @@ namespace mobile_demo {
         };
 
         constexpr int page_count { 5 };
-        // 단추 줄(확대·회전·줌 단추 글) 하나의 높이와 줄 사이 간격이다 (글자 크기 1배, 논리 픽셀).
-        constexpr float controls_height { 34.0f };
+        // 단추 줄(확대·회전·줌 단추 글) 사이의 간격이다 (논리 픽셀).
         constexpr float row_spacing { 8.0f };
 
         [[nodiscard]] std::u8string direction_name(const int horizontal, const int vertical)
@@ -156,10 +155,10 @@ namespace mobile_demo {
         return true;
     }
 
-    std::unique_ptr<luil::ui_element> zoom_page::build(const float width, const float height, const float scale)
+    std::unique_ptr<luil::ui_element> zoom_page::build(const float width, const float height, const float scale, const std::shared_ptr<const luil::ui_style>& style)
     {
         const float content_width { std::max(0.0f, width - 2.0f * page_padding) };
-        const float controls_row { luil::scaled_control_height(controls_height) };
+        const float controls_row { pressable_height(metrics_of(style).controls.control_height) };
         const luil::stack_config column_config { .spacing = row_spacing, .padding = luil::edge_insets::all(page_padding) };
         auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"zoom-page" }, column_config) };
         column->add_fit(demo::make_sentence({ kind_text, u8"zoom-help" }, u8"두 번 탭·두 손가락: 키우고 돌린다 / 끝에서 쓸면 쪽 넘김", note_text_size, luil::label_color_role::dim, note_line_height));

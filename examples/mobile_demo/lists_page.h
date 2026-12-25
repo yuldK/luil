@@ -126,7 +126,7 @@ namespace mobile_demo {
         bool handle(const luil::app_message& message);
         // width·height는 내용 영역의 논리 픽셀 크기다.
         // 배율은 스크롤 막대처럼 물리 값을 미리 받는 element에만 쓴다.
-        [[nodiscard]] std::unique_ptr<luil::ui_element> build(float width, float height, float scale);
+        [[nodiscard]] std::unique_ptr<luil::ui_element> build(float width, float height, float scale, const std::shared_ptr<const luil::ui_style>& style = {});
 
         // 휠 라우팅이다: 목록 위에서 굴린 휠만 그 목록을 흘린다.
         // 셸의 정책이 페이지마다 차례로 물어본다.
@@ -142,12 +142,12 @@ namespace mobile_demo {
         [[nodiscard]] std::unique_ptr<luil::ui_element> make_history_controls() const;
         // 실행 취소 기록의 상태를 말하는 글이다 ("되돌리기 2 · 다시 실행 1 · 다음: 순서 바꿈").
         [[nodiscard]] std::u8string history_text() const;
-        [[nodiscard]] std::unique_ptr<luil::ui_element> make_top_row(float width, float viewport_height, float scale);
+        [[nodiscard]] std::unique_ptr<luil::ui_element> make_top_row(float width, float viewport_height, float row_height, float scale);
         // 좁은 화면에서 위 판의 목록을 고르는 토글 묶음이다.
         [[nodiscard]] std::unique_ptr<luil::ui_element> make_view_choice() const;
-        [[nodiscard]] std::unique_ptr<luil::ui_element> make_list_panel(float viewport_height);
-        [[nodiscard]] std::unique_ptr<luil::ui_element> make_tree_panel(float viewport_height);
-        [[nodiscard]] std::unique_ptr<luil::ui_element> make_log_panel(float width, float viewport_height, float scale);
+        [[nodiscard]] std::unique_ptr<luil::ui_element> make_list_panel(float viewport_height, float row_height);
+        [[nodiscard]] std::unique_ptr<luil::ui_element> make_tree_panel(float viewport_height, float row_height);
+        [[nodiscard]] std::unique_ptr<luil::ui_element> make_log_panel(float width, float viewport_height, float row_height, float scale);
         [[nodiscard]] std::unique_ptr<luil::ui_element> make_grouped_section(float viewport_height);
         // 그 키가 펼쳐진 가지인가.
         [[nodiscard]] bool is_expanded(const std::u8string& key) const;

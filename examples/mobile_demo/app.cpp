@@ -413,33 +413,33 @@ namespace mobile_demo {
     {
         // 화면을 채우는 페이지다. 안에서 저마다 흘린다 (목록, 탭 판, 확대 보기).
         if (page == page_lists)
-            return lists_.build(width, height, scale);
+            return lists_.build(width, height, scale, theme_.style());
         if (page == page_tabs)
             return tabs_.build(width, height, scale);
         if (page == page_zoom)
-            return zoom_.build(width, height, scale);
+            return zoom_.build(width, height, scale, theme_.style());
         if (page == page_ink)
-            return ink_.build(width, height, scale);
+            return ink_.build(width, height, scale, theme_.style());
         // 위에서 아래로 흘려 보는 페이지다.
         if (page == page_groups)
-            return wrap_scroll(page, groups_.build(width, scale), height, scale);
+            return wrap_scroll(page, groups_.build(width, scale, theme_.style()), height, scale);
         if (page == page_toasts)
-            return wrap_scroll(page, toasts_.build(width, scale), height, scale);
+            return wrap_scroll(page, toasts_.build(width, scale, theme_.style()), height, scale);
         if (page == page_popups)
-            return wrap_scroll(page, popups_.build(width, scale), height, scale);
+            return wrap_scroll(page, popups_.build(width, scale, theme_.style()), height, scale);
         if (page == page_inspector)
             return wrap_scroll(page, inspector_.build(width, scale, theme_.style()), height, scale);
         if (page == page_theme)
             return wrap_scroll(page, theme_.build(width, scale), height, scale);
         if (page == page_sheets)
-            return wrap_scroll(page, sheets_.build(width, scale), height, scale);
+            return wrap_scroll(page, sheets_.build(width, scale, theme_.style()), height, scale);
         if (page == page_device)
-            return wrap_scroll(page, device_.build(width, scale, metrics_), height, scale);
+            return wrap_scroll(page, device_.build(width, scale, metrics_, theme_.style()), height, scale);
         if (page == page_smb)
-            return wrap_scroll(page, smb_.build(width, scale), height, scale);
+            return wrap_scroll(page, smb_.build(width, scale, theme_.style()), height, scale);
         if (page == page_files)
-            return wrap_scroll(page, files_.build(width, scale), height, scale);
-        return wrap_scroll(page, basics_.build(width, scale), height, scale);
+            return wrap_scroll(page, files_.build(width, scale, theme_.style()), height, scale);
+        return wrap_scroll(page, basics_.build(width, scale, theme_.style()), height, scale);
     }
 
     std::unique_ptr<luil::ui_element> mobile_driver::wrap_scroll(std::u8string owner, page_content content, const float height, const float scale)

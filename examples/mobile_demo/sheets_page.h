@@ -55,7 +55,7 @@ namespace mobile_demo {
     public:
         // `now`는 스프링을 시작하거나 이어 끄는 시각이다. 시계는 앱이 읽는다.
         bool handle(const luil::app_message& message, std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now());
-        [[nodiscard]] page_content build(float width, float scale);
+        [[nodiscard]] page_content build(float width, float scale, const std::shared_ptr<const luil::ui_style>& style = {});
 
         // 시트가 열려 있으면 창 전체에 시트 host를 얹는다. `surface`는 그릴 수 있는 표면 전체다 — scrim과 시트 바탕이
         // 안전 영역 밖까지 닿는다. `now`는 놓은 뒤 도는 스프링의 지금 값을 묻는 시각이다.

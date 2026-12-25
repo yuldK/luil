@@ -203,12 +203,14 @@ namespace mobile_demo {
     // 페이지 가장자리 여백이다. 휴대폰은 화면이 좁아 데스크톱의 24보다 작다.
     inline constexpr float page_padding { 16.0f };
     // 손가락으로 누르는 단추의 높이다. 44pt는 Apple 지침의 최소 누름 자리이고, Android의 최소(Material의 48dp)는
-    // 더 커서 플랫폼의 값(`default_min_hit_size`)을 따른다. 데스크톱에서 미리 볼 때는 44다.
+    // 더 커서 플랫폼의 값(`default_min_hit_size`)을 따른다. 데스크톱에서 미리 볼 때는 44다. 스타일과 글자 배율을 따르지 않는
+    // 바닥이라, 스타일이 높이를 정하는 컨트롤의 자리에는 `pressable_height`를 쓴다.
     inline constexpr float touch_height { std::max(44.0f, luil::default_min_hit_size(luil::current_control_platform())) };
 
-    // 누르는 행과 칸의 높이다 (논리 픽셀). `style_height`는 스타일의 크기(`ui_control_sizes`의 높이)이고 시스템 글자
-    // 배율만큼 커진다. 모바일의 내장 기본은 플랫폼의 터치 크기이고, 데스크톱에서 미리 볼 때도 `touch_height`보다
-    // 낮아지지 않는다.
+    // 누르는 행과 칸의 높이다 (논리 픽셀). `style_height`는 고른 스타일의 크기(`ui_control_sizes`의 높이)이고 시스템 글자
+    // 배율만큼 커진다.
+    //  - 내장 기본은 어느 플랫폼에서나 데스크톱 크기라 손가락에는 낮다. 기본 모양을 고른 화면도 손가락으로 쓰므로
+    //    `touch_height`보다 낮아지지 않는다.
     [[nodiscard]] float pressable_height(float style_height) noexcept;
 
     // 흘려 보는 페이지의 내용과 그 높이다 (논리 픽셀). 셸이 scroll view에 담는다.

@@ -29,7 +29,7 @@ namespace mobile_demo {
     {
     public:
         bool handle(const luil::app_message& message);
-        [[nodiscard]] page_content build(float width, float scale);
+        [[nodiscard]] page_content build(float width, float scale, const std::shared_ptr<const luil::ui_style>& style = {});
 
     private:
         bool advanced_collapsed_ { false };

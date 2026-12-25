@@ -75,13 +75,13 @@ namespace {
     }
 }
 
-TEST_CASE("Built-in control sizes follow the platform while the desktop keeps the public constants", "[ui][control-sizes]")
+TEST_CASE("Built-in control sizes equal the public constants while only the press area follows the platform", "[ui][control-sizes]")
 {
-    STATIC_REQUIRE(luil::default_control_sizes(luil::control_platform::desktop) == luil::ui_control_sizes {});
+    STATIC_REQUIRE(luil::default_control_sizes() == luil::desktop_control_sizes());
     STATIC_REQUIRE(luil::desktop_control_sizes() == luil::ui_control_sizes {});
 
-    // 상수로 자리를 잡은 데스크톱 화면이 그대로 맞으려면 두 값이 필드마다 같아야 한다.
-    constexpr luil::ui_control_sizes desktop { luil::default_control_sizes(luil::control_platform::desktop) };
+    // 상수로 자리를 잡은 화면이 그대로 맞으려면 두 값이 필드마다 같아야 한다.
+    constexpr luil::ui_control_sizes desktop { luil::default_control_sizes() };
     REQUIRE(desktop.control_height == luil::text_button_height);
     REQUIRE(desktop.control_height == luil::dropdown_height);
     REQUIRE(desktop.control_height == luil::menu_bar_height);
@@ -106,7 +106,11 @@ TEST_CASE("Built-in control sizes follow the platform while the desktop keeps th
 
     for (const auto& [platform, height] : { std::pair { luil::control_platform::ios, 44.0f }, std::pair { luil::control_platform::android, 48.0f } })
     {
-        const luil::ui_control_sizes sizes { luil::default_control_sizes(platform) };
+        // 손대지 않은 앱은 그림이 데스크톱과 같고 누름 자리만 플랫폼의 값이다.
+        REQUIRE(luil::min_hit_size_of(luil::default_control_sizes(), platform) == height);
+
+        // 손가락에 맞는 높이는 앱이 고를 때만 선다.
+        const luil::ui_control_sizes sizes { luil::touch_control_sizes(platform) };
         REQUIRE(sizes == luil::touch_control_sizes(height));
         for (const float line : { sizes.control_height, sizes.choice_height, sizes.row_height, sizes.header_height, sizes.menu_item_height, sizes.slider_row_height })
             REQUIRE(line == height);
@@ -119,8 +123,6 @@ TEST_CASE("Built-in control sizes follow the platform while the desktop keeps th
         REQUIRE(sizes.tab_close_size > desktop.tab_close_size);
         REQUIRE(sizes.switch_height < height);
         REQUIRE(luil::min_hit_size_of(sizes, platform) == height);
-        // 모바일에서 데스크톱 크기를 골라도 누름 자리는 플랫폼의 기본이다.
-        REQUIRE(luil::min_hit_size_of(luil::desktop_control_sizes(), platform) == height);
     }
     REQUIRE(luil::min_hit_size_of(desktop, luil::control_platform::desktop) == 0.0f);
 
@@ -128,7 +130,7 @@ TEST_CASE("Built-in control sizes follow the platform while the desktop keeps th
     off.min_hit_size = 0.0f;
     REQUIRE(luil::min_hit_size_of(off, luil::control_platform::android) == 0.0f);
 
-    // 내장 스타일은 크기를 적지 않으므로 이 빌드의 플랫폼 기본이다.
+    // 내장 스타일은 크기를 적지 않으므로 내장 기본이다.
     REQUIRE(luil::default_ui_style().metrics.controls == luil::default_control_sizes());
     REQUIRE(luil::ui_metrics {}.controls == luil::default_control_sizes());
 }

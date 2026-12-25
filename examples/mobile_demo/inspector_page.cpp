@@ -63,6 +63,7 @@ namespace mobile_demo {
     page_content inspector_page::assemble() const
     {
         const luil::inspector_config names { config() };
+        const float button_height { pressable_height(metrics_of(style_).controls.control_height) };
         page_column column { u8"inspector-page", width_, scale_ };
         column.note(u8"inspector-help", u8"켜고 칸을 탭하면 그 요소의 윤곽과 정보가 얹힌다");
         column.body(u8"inspector-state", state_.state_text());
@@ -89,13 +90,13 @@ namespace mobile_demo {
         add_button(*switches, u8"inspector-toggle", u8"켜기·끄기", demo::inspector_command::toggle);
         add_button(*switches, u8"inspector-up", u8"조상 위로", demo::inspector_command::levels_up);
         add_button(*switches, u8"inspector-down", u8"조상 아래로", demo::inspector_command::levels_down);
-        column.add(std::move(switches), touch_height);
+        column.add(std::move(switches), button_height);
         column.gap(row_spacing);
 
         auto options { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"inspector-options" }, row_config) };
         add_button(*options, u8"inspector-outline", state_.outline_text(), demo::inspector_command::toggle_outline);
         add_button(*options, u8"inspector-palette", state_.palette_text(), demo::inspector_command::toggle_palette);
-        column.add(std::move(options), touch_height);
+        column.add(std::move(options), button_height);
         column.gap(row_spacing);
 
         auto moves { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"inspector-moves" }, row_config) };
@@ -103,7 +104,7 @@ namespace mobile_demo {
         add_button(*moves, u8"inspector-child", u8"첫 자식", demo::inspector_command::select_child);
         add_button(*moves, u8"inspector-prev", u8"이전", demo::inspector_command::select_previous);
         add_button(*moves, u8"inspector-next", u8"다음", demo::inspector_command::select_next);
-        column.add(std::move(moves), touch_height);
+        column.add(std::move(moves), button_height);
         column.gap(row_spacing);
 
         // 들여다볼 견본이다. 안쪽 여백(padding)과 간격(spacing)이 있는 stack이라 안쪽 여백 띠와 inset 수치가 보인다.
@@ -120,7 +121,7 @@ namespace mobile_demo {
         auto sample_button { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_layout, u8"inspector-sample-button" }, luil::text_button_config { .text = u8"견본 단추" }) };
         // 아무 일도 하지 않는 단추다. 탭해도 검사 대상의 상태가 달라지지 않으면서 초점을 받는다.
         sample_button->set_action(luil::ui_trigger::left_click, [](const luil::ui_action_context&) { return std::vector<luil::input_action> {}; });
-        sample_stack->add(std::move(sample_button), touch_height);
+        sample_stack->add(std::move(sample_button), button_height);
         const float sample_height { demo::fitted_height(*sample_stack, width_ - 2.0f * page_padding, scale_) };
         sample->set_content(std::move(sample_stack));
         column.add(std::move(sample), sample_height);

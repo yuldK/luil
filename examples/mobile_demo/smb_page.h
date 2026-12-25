@@ -107,7 +107,7 @@ namespace mobile_demo {
     public:
         explicit smb_page(smb_page_transport transport = {});
         bool handle(const luil::app_message& message);
-        [[nodiscard]] page_content build(float width, float scale);
+        [[nodiscard]] page_content build(float width, float scale, const std::shared_ptr<const luil::ui_style>& style = {});
 
         // client를 멈춘다. 답이 앱 host를 거쳐 오므로 host보다 먼저 부른다 (`stop_workers`).
         void stop()

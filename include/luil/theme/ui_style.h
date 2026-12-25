@@ -40,7 +40,7 @@ namespace luil {
         [[nodiscard]] bool operator==(const ui_font_weights&) const noexcept = default;
     };
 
-    // 컨트롤 크기의 내장 기본을 가르는 플랫폼이다.
+    // 최소 누름 자리와 손가락으로 쓰는 크기를 가르는 플랫폼이다. 내장 컨트롤 크기는 어느 플랫폼에서나 같다.
     enum class control_platform
     {
         desktop,
@@ -66,8 +66,10 @@ namespace luil {
     }
 
     // 컨트롤의 크기다 (`ui_metrics::controls`, docs/theme-preset-design.md의 "컨트롤 크기"). 값은 논리 픽셀이다.
-    //  - 칸의 기본값은 데스크톱 크기이고 요소 헤더의 공개 상수(`text_button_height` 같은 것)와 같다. 플랫폼에 맞는
-    //    기본은 `default_control_sizes`가 답한다.
+    //  - 칸의 기본값은 데스크톱 크기이고 요소 헤더의 공개 상수(`text_button_height` 같은 것)와 같다. 어느 플랫폼에서나
+    //    같은 값이라 라이브러리를 올리는 것만으로 기존 화면의 배치가 달라지지 않는다.
+    //  - 모바일은 누름 자리만 플랫폼의 값으로 넓힌다 (`min_hit_size`). 손가락에 맞는 높이는 앱이 `touch_control_sizes`나
+    //    손가락용 모양 세트(`touch`)로 고른다.
     //  - 글이 서는 줄의 높이(`control_height`·`choice_height`·`row_height`·`header_height`·`menu_item_height`)는 시스템 글자
     //    배율을 따라 커진다 (`scaled_control_height`). 그림인 칸은 그대로이고 줄의 가운데 선다.
     //  - 앱이 config로 준 크기는 언제나 이 값보다 앞선다.
@@ -142,7 +144,8 @@ namespace luil {
         };
     }
 
-    // 이 플랫폼에서 손가락으로 쓰는 크기다. iOS와 Android에서는 내장 기본과 같다.
+    // 이 플랫폼에서 손가락으로 쓰는 크기다. 앱이 스타일의 `metrics.controls`에 넣어 고른다.
+    //  - 줄의 높이는 플랫폼의 최소 누름 자리(iOS 44, Android 48)다.
     //  - 데스크톱의 터치 화면에는 플랫폼이 정한 값이 없으므로, 줄의 높이와 최소 누름 자리를 모두 44로 준다.
     //  - 스타일 JSON의 `metrics.controls.base`가 `touch`면 이 값이 바탕이다.
     [[nodiscard]] constexpr ui_control_sizes touch_control_sizes(const control_platform platform = current_control_platform()) noexcept
@@ -156,17 +159,18 @@ namespace luil {
         return sizes;
     }
 
-    // 마우스로 쓰는 크기다. 모바일에서 데스크톱 크기를 쓰려는 앱은 이 값을 스타일의 `metrics.controls`에 넣는다.
-    //  - 그림만 작아지고 누름 자리는 플랫폼의 기본을 지킨다. 그것까지 끄려면 `min_hit_size`에 0을 준다.
+    // 데스크톱 크기 한 벌이다. 손가락용 스타일을 고른 앱이 일부 화면만 마우스로 쓰는 크기로 되돌릴 때 부른다.
+    //  - 최소 누름 자리는 비어 있어 플랫폼의 기본을 지킨다. 그것까지 끄려면 `min_hit_size`에 0을 준다.
     [[nodiscard]] constexpr ui_control_sizes desktop_control_sizes() noexcept
     {
         return {};
     }
 
-    // 스타일이 정하지 않은 크기의 내장 기본이다.
-    [[nodiscard]] constexpr ui_control_sizes default_control_sizes(const control_platform platform = current_control_platform()) noexcept
+    // 크기를 정하지 않은 앱이 받는 내장 기본이다. `desktop_control_sizes`는 데스크톱 크기 한 벌의 이름이고, 두 값은 어느
+    // 플랫폼에서나 같다.
+    [[nodiscard]] constexpr ui_control_sizes default_control_sizes() noexcept
     {
-        return platform == control_platform::desktop ? desktop_control_sizes() : touch_control_sizes(default_min_hit_size(platform));
+        return desktop_control_sizes();
     }
 
     // 이 크기로 배치한 tree가 지키는 최소 누름 자리다 (논리 픽셀). 0이면 넓히지 않는다.
@@ -194,7 +198,7 @@ namespace luil {
         float row_corner_radius { 4.0f };
         // 컴포넌트 글의 굵기다. JSON에서 빠져도 된다 — 빠진 칸은 이 기본값이다.
         ui_font_weights font_weights {};
-        // 컨트롤의 크기다. JSON(`metrics.controls`)에서 빠진 칸은 이 빌드 플랫폼의 내장 기본이다.
+        // 컨트롤의 크기다. JSON(`metrics.controls`)에서 빠진 칸은 내장 기본(`default_control_sizes`)이다.
         ui_control_sizes controls { default_control_sizes() };
 
         [[nodiscard]] bool operator==(const ui_metrics&) const noexcept = default;

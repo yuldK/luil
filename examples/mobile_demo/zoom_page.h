@@ -41,7 +41,7 @@ namespace mobile_demo {
     {
     public:
         bool handle(const luil::app_message& message);
-        [[nodiscard]] std::unique_ptr<luil::ui_element> build(float width, float height, float scale);
+        [[nodiscard]] std::unique_ptr<luil::ui_element> build(float width, float height, float scale, const std::shared_ptr<const luil::ui_style>& style = {});
 
     private:
         [[nodiscard]] luil::zoom_view_config config() const;

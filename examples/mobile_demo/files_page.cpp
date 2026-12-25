@@ -144,10 +144,9 @@ namespace mobile_demo {
         }
     }
 
-    page_content files_page::build(const float width, const float scale)
+    page_content files_page::build(const float width, const float scale, const std::shared_ptr<const luil::ui_style>& style)
     {
-        static_cast<void>(width);
-        static_cast<void>(scale);
+        const float button_height { pressable_height(metrics_of(style).controls.control_height) };
         page_column column { u8"files", width, scale };
         column.note(u8"files-hint", u8"앱 전용 폴더의 a.txt를 바꾸면");
         column.note(u8"files-hint-2", u8"감시자가 낸 묶음이 아래에 적힌다.");
@@ -157,9 +156,9 @@ namespace mobile_demo {
         if (folder_.empty() == false)
             column.note(u8"files-watch-folder", folder_);
         column.gap(12.0f);
-        column.add(make_row(u8"first", make_button(u8"create", u8"파일 만들기", files_operation::create), make_button(u8"modify", u8"고치기", files_operation::modify)), touch_height);
+        column.add(make_row(u8"first", make_button(u8"create", u8"파일 만들기", files_operation::create), make_button(u8"modify", u8"고치기", files_operation::modify)), button_height);
         column.gap(button_spacing);
-        column.add(make_row(u8"second", make_button(u8"remove", u8"지우기", files_operation::remove), make_button(u8"rename", u8"이름 바꾸기", files_operation::rename)), touch_height);
+        column.add(make_row(u8"second", make_button(u8"remove", u8"지우기", files_operation::remove), make_button(u8"rename", u8"이름 바꾸기", files_operation::rename)), button_height);
         return column.finish();
     }
 }

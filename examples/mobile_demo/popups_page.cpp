@@ -250,8 +250,9 @@ namespace mobile_demo {
         return false;
     }
 
-    page_content popups_page::build(const float width, const float scale)
+    page_content popups_page::build(const float width, const float scale, const std::shared_ptr<const luil::ui_style>& style)
     {
+        const float button_height { pressable_height(metrics_of(style).controls.control_height) };
         dropdown_ = nullptr;
         split_ = nullptr;
         send_ = nullptr;
@@ -271,7 +272,7 @@ namespace mobile_demo {
         dropdown.set_open = [](const bool open) { return luil::make_app_action(dropdown_toggle_intent { open }); };
         auto field { std::make_unique<luil::dropdown_element>(std::move(dropdown)) };
         dropdown_ = field.get();
-        column.add(std::move(field), pressable_height(luil::default_ui_style().metrics.controls.control_height), std::min(width - 2.0f * page_padding, dropdown_width));
+        column.add(std::move(field), button_height, std::min(width - 2.0f * page_padding, dropdown_width));
         column.gap(24.0f);
 
         // 컨텍스트 메뉴를 여는 카드다. 누르거나 길게 누르면(마우스는 오른쪽 클릭) 메뉴가 뜬다. 길게 누르기는 라이브러리가
@@ -318,7 +319,7 @@ namespace mobile_demo {
         save.arrow_width = field_arrow_width;
         auto split { std::make_unique<luil::split_button_element>(std::move(save)) };
         split_ = split.get();
-        column.add(std::move(split), touch_height, std::min(width - 2.0f * page_padding, field_button_width));
+        column.add(std::move(split), button_height, std::min(width - 2.0f * page_padding, field_button_width));
         column.gap(8.0f);
 
         // 본체가 없는 분할 버튼이 드롭다운 단추다. 버튼 전체가 메뉴를 연다.
@@ -331,7 +332,7 @@ namespace mobile_demo {
         send.arrow_width = field_arrow_width;
         auto dropdown_button { std::make_unique<luil::split_button_element>(std::move(send)) };
         send_ = dropdown_button.get();
-        column.add(std::move(dropdown_button), touch_height, std::min(width - 2.0f * page_padding, field_button_width));
+        column.add(std::move(dropdown_button), button_height, std::min(width - 2.0f * page_padding, field_button_width));
         column.gap(8.0f);
 
         const auto state_text = [this](const std::u8string_view owner, const std::u8string_view name) { return std::u8string { name } + u8" 메뉴 열림: " + (open_popup_ == owner ? u8"열림" : u8"닫힘"); };
@@ -351,7 +352,7 @@ namespace mobile_demo {
         date.name = u8"마감 날짜";
         auto date_field { std::make_unique<luil::date_field_element>(std::move(date)) };
         date_field_ = date_field.get();
-        column.add(std::move(date_field), touch_height, std::min(width - 2.0f * page_padding, field_button_width));
+        column.add(std::move(date_field), button_height, std::min(width - 2.0f * page_padding, field_button_width));
         column.gap(8.0f);
         const std::u8string date_shown { date_value_.has_value() ? korean_date(*date_value_) : std::u8string { u8"없음" } };
         column.note(u8"date-state", std::u8string { u8"날짜 칸: " } + (open_popup_ == date_owner ? u8"열림" : u8"닫힘") + u8" · " + date_shown);
