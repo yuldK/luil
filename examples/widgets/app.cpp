@@ -331,6 +331,18 @@ namespace widgets {
         return luil::make_app_action(composition_intent { event });
     }
 
+    std::vector<luil::input_action> widgets_policy::on_key(const luil::ui_tree* const tree, const luil::key_pressed_event& event, const luil::interaction_snapshot& snapshot)
+    {
+        // `match_command`는 수정자까지 맞춘다. 키만 견주면 Ctrl+F8 같은 다른 조합도 삼킨다.
+        static const luil::app_command shortcuts[] {
+            { .id = u8"toasts", .shortcut = luil::key_chord { luil::key_code::f8 } },
+        };
+        // 초점을 옮기는 일은 입력 쪽 명령이라 logic을 거치지 않는다.
+        if (luil::match_command(shortcuts, event, luil::command_scope::window).has_value())
+            return { luil::input_action { luil::ui_command::focus_toasts } };
+        return luil::interaction_policy::on_key(tree, event, snapshot);
+    }
+
     std::vector<luil::input_action> widgets_policy::on_focus_moved(const luil::ui_tree& tree, const luil::ui_element_id& focused)
     {
         // 섹션 창이 자기 스크롤 메시지를 들고 있어(`scroll_source`) 표가 필요 없다.

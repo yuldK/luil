@@ -24,6 +24,7 @@
 #include "luil/ui/calendar_element.h"
 #include "luil/ui/color_picker_element.h"
 #include "luil/ui/font_scale.h"
+#include "luil/ui/layer_element.h"
 #include "luil/ui/message_box.h"
 #include "luil/ui/rating_element.h"
 #include "luil/ui/root_element.h"
@@ -1382,6 +1383,56 @@ TEST_CASE("The close button of a mobile toast removes it and a late attention re
     CHECK(page.next_expiry().has_value() == false);
     // 사라진 토스트의 "끝"은 늦게 와도 이 페이지의 메시지다.
     deliver(page, mobile_demo::toast_attention_intent { u8"toast-1", false });
+}
+
+namespace {
+    // 토스트 페이지와 그 덮개를 한 화면에 겹친 tree다. 덮개가 단추를 가리지 않게 화면을 페이지보다 길게 둔다.
+    [[nodiscard]] std::shared_ptr<const luil::ui_tree> toasts_with_overlay(mobile_demo::toasts_page& page)
+    {
+        auto content { page.build(400.0f, 1.0f) };
+        const float height { content.height + 200.0f };
+        auto layer { std::make_unique<luil::layer_element>(luil::ui_element_id { mobile_demo::kind_layout, u8"toasts-screen" }) };
+        layer->add(std::move(content.element));
+        if (auto overlay { page.make_overlay() }; overlay != nullptr)
+            layer->add(std::move(overlay));
+        return std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(layer), { 0.0f, 0.0f, 400.0f, height }, 1.0f));
+    }
+}
+
+TEST_CASE("The mobile toasts page moves the focus into an expiring toast with a button and with F8", "[ui][toast][focus][mobile-demo]")
+{
+    const luil::ui_element_id close { luil::ui_element_kind::toast_close, u8"toast-1" };
+    mobile_demo::toasts_page page {};
+    deliver(page, mobile_demo::toast_request_intent { u8"저장했다.", luil::toast_severity::success, std::chrono::minutes { 1 } });
+    const auto tree { toasts_with_overlay(page) };
+    REQUIRE(tree->find(close) != nullptr);
+    const luil::ui_element* const button { tree->find({ mobile_demo::kind_toast_trigger, u8"focus-toasts" }) };
+    REQUIRE(button != nullptr);
+    CHECK(button->accessibility().name == u8"토스트로 초점 옮기기");
+    CHECK(button->bounds().height >= mobile_demo::touch_height);
+
+    const luil::rect_f box { button->bounds() };
+    const float x { box.x + box.width / 2.0f };
+    const float y { box.y + box.height / 2.0f };
+    luil::interaction_controller controller {};
+    controller.set_tree(tree);
+    luil::pointer_pressed_event pressed { x, y, luil::pointer_button::left, time_point {} };
+    pressed.device = luil::pointer_device::touch;
+    deliver_touch(page, controller.process(pressed));
+    luil::pointer_released_event released { x, y, luil::pointer_button::left, time_point {} + std::chrono::milliseconds { 40 } };
+    released.device = luil::pointer_device::touch;
+    deliver_touch(page, controller.process(released));
+    CHECK(controller.snapshot().focused == close);
+    // 초점이 있는 동안에는 시계가 멈춘다.
+    CHECK(page.next_expiry().has_value() == false);
+
+    // 셸은 자기 키를 보기 전에 이 표에 묻는다. 다른 키는 받지 않는다.
+    const auto routed { mobile_demo::toasts_page::route_key(luil::key_pressed_event { luil::key_code::f8 }) };
+    REQUIRE(routed.size() == 1u);
+    const luil::ui_command* const command { std::get_if<luil::ui_command>(&routed.front()) };
+    REQUIRE(command != nullptr);
+    CHECK(*command == luil::ui_command::focus_toasts);
+    CHECK(mobile_demo::toasts_page::route_key(luil::key_pressed_event { luil::key_code::f7 }).empty());
 }
 
 TEST_CASE("The demo code lexer paints six roles with bold keywords and italic comments", "[demo][syntax]")

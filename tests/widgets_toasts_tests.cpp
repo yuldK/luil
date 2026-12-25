@@ -132,3 +132,25 @@ TEST_CASE("The severity buttons and the caption buttons of the widgets example h
     CHECK(name_of({ luil::ui_element_kind::caption_close }) == u8"닫기");
 }
 
+TEST_CASE("F8 enters the close button of an expiring widgets toast and Enter closes it", "[widgets][toast]")
+{
+    widgets::widgets_driver driver {};
+    driver.handle(luil::app_message { widgets::toast_intent { u8"저장했다.", luil::toast_severity::success } });
+    widgets::widgets_policy policy {};
+    luil::interaction_controller controller { &policy };
+    controller.set_tree(frame_of(driver)->tree);
+    const auto press = [&](const luil::key_code code) {
+        for (const luil::input_action& action : controller.process(luil::key_pressed_event { code }))
+            if (const auto* const message { std::get_if<luil::app_message>(&action) }; message != nullptr)
+                driver.handle(*message);
+        controller.set_tree(frame_of(driver)->tree);
+    };
+
+    press(luil::key_code::f8);
+    REQUIRE(controller.snapshot().focused == luil::ui_element_id { luil::ui_element_kind::toast_close, u8"toast-1" });
+    // 초점이 있는 동안에는 만료를 예고하지 않는다.
+    CHECK(driver.next_tick().has_value() == false);
+
+    press(luil::key_code::enter);
+    CHECK(frame_of(driver)->tree->find({ luil::ui_element_kind::toast, u8"toast-1" }) == nullptr);
+}

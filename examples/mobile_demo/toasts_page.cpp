@@ -1,5 +1,6 @@
 #include "mobile_demo/toasts_page.h"
 
+#include "luil/ui/commands.h"
 #include "luil/ui/dialog_elements.h"
 #include "luil/ui/info_bar_element.h"
 #include "luil/ui/layer_element.h"
@@ -216,6 +217,16 @@ namespace mobile_demo {
         return next;
     }
 
+    std::vector<luil::input_action> toasts_page::route_key(const luil::key_pressed_event& event)
+    {
+        static const luil::app_command shortcuts[] {
+            { .id = u8"toasts", .shortcut = luil::key_chord { luil::key_code::f8 } },
+        };
+        if (luil::match_command(shortcuts, event, luil::command_scope::window).has_value())
+            return { luil::input_action { luil::ui_command::focus_toasts } };
+        return {};
+    }
+
     page_content toasts_page::build(const float width, const float scale)
     {
         page_column column { u8"toasts" };
@@ -276,6 +287,17 @@ namespace mobile_demo {
         sticky->set_cursor(luil::ui_cursor::hand);
         sticky->set_action(luil::ui_trigger::left_click, luil::make_message_action(toast_request_intent { u8"항목을 지웠다.", luil::toast_severity::info, std::chrono::milliseconds { 0 } }));
         column.add(std::move(sticky), touch_height, std::min(width - 2.0f * page_padding, 260.0f));
+        column.gap(8.0f);
+
+        // 사라지는 토스트의 단추에 키보드로 들어가는 길이다. F8이 없는 키보드에서도 닿도록 단추로도 둔다.
+        auto enter { std::make_unique<luil::text_button_element>(luil::ui_element_id { kind_toast_trigger, u8"focus-toasts" }, luil::text_button_config { .text = u8"토스트로 초점 옮기기" }) };
+        enter->set_cursor(luil::ui_cursor::hand);
+        enter->set_action(luil::ui_trigger::left_click, [](const luil::ui_action_context&) -> std::vector<luil::input_action> {
+            return { luil::input_action { luil::ui_command::focus_toasts } };
+        });
+        column.add(std::move(enter), touch_height, std::min(width - 2.0f * page_padding, 260.0f));
+        column.gap(8.0f);
+        column.wrapped_note(u8"toasts-keys", u8"키보드는 F8이나 이 단추로 토스트의 단추에 들어가고 Esc로 온 자리에 돌아온다.", width, scale);
         column.gap(24.0f);
 
         add_tip_section(column, width, scale);
