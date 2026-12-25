@@ -3,6 +3,7 @@
 #include "luil/text/utf8_text.h"
 #include "luil/theme/ui_style.h"
 #include "luil/ui/draw_primitives.h"
+#include "luil/ui/font_scale.h"
 
 #include "text/url_characters.h"
 #include "ui/palette_fallback.h"
@@ -568,25 +569,35 @@ namespace luil {
         }
     }
 
+    markdown_cache::text_sizes markdown_element::text_sizes_at(const float scale) const noexcept
+    {
+        markdown_cache::text_sizes sizes {};
+        sizes.font.front() = scaled_font_size(config_.font_size, scale);
+        for (std::size_t heading { 1 }; heading < sizes.font.size(); ++heading)
+            sizes.font[heading] = scaled_font_size(config_.font_size + static_cast<float>(sizes.font.size() - heading), scale);
+        sizes.line_height = scaled_font_size(config_.line_height, scale);
+        return sizes;
+    }
+
     std::vector<markdown_element::block_layout> markdown_element::layout(const measure_context& context, const float width) const
     {
-        if (config_.cache == nullptr)
-            return layout_blocks(context, width);
-
         const float scale { positive(context.scale, 1.0f) };
+        const markdown_cache::text_sizes sizes { text_sizes_at(scale) };
+        if (config_.cache == nullptr)
+            return layout_blocks(context, width, sizes);
+
         const bool measured { context.measurer != nullptr };
         // 주입한 측정기는 주소가 같아도 재는 값이 바뀔 수 있어 표본 글의 폭으로 가른다.
         const markdown_cache::layout_key key {
             .blocks = blocks_,
             .width = width,
             .scale = scale,
-            .font_size = config_.font_size,
-            .line_height = config_.line_height,
+            .sizes = sizes,
             .block_spacing = config_.block_spacing,
             .line_break = context.line_break_for(config_.line_break),
             .revision = text_layout_revision(),
             .measured = measured,
-            .sample_width = measured ? (*context.measurer)(u8"Wg 0가", config_.font_size * scale) : 0.0f,
+            .sample_width = measured ? (*context.measurer)(u8"Wg 0가", sizes.font.front()) : 0.0f,
         };
 
         markdown_cache& cache { *config_.cache };
@@ -602,13 +613,13 @@ namespace luil {
             if (oldest->has_value() && (slot.has_value() == false || slot->used < (*oldest)->used))
                 oldest = &slot;
         }
-        std::vector<block_layout> blocks { layout_blocks(context, width) };
+        std::vector<block_layout> blocks { layout_blocks(context, width, sizes) };
         cache.block_layout_count_ += blocks.size();
         oldest->emplace(markdown_cache::layout_set { key, blocks, ++cache.clock_ });
         return blocks;
     }
 
-    std::vector<markdown_element::block_layout> markdown_element::layout_blocks(const measure_context& context, const float width) const
+    std::vector<markdown_element::block_layout> markdown_element::layout_blocks(const measure_context& context, const float width, const markdown_cache::text_sizes& sizes) const
     {
         const float scale { positive(context.scale, 1.0f) };
         std::vector<block_layout> result {};
@@ -617,14 +628,14 @@ namespace luil {
         {
             const float indent { (static_cast<float>(block.indent) * 14.0f + (block.quote ? 10.0f : 0.0f)) * scale };
             const float padding { block.code ? 8.0f * scale : 0.0f };
-            const float size { (config_.font_size + (block.heading > 0 ? static_cast<float>(7 - block.heading) : 0.0f)) * scale };
+            const float size { sizes.font[std::min<std::size_t>(block.heading, sizes.font.size() - 1)] };
             text_layout_request request {
                 .text = block.text,
                 .font_size = size,
                 .face = block.code ? text_layout_face::code : text_layout_face::ui,
                 .width = std::max(1.0f, width - indent - padding * 2.0f),
                 .wrap = true,
-                .line_height = std::max(config_.line_height * scale, size * 1.5f),
+                .line_height = std::max(sizes.line_height, size * 1.5f),
                 .line_break = context.line_break_for(config_.line_break),
             };
             for (const auto& span : block.spans)
@@ -691,7 +702,7 @@ namespace luil {
             const rect_f box { bounds().x + placed.box.x, bounds().y + placed.box.y, placed.box.width, placed.box.height };
             // 보이지 않는 블록은 그리지 않는다. 긴 문서를 흘리면 대부분이 화면 밖이다.
             //  - 인용 줄과 글자 획은 상자를 조금 벗어난다. 줄 하나만큼 넉넉히 본다.
-            const float margin { std::max(config_.line_height, 10.0f) * scale };
+            const float margin { std::max(scaled_font_size(config_.line_height, scale), 10.0f * scale) };
             if (context.canvas.quickReject(SkRect::MakeXYWH(box.x - margin, box.y - margin, box.width + margin * 2.0f, box.height + margin * 2.0f)))
                 continue;
             if (block.code)

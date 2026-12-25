@@ -1358,6 +1358,37 @@ TEST_CASE("A text area cache redraws its lines when only the line height changes
     CHECK(different == 0);
 }
 
+TEST_CASE("A markdown cache draws the same picture as a new layout right after the system text size changes", "[ui][text-layout][native][markdown][cache][font-scale][raster]")
+{
+    constexpr float scale { 2.0f };
+    constexpr luil::rect_f slot { 0.0f, 0.0f, 300.0f * scale, 300.0f * scale };
+    const auto draw = [&](const std::shared_ptr<luil::markdown_cache>& cache) {
+        luil::markdown_config config { .text = u8"# 제목 One\n\n본문 body with **bold**, `code` and a [link](app:x) that wraps over lines\n\n```\ncode();\n```\n\n> 인용 quote" };
+        config.cache = cache;
+        const luil::ui_tree tree { luil::make_arranged_tree(std::make_unique<luil::markdown_element>(luil::ui_element_id { luil::application_element_kind(1), u8"doc" }, std::move(config)), slot, scale) };
+        luil::testing::raster_frame frame { static_cast<int>(slot.width), static_cast<int>(slot.height), luil::color_palette_for(luil::color_theme::dark), scale };
+        frame.set_typeface(luil::configured_ui_typeface());
+        frame.draw(tree, luil::interaction_snapshot {});
+        return frame;
+    };
+    const auto different = [&](const luil::testing::raster_frame& first, const luil::testing::raster_frame& second) {
+        int count { 0 };
+        for (int y { 0 }; y < static_cast<int>(slot.height); ++y)
+            for (int x { 0 }; x < static_cast<int>(slot.width); ++x)
+                count += first.pixel_at(x, y) != second.pixel_at(x, y) ? 1 : 0;
+        return count;
+    };
+    const system_font_reset reset {};
+    const auto cache { std::make_shared<luil::markdown_cache>() };
+    const auto plain { draw(cache) };
+    set_system_font_ratio(1.0f);
+    CHECK(different(draw(nullptr), plain) == 0);
+    set_system_font_ratio(1.5f);
+    const auto cached { draw(cache) };
+    CHECK(different(cached, plain) > 0);
+    CHECK(different(cached, draw(nullptr)) == 0);
+}
+
 TEST_CASE("A palette filled by hand without the text and line roles still draws the focus ring and links", "[ui][theme][native][raster]")
 {
     constexpr float scale { 2.0f };

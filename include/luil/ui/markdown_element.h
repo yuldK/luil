@@ -60,8 +60,8 @@ namespace luil {
     // 긴 본문을 frame마다 다시 해석하고 다시 배치하지 않게 하는 자리다. 앱이 하나 쥐고 같은 본문의 `markdown_config::cache`에
     // frame마다 넘긴다. 넘기지 않으면 tree를 지을 때마다 글을 해석하고, 블록이 전역 배치 cache(512항목)보다 많은 글은
     // 블록을 모두 다시 shape한다.
-    //  - 글이 같으면 해석한 블록을 다시 쓴다. 블록 배치는 폭, 배율, `font_size`, `line_height`, `block_spacing`, 줄 나눔 정책,
-    //    글꼴 판(`text_layout_revision`), 주입한 측정기의 표본 폭이 모두 같을 때 다시 쓴다.
+    //  - 글이 같으면 해석한 블록을 다시 쓴다. 블록 배치는 폭, 배율, 시스템 글자 크기를 따른 `font_size`와 `line_height`,
+    //    `block_spacing`, 줄 나눔 정책, 글꼴 판(`text_layout_revision`), 주입한 측정기의 표본 폭이 모두 같을 때 다시 쓴다.
     //  - 배치는 두 벌까지 쥔다. `preferred_size`와 `arrange`가 다른 폭으로 묻는 자리를 위해서다. 글이 바뀌면 옛 글의 배치를 놓는다.
     //  - 본문 하나에 하나다. 본문 둘이 나눠 쓰면 서로의 것을 밀어낸다.
     //  - 배치(logic thread)에서만 쓴다. 안의 잠금이 한 번에 배치 하나만 들인다.
@@ -83,14 +83,25 @@ namespace luil {
             rect_f box {};
             zoom_point origin {};
         };
+        // 시스템 글자 크기를 따르고 화면 배율을 곱한 크기다 (물리 픽셀).
+        //  - `font`의 첫 값이 본문이고 그 뒤가 제목 수준 1~6이다. 시스템의 표는 비례하지 않을 수 있어 본문 하나로는 제목의
+        //    크기를 알 수 없다.
+        //  - 배치하기 전에 모두 정해 열쇠와 배치가 같은 값을 쓴다. 표는 다른 thread에서 바뀔 수 있어, 배치 도중에 다시 읽으면
+        //    둘이 어긋난다.
+        struct text_sizes
+        {
+            std::array<float, 7> font {};
+            float line_height { 0.0f };
+
+            [[nodiscard]] bool operator==(const text_sizes&) const = default;
+        };
         // 블록 배치를 정하는 값이다. `blocks`는 배치한 블록들이고, 그것을 쥐고 있어 주소가 다른 글에 다시 쓰이지 않는다.
         struct layout_key
         {
             std::shared_ptr<const std::vector<markdown_block>> blocks {};
             float width { 0.0f };
             float scale { 0.0f };
-            float font_size { 0.0f };
-            float line_height { 0.0f };
+            text_sizes sizes {};
             float block_spacing { 0.0f };
             text::line_break_policy line_break {};
             std::uint64_t revision { 0 };
@@ -118,6 +129,9 @@ namespace luil {
     struct markdown_config
     {
         std::u8string text {};
+        // 본문의 글자 크기와 줄 높이, 블록 사이의 간격이다 (논리 픽셀). 제목은 본문보다 수준에 따라 1~6 크다.
+        //  - 글자 크기와 줄 높이는 시스템 글자 크기를 따른다 (`scaled_font_size`). 간격과 코드 블록의 여백은 그대로다.
+        //  - 줄 높이는 그 글자 크기의 1.5배보다 작아지지 않는다.
         float font_size { 12.0f };
         float line_height { 18.0f };
         float block_spacing { 8.0f };
@@ -169,7 +183,8 @@ namespace luil {
         [[nodiscard]] static std::shared_ptr<const std::vector<markdown_block>> parsed(const markdown_config& config);
         // `config_.cache`가 있으면 같은 조건의 배치를 다시 쓴다.
         [[nodiscard]] std::vector<block_layout> layout(const measure_context& context, float width) const;
-        [[nodiscard]] std::vector<block_layout> layout_blocks(const measure_context& context, float width) const;
+        [[nodiscard]] std::vector<block_layout> layout_blocks(const measure_context& context, float width, const markdown_cache::text_sizes& sizes) const;
+        [[nodiscard]] markdown_cache::text_sizes text_sizes_at(float scale) const noexcept;
         markdown_config config_ {};
         // cache와 나눠 쥐는 블록이다. 접근 조각이 이 안의 블록을 가리킨다.
         std::shared_ptr<const std::vector<markdown_block>> blocks_ {};
@@ -181,6 +196,7 @@ namespace luil {
     };
 
     // 마크다운을 논리 좌표로 측정·배치해 툴팁에 붙일 내용으로 만든다.
+    //  - 높이는 지을 때의 시스템 글자 크기로 정해진다. 글자 크기가 바뀌면 다른 화면처럼 새 frame에서 다시 짓는다.
     //  - `style`은 이 tooltip을 다는 요소가 설 tree의 스타일이다. 내용은 주인이 tree에 들기 전에 지어지므로 저절로 닿지
     //    않는다. 주면 여러 줄 글의 줄바꿈 정책(`text.wrap_policy`)과 치수를 그 값으로 잰다. 비면 내장 스타일이다.
     [[nodiscard]] tooltip_config make_markdown_tooltip(
