@@ -372,6 +372,82 @@ TEST_CASE("Leaving the capturing element ends the capture", "[shortcut][capture]
     REQUIRE(policy.keys == 1);
 }
 
+TEST_CASE("The key capture flag follows a focus that moves without an event", "[shortcut][capture]")
+{
+    // 표식이 낡으면 플랫폼이 전역 단축키를 푼 채로 두거나, 잡는 칸의 키를 가져간다.
+    counting_policy policy {};
+    luil::interaction_controller controller { &policy };
+    const auto make_tree = [](const bool with_capture, const bool trap) {
+        auto root { std::make_unique<test_panel>(luil::ui_element_id { luil::ui_element_kind::root }) };
+        root->arrange({ { 0.0f, 0.0f, 300.0f, 200.0f }, 1.0f });
+        auto group { std::make_unique<test_panel>(luil::ui_element_id { kind_button, u8"group" }) };
+        group->arrange({ { 0.0f, 0.0f, 300.0f, 100.0f }, 1.0f });
+        group->set_focus_trap(trap);
+        if (trap)
+            group->set_focus_entry({ kind_capture, u8"capture" });
+        if (with_capture)
+        {
+            auto capture { std::make_unique<test_panel>(luil::ui_element_id { kind_capture, u8"capture" }) };
+            capture->arrange({ { 0.0f, 0.0f, 200.0f, 28.0f }, 1.0f });
+            capture->set_tab_stop(true);
+            capture->set_key_capture(luil::key_capture_target { .on_key = [](const luil::key_pressed_event&) -> std::vector<luil::input_action> { return {}; } });
+            group->add(std::move(capture));
+        }
+        root->add(std::move(group));
+        return std::make_shared<const luil::ui_tree>(std::move(root));
+    };
+
+    SECTION("a new tree without the capturing element")
+    {
+        controller.set_tree(make_tree(true, false));
+        static_cast<void>(controller.process(key(key_code::tab)));
+        REQUIRE(controller.snapshot().key_capture);
+
+        controller.set_tree(make_tree(false, false));
+        static_cast<void>(controller.refresh_hover_tracking());
+        CHECK(controller.snapshot().focused == luil::ui_element_id {});
+        CHECK(controller.snapshot().key_capture == false);
+    }
+    SECTION("a new tree whose focus trap enters at the capturing element")
+    {
+        controller.set_tree(make_tree(false, false));
+        static_cast<void>(controller.process(key(key_code::tab)));
+        REQUIRE(controller.snapshot().key_capture == false);
+
+        controller.set_tree(make_tree(true, true));
+        static_cast<void>(controller.refresh_hover_tracking());
+        CHECK(controller.snapshot().focused == luil::ui_element_id { kind_capture, u8"capture" });
+        CHECK(controller.snapshot().key_capture);
+    }
+    SECTION("a long press on another element")
+    {
+        auto root { std::make_unique<test_panel>(luil::ui_element_id { luil::ui_element_kind::root }) };
+        root->arrange({ { 0.0f, 0.0f, 300.0f, 200.0f }, 1.0f });
+        auto capture { std::make_unique<test_panel>(luil::ui_element_id { kind_capture, u8"capture" }) };
+        capture->arrange({ { 0.0f, 0.0f, 200.0f, 28.0f }, 1.0f });
+        capture->set_tab_stop(true);
+        capture->set_key_capture(luil::key_capture_target { .on_key = [](const luil::key_pressed_event&) -> std::vector<luil::input_action> { return {}; } });
+        auto button { std::make_unique<test_panel>(luil::ui_element_id { kind_button, u8"button" }) };
+        button->arrange({ { 0.0f, 40.0f, 80.0f, 28.0f }, 1.0f });
+        button->set_action(luil::ui_trigger::left_click, no_op_action());
+        button->set_action(luil::ui_trigger::right_click, no_op_action());
+        root->add(std::move(capture));
+        root->add(std::move(button));
+        controller.set_tree(std::make_shared<const luil::ui_tree>(std::move(root)));
+        static_cast<void>(controller.process(key(key_code::tab)));
+        REQUIRE(controller.snapshot().key_capture);
+
+        const std::chrono::steady_clock::time_point start { std::chrono::seconds { 100 } };
+        luil::pointer_pressed_event press { 20.0f, 50.0f, luil::pointer_button::left, start };
+        press.device = luil::pointer_device::touch;
+        press.pointer_id = 7;
+        static_cast<void>(controller.process(press));
+        static_cast<void>(controller.advance(start + std::chrono::seconds { 2 }));
+        CHECK(controller.snapshot().focused == luil::ui_element_id { kind_button, u8"button" });
+        CHECK(controller.snapshot().key_capture == false);
+    }
+}
+
 TEST_CASE("Backspace in a text field edits through the character and never reaches app shortcuts", "[shortcut][text]")
 {
     counting_policy policy {};
