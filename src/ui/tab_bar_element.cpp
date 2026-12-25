@@ -561,6 +561,7 @@ namespace luil {
                 if (moved.empty())
                     return std::nullopt;
                 // 이 발행본에서 이미 옮긴 탭이다. 두 번째 옮김은 옛 순서로 셈한 것이라 앞의 옮김을 되돌릴 수 있다.
+                //  - 낸 메시지가 버려져도(app inbox가 찼을 때) 새 tree가 올 때까지 걸려 있다 (keyboard-reorder-design.md).
                 if (access_moved_.exchange(true))
                     return std::vector<input_action> {};
                 return moved;
