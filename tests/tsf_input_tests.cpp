@@ -28,6 +28,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -2847,6 +2848,106 @@ TEST_CASE("Syllables typed after a numbered draft dropped a commit all land", "[
     const std::u8string settled { app.draft.text };
     REQUIRE(tip.compose(L"끝"));
     REQUIRE(app.shown->text == settled + u8"끝");
+}
+
+// 앱이 확정을 이어서 버려도 기다림은 마지막 것을 처리한 때부터 한도까지다. 확정마다 더해지지 않는다.
+TEST_CASE("The wait for several commits the app dropped ends with the last one", "[win32][tsf][unanswered-key]")
+{
+    const com_scope com {};
+    if (com.ready() == false)
+        SKIP("COM apartment initialization failed.");
+    const tsf_keeper keeper {};
+    if (keeper.session == nullptr)
+        SKIP("Text Services Framework is not available on this machine.");
+    for (const auto& [numbered, composing] : { std::pair { false, false }, std::pair { false, true }, std::pair { true, false }, std::pair { true, true } })
+    {
+        CAPTURE(numbered, composing);
+        ticketed_app app {};
+        const std::unique_ptr<luil::win32::tsf_input_session> session { luil::win32::tsf_input_session::create(nullptr, app) };
+        REQUIRE(session != nullptr);
+        app.session = session.get();
+        app.numbered = numbered;
+        app.frame();
+        fake_tip tip {};
+        REQUIRE(tip.compose(L"말"));
+        REQUIRE(tip.commit());
+        app.settle();
+        // 받아 두고 끝내 적용하지 않는 앱은 버린 앱과 같다.
+        app.holds_edits = true;
+        std::chrono::milliseconds handled { 0 };
+        for (const wchar_t* const syllable : { L"가", L"나", L"다" })
+        {
+            handled += std::chrono::milliseconds { 100 };
+            if (session->composing() == false)
+                REQUIRE(tip.compose(syllable));
+            if (composing)
+                REQUIRE(tip.commit_then_compose(L"끝"));
+            else
+                REQUIRE(tip.commit());
+            app.settle(handled);
+        }
+        REQUIRE(session->wait_deadline().has_value());
+        // 앞의 것부터 하나씩 놓는다. 한도 사이에 연결이 깨어 다시 묻는 것과 같다.
+        for (const std::chrono::milliseconds before : { std::chrono::milliseconds { 200 }, std::chrono::milliseconds { 100 }, std::chrono::milliseconds { 0 } })
+            app.settle(handled - before + stalled_frame);
+        REQUIRE(session->wait_deadline().has_value() == false);
+        REQUIRE(session->composing() == false);
+        REQUIRE(app.draft.text == u8"말");
+        REQUIRE(tip.compose(L"끝"));
+        REQUIRE(app.shown->text == u8"말끝");
+    }
+}
+
+// 버린 확정이 여럿이어도, 그 뒤에 앱이 받은 확정은 답이다. 그 글을 앱이 바꾼 것으로 읽으면 이어 친 음절이 사라진다.
+TEST_CASE("Syllables typed after the app dropped commits all land", "[win32][tsf][unanswered-key]")
+{
+    const com_scope com {};
+    if (com.ready() == false)
+        SKIP("COM apartment initialization failed.");
+    const tsf_keeper keeper {};
+    if (keeper.session == nullptr)
+        SKIP("Text Services Framework is not available on this machine.");
+    for (const auto& [numbered, dropped, changes] : { std::tuple { true, 1, false }, std::tuple { true, 2, false }, std::tuple { true, 2, true } })
+    {
+        CAPTURE(numbered, dropped, changes);
+        ticketed_app app {};
+        const std::unique_ptr<luil::win32::tsf_input_session> session { luil::win32::tsf_input_session::create(nullptr, app) };
+        REQUIRE(session != nullptr);
+        app.session = session.get();
+        app.numbered = numbered;
+        app.frame();
+        fake_tip tip {};
+        REQUIRE(tip.compose(L"말"));
+        REQUIRE(tip.commit());
+        app.settle();
+        // 받아 두고 끝내 적용하지 않는 앱은 버린 앱과 같다.
+        app.holds_edits = true;
+        std::chrono::milliseconds handled { 0 };
+        REQUIRE(tip.compose(L"가"));
+        for (int index { 0 }; index < dropped; ++index)
+        {
+            REQUIRE(tip.commit_then_compose(index + 1 == dropped ? L"다" : L"나"));
+            app.settle(handled += std::chrono::milliseconds { 60 });
+            REQUIRE(session->composing());
+        }
+        app.holds_edits = false;
+        REQUIRE(tip.commit_then_compose(L"라"));
+        if (changes)
+            app.post([](luil::text::text_edit_state& state) { luil::text::text_edit_set_text(state, u8"앱의 글", true); });
+        app.settle(handled += std::chrono::milliseconds { 60 });
+        REQUIRE(session->composing() == (changes == false));
+        if (changes)
+        {
+            REQUIRE(app.draft.text == u8"앱의 글");
+            continue;
+        }
+        REQUIRE(app.shown->text == u8"말다라");
+        REQUIRE(tip.commit());
+        app.settle(handled);
+        REQUIRE(app.draft.text == u8"말다라");
+        REQUIRE(tip.terminated == 0);
+        REQUIRE(session->wait_deadline().has_value() == false);
+    }
 }
 
 // 글자의 답도 표로 안다. 앱이 답하는 데 걸린 시간보다 늦어도 다음 음절이 그 글자를 잃지 않는다.

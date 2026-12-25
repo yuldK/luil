@@ -151,16 +151,13 @@ namespace luil {
                 known = static_cast<std::size_t>(found - sent_.begin()) + 1;
                 renumbered = false;
                 // 처리하고도 답하지 않던 앞의 편집을 앱이 버렸다. 뒤의 편집만 든 글이면 앱이 바꾼 글이 아니라 그 답이다.
-                text_input_document kept { app_ };
-                bool dropped { false };
-                for (std::size_t index { 0 }; index < known; ++index)
+                for (std::size_t dropped { 1 }; late == false && dropped <= known && sent_[dropped - 1].handled_at.has_value(); ++dropped)
                 {
-                    if (sent_[index].handled_at.has_value())
-                        dropped = true;
-                    else
+                    text_input_document kept { app_ };
+                    for (std::size_t index { dropped }; index < known; ++index)
                         apply(kept, sent_[index]);
+                    late = kept.text == committed.text;
                 }
-                late = dropped && kept.text == committed.text;
             }
             else if (committed.applied_sequence <= released_)
             {
@@ -193,6 +190,16 @@ namespace luil {
         if (committed.applied_sequence != 0)
             std::erase_if(late_edits_, [&](const change& edit) { return edit.sequence <= committed.applied_sequence; });
 
+        // 앞의 편집에 가려 아직 답을 따지지 못해도 한도는 처리한 때부터 센다.
+        //  - 위의 판정은 이 tree보다 먼저 처리한 것만 '답하지 않은 것'으로 읽는다. 그 뒤에 적는다.
+        for (change& edit : sent_)
+        {
+            if (handled < edit.ticket)
+                break;
+            if (edit.sequence != 0 && edit.handled_at.has_value() == false)
+                edit.handled_at = now;
+        }
+
         text_input_document expected { app_ };
         for (std::size_t index { 0 }; index < known; ++index)
             apply(expected, sent_[index]);
@@ -212,8 +219,6 @@ namespace luil {
             //  - 번호가 다른 초안의 것이면 그 편집의 번호는 오지 않는다.
             if (renumbered == false && (chained || committed.text != expected.text))
             {
-                if (next.handled_at.has_value() == false)
-                    next.handled_at = now;
                 if (now < *next.handled_at + answer_wait)
                 {
                     // 편집을 앱의 글에 얹은 채 기다린다. 얹히지 않는 편집과 아래 둘은 놓고 뒤늦은 답만 받는다.

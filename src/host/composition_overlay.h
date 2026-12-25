@@ -96,7 +96,7 @@ namespace luil {
             std::uint64_t ticket { 0 };
             // 글자를 실은 입력의 표다 (`character_typed_event::report_ticket`). 편집은 0이다.
             std::uint64_t input { 0 };
-            // 앱이 처리한 것을 보았는데 번호가 오지 않은 때다.
+            // 앱이 처리한 것을 처음 본 때다. 편집에만 적는다. 답이 오면 편집을 지우므로, 남아 있으면 아직 답하지 않은 것이다.
             std::optional<clock::time_point> handled_at {};
             // 한도를 넘어 하나로 합친 글자의 수다. `ticket`과 `input`은 그 마지막 글자의 것이다.
             std::size_t count { 1 };
