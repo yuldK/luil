@@ -157,7 +157,7 @@ namespace luil::win32 {
             return;
         // **창이 보인 뒤에만 적용한다.** 전체 화면 요청은 스타일과 자리를 함께
         // 바꾸는데, 아직 `ShowWindow`를 지나지 않은 창에 그것을 하면 뒤따르는
-        // `ShowWindow(SW_SHOWDEFAULT)`가 그 자리를 다시 잡는다. 게시 번호를
+        // 첫 표시의 `ShowWindow`가 그 자리를 다시 잡는다. 게시 번호를
         // 아직 소비하지 않았으므로 다음 게시가 그대로 다시 시도한다.
         if (IsWindowVisible(window_) == FALSE)
             return;
