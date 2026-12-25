@@ -556,6 +556,8 @@ namespace luil::win32 {
                     run_app_ui_command(command);
             return 0;
         case key_report_message:
+            // 입력기 연결에 먼저 알린다. 아래의 기본 처리는 모달 루프로 들어갈 수 있다.
+            for_each_text_input([ticket = static_cast<std::uint64_t>(word_parameter)](tsf_input_session& session) { session.note_input_report(ticket); });
             // 표는 프로세스 안에서 유일하다. 어느 표면의 조합인지는 그 표를 기다리는 표면이 안다.
             //  - 표의 주인을 만나면 곧바로 끝낸다. 기본 처리의 모달 루프가 `windows_`를 바꿔 놓았을 수 있어 더 돌면 안 된다.
             if (main_.alt_chord_reported(static_cast<std::uint64_t>(word_parameter), long_parameter != 0))

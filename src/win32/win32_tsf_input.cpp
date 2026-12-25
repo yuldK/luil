@@ -1,5 +1,6 @@
 #include "win32/win32_tsf_input.h"
 
+#include "host/composition_overlay.h"
 #include "luil/text/text_edit.h"
 #include "luil/text/utf8_text.h"
 #include "win32/utf8.h"
@@ -244,14 +245,32 @@ namespace luil::win32 {
                             take_answer(typed + 1, committed, now);
                             break;
                         }
+                // 번호를 돌려주지 않는 앱이 밀린 편집을 하나씩 처리하는 중이다. 처리한 편집의 글이 왔으면 거기까지를 답으로 본다.
+                if (acknowledges_ == false && pending_.empty() == false && committed.text != *seen_text_)
+                {
+                    for (std::size_t index { pending_.size() }; index-- > 0;)
+                    {
+                        if (const std::uint64_t ticket { pending_[index].sent_change.ticket }; ticket != 0 && ticket <= host_->handled_ticket() && *pending_[index].text == committed.text)
+                        {
+                            take_answer(pending_.begin() + static_cast<std::ptrdiff_t>(index) + 1, committed, now);
+                            break;
+                        }
+                    }
+                }
                 // 뷰를 손으로 짓는 앱은 번호를 돌려주지 않는다. 보낸 글이 그대로 돌아온 것을 처리로 본다.
-                if (acknowledges_ == false && stands_on(committed))
+                //  - 비운 조합의 확정처럼 글이 처음과 같은 편집은 처리하기 전에도 그렇게 보인다. 표를 알면 처리한 뒤에만 본다. 먼저
+                //    놓으면 뒤늦게 온 그 편집의 번호를 새 초안으로 읽어 이어 친 음절을 버린다.
+                if (acknowledges_ == false && stands_on(committed) && (pending_.empty() || pending_.back().sent_change.ticket <= host_->handled_ticket()))
                     pending_.clear();
                 if (pending_.empty())
                     return false;
 
                 const bool untouched { committed.text == *seen_text_ };
                 const bool in_time { now < pending_deadline_ };
+                // 앱이 편집을 실은 메시지를 아직 처리하지 않았다. 번호가 0이어도 새로 지은 초안이 아니라 옛 글이다.
+                const bool unhandled { pending_.back().sent_change.ticket > host_->handled_ticket() };
+                if (unhandled || handled_since_.has_value() == false)
+                    handled_since_ = now;
                 bool waits { false };
                 if (awaiting_only_characters())
                     // 앱이 버린 글자일 수도 있다. 조합 중에는 글이 바뀔 때까지 두고, 아니면 한도에서 앱의 글로 돌아간다.
@@ -264,6 +283,9 @@ namespace luil::win32 {
                     // 번호가 0이면 편집을 버린 것과 새로 지은 초안도 그대로인 것처럼 보인다. 그때는 한도를 지킨다.
                     waits = (untouched && committed.applied_sequence != 0)
                         || (in_time && (acknowledges_ || composing_ || (typed && untouched)));
+                    // 표를 알면 시간 대신 앱이 처리했는지를 본다. 처리하고도 번호를 옮기지 않았으면 한도까지만 기다린다.
+                    if (untouched && pending_.back().sent_change.ticket != 0)
+                        waits = unhandled || now < *handled_since_ + tsf_input_session::acknowledge_wait;
                 }
                 if (waits == false)
                     pending_.clear();
@@ -276,9 +298,81 @@ namespace luil::win32 {
                 return pending_.empty() == false && std::ranges::all_of(pending_, [](const pending_input& input) { return input.sequence == 0; });
             }
 
-            // 창의 글자 경로로 간 글자를 그림자에 먼저 넣는다. controller가 그 글자로 내는 편집과 같은 함수로 고친다.
-            void type(const char32_t character)
+            // 입력기가 먹지 않은 입력이 `ticket`을 달고 앱으로 갔다. 결과를 모르므로 답이 올 때까지 조합과 확정을 앱의 글 위에
+            // 짓는다 (`composition_overlay`).
+            void note_input(const std::uint64_t ticket)
             {
+                if (ticket == 0 || begin_overlay() == false)
+                    return;
+                overlay_.note_input(ticket, std::chrono::steady_clock::now());
+            }
+
+            // UI thread가 글을 바꾸는 메시지를 앱에 곧바로 보냈다.
+            void note_posted_edit()
+            {
+                // 표를 모르는 host에서는 답이 왔는지 알 수 없다.
+                if (const std::uint64_t posted { host_ != nullptr ? host_->posted_ticket() : 0 }; posted != 0 && begin_overlay())
+                    overlay_.note_posted(posted);
+            }
+
+            void note_input_report(const std::uint64_t ticket)
+            {
+                if (overlay_.active())
+                    overlay_.note_report(ticket, host_->posted_ticket());
+            }
+
+            // 문서가 앱의 글과 갈려 있을 수 있다.
+            [[nodiscard]] bool overlaid() const noexcept
+            {
+                return overlay_.active();
+            }
+
+            // 갈려 있는 동안 앱의 글을 다시 본다. 조합을 버려야 하면 참이다. 부른 쪽이 조합을 끝낸 뒤 `load_ground`를 부른다.
+            [[nodiscard]] bool follow(const shadow_document& committed, const std::chrono::steady_clock::time_point now)
+            {
+                switch (overlay_.follow(committed, host_->handled_ticket(), host_->posted_ticket(), now, composing_ ? &document_ : nullptr))
+                {
+                case composition_overlay::step::keep:
+                    return false;
+                case composition_overlay::step::redraw:
+                    publish();
+                    // 조합이 옮겨 갔다. 후보 창의 자리를 다시 묻게 한다.
+                    if (sink_ != nullptr && (sink_mask_ & TS_AS_LAYOUT_CHANGE) == TS_AS_LAYOUT_CHANGE)
+                        static_cast<void>(sink_->OnLayoutChange(TS_LC_CHANGE, 0));
+                    return false;
+                case composition_overlay::step::discard:
+                    return true;
+                case composition_overlay::step::load:
+                    load_ground();
+                    return false;
+                }
+                return false;
+            }
+
+            // 조합이 없다. 앱의 글을 TIP의 문서에 싣는다.
+            void load_ground()
+            {
+                shadow_document ground { overlay_.ground() };
+                if (overlay_.active())
+                {
+                    // 보낸 편집의 답은 아직이다. 그 편집까지 얹은 글을 싣고 기다림은 이어 간다.
+                    overlay_.loaded();
+                    replace_document(std::move(ground));
+                }
+                else if (ground == document_)
+                {
+                    document_.applied_sequence = ground.applied_sequence;
+                    adopt_base();
+                }
+                else
+                    reset_document(target_, std::move(ground));
+            }
+
+            // 창의 글자 경로로 간 글자를 그림자에 먼저 넣는다. controller가 그 글자로 내는 편집과 같은 함수로 고친다.
+            //  - `ticket`은 그 글자에 단 표다. 표가 있으면 앱이 처리한 것을 표로 알고, 0이면 글과 시간으로 짐작한다.
+            void type(const char32_t character, const std::uint64_t ticket)
+            {
+                note_input(ticket);
                 // 아직 답하지 않은 글자마다 글의 사본을 든다. 멈춘 앱에 키를 눌러 두어도 끝없이 쌓지 않는다.
                 constexpr std::size_t pending_limit { 32 };
                 // 글자를 받지 않는 문서와, TIP이 문서를 쥔 동안에는 건드리지 않는다.
@@ -297,6 +391,16 @@ namespace luil::win32 {
                     text::text_edit_insert(draft, text::text_edit_encode_utf8(character));
                 if (draft.text == document_.text)
                     return;
+                if (overlay_.active())
+                {
+                    shadow_document typed { document_ };
+                    typed.text = std::move(draft.text);
+                    typed.caret = draft.caret;
+                    typed.anchor = draft.anchor;
+                    overlay_.note_character(character, ticket, typed);
+                    replace_document(std::move(typed));
+                    return;
+                }
                 if (character >= U' ' && character != 0x7Fu && typed_.find(character) == std::u32string::npos)
                     typed_.push_back(character);
 
@@ -304,7 +408,7 @@ namespace luil::win32 {
                 if (pending_.empty())
                     seen_text_ = base_;
                 base_ = std::make_shared<const std::u8string>(draft.text);
-                pending_.push_back({ 0, base_, now });
+                pending_.push_back({ 0, base_, now, {} });
                 if (awaiting_only_characters())
                     pending_deadline_ = now + character_wait();
 
@@ -312,6 +416,7 @@ namespace luil::win32 {
                 document_.text = std::move(draft.text);
                 document_.caret = draft.caret;
                 document_.anchor = draft.anchor;
+                rest_ = document_;
                 notify_replaced(old_length);
             }
 
@@ -341,17 +446,39 @@ namespace luil::win32 {
                 const bool status_changed { document_.read_only != document.read_only };
                 target_ = target;
                 document_ = std::move(document);
-                base_ = std::make_shared<const std::u8string>(document_.text);
-                pending_.clear();
-                typed_.clear();
-                seen_sequence_ = document_.applied_sequence;
-                // 새 문서가 앞 문서의 게시 대기를 대신한다. 남기면 다음 lock이 이 칸에 replace_all을 보낸다.
-                dirty_ = false;
+                adopt_base();
 
                 // sink가 mask로 청약한 알림만 보낸다.
                 if (sink_ != nullptr && status_changed && (sink_mask_ & TS_AS_STATUS_CHANGE) == TS_AS_STATUS_CHANGE)
                     static_cast<void>(sink_->OnStatusChange(document_.read_only ? TS_SD_READONLY : 0));
                 notify_replaced(old_length);
+            }
+
+            // 조합이 없는 동안 글과 선택만 바꾼다. 같으면 TIP에 알리지 않는다.
+            void replace_document(shadow_document document)
+            {
+                dirty_ = false;
+                written_ = false;
+                if (document == document_)
+                    return;
+                const long old_length { acp_length(document_.text) };
+                document_ = std::move(document);
+                notify_replaced(old_length);
+            }
+
+            // 그림자의 글이 곧 앱의 글이다. 기다리던 것을 모두 놓는다.
+            void adopt_base()
+            {
+                base_ = std::make_shared<const std::u8string>(document_.text);
+                rest_ = document_;
+                pending_.clear();
+                typed_.clear();
+                handled_since_.reset();
+                overlay_.end();
+                seen_sequence_ = document_.applied_sequence;
+                // 새 문서가 앞 문서의 게시 대기를 대신한다. 남기면 다음 lock이 이 칸에 replace_all을 보낸다.
+                dirty_ = false;
+                written_ = false;
             }
 
             // 글과 선택이 바깥에서 바뀐 것을 TIP에 알린다.
@@ -394,6 +521,13 @@ namespace luil::win32 {
                     intent.composing_begin = utf8_from_acp(document_.text, composing_begin_);
                     intent.composing_end = utf8_from_acp(document_.text, composing_end_);
                     intent.composing = true;
+                    if (const std::optional<composition_overlay::placement> placed { placement() }; placed.has_value())
+                    {
+                        intent.text = placed->document.text;
+                        intent.caret = placed->document.caret;
+                        intent.composing_begin = placed->map(intent.composing_begin);
+                        intent.composing_end = placed->map(intent.composing_end);
+                    }
                     host_->post_composition(std::move(intent));
                     return;
                 }
@@ -401,6 +535,18 @@ namespace luil::win32 {
                 if (dirty_ == false)
                     return;
                 dirty_ = false;
+                const bool written { std::exchange(written_, false) };
+
+                if (overlay_.active())
+                {
+                    std::optional<text_edit_request> edit { overlay_.commit(document_, edit_sequence.fetch_add(1, std::memory_order_relaxed) + 1, written) };
+                    if (edit.has_value() == false)
+                        return;
+                    edit->target = *target_;
+                    host_->post_edit(std::move(*edit));
+                    overlay_.note_sent(host_->posted_ticket());
+                    return;
+                }
 
                 // 선택만 바뀐 잠금에서도 두 끝점을 함께 보내야 앱이 방향까지 복원한다.
                 text_edit_request edit {};
@@ -415,9 +561,19 @@ namespace luil::win32 {
                 if (pending_.empty())
                     seen_text_ = edit.base;
                 const auto now { std::chrono::steady_clock::now() };
-                pending_.push_back({ edit.sequence, base_, now });
+                composition_overlay::change change {};
+                change.kind = composition_overlay::change::action::replace;
+                change.text = edit.text;
+                change.caret = edit.offset;
+                change.anchor = document_.anchor;
+                change.base = edit.base;
+                change.sequence = edit.sequence;
+                pending_.push_back({ edit.sequence, base_, now, std::move(change) });
                 pending_deadline_ = now + tsf_input_session::acknowledge_wait;
+                handled_since_.reset();
+                rest_ = document_;
                 host_->post_edit(std::move(edit));
+                pending_.back().sent_change.ticket = host_->posted_ticket();
             }
 
             // 조합을 끝내며 확정된 글을 보낸다.
@@ -685,6 +841,7 @@ namespace luil::win32 {
                 document_.caret = begin + inserted.size();
                 document_.anchor = document_.caret;
                 dirty_ = true;
+                written_ = true;
 
                 pChange->acpStart = changed_start;
                 pChange->acpOldEnd = changed_end;
@@ -723,6 +880,7 @@ namespace luil::win32 {
                 document_.caret = begin + inserted.size();
                 document_.anchor = document_.caret;
                 dirty_ = true;
+                written_ = true;
 
                 const LONG new_end { selection_begin + static_cast<LONG>(cch) };
                 if (pacpStart != nullptr)
@@ -774,9 +932,16 @@ namespace luil::win32 {
                 if (host_ == nullptr)
                     return E_FAIL;
 
-                const std::size_t begin { utf8_from_acp(document_.text, acpStart) };
-                const std::size_t end { utf8_from_acp(document_.text, acpEnd) };
-                const std::optional<RECT> rect { host_->text_screen_rect(document_, begin, end) };
+                std::size_t begin { utf8_from_acp(document_.text, acpStart) };
+                std::size_t end { utf8_from_acp(document_.text, acpEnd) };
+                // 화면의 조합 글은 앱의 글 위에 있다. 후보 창도 그 자리에 붙인다.
+                const std::optional<composition_overlay::placement> placed { placement() };
+                if (placed.has_value())
+                {
+                    begin = placed->map(begin);
+                    end = placed->map(end);
+                }
+                const std::optional<RECT> rect { host_->text_screen_rect(placed.has_value() ? placed->document : document_, begin, end) };
                 if (rect.has_value() == false)
                     // 아직 배치를 모른다.
                     // TSF는 이 값을 보고 다시 묻는다.
@@ -791,7 +956,9 @@ namespace luil::win32 {
                     return E_INVALIDARG;
                 if (host_ == nullptr)
                     return E_FAIL;
-                const std::optional<RECT> rect { host_->text_screen_rect(document_, 0, document_.text.size()) };
+                const std::optional<composition_overlay::placement> placed { placement() };
+                const shadow_document& shown { placed.has_value() ? placed->document : document_ };
+                const std::optional<RECT> rect { host_->text_screen_rect(shown, 0, shown.text.size()) };
                 if (rect.has_value() == false)
                     return TS_E_NOLAYOUT;
                 *prc = *rect;
@@ -915,6 +1082,8 @@ namespace luil::win32 {
                 // 이 입력까지 처리된 글이다.
                 std::shared_ptr<const std::u8string> text {};
                 std::chrono::steady_clock::time_point sent {};
+                // 이 편집이 글에 하는 일과, 그것을 실은 메시지의 표다.
+                composition_overlay::change sent_change {};
             };
 
             ~text_store()
@@ -923,6 +1092,31 @@ namespace luil::win32 {
                     sink_->Release();
                 if (sink_identity_ != nullptr)
                     sink_identity_->Release();
+            }
+
+            // 결과를 모르는 입력을 보냈다. 문서를 앱의 글과 갈라 둔다. 글을 받지 않는 칸이면 거짓이다.
+            [[nodiscard]] bool begin_overlay()
+            {
+                if (host_ == nullptr || target_.has_value() == false || document_.read_only)
+                    return false;
+                if (overlay_.active())
+                    return true;
+                std::vector<composition_overlay::change> sent {};
+                for (pending_input& waiting : pending_)
+                {
+                    if (waiting.sequence != 0)
+                        sent.push_back(std::move(waiting.sent_change));
+                }
+                pending_.clear();
+                typed_.clear();
+                overlay_.begin(host_->committed_document(), rest_, std::move(sent));
+                return true;
+            }
+
+            // 갈려 있는 동안 조합이 화면에서 설 자리다.
+            [[nodiscard]] std::optional<composition_overlay::placement> placement() const
+            {
+                return composing_ && overlay_.active() ? overlay_.place(document_) : std::nullopt;
             }
 
             [[nodiscard]] bool read_locked() const noexcept
@@ -940,6 +1134,7 @@ namespace luil::win32 {
             {
                 pending_.erase(pending_.begin(), rest);
                 seen_text_ = std::make_shared<const std::u8string>(committed.text);
+                handled_since_.reset();
                 pending_deadline_ = now + (awaiting_only_characters() ? character_wait() : tsf_input_session::acknowledge_wait);
             }
 
@@ -991,6 +1186,12 @@ namespace luil::win32 {
             std::shared_ptr<const std::u8string> base_ {};
             // 앱의 처리를 기다리는 입력들이다. 보낸 차례로 든다.
             std::vector<pending_input> pending_ {};
+            // 조합을 뺀 문서다. 조합 중에는 조합이 시작될 때의 것이다.
+            shadow_document rest_ {};
+            // 결과를 모르는 입력이 앱에 있는 동안 조합과 확정을 앱의 글 위에 짓는다. 그동안 `pending_`은 비어 있다.
+            composition_overlay overlay_ {};
+            // 앱이 보낸 편집을 모두 처리한 것을 처음 본 때다. 번호를 옮기지 않은 편집을 기다리는 한도의 기준이다.
+            std::optional<std::chrono::steady_clock::time_point> handled_since_ {};
             // 글자 경로로 먼저 넣었고 앱의 글에 든 것을 아직 보지 못한 글자의 종류다.
             std::u32string typed_ {};
             std::chrono::steady_clock::time_point pending_deadline_ {};
@@ -1005,6 +1206,8 @@ namespace luil::win32 {
             bool discarding_ { false };
             // 그림자가 마지막 게시 이후 바뀌었다.
             bool dirty_ { false };
+            // 마지막 게시 이후 TIP이 글을 썼다. 선택만 옮긴 것과 가린다.
+            bool written_ { false };
             bool composing_ { false };
             LONG composing_begin_ { 0 };
             LONG composing_end_ { 0 };
@@ -1129,6 +1332,23 @@ namespace luil::win32 {
                 finish_composition();
                 return;
             }
+            if (store_->overlaid())
+            {
+                // 쓰기가 막힌 칸에는 보낸 것도 들어가지 않는다. 기다리지 않는다.
+                if (committed.read_only)
+                {
+                    store_->reset_document(target, committed);
+                    return;
+                }
+                if (store_->follow(committed, now))
+                {
+                    store_->begin_discard();
+                    terminate_composition();
+                    store_->end_discard();
+                    store_->load_ground();
+                }
+                return;
+            }
             if (store_->awaiting_input(committed, now))
                 return;
             if (store_->composing())
@@ -1163,7 +1383,8 @@ namespace luil::win32 {
             BOOL eaten { FALSE };
             const bool down { message == WM_KEYDOWN };
             // 앱이 버린 글자를 기다리던 중이면 TIP이 다음 조합을 시작하기 전에 앱의 글로 돌아간다.
-            if (down && store_->composing() == false && store_->awaiting_only_characters())
+            //  - 앞 키의 답이 이미 왔으면 그 글도 싣는다.
+            if (down && store_->composing() == false && (store_->awaiting_only_characters() || store_->overlaid()))
                 synchronize(std::chrono::steady_clock::now());
             const HRESULT tested {
                 down ? keystroke_manager_->TestKeyDown(word_parameter, long_parameter, &eaten) : keystroke_manager_->TestKeyUp(word_parameter, long_parameter, &eaten),
@@ -1183,10 +1404,31 @@ namespace luil::win32 {
             return store_ != nullptr && store_->composing();
         }
 
-        void note_typed_character(const char32_t character)
+        void note_typed_character(const char32_t character, const std::uint64_t ticket)
         {
             if (store_ != nullptr)
-                store_->type(character);
+                store_->type(character, ticket);
+        }
+
+        void note_key(const std::uint64_t ticket)
+        {
+            if (store_ != nullptr)
+                store_->note_input(ticket);
+        }
+
+        void note_input_report(const std::uint64_t ticket)
+        {
+            if (store_ == nullptr || store_->overlaid() == false)
+                return;
+            store_->note_input_report(ticket);
+            // 답이 실린 tree를 이미 그렸을 수 있다. 다음 frame을 기다리지 않는다.
+            synchronize(std::chrono::steady_clock::now());
+        }
+
+        void note_posted_edit()
+        {
+            if (store_ != nullptr)
+                store_->note_posted_edit();
         }
 
         void commit_composition()
@@ -1316,9 +1558,24 @@ namespace luil::win32 {
         return impl_->handle_key(message, word_parameter, long_parameter);
     }
 
-    void tsf_input_session::note_typed_character(const char32_t character)
+    void tsf_input_session::note_typed_character(const char32_t character, const std::uint64_t ticket)
     {
-        impl_->note_typed_character(character);
+        impl_->note_typed_character(character, ticket);
+    }
+
+    void tsf_input_session::note_key(const std::uint64_t ticket)
+    {
+        impl_->note_key(ticket);
+    }
+
+    void tsf_input_session::note_input_report(const std::uint64_t ticket)
+    {
+        impl_->note_input_report(ticket);
+    }
+
+    void tsf_input_session::note_posted_edit()
+    {
+        impl_->note_posted_edit();
     }
 
     void tsf_input_session::commit_composition()

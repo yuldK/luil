@@ -2,6 +2,8 @@
 
 #include "luil/text/text_edit.h"
 #include "luil/ui/number_input.h"
+#include "luil/ui/text_area_element.h"
+#include "luil/win32/win32_window.h"
 
 #include <imm.h>
 #include <msctf.h>
@@ -12,12 +14,16 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
+#include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <cstdint>
 #include <functional>
 #include <limits>
 #include <memory>
+#include <mutex>
 #include <optional>
+#include <random>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -341,6 +347,31 @@ namespace {
                 composition_.reset();
                 return start(context, cookie) && write(context, cookie, text);
             });
+        }
+
+        // 이미 있는 글 [begin, end)를 다시 조합한다 (한자 변환).
+        [[nodiscard]] bool reconvert(const LONG begin, const LONG end, const std::wstring_view text)
+        {
+            return edit([this, begin, end, text](ITfContext& context, const TfEditCookie cookie) {
+                ITfRange* place { nullptr };
+                if (FAILED(context.GetStart(cookie, &place)) || place == nullptr)
+                    return false;
+                const com_pointer<ITfRange> range { place };
+                LONG moved { 0 };
+                if (FAILED(range->ShiftEnd(cookie, end, &moved, nullptr)) || FAILED(range->ShiftStart(cookie, begin, &moved, nullptr)))
+                    return false;
+                const auto compositions { query<ITfContextComposition>(context, IID_ITfContextComposition) };
+                ITfComposition* started { nullptr };
+                if (compositions == nullptr || FAILED(compositions->StartComposition(cookie, range.get(), this, &started)) || started == nullptr)
+                    return false;
+                composition_.reset(started);
+                return write(context, cookie, text);
+            });
+        }
+
+        [[nodiscard]] bool composing() const noexcept
+        {
+            return composition_ != nullptr;
         }
 
         [[nodiscard]] bool commit()
@@ -1648,4 +1679,953 @@ TEST_CASE("A text store only sends notifications the sink subscribed to", "[win3
     REQUIRE(sink.text_changes == 1);
     REQUIRE(sink.selection_changes == 1);
     REQUIRE(sink.layout_changes == 1);
+}
+
+namespace {
+    // 입력의 표까지 흉내 낸 앱이다. 키와 글자는 input thread를 거쳐 앱의 inbox에 들어가고, 조합 표시와 확정은 곧바로 들어간다.
+    // tree에는 그것을 짓기 전에 처리한 표가 실린다. input thread, 앱, 화면은 시험이 시킬 때만 움직인다.
+    class ticketed_app final : public luil::win32::tsf_host
+    {
+    public:
+        using work = std::function<void(luil::text::text_edit_state&)>;
+
+        [[nodiscard]] std::optional<luil::text_input_target> focused_text_target() const override
+        {
+            return focused;
+        }
+
+        [[nodiscard]] luil::win32::shadow_document committed_document() const override
+        {
+            return tree_;
+        }
+
+        [[nodiscard]] std::optional<RECT> text_screen_rect(const luil::win32::shadow_document&, std::size_t, std::size_t) const override
+        {
+            return RECT { 0, 0, 100, 20 };
+        }
+
+        void post_composition(luil::text_composition_event event) override
+        {
+            shown = event.composing ? std::optional { std::move(event) } : std::nullopt;
+            post({});
+        }
+
+        void post_edit(luil::text_edit_request request) override
+        {
+            edits.push_back(request);
+            post([this, request = std::move(request)](luil::text::text_edit_state& state) {
+                const std::uint64_t before { state.applied_sequence };
+                luil::apply_text_edit(state, request, filter);
+                if (numbered == false)
+                    state.applied_sequence = before;
+            });
+        }
+
+        [[nodiscard]] std::uint64_t posted_ticket() const override
+        {
+            return ticketed ? posted_ : 0;
+        }
+
+        [[nodiscard]] std::uint64_t handled_ticket() const override
+        {
+            return ticketed ? tree_ticket_ : 0;
+        }
+
+        // 앱의 inbox에 넣는다.
+        void post(work message)
+        {
+            inbox_.emplace_back(++posted_, std::move(message));
+        }
+
+        // 입력기가 먹지 않은 키다. `message`는 input thread가 그 키로 앱에 보내는 것이다. 비면 키는 아무 메시지도 내지 않는다.
+        void press(work message)
+        {
+            keys_.push_back({ ++last_input_, std::move(message), false });
+            session->note_key(last_input_);
+        }
+
+        // 붙여넣기 키다. input thread는 클립보드를 읽으라고 청하고, UI thread가 읽어 앱에 보낸다.
+        void press_paste(work message)
+        {
+            keys_.push_back({ ++last_input_, std::move(message), true });
+            session->note_key(last_input_);
+        }
+
+        // 입력기가 먹지 않은 글자다. 키가 먼저 가고 글자가 뒤따른다.
+        void type(const char32_t character)
+        {
+            press({});
+            keys_.push_back({ ++last_input_, edit(character == U'\b' ? luil::text::text_edit_command::backspace : luil::text::text_edit_command::insert, character == U'\b' ? std::u8string {} : luil::text::text_edit_encode_utf8(character)), false });
+            session->note_typed_character(character, last_input_);
+        }
+
+        [[nodiscard]] work edit(const luil::text::text_edit_command command, const std::u8string& text = {})
+        {
+            luil::text_edit_request request {};
+            request.target = luil::text_input_target { 1 };
+            request.command = command;
+            request.text = text;
+            return [this, request](luil::text::text_edit_state& state) { luil::apply_text_edit(state, request, filter); };
+        }
+
+        // input thread가 밀린 입력을 처리한다. 앱으로 가는 메시지가 나가고, UI thread로 가는 알림은 `report`까지 밀려 있다.
+        void input(const std::size_t count = std::numeric_limits<std::size_t>::max())
+        {
+            for (std::size_t done { 0 }; done < count && keys_.empty() == false; ++done)
+            {
+                raw_input next { std::move(keys_.front()) };
+                keys_.erase(keys_.begin());
+                if (next.message && next.paste == false)
+                    post(std::exchange(next.message, {}));
+                reports_.push_back(std::move(next));
+            }
+        }
+
+        // UI thread가 밀린 알림을 처리한다.
+        void report()
+        {
+            for (raw_input& answered : std::exchange(reports_, {}))
+            {
+                if (answered.paste)
+                {
+                    post(std::move(answered.message));
+                    session->note_posted_edit();
+                }
+                session->note_input_report(answered.ticket);
+            }
+        }
+
+        // 앱이 밀린 메시지를 앞에서부터 처리한다.
+        void handle(const std::size_t count = std::numeric_limits<std::size_t>::max())
+        {
+            for (std::size_t done { 0 }; done < count && inbox_.empty() == false; ++done)
+            {
+                auto [ticket, message] { std::move(inbox_.front()) };
+                inbox_.erase(inbox_.begin());
+                if (message)
+                    message(draft);
+                handled_ = ticket;
+            }
+        }
+
+        // 지금 초안을 실은 tree로 frame을 그린다. `later`만큼 뒤에 그린 것으로 친다.
+        void frame(const std::chrono::steady_clock::duration later = {})
+        {
+            const auto view { luil::make_text_input_view(draft, std::nullopt, luil::text_input_target { 1 }) };
+            tree_ = { view.text, view.caret, view.anchor, view.applied_sequence };
+            tree_.read_only = read_only;
+            tree_ticket_ = handled_;
+            session->synchronize(std::chrono::steady_clock::now() + later);
+        }
+
+        // 모두 한 번씩 돈다.
+        void settle(const std::chrono::steady_clock::duration later = {})
+        {
+            input();
+            report();
+            handle();
+            frame(later);
+        }
+
+        [[nodiscard]] bool idle() const noexcept
+        {
+            return inbox_.empty() && keys_.empty() && reports_.empty();
+        }
+
+        luil::win32::tsf_input_session* session { nullptr };
+        std::optional<luil::text_input_target> focused { luil::text_input_target { 1 } };
+        luil::text::text_edit_state draft {};
+        luil::text_insert_filter filter {};
+        std::optional<luil::text_composition_event> shown {};
+        std::vector<luil::text_edit_request> edits {};
+        // 거짓이면 표를 모르는 host다.
+        bool ticketed { true };
+        // 거짓이면 처리 번호를 돌려주지 않는 앱이다.
+        bool numbered { true };
+        bool read_only { false };
+
+    private:
+        struct raw_input
+        {
+            std::uint64_t ticket { 0 };
+            work message {};
+            bool paste { false };
+        };
+
+        luil::win32::shadow_document tree_ {};
+        std::vector<std::pair<std::uint64_t, work>> inbox_ {};
+        std::vector<raw_input> keys_ {};
+        std::vector<raw_input> reports_ {};
+        std::uint64_t posted_ { 0 };
+        std::uint64_t handled_ { 0 };
+        std::uint64_t tree_ticket_ { 0 };
+        std::uint64_t last_input_ { 0 };
+    };
+
+    // 입력기 연결을 하나 살려 둔다. TSF는 thread의 마지막 연결이 끊긴 뒤 다시 잇는 데 오래 걸릴 수 있다.
+    struct tsf_keeper
+    {
+        ticketed_app app {};
+        std::unique_ptr<luil::win32::tsf_input_session> session { luil::win32::tsf_input_session::create(nullptr, app) };
+    };
+
+    // 결과를 미리 알 수 없는 키 하나와, 그 뒤에 친 음절이 들어갈 자리다.
+    struct key_case
+    {
+        const char* name;
+        std::u8string_view before;
+        std::size_t caret;
+        std::size_t anchor;
+        std::function<void(ticketed_app&)> press;
+        // 앱의 글에서 새 음절을 뺀 나머지다. 음절은 둘 사이에 들어간다.
+        std::u8string_view head;
+        std::u8string_view tail;
+    };
+
+    [[nodiscard]] std::vector<key_case> unanswered_keys()
+    {
+        using luil::text::text_edit_command;
+        const auto edit = [](const text_edit_command command, const std::u8string& text = {}) {
+            return [command, text](ticketed_app& app) { app.press(app.edit(command, text)); };
+        };
+        return {
+            { "Enter in a multiline box", u8"가", 3, 3, edit(text_edit_command::insert, u8"\n"), u8"가\n", u8"" },
+            { "Enter that sends and clears", u8"가", 3, 3, [](ticketed_app& app) { app.press([](luil::text::text_edit_state& state) { luil::text::text_edit_set_text(state, u8"", true); }); }, u8"", u8"" },
+            { "Enter that assigns a new draft", u8"가", 3, 3, [](ticketed_app& app) { app.press([](luil::text::text_edit_state& state) { state = {}; }); }, u8"", u8"" },
+            { "paste", u8"가", 3, 3, [](ticketed_app& app) { app.press_paste(app.edit(text_edit_command::insert, u8"붙임")); }, u8"가붙임", u8"" },
+            { "arrow", u8"가", 3, 3, edit(text_edit_command::move_left), u8"", u8"가" },
+            { "forward delete", u8"마바", 0, 0, edit(text_edit_command::delete_forward), u8"", u8"바" },
+            { "cut", u8"마바", 0, 3, edit(text_edit_command::cut), u8"", u8"바" },
+            { "undo", u8"가나", 6, 6, [](ticketed_app& app) { app.press([](luil::text::text_edit_state& state) { luil::text::text_edit_set_text(state, u8"가", true); }); }, u8"가", u8"" },
+            { "a key without an effect", u8"가", 3, 3, [](ticketed_app& app) { app.press({}); }, u8"가", u8"" },
+        };
+    }
+}
+
+// 키의 결과는 앱을 거쳐 늦게 온다. 그 전에 시작한 음절은 앱이 글을 바꾼 것으로 읽히지 않고 답으로 온 글 위에 들어간다.
+TEST_CASE("Syllables composed before a key comes back land where the key left the caret", "[win32][tsf][unanswered-key]")
+{
+    const com_scope com {};
+    if (com.ready() == false)
+        SKIP("COM apartment initialization failed.");
+
+    const tsf_keeper keeper {};
+    for (const key_case& key : unanswered_keys())
+    {
+        CAPTURE(key.name);
+        ticketed_app app {};
+        const std::unique_ptr<luil::win32::tsf_input_session> session { luil::win32::tsf_input_session::create(nullptr, app) };
+        if (session == nullptr)
+            SKIP("Text Services Framework is not available on this machine.");
+        app.session = session.get();
+        app.draft.text = key.before;
+        app.draft.caret = key.caret;
+        app.draft.anchor = key.anchor;
+        app.frame();
+        fake_tip tip {};
+        key.press(app);
+
+        const auto around = [&key](const std::u8string_view inserted) { return std::u8string { key.head } + std::u8string { inserted } + std::u8string { key.tail }; };
+        SECTION("answered while composing")
+        {
+            REQUIRE(tip.compose(L"나"));
+            app.settle();
+            REQUIRE(session->composing());
+            REQUIRE(tip.terminated == 0);
+            // 화면의 조합도 답으로 온 글 위에 있다.
+            REQUIRE(app.shown.has_value());
+            REQUIRE(app.shown->text == around(u8"나"));
+            REQUIRE(app.shown->composing_begin == key.head.size());
+            REQUIRE(app.shown->composing_end == key.head.size() + 3);
+            REQUIRE(tip.commit_then_compose(L"다"));
+            app.settle();
+            REQUIRE(session->composing());
+            REQUIRE(app.shown->text == around(u8"나다"));
+            REQUIRE(tip.commit());
+            app.settle();
+            REQUIRE(app.draft.text == around(u8"나다"));
+        }
+        SECTION("answered after the commit")
+        {
+            app.input();
+            REQUIRE(tip.compose(L"나"));
+            REQUIRE(tip.commit());
+            app.settle();
+            REQUIRE(app.draft.text == around(u8"나"));
+        }
+        SECTION("answered after the next syllable started")
+        {
+            app.input();
+            REQUIRE(tip.compose(L"나"));
+            REQUIRE(tip.commit_then_compose(L"다"));
+            app.settle();
+            REQUIRE(session->composing());
+            REQUIRE(app.shown->text == around(u8"나다"));
+            REQUIRE(tip.commit());
+            app.settle();
+            REQUIRE(app.draft.text == around(u8"나다"));
+        }
+        SECTION("the composition is shown before the key is handled")
+        {
+            // 조합 표시가 키보다 먼저 앱에 닿았다. 그 표시까지 처리한 tree는 키의 답이 아니다.
+            REQUIRE(tip.compose(L"나"));
+            app.handle();
+            app.frame();
+            app.settle();
+            REQUIRE(session->composing());
+            REQUIRE(tip.commit());
+            app.settle();
+            REQUIRE(app.draft.text == around(u8"나"));
+        }
+        // 다음 조합은 앱의 글 위에서 시작한다. TIP의 문서도 앱의 글로 돌아왔다.
+        app.settle();
+        const std::u8string settled { app.draft.text };
+        REQUIRE(tip.compose(L"라"));
+        app.settle();
+        REQUIRE(session->composing());
+        REQUIRE(app.shown->text.size() == settled.size() + 3);
+        REQUIRE(tip.commit());
+        app.settle();
+        REQUIRE(app.draft.text.size() == settled.size() + 3);
+    }
+}
+
+// 기다리는 것은 키의 답까지다. 답이 온 뒤에 앱이 글을 바꾸면 조합을 버리고, 언제나 앱의 글은 덮이지 않는다.
+TEST_CASE("App text that changes after a key is answered ends the composition", "[win32][tsf][unanswered-key]")
+{
+    const com_scope com {};
+    if (com.ready() == false)
+        SKIP("COM apartment initialization failed.");
+    ticketed_app app {};
+    const std::unique_ptr<luil::win32::tsf_input_session> session { luil::win32::tsf_input_session::create(nullptr, app) };
+    if (session == nullptr)
+        SKIP("Text Services Framework is not available on this machine.");
+    app.session = session.get();
+    app.draft.text = u8"가";
+    app.draft.caret = 3;
+    app.draft.anchor = 3;
+    app.frame();
+    fake_tip tip {};
+    const auto replace = [&app](const std::u8string& text) {
+        app.post([text](luil::text::text_edit_state& state) { luil::text::text_edit_set_text(state, text, true); });
+    };
+    using luil::text::text_edit_command;
+
+    SECTION("the answer moved the composition")
+    {
+        app.press(app.edit(text_edit_command::insert, u8"\n"));
+        REQUIRE(tip.compose(L"나"));
+        app.settle();
+        REQUIRE(session->composing());
+        replace(u8"앱의 글");
+        app.settle();
+        REQUIRE(session->composing() == false);
+        REQUIRE(tip.terminated == 1);
+        REQUIRE(app.draft.text == u8"앱의 글");
+        REQUIRE(app.shown.has_value() == false);
+    }
+    SECTION("the key had no effect")
+    {
+        app.press({});
+        REQUIRE(tip.compose(L"나"));
+        app.settle();
+        REQUIRE(session->composing());
+        replace(u8"앱의 글");
+        app.settle();
+        REQUIRE(session->composing() == false);
+        REQUIRE(app.draft.text == u8"앱의 글");
+    }
+    SECTION("the answer never came")
+    {
+        // input thread의 알림이 사라졌다. 한도가 지나면 앱의 변경을 다시 앱의 변경으로 본다.
+        app.press({});
+        REQUIRE(tip.compose(L"나"));
+        app.handle();
+        app.frame(stalled_frame);
+        app.handle();
+        app.frame();
+        REQUIRE(session->composing());
+        replace(u8"앱의 글");
+        app.handle();
+        app.frame();
+        REQUIRE(session->composing() == false);
+        REQUIRE(app.draft.text == u8"앱의 글");
+    }
+    SECTION("the host does not know tickets")
+    {
+        app.ticketed = false;
+        app.press({});
+        REQUIRE(tip.compose(L"나"));
+        app.settle(stalled_frame);
+        REQUIRE(session->composing());
+        replace(u8"앱의 글");
+        app.settle();
+        REQUIRE(session->composing() == false);
+        REQUIRE(app.draft.text == u8"앱의 글");
+    }
+    SECTION("the app changed its text before it handled the key")
+    {
+        // 키의 답과 갈리지 않는다. 조합은 이어지지만 앱의 글은 그대로 남는다.
+        replace(u8"앱의 글");
+        app.press(app.edit(text_edit_command::insert, u8"\n"));
+        REQUIRE(tip.compose(L"나"));
+        app.handle(1);
+        app.frame();
+        REQUIRE(session->composing());
+        app.settle();
+        REQUIRE(tip.commit());
+        app.settle();
+        REQUIRE(app.draft.text == u8"앱의 글\n나");
+    }
+    SECTION("the app drops the commit")
+    {
+        // 답을 기다리는 동안 보낸 확정을 앱이 버렸다. 버린 글이 입력기에 남지 않는다.
+        app.press({});
+        REQUIRE(tip.compose(L"나"));
+        app.filter = [](std::u8string_view) { return std::u8string {}; };
+        REQUIRE(tip.commit());
+        app.settle();
+        app.filter = {};
+        REQUIRE(tip.compose(L"다"));
+        app.settle();
+        REQUIRE(session->composing());
+        REQUIRE(app.shown->text == u8"가다");
+        REQUIRE(tip.commit());
+        app.settle();
+        REQUIRE(app.draft.text == u8"가다");
+    }
+    SECTION("the box became read-only and came back")
+    {
+        app.press({});
+        REQUIRE(tip.compose(L"나"));
+        app.read_only = true;
+        app.settle();
+        REQUIRE(session->composing() == false);
+        app.read_only = false;
+        app.settle();
+        app.settle();
+        REQUIRE(app.draft.text == u8"가");
+        REQUIRE(app.edits.empty());
+    }
+}
+
+// 앱이 처리했는지를 표로 안다. 번호가 0인 첫 초안에서 앱이 오래 멈춰도 이어 친 음절이 남는다.
+TEST_CASE("Syllables land in an unnumbered draft while the app stalls", "[win32][tsf][unanswered-key]")
+{
+    const com_scope com {};
+    if (com.ready() == false)
+        SKIP("COM apartment initialization failed.");
+    ticketed_app app {};
+    const std::unique_ptr<luil::win32::tsf_input_session> session { luil::win32::tsf_input_session::create(nullptr, app) };
+    if (session == nullptr)
+        SKIP("Text Services Framework is not available on this machine.");
+    app.session = session.get();
+    app.frame();
+    fake_tip tip {};
+    REQUIRE(tip.compose(L"가"));
+    REQUIRE(tip.commit_then_compose(L"나"));
+    app.frame(stalled_frame);
+    app.frame(stalled_frame);
+    REQUIRE(session->composing());
+
+    SECTION("the app answers")
+    {
+        REQUIRE(tip.commit_then_compose(L"다"));
+        app.frame(stalled_frame);
+        app.settle();
+        REQUIRE(session->composing());
+        REQUIRE(tip.commit());
+        app.settle();
+        REQUIRE(app.draft.text == u8"가나다");
+    }
+    SECTION("the app dropped the edit without a number")
+    {
+        // 처리하고도 글과 번호가 그대로다. 그때부터 한도까지만 기다린다.
+        app.numbered = false;
+        app.filter = [](std::u8string_view) { return std::u8string {}; };
+        app.settle();
+        REQUIRE(session->composing());
+        app.frame(3 * stalled_frame);
+        REQUIRE(session->composing() == false);
+        REQUIRE(app.draft.text.empty());
+    }
+}
+
+// 글자의 답도 표로 안다. 앱이 답하는 데 걸린 시간보다 늦어도 다음 음절이 그 글자를 잃지 않는다.
+TEST_CASE("A syllable after a slow space keeps its place", "[win32][tsf][unanswered-key]")
+{
+    const com_scope com {};
+    if (com.ready() == false)
+        SKIP("COM apartment initialization failed.");
+    ticketed_app app {};
+    const std::unique_ptr<luil::win32::tsf_input_session> session { luil::win32::tsf_input_session::create(nullptr, app) };
+    if (session == nullptr)
+        SKIP("Text Services Framework is not available on this machine.");
+    app.session = session.get();
+    app.frame();
+    fake_tip tip {};
+    REQUIRE(tip.compose(L"가"));
+    REQUIRE(tip.commit());
+    app.settle();
+    const bool dropped { GENERATE(false, true) };
+    if (dropped)
+        app.filter = [](const std::u8string_view text) { return text == u8" " ? std::u8string {} : std::u8string { text }; };
+    app.type(U' ');
+    app.input();
+    app.report();
+    app.frame(stalled_frame);
+    REQUIRE(tip.compose(L"나"));
+    REQUIRE(app.shown->text == u8"가 나");
+    app.settle();
+    REQUIRE(session->composing());
+    REQUIRE(app.shown->text == (dropped ? u8"가나" : u8"가 나"));
+    REQUIRE(tip.commit_then_compose(L"다"));
+    app.settle();
+    REQUIRE(tip.commit());
+    app.settle();
+    REQUIRE(app.draft.text == (dropped ? u8"가나다" : u8"가 나다"));
+}
+
+// 입력기의 문서에서는 고른 글이 그대로인 것과 같은 글을 다시 친 것이 똑같이 보인다. 쓴 것만 앱의 caret에 넣는다.
+TEST_CASE("Selected text is added again only when it was typed again", "[win32][tsf][unanswered-key]")
+{
+    const com_scope com {};
+    if (com.ready() == false)
+        SKIP("COM apartment initialization failed.");
+    ticketed_app app {};
+    const std::unique_ptr<luil::win32::tsf_input_session> session { luil::win32::tsf_input_session::create(nullptr, app) };
+    if (session == nullptr)
+        SKIP("Text Services Framework is not available on this machine.");
+    app.session = session.get();
+    app.draft.text = u8"가나";
+    app.draft.caret = 6;
+    app.draft.anchor = 0;
+    app.frame();
+
+    SECTION("a composition that wrote nothing")
+    {
+        app.press(app.edit(luil::text::text_edit_command::move_right));
+        app.input();
+        luil::win32::start_session_composition_for_test(*session);
+        session->commit_composition();
+        app.settle();
+        app.settle();
+        REQUIRE(app.draft.text == u8"가나");
+    }
+    SECTION("the same text typed after a key deleted it")
+    {
+        fake_tip tip {};
+        app.press(app.edit(luil::text::text_edit_command::delete_forward));
+        app.input();
+        REQUIRE(tip.compose(L"가나"));
+        REQUIRE(tip.commit());
+        app.settle();
+        app.settle();
+        REQUIRE(app.draft.text == u8"가나");
+        REQUIRE(app.draft.caret == 6);
+    }
+}
+
+// 비운 조합의 확정은 글을 바꾸지 않아 앱이 처리하기 전에도 답이 온 것처럼 보인다. 뒤늦게 온 그 번호를 새 초안으로 읽지 않는다.
+TEST_CASE("An emptied composition does not cost the syllables typed after it", "[win32][tsf][unanswered-key]")
+{
+    const com_scope com {};
+    if (com.ready() == false)
+        SKIP("COM apartment initialization failed.");
+    ticketed_app app {};
+    const std::unique_ptr<luil::win32::tsf_input_session> session { luil::win32::tsf_input_session::create(nullptr, app) };
+    if (session == nullptr)
+        SKIP("Text Services Framework is not available on this machine.");
+    app.session = session.get();
+    app.frame();
+    fake_tip tip {};
+    REQUIRE(tip.compose(L"가"));
+    REQUIRE(tip.compose(L""));
+    REQUIRE(tip.commit());
+    app.frame();
+    REQUIRE(tip.compose(L"나"));
+    REQUIRE(tip.commit_then_compose(L"다"));
+    while (app.idle() == false)
+    {
+        app.handle(1);
+        app.frame();
+        REQUIRE(session->composing());
+    }
+    REQUIRE(tip.commit());
+    app.settle();
+    REQUIRE(app.draft.text == u8"나다");
+}
+
+// 이미 있는 글을 다시 조합하는 재변환은 그 글이 있는 자리에 매여 있다. 글이 바뀌면 옮기지 않고 버린다.
+TEST_CASE("A reconversion is not moved onto the answer of a key", "[win32][tsf][unanswered-key]")
+{
+    const com_scope com {};
+    if (com.ready() == false)
+        SKIP("COM apartment initialization failed.");
+    ticketed_app app {};
+    const std::unique_ptr<luil::win32::tsf_input_session> session { luil::win32::tsf_input_session::create(nullptr, app) };
+    if (session == nullptr)
+        SKIP("Text Services Framework is not available on this machine.");
+    app.session = session.get();
+    app.draft.text = u8"한자";
+    app.draft.caret = 6;
+    app.draft.anchor = 6;
+    app.frame();
+    fake_tip tip {};
+    const bool answered_first { GENERATE(false, true) };
+    app.press(app.edit(luil::text::text_edit_command::insert, u8"\n"));
+    REQUIRE(tip.reconvert(0, 2, L"漢字"));
+    if (answered_first)
+    {
+        app.settle();
+        REQUIRE(session->composing() == false);
+    }
+    else
+    {
+        app.input();
+        REQUIRE(tip.commit());
+    }
+    app.settle();
+    app.settle();
+    REQUIRE(app.draft.text == u8"한자\n");
+}
+
+// 키, 글자, 조합, 앱의 처리, 화면을 뒤섞는다. 씨를 고정해 언제나 같은 차례를 돈다.
+TEST_CASE("Mixed keys and compositions never lose a syllable or the app text", "[win32][tsf][unanswered-key]")
+{
+    const com_scope com {};
+    if (com.ready() == false)
+        SKIP("COM apartment initialization failed.");
+    const tsf_keeper keeper {};
+    constexpr unsigned rounds { 60 };
+    for (unsigned seed { 1 }; seed <= rounds; ++seed)
+    {
+        CAPTURE(seed);
+        ticketed_app app {};
+        const std::unique_ptr<luil::win32::tsf_input_session> session { luil::win32::tsf_input_session::create(nullptr, app) };
+        if (session == nullptr)
+            SKIP("Text Services Framework is not available on this machine.");
+        app.session = session.get();
+        app.frame();
+        fake_tip tip {};
+        std::mt19937 random { seed };
+        const auto roll = [&random](const unsigned sides) { return static_cast<unsigned>(random() % sides); };
+        using luil::text::text_edit_command;
+        wchar_t next { L'가' };
+        std::size_t committed { 0 };
+        for (int step { 0 }; step < 40; ++step)
+        {
+            switch (roll(9))
+            {
+            case 0:
+            case 1:
+            {
+                const std::wstring syllable(1, next++);
+                if (tip.composing())
+                    ++committed;
+                REQUIRE((tip.composing() ? tip.commit_then_compose(syllable) : tip.compose(syllable)));
+                break;
+            }
+            case 2:
+                if (tip.composing())
+                {
+                    REQUIRE(tip.commit());
+                    ++committed;
+                }
+                break;
+            case 3:
+            {
+                // 키 앞에서 입력기는 조합을 확정한다.
+                if (tip.composing())
+                {
+                    REQUIRE(tip.commit());
+                    ++committed;
+                }
+                const unsigned key { roll(5) };
+                if (key == 0)
+                    app.press(app.edit(text_edit_command::insert, u8"\n"));
+                else if (key == 1)
+                    app.press_paste(app.edit(text_edit_command::insert, u8"[P]"));
+                else if (key == 2)
+                    app.press(app.edit(text_edit_command::move_left));
+                else if (key == 3)
+                    app.press(app.edit(text_edit_command::move_line_start));
+                else
+                    app.type(U' ');
+                break;
+            }
+            case 4:
+                app.input(1 + roll(3));
+                break;
+            case 5:
+                app.report();
+                break;
+            case 6:
+                app.handle(1 + roll(4));
+                break;
+            default:
+                app.frame(std::chrono::milliseconds { roll(40) });
+                break;
+            }
+        }
+        if (tip.composing())
+        {
+            REQUIRE(tip.commit());
+            ++committed;
+        }
+        REQUIRE(tip.terminated == 0);
+        for (int turn { 0 }; turn < 4; ++turn)
+            app.settle();
+        std::size_t syllables { 0 };
+        for (std::size_t at { 0 }; at < app.draft.text.size();)
+        {
+            const std::size_t length { static_cast<unsigned char>(app.draft.text[at]) < 0x80u ? std::size_t { 1 } : std::size_t { 3 } };
+            syllables += length == 3 ? 1 : 0;
+            at += length;
+        }
+        REQUIRE(syllables == committed);
+
+        // 모두 가라앉았으면 입력기의 문서는 앱의 글이다. 앱이 바꾼 글은 다시 조합을 버린다.
+        REQUIRE(tip.compose(L"끝"));
+        app.settle();
+        REQUIRE(session->composing());
+        app.post([](luil::text::text_edit_state& state) { luil::text::text_edit_set_text(state, u8"앱의 글", true); });
+        app.settle();
+        REQUIRE(session->composing() == false);
+        REQUIRE(app.draft.text == u8"앱의 글");
+    }
+}
+
+namespace {
+    // 실제 창에 선 여러 줄 칸 하나의 앱이다. 문을 닫아 두면 logic thread가 다음 메시지를 처리하지 못한다.
+    class memo_driver final : public luil::logic_driver
+    {
+    public:
+        [[nodiscard]] static luil::ui_element_id field()
+        {
+            return { luil::application_element_kind(0), u8"memo" };
+        }
+
+        void handle(luil::app_message message) override
+        {
+            if (message.get<bool>() != nullptr)
+            {
+                closed_.store(true);
+                return;
+            }
+            std::unique_lock<std::mutex> lock { mutex_ };
+            changed_.wait(lock, [this] { return open_; });
+            if (const auto* const edit { message.get<luil::text_edit_request>() }; edit != nullptr)
+                luil::apply_text_edit(draft_, *edit);
+            else if (auto* const shown { message.get<luil::text_composition_event>() }; shown != nullptr)
+                composition_ = shown->composing ? std::optional { *shown } : std::nullopt;
+        }
+
+        [[nodiscard]] std::shared_ptr<const luil::ui_frame> make_frame() override
+        {
+            const std::lock_guard<std::mutex> lock { mutex_ };
+            auto memo { std::make_unique<luil::text_area_element>(field(), luil::make_text_input_view(draft_, composition_, luil::text_input_target { 1 }), luil::text_area_config {}) };
+            auto frame { std::make_shared<luil::ui_frame>() };
+            frame->tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(memo), { 0, 0, 300, 200 }, 1));
+            return frame;
+        }
+
+        [[nodiscard]] luil::app_message make_close_message() override
+        {
+            return luil::app_message { true };
+        }
+
+        [[nodiscard]] bool shutdown_completed() const override
+        {
+            return closed_.load();
+        }
+
+        void open(const bool value)
+        {
+            {
+                const std::lock_guard<std::mutex> lock { mutex_ };
+                open_ = value;
+            }
+            changed_.notify_all();
+        }
+
+        [[nodiscard]] std::u8string text() const
+        {
+            const std::lock_guard<std::mutex> lock { mutex_ };
+            return draft_.text;
+        }
+
+        [[nodiscard]] std::u8string shown() const
+        {
+            const std::lock_guard<std::mutex> lock { mutex_ };
+            return composition_.has_value() ? composition_->text : std::u8string {};
+        }
+
+    private:
+        mutable std::mutex mutex_ {};
+        std::condition_variable changed_ {};
+        bool open_ { true };
+        luil::text::text_edit_state draft_ {};
+        std::optional<luil::text_composition_event> composition_ {};
+        std::atomic<bool> closed_ { false };
+    };
+
+    class memo_policy final : public luil::interaction_policy
+    {
+    public:
+        [[nodiscard]] std::optional<luil::text_input_target> text_target_of(const luil::ui_element_kind kind) const override
+        {
+            return kind == luil::application_element_kind(0) ? std::optional { luil::text_input_target { 1 } } : std::nullopt;
+        }
+
+        [[nodiscard]] luil::input_action make_text_edit_action(const luil::text_edit_request& request) const override
+        {
+            return luil::app_message { request };
+        }
+
+        [[nodiscard]] luil::input_action make_text_composition_action(const luil::text_composition_event& event) const override
+        {
+            return luil::app_message { event };
+        }
+    };
+
+    // 창의 thread에서 도는 시험의 본문이다.
+    class memo_delegate final : public luil::win32::window_delegate
+    {
+    public:
+        memo_delegate(memo_driver& driver, std::function<void(memo_delegate&, fake_tip&)> body)
+            : driver_ { &driver }
+            , body_ { std::move(body) }
+        {
+        }
+
+        void on_native_window_created(luil::app_host&, void* const handle) override
+        {
+            window_ = static_cast<HWND>(handle);
+        }
+
+        void on_started(luil::app_host& host) override
+        {
+            // 이때는 창이 아직 보이지 않아 frame을 그리지 않는다. 메시지 루프가 돈 뒤에 본문을 부른다.
+            host_ = &host;
+            running_ = this;
+            timer_ = SetTimer(nullptr, 0, 10, [](HWND, UINT, UINT_PTR, DWORD) {
+                if (running_ != nullptr)
+                    std::exchange(running_, nullptr)->run();
+            });
+        }
+
+        // 메시지를 돌리며 기다린다. 때가 지나면 거짓이다.
+        bool pump(const std::function<bool()>& done, const std::chrono::milliseconds limit = std::chrono::seconds { 3 })
+        {
+            const auto deadline { std::chrono::steady_clock::now() + limit };
+            while (std::chrono::steady_clock::now() < deadline)
+            {
+                MSG message {};
+                while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE))
+                {
+                    TranslateMessage(&message);
+                    DispatchMessageW(&message);
+                }
+                if (done())
+                    return true;
+                MsgWaitForMultipleObjects(0, nullptr, FALSE, 5, QS_ALLINPUT);
+            }
+            return done();
+        }
+
+        [[nodiscard]] HWND window() const noexcept
+        {
+            return window_;
+        }
+
+        [[nodiscard]] luil::app_host& host() const noexcept
+        {
+            return *host_;
+        }
+
+        // 칸이 초점을 받아 본문이 돌았는가다.
+        bool exercised { false };
+
+    private:
+        void run()
+        {
+            KillTimer(nullptr, timer_);
+            SetFocus(window_);
+            SendMessageW(window_, WM_KEYDOWN, VK_TAB, 1);
+            {
+                fake_tip tip {};
+                if (pump([this] { return host_->acquire_interaction().focused == memo_driver::field(); }))
+                {
+                    // 입력기 연결이 칸을 잡을 때까지 몇 frame 돈다.
+                    static_cast<void>(pump([] { return false; }, std::chrono::milliseconds { 100 }));
+                    exercised = true;
+                    body_(*this, tip);
+                }
+            }
+            driver_->open(true);
+            host_->post_ui_command(luil::ui_command::application_exit);
+        }
+
+        memo_driver* driver_ { nullptr };
+        std::function<void(memo_delegate&, fake_tip&)> body_ {};
+        luil::app_host* host_ { nullptr };
+        HWND window_ { nullptr };
+        UINT_PTR timer_ { 0 };
+        inline static memo_delegate* running_ { nullptr };
+    };
+}
+
+// 실제 창의 길이다. 키 메시지에 표가 달리고, input thread의 알림과 tree의 표가 입력기 연결까지 닿는다.
+TEST_CASE("A real window keeps syllables composed before the app answers a key", "[win32][window][tsf][unanswered-key][desktop]")
+{
+    struct window_key
+    {
+        const char* name;
+        UINT message;
+        WPARAM key;
+        std::u8string_view head;
+        std::u8string_view tail;
+    };
+    const auto key { GENERATE(window_key { "Enter", WM_KEYDOWN, VK_RETURN, u8"가\n", u8"" }, window_key { "arrow", WM_KEYDOWN, VK_LEFT, u8"", u8"가" }, window_key { "Space", WM_CHAR, L' ', u8"가 ", u8"" }) };
+    CAPTURE(key.name);
+    const auto around = [&key](const std::u8string_view inserted) { return std::u8string { key.head } + std::u8string { inserted } + std::u8string { key.tail }; };
+
+    memo_driver driver {};
+    memo_policy policy {};
+    std::vector<std::string> steps {};
+    int terminated { 0 };
+    const auto type_over_the_key = [&](memo_delegate& window, fake_tip& tip) {
+        const auto step = [&steps](const char* const name, const bool passed) {
+            if (passed == false)
+                steps.emplace_back(name);
+        };
+        step("first syllable", tip.compose(L"가") && tip.commit());
+        step("first answer", window.pump([&] { return driver.text() == u8"가"; }));
+        static_cast<void>(window.pump([] { return false; }, std::chrono::milliseconds { 100 }));
+
+        driver.open(false);
+        const std::uint64_t before { window.host().posted_app_message_ticket() };
+        SendMessageW(window.window(), key.message, key.key, 1);
+        // 키는 input thread를 지나 앱의 inbox에 있고, 앱은 멈춰 있다.
+        step("the key reached the inbox", window.pump([&] { return window.host().posted_app_message_ticket() > before; }));
+        step("syllables over the unanswered key", tip.compose(L"나") && tip.commit_then_compose(L"다"));
+        static_cast<void>(window.pump([] { return false; }, std::chrono::milliseconds { 700 }));
+        driver.open(true);
+        step("the composition moved", window.pump([&] { return driver.shown() == around(u8"나다"); }));
+        static_cast<void>(window.pump([] { return false; }, std::chrono::milliseconds { 100 }));
+        step("still composing", tip.commit());
+        step("the draft", window.pump([&] { return driver.text() == around(u8"나다"); }));
+        terminated = tip.terminated;
+    };
+    memo_delegate delegate { driver, type_over_the_key };
+    luil::win32::window_config config {};
+    config.class_name = L"Luil.Test.UnansweredKey";
+    config.renderer = luil::renderer_mode::cpu;
+    REQUIRE(luil::win32::run_application_window(config, { &driver, &policy, &delegate }) == 0);
+    MSG quit {};
+    static_cast<void>(PeekMessageW(&quit, nullptr, WM_QUIT, WM_QUIT, PM_REMOVE));
+    REQUIRE(delegate.exercised);
+    REQUIRE(steps == std::vector<std::string> {});
+    REQUIRE(terminated == 0);
 }

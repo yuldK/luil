@@ -304,6 +304,8 @@ namespace luil::win32 {
         [[nodiscard]] std::optional<rect_f> text_rect(const shadow_document& document, std::size_t begin, std::size_t end) const override;
         void post_composition(text_composition_event event) override;
         void post_edit(text_edit_request request) override;
+        [[nodiscard]] std::uint64_t posted_ticket() const override;
+        [[nodiscard]] std::uint64_t handled_ticket() const override;
 
     private:
         // 이 host가 TSF로 대신 볼 표면이다. 없으면 nullptr.
@@ -376,6 +378,17 @@ namespace luil::win32 {
         // 이 표면이 그릴 tree다.
         // 바뀌면 참이라 소유자가 다시 그리기를 건다.
         bool set_tree(std::shared_ptr<const ui_tree> tree);
+
+        // 지금 tree를 짓기 전에 앱이 처리한 메시지의 표다 (`app_host::acquired_tree_ticket`, `acquired_frame_ticket`).
+        //  - 같은 tree를 다시 실은 frame에서도 갱신한다. 앱이 처리하고도 바꾸지 않았다는 뜻이다.
+        void set_tree_ticket(const std::uint64_t ticket) noexcept
+        {
+            tree_ticket_ = ticket;
+        }
+        [[nodiscard]] std::uint64_t tree_ticket() const noexcept
+        {
+            return tree_ticket_;
+        }
 
         // 창을 이 표면에 붙인다 (`WM_NCCREATE`).
         void attach_window(HWND window) noexcept;
@@ -789,6 +802,7 @@ namespace luil::win32 {
         };
         std::optional<alt_chord> alt_chord_ {};
         std::shared_ptr<const ui_tree> tree_ {};
+        std::uint64_t tree_ticket_ { 0 };
         bool tracking_mouse_ { false };
         // 멈춘 커서 감추기의 장부와, 마지막 포인터 자리·그 자리의 감춤 시간이다.
         cursor_idle_tracker cursor_idle_ {};
