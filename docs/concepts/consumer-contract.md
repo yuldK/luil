@@ -10,7 +10,7 @@
 
 `app_host`가 input·logic 스레드와 채널을 조립하고, `run_application_window()`의 호출자가 UI 스레드를 맡는다. driver와 policy는 사용 중에 살아 있어야 한다. driver의 `cancel()`, `make_close_message()`, `shutdown_completed()`, `stop_workers()`는 종료할 때 UI에서 logic 스레드가 도는 동안 호출되므로 스레드 안전해야 한다. 특히 `stop_workers()`가 worker를 멈추는 사이에도 `handle`·`tick`·`make_frame`이 돌 수 있다. policy의 TSF·클립보드 변환 경로와 게시된 tree의 액션도 UI에서 실행될 수 있다. 메시지 변환은 앱의 mutable 상태를 직접 수정하지 않도록 작성한다.
 
-host API(`app_host`, `logic_driver`, `ui_frame`, `ui_popup`, `ui_window`, `window_placement`, 웹뷰 값)는 플랫폼을 가리지 않으므로 [`luil/app/`](../../include/luil/app/)에 있고 네임스페이스는 `luil`이다. 옛 경로 `luil/win32/app_host.h`·`webview.h`·`renderer_policy.h`와 옛 이름 `luil::win32::logic_driver` 등은 한 판 동안 별칭으로 남는다. 별칭은 새 타입 자체를 가리키므로 기존 코드는 고치지 않고 빌드된다. 깨지는 것은 `namespace luil::win32 { class logic_driver; }` 같은 전방 선언뿐이다. 새 코드는 새 경로와 이름을 쓴다.
+host API(`app_host`, `logic_driver`, `ui_frame`, `ui_popup`, `ui_window`, `window_placement`, 웹뷰 값)는 플랫폼을 가리지 않으므로 [`luil/app/`](../../include/luil/app/)에 있고 네임스페이스는 `luil`이다. 옛 경로 `luil/win32/app_host.h`·`webview.h`·`renderer_policy.h`는 새 헤더를 들이고, 옛 이름 `luil::win32::logic_driver` 등은 0.2.0에서 지울 별칭으로 남는다 ([옛 이름](#옛-이름)). 새 코드는 새 경로와 이름을 쓴다.
 
 `luil/app/app_host.h` 하나를 include하면 host API가 모두 들어온다. 그 헤더에는 `logic_driver`와 `app_host`가 있고, frame에 싣는 값과 그 계약은 갈래마다의 헤더로 나뉘어 있다. 한 갈래의 선언과 설명을 한 파일에서 읽고 고치게 하려는 것이다. 각 헤더는 혼자서도 서므로 그 값만 쓰는 곳은 그것만 include해도 된다.
 
@@ -24,11 +24,25 @@ host API(`app_host`, `logic_driver`, `ui_frame`, `ui_popup`, `ui_window`, `windo
 | [`device_request.h`](../../include/luil/app/device_request.h) | 기기 요청, 권한 값 |
 | [`background_work.h`](../../include/luil/app/background_work.h) | 배경 작업 시간 |
 
-데스크톱 창의 값·보고·훅(`window_delegate`, `window_position`, `window_presentation`, 배경 효과·작업 표시줄·점프 목록·알림 영역 아이콘·전역 단축키의 상태와 보고)은 Windows와 macOS host가 함께 쓰므로 [`luil/app/window_delegate.h`](../../include/luil/app/window_delegate.h)에 있고 네임스페이스는 `luil`이다. 옛 이름 `luil::win32::window_delegate` 등은 같은 방식의 별칭으로 한 판 동안 남는다.
+데스크톱 창의 값·보고·훅(`window_delegate`, `window_position`, `window_presentation`, 배경 효과·작업 표시줄·점프 목록·알림 영역 아이콘·전역 단축키의 상태와 보고)은 Windows와 macOS host가 함께 쓰므로 [`luil/app/window_delegate.h`](../../include/luil/app/window_delegate.h)에 있고 네임스페이스는 `luil`이다. 옛 이름 `luil::win32::window_delegate` 등도 같은 별칭으로 남는다.
 
 `luil::win32`에 남은 것 가운데 일부는 이름과 달리 Windows 밖에서도 선다. 창 자리 도우미 `parse_window_position`·`placement_in_screen_range`는 Windows·macOS·iOS, 끌기 데이터 도우미([`drop_data.h`](../../include/luil/win32/drop_data.h))는 Windows와 macOS에 구현이 있다. [`media_player`](../../include/luil/win32/media_player.h)는 Windows와 macOS, [`video_frame_player`](../../include/luil/win32/video_frame_player.h)는 Windows·macOS·iOS에 구현이 있다. 구현이 없는 플랫폼에서는 선언은 컴파일되고 부르면 링크가 실패한다.
 
 앱별 element kind는 `application_element_kind(index)`로 정의한다. 액션은 `make_message_action(intent)` 또는 `make_app_action(intent)`로 앱 메시지를 반환한다. input controller가 클릭을 확정하면 `logic_driver::handle(app_message)`가 상태를 바꾸고 `make_frame()`이 새 frame을 만든다. logic이 게시한 frame을 UI가 받아 다시 그린다.
+
+### 옛 이름
+
+`luil::win32`의 옛 이름은 새 타입 자체를 가리키는 별칭이고 **0.2.0에서 지운다**. 옛 이름과 새 이름의 코드는 섞여도 맞는다. 옛 이름을 쓰면 컴파일러가 지우는 판과 새 이름을 `deprecated` 경고로 알린다.
+
+- **대상.** `luil/win32/app_host.h`의 `app_host`, `logic_driver`, `popup_dismiss_reason`, `ui_frame`, `ui_popup`, `ui_window`, `window_placement`, `luil/win32/webview.h`의 웹뷰 값 여섯, `luil/win32/win32_window.h`의 `window_delegate`, `window_position`, `window_presentation`과 상태·보고 타입 열이다. `window_config`, `run_application_window`처럼 `luil::win32`에 남은 이름은 그대로다.
+- **경고를 오류로 보는 앱**(`/WX`, `/sdl`, `-Werror`)은 옛 이름을 쓴 자리에서 빌드가 멈춘다. `/sdl`은 `/WX` 없이도 이 경고를 오류로 올린다.
+- **푸는 법.** `luil::win32::`를 `luil::`로 바꾼다. 곧바로 바꿀 수 없으면 앱의 target에 `LUIL_KEEP_OLD_NAMES`를 정의해 경고를 끈다. 이 정의도 옛 이름과 함께 0.2.0에서 없어진다.
+- **고쳐야 빌드되는 꼴.** `namespace luil::win32 { class logic_driver; }` 같은 전방 선언은 별칭을 다시 선언할 수 없어 깨진다. 앱이 `luil::win32`에 둔 함수를 옮겨 간 타입의 인자만으로 한정 없이 부르면 찾지 못하고(인자의 네임스페이스가 `luil`로 바뀌었다), `using namespace luil;`을 쓰는 소스에 같은 이름의 앱 타입이 있으면 모호해진다. 새 헤더를 include하고 이름을 한정한다.
+- **clang에서만 깨지는 꼴.** `friend class luil::win32::X;`, `class luil::win32::X*`처럼 `class`·`struct`·`enum`을 붙인 옛 이름은 경고가 아니라 오류다. `LUIL_KEEP_OLD_NAMES`를 정의하면 빌드된다. `using enum luil::win32::X;`는 어디서나 된다.
+- **경고가 나지 않는 자리.** MSVC는 상속 목록(`: public luil::win32::window_delegate`)과 `이름::값` 꼴(`luil::win32::tray_status::shown`), 값을 만드는 꼴(`luil::win32::window_position { … }`)에서 알리지 않는다. 경고가 없다고 옛 이름이 없는 것은 아니므로 `luil::win32::`를 찾아 함께 바꾼다.
+- `using namespace luil::win32;`를 둔 소스와 `namespace luil::win32` 안의 코드는 한정 없이 쓴 이름에도 경고가 난다. 앞의 소스가 `using namespace luil;`도 함께 두었으면 MSVC는 알리지 않는다.
+
+luil의 라이브러리와 시험은 이 정의를 걸고 짓고, 예제와 설치본에는 싣지 않는다.
 
 ## 빌드와 실행 파일 리소스
 
