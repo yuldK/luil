@@ -66,14 +66,14 @@ tree는 내용 크기로 배치한다. 보이는 영역이 줄었으면 host가 
   - 작업 영역만 바뀐다
   - 배율이 다른 화면에서 처음 연다
   - 구독하지 않은 popup, 나중에 구독, 구독을 끊었다 다시 한 경우
-- `luil_macos_window_popup_metrics`(창 test, [tool_window_popup_metrics.script](../tests/macos/tool_window_popup_metrics.script)): 도구 창의 "Details" 카드를 연다. 대본의 `scale`이 주 창의 `backingScaleFactor`를 흉내 내 배율 변경 알림을 보낸다. 실제로 다른 화면으로 옮겼을 때와 같은 host 길이다. 확인하는 것은 다음과 같다.
+- `luil_macos_window_popup_metrics`(창 test, [tool_window_popup_metrics.script](../tests/macos/tool_window_popup_metrics.script)): 도구 창의 "자세히" 카드를 연다. 대본의 `scale`이 주 창의 `backingScaleFactor`를 흉내 내 배율 변경 알림을 보낸다. 실제로 다른 화면으로 옮겼을 때와 같은 host 길이다. 확인하는 것은 다음과 같다.
   - 실제 배율에서 처음 열 때 한 번 알린다.
   - 포인터 이동으로 다시 그려도 알리지 않는다.
   - 열린 채 300%로 옮기면 660×420으로, 다시 150%로 옮기면 330×210으로 알린다.
   - 같은 배율을 두 번 줘도 한 번만 알린다.
   - 150%에서 닫았다 다시 열면 처음처럼 알린다.
   - 실제 배율로 돌아오면 알린다.
-- `luil_macos_window_tray_popup`: 상태 항목 판은 열 때마다 처음 한 번 알린다. 항목이 넓어져 판이 옮겨도 다시 알리지 않는다. "Taller"로 판을 화면보다 길게 늘이면 `clipped=1`과 함께 한 번 알린다.
+- `luil_macos_window_tray_popup`: 상태 항목 판은 열 때마다 처음 한 번 알린다. 항목이 넓어져 판이 옮겨도 다시 알리지 않는다. "판 늘이기"로 판을 화면보다 길게 늘이면 `clipped=1`과 함께 한 번 알린다.
 - 기존 popup 창 test와 [popup_reconcile_tests.cpp](../tests/popup_reconcile_tests.cpp)는 `metrics`를 쓰지 않는 popup이 지금 그대로인지 지킨다.
 - 창 test를 묶어 돌리면 앱의 활성 전환이 늦게 와서 popup이 `activation_changed`로 닫힐 수 있다. 다음처럼 막는다.
   - 대본의 `settle <active|inactive> <ms>`는 그 활성 상태가 될 때까지 기다린다.
