@@ -5213,6 +5213,7 @@ TEST_CASE("Losing the pointer ends every button it held", "[ui][interaction]")
 
 namespace {
     const luil::ui_element_id toast_origin { kind_button, u8"origin" };
+    const luil::ui_element_id toast_other { kind_button, u8"other" };
     const luil::ui_element_id toast_close { luil::ui_element_kind::toast_close, u8"note" };
 
     [[nodiscard]] luil::input_action toast_command()
@@ -5220,26 +5221,47 @@ namespace {
         return luil::input_action { luil::ui_command::focus_toasts };
     }
 
+    // 초점이 떠나면 `left`를 알리는 단추다.
+    [[nodiscard]] std::unique_ptr<test_panel> leaving_button(const luil::ui_element_id& id, const luil::rect_f& box, const std::u8string& left)
+    {
+        auto button { std::make_unique<test_panel>(id) };
+        button->arrange({ box, 1.0f });
+        button->set_action(luil::ui_trigger::left_click, [](const luil::ui_action_context&) -> std::vector<luil::input_action> { return {}; });
+        button->set_focus_leave_action([left](const luil::ui_action_context&) -> std::vector<luil::input_action> { return { luil::make_app_action(fake_intent { left }) }; });
+        return button;
+    }
+
+    [[nodiscard]] luil::input_action announce_attention(const bool attended)
+    {
+        return luil::make_app_action(fake_intent { attended ? u8"attended" : u8"unattended" });
+    }
+
+    // 닫기 단추를 가진 토스트 하나다.
+    [[nodiscard]] std::unique_ptr<luil::ui_element> note_toast(const std::chrono::milliseconds duration, std::function<luil::input_action(bool)> attention = announce_attention)
+    {
+        luil::toast_config toast {};
+        toast.id = u8"note";
+        toast.text = u8"text";
+        toast.dismiss = [](const luil::ui_action_context&) -> std::vector<luil::input_action> { return {}; };
+        toast.attention = std::move(attention);
+        toast.shown_at = std::chrono::steady_clock::now();
+        toast.duration = duration;
+        std::vector<luil::toast_config> toasts {};
+        toasts.push_back(std::move(toast));
+        auto stack { std::make_unique<luil::toast_stack_element>(luil::toast_stack_config { .owner = u8"toasts" }, std::move(toasts)) };
+        stack->arrange({ { 0.0f, 0.0f, 600.0f, 400.0f }, 1.0f });
+        return stack;
+    }
+
     // 닫기 단추를 가진 토스트 하나와 단추 하나가 있는 화면이다. 단추는 초점이 떠나면 알린다. `prepare`가 단추에 역할을 단다.
     [[nodiscard]] std::shared_ptr<const luil::ui_tree> toast_tree(const std::function<void(test_panel&)>& prepare = {}, const bool origin_last = false)
     {
         auto root { std::make_unique<test_panel>(luil::ui_element_id { luil::ui_element_kind::root }) };
         root->arrange({ { 0.0f, 0.0f, 600.0f, 400.0f }, 1.0f });
-        auto origin { std::make_unique<test_panel>(toast_origin) };
-        origin->arrange({ { 10.0f, 10.0f, 40.0f, 20.0f }, 1.0f });
-        origin->set_action(luil::ui_trigger::left_click, [](const luil::ui_action_context&) -> std::vector<luil::input_action> { return {}; });
-        origin->set_focus_leave_action([](const luil::ui_action_context&) -> std::vector<luil::input_action> { return { luil::make_app_action(fake_intent { u8"left" }) }; });
+        auto origin { leaving_button(toast_origin, { 10.0f, 10.0f, 40.0f, 20.0f }, u8"left") };
         if (prepare)
             prepare(*origin);
-        luil::toast_config toast {};
-        toast.id = u8"note";
-        toast.text = u8"text";
-        toast.dismiss = [](const luil::ui_action_context&) -> std::vector<luil::input_action> { return {}; };
-        toast.attention = [](const bool attended) { return luil::make_app_action(fake_intent { attended ? u8"attended" : u8"unattended" }); };
-        std::vector<luil::toast_config> toasts {};
-        toasts.push_back(std::move(toast));
-        auto stack { std::make_unique<luil::toast_stack_element>(luil::toast_stack_config { .owner = u8"toasts" }, std::move(toasts)) };
-        stack->arrange({ { 0.0f, 0.0f, 600.0f, 400.0f }, 1.0f });
+        auto stack { note_toast(0ms) };
         if (origin_last)
         {
             root->add(std::move(stack));
@@ -5253,36 +5275,66 @@ namespace {
         return std::make_shared<const luil::ui_tree>(std::move(root));
     }
 
-    // 토스트로 가는 명령이 초점을 옮기는 데 쓰였고, 떠난 가지와 토스트의 알림만 밖으로 나왔는지 본다.
-    void require_moved_to_toast(const luil::interaction_controller& controller, const std::vector<luil::input_action>& actions)
+    // 단추 둘과 만료가 있는 토스트 하나다. 그 토스트의 단추는 Tab 자리가 아니라 명령으로만 초점이 선다.
+    //  - 두 단추는 저마다 떠남을 알린다. `prepare`가 단추에 역할을 단다. `toast`가 없으면 토스트가 없는 화면이다.
+    [[nodiscard]] std::shared_ptr<const luil::ui_tree> two_button_toast_tree(const std::function<void(test_panel&, test_panel&)>& prepare, std::unique_ptr<luil::ui_element> toast = note_toast(600s))
     {
-        REQUIRE(std::ranges::none_of(actions, [](const luil::input_action& action) { return std::holds_alternative<luil::ui_command>(action); }));
-        REQUIRE(controller.snapshot().focused == toast_close);
+        auto root { std::make_unique<test_panel>(luil::ui_element_id { luil::ui_element_kind::root }) };
+        root->arrange({ { 0.0f, 0.0f, 600.0f, 400.0f }, 1.0f });
+        auto origin { leaving_button(toast_origin, { 10.0f, 10.0f, 40.0f, 20.0f }, u8"left") };
+        auto other { leaving_button(toast_other, { 60.0f, 10.0f, 40.0f, 20.0f }, u8"other left") };
+        if (prepare)
+            prepare(*origin, *other);
+        root->add(std::move(origin));
+        root->add(std::move(other));
+        if (toast != nullptr)
+            root->add(std::move(toast));
+        return std::make_shared<const luil::ui_tree>(std::move(root));
+    }
+
+    // 액션이 나른 알림의 이름이다. 받지 않고 남은 창 명령은 `command`로 센다.
+    [[nodiscard]] std::vector<std::u8string> action_names(const std::vector<luil::input_action>& actions)
+    {
         std::vector<std::u8string> names {};
         for (const luil::input_action& action : actions)
-            if (const fake_intent* const intent { intent_of(action) }; intent != nullptr)
+        {
+            if (std::holds_alternative<luil::ui_command>(action))
+                names.push_back(u8"command");
+            else if (const fake_intent* const intent { intent_of(action) }; intent != nullptr)
                 names.push_back(intent->name);
-        REQUIRE(names == std::vector<std::u8string> { u8"left", u8"attended" });
+        }
+        return names;
     }
-}
 
-TEST_CASE("The toast focus command works from the actions that do not come from an event", "[ui][interaction][toast][focus]")
-{
+    // 토스트로 가는 명령이 초점을 옮기는 데 쓰였고, 떠난 가지와 토스트의 알림만 밖으로 나왔는지 본다.
+    void require_moved_to_toast(
+        const luil::interaction_controller& controller, const std::vector<luil::input_action>& actions, const std::vector<std::u8string>& expected = { u8"left", u8"attended" })
+    {
+        REQUIRE(action_names(actions) == expected);
+        REQUIRE(controller.snapshot().focused == toast_close);
+        REQUIRE(controller.snapshot().focus_visible);
+    }
+
     // 초점이 옮겨지면 알림을 내는 것과 같은 자리에서 명령을 돌려주는 policy다.
-    class reveal_policy final : public luil::interaction_policy
+    class toast_reveal_policy final : public luil::interaction_policy
     {
     public:
         [[nodiscard]] std::vector<luil::input_action> on_focus_moved(const luil::ui_tree&, const luil::ui_element_id&) override
         {
+            ++calls;
             if (armed == false)
                 return {};
             return { toast_command() };
         }
 
         bool armed { false };
+        int calls { 0 };
     };
+}
 
-    reveal_policy policy {};
+TEST_CASE("The toast focus command works from the actions that do not come from an event", "[ui][interaction][toast][focus]")
+{
+    toast_reveal_policy policy {};
     luil::interaction_controller controller { &policy };
     const auto focus_origin = [&controller] {
         static_cast<void>(controller.process(luil::access_focus_event { toast_origin }));
@@ -5346,6 +5398,162 @@ TEST_CASE("The toast focus command works from the actions that do not come from 
         eraser.pen = luil::pen_sample { .eraser = true };
         require_moved_to_toast(controller, controller.process(eraser));
     }
+    SECTION("a branch that the command itself made the focus leave")
+    {
+        const auto leaving = [](test_panel& origin) {
+            origin.set_focus_leave_action([](const luil::ui_action_context&) -> std::vector<luil::input_action> { return { luil::make_app_action(fake_intent { u8"left" }), toast_command() }; });
+        };
+        controller.set_tree(toast_tree([&leaving](test_panel& origin) {
+            leaving(origin);
+            origin.set_hover_region(luil::hover_region_target { .on_leave = toast_command });
+        }));
+        focus_origin();
+        static_cast<void>(controller.process(luil::pointer_moved_event { 20.0f, 20.0f, at(10) }));
+        controller.set_tree(toast_tree(leaving));
+        require_moved_to_toast(controller, controller.refresh_hover_tracking());
+    }
+}
+
+TEST_CASE("The toast focus command works from the actions that follow an event", "[ui][interaction][toast][focus]")
+{
+    toast_reveal_policy policy {};
+    luil::interaction_controller controller { &policy };
+    const auto focus_origin = [&controller] {
+        static_cast<void>(controller.process(luil::access_focus_event { toast_origin }));
+        REQUIRE(controller.snapshot().focused == toast_origin);
+    };
+    const auto move = [&controller](const float x, const float y, const int milliseconds) {
+        return action_names(controller.process(luil::pointer_moved_event { x, y, at(milliseconds) }));
+    };
+    const auto press_key = [&controller](const luil::key_code key) { return controller.process(luil::key_pressed_event { .key = key, .time = at(900) }); };
+    // Esc는 토스트에 들어오기 전 자리로 돌려보낸다.
+    const auto require_escape_to = [&controller, &press_key](const luil::ui_element_id& target) {
+        REQUIRE(action_names(press_key(luil::key_code::escape)) == std::vector<std::u8string> { u8"unattended" });
+        REQUIRE(controller.snapshot().focused == target);
+    };
+    // 초점이 떠나면 알림과 함께 명령을 돌려준다.
+    const auto command_on_leave = [](test_panel& origin, test_panel&) {
+        origin.set_focus_leave_action([](const luil::ui_action_context&) -> std::vector<luil::input_action> { return { luil::make_app_action(fake_intent { u8"left" }), toast_command() }; });
+    };
+
+    SECTION("a hover region that the pointer left")
+    {
+        controller.set_tree(two_button_toast_tree([](test_panel& origin, test_panel&) { origin.set_hover_region(luil::hover_region_target { .on_leave = toast_command }); }));
+        focus_origin();
+        REQUIRE(move(20.0f, 20.0f, 10).empty());
+        require_moved_to_toast(controller, controller.process(luil::pointer_moved_event { 200.0f, 200.0f, at(20) }));
+        require_escape_to(toast_origin);
+    }
+    SECTION("a dwell that the pointer ended")
+    {
+        controller.set_tree(two_button_toast_tree([](test_panel& origin, test_panel&) {
+            luil::hover_dwell_target dwell {};
+            dwell.delay = 100ms;
+            dwell.on_dwell = [](const luil::ui_action_context&) -> std::vector<luil::input_action> { return {}; };
+            dwell.on_end = [](const luil::ui_action_context&) -> std::vector<luil::input_action> { return { toast_command() }; };
+            origin.set_hover_dwell(std::move(dwell));
+        }));
+        focus_origin();
+        REQUIRE(move(20.0f, 20.0f, 10).empty());
+        REQUIRE(controller.advance(at(200)).empty());
+        require_moved_to_toast(controller, controller.process(luil::pointer_moved_event { 200.0f, 200.0f, at(210) }));
+        require_escape_to(toast_origin);
+    }
+    SECTION("a branch that Tab left")
+    {
+        // 돌아갈 자리는 떠난 단추가 아니라 Tab이 데려간 단추다. 사용자는 이미 그 자리로 옮겨 갔고, 떠난 단추로 되돌리면
+        // Tab이 없던 일이 된다.
+        controller.set_tree(two_button_toast_tree(command_on_leave));
+        focus_origin();
+        require_moved_to_toast(controller, press_key(luil::key_code::tab), { u8"left", u8"other left", u8"attended" });
+        require_escape_to(toast_other);
+    }
+    SECTION("a branch that a press left")
+    {
+        controller.set_tree(two_button_toast_tree(command_on_leave));
+        focus_origin();
+        require_moved_to_toast(controller, controller.process(luil::pointer_pressed_event { 70.0f, 20.0f, luil::pointer_button::left, at(10) }), { u8"left", u8"other left", u8"attended" });
+        require_escape_to(toast_other);
+    }
+    SECTION("a focus that the keyboard moved")
+    {
+        // 부를 때마다 명령을 돌려줘도 끝난다. 토스트에 든 뒤의 명령은 초점을 옮기지 않아 다시 부르지 않는다.
+        controller.set_tree(two_button_toast_tree({}));
+        policy.armed = true;
+        require_moved_to_toast(controller, press_key(luil::key_code::tab));
+        REQUIRE(policy.calls == 2);
+        policy.armed = false;
+        require_escape_to(toast_origin);
+    }
+    SECTION("a button inside a tooltip")
+    {
+        const luil::ui_element_id link { kind_button, u8"link" };
+        const auto prepare = [&link](test_panel& origin, test_panel& other) {
+            origin.set_key_capture(luil::key_capture_target { .on_key = [](const luil::key_pressed_event&) -> std::vector<luil::input_action> { return {}; } });
+            auto content { std::make_unique<test_panel>(link) };
+            content->arrange({ { 0.0f, 0.0f, 80.0f, 40.0f }, 1.0f });
+            content->set_action(luil::ui_trigger::left_click, [](const luil::ui_action_context&) -> std::vector<luil::input_action> { return { toast_command() }; });
+            other.set_tooltip_content({ .content = std::make_shared<const luil::ui_tree>(std::move(content)), .delay = 100ms });
+        };
+        const auto tree { two_button_toast_tree(prepare) };
+        controller.set_tree(tree);
+        focus_origin();
+        REQUIRE(controller.snapshot().key_capture);
+        REQUIRE(move(70.0f, 20.0f, 10).empty());
+        REQUIRE(move(71.0f, 20.0f, 200).empty());
+        REQUIRE(controller.snapshot().tooltip.has_value());
+        const std::optional<luil::tooltip_placement> placement { tree->place_tooltip(toast_other, 1.0f, controller.snapshot().hover_point) };
+        REQUIRE(placement.has_value());
+        const float x { placement->content.x + 10.0f };
+        const float y { placement->content.y + 10.0f };
+        REQUIRE(controller.process(luil::pointer_pressed_event { x, y, luil::pointer_button::left, at(210) }).empty());
+        require_moved_to_toast(controller, controller.process(luil::pointer_released_event { x, y, luil::pointer_button::left, at(220) }));
+        // 플랫폼이 읽는 키 잡기 표식은 떠난 칸의 것으로 남지 않는다.
+        REQUIRE(controller.snapshot().key_capture == false);
+        // 떠 있는 tooltip이 Esc를 먼저 쓰지 않게 포인터를 치운다.
+        REQUIRE(move(300.0f, 300.0f, 230).empty());
+        require_escape_to(toast_origin);
+    }
+    SECTION("a toast that the pointer reached")
+    {
+        // 토스트의 알림 자리에서 돌려준 명령도 밖으로 나가지 않는다.
+        controller.set_tree(two_button_toast_tree({}, note_toast(600s, [](const bool attended) { return attended ? toast_command() : announce_attention(false); })));
+        focus_origin();
+        const auto tree { two_button_toast_tree({}) };
+        const luil::rect_f box { tree->find({ luil::ui_element_kind::toast, u8"note" })->bounds() };
+        require_moved_to_toast(controller, controller.process(luil::pointer_moved_event { box.x + 5.0f, box.y + box.height / 2.0f, at(10) }), { u8"left" });
+    }
+}
+
+TEST_CASE("The toast focus command only disappears when no toast is shown", "[ui][interaction][toast][focus]")
+{
+    toast_reveal_policy policy {};
+    luil::interaction_controller controller { &policy };
+    controller.set_tree(two_button_toast_tree([](test_panel& origin, test_panel&) { origin.set_hover_region(luil::hover_region_target { .on_leave = toast_command }); }, nullptr));
+    policy.armed = true;
+    REQUIRE(action_names(controller.process(luil::key_pressed_event { .key = luil::key_code::tab, .time = at(0) })).empty());
+    REQUIRE(controller.snapshot().focused == toast_origin);
+    static_cast<void>(controller.process(luil::pointer_moved_event { 20.0f, 20.0f, at(10) }));
+    REQUIRE(controller.process(luil::pointer_moved_event { 200.0f, 200.0f, at(20) }).empty());
+    REQUIRE(controller.snapshot().focused == toast_origin);
+}
+
+TEST_CASE("A tooltip that keeps an event does not report toast attention", "[ui][interaction][toast][focus]")
+{
+    // 토스트의 알림은 새 tree 뒤의 판정이 낸다. tooltip이 가져간 이벤트의 액션은 tooltip 안의 단추가 낸 것뿐이다.
+    const auto prepare = [](test_panel&, test_panel& other) {
+        auto content { std::make_unique<test_panel>(luil::ui_element_id { kind_button, u8"link" }) };
+        content->arrange({ { 0.0f, 0.0f, 80.0f, 40.0f }, 1.0f });
+        other.set_tooltip_content({ .content = std::make_shared<const luil::ui_tree>(std::move(content)), .delay = 100ms });
+    };
+    luil::interaction_controller controller {};
+    controller.set_tree(two_button_toast_tree(prepare, note_toast(0ms)));
+    REQUIRE(action_names(controller.process(luil::access_focus_event { toast_close })) == std::vector<std::u8string> { u8"attended" });
+    REQUIRE(controller.process(luil::pointer_moved_event { 70.0f, 20.0f, at(10) }).empty());
+    controller.set_tree(two_button_toast_tree(prepare, nullptr));
+    REQUIRE(controller.process(luil::pointer_moved_event { 71.0f, 20.0f, at(200) }).empty());
+    REQUIRE(controller.snapshot().tooltip.has_value());
+    REQUIRE(action_names(controller.refresh_hover_tracking()) == std::vector<std::u8string> { u8"unattended" });
 }
 
 TEST_CASE("Dropped input forgets a held middle press", "[ui][interaction]")

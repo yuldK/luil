@@ -621,12 +621,11 @@ namespace luil {
         //    이것을 낸다 (multi-window-design.md).
         application_exit,
         // 토스트의 단추로 초점을 옮긴다. 창 조작이 아니라 입력 명령이다 (docs/info-bar-design.md).
-        //  - interaction_controller가 입력을 처리하며 내는 액션(정책의 키 처리, tree의 누름)과, 시간이 차거나 새 tree를 받거나
-        //    입력이 유실돼 내는 액션에서 받아 쓰고 UI thread로 넘기지 않는다. `app_host::post_ui_command`와 플랫폼이 UI
-        //    thread에서 바로 실행하는 액션(tray 메뉴 등)에 실은 것은 controller를 거치지 않아 아무 일도 하지 않는다.
-        //  - 이벤트 하나의 처리(`interaction_controller::process`)는 누름·뗌·키처럼 그 이벤트가 바로 부른 액션에서만 받는다. 뒤에
-        //    잇는 액션(머무름, hover 영역, 초점을 떠난 가지, `interaction_policy::on_focus_moved`)과 떠 있는 tooltip 안의 단추가
-        //    돌려준 것은 받지 않아 아무 일도 하지 않는다.
+        //  - interaction_controller가 내는 모든 액션에서 받아 쓰고 UI thread로 넘기지 않는다. 입력이 바로 부른 액션(정책의 키
+        //    처리, tree의 누름, tooltip 안의 단추)도, 그 뒤에 잇는 액션(머무름, hover 영역, 초점을 떠난 가지,
+        //    `interaction_policy::on_focus_moved`)도, 시간이 차거나 새 tree를 받거나 입력이 유실돼 내는 액션도 같다.
+        //  - `app_host::post_ui_command`와 플랫폼이 UI thread에서 바로 실행하는 액션(tray 메뉴 등)에 실은 것은 controller를
+        //    거치지 않아 아무 일도 하지 않는다.
         focus_toasts,
     };
 
