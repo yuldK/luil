@@ -298,6 +298,8 @@ namespace luil {
     //  - `move_previous`·`move_next`는 목록 행과 탭이 발행본(그 element) 하나에 한 번만 낸다. 두 번째는 빈 목록이다 —
     //    앱이 새 tree를 싣기 전의 element는 옛 순서를 들고 있어, 다시 내면 앞의 옮김을 되돌린다
     //    (keyboard-reorder-design.md). 그래서 이 두 명령은 실행할 때만 묻는다. 할 수 있는지는 `access_info::move`가 답한다.
+    //  - 표의 열 순서 값(`table_column_position`)에 다른 자리를 정하는 `set_value`도 같다. 지금 자리와 같은 값으로 묻는 것은
+    //    빗장을 걸지 않는다. 플랫폼 다리가 값이 읽기 전용인지를 지금 값의 `set_value`로 묻기 때문이다.
     //  - **비활성은 보지 않는다.** `enabled()`는 info에 싣지 않고 부르는 쪽이 직접
     //    읽는 값이고(accessibility-design.md), 어느 낱말로 거절할지를 아는 것도
     //    그쪽이다 (accessibility-action-design.md).
