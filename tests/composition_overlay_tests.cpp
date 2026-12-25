@@ -325,6 +325,18 @@ TEST_CASE("Every wait for an unanswered input ends", "[host][ime][unanswered-key
             REQUIRE(overlay.active() == false);
         }
     }
+    SECTION("a composition stands on a commit the app does not answer")
+    {
+        // 미뤄 적용하는 앱일 수 있어 한도까지 둔다. 그때까지 확정하지 않으면 앱에 없는 글 위의 조합이라 버린다.
+        const luil::text_input_document second { document(u8"가나다", 9) };
+        REQUIRE(overlay.commit(shown, 9).has_value());
+        overlay.note_sent(2);
+        REQUIRE(overlay.follow(rest, 2, 2, start, &second) == step::keep);
+        REQUIRE(overlay.deadline() == late);
+        REQUIRE(overlay.follow(rest, 2, 2, late - std::chrono::milliseconds { 1 }, &second) == step::keep);
+        REQUIRE(overlay.follow(rest, 2, 2, late, &second) == step::discard);
+        REQUIRE(overlay.ground().text == u8"가");
+    }
     SECTION("the app drops a commit and answers the next one")
     {
         // 조합이 있으면 그 밑의 편집을 한도까지 둔다. 뒤의 편집만 든 글이 그 번호와 함께 오면 앱이 바꾼 글이 아니라 답이다.
