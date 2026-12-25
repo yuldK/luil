@@ -112,6 +112,8 @@ namespace {
         bool at_start { false };
         bool at_end { false };
         bool area_enabled { true };
+        // 창이 넘기던 끌기의 끝(`scroll_source::settle`)을 듣는다.
+        bool settle { false };
     };
 
     // 흘리는 창 안에 클릭·우클릭·더블 클릭을 단 카드 하나를 둔다.
@@ -125,6 +127,8 @@ namespace {
         auto source { recording_source(scrolled, u8"scroll", options.scale, options.axis) };
         source.at_start = options.at_start;
         source.at_end = options.at_end;
+        if (options.settle)
+            source.settle = [](const float, const float) { return luil::make_app_action(fake_intent { u8"settle" }); };
         area->set_scroll_source(std::move(source));
         area->set_enabled(options.area_enabled);
         auto card { std::make_unique<test_panel>(luil::ui_element_id { kind_card, u8"card" }) };
@@ -1359,6 +1363,87 @@ TEST_CASE("Touch settings change at run time and reject bad values", "[ui][inter
     static_cast<void>(controller.process(touch_press(60.0f, 120.0f, 1000)));
     REQUIRE(controller.process(touch_move(60.0f, 80.0f, 1040)).empty());
     REQUIRE(scrolled.empty());
+}
+
+TEST_CASE("Turning panning off settles the contact that was panning on the next turn", "[ui][interaction][touch]")
+{
+    std::vector<float> scrolled {};
+    luil::interaction_controller controller {};
+    controller.set_tree(card_tree(&scrolled, { .settle = true }));
+    static_cast<void>(controller.process(touch_press(60.0f, 120.0f, 0)));
+    REQUIRE(names_of(controller.process(touch_move(60.0f, 80.0f, 40))) == std::vector<std::u8string> { u8"scroll" });
+    luil::touch_gesture_config off {};
+    off.pan_enabled = false;
+    REQUIRE(controller.set_touch_config(off));
+
+    // 끝이 남아 있는 동안은 곧바로 깨게 이미 지난 시각을 답한다. 시계의 최솟값이면 지금 시각과의 차가 넘친다.
+    const auto deadline { controller.next_deadline() };
+    REQUIRE(deadline.has_value());
+    REQUIRE(*deadline <= at(40));
+    REQUIRE(*deadline > std::chrono::steady_clock::time_point::min());
+
+    std::vector<std::u8string> expected { u8"settle" };
+    std::vector<luil::input_action> actions {};
+    SECTION("time passes without an event")
+    {
+        actions = controller.advance(at(50));
+    }
+    SECTION("an event without a time arrives first")
+    {
+        actions = controller.process(luil::pointer_left_event {});
+    }
+    SECTION("an event that is swallowed arrives first")
+    {
+        // 지우개를 받지 않는 자리의 지우개 누름은 아무 상태도 바꾸지 않고 버려진다.
+        luil::pointer_pressed_event eraser { as_pen(luil::pointer_pressed_event { 60.0f, 120.0f, luil::pointer_button::left, at(50) }) };
+        eraser.pen = luil::pen_sample { .eraser = true };
+        actions = controller.process(eraser);
+    }
+    SECTION("the settings change again before the next turn")
+    {
+        REQUIRE(controller.set_touch_config({}));
+        actions = controller.advance(at(50));
+    }
+    SECTION("the next press comes after the end")
+    {
+        actions = controller.process(luil::pointer_pressed_event { 60.0f, 120.0f, luil::pointer_button::left, at(50) });
+        const auto click { names_of(controller.process(luil::pointer_released_event { 60.0f, 120.0f, luil::pointer_button::left, at(55) })) };
+        REQUIRE(click == std::vector<std::u8string> { u8"click" });
+    }
+    SECTION("the window is gone by then")
+    {
+        controller.set_tree(card_tree(&scrolled, { .axis = luil::scroll_axis::horizontal, .settle = true }));
+        expected.clear();
+        actions = controller.advance(at(50));
+    }
+    REQUIRE(names_of(actions) == expected);
+
+    // 끝은 한 번이다. 아직 닿아 있는 손가락의 나머지와 입력 유실은 다시 알리지 않는다.
+    REQUIRE(controller.next_deadline().has_value() == false);
+    REQUIRE(controller.advance(at(60)).empty());
+    REQUIRE(controller.process(touch_move(60.0f, 60.0f, 70)).empty());
+    REQUIRE(controller.cancel_dropped_gestures().empty());
+    REQUIRE(controller.process(touch_release(60.0f, 60.0f, 80)).empty());
+}
+
+TEST_CASE("Turning panning off without a panning contact leaves nothing to tell", "[ui][interaction][touch]")
+{
+    std::vector<float> scrolled {};
+    luil::interaction_controller controller {};
+    controller.set_tree(card_tree(&scrolled, { .settle = true }));
+    SECTION("no contact")
+    {
+    }
+    SECTION("a contact that has not started to pan")
+    {
+        static_cast<void>(controller.process(touch_press(60.0f, 120.0f, 0)));
+    }
+    luil::touch_gesture_config off {};
+    off.pan_enabled = false;
+    REQUIRE(controller.set_touch_config(off));
+    REQUIRE(controller.next_deadline().has_value() == false);
+    REQUIRE(controller.advance(at(20)).empty());
+    REQUIRE(controller.process(luil::pointer_left_event {}).empty());
 }
 
 TEST_CASE("A gap in the input queue drops the touch contact", "[ui][interaction][touch]")

@@ -362,6 +362,16 @@ namespace luil {
 
     std::vector<input_action> interaction_controller::process(const raw_input_event& event)
     {
+        // 설정 변경이 거둔 접촉의 끝이 이 이벤트보다 먼저다. 삼키는 이벤트와 tooltip이 가져가는 이벤트도 끝을 나르도록
+        // 이벤트의 판정 밖에서 꺼낸다.
+        std::vector<input_action> actions { take_ended_touch() };
+        for (input_action& action : process_event(event))
+            actions.push_back(std::move(action));
+        return actions;
+    }
+
+    std::vector<input_action> interaction_controller::process_event(const raw_input_event& event)
+    {
         // 일반 컨트롤 위의 지우개 접촉과 끊긴 잉크 접촉의 나머지는 **어떤 상태도** 바꾸지 않는다 (ink-input-design.md).
         // tooltip·관성·터치 조작·초점·누름 표시·hover가 모두 이 뒤에 있어 맨 앞에서 거른다.
         if (swallow(event))
@@ -2595,7 +2605,10 @@ namespace luil {
         const std::optional<std::chrono::steady_clock::time_point> gesture { gesture_deadline() };
         const std::optional<std::chrono::steady_clock::time_point> flow { auto_scroll_deadline() };
         std::optional<std::chrono::steady_clock::time_point> result { gesture };
-        for (const auto candidate : { flow, submenu_deadline(), dwell_deadline() })
+        // 알리지 않은 끝이 남았으면 곧바로 깨운다. 누른 시각은 늘 지나 있다. 시계의 최솟값은 기다릴 시간을 셈하는 쪽에서
+        // 넘쳐 쓰지 않는다.
+        const std::optional<std::chrono::steady_clock::time_point> ended { ended_touch_.has_value() ? std::optional { ended_touch_->pressed_at } : std::nullopt };
+        for (const auto candidate : { flow, submenu_deadline(), dwell_deadline(), ended })
             if (candidate.has_value() && (result.has_value() == false || *candidate < *result))
                 result = candidate;
         for (const auto& region : hover_regions_)
@@ -2793,7 +2806,9 @@ namespace luil {
 
     std::vector<input_action> interaction_controller::advance(const std::chrono::steady_clock::time_point now)
     {
-        std::vector<input_action> actions { advance_timers(now) };
+        std::vector<input_action> actions { take_ended_touch() };
+        for (input_action& action : advance_timers(now))
+            actions.push_back(std::move(action));
         // 길게 누르기가 손잡이를 넘겨받아 끌기가 끝났으면 가장자리 흐름도 멈춘다 (`process`와 같다). 다음 이벤트를 기다리면
         // 손을 뗄 때까지 열린 메뉴 밑에서 내용이 흐른다.
         settle_auto_scroll();
@@ -3680,9 +3695,26 @@ namespace luil {
             if (config.rotate_enabled == false)
                 touch_->config.rotate_enabled = false;
             if (pan_off || long_press_off || pinch_off)
+            {
+                // 넘기던 쪽에는 끝을 알려야 한다. 알림은 앱의 콜백이라 던질 수 있어 여기서 부르지 않고 접촉만 옮겨 둔다.
+                //  - 이 함수가 거두는 접촉 가운데 끝을 듣는 것은 스크롤뿐이다. 손잡이와 넘겨받은 끌기는 거두지 않는다.
+                //  - 새 접촉은 `process`를 지나며 이것을 먼저 꺼내므로 둘이 쌓이지 않는다.
+                if (phase == touch_phase::panning)
+                    ended_touch_ = std::move(touch_);
                 cancel_touch();
+            }
         }
         return true;
+    }
+
+    std::vector<input_action> interaction_controller::take_ended_touch()
+    {
+        if (ended_touch_.has_value() == false)
+            return {};
+        // 콜백이 던져도, 임자가 사라져 알릴 곳이 없어도 다시 꺼내지 않게 먼저 비운다.
+        const touch_contact contact { std::move(*ended_touch_) };
+        ended_touch_.reset();
+        return end_touch_drag(contact, contact.last_x, contact.last_y, {});
     }
 
     std::vector<input_action> interaction_controller::place_text_caret(const ui_element& element, const float x, const float y, const bool extend, const bool select_word) const

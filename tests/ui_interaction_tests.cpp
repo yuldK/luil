@@ -1,15 +1,18 @@
 #include "luil/ui/ui_interaction.h"
 
+#include "luil/app/app_host.h"
 #include "luil/messaging/channel.h"
 #include "luil/messaging/latest_slot.h"
 #include "luil/ui/app_message.h"
 #include "luil/ui/menu_element.h"
+#include "luil/ui/pager_element.h"
 #include "luil/ui/ui_element.h"
 #include "luil/ui/ui_tree.h"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <memory>
@@ -4055,6 +4058,114 @@ TEST_CASE("A queued quick tap is not promoted to a long press by the wall clock"
     REQUIRE(app_inbox.try_receive(received) == messaging::receive_status::received);
     REQUIRE(received.payload.get<fake_intent>()->name == u8"tap");
     REQUIRE(app_inbox.try_receive(received) != messaging::receive_status::received);
+}
+
+namespace {
+    // 쪽 둘을 가진 pager 하나를 보이고, 온 명령을 제 offset에 적용하는 driver다.
+    class pager_driver final : public luil::logic_driver
+    {
+    public:
+        void handle(luil::app_message message) override
+        {
+            if (const auto* const command { message.get<luil::pager_command>() }; command != nullptr)
+            {
+                offset.store(luil::apply_pager_command(offset.load(), 2, *command));
+                if (command->operation == luil::pager_operation::settle)
+                    settles.fetch_add(1);
+            }
+            else if (message.get<fake_intent>() != nullptr)
+                closed_.store(true);
+        }
+
+        [[nodiscard]] std::shared_ptr<const luil::ui_frame> make_frame() override
+        {
+            luil::pager_config config { .offset = offset.load(), .change = [](const luil::pager_command& command) { return luil::make_app_action(command); } };
+            auto pager { std::make_unique<luil::pager_element>(luil::ui_element_id { kind_card, u8"pager" }, std::move(config)) };
+            pager->add_page(std::make_unique<test_panel>(luil::ui_element_id { kind_card, u8"first" }));
+            pager->add_page(std::make_unique<test_panel>(luil::ui_element_id { kind_card, u8"second" }));
+            auto frame { std::make_shared<luil::ui_frame>() };
+            frame->tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(pager), { 0.0f, 0.0f, 200.0f, 100.0f }, 1.0f));
+            return frame;
+        }
+
+        [[nodiscard]] luil::app_message make_close_message() override
+        {
+            return luil::app_message { fake_intent { u8"close" } };
+        }
+
+        [[nodiscard]] bool shutdown_completed() const override
+        {
+            return closed_.load();
+        }
+
+        std::atomic<float> offset { 0.0f };
+        std::atomic<int> settles { 0 };
+
+    private:
+        std::atomic<bool> closed_ { false };
+    };
+
+    template<typename condition_type>
+    [[nodiscard]] bool wait_until(const condition_type& condition)
+    {
+        const auto deadline { std::chrono::steady_clock::now() + 3s };
+        while (std::chrono::steady_clock::now() < deadline)
+        {
+            if (condition())
+                return true;
+            std::this_thread::sleep_for(1ms);
+        }
+        return condition();
+    }
+}
+
+TEST_CASE("A page being turned settles when the app turns panning off", "[ui][interaction][pump][touch]")
+{
+    pager_driver driver {};
+    std::atomic<bool> reported { false };
+    luil::app_host::config config {};
+    config.wake.key_report = [&reported](std::uint64_t, bool) { reported.store(true); };
+    luil::app_host host { std::move(config), driver, nullptr };
+    REQUIRE(wait_until([&host] { return host.acquire_ui_tree() != nullptr; }));
+
+    const auto now { std::chrono::steady_clock::now() };
+    luil::pointer_pressed_event press { 100.0f, 50.0f, luil::pointer_button::left, now };
+    press.device = luil::pointer_device::touch;
+    press.pointer_id = 1;
+    host.post_raw_input(press);
+    luil::pointer_moved_event move { 40.0f, 50.0f, now + 30ms };
+    move.device = luil::pointer_device::touch;
+    move.pointer_id = 1;
+    move.in_contact = true;
+    host.post_raw_input(move);
+    REQUIRE(wait_until([&driver] { return driver.offset.load() > 0.0f; }));
+    REQUIRE(driver.settles.load() == 0);
+
+    luil::touch_gesture_config off {};
+    off.pan_enabled = false;
+    REQUIRE(host.set_touch_gesture_config(off));
+    SECTION("no event follows")
+    {
+    }
+    SECTION("an event without a time follows")
+    {
+        host.post_raw_input(luil::pointer_left_event {});
+    }
+    REQUIRE(wait_until([&driver] { return driver.settles.load() == 1; }));
+    // 앞의 메시지를 처리하는 logic thread가 offset을 먼저 쓰고 횟수를 뒤에 쓴다.
+    REQUIRE(driver.offset.load() == 0.0f);
+
+    // 뒤에 온 뗌은 거둔 접촉의 나머지라 끝을 다시 알리지 않는다. 표를 단 키의 답이 오면 앞의 뗌도 처리된 뒤다.
+    luil::pointer_released_event release { 40.0f, 50.0f, luil::pointer_button::left, std::chrono::steady_clock::now() };
+    release.device = luil::pointer_device::touch;
+    release.pointer_id = 1;
+    host.post_raw_input(release);
+    luil::key_pressed_event marker {};
+    marker.report_ticket = 1;
+    host.post_raw_input(marker);
+    REQUIRE(wait_until([&reported] { return reported.load(); }));
+    host.shutdown();
+    REQUIRE(driver.settles.load() == 1);
 }
 
 TEST_CASE("The input pump forwards capture actions after the accessibility click hook", "[ui][interaction][pump][capture]")
