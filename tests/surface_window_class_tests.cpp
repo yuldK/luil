@@ -3,6 +3,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <string>
+#include <string_view>
 
 TEST_CASE("A surface window class registers once and keeps its name", "[win32][surface-class]")
 {
@@ -49,12 +50,42 @@ TEST_CASE("A surface window class takes names of one to 255 characters", "[win32
     luil::win32::surface_window_class subject {};
     CHECK(subject.ensure(instance, {}, 0, &DefWindowProcW) == nullptr);
     CHECK(subject.ensure(instance, std::wstring(256, L'x'), 0, &DefWindowProcW) == nullptr);
+    // OS는 0 문자 앞까지만 읽어 다른 이름의 클래스를 등록한다.
+    CHECK(subject.ensure(instance, std::wstring { L"luil.tests\0hidden", 17 }, 0, &DefWindowProcW) == nullptr);
+    WNDCLASSEXW shortened {};
+    shortened.cbSize = sizeof(shortened);
+    CHECK(GetClassInfoExW(instance, L"luil.tests", &shortened) == FALSE);
 
     const std::wstring longest(255, L'x');
     const std::wstring* const name { subject.ensure(instance, longest, 0, &DefWindowProcW) };
     REQUIRE(name != nullptr);
     CHECK(*name == longest);
     CHECK(UnregisterClassW(longest.c_str(), instance) != FALSE);
+}
+
+TEST_CASE("An app class name leaves room for the longest surface suffix", "[win32][surface-class]")
+{
+    using namespace luil::win32;
+    CHECK_FALSE(valid_window_class_name({}));
+    CHECK(valid_window_class_name(std::wstring(255, L'x')));
+    CHECK_FALSE(valid_window_class_name(std::wstring(256, L'x')));
+    CHECK_FALSE(valid_window_class_name(std::wstring_view { L"a\0b", 3 }));
+
+    const std::wstring longest(max_app_class_name_length, L'x');
+    CHECK_FALSE(valid_app_class_name({}));
+    CHECK(valid_app_class_name(longest));
+    CHECK_FALSE(valid_app_class_name(longest + L'x'));
+    CHECK_FALSE(valid_app_class_name(std::wstring_view { L"a\0b", 3 }));
+
+    // 한도에 꼭 맞는 이름은 모든 표면의 클래스가 서고, 한 글자만 넘어도 서지 않는 표면이 있다.
+    bool every_longer_name_fits { true };
+    for (const surface_class_kind kind : { surface_class_kind::secondary, surface_class_kind::docked, surface_class_kind::popup, surface_class_kind::rounded_popup })
+    {
+        CHECK(valid_window_class_name(surface_class_name(longest, kind)));
+        every_longer_name_fits = every_longer_name_fits && valid_window_class_name(surface_class_name(longest + L'x', kind));
+    }
+    CHECK_FALSE(every_longer_name_fits);
+    CHECK(surface_class_name(L"App", surface_class_kind::rounded_popup) == L"App.PopupRounded");
 }
 
 TEST_CASE("A surface window class that the system refused is tried again", "[win32][surface-class]")
