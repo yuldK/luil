@@ -395,10 +395,12 @@ namespace luil::win32 {
             void type(const char32_t character, const std::uint64_t ticket)
             {
                 note_input(ticket);
-                // 아직 답하지 않은 글자마다 글의 사본을 든다. 멈춘 앱에 키를 눌러 두어도 끝없이 쌓지 않는다.
+                // 아직 답하지 않은 글자마다 글의 사본을 든다. 멈춘 앱에 키를 눌러 두어도 끝없이 쌓지 않고, 넘친 글자는 앞 글자와
+                // 합친다. 합친 글자의 앞부분만 돌아온 글은 앱이 나머지를 버린 답과 똑같이 보여 조합이 그대로 선다
+                // (`stands_on_dropped`). 지우는 글자를 합쳤으면 가려내지 못한다. 표를 아는 host는 이 길을 지나지 않는다.
                 constexpr std::size_t pending_limit { 32 };
                 // 글자를 받지 않는 문서와, TIP이 문서를 쥔 동안에는 건드리지 않는다.
-                if (target_.has_value() == false || document_.read_only || composing_ || lock_flags_ != 0 || pending_.size() >= pending_limit)
+                if (target_.has_value() == false || document_.read_only || composing_ || lock_flags_ != 0)
                     return;
 
                 text::text_edit_state draft {};
@@ -430,7 +432,10 @@ namespace luil::win32 {
                 if (pending_.empty())
                     seen_text_ = base_;
                 base_ = std::make_shared<const std::u8string>(draft.text);
-                pending_.push_back({ 0, base_, now, {} });
+                if (pending_.size() >= pending_limit && pending_.back().sequence == 0)
+                    pending_.back() = { 0, base_, now, {} };
+                else
+                    pending_.push_back({ 0, base_, now, {} });
                 if (awaiting_only_characters())
                 {
                     pending_deadline_ = now + character_wait();

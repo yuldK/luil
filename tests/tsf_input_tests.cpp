@@ -2536,6 +2536,82 @@ TEST_CASE("Only a wait that ends by time gives its deadline", "[win32][tsf][unan
     }
 }
 
+// 멈춘 앱에 글자를 많이 치고 이어 친 음절이다. 기억하는 입력의 수를 넘어도 글자와 음절이 모두 남는다.
+TEST_CASE("Syllables typed after many unanswered characters all land", "[win32][tsf][unanswered-key]")
+{
+    const com_scope com {};
+    if (com.ready() == false)
+        SKIP("COM apartment initialization failed.");
+    ticketed_app app {};
+    const std::unique_ptr<luil::win32::tsf_input_session> session { luil::win32::tsf_input_session::create(nullptr, app) };
+    if (session == nullptr)
+        SKIP("Text Services Framework is not available on this machine.");
+    app.session = session.get();
+    const std::u8string typed(40, u8'a');
+    const auto type_forty = [&app, &session] {
+        for (int count { 0 }; count < 40; ++count)
+        {
+            if (app.ticketed)
+                app.type(U'a');
+            else
+            {
+                app.post(app.edit(luil::text::text_edit_command::insert, u8"a"));
+                session->note_typed_character(U'a');
+            }
+        }
+        app.input();
+    };
+    fake_tip tip {};
+
+    SECTION("the answers come together")
+    {
+        app.ticketed = GENERATE(true, false);
+        CAPTURE(app.ticketed);
+        app.frame();
+        type_forty();
+        REQUIRE(tip.compose(L"가"));
+        REQUIRE(tip.commit_then_compose(L"나"));
+        app.settle();
+        REQUIRE(session->composing());
+    }
+    SECTION("the answers come between the syllables")
+    {
+        app.ticketed = GENERATE(true, false);
+        CAPTURE(app.ticketed);
+        app.frame();
+        type_forty();
+        REQUIRE(tip.compose(L"가"));
+        app.settle();
+        REQUIRE(session->composing());
+        REQUIRE(tip.commit_then_compose(L"나"));
+        app.settle();
+        REQUIRE(session->composing());
+    }
+    SECTION("the answers come one by one")
+    {
+        app.ticketed = GENERATE(true, false);
+        CAPTURE(app.ticketed);
+        app.frame();
+        type_forty();
+        REQUIRE(tip.compose(L"가"));
+        REQUIRE(tip.commit_then_compose(L"나"));
+        app.report();
+        while (app.idle() == false)
+        {
+            app.handle(1);
+            app.frame();
+            REQUIRE(session->composing());
+            REQUIRE(app.shown.has_value());
+            REQUIRE(app.shown->text == typed + u8"가나");
+        }
+    }
+    REQUIRE(tip.terminated == 0);
+    REQUIRE(tip.commit());
+    app.settle();
+    app.settle();
+    REQUIRE(app.draft.text == typed + u8"가나");
+}
+
 // 키, 글자, 조합, 앱의 처리, 화면을 뒤섞는다. 씨를 고정해 언제나 같은 차례를 돈다.
 TEST_CASE("Mixed keys and compositions never lose a syllable or the app text", "[win32][tsf][unanswered-key]")
 {

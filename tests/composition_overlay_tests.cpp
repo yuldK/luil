@@ -287,6 +287,58 @@ TEST_CASE("Every wait for an unanswered input ends", "[host][ime][unanswered-key
     }
 }
 
+// 멈춘 앱에 글자를 한도보다 많이 쳤다. 넘친 글자도 앱의 글에 얹혀 있어야 조합이 제자리에 선다.
+TEST_CASE("Characters beyond the kept count still stand on the app text", "[host][ime][unanswered-key]")
+{
+    constexpr std::uint64_t typed { 40 };
+    composition_overlay overlay {};
+    luil::text_input_document rest {};
+    overlay.begin(rest, rest, {});
+    const auto type = [&overlay, &rest](const char32_t character, const std::uint64_t ticket) {
+        if (character == U'\b')
+            rest.text.resize(rest.text.size() - 3);
+        else
+            rest.text += u8"가";
+        rest.caret = rest.text.size();
+        rest.anchor = rest.caret;
+        overlay.note_input(ticket, start);
+        overlay.note_character(character, ticket, rest);
+    };
+    const auto full = [](const std::size_t count) {
+        std::u8string text {};
+        for (std::size_t index { 0 }; index < count; ++index)
+            text += u8"가";
+        return text;
+    };
+    for (std::uint64_t ticket { 1 }; ticket <= typed; ++ticket)
+        type(U'가', ticket);
+    REQUIRE(overlay.ground().text == full(typed));
+
+    SECTION("the app answers them one by one")
+    {
+        luil::text_input_document shown { rest };
+        shown.text += u8"나";
+        shown.caret = shown.text.size();
+        shown.anchor = shown.caret;
+        for (std::uint64_t ticket { 1 }; ticket <= typed; ++ticket)
+        {
+            overlay.note_report(ticket, ticket);
+            const std::u8string answered { full(ticket) };
+            REQUIRE(overlay.follow(document(answered, answered.size()), ticket, ticket, start, &shown) == step::keep);
+            REQUIRE(overlay.place(shown)->document.text == shown.text);
+        }
+    }
+    SECTION("backspaces after them take back as many")
+    {
+        for (std::uint64_t ticket { typed + 1 }; ticket <= typed * 2; ++ticket)
+            type(U'\b', ticket);
+        REQUIRE(overlay.ground().text.empty());
+        overlay.note_report(typed * 2, typed * 2);
+        REQUIRE(overlay.follow({}, typed * 2, typed * 2, start, nullptr) == step::load);
+        REQUIRE(overlay.active() == false);
+    }
+}
+
 TEST_CASE("Characters stand on the app text until the app answers them", "[host][ime][unanswered-key]")
 {
     composition_overlay overlay {};
