@@ -11,16 +11,17 @@
 #include "android/device_request.h"
 #include "android/java_vm.h"
 #include "android/main_thread.h"
+#include "android/popup_dismiss_answer.h"
 #include "android/runtime_failure_queue.h"
 #include "android/vulkan_device.h"
 #include "android/vulkan_skia_renderer.h"
+#include "host/app_call_guard.h"
 #include "host/file_dialog_gate.h"
 #include "host/focus_request_tracker.h"
 #include "host/font_registry.h"
 #include "host/frame_state.h"
 #include "host/notification_queue.h"
 #include "host/overlay_input.h"
-#include "host/popup_dismiss.h"
 #include "host/popup_metrics.h"
 #include "host/popup_reconcile.h"
 #include "host/skia_renderer.h"
@@ -60,6 +61,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 
@@ -76,9 +78,17 @@ namespace luil::android {
         // `Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`다.
         constexpr jint intent_flag_launched_from_history { 0x00100000 };
 
-        void log_error(const std::u8string& message)
+        void log_error(const std::u8string_view message)
         {
             __android_log_print(ANDROID_LOG_ERROR, log_tag, "%.*s", static_cast<int>(message.size()), reinterpret_cast<const char*>(message.data()));
+        }
+
+        // 앱의 함수를 부른다. 던지면 `failure`를 진단으로 남기고 빈 값을 준다 (host/app_call_guard.h).
+        //  - 요소의 가상 함수(그리기, hit test 등)는 감싸지 않는다. 던지지 않아야 하는 함수다.
+        template<typename call_type>
+        auto call_app(const std::u8string_view failure, call_type&& call) noexcept
+        {
+            return guard_app_call(call, [failure] { log_error(failure); });
         }
 
         // 서기 전에 Activity를 끝낸다. glue는 `onDestroy`가 올 때까지 이 thread가 looper를 돌기를 기다린다.
@@ -367,6 +377,10 @@ namespace luil::android {
 
             ~application() override
             {
+                // `stop`을 지나지 않은 길이다. `on_started`나 요소의 함수가 던진 예외가 `run` 밖으로 나간다. worker가 아래에서
+                // 닫을 깨우기 fd에 쓰지 않고, 앱의 종료 처리가 JVM에 붙은 thread에서 돌게 먼저 멈춘다. 이미 멈췄으면 아무 일도 없다.
+                if (host_ != nullptr)
+                    host_->shutdown();
                 // IME 알림이 더는 이 객체를 깨우지 않게 먼저 떼어 낸다.
                 if (glue_text_input_ != nullptr)
                     app_->activity->callbacks->onTextInputEvent = glue_text_input_;
@@ -397,7 +411,7 @@ namespace luil::android {
                 // 주 표면이거나 겹쳐 그린 popup의 초점이다. 그 밖의 표면(보조 창)은 없다.
                 if (interaction.focused_surface.empty() == false && find_overlay(interaction.focused_surface) == nullptr)
                     return std::nullopt;
-                return environment_.policy->text_target_of(interaction.focused_input.kind);
+                return call_app(u8"The text target policy threw an exception.", [&] { return environment_.policy->text_target_of(interaction.focused_input.kind); });
             }
 
             [[nodiscard]] text_input_document committed_document() const override
@@ -487,7 +501,9 @@ namespace luil::android {
                 const text_location location { focused_text_location() };
                 if (const auto* const element { dynamic_cast<const text_input_element*>(location.element) }; element != nullptr && element->config().submit)
                 {
-                    for (input_action& action : element->config().submit(ui_action_context { element->id() }))
+                    // 던지면 낼 동작이 없다. 칸이 확정을 맡았으므로 Enter로 넘기지 않는다.
+                    const auto submit = [element] { return element->config().submit(ui_action_context { element->id() }); };
+                    for (input_action& action : call_app(u8"The submit handler threw an exception.", submit))
                         dispatch(std::move(action));
                     // 보내고 칸을 비우는 동작이면 앱이 글을 바꾼다. 그 답이 오기 전에 시작한 조합을 버리지 않게 한다.
                     note_posted_edit();
@@ -857,6 +873,7 @@ namespace luil::android {
                 GameActivityPointerAxes_enableAxis(AMOTION_EVENT_AXIS_TILT);
                 GameActivityPointerAxes_enableAxis(AMOTION_EVENT_AXIS_ORIENTATION);
 
+                // 루프보다 앞이고 `run_application`이 곧바로 부르는 자리라 거두지 않는다. 시작하지 못한 까닭을 앱의 `android_main`이 받는다.
                 if (environment_.delegate != nullptr)
                     environment_.delegate->on_started(*host_);
                 return true;
@@ -1155,7 +1172,8 @@ namespace luil::android {
                 metrics.outside = outside;
                 metrics.text_scale = scaled_font_size(12.0f) / 12.0f;
                 metrics.reduce_motion = system_.reduce_motion;
-                if (app_message message { environment_.delegate->make_metrics_message(metrics) }; message.empty() == false)
+                const auto make = [&] { return environment_.delegate->make_metrics_message(metrics); };
+                if (app_message message { call_app(u8"The window metrics delegate threw an exception.", make) }; message.empty() == false)
                     host_->post_app_message(std::move(message));
             }
 
@@ -1236,11 +1254,12 @@ namespace luil::android {
             }
 
             // 앱이 실은 뒤로 가기 동작을 낸다. 없으면 Activity를 끝낸다.
+            //  - 앱의 함수가 던지면 아무 일도 하지 않는다. 받겠다고 한 뒤로 가기를 기본 동작으로 넘기면 화면이 닫힌다.
             void navigate_back()
             {
                 if (overlay_frame_ != nullptr && overlay_frame_->back != nullptr)
                 {
-                    dispatch(overlay_frame_->back());
+                    dispatch(call_app(u8"The back action threw an exception.", [this] { return overlay_frame_->back(); }));
                     return;
                 }
                 finish();
@@ -1250,7 +1269,8 @@ namespace luil::android {
             {
                 if (environment_.delegate == nullptr)
                     return;
-                if (app_message message { environment_.delegate->make_lifecycle_message(lifecycle) }; message.empty() == false)
+                const auto make = [&] { return environment_.delegate->make_lifecycle_message(lifecycle); };
+                if (app_message message { call_app(u8"The lifecycle delegate threw an exception.", make) }; message.empty() == false)
                     host_->post_app_message_holding(std::move(message), {});
             }
 
@@ -1353,7 +1373,8 @@ namespace luil::android {
                 if (environment_.delegate == nullptr || host_ == nullptr)
                     return;
                 const permission_state state { permissions_->state(permission).load() };
-                if (app_message message { environment_.delegate->make_permission_message(permission, state) }; message.empty() == false)
+                const auto make = [&] { return environment_.delegate->make_permission_message(permission, state); };
+                if (app_message message { call_app(u8"The permission delegate threw an exception.", make) }; message.empty() == false)
                     host_->post_app_message(std::move(message));
             }
 
@@ -1482,12 +1503,18 @@ namespace luil::android {
                         warn_fullscreen_command();
                 }
                 for (const app_ui_command& command : host_->take_app_ui_commands())
-                    if (environment_.delegate != nullptr)
-                        environment_.delegate->execute_app_ui_command(*host_, command);
+                    execute_app_command(command);
                 for (const clipboard_request& request : host_->take_clipboard_requests())
                     execute_clipboard(request);
                 for (const capture_command& command : host_->take_capture_requests())
                     refuse_capture(command);
+            }
+
+            // 앱의 명령 하나를 낸다. 던진 명령만 버리고 함께 꺼낸 나머지는 이어진다.
+            void execute_app_command(const app_ui_command& command)
+            {
+                if (environment_.delegate != nullptr)
+                    call_app(u8"The app UI command delegate threw an exception.", [&] { environment_.delegate->execute_app_ui_command(*host_, command); });
             }
 
             // 전체 화면 전환이 없다. 단추가 듣지 않는 까닭을 한 번 남긴다.
@@ -1680,7 +1707,7 @@ namespace luil::android {
                 {
                     if (value->link.empty() || value->activate_link == nullptr || *value->activate_link == nullptr)
                         return;
-                    dispatch((*value->activate_link)(value->link));
+                    dispatch(call_app(u8"The link handler threw an exception.", [&value] { return (*value->activate_link)(value->link); }));
                 }
                 close_edit_menu();
             }
@@ -1763,9 +1790,9 @@ namespace luil::android {
                 }
                 if (environment_.delegate != nullptr)
                 {
-                    auto message { environment_.delegate->make_file_dialog_message(*result) };
-                    if (host_ != nullptr)
-                        host_->post_file_dialog_message(std::move(message));
+                    // 던져도 아래에서 차례를 닫는다. 다음 대화상자의 요청을 받아야 한다.
+                    const auto make = [&] { return environment_.delegate->make_file_dialog_message(*result); };
+                    host_->post_file_dialog_message(call_app(u8"The file dialog delegate threw an exception.", make));
                 }
                 file_dialog_gate_.finish();
             }
@@ -1802,8 +1829,11 @@ namespace luil::android {
                     host_->post_raw_input(access_focus_event { step.fulfil->target, step.fulfil->surface, now });
                 if (frame != nullptr && frame->focus_report != nullptr)
                     for (const focus_request_tracker::report& report : step.reports)
-                        if (app_message message { frame->focus_report(report.id, report.outcome) }; message.empty() == false)
+                    {
+                        const auto make = [&] { return frame->focus_report(report.id, report.outcome); };
+                        if (app_message message { call_app(u8"The focus report factory threw an exception.", make) }; message.empty() == false)
                             host_->post_app_message(std::move(message));
+                    }
             }
 
             // frame의 popup을 주 표면 위의 layer로 세운다. frame이 바뀔 때만 다시 세운다.
@@ -1874,8 +1904,7 @@ namespace luil::android {
                 }
                 for (auto& old : previous)
                     if (old.anchor.empty() == false && std::none_of(overlays_.begin(), overlays_.end(), [&old](const auto& entry) { return entry.id == old.anchor; }))
-                        if (auto action { take_popup_dismiss_action(old.dismiss, old.requested, popup_dismiss_reason::anchor_closed) }; action.has_value())
-                            dispatch(std::move(*action));
+                        static_cast<void>(dismiss_popup(old, popup_dismiss_reason::anchor_closed));
                 place_overlays();
                 publish_process_value(popups_visible, overlays_.empty() == false || edit_menu_.has_value());
                 publish_process_value(back_claimed, frame != nullptr && frame->back != nullptr);
@@ -1937,13 +1966,17 @@ namespace luil::android {
                         if (entry.reported_bounds != bounds)
                         {
                             entry.reported_bounds = bounds;
-                            if (app_message message { entry.placed(bounds) }; message.empty() == false)
+                            const auto make = [&] { return entry.placed(bounds); };
+                            if (app_message message { call_app(u8"The popup placement factory threw an exception.", make) }; message.empty() == false)
                                 host_->post_app_message(std::move(message));
                         }
                     }
                     if (host_ != nullptr)
-                        if (app_message message { entry.metrics.take(entry.measured) }; message.empty() == false)
+                    {
+                        const auto make = [&entry] { return entry.metrics.take(entry.measured); };
+                        if (app_message message { call_app(u8"The popup metrics factory threw an exception.", make) }; message.empty() == false)
                             host_->post_app_message(std::move(message));
+                    }
                 }
                 router_.set_areas(std::move(areas));
             }
@@ -2052,7 +2085,16 @@ namespace luil::android {
                 return found != overlays_.end() ? &*found : nullptr;
             }
 
-            // 닫힘 계기 하나를 popup들에 묻는다. 하나라도 닫자는 메시지를 냈으면 참이다.
+            // 닫힘 계기 하나를 popup 하나에 묻고 낸 동작을 배분한다. popup이 이 계기를 썼으면 참이다 (`popup_dismiss_answer::handled`).
+            bool dismiss_popup(overlay_entry& entry, const popup_dismiss_reason reason)
+            {
+                popup_dismiss_answer answer { ask_popup_dismiss(entry.dismiss, entry.requested, reason, [] { log_error(u8"The popup dismiss factory threw an exception."); }) };
+                if (answer.action.has_value())
+                    dispatch(std::move(*answer.action));
+                return answer.handled;
+            }
+
+            // 닫힘 계기 하나를 popup들에 묻는다. 하나라도 그 계기를 썼으면 참이다.
             bool dismiss_popups(const popup_dismiss_reason reason)
             {
                 bool dismissed { edit_menu_.has_value() };
@@ -2065,20 +2107,10 @@ namespace luil::android {
                 if (reason == popup_dismiss_reason::escape_key)
                     for (auto position { overlays_.rbegin() }; position != overlays_.rend(); ++position)
                         if (position->anchor.empty() == false)
-                        {
-                            if (auto action { take_popup_dismiss_action(position->dismiss, position->requested, reason) }; action.has_value())
-                            {
-                                dispatch(std::move(*action));
-                                return true;
-                            }
-                            return false;
-                        }
+                            return dismiss_popup(*position, reason);
                 for (overlay_entry& entry : overlays_)
-                    if (std::optional<input_action> action { take_popup_dismiss_action(entry.dismiss, entry.requested, reason) }; action.has_value())
-                    {
-                        dispatch(std::move(*action));
+                    if (dismiss_popup(entry, reason))
                         dismissed = true;
-                    }
                 return dismissed;
             }
 
@@ -2121,7 +2153,8 @@ namespace luil::android {
                 __android_log_print(ANDROID_LOG_WARN, log_tag, "the text field is over the %zu byte limit of the keyboard connection; keyboard input is not applied", ime_text_limit);
                 if (environment_.delegate == nullptr)
                     return;
-                if (app_message message { environment_.delegate->make_text_input_limit_message(target) }; message.empty() == false)
+                const auto make = [&] { return environment_.delegate->make_text_input_limit_message(target); };
+                if (app_message message { call_app(u8"The text input limit delegate threw an exception.", make) }; message.empty() == false)
                     host_->post_app_message(std::move(message));
             }
 
@@ -2192,8 +2225,8 @@ namespace luil::android {
                     finish();
                 else if (command != nullptr && *command == ui_command::window_toggle_fullscreen)
                     warn_fullscreen_command();
-                else if (const auto* const command { std::get_if<app_ui_command>(&action) }; command != nullptr && environment_.delegate != nullptr)
-                    environment_.delegate->execute_app_ui_command(*host_, *command);
+                else if (const auto* const command { std::get_if<app_ui_command>(&action) }; command != nullptr)
+                    execute_app_command(*command);
                 else if (const auto* const copy { std::get_if<clipboard_copy_request>(&action) }; copy != nullptr)
                     execute_clipboard(*copy);
                 else if (const auto* const paste { std::get_if<clipboard_paste_request>(&action) }; paste != nullptr)
