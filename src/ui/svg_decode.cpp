@@ -138,6 +138,9 @@ namespace luil {
         // 무거워, 가장 무거운 반지름 하나를 흐림 하나와 견주어 이 값을 골랐다. 반지름은 그릴 때의 픽셀로 정해져 문서로는 알
         // 수 없으므로 크기를 보지 않는다.
         constexpr double svg_morphology_elements { 8192.0 };
+        // `feTurbulence`는 픽셀마다 옥타브의 수만큼 잡음을 셈한다. 옥타브 하나의 값이다. Skia가 받는 가장 큰 수에서 멈춘다.
+        constexpr double svg_octave_elements { 64.0 };
+        constexpr std::int32_t maximum_svg_octaves { 255 };
         // `clipPath`는 자식의 윤곽을 하나씩 합친다 (`vector_work.h`). 글은 윤곽을 짓지 않고 센다. 글자 하나의 윤곽에
         // 드는 점과, 겹쳐 놓은 두 글자가 서로 가로지르는 자리의 어림이다.
         constexpr double svg_letter_points { 24.0 };
@@ -214,6 +217,8 @@ namespace luil {
             // 문서에서 속성이 시작하는 자리와, 이 요소에 바로 적은 글의 바이트 수다.
             std::uint32_t attributes { 0 };
             std::uint32_t letters { 0 };
+            // `feTurbulence`의 옥타브 수다. 적지 않으면 하나다.
+            std::int32_t octaves { 0 };
         };
 
         struct svg_structure
@@ -656,6 +661,16 @@ namespace luil {
                 if (value.find_first_not_of("0., \t\r\n") != std::string_view::npos)
                     structure.elements[element].kind = svg_element_kind::morphology;
             }
+            else if (element_name == "feTurbulence" && name == "numOctaves")
+            {
+                // 모듈은 앞의 빈칸과 `+` 하나를 지나 정수를 읽고 그 뒤의 글은 보지 않는다. 정수로 읽히지 않으면 버린다. 거듭 적은
+                // 것은 큰 쪽이다.
+                const std::size_t start { value.find_first_not_of(" \t\r\n") };
+                const std::string written { start == std::string_view::npos ? std::string_view {} : value.substr(start + (value[start] == '+' ? 1 : 0)) };
+                std::int32_t octaves { 0 };
+                if (SkParse::FindS32(written.c_str(), &octaves) != nullptr)
+                    structure.elements[element].octaves = std::clamp(octaves, structure.elements[element].octaves, maximum_svg_octaves);
+            }
             else
             {
                 add_property_references(structure, element, name, value);
@@ -868,7 +883,7 @@ namespace luil {
                     std::size_t end { position + 1 };
                     const std::string_view element_name { read_name(text, end) };
                     const std::uint32_t index { static_cast<std::uint32_t>(structure.elements.size()) };
-                    structure.elements.push_back({ .kind = element_kind(element_name), .outline = outline_kind(element_name), .attributes = static_cast<std::uint32_t>(end) });
+                    structure.elements.push_back({ .kind = element_kind(element_name), .outline = outline_kind(element_name), .attributes = static_cast<std::uint32_t>(end), .octaves = element_name == "feTurbulence" ? 1 : 0 });
                     if (open.empty() == false)
                     {
                         open_element& parent { open.back() };
@@ -920,6 +935,8 @@ namespace luil {
             double drawn_paints { 0.0 };
             // 이어받은 흐림과 morphology의 일이다 (요소 수로 바꾼 값).
             double spread_work { 0.0 };
+            // `feTurbulence`가 잡음을 셈하는 일이다.
+            double noise_work { 0.0 };
         };
 
         // filter 안의 결과 하나를 마지막 결과까지 몇 번 그리는지 세는 것이다.
@@ -930,6 +947,8 @@ namespace luil {
             // 흐림이나 morphology면 사슬에 더한 일이고, 그 사슬에 morphology가 있는가다.
             double added { 0.0 };
             bool heavy { false };
+            // `feTurbulence`의 옥타브 수다. 다시 받으면 잡음도 다시 셈한다.
+            double octaves { 0.0 };
             double drawn { 0.0 };
         };
 
@@ -990,7 +1009,7 @@ namespace luil {
                 if (primitive.kind < svg_element_kind::primitive || primitive.kind == svg_element_kind::merge_node)
                     continue;
                 const std::uint32_t order { static_cast<std::uint32_t>(drawings.size()) };
-                drawings.emplace_back();
+                drawings.push_back({ .octaves = static_cast<double>(primitive.octaves) });
                 svg_filter_cost before { .source = false };
                 // 두 입력을 받는 primitive는 둘을 그리기 하나에서 함께 읽는다.
                 std::uint32_t read_together { 0 };
@@ -1089,6 +1108,7 @@ namespace luil {
             {
                 redrawn += result.added * std::max(result.drawn - 1.0, 0.0);
                 heavy += result.heavy ? result.added * result.drawn : 0.0;
+                largest.noise_work += result.octaves * result.drawn * svg_octave_elements;
             }
             largest.repeated = std::max(largest.evaluations - primitives, 0.0);
             largest.drawn_paints = largest.paints > 0.0 && largest.source ? largest.paints + 1.0 : largest.paints;
@@ -1670,7 +1690,7 @@ namespace luil {
                     depth += cost.depth;
                     // filter나 primitive가 칠을 정하면 그것이 요소의 칠을 덮는다. 한 벌은 위에서 세었다.
                     const double own_paints { static_cast<double>(own.patterns) * std::max(cost.drawn_paints - 1.0, 0.0) };
-                    own.called = capped_work(cost.repeated * svg_filter_evaluation_elements + cost.spread_work + own_paints);
+                    own.called = capped_work(cost.repeated * svg_filter_evaluation_elements + cost.spread_work + cost.noise_work + own_paints);
                     // 요소의 칠은 filter가 그리는 도형 수만큼 센다. 칠을 받는 수가 primitive의 수보다 많으면 그만큼으로 올린다.
                     shapes = std::max(shapes, capped_work(cost.drawn_paints));
                 }
