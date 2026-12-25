@@ -541,6 +541,9 @@ namespace mobile_demo {
         // 읽기 전용 안내 칸에 초점이 있는 채 닿은 Ctrl+Z·Ctrl+Y다. 칸이 삼키지 않고 넘긴 키를 기본 페이지가 센다.
         if (const auto undo { demo::readonly_undo_key_of(event, snapshot, kind_readonly_input) }; undo.has_value())
             return { luil::make_app_action(*undo) };
+        // 토스트는 어느 페이지에서나 뜨므로 이 키도 페이지를 가리지 않는다.
+        if (auto actions { toasts_page::route_key(event) }; actions.empty() == false)
+            return actions;
         if (event.key == luil::key_code::volume_up || event.key == luil::key_code::volume_down)
             return { luil::make_app_action(volume_key_intent { event.key == luil::key_code::volume_up, event.repeat }) };
         return {};

@@ -4,6 +4,7 @@
 // 토스트 목록과 만료 판정은 여기(앱)가 소유하고, 다른 페이지도
 // toast_request_intent로 토스트를 띄울 수 있다.
 // 토스트는 닫기 단추로 지우고, 손가락으로 누르고 있는 동안에는 만료 시계가 멈춘다 (info-bar-design.md "시계 멈춤").
+// 사라지는 토스트의 단추는 Tab 자리가 아니다. "토스트로 초점 옮기기" 단추와 셸의 F8이 `ui_command::focus_toasts`를 낸다.
 // 정보 막대가 열려 있는지는 앱 상태다. 막대는 닫기를 누르면 스스로 사라지지 않고, 이 페이지가 다음 frame에 막대를 짓지 않는다.
 // 안내 풍선은 "새 기능" 단추를 가리킨다 (teaching-tip-design.md). 손가락 칸(44)의 단추를 쓰고 뒤로 가기로도 닫힌다.
 //  - 풍선은 토스트 더미와 함께 `make_overlay`가 낸다. 대상의 보이는 자리는 셸이 넘긴 이번 frame의 root에서 찾는다.
@@ -109,6 +110,10 @@ namespace mobile_demo {
         [[nodiscard]] bool back_closes_tip() const noexcept;
         // 뒤로 가기가 풍선을 닫는 메시지다 (`ui_frame::back`). 셸은 `back_closes_tip`이 참일 때 싣는다.
         [[nodiscard]] luil::input_action back_action() const;
+
+        // 어느 페이지에서든 듣는 키다. F8이면 토스트의 단추로 초점을 옮긴다 (`ui_command::focus_toasts`). 그 밖의 키는 비운다.
+        //  - 입력 쪽 명령이라 logic을 거치지 않는다. 셸의 `on_key`가 부른다.
+        [[nodiscard]] static std::vector<luil::input_action> route_key(const luil::key_pressed_event& event);
 
         // 끝난 토스트를 목록에서 지운다 (만료 판정은 앱 몫).
         // driver의 tick이 부른다.

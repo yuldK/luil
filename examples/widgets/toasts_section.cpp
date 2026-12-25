@@ -7,6 +7,8 @@
 //   - 라이브러리는 shown_at·duration으로 끝날 무렵 흐려지게만 그린다.
 //   - 만료가 있는 토스트는 사용자가 지우고 멈출 수 있게 한다. 닫기 단추는 `dismiss`이고, 다루는 동안은
 //     라이브러리가 `attention`으로 알리면 앱이 `paused`를 세우고, 끝나면 멈춘 만큼 `shown_at`을 뒤로 민다.
+//   - 만료가 있는 토스트의 단추는 Tab 자리가 아니다. 키보드로 닫는 길은 앱이 건다: F8이 `ui_command::focus_toasts`를
+//     낸다 (app.cpp의 `widgets_policy::on_key`).
 //   - 실제로 목록에서 지우는 것은 driver의 next_tick/tick이다 (app.cpp):
 //     다음 만료 시각을 예고하면 메시지가 없어도 그 시각에 tick이 온다.
 
@@ -28,6 +30,12 @@ namespace widgets {
         title.color = luil::label_color_role::primary;
         const float title_height { luil::label_element::height_for(title) };
         column->add(std::make_unique<luil::label_element>(luil::ui_element_id { kind_text, u8"toasts-title" }, title), title_height);
+
+        luil::label_config keys {};
+        keys.text = u8"F8: 토스트의 닫기 단추로 초점 옮기기 · Esc: 온 자리로 돌아가기";
+        keys.font_size = 12.0f;
+        const float keys_height { luil::label_element::height_for(keys) };
+        column->add(std::make_unique<luil::label_element>(luil::ui_element_id { kind_text, u8"toasts-keys" }, keys), keys_height);
 
         // 심각도별 트리거 버튼. 같은 kind를 owner로 구분한다.
         luil::stack_config row_config {};
@@ -51,7 +59,7 @@ namespace widgets {
         const float row_height { luil::scaled_control_height(luil::default_ui_style().metrics.controls.control_height) };
         column->add(std::move(row), row_height);
 
-        return { std::move(column), title_height + 8.0f + row_height };
+        return { std::move(column), title_height + 8.0f + keys_height + 8.0f + row_height };
     }
 
     std::unique_ptr<luil::ui_element> build_toast_overlay(const app_state& state)
