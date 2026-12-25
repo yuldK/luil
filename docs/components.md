@@ -69,9 +69,9 @@
 | 여러 항목 선택 규칙(기준점·범위·토글) | `item_selection`, `selection_pick`, `selection_move` | [ui/selection_model.h](../include/luil/ui/selection_model.h) | [설명](keyboard-selection-design.md) |
 | 탭 선택·닫기·재정렬·컨텍스트 메뉴 | `tab_bar_element` | [ui/tab_bar_element.h](../include/luil/ui/tab_bar_element.h) | [설명](focus-group-design.md) |
 | 탭 모양·상태 표시·가운데 버튼 닫기·줄이기·한 탭씩 넘기기·견본 | `tab_bar_style`, `tab_indicator`, `tab_bar_preview` | [ui/tab_bar_element.h](../include/luil/ui/tab_bar_element.h) | [설명](tab-bar-style-design.md) |
-| 시각적 테마·강조색 선택 | theme_picker_element, accent_picker_element | [ui/theme_picker_element.h](../include/luil/ui/theme_picker_element.h) | [사용 예](demo-guide.md) |
-| 독립 토글 버튼·토글 칩 | check_style::toggle_button, check_style::toggle_chip | [ui/check_element.h](../include/luil/ui/check_element.h) | [사용 예](demo-guide.md) · [칩 앞 표시](control-detail-design.md#토글-칩의-앞-글리프와-색-견본) |
-| 메뉴 팝업 조립(필드 아래 앵커 `below` 포함) | make_menu_popup | [app/menu_popup.h](../include/luil/app/menu_popup.h) | [사용 예](demo-guide.md) |
+| 시각적 테마·강조색 선택 | `theme_picker_element`, `accent_picker_element` | [ui/theme_picker_element.h](../include/luil/ui/theme_picker_element.h) | [사용 예](demo-guide.md) |
+| 독립 토글 버튼·토글 칩 | `check_style::toggle_button`, `check_style::toggle_chip` | [ui/check_element.h](../include/luil/ui/check_element.h) | [사용 예](demo-guide.md) · [칩 앞 표시](control-detail-design.md#토글-칩의-앞-글리프와-색-견본) |
+| 메뉴 팝업 조립(필드 아래 앵커 `below` 포함) | `make_menu_popup` | [app/menu_popup.h](../include/luil/app/menu_popup.h) | [사용 예](demo-guide.md) |
 | popup의 실제 크기·배율 통지 (보이는 영역과 내용) | `ui_popup::metrics`, `popup_metrics` | [app/ui_popup.h](../include/luil/app/ui_popup.h) | [설명](popup-metrics-design.md) |
 | 시스템 항목(알림 영역 아이콘)에 붙는 popup | `ui_popup::system_anchor`, `popup_system_anchor`, `ui_platform_capabilities::system_item_popups` | [app/ui_popup.h](../include/luil/app/ui_popup.h) | [설명](popup-system-anchor-design.md) |
 | 선택 묶음(라디오 행·트랙 위에 판이 뜨는 segmented, 맞춤·채움 폭, 칸별 비활성 `choice_item::enabled`, 칸 여백 `segment_padding`, 트랙의 테 `choice_group_style`·`choice_group_config::outline`: 가는 테·없음, 고대비는 언제나 테, 고른 칸의 가장자리 `selected_edge`: 구분선·컨트롤 테두리·강조색, 비활성은 언제나 구분선) | `choice_group_element`, `choice_width` | [ui/choice_group_element.h](../include/luil/ui/choice_group_element.h) | [설명](focus-group-design.md) · [트랙의 테](tab-bar-style-design.md#슬라이더-진행-막대-선택-묶음) · [칸 여백](control-detail-design.md) |

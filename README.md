@@ -117,8 +117,11 @@ ctest --test-dir build/vs2026-tests-debug -C Debug -L desktop
 ```
 
 소스 형식은 `pwsh -File scripts/check_source_style.ps1`로 검사한다. 줄 배치는 formatter가 아니라
-손으로 맞춘다 ([코드 컨벤션](docs/code-style.md)). 문서의 저장소 상대 링크는
-`pwsh -File scripts/check_doc_links.ps1`로 검사한다.
+손으로 맞춘다 ([코드 컨벤션](docs/code-style.md)). 문서는
+`pwsh -File scripts/check_doc_links.ps1`로 검사한다. 저장소 상대 링크, 역따옴표로 적은 파일 이름과
+식별자가 저장소에 있는지, 소스의 줄 번호를 적지 않았는지, 요소가 [컴포넌트 안내](docs/components.md)에
+모두 있는지를 본다. 저장소 밖의 이름은 그 스크립트의 허용 목록에 까닭과 함께 더한다. 두 검사는
+`ctest`의 `luil_source_style`과 `luil_doc_links`로도 돈다.
 
 터치·펜의 실제 Win32 입력 경로는 선택적으로 빌드하는 `luil_pointer_integration`으로
 검증한다. 일반 `ctest`에는 포함하지 않으며, 전용 대화형 Windows 환경에서 명시적으로
