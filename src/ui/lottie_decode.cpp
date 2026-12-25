@@ -190,6 +190,8 @@ namespace luil {
         // 한 레이어에 이어 건 흐림과 그림자다. 하나마다 앞의 것을 더 넓어진 면에 다시 그려, 일이 이은 수의 세제곱으로
         // 는다. 그 세제곱에 이 값을 곱한 만큼을 객체 수에 더한다. SVG의 `svg_blur_elements`와 같은 값이다.
         constexpr double lottie_spread_objects { 256.0 };
+        // 글자마다 흐리는 글은 글자 여덟이 레이어의 흐림 하나만큼이다. 흐리는 면이 글자의 크기라 그만큼 가볍다.
+        constexpr double lottie_letters_per_spread { 8.0 };
         // 훑는 동안 접었는지를 묻는 간격이다.
         constexpr std::size_t lottie_scan_cancel_bytes { 1u << 20 };
 
@@ -1175,6 +1177,20 @@ namespace luil {
             return known && given[2] && separates;
         }
 
+        // 마스크의 feather(`f`)나 글 애니메이터의 blur(`bl`)에 0이 아닌 값을 적었는가. 키프레임이면 하나라도 그런 것이고, 값을 읽을
+        // 수 없는 꼴은 흐리는 것으로 본다.
+        [[nodiscard]] bool blurs(const json_cursor cursor)
+        {
+            for (const bool pair : { true, false })
+            {
+                json_cursor value { cursor };
+                lottie_reach reach {};
+                if (reach.read_numbers(value, pair))
+                    return reach.least != SkPoint {} || reach.most != SkPoint {};
+            }
+            return true;
+        }
+
         // 볼록한가. 합치는 쪽도 가리므로 틀림없는 것만 답하고, 둘 사이는 모르는 것이다.
         enum class outline_bend
         {
@@ -1861,6 +1877,12 @@ namespace luil {
                 amount,
                 masks,
                 mask,
+                // 글 레이어의 글(`t`)과 그 문서(`d`), 애니메이터(`a`)의 목록과 하나와 그 값이다.
+                text,
+                text_document,
+                animators,
+                animator,
+                animator_values,
             };
             struct json_frame
             {
@@ -1891,6 +1913,9 @@ namespace luil {
                 // `effect`와 `style`이 놓일 자리를 밖으로 넓히는가와, `layer`에 건 그런 것의 수다.
                 bool spreads { false };
                 std::size_t spread_count { 0 };
+                // `text`의 가장 긴 글의 글자 수와, 글자마다 흐리는가다. 레이어까지 올라간다.
+                std::size_t letters { 0 };
+                bool blurred { false };
                 // `effect`가 더하는 색 표, 셰이더가 읽는 그림과 레이어의 수, 그리고 그 효과의 이름이다.
                 std::size_t tables { 0 };
                 std::size_t shader_children { 0 };
@@ -1925,8 +1950,8 @@ namespace luil {
                 if (stack.empty())
                     return json_role::other;
                 const json_frame& parent { stack.back() };
-                if (parent.role == json_role::amount)
-                    return json_role::amount;
+                if (parent.role == json_role::amount || parent.role == json_role::text_document)
+                    return parent.role;
                 if (object)
                 {
                     switch (parent.role)
@@ -1947,6 +1972,14 @@ namespace luil {
                         return parent.children == 0 ? json_role::first_property : json_role::property;
                     case json_role::first_property:
                         return parent.key == "v" ? json_role::first_value : json_role::other;
+                    case json_role::layer:
+                        return parent.key == "t" ? json_role::text : json_role::other;
+                    case json_role::text:
+                        return parent.key == "d" ? json_role::text_document : json_role::other;
+                    case json_role::animators:
+                        return json_role::animator;
+                    case json_role::animator:
+                        return parent.key == "a" ? json_role::animator_values : json_role::other;
                     default:
                         return json_role::other;
                     }
@@ -1963,6 +1996,8 @@ namespace luil {
                     return json_role::masks;
                 if (parent.role == json_role::effect && parent.key == "ef")
                     return json_role::properties;
+                if (parent.role == json_role::text && parent.key == "a")
+                    return json_role::animators;
                 return parent.role == json_role::layer && parent.key == "sy" ? json_role::styles : json_role::other;
             };
             // 배열 하나의 레이어가 서로를 부르는 자리를 단위에 더한다. 번호가 겹치면 Skottie처럼 뒤의 것이다.
@@ -2011,6 +2046,8 @@ namespace luil {
                     unit.tables = frame.tables;
                     const double spreads { static_cast<double>(frame.spread_count) };
                     count_work(spreads * spreads * spreads * lottie_spread_objects);
+                    if (frame.blurred)
+                        count_work(static_cast<double>(frame.letters) * lottie_spread_objects / lottie_letters_per_spread);
                     layers.push_back(std::move(frame.link));
                     stack.back().tangled = stack.back().tangled || frame.tangled;
                 }
@@ -2073,6 +2110,9 @@ namespace luil {
                 {
                     add_item(stack.back().shapes, outlines, { .items = lottie_item_path, .points = frame.points, .path = frame.path_repeated ? no_lottie_position : frame.path });
                     stack.back().separate = stack.back().separate || separates_masks({ outlines.text, frame.start });
+                    // 마스크마다 제 윤곽을 따로 흐린다. 이어지지 않아 수에 비례한다.
+                    if (frame.blurred)
+                        count_work(lottie_spread_objects);
                 }
                 else if (frame.role == json_role::masks)
                 {
@@ -2080,6 +2120,11 @@ namespace luil {
                     add_item(frame.shapes, outlines, { .items = lottie_item_merge, .joins = frame.separate == false, .unites = true });
                     count_work(frame.shapes.work);
                     outlines.forget(frame.shapes);
+                }
+                else if (frame.role == json_role::text || frame.role == json_role::text_document || frame.role == json_role::animators || frame.role == json_role::animator || frame.role == json_role::animator_values)
+                {
+                    stack.back().letters = std::max(stack.back().letters, frame.letters);
+                    stack.back().blurred = stack.back().blurred || frame.blurred;
                 }
                 if (stack.empty() == false && frame.role != json_role::shape && frame.role != json_role::mask)
                 {
@@ -2141,6 +2186,12 @@ namespace luil {
                         if (shape_modifier(value))
                             ++stack[stack.size() - 2].wraps;
                         stack.back().items |= item_of(value);
+                    }
+                    if (stack.back().role == json_role::text_document && stack.back().expects_key == false && stack.back().key == "t")
+                    {
+                        // UTF-8에서 앞 바이트를 뒤따르는 바이트(`10xxxxxx`)는 글자의 시작이 아니다.
+                        const auto letters { std::ranges::count_if(value, [](const char byte) { return (static_cast<unsigned char>(byte) & 0xc0u) != 0x80u; }) };
+                        stack.back().letters = std::max(stack.back().letters, static_cast<std::size_t>(letters));
                     }
                     if (stack.back().role == json_role::effect && stack.back().expects_key == false && stack.back().key == "mn")
                     {
@@ -2261,6 +2312,10 @@ namespace luil {
                         // 셰이더에 넘기는 그림(98)과 레이어 자신(99)이다.
                         if (const std::optional<int> type { read_integer(position) }; type == 98 || type == 99)
                             ++stack[stack.size() - 3].shader_children;
+                    }
+                    else if (character == ':' && ((frame.role == json_role::mask && frame.key == "f") || (frame.role == json_role::animator_values && frame.key == "bl")))
+                    {
+                        frame.blurred = frame.blurred || blurs({ text, position });
                     }
                     else if (character == ':' && frame.role == json_role::shape && frame.key == "mm")
                     {

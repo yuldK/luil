@@ -2402,6 +2402,49 @@ TEST_CASE("Blurs and shadows chained on one Lottie layer count by the cube of th
     REQUIRE(opens(chained("ef", R"({"ty":21,"mn":"ADBE Fill","ef":[]})", 30)));
     REQUIRE(opens(chained("ef", std::string { slider_effect }, 1000)));
 
+    // 마스크의 가장자리를 흐리는 것(`f`)은 마스크마다 흐림 하나다. 이어지지 않아 수에 비례한다.
+    const auto mask = [](const std::string& more) { return R"({"mode":"a","o":{"a":0,"k":100},"pt":{"a":0,"k":{"c":true,"v":[[0,0],[4,0],[4,4]]}})" + more + "}"; };
+    const std::string feather { mask(R"(,"f":{"a":0,"k":[0,300]})") };
+    REQUIRE(opens(chained("masksProperties", feather, 1, 100)));
+    REQUIRE(opens(chained("masksProperties", feather, 1, 5000)) == false);
+    REQUIRE(opens(chained("masksProperties", feather, 30, 100)));
+    REQUIRE(opens(chained("masksProperties", feather, 50, 100)) == false);
+    REQUIRE(opens(chained("masksProperties", mask(R"(,"f":{"a":1,"k":[{"t":0,"s":[0,0]},{"t":9,"s":[9,9]}]})"), 1, 5000)) == false);
+    REQUIRE(opens(chained("masksProperties", mask(R"(,"f":{"sid":"soft"})"), 1, 5000)) == false);
+    for (const std::string_view sharp : { "", R"(,"f":{"a":0,"k":[0,0]})", R"(,"f":{"a":0,"k":0})", R"(,"f":{"a":1,"k":[{"t":0,"s":[0,0]},{"t":9,"s":[0,0]}]})" })
+    {
+        CAPTURE(sharp);
+        REQUIRE(opens(chained("masksProperties", mask(std::string { sharp }), 1, 5000)));
+    }
+
+    // 글 애니메이터의 흐림(`bl`)은 글자마다 하나다. 키프레임마다 글이 다르면 가장 긴 것이다.
+    const auto worded = [](const std::vector<std::string>& words, const std::vector<std::string>& blurs) {
+        std::string documents {};
+        for (const std::string& word : words)
+            documents += (documents.empty() ? "" : ",") + (R"({"t":)" + std::to_string(documents.size())) + R"(,"s":{"s":4,"f":"none","lh":4,"t":")" + word + "\"}}";
+        std::string animators {};
+        for (const std::string& amount : blurs)
+            animators += (animators.empty() ? "" : ",") + (R"({"s":{"t":0},"a":{"o":{"a":0,"k":50},"bl":)" + amount) + "}}";
+        return std::string { lottie_head } + R"("layers":[{"ty":5,"ind":1,"ip":0,"op":10,"st":0,"ks":{},"t":{"d":{"k":[)" + documents + R"(]},"p":{},"m":{"g":1},"a":[)" + animators + "]}}]}";
+    };
+    const std::string soft { R"({"a":0,"k":[0,400]})" };
+    const std::string still { R"({"a":0,"k":[0,0]})" };
+    const auto letters = [](const int count) { return std::string(static_cast<std::size_t>(count), 'H'); };
+    REQUIRE(opens(worded({ letters(300) }, { soft })));
+    REQUIRE(opens(worded({ letters(31000) }, { soft })));
+    REQUIRE(opens(worded({ letters(32000) }, { soft })) == false);
+    REQUIRE(opens(worded({ letters(100000) }, { soft })) == false);
+    REQUIRE(opens(worded({ letters(100000) }, { still })));
+    REQUIRE(opens(worded({ letters(100000) }, {})));
+    REQUIRE(opens(worded({ letters(32000) }, { still, R"({"a":1,"k":[{"t":0,"s":[0,0]},{"t":9,"s":[9,9]}]})" })) == false);
+    REQUIRE(opens(worded({ letters(3), letters(32000), letters(3) }, { soft })) == false);
+    // 애니메이터 여럿의 흐림은 더해져 글자마다 하나로 걸린다. 글은 바이트가 아니라 글자로 센다.
+    REQUIRE(opens(worded({ letters(20000), letters(20000) }, { soft, soft })));
+    std::string syllables {};
+    for (int index { 0 }; index < 20000; ++index)
+        syllables += "\xea\xb0\x80";
+    REQUIRE(opens(worded({ syllables }, { soft })));
+
     // 부르는 자리마다 다시 그린다.
     const auto called = [&](const int users) {
         std::string text { R"({"v":"5.7.0","fr":10,"ip":0,"op":10,"w":8,"h":8,"assets":[{"id":"a","layers":[{"ty":1,"sc":"#ff0000","sw":8,"sh":8,"ind":1,"ip":0,"op":10,"st":0,"ks":{})" };
