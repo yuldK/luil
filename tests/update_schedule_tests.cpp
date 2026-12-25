@@ -145,6 +145,14 @@ TEST_CASE("A deadline that only the drawing surface knew survives until it passe
 
     // 지난 예고는 잇지 않는다.
     CHECK(collect(schedule, base + 500ms, surfaces, published).has_value() == false);
+
+    // 되걸 때 표면이 더 늦은 예고를 답해도 이어 온 이른 것이 이긴다.
+    REQUIRE(collect(schedule, base, surfaces, published, &caller, &own).has_value());
+    const luil::ui_tree later { make_tree(base + 900ms) };
+    const std::optional<unsigned int> earliest { collect(schedule, base + 200ms, { { &later, u8"" } }, focused_on(u8"")) };
+    REQUIRE(earliest.has_value());
+    CHECK(*earliest >= 300);
+    CHECK(*earliest < 500);
 }
 
 TEST_CASE("A closed surface leaves no deadline behind", "[win32][update-schedule]")
