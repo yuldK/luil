@@ -95,6 +95,8 @@ namespace luil {
             std::uint64_t input { 0 };
             // 앱이 처리한 것을 보았는데 번호가 오지 않은 때다.
             std::optional<clock::time_point> handled_at {};
+            // 한도를 넘어 하나로 합친 글자의 수다. `ticket`과 `input`은 그 마지막 글자의 것이다.
+            std::size_t count { 1 };
         };
 
         static constexpr std::uint64_t unknown_ticket { std::numeric_limits<std::uint64_t>::max() };
@@ -185,6 +187,8 @@ namespace luil {
         [[nodiscard]] std::optional<std::u8string_view> inserted(const text_input_document& shown) const noexcept;
         // 앱이 처리한 것이 확실한 앞쪽 변경의 수다.
         [[nodiscard]] std::size_t answered(const text_input_document& committed, std::uint64_t handled, bool guessing, clock::time_point now, bool& late);
+        // 합친 글자의 앞부분만 돌아왔으면 그만큼을 던다. `before`는 그 글자들 앞의 글이다.
+        void take_landed_characters(text_input_document before, const text_input_document& committed);
         // 표나 번호로는 모르지만 돌아온 글에 이미 들어 있는 변경까지 센다. 번호를 돌려주지 않는 앱은 여러 편집을 한꺼번에 답할 수 있다.
         [[nodiscard]] std::size_t landed(const text_input_document& committed, std::uint64_t handled, std::size_t known) const;
 

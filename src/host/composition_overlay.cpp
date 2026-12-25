@@ -7,7 +7,7 @@
 
 namespace luil {
     namespace {
-        // 답하지 않은 글자를 쌓는 한도다. 멈춘 앱에 키를 눌러 두어도 끝없이 쌓지 않는다. 넘친 글자는 답이 오면 드러난다.
+        // 답하지 않은 글자를 하나씩 드는 한도다. 멈춘 앱에 키를 눌러 두어도 끝없이 쌓지 않는다. 넘친 글자는 앞의 것과 합친다.
         constexpr std::size_t character_limit { 32 };
 
         [[nodiscard]] bool same_place(const text_input_document& left, const text_input_document& right) noexcept
@@ -42,10 +42,16 @@ namespace luil {
             draft.anchor = document.anchor;
             if (change.kind == action::insert)
                 text::text_edit_insert(draft, change.text);
-            else if (change.kind == action::backspace)
-                text::text_edit_backspace(draft);
             else
-                text::text_edit_delete_word_left(draft);
+            {
+                for (std::size_t index { 0 }; index < change.count; ++index)
+                {
+                    if (change.kind == action::backspace)
+                        text::text_edit_backspace(draft);
+                    else
+                        text::text_edit_delete_word_left(draft);
+                }
+            }
             document.text = std::move(draft.text);
             document.caret = draft.caret;
             document.anchor = draft.anchor;
@@ -89,8 +95,6 @@ namespace luil {
     void composition_overlay::note_character(const char32_t character, const std::uint64_t ticket, const text_input_document& rest)
     {
         rest_ = rest;
-        if (std::ranges::count(sent_, std::uint64_t { 0 }, &change::sequence) >= static_cast<std::ptrdiff_t>(character_limit))
-            return;
         change typed {};
         if (character == U'\b')
             typed.kind = change::action::backspace;
@@ -101,6 +105,16 @@ namespace luil {
         typed.ticket = unknown_ticket;
         typed.input = ticket;
         apply(ground_, typed);
+        const bool full { std::ranges::count(sent_, std::uint64_t { 0 }, &change::sequence) >= static_cast<std::ptrdiff_t>(character_limit) };
+        if (full && sent_.back().sequence == 0 && sent_.back().kind == typed.kind)
+        {
+            change& last { sent_.back() };
+            last.text += typed.text;
+            last.ticket = typed.ticket;
+            last.input = typed.input;
+            ++last.count;
+            return;
+        }
         sent_.push_back(std::move(typed));
     }
 
@@ -181,6 +195,38 @@ namespace luil {
         return result;
     }
 
+    void composition_overlay::take_landed_characters(text_input_document before, const text_input_document& committed)
+    {
+        if (sent_.empty() || sent_.front().count == 1)
+            return;
+        change& merged { sent_.front() };
+        change one {};
+        one.kind = merged.kind;
+        std::size_t landed_count { 0 };
+        std::size_t landed_bytes { 0 };
+        std::size_t begin { 0 };
+        for (std::size_t index { 1 }; index < merged.count; ++index)
+        {
+            std::size_t end { begin };
+            if (merged.kind == change::action::insert)
+            {
+                do
+                    ++end;
+                while (end < merged.text.size() && character_start(merged.text, end) != end);
+                one.text = merged.text.substr(begin, end - begin);
+            }
+            apply(before, one);
+            begin = end;
+            if (before.text == committed.text)
+            {
+                landed_count = index;
+                landed_bytes = end;
+            }
+        }
+        merged.text.erase(0, landed_bytes);
+        merged.count -= landed_count;
+    }
+
     composition_overlay::step composition_overlay::follow(const text_input_document& committed, const std::uint64_t handled, const std::uint64_t posted, const clock::time_point now, const text_input_document* const shown, const bool written)
     {
         // 알림이 오지 않았다 (input inbox가 넘쳐 버려졌다). 처리한 것으로 보고 지금까지의 표만 기다린다.
@@ -194,8 +240,11 @@ namespace luil {
         bool late { false };
         const std::size_t known { answered(committed, handled, guessing, now, late) };
         const std::size_t done { landed(committed, handled, known) };
+        text_input_document before { std::exchange(app_, committed) };
+        for (std::size_t index { 0 }; index < done; ++index)
+            apply(before, sent_[index]);
         sent_.erase(sent_.begin(), sent_.begin() + static_cast<std::ptrdiff_t>(done));
-        app_ = committed;
+        take_landed_characters(std::move(before), committed);
 
         text_input_document next { committed };
         for (const change& waiting : sent_)
