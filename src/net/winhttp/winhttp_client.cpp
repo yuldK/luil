@@ -131,6 +131,14 @@ namespace luil::net {
             return false;
         }
 
+        // WinHTTP가 압축을 풀어 건네는 답인가. 푸는 것은 청한 두 가지(gzip·deflate)뿐이고, 그 밖의 부호화는 선의 바이트
+        // 그대로 온다.
+        [[nodiscard]] bool body_is_decoded(const request_context& current) noexcept
+        {
+            const std::u8string_view encoding { find_header(current.headers, u8"content-encoding") };
+            return current.request.decompress && (same_ascii_ci(encoding, u8"gzip") || same_ascii_ci(encoding, u8"deflate"));
+        }
+
         void read_next_chunk(request_context& current, const HINTERNET live)
         {
             if (WinHttpReadData(live, current.chunk.data(), static_cast<DWORD>(current.chunk.size()), nullptr) == FALSE)
@@ -246,13 +254,13 @@ namespace luil::net {
                 const bool bodiless { response_has_body(current.request.method, current.status_code) == false };
                 // 압축되지 않은 답의 길이가 상한을 넘으면 한 바이트도 읽지 않는다.
                 // 압축된 답에서는 헤더의 길이와 우리가 받을 몸의 길이가 다르다.
-                const bool content_encoded { current.request.decompress && find_header(current.headers, u8"content-encoding").empty() == false };
-                if (bodiless == false && content_encoded == false && current.content_length_hint > current.request.max_body_bytes)
+                const bool decoded { body_is_decoded(current) };
+                if (bodiless == false && decoded == false && current.content_length_hint > current.request.max_body_bytes)
                 {
                     finish_and_close(current, make_http_error(http_error_kind::body_too_large, u8"The response Content-Length exceeds max_body_bytes.", 0));
                     return;
                 }
-                if (bodiless == false && content_encoded == false)
+                if (bodiless == false && decoded == false)
                     current.body.reserve(std::min(current.content_length_hint, http_body_reserve_limit_bytes));
                 read_next_chunk(current, live);
                 return;
@@ -260,7 +268,13 @@ namespace luil::net {
             case WINHTTP_CALLBACK_STATUS_READ_COMPLETE: {
                 if (length == 0)
                 {
-                    // 몸이 끝났다. 걸쇠에 빈 결말을 적고 닫으면 `HANDLE_CLOSING`이 답을 낸다.
+                    // 몸이 끝났다. 상대가 덜 보내고 곱게 닫아도 WinHTTP는 오류 없이 끝만 알리므로 길이를 견준다.
+                    if (response_body_is_short(current.request.method, current.status_code, current.headers, body_is_decoded(current), current.body.size()))
+                    {
+                        finish_and_close(current, make_http_error(http_error_kind::connection_lost, u8"The response body ended before its Content-Length.", 0));
+                        return;
+                    }
+                    // 걸쇠에 빈 결말을 적고 닫으면 `HANDLE_CLOSING`이 답을 낸다.
                     finish_and_close(current, http_error {});
                     return;
                 }

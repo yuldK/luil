@@ -187,7 +187,7 @@ namespace luil::net {
         name_not_resolved,
         // 연결하지 못했다 (거절·닿지 않음).
         cannot_connect,
-        // 답을 받는 중에 연결이 끊겼다 (몸이 잘렸다).
+        // 답을 받는 중에 연결이 끊겼다 (몸이 잘렸다). 선언한 `Content-Length`보다 적게 받고 연결이 닫힌 답도 여기다.
         connection_lost,
         // TLS가 성립하지 않았다 (인증서·프로토콜). `message`에 자세한 이유가 있다.
         // https에서 http로 내려가는 재지정은 오류가 아니라 그 3xx가 답이다 (`http_redirect_policy::follow`).
