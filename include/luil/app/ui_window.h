@@ -50,11 +50,12 @@ namespace luil {
         float x { 0.0f };
         float y { 0.0f };
         //  - 저장 배치가 없는 창은 그 모니터의 작업 영역 안에 연다. 청한 크기가 작업 영역보다 크면 작업 영역으로 줄이고(최소
-        //    크기 아래로는 줄이지 않는다), 밖으로 나가면 안으로 민다. 앱은 `metrics`로 실제 크기를 받는다.
+        //    크기 아래로는 줄이지 않는다), 최소 크기보다 작으면 최소 크기로 늘린다. 밖으로 나가면 안으로 민다. 앱은
+        //    `metrics`로 실제 크기를 받는다.
         // client 크기다. 0 이하면 창을 만들지 않는다.
         float width { 0.0f };
         float height { 0.0f };
-        // 사용자가 이보다 작게 줄일 수 없는 client 크기다.
+        // 사용자가 이보다 작게 줄일 수 없는 client 크기다. 이보다 작은 창을 열려면 이 값도 함께 줄인다.
         float minimum_width { 200.0f };
         float minimum_height { 120.0f };
         std::shared_ptr<const ui_tree> tree {};
