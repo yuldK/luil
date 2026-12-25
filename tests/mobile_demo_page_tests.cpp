@@ -3639,7 +3639,8 @@ TEST_CASE("The mobile demo popups carry the chosen style and take their sizes fr
     // 열고, 스타일을 주지 않은 것과 견준다. 메뉴 줄이 있는 popup은 높이도 함께 커진다.
     const auto require_styled {
         [&](const std::u8string_view id, const bool menu_rows) {
-            static_cast<void>(build_popups_screen(popups));
+            // popup의 자리는 이 tree에 배치된 칸에서 온다. `make_popups`를 부르는 동안 살아 있어야 한다.
+            const auto screen { build_popups_screen(popups) };
             const auto open { popups.make_popups(1.0f, surface, style) };
             REQUIRE(open.size() == 1u);
             REQUIRE(open.front().id == id);
