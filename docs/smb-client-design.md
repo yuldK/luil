@@ -305,8 +305,8 @@ iOS에는 이 권한을 미리 묻거나 상태를 읽는 API가 없다. 그래�
   찾기는 `_smb._tcp`를 창 끝까지 훑고(`DNSServiceBrowse`), 인스턴스마다 호스트·포트(`DNSServiceResolve`)와 주소
   (`DNSServiceGetAddrInfo`)를 묻는다. 같은 서버가 인터페이스마다 오면 첫 것만 쓴다. 직접 mDNS와 같은 상한을 걸어 서버는 256개,
   서버 하나의 주소는 IPv4부터 16개까지다. 다만 여는 질의의 수를 묶는 것이라, 끝내 풀리지 않은 이름도 256개에 든다.
-  `.local` 풀기는 `DNSServiceGetAddrInfo` 하나로 IPv4가 오면 바로, 아니면 5초(요청의 시간 상한이 더 짧으면 그것)까지 기다린다 — 막 켠 기기·시뮬레이터의 첫 질의는 1초를 넘기도
-  한다. 풀지 못하면 `getaddrinfo`로 물러서지 않는다. 같은 시스템 서비스에 묻는 데다 끊을 수 없게 수십 초 막히기 때문이다.
+  `.local` 풀기는 `DNSServiceGetAddrInfo` 하나로 IPv4가 오면 바로, 아니면 5초(요청의 시간 상한이 더 짧으면 그것)까지 기다린다 — 첫 질의의 답이 늦을 수
+  있어서다. 풀지 못하면 `getaddrinfo`로 물러서지 않는다. 같은 시스템 서비스에 묻는 데다 도는 중에 끊을 수 없기 때문이다.
 - **앱의 Info.plist.** `NSBonjourServices`에 `_smb._tcp`를, `NSLocalNetworkUsageDescription`에 권한 창의 글을 싣는다. 목록에 없는
   서비스를 찾으면 시스템이 거절한다. 멀티캐스트 권한은 필요 없다.
 - **로컬 네트워크 권한을 거절했을 때.** 모두 `cannot_connect`다 (`native_error`는 `-EHOSTUNREACH`).

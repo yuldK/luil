@@ -91,7 +91,7 @@ adb shell setprop debug.luil.renderer "''"                     # 지운다
 
 고른 렌더러는 logcat의 `luil` 태그에 `renderer vulkan on <장치 이름>`처럼 남는다. 장치는 `vulkan device created`가 Activity마다 한 번이다.
 
-**검증 레이어.** Khronos [Vulkan-ValidationLayers](https://github.com/KhronosGroup/Vulkan-ValidationLayers/releases) 릴리스의 `android-binaries-<판>.zip`에서 `arm64-v8a/libVkLayer_khronos_validation.so`를 꺼내 `<dir>/arm64-v8a/`에 두고 debug APK에 함께 싼다. debug APK는 디버그 가능 앱이라 시스템 속성으로 레이어를 켤 수 있다. 오류는 logcat의 `VALIDATION` 태그로 나온다. 동기화 검증은 기본으로 꺼져 있으므로 `debug.vulkan.khronos_validation.validate_sync`를 `true`로 함께 켠다. 레이어 1.4.363.0으로 hello·widgets의 회전·홈·물러섬 경로에서 오류가 없고, 남는 것은 identity 전변환을 알리는 성능 경고(`WARNING-Swapchain-PreTransform`)뿐이다.
+**검증 레이어.** Khronos [Vulkan-ValidationLayers](https://github.com/KhronosGroup/Vulkan-ValidationLayers/releases) 릴리스의 `android-binaries-<판>.zip`에서 `arm64-v8a/libVkLayer_khronos_validation.so`를 꺼내 `<dir>/arm64-v8a/`에 두고 debug APK에 함께 싼다. debug APK는 디버그 가능 앱이라 시스템 속성으로 레이어를 켤 수 있다. 오류는 logcat의 `VALIDATION` 태그로 나온다. 동기화 검증은 기본으로 꺼져 있으므로 `debug.vulkan.khronos_validation.validate_sync`를 `true`로 함께 켠다. identity 전변환을 쓰므로 회전된 표면에서는 그것을 알리는 성능 경고(`WARNING-Swapchain-PreTransform`)가 난다.
 
 ```powershell
 examples\android\gradlew.bat -p examples\android :app:assembleHelloDebug -Pluil.vulkanLayerDirectory=<dir>

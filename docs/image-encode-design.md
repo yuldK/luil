@@ -12,7 +12,7 @@
 
 ## 형식마다 함수가 따로다
 
-형식을 값으로 받는 함수 하나로 두면 그 함수가 세 인코더를 모두 참조한다. 그러면 PNG만 쓰는 앱도 JPEG·WebP 인코더를 싣는다. 함수마다 파일을 나누면(`src/ui/image_encode_png.cpp` 등) **앱이 부른 형식의 인코더만** 실행 파일에 들어온다. skia-prep의 실측으로 Release 실행 파일에서 PNG는 약 0.13 MB, JPEG는 약 0.27 MB가 는다 (win-x64, skia-prep `docs/skia-build.md` 6.6). 부르지 않으면 늘지 않는다.
+형식을 값으로 받는 함수 하나로 두면 그 함수가 세 인코더를 모두 참조한다. 그러면 PNG만 쓰는 앱도 JPEG·WebP 인코더를 싣는다. 함수마다 파일을 나누면(`src/ui/image_encode_png.cpp` 등) **앱이 부른 형식의 인코더만** 실행 파일에 들어온다. 부르지 않으면 늘지 않는다.
 
 클립보드에 그림을 넣는 요청(`clipboard_data_copy_request`)도 같은 이유로 PNG를 앱에게서 받는다. 창 계층은 픽셀만 읽어 `CF_DIBV5`를 짓고, "PNG" 형식을 싣고 싶은 앱만 logic thread에서 `encode_png`를 불러 요청에 담는다 ([그림 클립보드](image-clipboard-design.md)).
 
@@ -24,7 +24,7 @@
 - 품질은 0–100이고, 범위 밖은 끝으로 자른다. 실패가 아니다.
 - 색은 sRGB로 적는다.
 - SVG에서 온 벡터 그림은 그 크기(`width`·`height`)로 투명 바탕에 한 번 펴서 인코딩한다. 더 큰 픽셀이 필요하면 상한을 크게 주어 다시 읽는다.
-- 동기 CPU 작업이다. 창·GPU·COM을 요구하지 않으므로 어느 thread에서든 부를 수 있고, 큰 그림은 수십 ms가 걸리므로 logic thread나 worker에서 부른다.
+- 동기 CPU 작업이다. 창·GPU·COM을 요구하지 않으므로 어느 thread에서든 부를 수 있고, 큰 그림은 frame 하나를 넘기므로 logic thread나 worker에서 부른다.
 
 ## 바이트 한도
 
