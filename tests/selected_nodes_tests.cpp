@@ -2302,6 +2302,50 @@ TEST_CASE("media: a snapshot of a failed player carries the reason until the nex
     player->stop();
 }
 
+TEST_CASE("media: a failed open stops the source that was playing and a later open plays again", "[selected][media]")
+{
+    using luil::win32::media_state;
+    require_media_foundation();
+    const luil::win32::com_sta_scope com {};
+    const temporary_file audio { ".wav", silent_wav(20000ms) };
+    const temporary_file gone { ".mp4", std::string {} };
+    std::filesystem::remove(gone.file());
+    media_log log {};
+    std::u8string error {};
+    auto player { luil::win32::media_player::create({ .deliver = [&](luil::win32::media_event event) { log.push(std::move(event)); } }, error) };
+    REQUIRE(player != nullptr);
+    REQUIRE(player->volume(0.0f, true, error));
+    REQUIRE(player->open(audio.path(), error));
+    REQUIRE(await_state(log, media_state::ready));
+    REQUIRE(player->play(error));
+    REQUIRE(await_state(log, media_state::playing));
+    REQUIRE(pump_until([&] { return player->snapshot().position > 200ms; }));
+
+    REQUIRE(player->open(gone.path(), error));
+    REQUIRE(pump_until([&] { return log.saw(media_state::failed); }));
+    const auto failed_at { log.snapshot().size() };
+    // 떼는 일은 비동기라 먼저 가라앉힌 뒤에 자리를 견준다.
+    pump_until([] { return false; }, 300ms);
+    const auto settled { player->snapshot().position };
+    pump_until([] { return false; }, 700ms);
+    CHECK(player->snapshot().position == settled);
+    CHECK(log.snapshot().size() == failed_at);
+    // 뗀 원본은 조작으로도 되살아나지 않는다. 재생할 것이 없다는 실패가 온다.
+    (void)player->play(error);
+    pump_until([] { return false; }, 700ms);
+    CHECK(player->snapshot().position == settled);
+    CHECK(player->snapshot().state == media_state::failed);
+
+    const auto count = [&log](const media_state state) { return std::ranges::count_if(log.snapshot(), [state](const auto& e) { return e.state == state; }); };
+    const auto failures { count(media_state::failed) };
+    REQUIRE(player->open(audio.path(), error));
+    REQUIRE(pump_until([&] { return count(media_state::ready) == 2; }));
+    REQUIRE(player->play(error));
+    REQUIRE(pump_until([&] { return count(media_state::playing) == 2 && player->snapshot().position > 100ms; }));
+    CHECK(count(media_state::failed) == failures);
+    player->stop();
+}
+
 TEST_CASE("media: opening twice keeps only the latest source", "[selected][media]")
 {
     require_media_foundation();
@@ -2624,6 +2668,13 @@ TEST_CASE("media: an event without an item is judged by the opening state", "[se
     CHECK(luil::win32::media_event_outdated(created.header, 2, true));
     created.dwUserData = 2;
     CHECK_FALSE(luil::win32::media_event_outdated(created.header, 2, true));
+
+    // 매체를 떼는 일은 앞 원본의 것이라, 떼지 못했어도 새 원본의 실패가 아니다.
+    for (const HRESULT status : { S_OK, E_FAIL })
+    {
+        CHECK(outdated<MFP_MEDIAITEM_CLEARED_EVENT>(MFP_EVENT_TYPE_MEDIAITEM_CLEARED, nullptr, true, status));
+        CHECK(outdated<MFP_MEDIAITEM_CLEARED_EVENT>(MFP_EVENT_TYPE_MEDIAITEM_CLEARED, nullptr, false, status));
+    }
 
     MFP_ERROR_EVENT failed {};
     failed.header.eEventType = MFP_EVENT_TYPE_ERROR;

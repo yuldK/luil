@@ -60,7 +60,7 @@ $player = '.\build\vs2026-examples-release\examples\Release\luil_video.exe'
 
 ## Windows의 재생 사건
 
-`media_player`는 MFPlay다. MFPlay는 사건을 자기 thread의 큐로 나르므로 새 원본을 연 뒤에도 앞 원본의 사건이 늦게 온다. 사건의 매체 항목으로 지금 `open`의 것인지 가려 앞 원본의 것은 버리고, 항목 없는 재생·끝 사건은 여는 중이면 앞 원본의 것으로 본다. 매체 항목을 싣지 않는 오류 사건은 가릴 수 없어 지금 원본의 것으로 본다. 버리면 앱이 실패를 모르기 때문이다. 그래서 `open` 직후에 앞 원본의 오류가 새 원본의 실패로 나갈 수 있다 ([`media_player_events.h`](../src/win32/media_player_events.h)).
+`media_player`는 MFPlay다. `open`은 새 원본을 청하기 전에 앞 원본을 뗀다. 떼지 않으면 새 원본을 열지 못했을 때 앞 원본이 계속 재생되고, 멈추기만 하면 뒤의 `play`가 앞 원본을 다시 튼다. MFPlay는 사건을 자기 thread의 큐로 나르므로 새 원본을 연 뒤에도 앞 원본의 사건이 늦게 온다. 사건의 매체 항목으로 지금 `open`의 것인지 가려 앞 원본의 것은 버리고, 항목 없는 재생·끝 사건은 여는 중이면 앞 원본의 것으로 본다. 매체 항목을 싣지 않는 오류 사건은 가릴 수 없어 지금 원본의 것으로 본다. 버리면 앱이 실패를 모르기 때문이다. 그래서 `open` 직후에 앞 원본의 오류가 새 원본의 실패로 나갈 수 있다 ([`media_player_events.h`](../src/win32/media_player_events.h)).
 
 ## macOS
 

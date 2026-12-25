@@ -49,6 +49,8 @@ namespace luil::win32 {
         media_player& operator=(const media_player&) = delete;
         ~media_player();
         [[nodiscard]] static std::unique_ptr<media_player> create(media_player_config config, std::u8string& error);
+        // 앞 원본의 재생을 멈추고 떼어 낸 뒤 새 원본을 연다. 여는 데 실패해도 앞 원본으로 돌아가지 않는다.
+        // 원본 글이 잘못돼(빈 글, NUL, UTF-8이 아닌 글) 거절하면 앞 원본을 건드리지 않는다.
         [[nodiscard]] bool open(std::u8string_view source, std::u8string& error);
         [[nodiscard]] bool play(std::u8string& error);
         [[nodiscard]] bool pause(std::u8string& error);
