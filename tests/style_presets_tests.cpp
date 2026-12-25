@@ -72,8 +72,8 @@ TEST_CASE("The preset lists start with the default and continue in id order", "[
             CAPTURE(narrow(info.id));
             CHECK(info.built_in);
             CHECK(info.label.empty() == false);
-            // 설명은 프리셋 파일의 선택 키다. 기본과 저장소의 프리셋은 모두 적는다.
-            if (repository_presets || info.id == u8"default")
+            // 설명은 프리셋 파일의 선택 키다. 기본 프리셋은 늘 적는다.
+            if (info.id == u8"default")
                 CHECK(info.description.empty() == false);
         }
     }
@@ -177,45 +177,74 @@ TEST_CASE("Every color scheme starts with an accent of its own list", "[theme][p
     }
 }
 
+namespace {
+    // 프리셋의 이름과 설명이 두 언어에서 다르고, 강조색의 이름도 지금 언어의 것인지 본다. `ids`에 든 프리셋만 본다.
+    void check_translated_names(const luil_test::text_languages_guard& guard, const std::set<std::u8string>& ids)
+    {
+        guard.use(u8"ko");
+        const std::vector<luil::style_preset_info> korean_colors { luil::color_schemes() };
+        const std::vector<luil::style_preset_info> korean_shapes { luil::shape_styles() };
+        guard.use(u8"en-GB");
+        const std::vector<luil::style_preset_info> english_colors { luil::color_schemes() };
+        const std::vector<luil::style_preset_info> english_shapes { luil::shape_styles() };
+
+        for (const auto& [korean, english] : { std::pair { korean_colors, english_colors }, std::pair { korean_shapes, english_shapes } })
+        {
+            REQUIRE(ids_of(korean) == ids_of(english));
+            for (std::size_t index { 0 }; index < korean.size(); ++index)
+            {
+                if (ids.contains(korean[index].id) == false)
+                    continue;
+                CAPTURE(narrow(korean[index].id));
+                CHECK(korean[index].label != english[index].label);
+                CHECK(korean[index].description != english[index].description);
+            }
+        }
+
+        // 카탈로그 밖의 강조색 이름도 프리셋의 표에서 찾는다.
+        for (const luil::style_preset_info& info : english_colors)
+        {
+            if (ids.contains(info.id) == false)
+                continue;
+            const std::shared_ptr<const luil::ui_color_scheme> scheme { luil::find_color_scheme(info.id) };
+            for (const luil::accent_definition& accent : luil::accents_of(*scheme))
+            {
+                CAPTURE(narrow(info.id), narrow(accent.id));
+                CHECK(luil::accent_label(accent).empty() == false);
+                CHECK(luil::accent_label(accent) != accent.label);
+            }
+        }
+    }
+}
+
 TEST_CASE("Preset and accent names follow the library language", "[theme][presets][i18n]")
 {
     const luil_test::text_languages_guard guard {};
+    check_translated_names(guard, { u8"default" });
+
     guard.use(u8"ko");
-    const std::vector<luil::style_preset_info> korean_colors { luil::color_schemes() };
-    const std::vector<luil::style_preset_info> korean_shapes { luil::shape_styles() };
+    CHECK(luil::color_schemes().front().label == u8"기본");
     guard.use(u8"en-GB");
-    const std::vector<luil::style_preset_info> english_colors { luil::color_schemes() };
-    const std::vector<luil::style_preset_info> english_shapes { luil::shape_styles() };
+    CHECK(luil::color_schemes().front().label == u8"Default");
+}
 
-    for (const auto& [korean, english] : { std::pair { korean_colors, english_colors }, std::pair { korean_shapes, english_shapes } })
+// 다른 폴더의 프리셋은 설명을 적지 않거나 이름을 한 언어로만 적어도 된다.
+TEST_CASE("Every repository preset has a description and names in both languages", "[theme][presets][i18n]")
+{
+    if (repository_presets == false)
+        SKIP("The presets come from another folder.");
+    std::set<std::u8string> ids {};
+    for (const std::vector<luil::style_preset_info>& infos : { luil::color_schemes(), luil::shape_styles() })
     {
-        REQUIRE(ids_of(korean) == ids_of(english));
-        for (std::size_t index { 0 }; index < korean.size(); ++index)
+        for (const luil::style_preset_info& info : infos)
         {
-            CAPTURE(narrow(korean[index].id));
-            // 다른 폴더의 프리셋은 이름을 한 언어로만 적어도 된다.
-            if (repository_presets == false && korean[index].id != u8"default")
-                continue;
-            CHECK(korean[index].label != english[index].label);
-            CHECK(korean[index].description != english[index].description);
+            CAPTURE(narrow(info.id));
+            CHECK(info.description.empty() == false);
+            ids.insert(info.id);
         }
     }
-    CHECK(korean_colors.front().label == u8"기본");
-    CHECK(english_colors.front().label == u8"Default");
-
-    // 카탈로그 밖의 강조색 이름도 프리셋의 표에서 찾는다.
-    for (const luil::style_preset_info& info : english_colors)
-    {
-        if (repository_presets == false && info.id != u8"default")
-            continue;
-        const std::shared_ptr<const luil::ui_color_scheme> scheme { luil::find_color_scheme(info.id) };
-        for (const luil::accent_definition& accent : luil::accents_of(*scheme))
-        {
-            CAPTURE(narrow(info.id), narrow(accent.id));
-            CHECK(luil::accent_label(accent).empty() == false);
-            CHECK(luil::accent_label(accent) != accent.label);
-        }
-    }
+    const luil_test::text_languages_guard guard {};
+    check_translated_names(guard, ids);
 }
 
 TEST_CASE("The touch shape uses the finger sizes and only resizes the default look", "[theme][presets][control-sizes]")
