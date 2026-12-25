@@ -25,7 +25,7 @@ Windows 앱은 `luil::luil`을 링크하고 논리 스레드에 `luil::win32::vi
 | 생성 | `create`. 실패하면 null과 `error` | 생성자. OS 자원은 `open`이 만든다 |
 | 원본 | UTF-8의 파일 경로·URL | 로컬 파일의 `std::filesystem::path` |
 | 조작의 실패 | `false`와 `error` | `state()`의 `failed`와 `error()` |
-| 비동기 실패 | `deliver`의 `failed` 사건. `snapshot()`도 `failed`인 동안 같은 `error`·`native_error`를 담는다 | `update`가 알아내 `failed`로 둔다 |
+| 비동기 실패 | `deliver`의 `failed` 사건. `snapshot()`도 `failed`인 동안 같은 `error`·`native_error`를 담는다. 여는 데 실패한 뒤의 조작은 앞 원본을 되살리지 않고 상태는 `failed`로 끝나며, 그때 어떤 사건이 오는지는 플랫폼의 재생기에 달려 있어 정해 두지 않는다 | `update`가 알아내 `failed`로 둔다 |
 | 되감기 | `rewind` | `stop` |
 | 닫기 | `stop`이나 소멸. 다시 열지 못한다 | `close`나 소멸. `close`한 재생기는 다시 연다 |
 

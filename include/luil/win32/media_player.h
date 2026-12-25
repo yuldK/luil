@@ -29,7 +29,8 @@ namespace luil::win32 {
 
     // Windows Media Foundation(MFPlay)이다. 모든 공개 메서드와 소멸은 COM을 초기화한 같은 UI thread에서 부른다
     // (Debug 빌드는 assert한다).
-    // macOS는 AVPlayer이고 같은 메서드를 메인 thread에서 부른다. 사건의 차례와 뜻은 두 플랫폼이 같다.
+    // macOS는 AVPlayer이고 같은 메서드를 메인 thread에서 부른다. 사건의 차례와 뜻은 두 플랫폼이 같다
+    // (여는 데 실패한 뒤의 조작만 예외다. 아래 '실패 뒤의 조작').
     // 파일 경로·URL을 열고 OS 코덱으로 재생한다. DRM·자막·녹화는 이 API의 범위 밖이다.
     //
     // `video_frame_player`와 thread·생성·오류 방식이 다르다. 이쪽은 창에 네이티브 표면을 두므로 창의 UI thread에 묶이고,
@@ -41,6 +42,9 @@ namespace luil::win32 {
     //  - 오류: 부른 자리에서 거절하면 `false`와 `error`다. `open`의 `true`는 요청을 받았다는 뜻이며, 그 뒤의 실패는
     //    `deliver`의 `failed` 사건(`error`·`native_error`)으로 온다. 상태가 `failed`인 동안 `snapshot()`도 같은 까닭을 담는다.
     //    다시 `open`하면 지워진다. 글은 `set_text_languages`로 고른 언어의 라이브러리 문구이고, OS가 낸 실패면 그 코드가 든다.
+    //  - 실패 뒤의 조작: 여는 데 실패한 뒤의 `play`·`pause`·`rewind`·`seek`는 앞 원본을 되살리지 않고 상태는 `failed`로 끝난다.
+    //    그때 어떤 사건이 오는지는 플랫폼의 재생기에 달려 있어 정해 두지 않는다 (Windows는 `failed`가 다시 오고, `rewind`는 그
+    //    앞에 `stopped`가 한 번 올 수 있다). 앱은 실패 뒤의 조작에 기대지 말고 다시 `open`한다.
     //  - 닫기: `stop()`이나 소멸이다. UI thread에서 한다.
     class media_player final
     {
