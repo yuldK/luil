@@ -441,6 +441,7 @@ TEST_CASE("The close message survives a saturated app inbox", "[win32][host][shu
         // 종료 신호가 포화에 삼켜지면 이 둘이 함께 무너진다:
         // 종료 저장이 돌지 않고, 대기 상한 3초를 통째로 헛태운다.
         REQUIRE(driver.closed.load());
+        // 종료가 `shutdown_limit`(3000ms)을 통째로 태우지 않고 끝났는지를 잰다.
         REQUIRE(elapsed < 2500ms);
         // gate가 열린 뒤 막혀 있던 소비가 실제로 풀렸다는 확인이다.
         REQUIRE(driver.handled.load() > 0);
@@ -834,6 +835,7 @@ TEST_CASE("Shutdown finishes cleanup even when driver callbacks throw", "[win32]
         }
         const std::chrono::milliseconds elapsed { std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started) };
         // 콜백이 던져도 close와 join은 실행되어야 파괴가 제때 끝난다.
+        // 종료가 `shutdown_limit`(3000ms)을 통째로 태우지 않고 끝났는지를 잰다.
         REQUIRE(elapsed < 2500ms);
     };
 
@@ -861,6 +863,7 @@ TEST_CASE("Cancel frees a stalled driver within the shutdown budget", "[win32][h
     const std::chrono::milliseconds elapsed { std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started) };
     REQUIRE(driver.cancelled.load());
     REQUIRE(driver.closed.load());
+    // 종료가 `shutdown_limit`(3000ms)을 통째로 태우지 않고 끝났는지를 잰다.
     REQUIRE(elapsed < 2500ms);
 }
 

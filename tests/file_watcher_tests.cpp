@@ -700,6 +700,7 @@ TEST_CASE("Stop ends within the budget when idle and during a burst", "[file_wat
         static_cast<void>(add(*watcher, folder.text(), luil::file_watch_scope::subtree));
         const auto begin { std::chrono::steady_clock::now() };
         watcher->stop();
+        // `stop`이 예산(`stop_budget` 1000ms)에 여유를 더한 시간 안에 돌아왔는지를 잰다.
         REQUIRE(std::chrono::steady_clock::now() - begin < 1500ms);
     }
 
@@ -720,6 +721,7 @@ TEST_CASE("Stop ends within the budget when idle and during a burst", "[file_wat
     writing.store(false);
     writer.join();
     REQUIRE(bursting);
+    // `stop`이 예산(`stop_budget` 1000ms)에 여유를 더한 시간 안에 돌아왔는지를 잰다.
     REQUIRE(took < 1500ms);
 }
 
@@ -860,6 +862,7 @@ TEST_CASE("A folder that does not answer holds back neither the other watches no
 
     const auto begin { std::chrono::steady_clock::now() };
     watcher->stop();
+    // `stop`이 예산(`stop_budget` 1000ms)에 여유를 더한 시간 안에 돌아왔는지를 잰다.
     REQUIRE(std::chrono::steady_clock::now() - begin < 1500ms);
     REQUIRE(blocked.wait_left() == ERROR_OPERATION_ABORTED);
     waiting.thread.join();
@@ -904,6 +907,7 @@ TEST_CASE("Stop leaves behind an open that cannot be cancelled", "[file_watch][p
     REQUIRE(blocked.wait_entered());
     const auto begin { std::chrono::steady_clock::now() };
     watcher->stop();
+    // `stop`이 예산(`stop_budget` 200ms)에 여유를 더한 시간 안에 돌아왔는지를 잰다.
     REQUIRE(std::chrono::steady_clock::now() - begin < 1500ms);
     waiting.thread.join();
     REQUIRE_FALSE(waiting.ticket);
@@ -1019,6 +1023,7 @@ TEST_CASE("Adding from deliver opens the folder and stop still ends it", "[file_
         REQUIRE(blocked.wait_entered());
         const auto begin { std::chrono::steady_clock::now() };
         watcher->stop();
+        // `stop`이 예산(`stop_budget` 1000ms)에 여유를 더한 시간 안에 돌아왔는지를 잰다.
         REQUIRE(std::chrono::steady_clock::now() - begin < 1500ms);
         REQUIRE(refused.load());
     }

@@ -10,6 +10,8 @@
 // 처리기가 스스로 내는 오류 답(`smb2_cmd_error_reply_async`)이 여기 있다.
 #include <smb2/libsmb2-raw.h>
 
+#include <unistd.h>
+
 #include <algorithm>
 #include <chrono>
 #include <csignal>
@@ -36,7 +38,8 @@
 //    `shares-locked`는 파이프를 여는 것부터 STATUS_ACCESS_DENIED로 거절한다.
 //  - 공유 이름이 `sealed`면 공유가 암호화를 요구한다고 알린다. 공유의 내용은 같다.
 //  - `drop-once` 폴더를 처음 열면 답하지 않고 연결을 끊는다 (끊긴 연결의 재시도 자리). 그다음부터는 빈 폴더다.
-//  - `slow` 폴더는 열기에 2초가 걸린다 (취소·정지 자리). 그동안 서버 전체가 멈춘다.
+//  - `slow` 폴더는 열기에 2초가 걸린다 (취소·정지 자리). 그동안 서버 전체가 멈춘다. 셋째 인자로 파일 번호를 받았으면 열기 시작할
+//    때마다 거기에 한 바이트를 쓴다.
 //  - `locked`를 열면 STATUS_ACCESS_DENIED로, `link`를 열면 링크에서 멈췄다(STATUS_STOPPED_ON_SYMLINK)고 답한다. 링크가 가리키는 곳은
 //    싣지 않는다. 둘 다 목록에는 없다.
 //  - 첫 인자는 들을 포트다. 시험이 SIGKILL로 거둔다.
@@ -67,6 +70,8 @@ namespace {
     constexpr std::string_view share_pipe_name { "srvsvc" };
 
     share_pipe pipe_mode { share_pipe::none };
+    // `slow`를 열기 시작한 것을 알릴 파일 번호다. 음수면 알리지 않는다.
+    int slow_notice { -1 };
     // 목록에 답하는 Win32 오류 번호다. 0이면 성공이다.
     std::uint32_t pipe_error { 0 };
     // 파이프의 답이다. libsmb2가 답을 지으며 옮겨 담을 때까지 살아 있어야 한다.
@@ -329,6 +334,14 @@ namespace {
         return 1;
     }
 
+    // 시험이 잠으로 어림하지 않고 `slow`를 여는 때를 알게 한다. 듣는 쪽이 없으면 쓰기가 실패할 뿐이다 (SIGPIPE는 `main`이 막는다).
+    void announce_slow()
+    {
+        const char byte { 1 };
+        if (slow_notice >= 0 && ::write(slow_notice, &byte, 1) != 1)
+            slow_notice = -1;
+    }
+
     int on_create(smb2_server*, smb2_context* const context, smb2_create_request* const request, smb2_create_reply* const reply)
     {
         if (request == nullptr || reply == nullptr)
@@ -342,7 +355,10 @@ namespace {
             return 1;
         }
         if (path == "slow")
+        {
+            announce_slow();
             std::this_thread::sleep_for(std::chrono::seconds { 2 });
+        }
         if (path == "locked" || (path == share_pipe_name && pipe_mode == share_pipe::locked))
             return refuse_create(context, SMB2_STATUS_ACCESS_DENIED);
         if (path == "link")
@@ -498,6 +514,8 @@ int main(const int argc, char** const argv)
         pipe_mode = share_pipe::refuses;
         pipe_error = mode == "shares-denied" ? 5u : 124u;
     }
+    if (argc > 3)
+        slow_notice = std::atoi(argv[3]);
     handlers.authorize_user = on_authorize;
     handlers.session_established = on_session;
     handlers.logoff_cmd = on_logoff;

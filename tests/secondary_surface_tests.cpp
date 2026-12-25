@@ -1592,6 +1592,11 @@ namespace {
     {
     };
 
+    // 앞서 게시한 배치가 모두 처리됐다는 표식이다. 앱 메시지는 게시한 차례대로 처리된다.
+    struct placement_marker
+    {
+    };
+
     // 보조 창이 알린 배치를 받아 적는 logic이다.
     class placement_driver final : public luil::logic_driver
     {
@@ -1603,6 +1608,8 @@ namespace {
                 last = seen->value;
                 ++reports;
             }
+            if (message.get<placement_marker>() != nullptr)
+                ++markers;
             if (message.get<placement_close>() != nullptr)
                 closed.store(true);
         }
@@ -1619,6 +1626,7 @@ namespace {
             return closed.load();
         }
         std::atomic<int> reports { 0 };
+        std::atomic<int> markers { 0 };
         luil::window_placement last {};
         std::atomic<bool> closed { false };
     };
@@ -1642,11 +1650,14 @@ TEST_CASE("A secondary window reports its placement when moving ends and when it
 
     ShowWindow(window.handle(), SW_SHOWNOACTIVATE);
     surface.track_placement(true);
-    const auto wait_for = [&driver, &window](const int count) {
+    const auto dispatch_signals = [&window] {
         MSG message {};
         constexpr UINT signal { luil::win32::placement_changed_message };
         while (PeekMessageW(&message, window.handle(), signal, signal, PM_REMOVE))
             DispatchMessageW(&message);
+    };
+    const auto wait_for = [&driver, &dispatch_signals](const int count) {
+        dispatch_signals();
         const auto deadline { std::chrono::steady_clock::now() + std::chrono::seconds { 3 } };
         while (driver.reports.load() < count && std::chrono::steady_clock::now() < deadline)
             std::this_thread::sleep_for(std::chrono::milliseconds { 1 });
@@ -1675,7 +1686,12 @@ TEST_CASE("A secondary window reports its placement when moving ends and when it
     static_cast<void>(surface.adopt(source));
     surface.post_placement();
     SendMessageW(window.handle(), WM_EXITSIZEMOVE, 0, 0);
-    std::this_thread::sleep_for(std::chrono::milliseconds { 20 });
+    dispatch_signals();
+    host.post_app_message(luil::app_message { placement_marker {} });
+    const auto deadline { std::chrono::steady_clock::now() + std::chrono::seconds { 3 } };
+    while (driver.markers.load() == 0 && std::chrono::steady_clock::now() < deadline)
+        std::this_thread::sleep_for(std::chrono::milliseconds { 1 });
+    REQUIRE(driver.markers.load() == 1);
     REQUIRE(driver.reports.load() == 3);
     host.shutdown();
 }
