@@ -115,3 +115,45 @@ expect_violation("A line that ends with an operator" "const bool both { first &&
 expect_violation("A one-value json brace" "json copy { other }\n" "one-element array")
 expect_violation("A template on the signature line" "template <typename value_type> void run();\n" "must be on separate lines")
 expect_violation("A joined empty body" "void run()\n    {}\n" "An empty body on its own line")
+
+# 사용자 홈 폴더의 경로는 확장자와 폴더를 가리지 않고 잡는다.
+#  - 이 파일도 저장소 검사가 읽는다. 걸리는 경로를 글자 그대로 적지 않고 이름을 끼워 만든다.
+set(account "hong.gildong")
+function(expect_home_path name path)
+    write_source("${name}" "첫 줄\n${path}\n")
+    expect_check("${path} in ${name}" fail)
+    expect_output("${path} in ${name}" "Home folder path of '${account}'")
+    get_filename_component(file_name "${name}" NAME)
+    expect_output("${path} in ${name}" "${file_name}:2")
+    file(REMOVE "${root}/${name}")
+endfunction()
+
+expect_home_path("docs/note.md" "C:\\Users\\${account}\\work")
+expect_home_path("src/path.cpp" "// \"c:\\\\users\\\\${account}\\\\work\"")
+expect_home_path("scripts/tool.py" "C:/Users/${account}/work")
+expect_home_path("scripts/tool.ps1" "/c/Users/${account}/work")
+expect_home_path("tests/Sample.java" "/Users/${account}/work")
+expect_home_path("tests/sample.txt" "file:///home/${account}/work")
+expect_home_path("LICENSE" "/home/${account}")
+
+# 지어낸 이름, 자리표시자, 홈 폴더가 아닌 절대 경로는 쓸 수 있다.
+write_source("docs/allowed.md" "C:\\Users\\someone\\a.txt\n/Users/me/a.txt\nC:\\Users\\<user>\\a.txt\n/home/$USER/a.txt\n%SystemDrive%\\Users\\%USERNAME%\nC:\\Program Files\\Tool\\tool.exe\nD:\\work\\a.txt\n")
+expect_check("Made-up names and placeholders" pass)
+file(REMOVE "${root}/docs/allowed.md")
+
+# git 작업 트리에서는 git이 아는 파일을 본다. 형식 검사가 건너뛰는 third_party도 보고, 무시하는 파일은 보지 않는다.
+find_program(git_executable NAMES git NO_CACHE)
+if(git_executable)
+    set(root "${BINARY_DIR}/source-style-check-repository")
+    file(REMOVE_RECURSE "${root}")
+    file(MAKE_DIRECTORY "${root}")
+    execute_process(COMMAND "${git_executable}" init --quiet "${root}" COMMAND_ERROR_IS_FATAL ANY)
+    write_source(".gitignore" "/ignored.txt\n")
+    write_source("ignored.txt" "/home/${account}/work\n")
+    expect_check("A home folder path in an ignored file" pass)
+    expect_home_path("third_party/notice.txt" "/home/${account}/work")
+    # ASCII 밖 이름의 파일도 찾아 읽는다. 출력의 파일 이름은 콘솔의 코드 페이지를 따르므로 계정 이름만 본다.
+    write_source("docs/한글 이름.txt" "/home/${account}/work\n")
+    expect_check("A home folder path in a file with a Korean name" fail)
+    expect_output("A home folder path in a file with a Korean name" "Home folder path of '${account}'")
+endif()
