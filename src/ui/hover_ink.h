@@ -31,7 +31,7 @@ namespace luil {
         return drop_here && context.theme == color_theme::high_contrast;
     }
 
-    // 놓을 자리로 선 행이 삼각형에게 줄 팔레트다. 삼각형은 끄는 동안 행의 채움을 보지 않고 쉼의 두 글자색으로 그린다.
+    // 고대비의 채움이 깔린 행이 삼각형에게 줄 팔레트다. 삼각형은 끄는 동안 행의 채움을 보지 않고 쉼의 두 글자색으로 그린다.
     [[nodiscard]] inline ui_color_palette paired_glyph_palette(const ui_color_palette& palette) noexcept
     {
         ui_color_palette paired { palette };

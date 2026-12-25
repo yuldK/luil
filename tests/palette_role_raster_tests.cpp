@@ -69,6 +69,19 @@ namespace {
         return colors;
     }
 
+    // 밝은 바탕과 검은 바탕의 고대비다. 채움과 쉼의 글자색이 서로 가까운 쪽이 두 벌에서 반대다.
+    [[nodiscard]] std::vector<luil::high_contrast_colors> system_color_sets()
+    {
+        luil::high_contrast_colors black { system_colors() };
+        black.window_background = luil::make_ui_color(0, 0, 0);
+        black.window_foreground = luil::make_ui_color(255, 255, 255);
+        black.highlight_background = luil::make_ui_color(26, 235, 255);
+        black.highlight_foreground = luil::make_ui_color(0, 0, 0);
+        black.button_background = black.window_background;
+        black.button_foreground = black.window_foreground;
+        return { system_colors(), black };
+    }
+
     // 글자마다 같은 직사각형인 글꼴이다. core test에는 OS 글꼴이 없어 글자색을 보려면 직접 지어야 한다.
     [[nodiscard]] sk_sp<SkTypeface> block_typeface()
     {
@@ -1180,27 +1193,14 @@ namespace {
     const luil::rect_f table_slot { 0.0f, 0.0f, 400.0f, 190.0f };
     const luil::ui_element_id table_body { luil::ui_element_kind::virtual_list, u8"table" };
 
-    // 채움 위의 표 행에 창 글자색도 hotlight도 남지 않는다. 고정 열의 경계선은 행의 것이 아니라 표가 행 위에 긋는
-    // 것이라 그 자리를 비켜 잰다.
-    void require_table_row_pair(const luil::testing::raster_frame& frame, const luil::rect_f& row, const bool frozen)
+    // 채움 위의 표 행에 창 글자색도 hotlight도 남지 않는다. 표가 행 위에 긋는 고정 열의 경계선도 함께 잰다.
+    void require_table_row_pair(const luil::testing::raster_frame& frame, const luil::rect_f& row)
     {
         const luil::high_contrast_colors colors { system_colors() };
         const luil::rect_f area { inner(row, 4.0f) };
-        // 고정 열 60의 오른쪽 끝 한 논리 픽셀이 선이다.
-        const float line_begin { row.x + 59.0f * raster_scale };
-        const float line_end { row.x + 60.0f * raster_scale };
-        std::vector<luil::rect_f> parts { area };
-        if (frozen)
-        {
-            parts.front().width = line_begin - area.x;
-            parts.push_back({ line_end, area.y, area.x + area.width - line_end, area.height });
-        }
-        for (const luil::rect_f& part : parts)
-        {
-            CHECK(frame.count_color(part, colors.highlight_foreground) > 0);
-            CHECK(frame.count_color(part, colors.window_foreground) == 0);
-            CHECK(frame.count_color(part, colors.emphasis) == 0);
-        }
+        CHECK(frame.count_color(area, colors.highlight_foreground) > 0);
+        CHECK(frame.count_color(area, colors.window_foreground) == 0);
+        CHECK(frame.count_color(area, colors.emphasis) == 0);
     }
 }
 
@@ -1220,7 +1220,7 @@ TEST_CASE("High contrast draws table rows in the highlight pair while something 
             REQUIRE(dropped != nullptr);
             const luil::testing::raster_frame onto { draw_with_glyphs(tree, contrast, luil::color_theme::high_contrast, dropping_on(row)) };
             REQUIRE(onto.count_color(inner(dropped->bounds(), 4.0f), colors.highlight_background) > 0);
-            require_table_row_pair(onto, dropped->bounds(), frozen);
+            require_table_row_pair(onto, dropped->bounds());
             const luil::ui_element* const triangle { tree.find({ luil::ui_element_kind::table_expander, std::u8string { u8"table\u001f" } + key }) };
             REQUIRE(triangle != nullptr);
             for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
@@ -1243,7 +1243,7 @@ TEST_CASE("High contrast draws table rows in the highlight pair while something 
         REQUIRE(row != nullptr);
         const luil::testing::raster_frame passing { draw_with_glyphs(tree, contrast, luil::color_theme::high_contrast, dragging_over(row->id(), table_body, u8"elsewhere")) };
         REQUIRE(passing.count_color(inner(row->bounds(), 4.0f), colors.highlight_background) > 0);
-        require_table_row_pair(passing, row->bounds(), frozen);
+        require_table_row_pair(passing, row->bounds());
 
         // 끌려 나간 행의 채움은 흐려 쉼의 글자색이 읽힌다.
         const luil::testing::raster_frame source { draw_with_glyphs(tree, contrast, luil::color_theme::high_contrast, dragging_over(row->id(), table_body, u8"src")) };
@@ -1283,6 +1283,120 @@ namespace {
         const float a { luil::relative_luminance(first) };
         const float b { luil::relative_luminance(second) };
         return (std::max(a, b) + 0.05f) / (std::min(a, b) + 0.05f);
+    }
+}
+
+TEST_CASE("High contrast draws the triangle of a passed list row in the highlight pair", "[ui][raster][high-contrast][drop-target][list]")
+{
+    luil::list_config config {};
+    config.owner = u8"files";
+    config.items = { { .key = u8"src", .label = u8"src", .expansion = luil::list_expansion::collapsed } };
+    config.select = [](const std::u8string&) -> luil::input_action { return luil::make_app_action(0); };
+    config.toggle = [](const std::u8string&) -> luil::input_action { return luil::make_app_action(0); };
+    const luil::ui_tree tree { arranged(std::make_unique<luil::list_element>(std::move(config)), table_slot) };
+    const luil::ui_element_id list { tree.root()->id() };
+    const luil::ui_element_id row { luil::ui_element_kind::list_row, u8"src" };
+    const luil::ui_element* const triangle { tree.find({ luil::ui_element_kind::list_expander, u8"src" }) };
+    REQUIRE(triangle != nullptr);
+    luil::interaction_snapshot hovering {};
+    hovering.hovered = row;
+    luil::interaction_snapshot pressing { hovering };
+    pressing.pressed = row;
+
+    for (const luil::high_contrast_colors& colors : system_color_sets())
+    {
+        CAPTURE(colors.window_background);
+        const luil::ui_color_palette contrast { luil::high_contrast_palette_for(colors) };
+        const auto drawn = [&](const luil::interaction_snapshot& interaction) { return draw_with_glyphs(tree, contrast, luil::color_theme::high_contrast, interaction); };
+        // 가리키는 행, 누른 행, 놓을 수 없는데 끄며 지나는 행, 놓을 자리로 선 행이다.
+        for (const luil::interaction_snapshot& interaction : { hovering, pressing, dragging_over(row, list, u8"elsewhere"), dropping_on(row) })
+        {
+            const luil::testing::raster_frame frame { drawn(interaction) };
+            CHECK(frame.count_color(triangle->bounds(), colors.highlight_background) > 0);
+            CHECK(frame.pixel_at(static_cast<int>(triangle->bounds().x + triangle->bounds().width / 2.0f), static_cast<int>(triangle->bounds().y + triangle->bounds().height / 2.0f))
+                == colors.highlight_foreground);
+        }
+
+        // 끌려 나간 행의 채움은 흐려 쉼의 색이 읽힌다.
+        CHECK(drawn(dragging_over(row, list, u8"src")).count_color(triangle->bounds(), colors.window_foreground) > 0);
+    }
+
+    // 다른 테마의 삼각형은 지나는 행에서도 쉼의 보조 글자색이다.
+    for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
+    {
+        CAPTURE(static_cast<int>(theme));
+        luil::ui_color_palette palette { luil::color_palette_for(theme) };
+        palette.button_hover_foreground = marker;
+        CHECK(draw_with_glyphs(tree, palette, theme, dragging_over(row, list, u8"elsewhere")).count_color(triangle->bounds(), marker) == 0);
+    }
+}
+
+TEST_CASE("High contrast keeps the frozen column line readable over a filled row", "[ui][raster][high-contrast][table][frozen-line]")
+{
+    for (const luil::row_fill_shape shape : { luil::row_fill_shape::selection, luil::row_fill_shape::full })
+    {
+        CAPTURE(static_cast<int>(shape));
+        luil::table_config config { tree_table(true) };
+        config.rows.hover_shape = shape;
+        config.rows.scroll = [](float) -> luil::input_action { return luil::make_app_action(0); };
+        // 첫 행이 본문 위로 조금 올라가 있다. 덧그은 선도 머리글까지 올라가면 안 된다.
+        for (int extra { 0 }; extra < 6; ++extra)
+            config.rows.items.push_back({ .key = u8"more" + std::u8string(static_cast<std::size_t>(extra) + 1u, u8'x') });
+        config.rows.scroll_offset = 10.0f;
+        const luil::ui_tree tree { arranged(std::make_unique<luil::table_element>(std::move(config)), table_slot) };
+        const luil::ui_element* const row { tree.find(luil::virtual_list_row_id(u8"table", u8"src")) };
+        const luil::ui_element* const header { tree.find({ luil::ui_element_kind::table_header, u8"table" }) };
+        REQUIRE(row != nullptr);
+        REQUIRE(header != nullptr);
+        const luil::rect_f box { row->bounds() };
+        const float header_bottom { header->bounds().y + header->bounds().height };
+        REQUIRE(box.y < header_bottom);
+        // 고정 열 60의 오른쪽 끝 한 논리 픽셀이 선이다.
+        const int x { static_cast<int>(box.x + 59.0f * raster_scale) };
+        const int bottom { static_cast<int>(box.y + box.height) };
+        const int y { static_cast<int>((header_bottom + box.y + box.height) / 2.0f) };
+
+        luil::interaction_snapshot hovering {};
+        hovering.hovered = row->id();
+        luil::interaction_snapshot pressing { hovering };
+        pressing.pressed = row->id();
+        const luil::interaction_snapshot passing { dragging_over(row->id(), table_body, u8"elsewhere") };
+
+        for (const luil::high_contrast_colors& colors : system_color_sets())
+        {
+            CAPTURE(colors.window_background);
+            const luil::ui_color_palette contrast { luil::high_contrast_palette_for(colors) };
+            const auto drawn = [&](const luil::interaction_snapshot& interaction) { return draw_with_glyphs(tree, contrast, luil::color_theme::high_contrast, interaction); };
+            CHECK(drawn({}).pixel_at(x, y) == colors.window_foreground);
+
+            for (const luil::interaction_snapshot& interaction : { hovering, pressing, passing, dropping_on(row->id()) })
+            {
+                const luil::testing::raster_frame frame { drawn(interaction) };
+                CHECK(frame.pixel_at(x - 3, y) == colors.highlight_background);
+                CHECK(frame.pixel_at(x, y) == colors.highlight_foreground);
+                CHECK(frame.pixel_at(x + 1, y) == colors.highlight_foreground);
+                // 머리글과 다음 행의 구간은 쉼의 색이다.
+                CHECK(frame.pixel_at(x, static_cast<int>(header->bounds().y + header->bounds().height / 2.0f)) == colors.window_foreground);
+                CHECK(frame.pixel_at(x, bottom + 8) == colors.window_foreground);
+            }
+
+            // 고른 자리 모양의 채움은 행의 위아래 한 논리 픽셀을 비운다. 그 틈의 바탕은 창 바탕이라 선도 쉼의 색이다.
+            const luil::ui_color gap { shape == luil::row_fill_shape::full ? colors.highlight_foreground : colors.window_foreground };
+            CHECK(drawn(hovering).pixel_at(x, bottom - 1) == gap);
+
+            // 끌려 나간 행의 채움은 흐려 선도 쉼의 색이다.
+            CHECK(drawn(dragging_over(row->id(), table_body, u8"src")).pixel_at(x, y) == colors.window_foreground);
+        }
+
+        // 다른 테마의 선은 어느 상태에서도 `divider`다.
+        for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
+        {
+            CAPTURE(static_cast<int>(theme));
+            luil::ui_color_palette palette { luil::color_palette_for(theme) };
+            palette.divider = second_marker;
+            for (const luil::interaction_snapshot& interaction : { hovering, pressing, passing, dropping_on(row->id()) })
+                CHECK(draw_with_glyphs(tree, palette, theme, interaction).pixel_at(x, y) == second_marker);
+        }
     }
 }
 
@@ -1547,5 +1661,95 @@ TEST_CASE("The border of an open field reads the focus ring role", "[ui][raster]
         const luil::testing::raster_frame over { draw_tree(open, contrast, luil::color_theme::high_contrast, hovering) };
         CHECK(over.pixel_at(x, y) == colors.highlight_foreground);
         CHECK(contrast_of(over.pixel_at(x, y), colors.highlight_background) >= 3.0f);
+    }
+}
+
+TEST_CASE("The border of a closed field stays readable over the hover fill", "[ui][raster][high-contrast][open-field]")
+{
+    const luil::rect_f slot { 20.0f, 20.0f, 300.0f, 56.0f };
+    for (const int kind : { 0, 1, 2 })
+    {
+        CAPTURE(kind);
+        const luil::ui_tree closed { arranged(popup_field(kind, false), slot) };
+        const luil::rect_f box { closed.root()->bounds() };
+        const int x { static_cast<int>(box.x) };
+        const int y { static_cast<int>(box.y + box.height / 2.0f) };
+        luil::interaction_snapshot hovering {};
+        hovering.hovered = closed.root()->id();
+        luil::interaction_snapshot pressing { hovering };
+        pressing.pressed = closed.root()->id();
+
+        for (const luil::high_contrast_colors& colors : system_color_sets())
+        {
+            CAPTURE(colors.window_background);
+            const luil::ui_color_palette contrast { luil::high_contrast_palette_for(colors) };
+            CHECK(draw_tree(closed, contrast, luil::color_theme::high_contrast, {}).pixel_at(x, y) == colors.window_foreground);
+            for (const luil::interaction_snapshot& interaction : { hovering, pressing })
+            {
+                const luil::testing::raster_frame frame { draw_tree(closed, contrast, luil::color_theme::high_contrast, interaction) };
+                CHECK(frame.pixel_at(x, y) == colors.highlight_foreground);
+                CHECK(frame.pixel_at(x + 2, y) == colors.highlight_background);
+            }
+        }
+
+        // 다른 테마의 닫힌 칸은 hover·눌림에서도 입력 칸 테두리의 색이다.
+        for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
+        {
+            CAPTURE(static_cast<int>(theme));
+            luil::ui_color_palette palette { luil::color_palette_for(theme) };
+            palette.input_border = second_marker;
+            palette.button_hover_foreground = marker;
+            for (const luil::interaction_snapshot& interaction : { hovering, pressing })
+                CHECK(draw_tree(closed, palette, theme, interaction).pixel_at(x, y) == second_marker);
+        }
+    }
+}
+
+TEST_CASE("An open date field differs from a closed one when both borders share a color", "[ui][raster][high-contrast][open-field][calendar]")
+{
+    const luil::rect_f slot { 20.0f, 20.0f, 300.0f, 56.0f };
+    const luil::ui_tree open { arranged(popup_field(1, true), slot) };
+    const luil::ui_tree closed { arranged(popup_field(1, false), slot) };
+    const luil::rect_f box { open.root()->bounds() };
+    const int x { static_cast<int>(box.x) };
+    const int y { static_cast<int>(box.y + box.height / 2.0f) };
+    luil::interaction_snapshot hovering {};
+    hovering.hovered = open.root()->id();
+
+    for (const luil::high_contrast_colors& colors : system_color_sets())
+    {
+        CAPTURE(colors.window_background);
+        const luil::ui_color_palette contrast { luil::high_contrast_palette_for(colors) };
+        // 테두리는 한 논리 픽셀이고, 채움 위의 열린 칸만 안쪽으로 한 픽셀 더 두껍다.
+        const luil::testing::raster_frame shown { draw_tree(open, contrast, luil::color_theme::high_contrast, hovering) };
+        CHECK(shown.pixel_at(x + 2, y) == colors.highlight_foreground);
+        CHECK(shown.pixel_at(x + 3, y) == colors.highlight_foreground);
+        CHECK(shown.pixel_at(x + 4, y) == colors.highlight_background);
+        CHECK(draw_tree(closed, contrast, luil::color_theme::high_contrast, hovering).pixel_at(x + 2, y) == colors.highlight_background);
+        // 채움이 없으면 두 테두리의 색이 갈리므로 두께는 같다.
+        CHECK(draw_tree(open, contrast, luil::color_theme::high_contrast, {}).pixel_at(x + 2, y) == colors.window_background);
+    }
+
+    // highlight가 창 글자색과 같은 고대비는 채움이 없어도 두 테두리의 색이 같다.
+    luil::high_contrast_colors plain { system_colors() };
+    plain.highlight_background = plain.window_foreground;
+    plain.highlight_foreground = plain.window_background;
+    const luil::ui_color_palette folded { luil::high_contrast_palette_for(plain) };
+    CHECK(draw_tree(open, folded, luil::color_theme::high_contrast, {}).pixel_at(x + 2, y) == plain.window_foreground);
+    CHECK(draw_tree(closed, folded, luil::color_theme::high_contrast, {}).pixel_at(x + 2, y) == plain.window_background);
+
+    // 다른 테마는 두 색이 같은 팔레트여도 두께를 바꾸지 않는다.
+    for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
+    {
+        CAPTURE(static_cast<int>(theme));
+        luil::ui_color_palette palette { luil::color_palette_for(theme) };
+        palette.focus_ring = marker;
+        palette.input_border = marker;
+        for (const luil::interaction_snapshot& interaction : { luil::interaction_snapshot {}, hovering })
+        {
+            const luil::testing::raster_frame frame { draw_tree(open, palette, theme, interaction) };
+            CHECK(frame.pixel_at(x, y) == marker);
+            CHECK(frame.pixel_at(x + 2, y) != marker);
+        }
     }
 }

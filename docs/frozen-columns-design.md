@@ -97,7 +97,7 @@ table_row_lane,
 - 고정이라는 사실은 알리지 않는다(결정 7). `access_info`에 칸을 더하지 않는다. 가로 막대의 RangeValue와 `SetValue` 규약은 같다.
 - 칸 안 컨트롤의 UIA ScrollIntoView([uia_provider.cpp](../src/win32/uia_provider.cpp))는 `route_reveal`을 거치므로 결정 8을 그대로 받는다.
 
-**배율·테마·고대비·움직임 줄이기·기본 문구.** 배율은 경계 한 식이 맡는다. 경계선은 `palette.divider`이고 두께는 `scale`이다. 고대비에서 `divider`는 `window_foreground`다([ui_theme.cpp](../src/theme/ui_theme.cpp)). 선은 머리글 마지막 고정 칸의 오른쪽 선(`box.x + box.width - scale`)과 같은 x에서 본문 높이만큼 이어진다. 움직임이 없어 움직임 줄이기와 닿지 않는다. 기본 문구는 더하지 않는다.
+**배율·테마·고대비·움직임 줄이기·기본 문구.** 배율은 경계 한 식이 맡는다. 경계선은 `palette.divider`이고 두께는 `scale`이다. 고대비에서 `divider`는 `window_foreground`다([ui_theme.cpp](../src/theme/ui_theme.cpp)). 고대비의 행 채움은 highlight라 그 색이 묻히므로, 행의 채움에 덮인 구간만 `button_hover_foreground`로 덧긋는다. 선은 머리글 마지막 고정 칸의 오른쪽 선(`box.x + box.width - scale`)과 같은 x에서 본문 높이만큼 이어진다. 움직임이 없어 움직임 줄이기와 닿지 않는다. 기본 문구는 더하지 않는다.
 
 ## 결정
 

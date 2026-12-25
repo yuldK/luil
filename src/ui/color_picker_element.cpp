@@ -773,9 +773,10 @@ namespace luil {
         else if (enabled() && interaction.hovered == id())
             background = context.palette.button_hover_background;
         context.canvas.drawRRect(SkRRect::MakeRectXY(body, radius, radius), solid_paint(background));
-        // 열림의 테두리는 바탕과 3:1을 넘는 초점 색이다. 고대비의 hover 채움은 그 색과 같은 highlight라 채움 위에서는 짝 색이다.
+        // 열림의 테두리는 바탕과 3:1을 넘는 초점 색이다. 고대비의 hover 채움은 그 색과 같은 highlight라 채움 위에서는
+        // 열린 칸도 닫힌 칸도 짝 색이다. 그때의 열림은 뒤집힌 화살표가 말한다.
         const bool filled { hover_fill_shown(interaction, id(), enabled()) };
-        draw_inset_border(context.canvas, box, radius, scale, config_.open ? ink_over_hover_fill(context, filled, focus_ring_color_of(context.palette)) : context.palette.input_border);
+        draw_inset_border(context.canvas, box, radius, scale, ink_over_hover_fill(context, filled, config_.open ? focus_ring_color_of(context.palette) : context.palette.input_border));
 
         const float arrow_width { field_arrow_width * scale };
         const SkFont glyph_font { sk_ref_sp(context.codicon_typeface), 12.0f * scale };
