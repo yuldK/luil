@@ -2613,6 +2613,83 @@ TEST_CASE("Syllables typed after a zero draft was assigned anew all land", "[win
     REQUIRE(app.shown->text == settled + u8"끝");
 }
 
+// 번호를 돌려주던 초안에서 앱이 확정을 처리하고도 글과 번호를 옮기지 않았다. 버렸는지 미뤘는지 모르므로 이어 친 음절은 앱의 글 위에
+// 서야 한다. 보낸 글을 바탕으로 실으면 앱이 거절한다.
+TEST_CASE("Syllables typed after a numbered draft dropped a commit all land", "[win32][tsf][unanswered-key]")
+{
+    const com_scope com {};
+    if (com.ready() == false)
+        SKIP("COM apartment initialization failed.");
+    ticketed_app app {};
+    const std::unique_ptr<luil::win32::tsf_input_session> session { luil::win32::tsf_input_session::create(nullptr, app) };
+    if (session == nullptr)
+        SKIP("Text Services Framework is not available on this machine.");
+    app.session = session.get();
+    app.frame();
+    fake_tip tip {};
+    REQUIRE(tip.compose(L"말"));
+    REQUIRE(tip.commit());
+    app.settle();
+    REQUIRE(app.draft.applied_sequence != 0);
+    const luil::text::text_edit_state before { app.draft };
+    REQUIRE(tip.compose(L"가"));
+    const bool started { GENERATE(false, true) };
+    CAPTURE(started);
+    if (started)
+        REQUIRE(tip.commit_then_compose(L"나"));
+    else
+        REQUIRE(tip.commit());
+    app.handle();
+    const luil::text::text_edit_state applied { std::exchange(app.draft, before) };
+    app.frame(std::chrono::milliseconds { 30 });
+    if (started == false)
+        REQUIRE(tip.compose(L"나"));
+    app.frame(std::chrono::milliseconds { 100 });
+    REQUIRE(session->composing());
+
+    SECTION("the app dropped it")
+    {
+        REQUIRE(tip.commit_then_compose(L"다"));
+        app.settle(std::chrono::milliseconds { 200 });
+        REQUIRE(session->composing());
+        REQUIRE(app.shown->text == u8"말나다");
+        REQUIRE(tip.commit());
+        app.settle(std::chrono::milliseconds { 300 });
+        REQUIRE(app.draft.text == u8"말나다");
+        REQUIRE(tip.terminated == 0);
+    }
+    SECTION("the app applies it later")
+    {
+        app.draft = applied;
+        app.frame(std::chrono::milliseconds { 300 });
+        REQUIRE(session->composing());
+        REQUIRE(app.shown->text == u8"말가나");
+        REQUIRE(tip.commit());
+        app.settle(std::chrono::milliseconds { 400 });
+        REQUIRE(app.draft.text == u8"말가나");
+        REQUIRE(tip.terminated == 0);
+    }
+    SECTION("the app changes its text")
+    {
+        luil::text::text_edit_set_text(app.draft, u8"앱의 글", true);
+        app.settle(std::chrono::milliseconds { 200 });
+        REQUIRE(session->composing() == false);
+        REQUIRE(app.draft.text == u8"앱의 글");
+    }
+    SECTION("the wait ends")
+    {
+        REQUIRE(session->wait_deadline().has_value());
+        app.settle(stalled_frame);
+        REQUIRE(session->composing() == false);
+        REQUIRE(app.draft.text == u8"말");
+    }
+    app.settle(2 * stalled_frame);
+    REQUIRE(session->wait_deadline().has_value() == false);
+    const std::u8string settled { app.draft.text };
+    REQUIRE(tip.compose(L"끝"));
+    REQUIRE(app.shown->text == settled + u8"끝");
+}
+
 // 글자의 답도 표로 안다. 앱이 답하는 데 걸린 시간보다 늦어도 다음 음절이 그 글자를 잃지 않는다.
 TEST_CASE("A syllable after a slow space keeps its place", "[win32][tsf][unanswered-key]")
 {
