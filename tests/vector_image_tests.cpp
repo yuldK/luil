@@ -1042,7 +1042,45 @@ TEST_CASE("Svg content whose work outgrows what is written is refused by count",
         REQUIRE(opens(beside("translate(5 0)")));
         REQUIRE(opens(beside("matrix(1,0,0,1,0,5)")));
         REQUIRE(opens(beside("translate(1 0)")) == false);
-        REQUIRE(opens(beside("rotate(0) translate(5 0)")) == false);
+        for (const std::string_view transform : { "rotate(0) translate(5 0)", "rotate(90 2 2) translate(5 0)", "translate(5 0),rotate(0)", " skewX( 0 )\tskewY(0) translate(5,0), ", "translate(2 0)scale(1)translate(3 0)" })
+        {
+            CAPTURE(transform);
+            REQUIRE(opens(beside(transform)));
+        }
+        // 돌려도 겹쳐 있으면 겹친 것이다.
+        REQUIRE(opens(beside("rotate(45 2 2)")) == false);
+        // 읽지 못하는 변환이 하나라도 있으면 어디에 놓이는지 모르는 것이다. 빈칸 뒤의 쉼표는 모듈도 읽지 못한다.
+        for (const std::string_view transform : { "turn(0) translate(5 0)", "translate(5 0) rotate(0 2)", "translate(5 0 0)", "matrix(1 0 0 1 5)", "skewX() translate(5 0)", "translate(5 0) rotate(0", "translate(5 0) deg", "translate(5 0) , rotate(0)" })
+        {
+            CAPTURE(transform);
+            REQUIRE(opens(beside(transform)) == false);
+        }
+    }
+
+    SECTION("letters turned one by one do not cross each other")
+    {
+        // 글자마다 따로 돌려 놓은 로고다. 글자는 바깥 윤곽과 구멍 하나다.
+        const auto logo = [&clipped](const int letters, const int points, const std::string& step) {
+            std::string content {};
+            for (int letter { 0 }; letter < letters; ++letter)
+            {
+                std::string data {};
+                for (int index { 0 }; index < points; ++index)
+                {
+                    const bool hole { index >= points * 3 / 4 };
+                    const int count { hole ? points - points * 3 / 4 : points * 3 / 4 };
+                    const int place { hole ? index - points * 3 / 4 : index };
+                    const double angle { 6.283185307 * place / count };
+                    const double radius { hole ? 2.0 : 7.0 + place % 2 };
+                    data += (place == 0 ? (hole ? "ZM" : "M") : "L") + std::to_string(letter * 20.0 + radius * std::cos(angle)) + " " + std::to_string(radius * std::sin(angle));
+                }
+                content += "<path transform=\"" + step + "rotate(" + std::to_string(letter % 7 * 5 - 15) + " " + std::to_string(letter * 20) + " 0)\" d=\"" + data + "Z\"/>";
+            }
+            return clipped(content);
+        };
+        REQUIRE(opens(logo(22, 77, "")));
+        REQUIRE(opens(logo(58, 38, "")));
+        REQUIRE(opens(logo(58, 38, "turn(0) ")) == false);
     }
 
     SECTION("ordinary clips open")
@@ -1589,10 +1627,84 @@ TEST_CASE("Lottie shapes whose work outgrows what is written are refused by coun
                 masks += (index == 0 ? "" : ",") + (R"({"mode":"a","inv":false,"o":{"a":0,"k":100},"pt":{"a":0,"k":)" + outline(points)) + "}}";
             return layered_lottie(1, [&masks](int) { return ",\"masksProperties\":[" + masks + "]"; });
         };
-        REQUIRE(opens(masked(110, 2), 10000));
-        REQUIRE(opens(masked(114, 2), 10000) == false);
+        // 움직이지 않는 마스크는 실제로 만나는 자리만 센다. 같은 자리에 겹친 선은 그보다 무겁다.
+        REQUIRE(opens(masked(380, 2), 10000));
+        REQUIRE(opens(masked(392, 2), 10000) == false);
+        REQUIRE(opens(masked(400, 2)));
+        REQUIRE(opens(masked(200, 4)));
         REQUIRE(opens(masked(3000, 1)));
-        REQUIRE(opens(masked(3000, 2)) == false);
+        REQUIRE(opens(masked(6000, 2)) == false);
+    }
+
+    SECTION("outlines that stand still count only where they really cross")
+    {
+        const auto still = [](const std::string& value) { return R"({"a":0,"k":)" + value + "}"; };
+        const auto moving = [](const std::string& value) { return R"({"a":1,"k":[{"t":0,"s":[)" + value + R"(]},{"t":9,"s":[)" + value + "]}]}"; };
+        const auto drawn = [](const std::string& value) { return R"({"ty":"sh","ks":)" + value + "}"; };
+        const std::string joined { R"(,{"ty":"mm","mm":2},)" + fill };
+        // 글자 하나의 바깥 윤곽이다. 가운데가 `x`이고 `step`마다 다음 글자다.
+        const auto letter = [](const int points, const double x) {
+            std::string vertices {};
+            for (int index { 0 }; index < points; ++index)
+            {
+                const double angle { 6.283185307 * index / points };
+                const double radius { 7.0 + index % 2 };
+                vertices += (index == 0 ? "[" : ",[") + std::to_string(x + radius * std::cos(angle)) + "," + std::to_string(radius * std::sin(angle)) + "]";
+            }
+            return R"({"c":true,"v":[)" + vertices + R"(],"i":[],"o":[]})";
+        };
+        const auto word = [&letter, &drawn](const int letters, const int points, const std::function<std::string(const std::string&)>& value) {
+            std::string text {};
+            for (int index { 0 }; index < letters; ++index)
+                text += (index == 0 ? "" : ",") + drawn(value(letter(points, index * 20.0)));
+            return text;
+        };
+        const auto group = [](const std::string& items, const std::string& transform) { return R"({"ty":"gr","it":[)" + items + "," + transform + "]}"; };
+
+        // 글자를 merge 하나로 합친 레이어다.
+        REQUIRE(opens(shapes(word(58, 38, still) + joined)));
+        REQUIRE(opens(shapes(word(22, 77, still) + joined)));
+        // 움직이거나, 읽지 못하는 꼴이거나, 앞에서 모양을 바꾸면 모두 가로지르는 것으로 본다.
+        REQUIRE(opens(shapes(word(58, 38, moving) + joined)) == false);
+        REQUIRE(opens(shapes(word(58, 38, [](const std::string& value) { return R"({"a":0,"x":"value","k":)" + value + "}"; }) + joined)) == false);
+        REQUIRE(opens(shapes(word(58, 38, [](const std::string& value) { return R"({"a":0,"k":[],"k":)" + value + "}"; }) + joined)) == false);
+        REQUIRE(opens(shapes(word(58, 38, still) + R"(,{"ty":"rd","r":{"a":0,"k":1}})" + joined)) == false);
+        REQUIRE(opens(shapes(word(58, 38, still) + "," + fill + joined)));
+
+        // 묶음의 변환이 움직이지 않으면 그 자리로 옮겨 견준다.
+        const std::string word_group { word(29, 38, still) };
+        const std::string away { R"({"ty":"tr","p":{"a":0,"k":[0,100]},"a":{"a":0,"k":[0,0]},"s":{"a":0,"k":[100,100]},"r":{"a":0,"k":3},"o":{"a":0,"k":100},"sk":{"a":0,"k":0},"sa":{"a":0,"k":0}})" };
+        REQUIRE(opens(shapes(group(word_group, away) + "," + word_group + joined)));
+        REQUIRE(opens(shapes(group(word_group, R"({"ty":"tr","p":{"a":1,"k":[{"t":0,"s":[0,0]},{"t":9,"s":[0,9]}]}})") + "," + word_group + joined)) == false);
+        REQUIRE(opens(shapes(group(word_group, away + "," + away) + "," + word_group + joined)) == false);
+
+        // 톱니가 가로로 난 것과 세로로 난 것을 겹치면 정말로 모두 가로지른다.
+        const auto comb = [](const int teeth, const bool upright, const double x) {
+            std::string vertices {};
+            const auto add = [&vertices, upright, x](const double along, const double across) {
+                vertices += (vertices.empty() ? "[" : ",[") + std::to_string((upright ? across : along) + x) + "," + std::to_string(upright ? along : across) + "]";
+            };
+            for (int index { 0 }; index < teeth; ++index)
+            {
+                const double tooth { 280.0 * index / teeth };
+                add(-2.0, tooth);
+                add(280.0, tooth);
+                add(280.0, tooth + 126.0 / teeth);
+                add(-2.0, tooth + 126.0 / teeth);
+            }
+            add(-4.0, 280.0);
+            add(-4.0, 0.0);
+            return R"({"c":true,"v":[)" + vertices + R"(],"i":[],"o":[]})";
+        };
+        const auto masks = [](const std::string& one, const std::string& other) {
+            const std::string head { R"({"mode":"a","inv":false,"o":{"a":0,"k":100},"pt":{"a":0,"k":)" };
+            return layered_lottie(1, [&](int) { return ",\"masksProperties\":[" + head + one + "}}," + head + other + "}}]"; });
+        };
+        REQUIRE(opens(masks(comb(300, false, 0.0), comb(300, true, 0.0))) == false);
+        REQUIRE(opens(masks(comb(300, false, 0.0), comb(300, true, 400.0))));
+        REQUIRE(opens(shapes(drawn(still(comb(300, false, 0.0))) + "," + drawn(still(comb(300, true, 0.0))) + joined)) == false);
+        // 같은 자리에 여러 번 놓인 변은 만나는 자리가 적어도 무겁다.
+        REQUIRE(opens(shapes(repeated(R"({"ty":"sh","ks":{"a":0,"k":{"c":true,"v":[[0,0],[9,0],[9,9],[0,9]]}}})", 200) + joined)) == false);
     }
 }
 
