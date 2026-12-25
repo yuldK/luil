@@ -47,6 +47,7 @@ namespace luil {
         // 글의 최대 줄 수다. 1(기본)이면 지금처럼 `toast_height`의 한 줄이고 넘치는 글은 끝을 줄인다.
         //  - 2 이상이면 글 폭에서 줄을 바꾸고 높이가 줄 수만큼 늘어난다 (위아래 여백 10). 넘치는 마지막 줄은 끝을 줄인다.
         //  - 쌓는 배치(`toast_stack_element`)와 만료 흐림이 그 높이를 쓴다. 글리프와 동작 단추는 세로 가운데에 선다.
+        //  - 큰 글자에서는 같은 폭에 드는 글이 적어 글 자리가 좁아진다. 시스템 글자 배율을 따르는 앱은 2 이상으로 둔다.
         std::size_t max_lines { 1 };
         // 동작 단추의 툴팁이다. 비면 없다. 보조 기술에는 도움말로 읽히고 이름은 그대로 `action_label`이다.
         std::u8string action_tooltip {};
@@ -91,11 +92,12 @@ namespace luil {
     };
 
     // 토스트 한 장의 높이와 액션 버튼의 폭이다 (논리 픽셀).
-    //  - 동작·닫기 단추의 크기는 스타일의 `controls.row_height`이고 시스템 글자 배율을 따른다. `toast_close_size`보다 작지
-    //    않다. 단추가 32보다 크면 단추가 있는 토스트는 그 위아래 4씩을 더한 높이다.
+    //  - 동작·닫기 단추의 높이는 스타일의 `controls.row_height`이고 시스템 글자 배율을 따른다. 닫기 단추의 폭은 배율을
+    //    곱하지 않은 `controls.row_height`다. 글리프는 글자 배율을 따르지 않고, 폭까지 키우면 큰 글자에서 글 자리가 준다.
+    //    둘 다 `toast_close_size`보다 작지 않다. 높이가 32보다 크면 단추가 있는 토스트는 그 위아래 4씩을 더한 높이다.
     inline constexpr float toast_height { 40.0f };
     inline constexpr float toast_action_width { 64.0f };
-    // 닫기 단추의 한 변이자 동작 단추의 높이의 하한이다.
+    // 닫기 단추의 폭과 두 단추의 높이의 하한이다.
     inline constexpr float toast_close_size { 24.0f };
     // 끝나기 전 흐려지는 데 쓰는 시간이다.
     inline constexpr std::chrono::milliseconds toast_fade { 300 };
@@ -132,8 +134,8 @@ namespace luil {
         toast_config config_ {};
         ui_element* action_ { nullptr };
         ui_element* close_ { nullptr };
-        // 배치에서 정한 단추 크기다 (논리 픽셀). 그리기의 글 폭이 같은 값을 읽는다.
-        float button_size_ { toast_close_size };
+        // 배치에서 정한 닫기 단추의 폭이다 (논리 픽셀). 그리기의 글 폭이 같은 값을 읽는다.
+        float close_width_ { toast_close_size };
     };
 
     // 토스트 여러 장을 slot의 한 모서리에 쌓는 컨테이너다.

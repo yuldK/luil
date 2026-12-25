@@ -1,6 +1,7 @@
 #include "luil/ui/toast_element.h"
 #include "desktop_controls.h"
 
+#include "luil/ui/font_scale.h"
 #include "luil/ui/stack_element.h"
 #include "luil/ui/text_block.h"
 #include "luil/ui/ui_element.h"
@@ -90,6 +91,64 @@ TEST_CASE("A toast action button takes its configured width", "[ui][toast][toast
     const luil::measure_context context { .scale = 1.0f, .measurer = &half_width, .metrics = &luil_test::desktop_metrics() };
     REQUIRE(luil::toast_element::action_width_for(context, u8"Undo changes") == 96.0f);
     REQUIRE(luil::toast_element::action_width_for(context, u8"OK") == 64.0f);
+}
+
+TEST_CASE("A toast close button grows only in height with the system text size", "[ui][toast][toast-layout][font-scale]")
+{
+    struct system_font_reset
+    {
+        ~system_font_reset()
+        {
+            static_cast<void>(luil::set_system_font_sizes({}));
+        }
+    } const reset {};
+    std::vector<float> sizes {};
+    for (int size { 0 }; size <= 64; ++size)
+        sizes.push_back(static_cast<float>(size) * 2.0f);
+    REQUIRE(luil::set_system_font_sizes(std::move(sizes)));
+
+    luil::ui_metrics touch { luil_test::desktop_metrics() };
+    touch.controls = luil::touch_control_sizes(44.0f);
+    luil::ui_metrics dense { luil_test::desktop_metrics() };
+    dense.controls.row_height = 18.0f;
+    struct expected
+    {
+        const luil::ui_metrics* metrics { nullptr };
+        float width { 0.0f };
+        float height { 0.0f };
+    };
+    // 빽빽한 스타일의 폭은 하한 24에 멈춘다.
+    for (const expected& item : { expected { &luil_test::desktop_metrics(), 24.0f, 48.0f }, expected { &touch, 44.0f, 88.0f }, expected { &dense, luil::toast_close_size, 36.0f } })
+        for (const float scale : { 1.0f, 2.0f })
+        {
+            CAPTURE(item.width, scale);
+            luil::toast_config config { with_action(make_toast(u8"large", u8"status")) };
+            config.dismiss = [](const luil::ui_action_context&) -> std::vector<luil::input_action> { return {}; };
+            const luil::measure_context context { .scale = scale, .measurer = &half_width, .metrics = item.metrics };
+            const float toast_height { luil::toast_element::height_for(config, context, 320.0f) };
+            CHECK(toast_height == item.height + 8.0f);
+
+            luil::toast_element toast { config };
+            toast.arrange({ .slot = { 0.0f, 0.0f, 320.0f * scale, toast_height * scale }, .scale = scale, .measurer = &half_width, .metrics = item.metrics });
+            const luil::rect_f action { toast.children()[0]->bounds() };
+            const luil::rect_f close { toast.children()[1]->bounds() };
+            CHECK(close.width == item.width * scale);
+            CHECK(close.height == item.height * scale);
+            CHECK(close.x + close.width == (320.0f - 8.0f) * scale);
+            CHECK(action.x + action.width == close.x - 4.0f * scale);
+            CHECK(action.height == item.height * scale);
+
+            // 양옆 부품이 차지하는 폭이다: 앞 34, 동작 64, 틈 4, 닫기, 글과의 사이 16.
+            const float reserved { 34.0f + 64.0f + 4.0f + item.width + 16.0f };
+            // 여섯 바이트의 글은 글자 크기 24에서 72다.
+            CHECK(toast.preferred_size(context, std::numeric_limits<float>::infinity())->width == 72.0f + reserved);
+            // 여러 줄 글도 같은 폭에서 접는다.
+            config.text = long_text;
+            config.max_lines = 20;
+            const luil::text_block_style style { .font = { .size = item.metrics->body_font_size, .weight = item.metrics->font_weights.body_text }, .wrap = true, .max_lines = 20 };
+            const auto block { luil::measure_text_block(context, config.text, style, 320.0f - reserved) };
+            CHECK(luil::toast_element::height_for(config, context, 320.0f) == std::ceil(block.height) + 20.0f);
+        }
 }
 
 TEST_CASE("A toast with more lines grows with its wrapped text", "[ui][toast][toast-layout]")

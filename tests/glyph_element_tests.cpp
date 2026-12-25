@@ -1,9 +1,12 @@
 #include "luil/ui/glyph_element.h"
 
 #include "luil/generated/codicons.h"
+#include "luil/theme/ui_style.h"
 #include "luil/ui/draw_primitives.h"
+#include "luil/ui/font_scale.h"
 #include "luil/ui/spinner_element.h"
 #include "luil/ui/tab_bar_element.h"
+#include "luil/ui/toast_element.h"
 #include "luil/ui/ui_tree.h"
 #include "win32/embedded_assets.h"
 #include "win32/resource_ids.h"
@@ -222,6 +225,72 @@ TEST_CASE("A preview paints a spinning badge as a stationary Codicon", "[ui][tab
     REQUIRE(equals_still(render_tab(false, false, 177)));
     REQUIRE(equals_still(render_tab(true, true, 177)));
     REQUIRE_FALSE(equals_still(render_tab(true, false, 177)));
+}
+
+TEST_CASE("The close glyph of a toast stays inside its button in every shape and text size", "[ui][glyph][toast][font-scale][raster]")
+{
+    struct system_font_reset
+    {
+        ~system_font_reset()
+        {
+            static_cast<void>(luil::set_system_font_sizes({}));
+        }
+    } const reset {};
+    const auto font { luil::load_codicon_typeface() };
+    REQUIRE(font != nullptr);
+    std::vector<luil::ui_metrics> shapes {};
+    for (const luil::style_preset_info& shape : luil::shape_styles())
+    {
+        const auto style { luil::style_preset(u8"default", shape.id) };
+        REQUIRE(style != nullptr);
+        shapes.push_back(style->metrics);
+    }
+    REQUIRE(shapes.size() > 1);
+    // 내장 모양이 플랫폼에 따라 고르는 두 크기를 어느 플랫폼에서나 본다.
+    shapes.push_back(shapes.front());
+    shapes.back().controls = luil::desktop_control_sizes();
+    shapes.push_back(shapes.front());
+    shapes.back().controls = luil::touch_control_sizes(44.0f);
+
+    const auto palette { luil::color_palette_for(luil::color_theme::dark) };
+    for (const float ratio : { 1.0f, 1.5f, 2.0f, 2.25f })
+    {
+        std::vector<float> sizes {};
+        for (int size { 0 }; size <= 64; ++size)
+            sizes.push_back(static_cast<float>(size) * ratio);
+        REQUIRE(luil::set_system_font_sizes(std::move(sizes)));
+        for (std::size_t index { 0 }; index < shapes.size(); ++index)
+            for (const float scale : { 1.0f, 1.5f, 2.0f })
+            {
+                luil::toast_config config { .id = u8"saved", .text = u8"saved" };
+                config.dismiss = [](const luil::ui_action_context&) -> std::vector<luil::input_action> { return {}; };
+                const float height { luil::toast_element::height_for(config, { .scale = scale, .metrics = &shapes[index] }, 320.0f) };
+                luil::toast_element toast { config };
+                toast.arrange({ .slot = { 0.0f, 0.0f, 320.0f * scale, height * scale }, .scale = scale, .metrics = &shapes[index] });
+                REQUIRE(toast.children().size() == 1);
+                const luil::ui_element& close { *toast.children().front() };
+
+                SkBitmap bitmap {};
+                bitmap.allocN32Pixels(static_cast<int>(std::ceil(320.0f * scale)), static_cast<int>(std::ceil(height * scale)));
+                SkCanvas canvas { bitmap };
+                canvas.clear(SK_ColorTRANSPARENT);
+                luil::draw_context context { .canvas = canvas, .codicon_typeface = font.get(), .palette = palette, .scale = scale };
+                close.draw(context, {});
+                int left { bitmap.width() };
+                int right { 0 };
+                for (int y { 0 }; y < bitmap.height(); ++y)
+                    for (int x { 0 }; x < bitmap.width(); ++x)
+                        if (bitmap.getColor(x, y) != SK_ColorTRANSPARENT)
+                        {
+                            left = std::min(left, x);
+                            right = std::max(right, x + 1);
+                        }
+                CAPTURE(ratio, index, scale, left, right, close.bounds().x, close.bounds().width);
+                REQUIRE(left < right);
+                CHECK(static_cast<float>(left) >= close.bounds().x);
+                CHECK(static_cast<float>(right) <= close.bounds().x + close.bounds().width);
+            }
+    }
 }
 
 TEST_CASE("Glyph drawing clips to its slot and applies the chosen color", "[ui][glyph]")
