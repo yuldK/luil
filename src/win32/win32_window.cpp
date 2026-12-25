@@ -493,7 +493,7 @@ namespace luil::win32 {
             //    있다. 그러면 이번 게시의 테마 변화를 이 wake가 놓친다.
             const bool every_surface { posting_changes_every_surface() };
             invalidate_surfaces(surfaces_to_repaint(contents, every_surface));
-            // 대조 결과를 다 쓴 뒤다. 동작이 모달을 돌리면 그 안에서 창이 사라질 수 있다.
+            // 대조 결과를 다 쓴 뒤다.
             static_cast<void>(dispatch_popup_dismissals(std::move(dismissals)));
             if (window_ == nullptr)
                 return 0;
@@ -547,13 +547,10 @@ namespace luil::win32 {
         case capture_request_message:
             if (host_ != nullptr)
                 for (capture_command& request : host_->take_capture_requests())
-                    std::visit([this](auto&& value) { dispatch_action(input_action { std::move(value) }); }, std::move(request));
+                    std::visit([this](auto&& value) { distribute_action(input_action { std::move(value) }, app_command_turn::now); }, std::move(request));
             return 0;
         case app_ui_command_request_message:
-            // 앞 명령의 모달 중에 host가 멈췄으면 남은 명령은 버린다 (`run_app_ui_command`).
-            if (host_ != nullptr)
-                for (const app_ui_command& command : host_->take_app_ui_commands())
-                    run_app_ui_command(command);
+            run_waiting_app_ui_commands();
             return 0;
         case key_report_message:
             // 입력기 연결에 먼저 알린다. 아래의 기본 처리는 모달 루프로 들어갈 수 있다.
@@ -575,7 +572,7 @@ namespace luil::win32 {
         case clipboard_request_message:
             if (host_ != nullptr)
                 for (const clipboard_request& request : host_->take_clipboard_requests())
-                    execute_clipboard_request(request);
+                    execute_clipboard_request(request, app_command_turn::now);
             return 0;
         case WM_PAINT:
             // 그리지 못하는 주 창은 닫히기를 기다리는 중이다. 앱의 훅이나 상자가 도는 동안 같은 실패를 되풀이하지 않는다.
@@ -952,8 +949,17 @@ namespace luil::win32 {
         }
     }
 
-    // 액션 목록을 통상 규칙대로 배분한다 (caption 버튼·TSF 경로).
+    // 표면과 popup 닫힘이 낸 액션을 통상 규칙대로 배분한다.
+    //  - 부른 표면은 아직 창 프로시저나 COM 호출 안에 있다. 앱 UI 명령은 모달을 돌려도 되고, 그 루프가 새 frame을 대조하면
+    //    부른 표면이 사라진다. 그래서 명령만 주 창의 다음 차례로 미룬다. 나머지는 메시지 고리를 돌지 않아 여기서 처리한다.
     void application_window::dispatch_action(input_action action)
+    {
+        distribute_action(std::move(action), app_command_turn::next);
+    }
+
+    // 주 창 자신의 차례에 난 액션(닫기 훅, 알림 영역, 전역 단축키, 클립보드 신호)은 미루지 않고 `now`로 부른다. 끝나는 길에
+    // 있으면 다음 차례가 오지 않는다.
+    void application_window::distribute_action(input_action action, const app_command_turn turn)
     {
         if (auto* const message { std::get_if<app_message>(&action) }; message != nullptr)
         {
@@ -966,29 +972,32 @@ namespace luil::win32 {
             execute_ui_command(*command);
             return;
         }
-        if (const auto* const app_command { std::get_if<app_ui_command>(&action) }; app_command != nullptr)
+        if (auto* const app_command { std::get_if<app_ui_command>(&action) }; app_command != nullptr)
         {
-            run_app_ui_command(*app_command);
+            if (turn == app_command_turn::next)
+                defer_app_ui_command(std::move(*app_command));
+            else
+                run_app_ui_command(*app_command);
             return;
         }
         if (auto* const copy { std::get_if<clipboard_copy_request>(&action) }; copy != nullptr)
         {
-            execute_clipboard_request(clipboard_request { std::move(*copy) });
+            execute_clipboard_request(clipboard_request { std::move(*copy) }, turn);
             return;
         }
         if (const auto* const paste { std::get_if<clipboard_paste_request>(&action) }; paste != nullptr)
         {
-            execute_clipboard_request(clipboard_request { *paste });
+            execute_clipboard_request(clipboard_request { *paste }, turn);
             return;
         }
         if (auto* const files { std::get_if<clipboard_files_copy_request>(&action) }; files != nullptr)
         {
-            execute_clipboard_request(clipboard_request { std::move(*files) });
+            execute_clipboard_request(clipboard_request { std::move(*files) }, turn);
             return;
         }
         if (const auto* const read { std::get_if<clipboard_files_paste_request>(&action) }; read != nullptr)
         {
-            execute_clipboard_request(clipboard_request { *read });
+            execute_clipboard_request(clipboard_request { *read }, turn);
             return;
         }
         if (const auto* const shot { std::get_if<capture_request>(&action) }; shot != nullptr)
@@ -1046,7 +1055,7 @@ namespace luil::win32 {
         close_requested_frame_ = frame;
         try
         {
-            dispatch_action(frame->close());
+            distribute_action(frame->close(), app_command_turn::now);
         }
         catch (...)
         {
@@ -1061,6 +1070,30 @@ namespace luil::win32 {
             return;
         const app_call_scope call { *this };
         environment_.delegate->execute_app_ui_command(*host_, command);
+    }
+
+    // 앱 UI 명령을 주 창의 다음 차례로 미룬다.
+    //  - host의 큐에 넣지 않는다. 그 큐는 다른 thread의 요청을 나르는 자리다. popup 닫힘은 한 번 낸 뒤 다시 묻지 않으므로,
+    //    버려지면 popup이 닫히지 않는다. 그래서 이 목록에는 상한도 없다.
+    void application_window::defer_app_ui_command(app_ui_command command)
+    {
+        if (host_ == nullptr || environment_.delegate == nullptr)
+            return;
+        deferred_app_ui_commands_.push_back(std::move(command));
+        PostMessageW(window_, app_ui_command_request_message, 0, 0);
+    }
+
+    // 미뤄 둔 명령을 먼저, 이어서 host의 큐를 비운다.
+    //  - 명령 안의 모달이 이 함수를 다시 부를 수 있어 목록을 옮겨 놓고 돈다.
+    //  - 앞 명령의 모달 중에 host가 멈췄으면 남은 명령은 버린다 (`run_app_ui_command`).
+    void application_window::run_waiting_app_ui_commands()
+    {
+        for (const app_ui_command& command : std::exchange(deferred_app_ui_commands_, {}))
+            run_app_ui_command(command);
+        if (host_ == nullptr)
+            return;
+        for (const app_ui_command& command : host_->take_app_ui_commands())
+            run_app_ui_command(command);
     }
 
     void application_window::stop_native_delegate()
@@ -1085,6 +1118,8 @@ namespace luil::win32 {
         if (host_->faulted() && worker_failure_queued_ == false)
             report_runtime_error(host_->fault_message());
         host_ = nullptr;
+        // 끝나는 창에는 다음 차례가 없다.
+        deferred_app_ui_commands_.clear();
     }
 
     // popup이 붙는 표면이다.

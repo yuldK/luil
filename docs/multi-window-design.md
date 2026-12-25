@@ -116,6 +116,15 @@ Caption close button과 Alt+F4는 `ui_window::close`를 호출한다. UI thread�
 
 시간 예고(caret 깜빡임 등)의 사슬은 보이는 표면이 하나라도 있으면 잇는다. 주 창이 최소화돼도 독립 창은 따로 보이기 때문이다.
 
+## 앱 UI 명령의 차례
+
+앱은 `execute_app_ui_command` 안에서 모달을 돌려도 된다. 그 메시지 루프는 새 frame을 대조해 창과 popup을 만들고 없앤다. 그래서 Win32 host는 표면이 낸 앱 UI 명령을 그 표면의 메시지 안에서 실행하지 않는다. `application_window`가 든 목록에 넣기만 하고, 그 메시지가 끝난 뒤 주 창의 차례에 실행한다.
+
+- 미루는 것은 주 창·보조 창·도킹 표면·popup의 액션과 popup 닫힘이 낸 `app_ui_command`다. 닫힘은 새 창이 서는 도중에도 나므로, 바로 실행하면 만드는 중인 창을 중첩된 대조가 또 만든다. 앱 메시지, 창 명령, 클립보드 요청, 화면 남기기는 그 자리에서 처리한다.
+- 같은 차례에서는 미룬 명령이 먼저이고 host의 큐에 든 명령이 뒤다.
+- 주 창 자신의 차례에 난 명령(`ui_frame::close`, 알림 영역, 전역 단축키, 큐에서 꺼낸 클립보드 요청의 편집)은 미루지 않는다. 앱이 끝나는 길에서는 다음 차례가 오지 않는다.
+- 실행하기 전에 host가 멈추면 남은 명령은 버린다.
+
 ## Rendering과 DPI
 
 각 top-level surface는 자체 swap chain 또는 CPU bitmap을 소유하고 `window_config`의 renderer policy를 사용한다. `automatic`은 해당 surface에서 Direct3D를 시도한 뒤 CPU로 fallback한다. Runtime renderer loss도 같은 fallback 경로를 쓴다.

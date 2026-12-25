@@ -27,7 +27,7 @@ UI thread는 다음 계기를 `ui_popup::dismiss(reason)`으로 전달한다.
 
 빈 dismiss callback은 해당 계기에 popup을 유지한다. 어떤 popup도 Esc를 닫지 않으면 키를 삼키지 않고 앱 정책으로 보낸다.
 
-Win32 host는 계기에 해당하는 callback을 모두 부른 뒤에 받은 동작을 차례로 배분한다. 동작이 app UI 명령이면 delegate가 그 자리에서 불리고, 그 안에서 모달을 돌리면 중첩 메시지 루프가 popup을 만들고 없앨 수 있어서다. frame 대조로 앵커가 사라져 닫히는 popup의 동작도 대조를 마친 뒤에 배분한다.
+Win32 host는 계기에 해당하는 callback을 모두 부른 뒤에 받은 동작을 차례로 배분한다. 동작이 app UI 명령이면 배분은 줄에 넣기까지이고, delegate는 그 메시지가 끝난 뒤 주 창의 차례에 불린다([여러 창](../multi-window-design.md#앱-ui-명령의-차례)). frame 대조로 앵커가 사라져 닫히는 popup의 동작도 대조를 마친 뒤에 배분한다.
 
 ## Frame과 repaint
 

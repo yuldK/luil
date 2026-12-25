@@ -13,6 +13,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <crtdbg.h>
 #include <shellscalingapi.h>
 #include <uiautomation.h>
 #include <windows.h>
@@ -25,8 +26,10 @@
 #include <cwchar>
 #include <filesystem>
 #include <functional>
+#include <iterator>
 #include <limits>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -419,6 +422,15 @@ namespace {
             DispatchMessageW(&message);
     }
 
+    // 주 창에 걸린 앱 UI 명령의 신호를 처리한다. 창의 다음 차례에 일어나는 일이다.
+    void deliver_app_ui_commands(const HWND window)
+    {
+        MSG message {};
+        constexpr UINT signal { luil::win32::app_ui_command_request_message };
+        while (PeekMessageW(&message, window, signal, signal, PM_REMOVE))
+            DispatchMessageW(&message);
+    }
+
     class live_placement_delegate final : public luil::win32::window_delegate
     {
     public:
@@ -427,6 +439,7 @@ namespace {
         std::vector<luil::window_placement> reports {};
         std::function<void(luil::screen_rect&)> moving {};
         std::function<void(luil::app_host&, const luil::app_ui_command&)> command {};
+        luil::interaction_policy* policy { nullptr };
         bool exercised {};
         std::exception_ptr failure {};
 
@@ -490,7 +503,7 @@ namespace {
             config.initial_placement = initial;
             config.minimum_client_width = 100;
             config.minimum_client_height = 80;
-            REQUIRE(luil::win32::run_application_window(config, { &driver, nullptr, this }) == 0);
+            REQUIRE(luil::win32::run_application_window(config, { &driver, policy, this }) == 0);
             drain_quit_message();
             if (failure)
                 std::rethrow_exception(failure);
@@ -1247,12 +1260,65 @@ namespace {
         popup.dismiss = [command](luil::popup_dismiss_reason) { return luil::input_action { luil::app_ui_command { command } }; };
         return popup;
     }
+
+    // 놓은 메모리를 다시 내주지 않고 붙들어, 사라진 표면을 만진 것이 드러나게 한다 (Debug CRT에서만 듣는다).
+    class freed_memory_watch final
+    {
+    public:
+        freed_memory_watch()
+        {
+            // 망가진 자리의 보고가 상자를 띄워 시험을 세우지 않게 한다.
+            for (std::size_t index = 0; index < std::size(kinds); ++index)
+                modes_[index] = _CrtSetReportMode(kinds[index], _CRTDBG_MODE_DEBUG);
+            static_cast<void>(_CrtSetDbgFlag(flags_ | _CRTDBG_DELAY_FREE_MEM_DF));
+        }
+        freed_memory_watch(const freed_memory_watch&) = delete;
+        freed_memory_watch& operator=(const freed_memory_watch&) = delete;
+        ~freed_memory_watch()
+        {
+            static_cast<void>(_CrtSetDbgFlag(flags_));
+            for (std::size_t index = 0; index < std::size(kinds); ++index)
+                static_cast<void>(_CrtSetReportMode(kinds[index], modes_[index]));
+        }
+
+        [[nodiscard]] bool untouched() const
+        {
+            return _CrtCheckMemory() != FALSE;
+        }
+
+    private:
+        static constexpr int kinds[] { _CRT_WARN, _CRT_ERROR, _CRT_ASSERT };
+        int flags_ { _CrtSetDbgFlag(_CRTDBG_REPORT_FLAG) };
+        int modes_[3] {};
+    };
+
+    // 받은 키를 적는 정책이다. 키는 input thread에서 온다.
+    class key_recording_policy final : public luil::interaction_policy
+    {
+    public:
+        [[nodiscard]] std::vector<luil::input_action> on_key(const luil::ui_tree*, const luil::key_pressed_event& event, const luil::interaction_snapshot&) override
+        {
+            const std::lock_guard<std::mutex> lock { mutex_ };
+            keys_.push_back(event.key);
+            return {};
+        }
+
+        [[nodiscard]] std::vector<luil::key_code> keys()
+        {
+            const std::lock_guard<std::mutex> lock { mutex_ };
+            return keys_;
+        }
+
+    private:
+        std::mutex mutex_ {};
+        std::vector<luil::key_code> keys_ {};
+    };
 }
 
 TEST_CASE("Popups can be replaced while their dismiss commands are running", "[win32][window][live-placement][popup][desktop]")
 {
-    // 닫힘 동작이 app_ui_command면 delegate가 바로 불린다. 그 안에서 새 frame을 대조하는 것은 delegate가 모달을 돌리는 동안의
-    // 중첩 메시지 루프가 하는 일이다.
+    // 닫힘 동작이 app_ui_command면 delegate는 창의 다음 차례에 불린다. 그 안에서 새 frame을 대조하는 것은 delegate가 모달을
+    // 돌리는 동안의 중첩 메시지 루프가 하는 일이다.
     const auto saved { saved_test_placement(test_monitor()) };
     live_placement_delegate probe {};
     std::vector<std::uint32_t> commands {};
@@ -1270,6 +1336,7 @@ TEST_CASE("Popups can be replaced while their dismiss commands are running", "[w
                     probe.publish(running, std::make_shared<luil::ui_frame>());
             };
             REQUIRE(SetWindowPos(probe.window, nullptr, 0, 0, saved.width - 40, saved.height - 40, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE));
+            deliver_app_ui_commands(probe.window);
             probe.command = {};
         };
         probe.run(saved, first);
@@ -1290,11 +1357,226 @@ TEST_CASE("Popups can be replaced while their dismiss commands are running", "[w
                 probe.publish(running, replaced);
             };
             probe.publish(host, std::make_shared<luil::ui_frame>());
+            deliver_app_ui_commands(probe.window);
             probe.command = {};
         };
         probe.run(saved, menu);
         REQUIRE(commands == std::vector<std::uint32_t> { 3 });
     }
+}
+
+TEST_CASE("A command from a surface runs after the message that caused it and may remove that surface", "[win32][window][live-placement][popup][desktop]")
+{
+    // 표면이 자기 메시지 안에서 popup을 닫고, 그 닫힘 명령이 그 표면을 뺀 frame을 대조한다. 앱이 명령 안에서 모달을 돌리는
+    // 동안의 중첩 메시지 루프가 하는 일이다.
+    const auto at_wheel = [](const HWND surface) {
+        const RECT bounds { actual_bounds(surface) };
+        SendMessageW(surface, WM_MOUSEWHEEL, MAKEWPARAM(0, WHEEL_DELTA), MAKELPARAM(bounds.left + 50, bounds.top + 60));
+    };
+    const auto at_press = [](const HWND surface) { SendMessageW(surface, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(50, 60)); };
+    const auto at_deactivation = [](const HWND surface) { SendMessageW(surface, WM_ACTIVATE, WA_INACTIVE, 0); };
+    bool docked { false };
+    std::function<void(HWND)> trigger {};
+    SECTION("window size")
+    {
+        trigger = [](const HWND surface) { SetWindowPos(surface, nullptr, 0, 0, 300, 200, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE); };
+    }
+    SECTION("window move")
+    {
+        trigger = [](const HWND surface) { SetWindowPos(surface, nullptr, 40, 40, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE); };
+    }
+    SECTION("window press")
+    {
+        trigger = at_press;
+    }
+    SECTION("window side button")
+    {
+        trigger = [](const HWND surface) { SendMessageW(surface, WM_XBUTTONDOWN, MAKEWPARAM(MK_XBUTTON1, XBUTTON1), MAKELPARAM(50, 60)); };
+    }
+    SECTION("window wheel")
+    {
+        trigger = at_wheel;
+    }
+    SECTION("window caption press")
+    {
+        trigger = [](const HWND surface) { SendMessageW(surface, WM_NCLBUTTONDOWN, HTCLOSE, 0); };
+    }
+    SECTION("window deactivation")
+    {
+        trigger = at_deactivation;
+    }
+    SECTION("window escape")
+    {
+        trigger = [](const HWND surface) { SendMessageW(surface, WM_KEYDOWN, VK_ESCAPE, 1); };
+    }
+    SECTION("window close")
+    {
+        trigger = [](const HWND surface) { SendMessageW(surface, WM_CLOSE, 0, 0); };
+    }
+    SECTION("docked press")
+    {
+        docked = true;
+        trigger = at_press;
+    }
+    SECTION("docked wheel")
+    {
+        docked = true;
+        trigger = at_wheel;
+    }
+    SECTION("docked deactivation")
+    {
+        docked = true;
+        trigger = at_deactivation;
+    }
+
+    const auto saved { saved_test_placement(test_monitor()) };
+    const auto tree { std::make_shared<const luil::ui_tree>(std::make_unique<luil::root_element>()) };
+    auto frame { std::make_shared<luil::ui_frame>() };
+    if (docked)
+    {
+        luil::ui_docked_surface panel {};
+        panel.id = u8"tool";
+        panel.placement = luil::screen_rect { 200, 200, 500, 400 };
+        panel.tree = tree;
+        frame->docked_surfaces.push_back(panel);
+    }
+    else
+    {
+        luil::ui_window child { .id = u8"tool", .width = 400, .height = 280 };
+        child.tree = tree;
+        child.close = [] { return luil::input_action { luil::app_ui_command { 1 } }; };
+        frame->windows.push_back(child);
+    }
+    frame->popups.push_back(command_popup(u8"menu", 1));
+
+    const freed_memory_watch memory {};
+    live_placement_delegate probe {};
+    int commands { 0 };
+    probe.exercise = [&](luil::app_host& host) {
+        probe.publish(host, std::make_shared<luil::ui_frame>(*frame));
+        const HWND surface { FindWindowW(docked ? L"Luil.Test.LivePlacement.Docked" : L"Luil.Test.LivePlacement.Secondary", nullptr) };
+        REQUIRE(surface != nullptr);
+        deliver_app_ui_commands(probe.window);
+        probe.command = [&](luil::app_host& running, const luil::app_ui_command&) {
+            ++commands;
+            probe.publish(running, std::make_shared<luil::ui_frame>());
+        };
+        trigger(surface);
+        // 표면은 아직 자기 메시지를 처리하고 있었다. 명령은 그 뒤에 온다.
+        CHECK(commands == 0);
+        CHECK(IsWindow(surface));
+        deliver_app_ui_commands(probe.window);
+        CHECK(commands == 1);
+        CHECK(IsWindow(surface) == FALSE);
+        deliver_app_ui_commands(probe.window);
+        CHECK(commands == 1);
+        CHECK(memory.untouched());
+        probe.command = {};
+    };
+    probe.run(saved, std::make_shared<luil::ui_frame>());
+    REQUIRE(memory.untouched());
+}
+
+TEST_CASE("A popup command that a new window causes waits until that window is registered", "[win32][window][live-placement][popup][desktop]")
+{
+    // 새 보조 창이 서는 동안의 크기 변경도 popup을 닫는다. 그 명령이 만드는 중에 frame을 다시 대조하면 같은 창이 둘 선다.
+    bool keeps { true };
+    SECTION("the command keeps the window")
+    {
+    }
+    SECTION("the command removes the window")
+    {
+        keeps = false;
+    }
+    const auto count_windows = [] {
+        int count { 0 };
+        for (HWND window { nullptr }; (window = FindWindowExW(nullptr, window, L"Luil.Test.LivePlacement.Secondary", nullptr)) != nullptr;)
+            ++count;
+        return count;
+    };
+    const auto saved { saved_test_placement(test_monitor()) };
+    auto menu { std::make_shared<luil::ui_frame>() };
+    menu->popups.push_back(command_popup(u8"menu", 1));
+    auto opened { std::make_shared<luil::ui_frame>(*menu) };
+    luil::ui_window child { .id = u8"tool", .width = 400, .height = 280 };
+    child.tree = std::make_shared<const luil::ui_tree>(std::make_unique<luil::root_element>());
+    opened->windows.push_back(child);
+
+    const freed_memory_watch memory {};
+    live_placement_delegate probe {};
+    int commands { 0 };
+    probe.exercise = [&](luil::app_host& host) {
+        probe.publish(host, std::make_shared<luil::ui_frame>(*menu));
+        deliver_app_ui_commands(probe.window);
+        probe.command = [&](luil::app_host& running, const luil::app_ui_command&) {
+            ++commands;
+            probe.publish(running, std::make_shared<luil::ui_frame>(keeps ? *opened : luil::ui_frame {}));
+        };
+        probe.publish(host, std::make_shared<luil::ui_frame>(*opened));
+        CHECK(commands == 0);
+        CHECK(count_windows() == 1);
+        deliver_app_ui_commands(probe.window);
+        CHECK(commands == 1);
+        CHECK(count_windows() == (keeps ? 1 : 0));
+        CHECK(memory.untouched());
+        probe.command = {};
+    };
+    probe.run(saved, std::make_shared<luil::ui_frame>());
+}
+
+TEST_CASE("Escape that closes a popup with a command stays out of the app keys", "[win32][window][live-placement][popup][desktop]")
+{
+    const auto saved { saved_test_placement(test_monitor()) };
+    key_recording_policy policy {};
+    live_placement_delegate probe {};
+    probe.policy = &policy;
+    auto frame { std::make_shared<luil::ui_frame>() };
+    frame->popups.push_back(command_popup(u8"menu", 1));
+    probe.exercise = [&](luil::app_host& host) {
+        probe.publish(host, std::make_shared<luil::ui_frame>(*frame));
+        // 명령이 아직 돌지 않았어도 닫자는 동작을 받았으니 이 키는 popup의 것이다. 뒤이은 키는 앱으로 간다.
+        SendMessageW(probe.window, WM_KEYDOWN, VK_ESCAPE, 1);
+        SendMessageW(probe.window, WM_KEYDOWN, VK_F5, 1);
+        const auto deadline { std::chrono::steady_clock::now() + std::chrono::seconds { 3 } };
+        while (policy.keys().empty() && std::chrono::steady_clock::now() < deadline)
+            std::this_thread::sleep_for(std::chrono::milliseconds { 1 });
+        REQUIRE(policy.keys() == std::vector<luil::key_code> { luil::key_code::f5 });
+    };
+    probe.run(saved, std::make_shared<luil::ui_frame>());
+}
+
+TEST_CASE("The main window close hook runs its command before the close message returns", "[win32][window][live-placement][close][desktop]")
+{
+    // 주 창 자신의 차례에 난 명령은 미루지 않는다. 다음 차례가 오지 않을 수도 있다.
+    const auto saved { saved_test_placement(test_monitor()) };
+    live_placement_delegate probe {};
+    std::vector<std::uint32_t> commands {};
+    probe.command = [&](luil::app_host&, const luil::app_ui_command& received) { commands.push_back(received.command); };
+    probe.exercise = [&](luil::app_host& host) {
+        auto frame { std::make_shared<luil::ui_frame>() };
+        frame->close = [] { return luil::input_action { luil::app_ui_command { 5 } }; };
+        probe.publish(host, frame);
+        SendMessageW(probe.window, WM_CLOSE, 0, 0);
+        REQUIRE(commands == std::vector<std::uint32_t> { 5 });
+    };
+    probe.run(saved, std::make_shared<luil::ui_frame>());
+}
+
+TEST_CASE("A popup command still waiting when the window goes away is dropped", "[win32][window][live-placement][popup][desktop]")
+{
+    const auto saved { saved_test_placement(test_monitor()) };
+    live_placement_delegate probe {};
+    int commands { 0 };
+    probe.command = [&](luil::app_host&, const luil::app_ui_command&) { ++commands; };
+    auto frame { std::make_shared<luil::ui_frame>() };
+    frame->popups.push_back(command_popup(u8"menu", 1));
+    probe.exercise = [&](luil::app_host& host) {
+        probe.publish(host, std::make_shared<luil::ui_frame>(*frame));
+        REQUIRE(SetWindowPos(probe.window, nullptr, 0, 0, saved.width - 40, saved.height - 40, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE));
+        DestroyWindow(probe.window);
+    };
+    probe.run(saved, std::make_shared<luil::ui_frame>());
+    REQUIRE(commands == 0);
 }
 
 TEST_CASE("App close requests bypass the latch without enabling another user close", "[win32][window][close][desktop]")

@@ -141,7 +141,7 @@ namespace luil::win32 {
             return;
         try
         {
-            dispatch_action(frame->tray->activate(*event));
+            distribute_action(frame->tray->activate(*event), app_command_turn::now);
         }
         catch (...)
         {
@@ -173,7 +173,7 @@ namespace luil::win32 {
             return;
         try
         {
-            dispatch_action(menu.select(*key));
+            distribute_action(menu.select(*key), app_command_turn::now);
         }
         catch (...)
         {
@@ -233,7 +233,7 @@ namespace luil::win32 {
                 return;
             try
             {
-                dispatch_action(hotkey.pressed());
+                distribute_action(hotkey.pressed(), app_command_turn::now);
             }
             catch (...)
             {

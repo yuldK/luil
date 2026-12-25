@@ -667,13 +667,15 @@ namespace luil::win32 {
 
     void caption_surface::show_system_menu(const POINT position) const
     {
-        const HMENU menu { GetSystemMenu(window_, FALSE) };
+        // 메뉴의 메시지 루프가 새 frame을 대조하면 이 표면이 사라질 수 있다. 돌아온 뒤에는 `this`를 읽지 않는다.
+        const HWND window { window_ };
+        const HMENU menu { GetSystemMenu(window, FALSE) };
         if (menu == nullptr)
             return;
 
-        const auto command { static_cast<WPARAM>(TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, position.x, position.y, 0, window_, nullptr)) };
+        const auto command { static_cast<WPARAM>(TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, position.x, position.y, 0, window, nullptr)) };
 
         if (command != 0)
-            PostMessageW(window_, WM_SYSCOMMAND, command, 0);
+            PostMessageW(window, WM_SYSCOMMAND, command, 0);
     }
 }

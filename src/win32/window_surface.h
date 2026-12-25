@@ -171,6 +171,8 @@ namespace luil::win32 {
         }
 
         // 표면이 만든 액션을 통상 규칙대로 배분한다 (앱 메시지·창 명령·클립보드).
+        //  - 앱 UI 명령은 이 호출 안에서 실행하지 않는다. 지금 메시지가 끝난 뒤 주 창의 차례에 실행한다 — 명령이 돌리는
+        //    모달 안에서 부른 표면이 사라질 수 있다. `dismiss_popups`가 낸 닫힘 동작도 같다.
         virtual void dispatch_action(input_action action) = 0;
 
         // 수락한 element가 없는 파일 드롭은 경로 순서대로 delegate에 전달한다.
