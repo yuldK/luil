@@ -1069,7 +1069,7 @@ namespace demo {
             {
                 if (client_ == nullptr)
                 {
-                    network_.note_sent(request, {}, client_error_.empty() ? std::u8string { u8"The HTTP client is not available." } : client_error_);
+                    network_.note_sent(request, {}, client_error_.empty() ? std::u8string { u8"HTTP client를 쓸 수 없다." } : client_error_);
                     return;
                 }
 
@@ -1117,7 +1117,7 @@ namespace demo {
                 const std::u8string url { network_.heartbeat_url() };
                 if (client_ == nullptr || url.empty())
                 {
-                    network_.note_heartbeat({}, client_ == nullptr ? client_error_ : std::u8string { u8"The loopback server is not listening." });
+                    network_.note_heartbeat({}, client_ == nullptr ? client_error_ : std::u8string { u8"내장 서버가 돌고 있지 않다." });
                     return;
                 }
 

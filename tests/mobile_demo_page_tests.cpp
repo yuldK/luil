@@ -1212,6 +1212,19 @@ TEST_CASE("The section titles of the mobile toasts page are headings", "[ui][toa
     }
 }
 
+TEST_CASE("The severity buttons of the mobile toasts page have Korean names", "[ui][toast][mobile-demo][accessibility]")
+{
+    mobile_demo::toasts_page page {};
+    const toasts_screen screen { build_toasts_screen(page, 400.0f) };
+    for (const bar_names& bar : bar_list)
+    {
+        CAPTURE(bar.owner);
+        const luil::ui_element* const button { screen.tree.find({ mobile_demo::kind_toast_trigger, std::u8string { bar.owner } }) };
+        REQUIRE(button != nullptr);
+        CHECK(button->accessibility().name == bar.word);
+    }
+}
+
 TEST_CASE("Pressing a mobile bar action records it and closing a bar removes it until it is reopened", "[ui][info-bar][mobile-demo]")
 {
     mobile_demo::toasts_page page {};

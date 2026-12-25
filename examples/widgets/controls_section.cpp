@@ -43,7 +43,7 @@ namespace widgets {
 
         // 섹션 제목 라벨. 높이는 height_for가 글자 크기에서 계산한다.
         luil::label_config title {};
-        title.text = u8"버튼과 라벨";
+        title.text = u8"단추와 라벨";
         title.font_size = 13.0f;
         title.color = luil::label_color_role::primary;
         const float title_height { luil::label_element::height_for(title) };

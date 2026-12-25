@@ -47,7 +47,8 @@ namespace mobile_demo {
             switch (reason)
             {
             case luil::sheet_dismiss_reason::scrim:
-                return u8"scrim";
+                // 시트 안의 닫기 단추도 이 계기를 보낸다.
+                return u8"바깥 탭·닫기 단추";
             case luil::sheet_dismiss_reason::back:
                 return u8"뒤로 가기";
             case luil::sheet_dismiss_reason::escape:

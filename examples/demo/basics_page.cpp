@@ -94,7 +94,7 @@ namespace demo {
                 // **앱의 실패도 라이브러리의 어휘로 적는다.** 화면과 로그가 두
                 // 가지 실패 값을 갈라 들면 그 자리마다 갈래가 하나 늘어난다 —
                 // 경로를 짓지 못한 것은 빈 경로와 같은 갈래다.
-                error = { luil::image_decode_error_kind::path_empty, u8"Failed to locate the executable directory." };
+                error = { luil::image_decode_error_kind::path_empty, u8"실행 파일이 있는 폴더를 찾지 못했다." };
                 return {};
             }
 
@@ -116,7 +116,7 @@ namespace demo {
         {
             if (directory.empty())
             {
-                error = { luil::image_decode_error_kind::path_empty, u8"Failed to locate the executable directory." };
+                error = { luil::image_decode_error_kind::path_empty, u8"실행 파일이 있는 폴더를 찾지 못했다." };
                 return {};
             }
             const std::filesystem::path path { directory / L"assets" / name };

@@ -13,16 +13,16 @@ namespace hello {
         {
             luil::caption_config caption {};
             caption.title = u8"hello luil";
-            caption.minimize_tooltip = u8"Minimize";
-            caption.maximize_tooltip = u8"Maximize or restore";
-            caption.close_tooltip = u8"Close";
+            caption.minimize_tooltip = u8"최소화";
+            caption.maximize_tooltip = u8"최대화 / 복원";
+            caption.close_tooltip = u8"닫기";
             return caption;
         }
 
         [[nodiscard]] std::u8string count_text(const int clicks)
         {
             const std::string digits { std::to_string(clicks) };
-            return u8"버튼을 누른 횟수: " + std::u8string { digits.begin(), digits.end() };
+            return u8"단추를 누른 횟수: " + std::u8string { digits.begin(), digits.end() };
         }
     }
 

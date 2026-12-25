@@ -113,3 +113,22 @@ TEST_CASE("The close button of a widgets toast removes it", "[widgets][toast]")
     driver.handle(luil::app_message { widgets::toast_attention_intent { u8"toast-1", false } });
     CHECK(driver.next_tick().has_value() == false);
 }
+
+TEST_CASE("The severity buttons and the caption buttons of the widgets example have Korean names", "[widgets][toast][accessibility]")
+{
+    widgets::widgets_driver driver {};
+    const auto frame { frame_of(driver) };
+    const auto name_of = [&frame](const luil::ui_element_id& id) {
+        const luil::ui_element* const element { frame->tree->find(id) };
+        REQUIRE(element != nullptr);
+        return element->accessibility().name;
+    };
+    CHECK(name_of({ widgets::kind_toast_button, u8"info" }) == u8"정보");
+    CHECK(name_of({ widgets::kind_toast_button, u8"success" }) == u8"성공");
+    CHECK(name_of({ widgets::kind_toast_button, u8"warning" }) == u8"경고");
+    CHECK(name_of({ widgets::kind_toast_button, u8"error" }) == u8"오류");
+    CHECK(name_of({ luil::ui_element_kind::caption_minimize }) == u8"최소화");
+    CHECK(name_of({ luil::ui_element_kind::caption_maximize }) == u8"최대화 / 복원");
+    CHECK(name_of({ luil::ui_element_kind::caption_close }) == u8"닫기");
+}
+
