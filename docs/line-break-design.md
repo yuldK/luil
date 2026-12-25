@@ -8,7 +8,7 @@ ASCII 공백에서만 접고 공백이 없으면 글자소 경계에서 자르�
 
 - `https://example.com/a/b`나 `alpha-beta-gamma`가 슬래시·하이픈이 아니라 폭이 다한 글자에서 갈린다. 일본어·중국어 문단은 공백이 없어 글자소 접기로만 바뀌고, `」`·`。`가 줄 머리에 오고 `「`가 줄 끝에 남는다. `100 km`처럼 NBSP로 붙인 글도 글자 사이에서 갈릴 수 있다.
 - 줄 끝에 매달려 폭에서 빠지는 것이 ASCII 공백뿐이면 전각 공백(U+3000)이 줄 폭에 들어 오른쪽 정렬과 가운데 정렬이 밀린다.
-- 접는 자리를 고르는 코드는 배치 길(`build_text_layout`)과 여러 줄 칸의 측정기 길(`wrap_paragraph`) 두 곳이다. 규칙을 한 곳(`line_break_opportunities`)에 두지 않으면 둘이 갈리고, 자른 자리를 글자소 경계에 맞추지 않으면 결합 부호가 갈린다.
+- 접는 자리를 고르는 코드는 배치 길(`build_text_layout`)과 여러 줄 칸의 측정기 길(`wrap_paragraph`) 두 곳이다. 여러 줄 칸은 앱이 `arrange_context::measurer`를 넣었거나 글꼴 배치를 쓸 수 없을 때(글 셰이핑을 뺀 빌드, 배치의 backend가 `unavailable`) 측정기 길을 탄다. 규칙을 한 곳(`line_break_opportunities`)에 두지 않으면 둘이 갈리고, 자른 자리를 글자소 경계에 맞추지 않으면 결합 부호가 갈린다.
 - label·markdown·여러 줄 칸의 native 길은 `text_layout_request`를 지어 `build_text_layout`에 닿으므로 정책은 요청(`text_layout_request::line_break`)에 싣는다.
 
 ## 공개 형식

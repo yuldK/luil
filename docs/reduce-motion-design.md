@@ -80,7 +80,7 @@ Android의 읽기는 비공개다 (`src/android/android_settings.h`).
 
 ### Win32
 
-`WM_SETTINGCHANGE`와 `WM_THEMECHANGED`가 같은 case이고 `wParam`으로 거르지 않고 모두 다시 읽는다. 값이 바뀌면 `invalidate_all_surfaces`가 다시 그리고 `arm_update_timer`가 새 값으로 예고를 다시 모은다.
+읽는 값은 `SPI_GETCLIENTAREAANIMATION`이다(설정 앱의 "애니메이션 효과"). 읽기에 성공하고 그 값이 꺼짐일 때만 참이다. `WM_SETTINGCHANGE`와 `WM_THEMECHANGED`가 같은 case이고 `wParam`으로 거르지 않고 모두 다시 읽는다. 값이 바뀌면 `invalidate_all_surfaces`가 다시 그리고 `arm_update_timer`가 새 값으로 예고를 다시 모은다.
 
 logic thread에는 두 곳이 알린다.
 
