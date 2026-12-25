@@ -252,13 +252,12 @@ namespace demo {
         return reason == luil::popup_dismiss_reason::surface_moved || reason == luil::popup_dismiss_reason::activation_changed;
     }
 
-    std::unique_ptr<luil::label_element> make_label(luil::ui_element_id id, std::u8string text, const float font_size, const luil::label_color_role color, const int heading_level)
+    std::unique_ptr<luil::label_element> make_label(luil::ui_element_id id, std::u8string text, const float font_size, const luil::label_color_role color)
     {
         luil::label_config config {};
         config.text = std::move(text);
         config.font_size = font_size;
         config.color = color;
-        config.heading_level = heading_level;
         return std::make_unique<luil::label_element>(std::move(id), std::move(config));
     }
 
