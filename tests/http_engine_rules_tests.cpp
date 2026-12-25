@@ -122,6 +122,18 @@ TEST_CASE("UTF-16 bytes follow the byte order mark before the name", "[net][body
     CHECK(convert({ 0x41u, 0x00u, 0x00u, 0x00u, 0x42u, 0x00u }, utf16_order::little) == std::u8string { u8"A\0B", 3 });
 }
 
+TEST_CASE("UTF-16 that converts leaves the error text alone", "[net][body]")
+{
+    using luil::net::transcode_utf16;
+    using luil::net::utf16_order;
+
+    std::u8string error { u8"kept" };
+    const std::vector<std::uint8_t> text { 0x5Cu, 0xD5u, 0x41u, 0x00u };
+    CHECK(transcode_utf16(text, utf16_order::little, u8"utf-16", error) == u8"한A");
+    CHECK(transcode_utf16({}, utf16_order::little, u8"utf-16", error).empty());
+    CHECK(error == u8"kept");
+}
+
 TEST_CASE("Cut or unpaired UTF-16 is refused with the reason", "[net][body]")
 {
     using luil::net::transcode_utf16;

@@ -208,11 +208,11 @@ namespace luil::net {
         }
     }
 
-    // UTF-8은 몸 판정, UTF-16은 직접 변환, 나머지는 Android의 CharsetDecoder가 맡는다.
+    // UTF-8은 몸 판정, UTF-16은 직접 변환, 나머지는 Android의 CharsetDecoder가 맡는다. 모두 옮겼으면 `error`를 건드리지
+    // 않는다 (`http_text_transcoder`).
     http_text_transcoder codepage_text_transcoder()
     {
         return [](const std::span<const std::uint8_t> bytes, const std::u8string_view charset, std::u8string& error) -> std::u8string {
-            error.clear();
             const utf16_order order { find_utf16_order(charset) };
             if (order == utf16_order::none)
                 return transcode_java(bytes, charset, error);
