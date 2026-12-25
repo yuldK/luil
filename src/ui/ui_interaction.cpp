@@ -661,7 +661,7 @@ namespace luil {
         // 끌기가 끝났으면(뗌·취소·Esc) 가장자리 흐름도 멈춘다.
         settle_auto_scroll();
         // 플랫폼이 읽는 키 잡기 표식이다. 초점이 옮는 자리마다 세우지 않고 여기 한 곳에서 다시 센다. 이 끝을 지나지 않는
-        // 이동(tooltip 안의 단추, `advance`, 새 tree)은 `settle_toast_focus`가 센다.
+        // 이동은 새 tree면 `update_focus`가, `advance`와 토스트로 가는 tooltip 안의 단추면 `settle_toast_focus`가 센다.
         snapshot_.key_capture = focused_key_capture() != nullptr;
         return actions;
     }
@@ -5532,8 +5532,12 @@ namespace luil {
             }
         }
 
-        // 메뉴 막대가 선 동안은 플랫폼이 글자 키를 키로 보낸다 (`menu_keys`). 막대 상태는 tree로 오므로 여기서 센다 —
-        // 입력이 올 때만 세면 막대가 선 뒤 첫 글자가 입력기로 간다.
+        // 플랫폼이 키를 어디로 보낼지 정하는 표식들이다. 새 tree가 바꾸므로 여기서 센다. 입력이 올 때만 세면 그 첫 키가
+        // 이미 옛 길로 간다.
+        //  - 키 잡기: 잡는 칸이 사라지거나 가둠이 잡는 칸에 초점을 준다. 낡으면 전역 단축키가 풀린 채 남거나 잡는 칸의
+        //    키를 가져간다.
+        //  - 메뉴 막대: 선 동안은 글자 키를 키로 보낸다 (`menu_keys`).
+        snapshot_.key_capture = focused_key_capture() != nullptr;
         const menu_bar_location shown_bar { shown_menu_bar() };
         snapshot_.menu_keys = shown_bar.bar != nullptr && shown_bar.bar->config().state.current.empty() == false;
 
@@ -5695,8 +5699,6 @@ namespace luil {
                 actions.push_back(std::move(action));
             if (snapshot_.focused != focused_before)
             {
-                // 떠난 칸의 키 잡기 표식이 다음 이벤트까지 남지 않게 한다.
-                snapshot_.key_capture = focused_key_capture() != nullptr;
                 if (const ui_tree* const tree { surface_tree(snapshot_.focused_surface) }; reveal && policy_ != nullptr && tree != nullptr)
                     for (input_action& action : policy_->on_focus_moved(*tree, snapshot_.focused))
                         actions.push_back(std::move(action));
@@ -5705,6 +5707,8 @@ namespace luil {
             if (is_toast_button(snapshot_.focused) == false)
                 toast_return_.reset();
             update_toast_attention(actions);
+            // 떠난 칸의 키 잡기 표식이 다음 이벤트까지 남지 않게 한다. 여기 오기 전에 옮은 초점(길게 누름)도 있어 언제나 센다.
+            snapshot_.key_capture = focused_key_capture() != nullptr;
             if (std::none_of(actions.begin(), actions.end(), is_toast_command))
                 return;
         }
