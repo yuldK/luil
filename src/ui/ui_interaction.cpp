@@ -5875,6 +5875,8 @@ namespace luil {
                 // 표를 단 키는 누가 받았는지 플랫폼에 돌려준다. 액션을 내보낸 뒤라 받은 조합의 메시지가 먼저 떠난다.
                 if (const auto* const key { std::get_if<key_pressed_event>(&received.payload) }; key != nullptr && key->report_ticket != 0 && report_key)
                     report_key(key->report_ticket, controller.last_key_handled());
+                else if (const auto* const typed { std::get_if<character_typed_event>(&received.payload) }; typed != nullptr && typed->report_ticket != 0 && report_key)
+                    report_key(typed->report_ticket, true);
             }
             else
                 dispatch(controller.advance(std::chrono::steady_clock::now()));

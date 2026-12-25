@@ -164,7 +164,13 @@ namespace luil {
         std::mutex file_dialog_mutex {};
         std::deque<app_message> file_dialog_messages {};
         std::vector<app_message> initial_messages {};
-        messaging::latest_slot<std::shared_ptr<const ui_frame>> frame_slot {};
+        // frame과, 그것을 짓기 전에 처리한 app 메시지의 표다 (`acquired_frame_ticket`).
+        struct published_frame
+        {
+            std::shared_ptr<const ui_frame> frame {};
+            std::uint64_t ticket { 0 };
+        };
+        messaging::latest_slot<published_frame> frame_slot {};
         messaging::latest_slot<std::shared_ptr<const ui_tree>> tree_slot {};
         // 주 tree를 짓기 전에 처리한 app 메시지의 표다 (`acquired_tree_ticket`).
         // tree 게시와 표 갱신을 한 자물쇠로 묶는다. 따로 두면 UI thread가 tree를 집은 뒤 표를 읽기 전에 다음 판이
@@ -703,12 +709,19 @@ namespace luil {
         return 0;
     }
 
+    std::uint64_t app_host::posted_app_message_ticket() const
+    {
+        // 표는 접수 번호에 1을 더한 값이고 접수 번호는 0부터 빈틈없이 커진다. 그래서 접수한 수가 곧 마지막 표다.
+        return assembly_->app_inbox.statistics().posted;
+    }
+
     std::shared_ptr<const ui_frame> app_host::acquire_frame()
     {
         if (const auto newer { assembly_->frame_slot.take_newer(seen_frame_version_) }; newer.has_value())
         {
             seen_frame_version_ = newer->version;
-            current_frame_ = newer->value;
+            current_frame_ = newer->value.frame;
+            current_frame_ticket_ = newer->value.ticket;
         }
         return current_frame_;
     }
@@ -788,7 +801,7 @@ namespace luil {
         for (const ui_docked_surface& docked : frame->docked_surfaces)
             surfaces.emplace_back(docked.id, docked.tree);
         static_cast<void>(assembly_->surface_tree_slot.publish(std::move(surfaces)));
-        static_cast<void>(assembly_->frame_slot.publish(frame));
+        static_cast<void>(assembly_->frame_slot.publish({ frame, assembly_->handled_ticket }));
     }
 
     void app_host::logic_thread_main()
