@@ -545,7 +545,14 @@ if(LUIL_PLATFORM STREQUAL "android")
     set_target_properties(luil_net_tests PROPERTIES
         CROSSCOMPILING_EMULATOR
             "${CMAKE_COMMAND};-DADB=${LUIL_ADB_EXECUTABLE};-DDEVICE_DIRECTORY=/data/local/tmp/luil;-DJVM_DEX=${luil_jvm_runner_dex};-P;${LUIL_CMAKE_DIRECTORY}/android/adb_run.cmake")
-    catch_discover_tests(luil_net_tests DISCOVERY_MODE PRE_TEST PROPERTIES TIMEOUT 120 SKIP_REGULAR_EXPRESSION "${luil_device_skip_pattern}")
+    # UBSan 구성에서는 공유 라이브러리를 여는 test를 짓기만 하고 등록하지 않는다 (아래의 luil_smb_tests도 같다). 공유 라이브러리는
+    # 기기에 런타임 `.so`가 따로 있어야 열리는데 실행기는 그것을 올리지 않는다. 등록하면 ctest가 test 목록을 읽다가 실패해 core
+    # test까지 돌지 못한다.
+    if(LUIL_ENABLE_UBSAN)
+        message(STATUS "luil_net_tests is built but not registered with CTest: with LUIL_ENABLE_UBSAN its shared library needs a sanitizer runtime that is not on the device.")
+    else()
+        catch_discover_tests(luil_net_tests DISCOVERY_MODE PRE_TEST PROPERTIES TIMEOUT 120 SKIP_REGULAR_EXPRESSION "${luil_device_skip_pattern}")
+    endif()
     luil_set_ide_folder("Tests" luil_core_tests luil_net_tests luil_jvm_test_main)
 
     # SMB client는 LUIL_ENABLE_SMB를 켠 구성에서 기기의 셸로 돈다 (JVM이 필요 없다). libsmb2.so와 시험 서버를
@@ -588,7 +595,11 @@ if(LUIL_PLATFORM STREQUAL "android")
         set_target_properties(luil_smb_tests PROPERTIES
             CROSSCOMPILING_EMULATOR
                 "${CMAKE_COMMAND};-DADB=${LUIL_ADB_EXECUTABLE};-DDEVICE_DIRECTORY=/data/local/tmp/luil;-DLIBRARIES=libsmb2.so,luil_smb_test_server;-P;${LUIL_CMAKE_DIRECTORY}/android/adb_run.cmake")
-        catch_discover_tests(luil_smb_tests DISCOVERY_MODE PRE_TEST PROPERTIES TIMEOUT 120 SKIP_REGULAR_EXPRESSION "${luil_device_skip_pattern}")
+        if(LUIL_ENABLE_UBSAN)
+            message(STATUS "luil_smb_tests is built but not registered with CTest: with LUIL_ENABLE_UBSAN libsmb2.so needs a sanitizer runtime that is not on the device.")
+        else()
+            catch_discover_tests(luil_smb_tests DISCOVERY_MODE PRE_TEST PROPERTIES TIMEOUT 120 SKIP_REGULAR_EXPRESSION "${luil_device_skip_pattern}")
+        endif()
         luil_set_ide_folder("Tests" luil_smb_tests luil_smb_test_server)
     endif()
     # 나머지 test는 Win32 계층이나 Windows 도구(rc, pwsh, MSVC ASan)를 쓴다.
