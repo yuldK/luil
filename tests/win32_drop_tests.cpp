@@ -10,6 +10,7 @@
 #include "win32/window_surface.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <shlobj.h>
 #include <windows.h>
@@ -20,6 +21,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -403,8 +405,12 @@ namespace {
         {
         }
 
-        void report_error(const std::u8string&) noexcept override
+        // 남은 진단이다.
+        std::vector<std::u8string> reports {};
+
+        void report_error(const std::u8string& error) noexcept override
         {
+            reports.push_back(error);
         }
 
     private:
@@ -718,6 +724,109 @@ TEST_CASE("A drop finishes after its first action removes the surface", "[win32]
     REQUIRE(last != nullptr);
     REQUIRE(last->get<drop_intent>() != nullptr);
     REQUIRE(last->get<drop_intent>()->path == u8"second");
+}
+
+// OLE는 창 프로시저를 거치지 않고 부른다. 앱의 놓기 함수가 던진 것이 COM 메서드 밖으로 나가면 잡을 곳이 없다.
+TEST_CASE("A drop handler that throws ends that drag alone", "[win32][drop][exception-barrier]")
+{
+    enum class failing
+    {
+        entering,
+        moving,
+        accepting_the_drop,
+        dropping
+    };
+    const failing where { GENERATE(failing::entering, failing::moving, failing::accepting_the_drop, failing::dropping) };
+    CAPTURE(static_cast<int>(where));
+    fake_surface_context context {};
+    luil::win32::window_surface surface { context };
+    bool refuses { false };
+    bool drops { true };
+    auto root { std::make_unique<drop_panel>(luil::ui_element_id { luil::ui_element_kind::root }) };
+    root->arrange({ { 0.0f, 0.0f, 200.0f, 200.0f }, 1.0f });
+    luil::drop_target accepting {};
+    accepting.accepts = [&refuses](const luil::drag_payload& payload) {
+        if (refuses)
+            throw std::runtime_error { "accepts" };
+        return payload.files.empty() == false;
+    };
+    accepting.on_drop = [&drops](const luil::drag_payload& payload, const luil::ui_action_context&) -> std::vector<luil::input_action> {
+        if (drops == false)
+            throw std::runtime_error { "on_drop" };
+        return { luil::make_app_action(drop_intent { payload.files.front() }) };
+    };
+    root->set_drop_target(std::move(accepting));
+    static_cast<void>(surface.set_tree(std::make_shared<const luil::ui_tree>(std::move(root))));
+
+    constexpr DWORD none { DROPEFFECT_NONE };
+    constexpr DWORD copy { DROPEFFECT_COPY };
+    file_data_object data { { L"C:\\a\\first.txt" } };
+    auto* const target { new luil::win32::surface_drop_target { nullptr, surface } };
+    DWORD effect { DROPEFFECT_COPY };
+    refuses = where == failing::entering;
+    REQUIRE(target->DragEnter(&data, 0, POINTL { 20, 20 }, &effect) == S_OK);
+    REQUIRE(effect == (refuses ? none : copy));
+    refuses = refuses || where == failing::moving;
+    // 던진 끌기는 거기서 끝난다. 이동마다 다시 던져 진단을 쌓지 않는다.
+    for (int step { 0 }; step < 3; ++step)
+    {
+        effect = DROPEFFECT_COPY;
+        REQUIRE(target->DragOver(0, POINTL { 20 + step, 20 }, &effect) == S_OK);
+        REQUIRE(effect == (refuses ? none : copy));
+    }
+    refuses = refuses || where == failing::accepting_the_drop;
+    drops = where != failing::dropping;
+    effect = DROPEFFECT_COPY;
+    REQUIRE(target->Drop(&data, 0, POINTL { 20, 20 }, &effect) == S_OK);
+    REQUIRE(effect == DROPEFFECT_NONE);
+    REQUIRE(context.reports == std::vector<std::u8string> { u8"The drop handler threw an exception." });
+    REQUIRE(context.dispatched.empty());
+    REQUIRE(context.fallbacks.empty());
+    // 끌기가 쥔 데이터 객체도 놓는다.
+    REQUIRE(data.references == 0);
+
+    // 다음 끌기는 정상으로 듣는다.
+    refuses = false;
+    drops = true;
+    effect = DROPEFFECT_COPY;
+    REQUIRE(target->DragEnter(&data, 0, POINTL { 20, 20 }, &effect) == S_OK);
+    REQUIRE(effect == DROPEFFECT_COPY);
+    effect = DROPEFFECT_COPY;
+    REQUIRE(target->Drop(&data, 0, POINTL { 20, 20 }, &effect) == S_OK);
+    REQUIRE(effect == DROPEFFECT_COPY);
+    REQUIRE(context.dispatched.size() == 1u);
+    REQUIRE(context.reports.size() == 1u);
+    target->Release();
+}
+
+// 표면이 던지면 들어왔다고 알린 쪽에 떠남을 한 번 알린다. 그러지 않으면 끌기 표시가 창에 남는다.
+TEST_CASE("A throwing drag still tells its owner that it left", "[win32][drop][exception-barrier]")
+{
+    const bool over_page { GENERATE(false, true) };
+    CAPTURE(over_page);
+    recording_drop_host host {};
+    if (over_page)
+        host.page = u8"view";
+    host.on_event = [](const std::u8string& kind) {
+        if (kind == u8"moved" || kind == u8"page moved")
+            throw std::runtime_error { "moved" };
+    };
+    file_data_object data { { L"C:\\a\\first.txt" } };
+    auto* const target { new luil::win32::surface_drop_target { nullptr, host } };
+    DWORD effect { DROPEFFECT_COPY };
+    REQUIRE(target->DragEnter(&data, 0, POINTL { 10, 20 }, &effect) == S_OK);
+    REQUIRE(effect == DROPEFFECT_COPY);
+    REQUIRE(target->DragOver(0, POINTL { 30, 40 }, &effect) == S_OK);
+    REQUIRE(effect == DROPEFFECT_NONE);
+    REQUIRE(target->DragLeave() == S_OK);
+    const std::vector<std::u8string> expected {
+        over_page
+            ? std::vector<std::u8string> { u8"page entered", u8"page moved", u8"page left" }
+            : std::vector<std::u8string> { u8"entered", u8"moved", u8"left" }
+    };
+    REQUIRE(host.kinds() == expected);
+    REQUIRE(data.references == 0);
+    target->Release();
 }
 
 TEST_CASE("Accessibility actions finish after the first one removes the surface", "[win32][uia]")

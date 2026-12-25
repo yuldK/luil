@@ -284,6 +284,23 @@ namespace luil::win32 {
             held->Release();
     }
 
+    void surface_drop_target::abandon_drag() noexcept
+    {
+        // 놓기의 액션이 표면을 없앤 뒤에 던졌으면 알릴 곳이 없다.
+        if (host_ != nullptr)
+            host_->drop_failed();
+        try
+        {
+            leave_page();
+            leave_tree();
+        }
+        catch (...)
+        {
+            // 떠남을 알리다 또 던졌다. 이미 알린 진단으로 충분하고, 표시는 부르기 전에 지워져 다시 부르지 않는다.
+        }
+        end_drag();
+    }
+
     DWORD surface_drop_target::track(const DWORD key_state, const POINT client, const DWORD allowed)
     {
         const std::u8string page { page_under(client) };
@@ -332,17 +349,26 @@ namespace luil::win32 {
         data_ = data;
         if (data_ != nullptr)
             data_->AddRef();
-        os_drag_data drag { read_os_drag(data) };
-        carries_files_ = drag.files.empty() == false
-            || std::find(drag.formats.begin(), drag.formats.end(), u8"CF_HDROP") != drag.formats.end();
-        // 덮어쓰기 전에 들어온 허락 집합을 읽는다.
-        const DWORD allowed { allowed_effect(effect) };
-        // tree가 받지 않을 끌기면 실린 것을 쥐고 있지 않는다.
-        // 수락 대상 강조를 켜지도, 뒤이은 DragLeave가 짝 없는 알림을 내지도 않는다.
-        if (accepted_effect(allowed, drag.empty() == false) != DROPEFFECT_NONE)
-            drag_ = std::move(drag);
+        DWORD chosen { DROPEFFECT_NONE };
+        // 받을 자리를 묻는 앱의 함수가 여기서 돈다. 예외는 COM 메서드 밖으로 나가지 않는다 (네 메서드가 같다).
+        try
+        {
+            os_drag_data drag { read_os_drag(data) };
+            carries_files_ = drag.files.empty() == false
+                || std::find(drag.formats.begin(), drag.formats.end(), u8"CF_HDROP") != drag.formats.end();
+            // 덮어쓰기 전에 들어온 허락 집합을 읽는다.
+            const DWORD allowed { allowed_effect(effect) };
+            // tree가 받지 않을 끌기면 실린 것을 쥐고 있지 않는다.
+            // 수락 대상 강조를 켜지도, 뒤이은 DragLeave가 짝 없는 알림을 내지도 않는다.
+            if (accepted_effect(allowed, drag.empty() == false) != DROPEFFECT_NONE)
+                drag_ = std::move(drag);
 
-        const DWORD chosen { track(key_state, client_point(point), allowed) };
+            chosen = track(key_state, client_point(point), allowed);
+        }
+        catch (...)
+        {
+            abandon_drag();
+        }
         if (effect != nullptr)
             *effect = chosen;
         // 받지 않는 끌기라도 그림은 보인다 — 커서가 "받지 않음"을 보이는 동안에도 무엇을 끄는지는 사용자가 안다.
@@ -361,7 +387,15 @@ namespace luil::win32 {
         // 그 자리에 놓을 수 있는지는 자리의 임자가 답한다. tree의 자리면 불투명 표면(modal·메뉴·토스트)이 가린 자리,
         // 파일 없는 끌기에서 받는 element가 없는 자리가 NONE이다. 어느 element가 받는가는 놓는 순간 정한다
         // (os-dragdrop-design.md). 웹 페이지의 자리면 페이지의 답이다.
-        const DWORD chosen { track(key_state, client_point(point), allowed_effect(effect)) };
+        DWORD chosen { DROPEFFECT_NONE };
+        try
+        {
+            chosen = track(key_state, client_point(point), allowed_effect(effect));
+        }
+        catch (...)
+        {
+            abandon_drag();
+        }
         if (effect != nullptr)
             *effect = chosen;
         if (helper_entered_)
@@ -375,9 +409,16 @@ namespace luil::win32 {
     HRESULT surface_drop_target::DragLeave()
     {
         const call_hold held { *this };
-        leave_page();
-        leave_tree();
-        end_drag();
+        try
+        {
+            leave_page();
+            leave_tree();
+            end_drag();
+        }
+        catch (...)
+        {
+            abandon_drag();
+        }
         if (helper_entered_)
         {
             static_cast<void>(helper_->DragLeave());
@@ -395,30 +436,37 @@ namespace luil::win32 {
         //  - 내용은 `Drop`이 준 데이터 객체에서 꺼낸다. 들어올 때의 것과 대개 같지만 OLE가 이 호출에 준 것이 계약이다.
         const DWORD allowed { allowed_effect(effect) };
         const POINT client { client_point(point) };
-        const std::u8string page { page_under(client) };
-        // 마지막 이동 뒤에 자리의 임자가 바뀌었으면 놓기 전에 옮긴다 — 앞 임자는 떠남을, 새 임자는 진입을 받는다.
-        if (page != page_ || (page.empty() && tree_entered_ == false))
-            static_cast<void>(track(key_state, client, allowed));
         DWORD chosen { DROPEFFECT_NONE };
-        // 임자를 옮기는 동안 표면이 사라졌으면 아무도 받지 않는다.
-        if (host_ == nullptr)
-            page_.clear();
-        else if (page.empty() == false)
+        try
         {
-            // 놓기가 그 페이지의 끌기를 끝낸다.
-            page_.clear();
-            const DWORD offered { page_effects(allowed) };
-            chosen = host_->page_receiver()->page_drag_dropped(page, data, key_state, client, offered) & offered;
+            const std::u8string page { page_under(client) };
+            // 마지막 이동 뒤에 자리의 임자가 바뀌었으면 놓기 전에 옮긴다 — 앞 임자는 떠남을, 새 임자는 진입을 받는다.
+            if (page != page_ || (page.empty() && tree_entered_ == false))
+                static_cast<void>(track(key_state, client, allowed));
+            // 임자를 옮기는 동안 표면이 사라졌으면 아무도 받지 않는다.
+            if (host_ == nullptr)
+                page_.clear();
+            else if (page.empty() == false)
+            {
+                // 놓기가 그 페이지의 끌기를 끝낸다.
+                page_.clear();
+                const DWORD offered { page_effects(allowed) };
+                chosen = host_->page_receiver()->page_drag_dropped(page, data, key_state, client, offered) & offered;
+            }
+            else
+            {
+                const DWORD accepted { accepted_effect(allowed, drag_.empty() == false) };
+                if (accepted != DROPEFFECT_NONE && host_->file_drag_dropped(static_cast<float>(client.x), static_cast<float>(client.y), drag_, data, key_state))
+                    chosen = accepted;
+            }
+            end_drag();
         }
-        else
+        catch (...)
         {
-            chosen = accepted_effect(allowed, drag_.empty() == false);
-            if (chosen != DROPEFFECT_NONE && host_->file_drag_dropped(static_cast<float>(client.x), static_cast<float>(client.y), drag_, data, key_state) == false)
-                chosen = DROPEFFECT_NONE;
+            abandon_drag();
         }
         if (effect != nullptr)
             *effect = chosen;
-        end_drag();
         // 그림은 놓기의 답과 함께 거둔다.
         if (helper_entered_)
         {
