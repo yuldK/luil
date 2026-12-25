@@ -5,6 +5,7 @@
 #include "mobile_demo/basics_page.h"
 #include "mobile_demo/device_page.h"
 #include "mobile_demo/files_page.h"
+#include "mobile_demo/groups_page.h"
 #include "mobile_demo/ink_page.h"
 #include "mobile_demo/inspector_page.h"
 #include "mobile_demo/lists_page.h"
@@ -43,6 +44,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -3770,7 +3772,82 @@ TEST_CASE("The mobile demo reserves the height the chosen style wants for every 
 
 TEST_CASE("The default look keeps the mobile demo rows at the finger height", "[mobile-demo][control-sizes]")
 {
+    // 화면 방향과 시스템 막대는 할 수 있는 플랫폼에서만 선다. 둘을 켜고, 끝나면 되돌린다.
+    struct platform_scope
+    {
+        platform_scope()
+        {
+            luil::ui_platform platform { previous };
+            platform.capabilities.screen_orientation = true;
+            platform.capabilities.system_bars = true;
+            luil::set_ui_platform(platform);
+        }
+        platform_scope(const platform_scope&) = delete;
+        platform_scope& operator=(const platform_scope&) = delete;
+        ~platform_scope()
+        {
+            luil::set_ui_platform(previous);
+        }
+
+        const luil::ui_platform previous { luil::current_ui_platform() };
+    };
+    const platform_scope platform {};
     const auto style { std::make_shared<const luil::ui_style>(luil::default_ui_style()) };
+    for (const float ratio : { 1.0f, 2.0f })
+    {
+        const text_scale_scope scale { ratio };
+        // 붙어 서는 라디오 줄은 이웃이 누름 자리를 나눠 갖는다. 줄 하나하나가 손가락 높이여야 한다.
+        const auto check_radio_rows = [ratio](const luil::ui_tree& tree, const std::u8string_view owner, const std::size_t count) {
+            const luil::ui_element* const group { tree.find({ luil::ui_element_kind::choice_group, std::u8string { owner } }) };
+            CAPTURE(ratio, std::string(owner.begin(), owner.end()));
+            REQUIRE(group != nullptr);
+            REQUIRE(group->children().size() == count);
+            float y { group->bounds().y };
+            for (const auto& row : group->children())
+            {
+                CHECK(row->bounds().height + 0.01f >= mobile_demo::touch_height);
+                CHECK(std::abs(row->bounds().y - y) < 0.01f);
+                y += row->bounds().height;
+            }
+        };
+        const auto check_choice = [ratio](const luil::ui_tree& tree, const std::u8string_view owner) {
+            CAPTURE(ratio, std::string(owner.begin(), owner.end()));
+            CHECK(height_in(tree, { luil::ui_element_kind::choice_group, std::u8string { owner } }) + 0.01f >= mobile_demo::touch_height);
+        };
+
+        // 손가락용 모양으로 시작하므로 기본 모양을 고른다. 견본 줄만 모양이 정한 높이로 선다.
+        mobile_demo::theme_page theme {};
+        deliver(theme, mobile_demo::shape_style_intent { u8"default" });
+        mobile_demo::page_content theme_content { theme.build(400.0f, 1.0f) };
+        const float theme_height { theme_content.height };
+        const luil::ui_tree theme_tree { luil::make_arranged_tree(std::move(theme_content.element), { 0.0f, 0.0f, 400.0f, theme_height }, 1.0f, {}, theme.style()) };
+        check_radio_rows(theme_tree, u8"color-scheme", luil::color_schemes().size());
+        check_radio_rows(theme_tree, u8"shape-style", luil::shape_styles().size());
+
+        mobile_demo::groups_page groups {};
+        const luil::ui_tree groups_tree { styled_page([&](auto... given) { return groups.build(given...); }, style) };
+        check_radio_rows(groups_tree, u8"coffee", 3);
+        CHECK(height_in(groups_tree, { luil::ui_element_kind::group_header, u8"advanced" }) + 0.01f >= mobile_demo::touch_height);
+        // 내용은 접이식 상자 안에 든다.
+        const luil::rect_f box { groups_tree.find({ luil::ui_element_kind::group, u8"advanced" })->bounds() };
+        const luil::rect_f coffee { groups_tree.find({ luil::ui_element_kind::choice_group, u8"coffee" })->bounds() };
+        CHECK(coffee.y + coffee.height <= box.y + box.height);
+        check_choice(groups_tree, u8"view");
+
+        mobile_demo::device_page device {};
+        const auto build_device = [&](const float width, const float window_scale, const std::shared_ptr<const luil::ui_style>& given) {
+            return device.build(width, window_scale, { .width = width, .height = 800.0f }, given);
+        };
+        const luil::ui_tree device_page_tree { styled_page(build_device, style) };
+        for (const std::u8string_view owner : { u8"device-language", u8"orientation", u8"system-bars" })
+            check_choice(device_page_tree, owner);
+
+        smb_fixture smb {};
+        check_choice(styled_page([&](auto... given) { return smb.page.build(given...); }, style), u8"smb-signing");
+        mobile_demo::lists_page lists {};
+        check_choice(luil::make_arranged_tree(lists.build(400.0f, 800.0f, 1.0f, style), { 0.0f, 0.0f, 400.0f, 800.0f }, 1.0f, {}, style), u8"list-view");
+    }
+
     mobile_demo::popups_page popups {};
     const luil::ui_tree popups_tree { styled_page([&](auto... given) { return popups.build(given...); }, style) };
     CHECK(height_in(popups_tree, { luil::ui_element_kind::dropdown, u8"renderer" }) == mobile_demo::touch_height);

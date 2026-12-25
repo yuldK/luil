@@ -14,6 +14,43 @@
 #include <utility>
 
 namespace mobile_demo {
+    namespace {
+        // 자식 하나를 다른 치수로 배치한다 (`make_pressable`). 그리기는 문맥 그대로라 글자 크기와 모서리는 앱의 스타일이다.
+        class pressable_element final : public luil::ui_element
+        {
+        public:
+            pressable_element(std::unique_ptr<luil::ui_element> child, luil::ui_metrics metrics)
+                : luil::ui_element { luil::ui_element_id { kind_layout, u8"pressable/" + child->id().owner } }
+                , metrics_ { std::move(metrics) }
+            {
+                add_child(std::move(child));
+            }
+
+            [[nodiscard]] std::optional<luil::size_f> preferred_size(const luil::measure_context& context, const float available_width) const override
+            {
+                luil::measure_context raised { context };
+                raised.metrics = &metrics_;
+                return children().front()->preferred_size(raised, available_width);
+            }
+
+            void arrange(const luil::arrange_context& context) override
+            {
+                set_bounds(context.slot);
+                luil::arrange_context raised { context };
+                raised.metrics = &metrics_;
+                children().front()->arrange(raised);
+            }
+
+            void draw(luil::draw_context& context, const luil::interaction_snapshot& interaction) const override
+            {
+                draw_children(context, interaction);
+            }
+
+        private:
+            luil::ui_metrics metrics_ {};
+        };
+    }
+
     std::u8string to_u8(const int value)
     {
         const std::string digits { std::to_string(value) };
@@ -23,6 +60,25 @@ namespace mobile_demo {
     float pressable_height(const float style_height) noexcept
     {
         return std::max(touch_height, luil::scaled_control_height(style_height));
+    }
+
+    luil::ui_metrics pressable_metrics(const luil::ui_metrics& metrics)
+    {
+        luil::ui_metrics raised { metrics };
+        // 배치가 시스템 글자 배율을 곱하므로 나눠 둔다.
+        const float ratio { luil::scaled_control_height(1.0f) };
+        const auto raise = [ratio](float& height) {
+            height = std::max(height, touch_height / ratio);
+        };
+        raise(raised.controls.row_height);
+        raise(raised.controls.choice_height);
+        raise(raised.controls.header_height);
+        return raised;
+    }
+
+    std::unique_ptr<luil::ui_element> make_pressable(std::unique_ptr<luil::ui_element> child, const luil::ui_metrics& metrics)
+    {
+        return std::make_unique<pressable_element>(std::move(child), pressable_metrics(metrics));
     }
 
     std::optional<luil::text_input_target> text_target_of_kind(const luil::ui_element_kind kind) noexcept

@@ -213,6 +213,16 @@ namespace mobile_demo {
     //    `touch_height`보다 낮아지지 않는다.
     [[nodiscard]] float pressable_height(float style_height) noexcept;
 
+    // 줄(`row_height`), 토글 묶음(`choice_height`), 접이식 머리(`header_height`)의 높이를 `pressable_height`까지 올린 치수다. 나머지는 그대로다.
+    [[nodiscard]] luil::ui_metrics pressable_metrics(const luil::ui_metrics& metrics);
+
+    // `child`를 `pressable_metrics`로 배치하는 자리다.
+    //  - 선택 묶음과 접이식 상자는 스타일이 정한 높이로 자리의 위에 선다. 자리만 높이면 아래가 비고, 붙어 서는 라디오 줄은
+    //    이웃이 누름 자리를 나눠 가져 그 높이만큼만 눌린다. 그래서 이 자리 안에만 다른 치수를 준다.
+    //  - 확인란은 높은 자리의 가운데 서고 누름 자리가 저절로 넓어져 이 함수가 필요 없다.
+    //  - 담는 높이도 같은 치수의 `height_for`로 셈한다. 치수의 사본은 이 자리가 든다.
+    [[nodiscard]] std::unique_ptr<luil::ui_element> make_pressable(std::unique_ptr<luil::ui_element> child, const luil::ui_metrics& metrics);
+
     // 흘려 보는 페이지의 내용과 그 높이다 (논리 픽셀). 셸이 scroll view에 담는다.
     struct page_content
     {

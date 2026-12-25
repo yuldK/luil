@@ -31,7 +31,8 @@ namespace mobile_demo {
 
     page_content groups_page::build(const float width, const float scale, const std::shared_ptr<const luil::ui_style>& style)
     {
-        const luil::ui_metrics& metrics { metrics_of(style) };
+        // 줄과 머리가 손가락 높이로 서는 치수다. 높이를 셈하는 값과 배치하는 값이 같아야 한다.
+        const luil::ui_metrics metrics { pressable_metrics(metrics_of(style)) };
 
         // 라디오 묶음이다: 접이식 섹션의 내용으로 넣는다.
         luil::choice_group_config coffee {};
@@ -57,7 +58,8 @@ namespace mobile_demo {
         // 절대 메시지 하나로 제목 줄 누름(지금 상태의 반대)과 보조 기술의 Expand·Collapse가 함께 선다.
         advanced.set_collapsed = [](const bool collapsed) { return luil::make_app_action(group_collapse_intent { collapsed }); };
         const float group_height { luil::group_element::height_for(advanced, metrics) };
-        auto group { std::make_unique<luil::group_element>(std::move(advanced), std::move(inner)) };
+        // 접이식 머리와 그 안의 라디오 줄이 같은 치수를 받는다.
+        auto group { make_pressable(std::make_unique<luil::group_element>(std::move(advanced), std::move(inner)), metrics) };
 
         // 선택 묶음이다: 폰 화면에서는 slot 폭을 같은 크기로 나눠 갖는다.
         luil::choice_group_config view {};
@@ -78,7 +80,7 @@ namespace mobile_demo {
         column.gap(24.0f);
         column.note(u8"view-hint", u8"보기 방식 (토글 묶음)");
         column.gap(6.0f);
-        column.add(std::make_unique<luil::choice_group_element>(std::move(view)), view_height, std::min(width - 2.0f * page_padding, 360.0f));
+        column.add(make_pressable(std::make_unique<luil::choice_group_element>(std::move(view)), metrics), view_height, std::min(width - 2.0f * page_padding, 360.0f));
         return column.finish();
     }
 }

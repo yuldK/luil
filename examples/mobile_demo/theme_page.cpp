@@ -101,10 +101,11 @@ namespace mobile_demo {
             schemes.items.push_back({ std::u8string { color_cell_prefix } + scheme.id, scheme.label });
         schemes.selected = std::u8string { color_cell_prefix } + color_scheme_;
         schemes.select = [](const std::u8string& value) { return luil::make_app_action(color_scheme_intent { value.substr(color_cell_prefix.size()) }); };
-        const float schemes_height { luil::choice_group_element::height_for(schemes, style_->metrics) };
+        const luil::ui_metrics row_metrics { pressable_metrics(style_->metrics) };
+        const float schemes_height { luil::choice_group_element::height_for(schemes, row_metrics) };
         column.note(u8"color-scheme-hint", u8"색 테마");
         column.gap(6.0f);
-        column.add(std::make_unique<luil::choice_group_element>(std::move(schemes)), schemes_height, themes_width);
+        column.add(make_pressable(std::make_unique<luil::choice_group_element>(std::move(schemes)), row_metrics), schemes_height, themes_width);
         column.gap(20.0f);
 
         // 모양 세트의 목록도 라이브러리에서 받는다. 고르면 모든 페이지의 줄 높이와 컨트롤 크기가 함께 바뀐다.
@@ -116,10 +117,10 @@ namespace mobile_demo {
             shapes.items.push_back({ std::u8string { shape_cell_prefix } + shape.id, shape.label });
         shapes.selected = std::u8string { shape_cell_prefix } + shape_style_;
         shapes.select = [](const std::u8string& value) { return luil::make_app_action(shape_style_intent { value.substr(shape_cell_prefix.size()) }); };
-        const float shapes_height { luil::choice_group_element::height_for(shapes, style_->metrics) };
+        const float shapes_height { luil::choice_group_element::height_for(shapes, row_metrics) };
         column.note(u8"shape-style-hint", u8"모양 세트");
         column.gap(6.0f);
-        column.add(std::make_unique<luil::choice_group_element>(std::move(shapes)), shapes_height, themes_width);
+        column.add(make_pressable(std::make_unique<luil::choice_group_element>(std::move(shapes)), row_metrics), shapes_height, themes_width);
         column.gap(12.0f);
         column.wrapped_note(u8"shape-sample-hint", u8"견본: 모양 세트가 정한 높이 그대로 그린 컨트롤이다. 모바일에서는 그림보다 넓은 자리로 눌린다.", width, scale);
         add_shape_sample(column);
@@ -147,7 +148,7 @@ namespace mobile_demo {
 
     void theme_page::add_shape_sample(page_column& column) const
     {
-        // 다른 줄은 `pressable_height`가 손가락 높이까지 키우므로, 스타일을 손대지 않은 앱의 컨트롤이 어떻게 서는지는 이
+        // 다른 줄은 `pressable_height`와 `make_pressable`이 손가락 높이까지 키우므로, 스타일을 손대지 않은 앱의 컨트롤이 어떻게 서는지는 이
         // 줄에서만 보인다. 넓힌 누름 자리가 이웃과 겹치지 않게 사이와 위아래를 띄운다.
         constexpr float sample_gap { 16.0f };
         const luil::ui_control_sizes& sizes { style_->metrics.controls };
