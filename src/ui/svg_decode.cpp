@@ -119,7 +119,7 @@ namespace luil {
         //  - 도구가 지키는 값이라 앱이 바꾸지 못한다.
         constexpr std::uint32_t maximum_filter_textures { 6 };
         // `style`의 선언으로 다시 `style`을 적은 겹침의 상한이다. 모듈은 겹친 만큼 재귀로 읽는다. CSS에는 없는
-        // 적기라 정상 문서는 하나도 쓰지 않는다.
+        // 표기라 정상 문서는 하나도 쓰지 않는다.
         constexpr int maximum_style_nesting { 16 };
         // 문서에 적은 양보다 일이 훨씬 많아지는 두 자리의 셈이다. 요소 몇 개만큼의 일인가로 바꾸어 요소 수에
         // 더하므로 상한은 `max_document_elements` 하나다.
@@ -216,8 +216,8 @@ namespace luil {
             // 어느 것을 부를지 따지지 않고 모두를 잰다 — 모듈이 세우지 않는 요소의 `id`는 부르지 않는다.
             std::unordered_map<std::string, std::uint32_t> names {};
             std::vector<std::vector<std::uint32_t>> definitions {};
-            // `style` 안에 `style`을 상한보다 많이 겹쳐 적었는가 (`maximum_style_nesting`).
-            bool nested_style { false };
+            // `style`을 모듈과 똑같이 읽을 수 없는가 (`visit_style`).
+            bool unreadable_style { false };
         };
 
         [[nodiscard]] bool xml_space(const char character) noexcept
@@ -226,13 +226,14 @@ namespace luil {
         }
 
         // 이름의 번호다. 처음 보는 이름이면 새로 낸다. 빈칸은 버려, 빈칸만 다르게 적은 이름은 같은 것으로 본다.
+        // 빈칸뿐인 이름은 모듈에게도 이름이라 한 이름으로 둔다.
         [[nodiscard]] std::uint32_t name_index(svg_structure& structure, const std::string_view id)
         {
             std::string key {};
             for (const char character : id)
                 if (xml_space(character) == false)
                     key.push_back(character);
-            if (key.empty())
+            if (id.empty())
                 return no_svg_index;
             const auto [found, added] { structure.names.try_emplace(std::move(key), static_cast<std::uint32_t>(structure.definitions.size())) };
             if (added)
@@ -255,6 +256,8 @@ namespace luil {
             return colon == std::string_view::npos ? name : name.substr(colon + 1);
         }
 
+        // 모듈은 모르는 요소를 세우지 않는다. 특히 filter 안의 모르는 요소는 이어받는 사슬을 끊지 못하므로, primitive는
+        // 모듈이 아는 이름만 고른다. 이름 공간의 접두사(`svg:use`)를 붙인 것도 모르는 요소다.
         [[nodiscard]] svg_element_kind element_kind(const std::string_view name) noexcept
         {
             if (name == "pattern")
@@ -275,7 +278,18 @@ namespace luil {
                 return svg_element_kind::merge;
             if (name == "feMergeNode")
                 return svg_element_kind::merge_node;
-            return name.starts_with("fe") ? svg_element_kind::primitive : svg_element_kind::other;
+            constexpr std::string_view primitives[] {
+                "feColorMatrix",
+                "feDiffuseLighting",
+                "feFlood",
+                "feGaussianBlur",
+                "feImage",
+                "feMorphology",
+                "feOffset",
+                "feSpecularLighting",
+                "feTurbulence",
+            };
+            return std::ranges::find(primitives, name) != std::end(primitives) ? svg_element_kind::primitive : svg_element_kind::other;
         }
 
         [[nodiscard]] svg_outline_kind outline_kind(const std::string_view name) noexcept
@@ -343,14 +357,44 @@ namespace luil {
             if (big == false && little == false)
                 return output;
             output.reserve(bytes.size() / 2);
-            for (std::size_t index { 0 }; index + 1 < bytes.size(); index += 2)
-            {
+            const auto unit_at = [bytes, big](const std::size_t index) {
                 const std::uint32_t high { static_cast<std::uint8_t>(bytes[big ? index : index + 1]) };
                 const std::uint32_t low { static_cast<std::uint8_t>(bytes[big ? index + 1 : index]) };
-                const std::uint32_t unit { (high << 8) | low };
-                if (unit != 0xFEFF)
+                return (high << 8) | low;
+            };
+            for (std::size_t index { 0 }; index + 1 < bytes.size(); index += 2)
+            {
+                std::uint32_t unit { unit_at(index) };
+                // 대리 쌍은 글자 하나다. 반쪽씩 옮기면 같은 이름을 문자 참조로 적은 것과 달라진다.
+                if (unit >= 0xD800 && unit < 0xDC00 && index + 3 < bytes.size())
+                {
+                    if (const std::uint32_t second_half { unit_at(index + 2) }; second_half >= 0xDC00 && second_half < 0xE000)
+                    {
+                        unit = 0x10000 + ((unit - 0xD800) << 10) + (second_half - 0xDC00);
+                        index += 2;
+                    }
+                }
+                if (index > 0 || unit != 0xFEFF)
                     append_utf8(output, unit);
             }
+            return output;
+        }
+
+        // 머리에 ISO-8859-1로 적었다고 밝힌 문서를 UTF-8로 옮긴다. 해석기도 그렇게 옮겨 이름을 견준다. 그 밖의 문서는 빈
+        // 값이다 — 해석기가 읽는 나머지 부호화는 UTF-8과 UTF-16, ASCII다.
+        [[nodiscard]] std::string utf8_from_latin(const std::string_view bytes)
+        {
+            std::string output {};
+            const std::size_t start { bytes.find("<?xml") };
+            if (start > 3)
+                return output;
+            std::string head { bytes.substr(start, bytes.find("?>", start) - start) };
+            std::ranges::transform(head, head.begin(), [](const char character) { return character >= 'A' && character <= 'Z' ? static_cast<char>(character + 32) : character; });
+            if (head.find("iso-8859-1") == std::string::npos)
+                return output;
+            output.reserve(bytes.size());
+            for (const char character : bytes)
+                append_utf8(output, static_cast<std::uint8_t>(character));
             return output;
         }
 
@@ -362,15 +406,22 @@ namespace luil {
             output.reserve(value.size());
             for (std::size_t position { 0 }; position < value.size(); ++position)
             {
-                // `;`는 가까운 데서만 찾는다. `&`만 이어지는 값에서 훑는 시간이 길이의 제곱이 되지 않게 한다.
-                const std::size_t length { value[position] == '&' ? value.substr(position, 13).find(';') : std::string_view::npos };
-                if (length == std::string_view::npos)
+                if (value[position] != '&')
                 {
                     output.push_back(value[position]);
                     continue;
                 }
-                const std::size_t end { position + length };
-                const std::string_view name { value.substr(position + 1, length - 1) };
+                // 이름이나 번호가 이어지는 데까지만 본다. `&`만 이어지는 값에서 훑는 시간이 길이의 제곱이 되지 않는다. 번호는
+                // 앞에 0을 얼마든지 채울 수 있어 길이로 끊지 않는다.
+                std::size_t end { position + 1 };
+                while (end < value.size() && (value[end] == '#' || (value[end] >= '0' && value[end] <= '9') || (value[end] >= 'a' && value[end] <= 'z') || (value[end] >= 'A' && value[end] <= 'Z')))
+                    ++end;
+                if (end >= value.size() || value[end] != ';')
+                {
+                    output.push_back(value[position]);
+                    continue;
+                }
+                const std::string_view name { value.substr(position + 1, end - position - 1) };
                 std::uint32_t code { 0 };
                 if (name == "amp")
                 {
@@ -425,22 +476,30 @@ namespace luil {
 
         // 값 안의 `url(#id)`를 모두 참조로 더한다. 읽은 이름은 다시 훑지 않는다 — 닫지 않은 `url(`이
         // 이어지는 값에서 훑는 시간이 길이의 제곱이 되지 않게 한다.
+        //  - 모듈은 `url`과 괄호 사이의 빈칸을 받고, 이름을 닫는 괄호까지 읽는다. 따옴표로 감싸지 않은 이름의 따옴표는
+        //    이름의 한 글자다.
         void add_url_references(svg_structure& structure, const std::uint32_t element, const std::string_view value, const svg_reference_kind kind)
         {
-            std::size_t position { value.find("url(") };
+            std::size_t position { value.find("url") };
             while (position != std::string_view::npos)
             {
-                std::size_t next { position + 4 };
-                while (next < value.size() && (xml_space(value[next]) || value[next] == '"' || value[next] == '\''))
+                std::size_t next { position + 3 };
+                while (next < value.size() && xml_space(value[next]))
                     ++next;
-                if (next < value.size() && value[next] == '#')
+                if (next < value.size() && value[next] == '(')
                 {
-                    const std::size_t start { ++next };
-                    while (next < value.size() && value[next] != ')' && value[next] != '"' && value[next] != '\'')
-                        ++next;
-                    add_reference(structure, element, value.substr(start, next - start), kind);
+                    bool quoted { false };
+                    for (++next; next < value.size() && (xml_space(value[next]) || value[next] == '"' || value[next] == '\''); ++next)
+                        quoted = quoted || xml_space(value[next]) == false;
+                    if (next < value.size() && value[next] == '#')
+                    {
+                        const std::size_t start { ++next };
+                        while (next < value.size() && value[next] != ')' && (quoted == false || (value[next] != '"' && value[next] != '\'')))
+                            ++next;
+                        add_reference(structure, element, value.substr(start, next - start), kind);
+                    }
                 }
-                position = value.find("url(", next);
+                position = value.find("url", next);
             }
         }
 
@@ -455,9 +514,15 @@ namespace luil {
         }
 
         // `style`의 선언을 `visit(이름, 값)`으로 하나씩 넘긴다. 선언의 이름이 다시 `style`이면 벗겨 안의 것을
-        // 넘긴다. 너무 많이 겹쳤으면 거짓이다.
+        // 넘긴다. 모듈과 똑같이 읽을 수 없으면 거짓이다.
+        //  - 모듈은 이름 없는 선언에서 멈춘다. 그 뒤의 것을 읽으면 앞에 적은 값을 덮은 것으로 잘못 본다.
+        //  - 모듈은 이름과 값의 양 끝에서 빈칸보다 작은 `char`를 떼어 낸다. ASCII가 아닌 바이트가 거기 드는지는 `char`의
+        //    부호, 곧 플랫폼에 달렸다. 글꼴의 이름에는 흔하고, 글꼴은 여기서 읽지 않는다.
         [[nodiscard]] bool visit_style(std::string_view style, const auto& visit)
         {
+            const auto plain_ends = [](const std::string_view text) {
+                return text.empty() || ((static_cast<unsigned char>(text.front()) | static_cast<unsigned char>(text.back())) & 0x80u) == 0u;
+            };
             while (style.empty() == false)
             {
                 const std::size_t semicolon { style.find(';') };
@@ -465,13 +530,16 @@ namespace luil {
                 for (int nesting { 0 };; ++nesting)
                 {
                     const std::size_t colon { declaration.find(':') };
-                    if (colon == std::string_view::npos)
-                        break;
-                    const std::string_view name { trimmed(declaration.substr(0, colon)) };
+                    const std::string_view name { colon == std::string_view::npos ? std::string_view {} : trimmed(declaration.substr(0, colon)) };
+                    if (name.empty())
+                        return true;
                     declaration.remove_prefix(colon + 1);
+                    const std::string_view value { trimmed(declaration) };
+                    if (plain_ends(name) == false || (plain_ends(value) == false && name.find("font") == std::string_view::npos))
+                        return false;
                     if (name != "style")
                     {
-                        visit(name, trimmed(declaration));
+                        visit(name, value);
                         break;
                     }
                     if (nesting >= maximum_style_nesting)
@@ -482,29 +550,31 @@ namespace luil {
             return true;
         }
 
-        // 속성 하나나 `style`의 선언 하나에서 참조를 모은다. 모듈은 `style`의 선언을 이름이 같은 속성과 똑같이 읽어,
-        // CSS에 없는 `in`이나 `result`도 거기에 적을 수 있다.
+        // 속성 하나나 `style`의 선언 하나에서 참조를 모은다. 모듈은 `style`의 선언을 이름이 같은 속성과 똑같이 읽는다.
         void add_property(svg_structure& structure, const std::uint32_t element, const std::string_view element_name, const std::string_view name, const std::string_view value)
         {
             if (local_name(name) == "href")
             {
-                // 다른 요소의 `href`(`<a>` 따위)는 그리면서 따라가지 않는다.
-                const std::string_view target { trimmed(value) };
-                if (target.starts_with('#') == false)
+                // 다른 요소의 `href`(`<a>` 따위)는 그리면서 따라가지 않는다. 모듈은 이름을 닫는 괄호까지만 읽는다.
+                const std::size_t start { value.find_first_not_of(" \t\r\n") };
+                if (start == std::string_view::npos || value[start] != '#')
                     return;
+                const std::string_view target { value.substr(start + 1, value.find(')', start) - start - 1) };
                 if (element_name == "use")
-                    add_reference(structure, element, target.substr(1), svg_reference_kind::content);
+                    add_reference(structure, element, target, svg_reference_kind::content);
                 else if (element_name == "linearGradient" || element_name == "radialGradient" || element_name == "pattern" || element_name == "filter" || element_name == "textPath")
-                    add_reference(structure, element, target.substr(1), svg_reference_kind::content);
+                    add_reference(structure, element, target, svg_reference_kind::content);
             }
             else if (structure.elements[element].kind >= svg_element_kind::primitive && (name == "in" || name == "in2" || name == "result"))
             {
                 const svg_reference_kind kind { name == "in2" ? svg_reference_kind::second_input : svg_reference_kind::input };
+                // 약속된 이름에 다른 글을 이은 것은 읽히지 않아, 입력을 적지 않은 것과 같다.
+                constexpr std::string_view sources[] { "SourceGraphic", "SourceAlpha", "BackgroundImage", "BackgroundAlpha", "FillPaint", "StrokePaint" };
                 if (name == "result")
                     structure.elements[element].result = name_index(structure, value);
                 else if (value == "SourceGraphic" || value == "SourceAlpha")
                     add_reference(structure, element, {}, kind);
-                else if (trimmed(value).empty() == false)
+                else if (value.empty() == false && std::ranges::none_of(sources, [value](const std::string_view source) { return value.starts_with(source); }))
                     add_reference(structure, element, value, kind);
             }
             else
@@ -523,12 +593,16 @@ namespace luil {
             }
             else if (name == "style")
             {
-                const bool shallow {
+                // filter의 입력과 결과의 이름은 CSS에 없는 선언이다. 속성과 겹쳐 적으면 어느 쪽이 남는지가 차례와 값에 달려 있어
+                // 가려 읽지 않고 거절한다.
+                bool names_result { false };
+                const bool readable {
                     visit_style(value, [&](const std::string_view property, const std::string_view declared) {
+                        names_result = names_result || property == "in" || property == "in2" || property == "result";
                         add_property(structure, element, element_name, property, declared);
                     }),
                 };
-                structure.nested_style = structure.nested_style || shallow == false;
+                structure.unreadable_style = structure.unreadable_style || readable == false || (names_result && structure.elements[element].kind >= svg_element_kind::primitive);
             }
             else
             {
@@ -543,8 +617,31 @@ namespace luil {
             return found == std::string_view::npos ? text.size() : found + marker.size();
         }
 
-        // `<!DOCTYPE …>`을 내부 subset까지 건너뛴다. 따옴표와 주석 안의 `]`·`>`는 표식이 아니다.
-        [[nodiscard]] std::size_t skip_declaration(const std::string_view text, std::size_t position) noexcept
+        // `<!ATTLIST` 뒤의 글이 이름 공간만 선언하는가. 옛 도구는 `xmlns:xlink`를 여기에 적는다.
+        [[nodiscard]] bool declares_only_namespaces(std::string_view text) noexcept
+        {
+            const auto next_word = [&text] {
+                text.remove_prefix(std::min(text.find_first_not_of(" \t\r\n"), text.size()));
+                const bool quoted { text.starts_with('"') || text.starts_with('\'') };
+                const std::string_view word { text.substr(0, quoted ? skip_past(text, 1, text.substr(0, 1)) : text.find_first_of(" \t\r\n>")) };
+                text.remove_prefix(word.size());
+                return word;
+            };
+            static_cast<void>(next_word());
+            for (std::string_view name { next_word() }; name.empty() == false; name = next_word())
+            {
+                if (name.starts_with("xmlns") == false || next_word() != "CDATA")
+                    return false;
+                const std::string_view given { next_word() };
+                if (given == "#FIXED")
+                    static_cast<void>(next_word());
+            }
+            return true;
+        }
+
+        // `<!DOCTYPE …>`을 내부 subset까지 건너뛴다. 따옴표와 주석 안의 `]`·`>`는 표식이 아니다. 해석기는 `<!ATTLIST`가
+        // 정한 기본값을 요소의 속성으로 채워 넘기므로, 이름 공간 말고 다른 것을 선언하면 `adds_attributes`를 세운다.
+        [[nodiscard]] std::size_t skip_declaration(const std::string_view text, std::size_t position, bool& adds_attributes) noexcept
         {
             int brackets { 0 };
             while (position < text.size())
@@ -561,6 +658,8 @@ namespace luil {
                     position = skip_past(text, position + 2, "?>");
                     continue;
                 }
+                if (rest.starts_with("<!ATTLIST"))
+                    adds_attributes = adds_attributes || declares_only_namespaces(rest.substr(9)) == false;
                 if (character == '"' || character == '\'')
                 {
                     position = skip_past(text, position + 1, std::string_view { &text[position], 1 });
@@ -627,7 +726,7 @@ namespace luil {
         }
 
         // XML을 재귀 없이 훑어 요소 tree와 참조를 모은다. 문법은 Skia의 해석기가 본다. 겹친 깊이나 요소
-        // 수가 여기서 이미 넘거나 앱이 접었으면 거짓이다.
+        // 수가 여기서 이미 넘거나, 모듈과 똑같이 읽을 수 없거나, 앱이 접었으면 거짓이다.
         [[nodiscard]] bool scan_svg(const std::string_view text, const image_decode_options& options, svg_structure& structure)
         {
             struct open_element
@@ -667,7 +766,10 @@ namespace luil {
                 }
                 else if (rest.starts_with("<!"))
                 {
-                    position = skip_declaration(text, position + 2);
+                    bool adds_attributes { false };
+                    position = skip_declaration(text, position + 2, adds_attributes);
+                    if (adds_attributes)
+                        return false;
                 }
                 else if (rest.starts_with("</"))
                 {
@@ -683,7 +785,7 @@ namespace luil {
                         return false;
 
                     std::size_t end { position + 1 };
-                    const std::string_view element_name { local_name(read_name(text, end)) };
+                    const std::string_view element_name { read_name(text, end) };
                     const std::uint32_t index { static_cast<std::uint32_t>(structure.elements.size()) };
                     structure.elements.push_back({ .kind = element_kind(element_name), .outline = outline_kind(element_name), .attributes = static_cast<std::uint32_t>(end) });
                     if (open.empty() == false)
@@ -701,7 +803,7 @@ namespace luil {
                             add_attribute(structure, index, element_name, name, raw);
                         }),
                     };
-                    if (structure.references.size() > structure.element_limit || structure.nested_style)
+                    if (structure.references.size() > structure.element_limit || structure.unreadable_style)
                         return false;
                     if (has_content)
                         open.push_back({ index, no_svg_index });
@@ -745,6 +847,8 @@ namespace luil {
             for (std::uint32_t child { filter.first_child }; child != no_svg_index; child = structure.elements[child].next_sibling)
             {
                 const svg_element& primitive { structure.elements[child] };
+                if (primitive.kind < svg_element_kind::primitive || primitive.kind == svg_element_kind::merge_node)
+                    continue;
                 svg_filter_cost before {};
                 // 두 입력을 받는 primitive는 둘을 그리기 하나에서 함께 읽는다.
                 std::uint32_t read_together { 0 };
@@ -901,26 +1005,41 @@ namespace luil {
         [[nodiscard]] svg_placed_outline read_outline(const svg_structure& structure, const svg_element& element, std::uint64_t& checks)
         {
             svg_placed_outline result {};
-            std::string data {};
+            std::vector<std::string> data {};
             // 도형의 자리다. 단위나 퍼센트를 적은 길이는 읽지 않고 자리를 모르는 것으로 본다.
             struct length
             {
                 std::string_view name {};
                 float value { 0.0f };
+                bool given { false };
             };
             length lengths[] { { "x" }, { "y" }, { "width" }, { "height" }, { "cx" }, { "cy" }, { "r" }, { "rx" }, { "ry" }, { "x1" }, { "y1" }, { "x2" }, { "y2" } };
+            // 같은 것을 속성과 `style`에 거듭 적으면 모듈은 읽히는 것 가운데 뒤의 것을 쓴다. 무엇이 읽히는지 가리지 않고, 윤곽은
+            // 가장 무거운 것으로 보고 자리는 모르는 것으로 본다.
             bool plain { true };
+            bool transformed { false };
+            bool unplaced { false };
             const auto read = [&](const std::string_view name, const std::string_view value) {
                 if (name == "transform")
+                {
+                    unplaced = unplaced || transformed;
+                    transformed = true;
                     result.transform = read_transform(value);
+                }
                 else if (name == "viewBox" || name == "clipPathUnits")
-                    result.transform.reset();
+                {
+                    unplaced = true;
+                }
                 else if ((name == "d" && element.outline == svg_outline_kind::path) || (name == "points" && element.outline == svg_outline_kind::points))
-                    data = value;
+                {
+                    data.emplace_back(value);
+                }
                 for (length& entry : lengths)
                 {
                     if (entry.name != name)
                         continue;
+                    plain = plain && entry.given == false;
+                    entry.given = true;
                     const std::string number { value };
                     const char* const end { SkParse::FindScalar(number.c_str(), &entry.value) };
                     plain = plain && end != nullptr && trimmed(end).empty();
@@ -934,6 +1053,8 @@ namespace luil {
                 else
                     read(name, value);
             });
+            if (unplaced)
+                result.transform.reset();
 
             const auto at = [&lengths](const std::string_view name) {
                 return std::ranges::find(lengths, name, &length::name)->value;
@@ -949,20 +1070,28 @@ namespace luil {
             {
             case svg_outline_kind::path:
             case svg_outline_kind::points:
-                if (const std::optional<SkPath> path { SkParsePath::FromSVGString((element.outline == svg_outline_kind::points ? "M" + data : data).c_str()) }; path.has_value())
+                for (const std::string& written : data)
                 {
-                    measure_path(*path, own, checks);
-                }
-                else if (element.outline == svg_outline_kind::points)
-                {
-                    // 모듈은 점 목록을 따로 읽으므로 여기서 읽지 못한 것도 그릴 수 있다. 적은 길이만큼으로 본다.
-                    own.points = static_cast<double>(data.size()) / 4.0;
-                    own.crossings = own.points * own.points / 2.0;
+                    svg_outline outline {};
+                    if (const std::optional<SkPath> path { SkParsePath::FromSVGString((element.outline == svg_outline_kind::points ? "M" + written : written).c_str()) }; path.has_value())
+                    {
+                        measure_path(*path, outline, checks);
+                    }
+                    else if (element.outline == svg_outline_kind::points)
+                    {
+                        // 모듈은 점 목록을 따로 읽으므로 여기서 읽지 못한 것도 그릴 수 있다. 적은 길이만큼으로 본다.
+                        outline.points = static_cast<double>(written.size()) / 4.0;
+                        outline.crossings = outline.points * outline.points / 2.0;
+                    }
+                    own.points = std::max(own.points, outline.points);
+                    own.crossings = std::max(own.crossings, outline.crossings);
+                    own.bounds = outline.bounds;
+                    own.placed = outline.placed && data.size() == 1;
                 }
                 break;
             case svg_outline_kind::rectangle:
                 // 모서리를 둥글리면 모서리마다 곡선이 하나씩 더 든다.
-                place(at("rx") != 0.0f || at("ry") != 0.0f ? 8.0 : 4.0, SkRect::MakeXYWH(at("x"), at("y"), at("width"), at("height")));
+                place(at("rx") != 0.0f || at("ry") != 0.0f || plain == false ? 8.0 : 4.0, SkRect::MakeXYWH(at("x"), at("y"), at("width"), at("height")));
                 break;
             case svg_outline_kind::ellipse:
             {
@@ -1262,7 +1391,9 @@ namespace luil {
 
         [[nodiscard]] bool within_svg_limits(const std::string_view text, const image_decode_options& options)
         {
-            const std::string converted { utf8_from_utf16(text) };
+            std::string converted { utf8_from_utf16(text) };
+            if (converted.empty())
+                converted = utf8_from_latin(text);
             svg_structure structure { .element_limit = document_element_limit(options) };
             return scan_svg(converted.empty() ? text : std::string_view { converted }, options, structure) && expansion_within_limits(structure);
         }
@@ -1289,7 +1420,7 @@ namespace luil {
             }
             if (within == false)
             {
-                error = make_error(image_decode_error_kind::unsupported_format, u8"The SVG nests or repeats its elements beyond the decode limit.");
+                error = make_error(image_decode_error_kind::unsupported_format, u8"The SVG nests or repeats its elements beyond the decode limit, or is written in a way readers disagree on.");
                 return {};
             }
 

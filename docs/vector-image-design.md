@@ -150,11 +150,30 @@ Skia의 SVG 모듈과 Skottie는 문서를 재귀로 짓고 그린다. 깊이에
 - **도형을 바꾸는 항목**은 같은 배열에 적은 수만큼 앞의 도형을 감싼다. 도형 자체와 칠은 몇이든 세지 않는다.
 - **Lottie의 효과**는 그 레이어가 부르는 precomp까지 감싸는 것으로 본다. 표현식이 읽는 조절 값(`… Control`, `Pseudo/…`)은 그리는 것이 없어 세지 않는다.
 
-SVG 모듈은 `style`의 선언을 이름이 같은 속성과 똑같이 읽는다. 그래서 CSS에 없는 `in`·`result`를 `style`에 적은 것도 참조로 센다. `style` 안에 다시 `style`을 적은 것은 모듈이 재귀로 읽으므로 16겹을 넘으면 거절한다.
+SVG 모듈은 `style`의 선언을 이름이 같은 속성과 똑같이 읽는다. `style` 안에 다시 `style`을 적은 것은 모듈이 재귀로 읽으므로 16겹을 넘으면 거절한다.
 
 따라가는 속성과 키의 목록, 자리마다의 단수는 지금 고정한 Skia의 동작에 맞춘 것이다. Skia 핀을 올릴 때 견주는 절차는 [의존성 버전 변경](skia-build.md#의존성-버전-변경)에 있다.
 
-훑는 것은 상한을 재는 데 필요한 만큼만 읽고 문법은 Skia가 본다. XML은 UTF-16도 읽고, 속성 값의 문자 참조와 JSON 이름의 escape를 푼다. 문서가 선언한 entity는 Skia의 XML 해석기가 거절한다.
+훑는 것은 상한을 재는 데 필요한 만큼만 읽고 문법은 Skia가 본다. XML은 UTF-16과 ISO-8859-1도 읽고, 속성 값의 문자 참조와 JSON 이름의 escape를 푼다. 문서가 선언한 entity는 Skia의 XML 해석기가 거절한다.
+
+#### 다르게 읽히는 글
+
+훑는 쪽과 Skia가 같은 글을 다르게 읽으면 잰 값이 뜻을 잃는다. 작은 문서가 상한을 비켜 가 프로세스를 끝낸다. 그래서 **Skia가 읽는 그대로 읽고, 똑같이 읽는다고 할 수 없는 문서는 거절한다**(`unsupported_format`). 정상 문서가 쓰지 않는 표기만 골랐다.
+
+Lottie에서 거절하는 것:
+
+- **글에 NUL이 든 문서.** Skottie는 이름을 NUL까지만 견주므로 `"mn":"ADBE Pro Levels2\u0000x"`를 levels로 읽는다. 어느 이름이 상한에 걸리는지 가리지 않고, 화면에 보일 글에 들었어도 거절한다.
+- JSON에 없는 escape와, 십육진수 네 자리가 아닌 `\u`.
+- `inf`·`nan`·`+1`·`0x10`처럼 JSON의 수가 아니거나 단정밀도 실수의 범위를 넘는 수. Skia의 해석기는 못 읽은 수를 플랫폼의 함수에 넘겨 받아들이기도 한다.
+- 레이어의 번호(`ind`·`parent`·`tp`, displacement map이 부르는 것)와 종류(`ty`·`tt`·`mm`)를 지수나 긴 소수로 적은 것. 해석기가 단정밀도로 셈해 버리므로 어느 정수가 되는지가 끝자리에 달린다. `1.0`처럼 짧은 것은 같은 셈으로 읽는다.
+
+SVG에서 거절하는 것:
+
+- `<!DOCTYPE>` 안에서 이름 공간(`xmlns…`) 말고 다른 속성을 선언한 `<!ATTLIST>`. 해석기가 그 기본값을 요소의 속성으로 채워 넘긴다.
+- filter primitive의 `style`에 적은 `in`·`in2`·`result`. 같은 이름의 속성과 겹치면 어느 쪽이 남는지가 차례와 값에 달린다.
+- `style` 선언의 이름이나 값이 ASCII가 아닌 글자로 시작하거나 끝나는 것(글꼴 선언은 뺀다). 모듈이 그 바이트를 떼어 내는지가 `char`의 부호, 곧 플랫폼에 달렸다.
+
+나머지는 Skia에 맞춰 읽는다. filter 안에서는 모듈이 아는 primitive만 사슬을 끊고, `url (#a)`의 빈칸과 이름 속의 따옴표와 앞에 0을 채운 문자 참조를 받고, 읽히지 않아 버려지는 값이 앞에 적은 값을 덮었다고 보지 않는다. 같은 열쇠나 같은 `id`를 거듭 적은 것은 거절하지 않고 가장 무거운 것으로 잰다.
 
 ### 그리기 하나에 모이는 텍스처
 
@@ -226,7 +245,7 @@ SVG의 `<text>`와 Lottie의 글자 레이어는 공장(`SkShapers::Factory`)을
 ## 검증
 
 - [`tests/image_animation_tests.cpp`](../tests/image_animation_tests.cpp)는 `lottie_frame_at`의 장 고르기·예고·끝·빈 값을 순수 함수로 잠그고, Skottie 대신 시각으로 색을 고르는 가짜 장면(`painted_scene`)으로 그리기·우선순위·`next_update`를 잠근다. 손으로 기록한 `SkPicture`로 벡터 그림이 칸 배율로 다시 그려지는 것(경계가 섞이지 않는 것)과 조각 밖이 잘리는 것도 같은 파일에서 본다. 어느 구성에서나 돈다.
-- [`tests/vector_image_tests.cpp`](../tests/vector_image_tests.cpp)는 켠 구성에서 실제 SVG·Lottie 견본을 읽어 크기·실패 갈래·취소·그린 픽셀을 보고, 끈 구성에서 `unsupported_format`을 본다. 품은 그림의 픽셀 상한과 합, 깊이 상한이 통과시키는 가장 깊은 문서들이 stack 512 KB인 thread에서 풀리고 그려지는 것, 한 단 더 이은 문서와 나란히 적은 사슬의 거절, 겹치거나 두 배로 부르는 문서·같은 이름 뒤에 숨긴 사슬·이어받은 pattern 칠의 거절도 여기서 본다. 색 표가 상한만큼 모이는 filter가 열리고 하나 더하면 거절되는 것과, 불어나는 일의 종류마다 경계 바로 아래가 열리고 넘으면 거절되는 것도 같은 파일이다. 시간이 아니라 수로 본다.
+- [`tests/vector_image_tests.cpp`](../tests/vector_image_tests.cpp)는 켠 구성에서 실제 SVG·Lottie 견본을 읽어 크기·실패 갈래·취소·그린 픽셀을 보고, 끈 구성에서 `unsupported_format`을 본다. 품은 그림의 픽셀 상한과 합, 깊이 상한이 통과시키는 가장 깊은 문서들이 stack 512 KB인 thread에서 풀리고 그려지는 것, 한 단 더 이은 문서와 나란히 적은 사슬의 거절, 겹치거나 두 배로 부르는 문서·같은 이름 뒤에 숨긴 사슬·이어받은 pattern 칠의 거절도 여기서 본다. 색 표가 상한만큼 모이는 filter가 열리고 하나 더하면 거절되는 것과, 불어나는 일의 종류마다 경계 바로 아래가 열리고 넘으면 거절되는 것도 같은 파일이다. 시간이 아니라 수로 본다. [다르게 읽히는 글](#다르게-읽히는-글)은 꼴마다 거절되는 것과, 비슷하게 생긴 정상 표기가 열리는 것을 함께 본다.
 - [`tests/gpu_image_tiling_tests.cpp`](../tests/gpu_image_tiling_tests.cpp)는 색 표의 상한이 통과시키는 가장 무거운 SVG와, 색 표나 셰이더 입력이 많아 CPU로 우회하는 Lottie를 창 없는 Direct3D 12 표면에 그려 CPU 표면의 그림과 견준다. 상한을 넘는 SVG는 그리지 않는다. 거절되지 않으면 시험 프로세스가 끝나기 때문이다.
 - [`tests/embedded_assets_tests.cpp`](../tests/embedded_assets_tests.cpp)는 고지가 켠 기능의 구성요소(Expat·HarfBuzz·libgrapheme·libavif)만 담는지를 본다.
 - [`tests/text_shaping_tests.cpp`](../tests/text_shaping_tests.cpp)는 별도 실행 파일에서 ICU를 끈 뒤 luil의 공장을 연다. fallback을 켜면 ZWJ 이모지의 글자소 경계와 아랍어의 RTL 방향이 유지되고, 끄면 primitive 공장인지 본다. Windows와 Android에서 같은 시험이 돈다.

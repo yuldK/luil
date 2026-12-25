@@ -301,6 +301,14 @@ TEST_CASE("A Lottie with more colour tables than one draw can hold draws the sam
     }
     const std::string shader { R"({"ty":5,"mn":"SkSL Shader","ef":[{"sh":")" + uniforms + "half4 main(float2 p){return (" + sum + ")/12;}\"}" + children + "]}" };
 
+    // 이름을 다르게 읽어 표를 세지 못할 문서는 거절되어 그려지지 않는다. 열리면 그리지 않고 실패한다.
+    std::string hidden { repeated(levels, 9) };
+    for (std::size_t found { hidden.find("Levels2") }; found != std::string::npos; found = hidden.find("Levels2", found + 7))
+        hidden.insert(found + 7, "\\u0000x");
+    luil::image_decode_error refusal {};
+    REQUIRE(luil::decode_lottie_bytes(bytes_of(document(hidden, "", shape)), refusal).valid() == false);
+    REQUIRE(refusal.kind == luil::image_decode_error_kind::unsupported_format);
+
     for (const std::string& text : { document(levels, "", shape), document(repeated(levels, 10), "", shape), document(repeated(levels, 5), asset, precomp), document(shader, "", solid) })
     {
         CAPTURE(text);
