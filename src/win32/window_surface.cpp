@@ -800,6 +800,12 @@ namespace luil::win32 {
             apply_cursor();
             return LRESULT { TRUE };
         case WM_TIMER:
+            if (word_parameter == tsf_input_session::wait_timer_id)
+            {
+                if (text_input_ != nullptr)
+                    text_input_->wait_elapsed();
+                return LRESULT { 0 };
+            }
             if (word_parameter != cursor_idle_timer_id)
                 return std::nullopt;
             KillTimer(window_, cursor_idle_timer_id);

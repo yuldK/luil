@@ -2443,6 +2443,65 @@ TEST_CASE("The IME finds the text around a moved composition", "[win32][tsf][una
     REQUIRE(range(2, 3) == std::pair<LONG, LONG> { 7, 10 });
 }
 
+// 시간으로 끝나는 기다림만 그 끝을 내놓는다. 끝난 뒤에도 내놓으면 창이 쉬지 않고 깨어난다.
+TEST_CASE("Only a wait that ends by time gives its deadline", "[win32][tsf][unanswered-key]")
+{
+    const com_scope com {};
+    if (com.ready() == false)
+        SKIP("COM apartment initialization failed.");
+    ticketed_app app {};
+    const std::unique_ptr<luil::win32::tsf_input_session> session { luil::win32::tsf_input_session::create(nullptr, app) };
+    if (session == nullptr)
+        SKIP("Text Services Framework is not available on this machine.");
+    app.session = session.get();
+    app.frame();
+    REQUIRE(session->wait_deadline().has_value() == false);
+    fake_tip tip {};
+
+    SECTION("the report of a key was lost")
+    {
+        app.press({});
+        REQUIRE(session->wait_deadline().has_value());
+        REQUIRE(tip.compose(L"가"));
+        app.frame(stalled_frame);
+        REQUIRE(session->composing());
+        REQUIRE(session->wait_deadline().has_value() == false);
+    }
+    SECTION("the app has not handled the edit yet")
+    {
+        REQUIRE(tip.compose(L"가"));
+        REQUIRE(tip.commit());
+        REQUIRE(session->wait_deadline().has_value() == false);
+        app.frame(stalled_frame);
+        REQUIRE(session->wait_deadline().has_value() == false);
+    }
+    SECTION("the app dropped the edit")
+    {
+        app.filter = [](std::u8string_view) { return std::u8string {}; };
+        app.numbered = false;
+        REQUIRE(tip.compose(L"가"));
+        REQUIRE(tip.commit());
+        app.settle();
+        REQUIRE(session->wait_deadline().has_value());
+        app.frame(stalled_frame);
+        REQUIRE(session->wait_deadline().has_value() == false);
+    }
+    SECTION("a host without tickets")
+    {
+        app.ticketed = false;
+        REQUIRE(tip.compose(L"가"));
+        REQUIRE(tip.commit());
+        REQUIRE(session->wait_deadline().has_value());
+        app.settle();
+        REQUIRE(session->wait_deadline().has_value() == false);
+        app.post([](luil::text::text_edit_state&) {});
+        session->note_typed_character(U'a');
+        REQUIRE(session->wait_deadline().has_value());
+        app.frame(stalled_frame);
+        REQUIRE(session->wait_deadline().has_value() == false);
+    }
+}
+
 // 키, 글자, 조합, 앱의 처리, 화면을 뒤섞는다. 씨를 고정해 언제나 같은 차례를 돈다.
 TEST_CASE("Mixed keys and compositions never lose a syllable or the app text", "[win32][tsf][unanswered-key]")
 {
@@ -2569,7 +2628,10 @@ namespace {
             std::unique_lock<std::mutex> lock { mutex_ };
             changed_.wait(lock, [this] { return open_; });
             if (const auto* const edit { message.get<luil::text_edit_request>() }; edit != nullptr)
-                luil::apply_text_edit(draft_, *edit);
+            {
+                if (dropping_ == false)
+                    luil::apply_text_edit(draft_, *edit);
+            }
             else if (auto* const shown { message.get<luil::text_composition_event>() }; shown != nullptr)
                 composition_ = shown->composing ? std::optional { *shown } : std::nullopt;
         }
@@ -2602,6 +2664,13 @@ namespace {
             changed_.notify_all();
         }
 
+        // 받은 편집을 버리고 번호도 돌려주지 않는다.
+        void drop_edits()
+        {
+            const std::lock_guard<std::mutex> lock { mutex_ };
+            dropping_ = true;
+        }
+
         [[nodiscard]] std::u8string text() const
         {
             const std::lock_guard<std::mutex> lock { mutex_ };
@@ -2618,6 +2687,7 @@ namespace {
         mutable std::mutex mutex_ {};
         std::condition_variable changed_ {};
         bool open_ { true };
+        bool dropping_ { false };
         luil::text::text_edit_state draft_ {};
         std::optional<luil::text_composition_event> composition_ {};
         std::atomic<bool> closed_ { false };
@@ -2677,6 +2747,8 @@ namespace {
                 MSG message {};
                 while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE))
                 {
+                    if (still && message.message == WM_TIMER && message.hwnd == window_ && message.wParam == update_timer)
+                        continue;
                     TranslateMessage(&message);
                     DispatchMessageW(&message);
                 }
@@ -2697,10 +2769,15 @@ namespace {
             return *host_;
         }
 
+        // 참이면 때가 되어 그리는 frame(caret 깜빡임)이 없다. 깜빡임을 끈 설정과 같다.
+        bool still { false };
         // 칸이 초점을 받아 본문이 돌았는가다.
         bool exercised { false };
 
     private:
+        // 창이 다음 frame을 예고하는 타이머다.
+        static constexpr WPARAM update_timer { 1 };
+
         void run()
         {
             KillTimer(nullptr, timer_);
@@ -2781,4 +2858,42 @@ TEST_CASE("A real window keeps syllables composed before the app answers a key",
     REQUIRE(delegate.exercised);
     REQUIRE(steps == std::vector<std::string> {});
     REQUIRE(terminated == 0);
+}
+
+// 앱이 편집을 버렸으면 한도에서 앱의 글로 돌아간다. 그때 새 frame이 오지 않아도 스스로 깨어난다.
+TEST_CASE("A real window ends the wait for an answer without another frame", "[win32][window][tsf][unanswered-key][desktop]")
+{
+    memo_driver driver {};
+    memo_policy policy {};
+    std::vector<std::string> steps {};
+    bool ended_early { false };
+    const auto type_and_stop = [&](memo_delegate& window, fake_tip& tip) {
+        const auto step = [&steps](const char* const name, const bool passed) {
+            if (passed == false)
+                steps.emplace_back(name);
+        };
+        window.still = true;
+        driver.drop_edits();
+        step("syllables", tip.compose(L"가") && tip.commit_then_compose(L"나"));
+        // 조합이 화면에 닿고 나면 frame을 부르는 것이 없다.
+        step("the composition is shown", window.pump([&] { return driver.shown() == u8"가나"; }));
+        static_cast<void>(window.pump([] { return false; }, std::chrono::milliseconds { 200 }));
+        ended_early = tip.terminated != 0;
+        step("the wait ended", window.pump([&] { return tip.terminated == 1; }, std::chrono::milliseconds { 1500 }));
+        step("the app text is shown", window.pump([&] { return driver.shown().empty(); }));
+        step("the draft", driver.text().empty());
+        // 시험의 입력기가 조합을 쥔 채 사라지면 창이 닫힐 때 없는 객체를 부른다.
+        if (tip.composing())
+            static_cast<void>(tip.commit());
+    };
+    memo_delegate delegate { driver, type_and_stop };
+    luil::win32::window_config config {};
+    config.class_name = L"Luil.Test.AnswerWait";
+    config.renderer = luil::renderer_mode::cpu;
+    REQUIRE(luil::win32::run_application_window(config, { &driver, &policy, &delegate }) == 0);
+    MSG quit {};
+    static_cast<void>(PeekMessageW(&quit, nullptr, WM_QUIT, WM_QUIT, PM_REMOVE));
+    REQUIRE(delegate.exercised);
+    REQUIRE(steps == std::vector<std::string> {});
+    REQUIRE(ended_early == false);
 }
