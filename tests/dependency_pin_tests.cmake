@@ -153,6 +153,10 @@ string(JSON without_field REMOVE "${same}" toolchain compiler)
 expect_mismatch(skia no_compiler "${without_field}" "toolchain: installed ''" ${both})
 string(JSON without_field REMOVE "${same}" configurations Debug)
 expect_mismatch(skia no_debug "${without_field}" "Debug archive sha256: installed ''" ${both})
+# 설치가 끊긴 폴더는 남긴 구성이 없어도 받기 스크립트가 알아본다. 지우라고 하지 않는다.
+string(JSON started SET "${same}" configurations "{}")
+string(JSON started SET "${started}" incomplete true)
+expect_mismatch(skia started "${started}" "Debug archive sha256: installed ''" ${both})
 # 받기 스크립트가 제 설치본을 알아보는 두 칸이다.
 string(JSON without_field REMOVE "${same}" skia)
 expect_unreadable(skia no_commit "${without_field}" ${both})
@@ -178,6 +182,9 @@ expect_mismatch(webview2 wv_old_version [=[{ "version": "1.0.0", "sha256": "abcd
 expect_mismatch(webview2 wv_other_archive [=[{ "version": "1.2.3", "sha256": "000000" }]=] "sha256 000000")
 expect_mismatch(webview2 wv_interrupted [=[{ "version": "1.2.3", "sha256": "abcdef", "incomplete": true }]=]
     "the installation is incomplete")
+# 받기 스크립트가 설치를 시작할 때 적는 기록이다. 끊긴 폴더도 제 것으로 알아보므로 지우라고 하지 않는다.
+expect_mismatch(webview2 wv_started [=[{ "version": "", "sha256": "" }]=] "the installation is incomplete")
+expect_unreadable(webview2 wv_null_fields [=[{ "version": null, "sha256": null }]=])
 expect_unreadable(webview2 wv_broken "{")
 expect_unreadable(webview2 wv_empty "<empty>")
 expect_unreadable(webview2 wv_empty_object "{}")

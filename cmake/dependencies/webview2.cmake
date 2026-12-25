@@ -30,6 +30,8 @@ function(luil_check_webview2_pin package_root pin_file)
     string(JSON pinned_version GET "${pin_text}" version)
     string(JSON pinned_sha256 GET "${pin_text}" asset sha256)
 
+    string(JSON version_type ERROR_VARIABLE version_type_error TYPE "${installed_text}" version)
+    string(JSON sha256_type ERROR_VARIABLE sha256_type_error TYPE "${installed_text}" sha256)
     string(JSON installed_version ERROR_VARIABLE version_error GET "${installed_text}" version)
     if(version_error)
         set(installed_version "")
@@ -38,7 +40,7 @@ function(luil_check_webview2_pin package_root pin_file)
     if(sha256_error)
         set(installed_sha256 "")
     endif()
-    if(installed_version STREQUAL "" OR installed_sha256 STREQUAL "")
+    if(NOT version_type STREQUAL "STRING" OR NOT sha256_type STREQUAL "STRING")
         message(FATAL_ERROR
             "The WebView2 SDK package's VERSION.json could not be read, so the package cannot be compared with the pin file.\n"
             "Package: ${package_root}\n"
@@ -51,6 +53,10 @@ function(luil_check_webview2_pin package_root pin_file)
     string(JSON incomplete ERROR_VARIABLE incomplete_error GET "${installed_text}" incomplete)
     if(incomplete_error)
         set(incomplete FALSE)
+    endif()
+    # 받기 스크립트는 설치를 시작할 때 두 칸을 비워 적고 끝나면 채운다. 끊긴 폴더는 다시 돌린 스크립트가 갈아 끼운다.
+    if(installed_version STREQUAL "" OR installed_sha256 STREQUAL "")
+        set(incomplete TRUE)
     endif()
 
     string(TOLOWER "${pinned_sha256}" pinned_sha256)
