@@ -141,6 +141,15 @@ write_source("docs/allowed.md" "C:\\Users\\someone\\a.txt\n/Users/me/a.txt\nC:\\
 expect_check("Made-up names and placeholders" pass)
 file(REMOVE "${root}/docs/allowed.md")
 
+# 웹 주소의 경로 마디는 이 기기의 경로가 아니다. 웹이 아닌 주소(`file:`, `ssh:`, `smb:`)와, 주소 뒤에 붙여 쓴 경로는 잡는다.
+write_source("docs/links.md" "[안내](https://example.com/home/${account}/guide)\nhttps://example.com/docs/Users/${account}\nwss://example.com/home/${account}\n")
+expect_check("A web address with a segment that looks like a home folder" pass)
+file(REMOVE "${root}/docs/links.md")
+expect_home_path("docs/local.md" "file://localhost/home/${account}/work")
+expect_home_path("docs/remote.md" "ssh://build-box/home/${account}/work")
+expect_home_path("docs/share.md" "smb://nas/Users/${account}/work")
+expect_home_path("docs/joined.md" "url=https://example.com/a,path=/home/${account}/work")
+
 # git 작업 트리에서는 git이 아는 파일을 본다. 형식 검사가 건너뛰는 third_party도 보고, 무시하는 파일은 보지 않는다.
 find_program(git_executable NAMES git NO_CACHE)
 if(git_executable)

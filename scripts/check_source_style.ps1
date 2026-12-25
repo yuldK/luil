@@ -358,6 +358,14 @@ $home_path_pattern = [regex]::new('(?:(?i:[a-z]:[\\/]+Users)|/Users|/home)[\\/]+
 # 시험이 쓰는 지어낸 이름이다. `a`는 빈칸 든 이름(`a b`)의 앞이고, `Public`은 Windows의 공용 폴더다.
 $made_up_accounts = @('a', 'app', 'me', 'Public', 'someone')
 
+# 웹 주소의 경로 마디(`https://host/home/guide`)는 이 기기의 경로가 아니다.
+#  - 웹 주소는 `http`, `https`, `ws`, `wss`뿐이다. 다른 주소(`file:`, `ssh:`, `sftp:`, `smb:` 등)는 이 기기나 원격 작업 환경의 경로를 싣는다.
+#  - 빈칸이나 따옴표 뒤부터 찾은 자리까지가 `scheme://host`와 경로 마디뿐일 때만 그렇게 본다.
+#    주소 뒤에 쉼표나 `=`로 붙여 쓴 경로(`url=…,path=/home/…`)는 이 기기의 경로다.
+$web_address_prefix_pattern = [regex]::new(
+    '(?<![A-Za-z0-9+.-])(?i:https?|wss?)://[^/\\\s"''<>,;=()\[\]{}|]+(?:/[^\s"''<>,;=()\[\]{}|]*)?\z')
+$token_breaks = [char[]]@(' ', "`t", "`r", "`n", '"', "'", '<', '>')
+
 function Add-HomePathErrors {
     param(
         [Parameter(Mandatory)]
@@ -379,10 +387,15 @@ function Add-HomePathErrors {
     $text = [System.Text.Encoding]::UTF8.GetString($bytes)
     foreach ($match in $home_path_pattern.Matches($text)) {
         $account = $match.Groups[1].Value
-        if ($made_up_accounts -notcontains $account) {
-            $line_number = 1 + ([regex]::Matches($text.Substring(0, $match.Index), "`n")).Count
-            $errors.Add("$relative`:$line_number`: Home folder path of '$account' found; write a relative path or a placeholder such as <user>.")
+        if ($made_up_accounts -contains $account) {
+            continue
         }
+        $token_start = if ($match.Index -gt 0) { $text.LastIndexOfAny($token_breaks, $match.Index - 1) + 1 } else { 0 }
+        if ($web_address_prefix_pattern.IsMatch($text.Substring($token_start, $match.Index - $token_start))) {
+            continue
+        }
+        $line_number = 1 + ([regex]::Matches($text.Substring(0, $match.Index), "`n")).Count
+        $errors.Add("$relative`:$line_number`: Home folder path of '$account' found; write a relative path or a placeholder such as <user>.")
     }
 }
 
