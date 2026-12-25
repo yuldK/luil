@@ -581,7 +581,12 @@ namespace {
         PROCESS_INFORMATION process {};
         if (CreateProcessW(nullptr, command.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr, &startup, &process) == FALSE)
             return 1;
-        WaitForSingleObject(process.hProcess, 120000);
+        // 멈춘 자식은 창을 화면에 띄운 채 남는다. 시한을 넘기면 끝낸다.
+        if (WaitForSingleObject(process.hProcess, 120000) != WAIT_OBJECT_0)
+        {
+            TerminateProcess(process.hProcess, 1);
+            WaitForSingleObject(process.hProcess, 5000);
+        }
         DWORD code { 1 };
         GetExitCodeProcess(process.hProcess, &code);
         CloseHandle(process.hThread);

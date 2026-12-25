@@ -2544,6 +2544,12 @@ namespace {
             REQUIRE(CreateProcessW(executable, command.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &startup, &process) != FALSE);
             CloseHandle(process.hThread);
             const DWORD waited { WaitForSingleObject(process.hProcess, 30000) };
+            // 멈춘 자식을 남기면 실행 파일을 쥐고 창을 띄운 채 뒤의 시험과 빌드를 흔든다.
+            if (waited != WAIT_OBJECT_0)
+            {
+                TerminateProcess(process.hProcess, 1);
+                WaitForSingleObject(process.hProcess, 5000);
+            }
             DWORD exit_code { 1 };
             GetExitCodeProcess(process.hProcess, &exit_code);
             CloseHandle(process.hProcess);
