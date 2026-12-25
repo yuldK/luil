@@ -3,6 +3,7 @@
 #include "luil/ui/dialog_elements.h"
 #include "luil/ui/list_element.h"
 #include "luil/ui/stack_element.h"
+#include "luil/ui/toast_element.h"
 #include "luil/ui/ui_platform.h"
 #include "luil/ui/ui_tree.h"
 #include "luil/win32/win32_window.h"
@@ -2005,6 +2006,74 @@ TEST_CASE("The message loop runs a request whose signal was refused without wait
     probe.run(saved, std::make_shared<luil::ui_frame>());
     REQUIRE(commands == std::vector<std::uint32_t> { 1, 2 });
     REQUIRE(before_next_message);
+}
+
+TEST_CASE("Focusing the toasts from an app request does nothing and the next command still runs", "[win32][window][live-placement][desktop]")
+{
+    // 이 명령은 입력을 처리하는 controller의 것이다. 키가 낸 것은 토스트의 단추로 들어가고, 앱이 창에 보낸 것은 그렇지 않다.
+    class toast_key_policy final : public luil::interaction_policy
+    {
+    public:
+        [[nodiscard]] std::vector<luil::input_action> on_key(const luil::ui_tree*, const luil::key_pressed_event& event, const luil::interaction_snapshot& snapshot) override
+        {
+            {
+                const std::scoped_lock lock { mutex_ };
+                focused_ = snapshot.focused;
+            }
+            ++keys;
+            if (event.key == luil::key_code::f6)
+                return { luil::input_action { luil::ui_command::focus_toasts } };
+            return {};
+        }
+
+        // 키를 하나 보내고 그때 초점이 선 요소를 돌려준다. 앞서 넣은 입력은 모두 처리된 뒤다.
+        [[nodiscard]] luil::ui_element_id focus_at_key(luil::app_host& host, const luil::key_code key)
+        {
+            const int expected { keys.load() + 1 };
+            host.post_raw_input(luil::key_pressed_event { key });
+            const auto deadline { std::chrono::steady_clock::now() + std::chrono::seconds { 3 } };
+            while (keys.load() < expected && std::chrono::steady_clock::now() < deadline)
+                std::this_thread::sleep_for(std::chrono::milliseconds { 1 });
+            REQUIRE(keys.load() == expected);
+            const std::scoped_lock lock { mutex_ };
+            return focused_;
+        }
+
+        std::atomic<int> keys { 0 };
+
+    private:
+        std::mutex mutex_ {};
+        luil::ui_element_id focused_ {};
+    };
+
+    luil::toast_config toast {};
+    toast.id = u8"saved";
+    toast.text = u8"saved";
+    toast.dismiss = [](const luil::ui_action_context&) { return std::vector<luil::input_action> {}; };
+    toast.shown_at = std::chrono::steady_clock::now();
+    toast.duration = std::chrono::minutes { 10 };
+    std::vector<luil::toast_config> toasts {};
+    toasts.push_back(std::move(toast));
+    auto frame { std::make_shared<luil::ui_frame>() };
+    frame->tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::make_unique<luil::toast_stack_element>(luil::toast_stack_config { .owner = u8"toasts" }, std::move(toasts)), { 0, 0, 600, 400 }, 1));
+
+    toast_key_policy policy {};
+    live_placement_delegate probe {};
+    probe.policy = &policy;
+    probe.exercise = [&](luil::app_host& host) {
+        host.post_ui_command(luil::ui_command::focus_toasts);
+        host.post_ui_command(luil::ui_command::window_toggle_fullscreen);
+        SendMessageW(probe.window, luil::win32::ui_command_request_message, 0, 0);
+        const RECT bounds { actual_bounds(probe.window) };
+        const MONITORINFO monitor { test_monitor() };
+        CHECK(EqualRect(&bounds, &monitor.rcMonitor) != FALSE);
+        CHECK(policy.focus_at_key(host, luil::key_code::f5) == luil::ui_element_id {});
+
+        // 같은 화면에서 키가 낸 명령은 초점을 옮긴다. 위의 초점이 그대로인 것은 토스트가 초점을 받지 못해서가 아니다.
+        static_cast<void>(policy.focus_at_key(host, luil::key_code::f6));
+        CHECK(policy.focus_at_key(host, luil::key_code::f5).kind == luil::ui_element_kind::toast_close);
+    };
+    probe.run(saved_test_placement(test_monitor()), frame);
 }
 
 TEST_CASE("App close requests bypass the latch without enabling another user close", "[win32][window][close][desktop]")

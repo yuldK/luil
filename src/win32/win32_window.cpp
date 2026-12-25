@@ -1045,6 +1045,9 @@ namespace luil::win32 {
             return;
         case ui_command::text_edit_menu:
             return;
+        case ui_command::focus_toasts:
+            // controller의 명령이라 UI thread에서는 할 일이 없다.
+            break;
         case ui_command::application_exit:
             // 닫힘 훅을 비켜 간다 — 훅을 단 앱이 정말로 끝내는 길이다.
             exiting_ = true;
