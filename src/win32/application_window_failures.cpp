@@ -184,7 +184,7 @@ namespace luil::win32 {
         }
         signal_failures();
         if (close != 0)
-            PostMessageW(window_, close, 0, 0);
+            post_close(close);
     }
 
     void application_window::report_runtime_error(const std::u8string& error) const noexcept

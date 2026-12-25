@@ -348,6 +348,10 @@ namespace luil::win32 {
             return id_;
         }
 
+        // 메시지 큐가 가득 차 게시하지 못한 신호를 다시 낸다. 없으면 아무 일도 없다. UI thread에서만 부른다.
+        //  - 쌓인 일을 여기서 실행하지 않는다. 부른 자리의 stack에는 남의 pump나 앱의 모달이 있을 수 있다.
+        virtual void repost_refused_signals() noexcept;
+
         // 이 창이 마우스를 잡고 있으면(누른 채 끄는 중) 커서 모양을 지금 상호작용으로 다시 맞춘다.
         // 잡은 동안에는 `WM_SETCURSOR`가 오지 않아, 끄는 동안 바뀐 모양(잡은 모양·놓을 수 없는 자리의 금지 모양)이
         // 누를 때의 모양에 묶인다. 새 상호작용 발행본이 올 때 부른다.
@@ -739,6 +743,9 @@ namespace luil::win32 {
         bool announced_access_valid_ { false };
         // 아직 배분하지 않은 접근 실행의 액션이다 (`access_dispatch_message`가 비운다).
         std::vector<input_action> pending_access_actions_ {};
+        // 그 신호를 게시하지 못했다. 다음 메시지나 메시지 고리의 다음 바퀴가 다시 낸다 (`repost_refused_signals`).
+        bool access_signal_refused_ { false };
+        void signal_access_actions() noexcept;
 
         // --- drop_target_host ---
         // 표시(entered·moved·left)는 input thread의 스냅샷으로 보내고,

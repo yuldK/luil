@@ -315,7 +315,18 @@ namespace luil::win32 {
             return;
         pending_access_actions_.insert(pending_access_actions_.end(), std::make_move_iterator(actions.begin()), std::make_move_iterator(actions.end()));
         // 실행은 이 창의 다음 차례다 — 지금 stack에는 남의 pump가 있을 수 있다.
-        static_cast<void>(PostMessageW(window_, access_dispatch_message, 0, 0));
+        signal_access_actions();
+    }
+
+    void window_surface::signal_access_actions() noexcept
+    {
+        access_signal_refused_ = PostMessageW(window_, access_dispatch_message, 0, 0) == FALSE;
+    }
+
+    void window_surface::repost_refused_signals() noexcept
+    {
+        if (access_signal_refused_ && window_ != nullptr)
+            signal_access_actions();
     }
 
     void window_surface::accessibility_request_focus(const ui_element_id& id)
@@ -501,6 +512,7 @@ namespace luil::win32 {
     {
         // 아직 배분하지 않은 실행은 창과 함께 사라진다 — 신호가 올 창이 없다.
         pending_access_actions_.clear();
+        access_signal_refused_ = false;
         if (uia_root_ == nullptr)
             return;
         if (window_ != nullptr)
@@ -703,6 +715,8 @@ namespace luil::win32 {
 
     std::optional<LRESULT> window_surface::handle_surface_message(const UINT message, const WPARAM word_parameter, const LPARAM long_parameter)
     {
+        // 앱이 돌리는 모달 안에서는 이 표면의 메시지가 유일한 차례일 수 있다.
+        repost_refused_signals();
         // 셸의 등록 메시지는 번호가 실행마다 달라 아래 switch의 상수로 가를 수 없다. 주 창·보조 창·popup의 프로시저가
         // 모두 이 함수를 지나므로 여기서 한 번만 걸러 소유자에게 알린다.
         if (const shell_event event { shell_event_of(message) }; event != shell_event::none)

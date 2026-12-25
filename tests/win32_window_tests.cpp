@@ -3257,3 +3257,303 @@ TEST_CASE("An app identity outside the rules stops the window from starting", "[
     REQUIRE((result == 0 || result == direct3d_unavailable_exit_code));
     REQUIRE(luil::notification_status() == luil::notification_availability::unsupported);
 }
+
+namespace {
+    // 주 창이 든 표면이다. 빈 id는 주 창이다.
+    [[nodiscard]] luil::win32::window_surface& live_surface(const HWND main_window, const std::u8string& id)
+    {
+        auto* const window { reinterpret_cast<luil::win32::application_window*>(GetWindowLongPtrW(main_window, GWLP_USERDATA)) };
+        REQUIRE(window != nullptr);
+        const luil::win32::window_surface* const surface { static_cast<luil::win32::surface_context&>(*window).surface_by_id(id) };
+        REQUIRE(surface != nullptr);
+        return const_cast<luil::win32::window_surface&>(*surface);
+    }
+
+    // 화면 읽기가 낸 실행이 그 표면에 쌓이는 자리다. 액션은 주 창의 전체 화면 전환이라, 배분된 순간 배치 보고에 남는다.
+    void dispatch_fullscreen_through_accessibility(luil::win32::window_surface& surface)
+    {
+        std::vector<luil::input_action> actions {};
+        actions.push_back(luil::input_action { luil::ui_command::window_toggle_fullscreen });
+        static_cast<luil::win32::uia_surface_host&>(surface).accessibility_dispatch(std::move(actions));
+    }
+
+    // 표면 종류마다 하나씩 든 frame이다.
+    [[nodiscard]] std::shared_ptr<luil::ui_frame> frame_with_every_surface()
+    {
+        const auto tree { std::make_shared<const luil::ui_tree>(std::make_unique<luil::root_element>()) };
+        auto frame { std::make_shared<luil::ui_frame>() };
+        luil::ui_window tool { .id = u8"tool", .width = 320, .height = 200 };
+        tool.tree = tree;
+        frame->windows.push_back(std::move(tool));
+        luil::ui_popup menu { .id = u8"menu", .width = 40, .height = 20 };
+        menu.tree = tree;
+        frame->popups.push_back(std::move(menu));
+        const MONITORINFO monitor { test_monitor() };
+        luil::ui_docked_surface panel { .id = u8"panel" };
+        panel.placement = luil::screen_rect { monitor.rcWork.left + 20, monitor.rcWork.top + 20, monitor.rcWork.left + 120, monitor.rcWork.top + 60 };
+        panel.tree = tree;
+        frame->docked_surfaces.push_back(std::move(panel));
+        return frame;
+    }
+
+    void deliver_messages(const HWND window, const UINT signal)
+    {
+        MSG message {};
+        while (PeekMessageW(&message, window, signal, signal, PM_REMOVE))
+            DispatchMessageW(&message);
+    }
+
+    // 창이 서고 조용해진 뒤 알림 사건 하나를 가득 찬 메시지 큐에 게시한다. 사건을 받으면 창을 닫는다.
+    class refused_notification_delegate final : public luil::win32::window_delegate
+    {
+    public:
+        std::vector<luil::notification_event> received {};
+        std::atomic<bool> finished { false };
+        std::atomic<HWND> window { nullptr };
+        bool posted { false };
+        bool signal_refused { false };
+
+        void on_native_window_created(luil::app_host&, void* const handle) override
+        {
+            window.store(static_cast<HWND>(handle));
+        }
+
+        void on_started(luil::app_host& host) override
+        {
+            host.post_app_ui_command(luil::app_ui_command { 1 });
+        }
+
+        void execute_app_ui_command(luil::app_host&, const luil::app_ui_command&) override
+        {
+            // 첫 frame들의 신호를 먼저 비운다. 새 frame도 남은 알림 사건을 꺼내므로 뒤에 남으면 이 시험이 아무것도 가르지 못한다.
+            auto quiet_since { std::chrono::steady_clock::now() };
+            const auto deadline { quiet_since + std::chrono::seconds { 5 } };
+            while (std::chrono::steady_clock::now() - quiet_since < std::chrono::milliseconds { 300 } && std::chrono::steady_clock::now() < deadline)
+            {
+                MSG message {};
+                while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE))
+                {
+                    DispatchMessageW(&message);
+                    quiet_since = std::chrono::steady_clock::now();
+                }
+                std::this_thread::sleep_for(std::chrono::milliseconds { 5 });
+            }
+            const HWND target { window.load() };
+            fill_message_queue(target);
+            std::thread poster { [] { luil::win32::post_notification_event({ luil::notification_event_kind::dismissed, u8"refused" }); } };
+            poster.join();
+            drop_filler_messages(target, 1);
+            signal_refused = message_waits(target, luil::win32::notification_event_message) == false;
+            posted = true;
+        }
+
+        [[nodiscard]] luil::app_message make_notification_message(const luil::notification_event& event) override
+        {
+            received.push_back(event);
+            finished.store(true);
+            PostMessageW(window.load(), WM_CLOSE, 0, 0);
+            return {};
+        }
+    };
+}
+
+TEST_CASE("An accessibility action whose signal a full message queue refused waits for a turn of its own", "[win32][window][live-placement][uia][desktop]")
+{
+    std::u8string id {};
+    SECTION("on the main window")
+    {
+    }
+    SECTION("on a secondary window")
+    {
+        id = u8"tool";
+    }
+    SECTION("on a popup")
+    {
+        id = u8"menu";
+    }
+    SECTION("on a docked surface")
+    {
+        id = u8"panel";
+    }
+    // 표면이 받은 보낸 메시지와, 앱의 모달 루프에서도 오는 주 창의 그리기다. 둘 다 신호만 다시 낸다.
+    for (const bool painted : { false, true })
+    {
+        CAPTURE(painted);
+        live_placement_delegate probe {};
+        probe.exercise = [&](luil::app_host& host) {
+            probe.publish(host, frame_with_every_surface());
+            luil::win32::window_surface& surface { live_surface(probe.window, id) };
+            const HWND target { surface.window() };
+            const std::size_t reported { probe.reports.size() };
+            fill_message_queue(probe.window);
+            dispatch_fullscreen_through_accessibility(surface);
+            drop_filler_messages(probe.window);
+            REQUIRE_FALSE(message_waits(target, luil::win32::access_dispatch_message));
+
+            if (painted)
+                REQUIRE(RedrawWindow(probe.window, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW));
+            else
+                SendMessageW(target, WM_GETOBJECT, 0, OBJID_CLIENT);
+            // 부른 자리의 stack에서는 실행하지 않는다.
+            CHECK(probe.reports.size() == reported);
+            CHECK(message_waits(target, luil::win32::access_dispatch_message));
+            deliver_messages(target, luil::win32::access_dispatch_message);
+            REQUIRE(probe.reports.size() == reported + 1);
+            CHECK(probe.reports.back().fullscreen);
+
+            // 한 번 되살린 신호는 다시 내지 않는다.
+            SendMessageW(probe.window, WM_GETOBJECT, 0, OBJID_CLIENT);
+            CHECK_FALSE(message_waits(probe.window, luil::win32::access_dispatch_message));
+        };
+        probe.run(saved_test_placement(test_monitor()), std::make_shared<luil::ui_frame>());
+    }
+}
+
+TEST_CASE("The message loop runs an accessibility action whose signal was refused without another one", "[win32][window][live-placement][uia][desktop]")
+{
+    for (const std::u8string& id : { std::u8string {}, std::u8string { u8"tool" }, std::u8string { u8"menu" }, std::u8string { u8"panel" } })
+    {
+        CAPTURE(id.size());
+        live_placement_delegate probe {};
+        bool refused { false };
+        probe.command = [&](luil::app_host&, const luil::app_ui_command&) {
+            luil::win32::window_surface& surface { live_surface(probe.window, id) };
+            fill_message_queue(probe.window);
+            dispatch_fullscreen_through_accessibility(surface);
+            drop_filler_messages(probe.window, 1);
+            refused = message_waits(surface.window(), luil::win32::access_dispatch_message) == false;
+        };
+        probe.exercise = [&](luil::app_host& host) {
+            probe.publish(host, frame_with_every_surface());
+            host.post_app_ui_command(luil::app_ui_command { 1 });
+        };
+        probe.run(saved_test_placement(test_monitor()), std::make_shared<luil::ui_frame>());
+        REQUIRE(refused);
+        CHECK(probe.reports.back().fullscreen);
+    }
+}
+
+TEST_CASE("A notification event whose signal a full message queue refused is delivered without another one", "[win32][window][notification][desktop]")
+{
+    luil::win32::enable_per_monitor_dpi_awareness();
+    const luil::win32::com_sta_scope com {};
+    placement_driver driver {};
+    refused_notification_delegate delegate {};
+    luil::win32::window_config config {};
+    config.class_name = L"Luil.Test.RefusedNotification";
+    config.renderer = luil::renderer_mode::cpu;
+    // 사건이 오지 않으면 창이 남는다. 한참 뒤에 밖에서 닫아 시험이 멈추지 않게 한다.
+    const auto rescue = [&delegate] {
+        const auto deadline { std::chrono::steady_clock::now() + std::chrono::seconds { 10 } };
+        while (delegate.finished.load() == false && std::chrono::steady_clock::now() < deadline)
+            std::this_thread::sleep_for(std::chrono::milliseconds { 10 });
+        if (delegate.finished.load() == false)
+            PostMessageW(delegate.window.load(), WM_CLOSE, 0, 0);
+    };
+    std::thread rescuer { rescue };
+    const int result { luil::win32::run_application_window(config, { &driver, nullptr, &delegate }) };
+    delegate.finished.store(true);
+    rescuer.join();
+    drain_quit_message();
+    const bool left { luil::win32::notification_events().empty() == false };
+    luil::win32::notification_events().clear();
+    REQUIRE(result == 0);
+    REQUIRE(delegate.posted);
+    REQUIRE(delegate.signal_refused);
+    REQUIRE_FALSE(left);
+    REQUIRE(delegate.received.size() == 1);
+    CHECK(delegate.received.front().id == u8"refused");
+}
+
+TEST_CASE("Leaving the application survives a full message queue", "[win32][window][live-placement][close][desktop]")
+{
+    luil::ui_command command { luil::ui_command::application_exit };
+    UINT close { WM_CLOSE };
+    SECTION("an exit")
+    {
+    }
+    SECTION("a close the app asked for")
+    {
+        command = luil::ui_command::window_close;
+        close = luil::win32::app_close_message;
+    }
+    live_placement_delegate probe {};
+    probe.exercise = [&](luil::app_host& host) {
+        host.post_ui_command(command);
+        fill_message_queue(probe.window);
+        SendMessageW(probe.window, luil::win32::ui_command_request_message, 0, 0);
+        drop_filler_messages(probe.window);
+        REQUIRE_FALSE(message_waits(probe.window, close));
+        SendMessageW(probe.window, luil::win32::clipboard_request_message, 0, 0);
+        CHECK(message_waits(probe.window, close));
+    };
+    probe.run(saved_test_placement(test_monitor()), std::make_shared<luil::ui_frame>());
+}
+
+TEST_CASE("A frame whose signal a full message queue refused is shown without another frame", "[win32][window][live-placement][desktop]")
+{
+    bool restored { false };
+    SECTION("the last frame of the app")
+    {
+    }
+    SECTION("the fullscreen that waited for the window to be restored")
+    {
+        restored = true;
+    }
+    live_placement_delegate probe {};
+    probe.exercise = [&](luil::app_host& host) {
+        const HWND window { probe.window };
+        if (restored == false)
+        {
+            deliver_messages(window, luil::win32::snapshot_wake_message);
+            fill_message_queue(window);
+            const auto frame { frame_with_every_surface() };
+            host.post_app_message(luil::app_message { frame });
+            const auto deadline { std::chrono::steady_clock::now() + std::chrono::seconds { 3 } };
+            while (host.acquire_frame() != frame && std::chrono::steady_clock::now() < deadline)
+                std::this_thread::sleep_for(std::chrono::milliseconds { 1 });
+            REQUIRE(host.acquire_frame() == frame);
+            // 값이 선 뒤에 신호가 난다. 그 신호까지 거절되기를 기다린다.
+            std::this_thread::sleep_for(std::chrono::milliseconds { 100 });
+            drop_filler_messages(window);
+        }
+        else
+        {
+            ShowWindow(window, SW_SHOWMINNOACTIVE);
+            auto frame { std::make_shared<luil::ui_frame>() };
+            frame->fullscreen = true;
+            probe.publish(host, frame);
+            deliver_messages(window, luil::win32::snapshot_wake_message);
+            REQUIRE(IsIconic(window));
+            fill_message_queue(window);
+            ShowWindow(window, SW_SHOWNOACTIVATE);
+            REQUIRE_FALSE(IsIconic(window));
+            drop_filler_messages(window);
+        }
+        REQUIRE_FALSE(message_waits(window, luil::win32::snapshot_wake_message));
+        SendMessageW(window, luil::win32::clipboard_request_message, 0, 0);
+        CHECK(message_waits(window, luil::win32::snapshot_wake_message));
+    };
+    probe.run(saved_test_placement(test_monitor()), std::make_shared<luil::ui_frame>());
+}
+
+TEST_CASE("A docked surface returns to the top after a full message queue refused its signal", "[win32][window][live-placement][docked][desktop]")
+{
+    live_placement_delegate probe {};
+    probe.exercise = [&](luil::app_host& host) {
+        probe.publish(host, frame_with_every_surface());
+        const HWND panel { live_surface(probe.window, u8"panel").window() };
+        const auto topmost = [panel] { return (GetWindowLongPtrW(panel, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0; };
+        deliver_messages(panel, luil::win32::restore_docked_topmost_message);
+        REQUIRE(topmost());
+        fill_message_queue(probe.window);
+        REQUIRE(SetWindowPos(panel, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE));
+        drop_filler_messages(probe.window);
+        REQUIRE_FALSE(topmost());
+        REQUIRE_FALSE(message_waits(panel, luil::win32::restore_docked_topmost_message));
+        SendMessageW(probe.window, luil::win32::clipboard_request_message, 0, 0);
+        deliver_messages(panel, luil::win32::restore_docked_topmost_message);
+        CHECK(topmost());
+    };
+    probe.run(saved_test_placement(test_monitor()), std::make_shared<luil::ui_frame>());
+}

@@ -36,6 +36,9 @@ namespace luil::win32 {
     // 이 앱의 알림을 거둔다 (꺼진 뒤의 클릭은 받을 곳이 없다).
     void detach_notification_window(HWND window) noexcept;
 
+    // 메시지 큐가 가득 차 게시하지 못한 사건 신호를 다시 게시한다. 없으면 아무 일도 없다. 주 창의 UI thread가 부른다.
+    void repost_refused_notification_signal() noexcept;
+
     // UI thread가 비울 사건 대기열이다.
     [[nodiscard]] notification_queue& notification_events() noexcept;
 

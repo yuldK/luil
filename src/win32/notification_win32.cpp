@@ -93,6 +93,16 @@ namespace luil {
         }
 
         std::atomic<HWND> event_window { nullptr };
+        // 사건 신호를 게시하지 못했다. 사건은 대기열에 있지만 다음 frame이나 다음 사건은 오지 않을 수 있다.
+        std::atomic<bool> event_signal_refused { false };
+
+        // 대기열에 사건이 있다고 붙은 창에 알린다. 어느 thread에서나 부른다.
+        void signal_events() noexcept
+        {
+            if (const HWND window { event_window.load() }; window != nullptr && PostMessageW(window, win32::notification_event_message, 0, 0) == FALSE)
+                event_signal_refused.store(true);
+        }
+
         // 이 실행이 알림 클릭으로 떴다. 활성화기의 첫 눌림이 `launched`로 가져간다.
         std::atomic<bool> launch_pending { false };
 
@@ -674,7 +684,7 @@ namespace luil::win32 {
     {
         event_window.store(window);
         if (window != nullptr && event_queue().empty() == false)
-            PostMessageW(window, notification_event_message, 0, 0);
+            signal_events();
     }
 
     void set_notification_launch(const bool launched) noexcept
@@ -725,6 +735,12 @@ namespace luil::win32 {
             static_cast<void>(close_all_notifications());
     }
 
+    void repost_refused_notification_signal() noexcept
+    {
+        if (event_signal_refused.exchange(false))
+            signal_events();
+    }
+
     notification_queue& notification_events() noexcept
     {
         return event_queue();
@@ -745,7 +761,6 @@ namespace luil::win32 {
     void post_notification_event(notification_event event)
     {
         event_queue().push(std::move(event));
-        if (const HWND window { event_window.load() }; window != nullptr)
-            PostMessageW(window, notification_event_message, 0, 0);
+        signal_events();
     }
 }
