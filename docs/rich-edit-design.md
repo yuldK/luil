@@ -136,7 +136,7 @@ struct rich_text_command_labels { std::u8string bold {}, italic {}, underline {}
 - `text_span::underline`은 글자 아래 1 논리 픽셀 선을 그 구간의 글자색으로 긋는다. 링크 밑줄과 같은 자리이고 배율을 곱한다. 줄 바꿈 칸에는 긋지 않는다. `code`는 code face로 배치하고 바탕을 `raised_background`로 칠한다. 코드 바탕은 `text_background_role`을 늘리지 않고 `draw_content` 앞의 바탕 칠하기에서 `palette.raised_background`로 직접 칠한다. 구간에 바탕 역할이 함께 있으면 그쪽이 앞선다.
 - `metric_styles`가 `bold || italic || code`인 구간을 배치에 넘긴다. code face는 advance를 바꾸므로 `text_area_wrap_cache`가 글과 함께 견주는 굵기 구간(`entry::styles`)에 실린다. 밑줄은 폭을 바꾸지 않아 배치에 넘기지 않는다. 배치가 없는 측정기 길은 지금처럼 보통 글꼴로 재고 코드는 바탕만 칠한다.
 - 고대비에서 `raised_background`는 `window_background`라(`src/theme/ui_theme.cpp`) 코드 바탕은 사라지고 code face가 유일한 단서다. 색이 모여도 굵기·기울임·밑줄·code face가 남는 단서다. 밑줄은 글자색이라 고대비 글자색을 따른다. 움직임은 없다.
-- 줄 높이가 고정(`text_area_line_height`)이라 글자 크기를 바꾸는 서식은 두지 않는다. 서식은 `text_layout_request::line_break`를 건드리지 않고 칸이 푼 정책(`resolved_line_break_`)을 그대로 쓴다. 블록이 없어 문단마다 접는 폭이 같다.
+- 한 칸의 줄은 모두 같은 높이(`text_area_element::line_height_for`)라 글자 크기를 바꾸는 서식은 두지 않는다. 줄 번호에 줄 높이를 곱해 줄의 자리와 내용 높이를 셈하기 때문이다. 그 높이는 칸의 글자 크기와 시스템 글자 배율로 정해진다. 배율이 1보다 크면 글자가 커진 만큼 줄도 커져 이웃 줄이 겹치지 않는다. 서식은 `text_layout_request::line_break`를 건드리지 않고 칸이 푼 정책(`resolved_line_break_`)을 그대로 쓴다. 블록이 없어 문단마다 접는 폭이 같다.
 - 구문 강조와는 칸 하나에 하나다. `spans`를 두 도우미가 함께 채우지 않는다. 코드 칸은 `syntax_highlighter`, 서식 칸은 `rich_text_presenter`다.
 
 **접근성 (Win32 UIA).**
@@ -189,6 +189,6 @@ struct rich_text_command_labels { std::u8string bold {}, italic {}, underline {}
 ## 범위 밖
 
 - 블록 서식(목록, 제목, 인용, 정렬, 들여쓰기)과 문단별 접는 폭. 2단계이고 [줄 나눔](line-break-design.md) 위에 선다.
-- 글자 크기·색·글꼴 고르기, 취소선. 줄 높이 고정과 첫 소비자가 없음이 까닭이다. `text_mark`의 뒤 비트를 남긴다.
+- 글자 크기·색·글꼴 고르기, 취소선. 한 칸의 줄이 모두 같은 높이인 것과 첫 소비자가 없음이 까닭이다. `text_mark`의 뒤 비트를 남긴다.
 - 인라인 그림과 개체. 서식 도구 막대 요소, 서식 글을 TSF에 알리기(`GetFormattedText`), 한 칸에서 구문 강조와 서식 섞기.
 - 수십만 구간 문서의 편집 비용(상대 offset, 조각 나무).

@@ -73,9 +73,10 @@ namespace luil {
         std::unordered_map<std::u8string, std::vector<row_entry>, key_hash, std::equal_to<>> rows_ {};
         float width_ { 0.0f };
         float font_size_ { 0.0f };
-        // 화면 줄의 배치는 줄 높이를 품는다. 글자 크기는 배율을 표로 옮길 수 있어(Android) 글자 크기만으로는 배율이
-        // 바뀐 것을 놓칠 수 있다.
+        // 화면 줄의 배치는 줄 높이를 품는다. 글자 크기는 배율을 표로 옮길 수 있어(Android) 글자 크기만으로는 배율이나
+        // 줄 높이가 바뀐 것을 놓칠 수 있다.
         float scale_ { 0.0f };
+        float line_height_ { 0.0f };
         float sample_width_ { 0.0f };
         bool wrap_ { true };
         // 접은 자리를 고른 규칙이다 (배치가 푼 값). 바뀌면 문단의 접은 자리와 화면 줄의 배치를 함께 비운다.
@@ -149,7 +150,9 @@ namespace luil {
     };
 
     // 글자 크기와 줄 높이, 안쪽 여백이다 (논리 픽셀).
-    // 줄 높이가 고정이라 내용 높이는 화면의 줄 수(접은 줄 포함)에 줄 높이를 곱하고 위아래 여백을 더한 값이다.
+    // 한 칸의 줄은 모두 같은 높이라 내용 높이는 화면의 줄 수(접은 줄 포함)에 줄 높이를 곱하고 위아래 여백을 더한 값이다.
+    //  - `text_area_line_height`는 기본 글자 크기와 시스템 글자 배율 1의 값이다. 줄의 자리나 칸의 높이를 셈하는 앱은 이 상수
+    //    대신 `text_area_element::line_height_for`를 묻는다. 배율이 1보다 크면 줄이 글자를 따라 커진다.
     inline constexpr float text_area_font_size { 11.0f };
     inline constexpr float text_area_line_height { 18.0f };
     inline constexpr float text_area_padding_x { 7.0f };
@@ -209,6 +212,11 @@ namespace luil {
             return lines_;
         }
 
+        // 글자 크기가 `font_size`(`text_area_config::font_size`와 같은 뜻, 0 이하면 기본)인 칸이 쓰는 줄 높이다 (논리 픽셀).
+        // 줄 `n`의 위는 내용의 처음에서 `text_area_padding_y + n * line_height_for(font_size)`다 (`scroll_offset`을 셈할 때).
+        //  - 글자가 커진 만큼 줄도 커진다. 시스템 글자 배율이 1 이하면 배율 1의 값이다. 글이 작아져도 줄을 좁히지 않는다.
+        //  - 시스템 글자 배율이 바뀌면 값이 달라진다. 저장해 두지 않고 셈할 때마다 묻는다.
+        [[nodiscard]] static float line_height_for(float font_size = 0.0f) noexcept;
         [[nodiscard]] float content_width() const noexcept;
         [[nodiscard]] std::optional<rect_f> line_rect(std::size_t logical_line) const;
         [[nodiscard]] std::optional<std::size_t> offset_at(zoom_point point) const;

@@ -333,9 +333,17 @@ namespace luil {
         return scaled_font_size(config_.font_size > 0.0f ? config_.font_size : text_area_font_size, scale_);
     }
 
+    float text_area_element::line_height_for(const float font_size) noexcept
+    {
+        const float size { font_size > 0.0f ? font_size : text_area_font_size };
+        const float height { text_area_line_height * (font_size > 0.0f ? font_size / text_area_font_size : 1.0f) };
+        // 글자는 시스템 글자 배율을 따른다. 줄이 그대로면 커진 글자가 이웃 줄과 겹친다. 글자 위아래의 여백은 키우지 않는다.
+        return scaled_font_size(size) > size ? text_line_height(size, height - size) : height;
+    }
+
     float text_area_element::line_height_logical() const noexcept
     {
-        return text_area_line_height * (config_.font_size > 0.0f ? config_.font_size / text_area_font_size : 1.0f);
+        return line_height_for(config_.font_size);
     }
 
     const text_measurer& text_area_element::measure_with(const text_measurer& fallback) const
@@ -542,7 +550,7 @@ namespace luil {
         const float sample { measure(u8"Wg 0가") };
         const auto face { config_.face == text_face::code ? text_layout_face::code : text_layout_face::ui };
         const auto revision { native_layout_ ? text_layout_revision() : 0 };
-        if (cache.width_ != wrap_width_ || cache.font_size_ != font_size() || cache.scale_ != scale_ || cache.sample_width_ != sample
+        if (cache.width_ != wrap_width_ || cache.font_size_ != font_size() || cache.scale_ != scale_ || cache.line_height_ != line_height_logical() || cache.sample_width_ != sample
             || cache.wrap_ != config_.wrap || cache.line_break_ != resolved_line_break_ || cache.native_ != native_layout_ || cache.face_ != face
             || cache.font_revision_ != revision)
         {
@@ -553,6 +561,7 @@ namespace luil {
             cache.line_break_ = resolved_line_break_;
             cache.font_size_ = font_size();
             cache.scale_ = scale_;
+            cache.line_height_ = line_height_logical();
             cache.sample_width_ = sample;
             cache.native_ = native_layout_;
             cache.face_ = face;

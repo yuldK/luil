@@ -4,6 +4,7 @@
 
 #include "luil/theme/ui_theme.h"
 #include "luil/ui/app_message.h"
+#include "luil/ui/font_scale.h"
 #include "luil/ui/ui_interaction.h"
 #include "luil/ui/ui_tree.h"
 #include "ui/text_span_color.h"
@@ -31,6 +32,23 @@ namespace {
     struct scroll_intent
     {
         float delta { 0.0f };
+    };
+
+    // 시스템 글자 배율을 세웠다가 되돌린다.
+    struct font_scale_guard
+    {
+        explicit font_scale_guard(const float ratio)
+        {
+            std::vector<float> sizes {};
+            for (int size = 0; size <= 64; ++size)
+                sizes.push_back(static_cast<float>(size) * ratio);
+            REQUIRE(luil::set_system_font_sizes(std::move(sizes)));
+        }
+
+        ~font_scale_guard()
+        {
+            static_cast<void>(luil::set_system_font_sizes({}));
+        }
     };
 
     // 글자 하나가 10 픽셀인 측정기다. 글꼴 없이 자리 계산을 잠근다.
@@ -178,6 +196,49 @@ TEST_CASE("A text area splits lines at line breaks", "[ui][text-area]")
     REQUIRE(memo_of(*wrapped_tree(view_of(u8"", 0))).lines() == std::vector<line> { { 0, 0, false } });
     REQUIRE(memo_of(*wrapped_tree(view_of(u8"a\nb\n", 0))).lines() == std::vector<line> { { 0, 1, false }, { 2, 3, false }, { 4, 4, false } });
     REQUIRE(memo_of(*wrapped_tree(view_of(u8"a\nb\n", 0))).area().metrics().content_height == 3.0f * luil::text_area_line_height + 2.0f * luil::text_area_padding_y);
+}
+
+TEST_CASE("The lines of a text area grow with the system text size only when it is larger", "[ui][text-area][font-scale]")
+{
+    // 앱이 묻는 줄 높이와 칸이 쓰는 줄 높이는 늘 같다. 값을 돌려준다.
+    const auto line_height = [](const float font_size) {
+        luil::text_area_config config {};
+        config.font_size = font_size;
+        const auto tree { wrapped_tree(view_of(u8"ab\ncd", 4), std::move(config)) };
+        const luil::text_area_element& memo { memo_of(*tree) };
+        const luil::rect_f first { *memo.line_rect(0) };
+        const luil::rect_f second { *memo.line_rect(1) };
+        const float height { luil::text_area_element::line_height_for(font_size) };
+        CAPTURE(font_size, height);
+        CHECK(second.y - first.y == height);
+        CHECK(second.height == height);
+        CHECK(memo.area().metrics().content_height == 2.0f * height + 2.0f * luil::text_area_padding_y);
+        CHECK(memo.text_span_bounds({ u8"ab\ncd", 4, 4, 4 }, fixed_width)->y == second.y);
+        // 둘째 줄의 위쪽 끝을 눌러도 둘째 줄이다.
+        CHECK(memo.offset_at_point(second.x, second.y + 1.0f, fixed_width) == 3u);
+        CHECK(memo.offset_at_point(first.x, second.y - 1.0f, fixed_width) == 0u);
+        return height;
+    };
+    CHECK(line_height(0.0f) == luil::text_area_line_height);
+    CHECK(line_height(22.0f) == 36.0f);
+    {
+        const font_scale_guard plain { 1.0f };
+        CHECK(line_height(0.0f) == luil::text_area_line_height);
+        CHECK(line_height(22.0f) == 36.0f);
+    }
+    {
+        // 글이 작아져도 줄은 좁아지지 않는다.
+        const font_scale_guard small { 0.75f };
+        CHECK(line_height(0.0f) == luil::text_area_line_height);
+    }
+    for (const float ratio : { 1.5f, 2.25f })
+    {
+        CAPTURE(ratio);
+        const font_scale_guard large { ratio };
+        // 커진 글자와 글자 위아래의 여백이 그대로 든다.
+        CHECK(line_height(0.0f) == 11.0f * ratio + 7.0f);
+        CHECK(line_height(22.0f) == 22.0f * ratio + 14.0f);
+    }
 }
 
 TEST_CASE("A text area wraps long lines after a space at its width", "[ui][text-area]")
