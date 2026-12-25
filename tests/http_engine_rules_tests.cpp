@@ -65,6 +65,50 @@ TEST_CASE("A backslash in the authority is refused instead of being read two way
     CHECK(origin_of(u8"https://api.test?q=\\@evil.test").host == u8"api.test");
 }
 
+TEST_CASE("A redirect location that names no usable host or port is unreadable", "[net][message]")
+{
+    using luil::net::redirect_location_is_unreadable;
+
+    for (const std::u8string_view location : {
+             std::u8string_view { u8"http://b.test:99999/y" },
+             std::u8string_view { u8"HTTPS://b.test:abc/y" },
+             std::u8string_view { u8"http://b.test:1x/" },
+             std::u8string_view { u8"//b.test:99999/y" },
+             std::u8string_view { u8"http://" },
+             std::u8string_view { u8"http:///y" },
+             std::u8string_view { u8"http:y" },
+             std::u8string_view { u8"//" },
+             std::u8string_view { u8"http://[::1/y" },
+             std::u8string_view { u8"http://b test/y" },
+         })
+    {
+        CAPTURE(std::string { location.begin(), location.end() });
+        CHECK(redirect_location_is_unreadable(u8"http://a.test/x", location));
+    }
+    // 읽히는 곳, 적은 호스트가 없는 상대 주소, 따로 다루는 `\`다.
+    for (const std::u8string_view location : {
+             std::u8string_view { u8"" },
+             std::u8string_view { u8"http://b.test/y" },
+             std::u8string_view { u8"http://user:secret@b.test:8080?q=a b" },
+             std::u8string_view { u8"https://[::1]:81/" },
+             std::u8string_view { u8"//b.test/a b" },
+             std::u8string_view { u8"/y:99999" },
+             std::u8string_view { u8"path/with:colon" },
+             std::u8string_view { u8"?q" },
+             std::u8string_view { u8"#part" },
+             std::u8string_view { u8"http://user\\name@b.test/" },
+         })
+    {
+        CAPTURE(std::string { location.begin(), location.end() });
+        CHECK_FALSE(redirect_location_is_unreadable(u8"http://a.test/x", location));
+    }
+    // 따라가지 않는 곳은 읽을 까닭이 없다. 그 3xx가 답이다.
+    CHECK_FALSE(redirect_location_is_unreadable(u8"http://a.test/x", u8"ftp://b.test:99999/y"));
+    CHECK_FALSE(redirect_location_is_unreadable(u8"http://a.test/x", u8"mailto:someone@b.test"));
+    CHECK_FALSE(redirect_location_is_unreadable(u8"https://a.test/x", u8"http://b.test:99999/y"));
+    CHECK(redirect_location_is_unreadable(u8"https://a.test/x", u8"https://b.test:99999/y"));
+}
+
 TEST_CASE("Charset aliases are found whatever their case and padding", "[net][body]")
 {
     using luil::net::charset_family;

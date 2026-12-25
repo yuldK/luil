@@ -1454,6 +1454,86 @@ TEST_CASE("a redirect to a scheme that is not followed is the answer", "[net][cl
     CHECK(server.request_count() == 1);
 }
 
+// 갈 곳이 없는 재지정은 따라가지 않는 걸음이라 횟수에 세지 않고 그 3xx가 답이다.
+//  - NSURLSession이 이런 3xx를 어떻게 건네는지는 정해진 것이 없어 macOS·iOS에서는 묻지 않는다.
+#if !defined(__APPLE__)
+TEST_CASE("A redirect without a Location is the answer", "[net][client]")
+{
+    const int status { GENERATE(301, 302, 303, 307, 308) };
+    const bool empty_line { GENERATE(false, true) };
+    CAPTURE(status, empty_line);
+    loopback_http_server server {};
+    REQUIRE(server.port() != 0);
+    server.set_handler([status, empty_line](const loopback_request&) {
+        loopback_response response {};
+        response.status = status;
+        response.headers.emplace_back("X-Test", "value");
+        if (empty_line)
+            response.headers.emplace_back("Location", "");
+        return response;
+    });
+
+    collector sink {};
+    const std::unique_ptr<http_client> client { make_client(sink) };
+    http_request request {};
+    request.url = server.url("/start");
+    request.max_redirects = 0;
+    std::u8string error {};
+    REQUIRE(static_cast<bool>(client->send(std::move(request), error)));
+    REQUIRE(sink.wait_for(1, 10s));
+
+    const http_response response { sink.at(0) };
+    CHECK(response.error.empty());
+    CHECK(response.status_code == status);
+    CHECK(response.header(u8"Location").empty());
+    CHECK(response.header(u8"X-Test") == u8"value");
+    CHECK(response.final_url == server.url("/start"));
+    CHECK(server.request_count() == 1);
+}
+
+TEST_CASE("A redirect whose Location cannot be read is an invalid URL", "[net][client]")
+{
+    const std::string location { GENERATE("http://127.0.0.1:99999/x", "http://127.0.0.1:port/x", "//127.0.0.1:99999/x", "http://", "http://[::1/x", "http://a b/x") };
+    CAPTURE(location);
+    loopback_http_server server {};
+    REQUIRE(server.port() != 0);
+    server.set_handler([&location](const loopback_request&) {
+        loopback_response response {};
+        response.status = 303;
+        response.headers.emplace_back("Location", location);
+        return response;
+    });
+
+    collector sink {};
+    const std::unique_ptr<http_client> client { make_client(sink) };
+    REQUIRE(static_cast<bool>(send_to(*client, server.url("/start"))));
+    REQUIRE(sink.wait_for(1, 10s));
+    CHECK(sink.at(0).error.kind == http_error_kind::invalid_url);
+    CHECK(sink.at(0).status_code == 303);
+    CHECK(sink.at(0).header(u8"Location").empty() == false);
+
+    // 따라가지 않는 걸음은 `Location`을 읽을 까닭이 없다. 그 3xx가 답이다.
+    http_request stays {};
+    stays.url = server.url("/start");
+    stays.redirects = http_redirect_policy::none;
+    std::u8string error {};
+    REQUIRE(static_cast<bool>(client->send(std::move(stays), error)));
+    REQUIRE(sink.wait_for(2, 10s));
+    CHECK(sink.at(1).error.empty());
+    CHECK(sink.at(1).status_code == 303);
+
+    http_request extension {};
+    extension.url = server.url("/start");
+    extension.method = http_method::extension;
+    extension.method_name = u8"PROPFIND";
+    REQUIRE(static_cast<bool>(client->send(std::move(extension), error)));
+    REQUIRE(sink.wait_for(3, 10s));
+    CHECK(sink.at(2).error.empty());
+    CHECK(sink.at(2).status_code == 303);
+    CHECK(server.request_count() == 3);
+}
+#endif
+
 #if defined(_WIN32)
 // WinHTTP가 재지정 실패로 끝낸 걸음 가운데 받은 3xx를 답으로 돌려줄 것을 가르는 자리다.
 TEST_CASE("Only a redirect the client refuses to follow turns a redirect failure into the answer", "[net][client]")
@@ -1466,6 +1546,9 @@ TEST_CASE("Only a redirect the client refuses to follow turns a redirect failure
     CHECK(refused_redirect_is_answer(u8"https://a.invalid/x", 302, u8"ftp://b.invalid/y"));
     CHECK(refused_redirect_is_answer(u8"http://a.invalid/x", 302, u8"ftp://b.invalid/y"));
     CHECK(refused_redirect_is_answer(u8"http://a.invalid/x", 302, u8"mailto:someone@b.invalid"));
+    // `Location`이 없거나 비어 갈 곳이 없다.
+    for (const int status : { 301, 302, 303, 307, 308 })
+        CHECK(refused_redirect_is_answer(u8"http://a.invalid/x", status, u8""));
 
     // 따라갈 수 있는 곳에서 난 실패는 오류로 남는다.
     CHECK_FALSE(refused_redirect_is_answer(u8"https://a.invalid/x", 302, u8"https://b.invalid/y"));
@@ -1474,11 +1557,12 @@ TEST_CASE("Only a redirect the client refuses to follow turns a redirect failure
     CHECK_FALSE(refused_redirect_is_answer(u8"https://a.invalid/x", 302, u8"/relative"));
     CHECK_FALSE(refused_redirect_is_answer(u8"https://a.invalid/x", 302, u8"//b.invalid/y"));
     CHECK_FALSE(refused_redirect_is_answer(u8"https://a.invalid/x", 302, u8"path/with:colon"));
-    CHECK_FALSE(refused_redirect_is_answer(u8"https://a.invalid/x", 302, u8""));
     // 재지정이 아닌 답은 그대로 답이 되지 않는다.
     CHECK_FALSE(refused_redirect_is_answer(u8"https://a.invalid/x", 200, u8"http://b.invalid/y"));
     CHECK_FALSE(refused_redirect_is_answer(u8"https://a.invalid/x", 304, u8"http://b.invalid/y"));
     CHECK_FALSE(refused_redirect_is_answer(u8"https://a.invalid/x", 0, u8"http://b.invalid/y"));
+    CHECK_FALSE(refused_redirect_is_answer(u8"https://a.invalid/x", 304, u8""));
+    CHECK_FALSE(refused_redirect_is_answer(u8"https://a.invalid/x", 0, u8""));
 }
 #endif
 

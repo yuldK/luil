@@ -113,22 +113,44 @@ namespace luil::net {
             return true;
         }
 
-        // WinHTTP가 재지정 실패로 끝낸 걸음의 3xx를 문맥에 담는다. 따라가지 않는 걸음의 답이면 참이고, 아니면 문맥을
-        // 비워 실패가 그대로 남게 한다 (`refused_redirect_is_answer`). 이때는 몸을 읽을 수 없어 상태 줄과 헤더만 담긴다.
-        [[nodiscard]] bool capture_refused_redirect(request_context& current, const HINTERNET live)
+        // 담아 둔 3xx가 따라갈 걸음인데 `Location`을 읽을 수 없는가. WinHTTP는 틀린 포트는 실패로, 없는 호스트는 보통의
+        // 답으로 건넨다. 둘을 같은 오류로 답한다.
+        [[nodiscard]] bool redirect_is_unreadable(const request_context& current)
+        {
+            return current.request.redirects == http_redirect_policy::follow && current.upload.empty() && is_redirect_status(current.status_code)
+                && redirected_method(current.request.method, current.status_code).has_value()
+                && redirect_location_is_unreadable(current.final_url, find_header(current.headers, u8"location"));
+        }
+
+        [[nodiscard]] http_error unreadable_redirect_error(const unsigned long code)
+        {
+            return make_http_error(http_error_kind::invalid_url, u8"The redirect Location could not be read.", code);
+        }
+
+        // WinHTTP가 재지정 실패(`code`)로 끝낸 걸음의 결말이다. 받은 3xx를 문맥에 담아 가르며, 빈 오류면 그 3xx가 답이다.
+        //  - 이때는 몸을 읽을 수 없어 상태 줄과 헤더만 담긴다.
+        //  - 재지정에서 난 실패가 아니거나 따라갈 수 있는 곳에서 난 것이면 문맥을 비워 실패가 그대로 남게 한다.
+        [[nodiscard]] http_error settle_failed_redirect(request_context& current, const HINTERNET live, const unsigned long code)
         {
             // 3xx를 준 주소다. 헤더를 담으며 바뀌지 않게 되돌린다.
             const std::u8string from { current.final_url };
             http_error ignored {};
             const bool captured { capture_response_head(current, live, ignored) };
             current.final_url = from;
-            if (captured && refused_redirect_is_answer(from, current.status_code, find_header(current.headers, u8"location")))
-                return true;
+            if (captured && is_redirect_status(current.status_code))
+            {
+                // 확장 메서드의 303은 어디로 가든 따라가지 않는다.
+                if (redirected_method(current.request.method, current.status_code).has_value() == false
+                    || refused_redirect_is_answer(from, current.status_code, find_header(current.headers, u8"location")))
+                    return {};
+                if (redirect_is_unreadable(current))
+                    return unreadable_redirect_error(code);
+            }
 
             current.status_code = 0;
             current.reason.clear();
             current.headers.clear();
-            return false;
+            return make_winhttp_error(code, current.secure_flags);
         }
 
         // WinHTTP가 압축을 풀어 건네는 답인가. 푸는 것은 청한 두 가지(gzip·deflate)뿐이고, 그 밖의 부호화는 선의 바이트
@@ -251,6 +273,11 @@ namespace luil::net {
                     finish_and_close(current, failure);
                     return;
                 }
+                if (redirect_is_unreadable(current))
+                {
+                    finish_and_close(current, unreadable_redirect_error(0));
+                    return;
+                }
                 const bool bodiless { response_has_body(current.request.method, current.status_code) == false };
                 // 압축되지 않은 답의 길이가 상한을 넘으면 한 바이트도 읽지 않는다.
                 // 압축된 답에서는 헤더의 길이와 우리가 받을 몸의 길이가 다르다.
@@ -342,10 +369,11 @@ namespace luil::net {
                 unsigned long code { static_cast<unsigned long>(ERROR_WINHTTP_INTERNAL_ERROR) };
                 if (information != nullptr && length >= sizeof(WINHTTP_ASYNC_RESULT))
                     code = static_cast<const WINHTTP_ASYNC_RESULT*>(information)->dwError;
-                // 따라가지 않는 걸음은 오류가 아니라 그 3xx가 답이다. http·https가 아닌 곳은 WinHTTP가 실패로 끝낸다.
-                if (code == static_cast<unsigned long>(ERROR_WINHTTP_REDIRECT_FAILED) && capture_refused_redirect(current, live))
+                // 따라가지 않는 걸음은 오류가 아니라 그 3xx가 답이다. `Location`이 없거나 http·https가 아닌 곳이면 WinHTTP가
+                // 실패로 끝낸다. 요청한 주소는 보내기 전에 읽었으므로 여기의 `INVALID_URL`은 `Location`의 것이다.
+                if (code == static_cast<unsigned long>(ERROR_WINHTTP_REDIRECT_FAILED) || code == static_cast<unsigned long>(ERROR_WINHTTP_INVALID_URL))
                 {
-                    finish_and_close(current, http_error {});
+                    finish_and_close(current, settle_failed_redirect(current, live, code));
                     return;
                 }
                 if (code == static_cast<unsigned long>(ERROR_WINHTTP_RESEND_REQUEST) && current.upload.size() > http_whole_upload_bytes && current.upload_resends < http_max_upload_resends)

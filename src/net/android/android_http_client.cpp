@@ -582,6 +582,13 @@ namespace luil::net {
                     const std::u8string_view location { find_header(result_.headers, u8"location") };
                     if (is_redirect_status(status) == false || location.empty() || state_.request.redirects != http_redirect_policy::follow || state_.request.body.empty() == false)
                         break;
+                    // 따라갈 걸음인데 `Location`을 읽을 수 없으면 오류다. `java.net.URL`과 `parse_origin`이 거절한 뒤에는
+                    // 따라가지 않는 곳과 가릴 수 없어 먼저 본다.
+                    if (redirected_method(method, status).has_value() && redirect_location_is_unreadable(current_url, location))
+                    {
+                        release_connection(true);
+                        return make_http_error(http_error_kind::invalid_url, u8"The redirect Location could not be read.");
+                    }
 
                     const jstring location_text { to_java(env_, location) };
                     if (location_text == nullptr)

@@ -12,28 +12,12 @@
 #include <limits>
 
 namespace luil::net {
-    namespace {
-        // 절대 주소의 scheme이다 (RFC 3986). 상대 주소면 빈 view다.
-        [[nodiscard]] std::u8string_view url_scheme(const std::u8string_view url) noexcept
-        {
-            for (std::size_t index { 0 }; index < url.size(); ++index)
-            {
-                const char8_t character { lower_ascii(url[index]) };
-                if (character == u8':')
-                    return url.substr(0, index);
-                const bool letter { character >= u8'a' && character <= u8'z' };
-                const bool later { (character >= u8'0' && character <= u8'9') || character == u8'+' || character == u8'-' || character == u8'.' };
-                if (letter == false && (index == 0 || later == false))
-                    break;
-            }
-            return {};
-        }
-    }
-
     bool refused_redirect_is_answer(const std::u8string_view from, const int status, const std::u8string_view location) noexcept
     {
         if (is_redirect_status(status) == false)
             return false;
+        if (location.empty())
+            return true;
 
         const std::u8string_view next { url_scheme(location) };
         if (next.empty() || same_ascii_ci(next, u8"https"))
