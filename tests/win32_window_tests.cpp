@@ -2518,39 +2518,74 @@ TEST_CASE("A secondary window asked for less than its minimum size opens at that
     probe.run(saved_test_placement(monitor), frame);
 }
 
-TEST_CASE("Initial placement respects inactive startup policies", "[win32][window][desktop]")
-{
-    wchar_t executable[32768] {};
-    REQUIRE(GetModuleFileNameW(nullptr, executable, 32768) > 0);
-    for (const int show : { SW_SHOWNOACTIVATE, SW_SHOWMINNOACTIVE, SW_HIDE })
+namespace {
+    // 활성으로 띄우지 않는 표시 명령마다 이 실행 파일을 다시 띄워 그 이름의 숨은 시험을 돌린다. 시작 정보는 프로세스마다 하나다.
+    void run_with_inactive_startup(const std::wstring_view probe)
     {
-        std::wstring command { L"\"" };
-        command += executable;
-        command += L"\" \"Initial placement startup probe\" --reporter compact";
+        wchar_t executable[32768] {};
+        REQUIRE(GetModuleFileNameW(nullptr, executable, 32768) > 0);
+        for (const int show : { SW_SHOWNOACTIVATE, SW_SHOWMINNOACTIVE, SW_HIDE })
+        {
+            std::wstring command { L"\"" };
+            command += executable;
+            command += L"\" \"";
+            command += probe;
+            command += L"\" --reporter compact";
+            STARTUPINFOW startup {};
+            startup.cb = sizeof(startup);
+            startup.dwFlags = STARTF_USESHOWWINDOW;
+            startup.wShowWindow = static_cast<WORD>(show);
+            PROCESS_INFORMATION process {};
+            REQUIRE(CreateProcessW(executable, command.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &startup, &process) != FALSE);
+            CloseHandle(process.hThread);
+            const DWORD waited { WaitForSingleObject(process.hProcess, 30000) };
+            DWORD exit_code { 1 };
+            GetExitCodeProcess(process.hProcess, &exit_code);
+            CloseHandle(process.hProcess);
+            INFO("startup show command: " << show);
+            CHECK(waited == WAIT_OBJECT_0);
+            CHECK(exit_code == 0);
+        }
+    }
+
+    // 위의 함수가 띄운 프로세스의 시작 정보다. 그 밖의 실행에서는 시험을 건너뛴다.
+    [[nodiscard]] STARTUPINFOW require_inactive_startup()
+    {
         STARTUPINFOW startup {};
         startup.cb = sizeof(startup);
-        startup.dwFlags = STARTF_USESHOWWINDOW;
-        startup.wShowWindow = static_cast<WORD>(show);
-        PROCESS_INFORMATION process {};
-        REQUIRE(CreateProcessW(executable, command.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &startup, &process) != FALSE);
-        CloseHandle(process.hThread);
-        const DWORD waited { WaitForSingleObject(process.hProcess, 30000) };
-        DWORD exit_code { 1 };
-        GetExitCodeProcess(process.hProcess, &exit_code);
-        CloseHandle(process.hProcess);
-        INFO("startup show command: " << show);
-        REQUIRE(waited == WAIT_OBJECT_0);
-        REQUIRE(exit_code == 0);
+        GetStartupInfoW(&startup);
+        if ((startup.dwFlags & STARTF_USESHOWWINDOW) == 0 || (startup.wShowWindow != SW_SHOWNOACTIVATE && startup.wShowWindow != SW_SHOWMINNOACTIVE && startup.wShowWindow != SW_HIDE))
+            SKIP("This probe runs in the inactive startup policy subprocess.");
+        return startup;
+    }
+}
+
+TEST_CASE("Initial placement respects inactive startup policies", "[win32][window][desktop]")
+{
+    run_with_inactive_startup(L"Initial placement startup probe");
+}
+
+TEST_CASE("Every main window of a process follows the startup show command", "[win32][window][desktop]")
+{
+    run_with_inactive_startup(L"Repeated main window startup probe");
+}
+
+TEST_CASE("Repeated main window startup probe", "[.][win32][window]")
+{
+    const STARTUPINFOW startup { require_inactive_startup() };
+    // 초기 배치가 없는 창이다. OS가 시작 정보를 스스로 적용하는 것은 프로세스의 첫 창뿐이다.
+    for (const int opened : { 1, 2 })
+    {
+        const placement_probe probe { run_placement_probe({}) };
+        CAPTURE(opened);
+        CHECK(probe.activated == false);
+        CHECK(probe.shown == (startup.wShowWindow != SW_HIDE));
     }
 }
 
 TEST_CASE("Initial placement startup probe", "[.][win32][window]")
 {
-    STARTUPINFOW startup {};
-    startup.cb = sizeof(startup);
-    GetStartupInfoW(&startup);
-    if ((startup.dwFlags & STARTF_USESHOWWINDOW) == 0 || (startup.wShowWindow != SW_SHOWNOACTIVATE && startup.wShowWindow != SW_SHOWMINNOACTIVE && startup.wShowWindow != SW_HIDE))
-        SKIP("This probe runs in the inactive startup policy subprocess.");
+    const STARTUPINFOW startup { require_inactive_startup() };
     const MONITORINFO monitor { test_monitor() };
     for (const bool maximized : { false, true })
     {

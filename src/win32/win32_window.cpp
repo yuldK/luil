@@ -382,15 +382,18 @@ namespace luil::win32 {
         // 실패해도 알림만 없을 뿐 클립보드 읽기·쓰기는 그대로다.
         static_cast<void>(AddClipboardFormatListener(window_));
 
-        // 초기 배치가 없으면 SW_SHOWDEFAULT로 실행한 쪽의 표시 명령을 따른다.
+        // 초기 배치가 없으면 STARTUPINFO의 표시 명령을 그대로 따른다.
         // 초기 배치가 있으면 저장 상태를 표시하면서 STARTUPINFO의
         // 비활성·최소화·숨김 정책을 함께 지킨다 (accessibility-design.md).
+        //  - 시작 정보를 직접 읽는다. `SW_SHOWDEFAULT`에 맡기면 OS는 프로세스의 첫 창에만 적용해, 다시 띄운 주 창이
+        //    실행한 쪽의 뜻과 달리 활성으로 뜬다.
+        STARTUPINFOW startup {};
+        startup.cb = sizeof(startup);
+        GetStartupInfoW(&startup);
+        const bool requested_show { (startup.dwFlags & STARTF_USESHOWWINDOW) != 0 };
         if (initial_placement_.has_value())
         {
-            STARTUPINFOW startup {};
-            startup.cb = sizeof(startup);
-            GetStartupInfoW(&startup);
-            const int show { (startup.dwFlags & STARTF_USESHOWWINDOW) != 0 ? startup.wShowWindow : SW_SHOWNORMAL };
+            const int show { requested_show ? startup.wShowWindow : SW_SHOWNORMAL };
             const bool inactive { show == SW_SHOWNOACTIVATE || show == SW_SHOWMINNOACTIVE || show == SW_SHOWNA };
             const LONG_PTR extended_style { GetWindowLongPtrW(window_, GWL_EXSTYLE) };
             // 최대화된 숨은 창을 최소화할 때도 활성화가 끼어들지 않게 한다.
@@ -410,7 +413,7 @@ namespace luil::win32 {
         }
         else
         {
-            ShowWindow(window_, SW_SHOWDEFAULT);
+            ShowWindow(window_, requested_show ? startup.wShowWindow : SW_SHOWDEFAULT);
             // 저장한 배치가 없는 첫 실행(또는 저장 값이 깨져 버린 실행)에도 OS가 고른 실제 배치를 한 번 알린다.
             // 알리지 않으면 앱은 사용자가 창을 움직이거나 끝낼 때까지 저장할 값이 없다 — 그 사이에 끝나면
             // 다음 실행도 또 기본 배치다. 배치가 있는 실행은 위의 초기 메시지가 이미 알렸다.
