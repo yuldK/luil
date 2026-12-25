@@ -489,13 +489,15 @@ namespace luil::android {
                 {
                     for (input_action& action : element->config().submit(ui_action_context { element->id() }))
                         dispatch(std::move(action));
+                    // 보내고 칸을 비우는 동작이면 앱이 글을 바꾼다. 그 답이 오기 전에 시작한 조합을 버리지 않게 한다.
+                    note_posted_edit();
                     return;
                 }
                 const text_input_action action { input_options().action };
                 if (action == text_input_action::none)
                     return;
                 if (action == text_input_action::next || action == text_input_action::previous)
-                    host_->post_raw_input(key_pressed_event { .key = key_code::tab, .shift = action == text_input_action::previous, .time = std::chrono::steady_clock::now() });
+                    post_ticketed_input(key_pressed_event { .key = key_code::tab, .shift = action == text_input_action::previous, .time = std::chrono::steady_clock::now() });
                 else
                     post_enter();
             }
@@ -606,6 +608,19 @@ namespace luil::android {
                     dispatch_text_edit(request);
             }
 
+            [[nodiscard]] std::uint64_t posted_ticket() const override
+            {
+                return host_ != nullptr ? host_->posted_app_message_ticket() : 0;
+            }
+
+            // `committed_document`가 집은 tree의 표다. popup의 tree는 frame의 목록에서 온다.
+            [[nodiscard]] std::uint64_t handled_ticket() const override
+            {
+                if (host_ == nullptr)
+                    return 0;
+                return host_->acquire_interaction().focused_surface.empty() ? host_->acquired_tree_ticket() : overlay_frame_ticket_;
+            }
+
             [[nodiscard]] int run()
             {
                 if (start() == false)
@@ -624,7 +639,11 @@ namespace luil::android {
                     else if (identifier == LOOPER_ID_USER)
                     {
                         drain_wake();
+                        // 키가 낸 클립보드 요청은 그 키의 알림보다 먼저 큐에 있다. 요청을 처리한 뒤에 알려야 붙여넣은 글까지 기다린다.
+                        const std::uint64_t reported { reported_input_.load(std::memory_order_acquire) };
                         execute_host_commands();
+                        if (ime_ != nullptr)
+                            ime_->note_input_report(reported);
                         dirty_ = true;
                     }
 
@@ -764,6 +783,11 @@ namespace luil::android {
                 host_config.wake.clipboard = [signal] { static_cast<void>(signal()); };
                 // 화면을 남기지는 못한다. 요청을 받아 실패로 답한다 (`refuse_capture`).
                 host_config.wake.capture = [signal] { static_cast<void>(signal()); };
+                // 표를 단 키와 글자를 input thread가 처리했다. 처리는 표의 차례대로라 마지막 표만 남긴다.
+                host_config.wake.key_report = [this, signal](const std::uint64_t ticket, const bool) {
+                    reported_input_.store(ticket, std::memory_order_release);
+                    static_cast<void>(signal());
+                };
                 apply_interaction_preferences(host_config.interaction, config_.interaction);
                 host_config.interaction.double_click_time = system_input_.double_tap_time;
                 host_config.interaction.touch = config_.use_system_touch_settings ? apply_system_input_settings(config_.touch, system_input_) : config_.touch;
@@ -1538,9 +1562,30 @@ namespace luil::android {
                         // 키보드를 내린 뒤 초점을 가진 텍스트 칸을 다시 누르면 키보드를 다시 띄운다.
                         if (const auto* const released { std::get_if<pointer_released_event>(&value) }; released != nullptr && released->device != pointer_device::mouse)
                             request_keyboard_at(released->surface, released->x, released->y);
-                        host_->post_raw_input(std::move(value));
+                        post_ticketed_input(std::move(value));
                     }
                 }
+            }
+
+            // 글을 바꿀 수 있는 입력(키, 글자)에 표를 달아 보내고 IME에도 알린다. 그 답이 돌아오기 전에 시작한 조합을 앱이 바꾼
+            // 글로 보고 버리지 않는다. 다른 입력은 그대로 보낸다.
+            void post_ticketed_input(raw_input_event event)
+            {
+                std::uint64_t ticket { 0 };
+                if (auto* const key { std::get_if<key_pressed_event>(&event) }; key != nullptr)
+                    ticket = key->report_ticket = ++last_input_ticket_;
+                else if (auto* const character { std::get_if<character_typed_event>(&event) }; character != nullptr)
+                    ticket = character->report_ticket = ++last_input_ticket_;
+                host_->post_raw_input(std::move(event));
+                if (ime_ != nullptr)
+                    ime_->note_key(ticket);
+            }
+
+            // 글을 바꾸는 메시지를 앱에 곧바로 보낸 뒤다.
+            void note_posted_edit()
+            {
+                if (ime_ != nullptr)
+                    ime_->note_posted_edit();
             }
 
             void close_edit_menu()
@@ -1561,6 +1606,7 @@ namespace luil::android {
                     ime_->commit_composition();
                     if (environment_.policy != nullptr)
                         dispatch_text_edit(text_edit_request { .target = *focused_text_target(), .command = text::text_edit_command::select_all });
+                    note_posted_edit();
                 }
                 edit_menu_ = edit_menu_state { .target = interaction.focused_input, .surface = interaction.focused_surface };
                 update_edit_menu();
@@ -1614,12 +1660,14 @@ namespace luil::android {
                         return;
                     if (const auto edit { complete_text_copy(copy, true) })
                         dispatch_text_edit(*edit, u8"The cut policy threw an exception.");
+                    note_posted_edit();
                 }
                 else if (key == u8"paste")
                     execute_clipboard(clipboard_paste_request { *target, value->multiline });
                 else if (key == u8"all")
                 {
                     dispatch_text_edit(text_edit_request { .target = *target, .command = text::text_edit_command::select_all });
+                    note_posted_edit();
                     dirty_ = true;
                     return;
                 }
@@ -1766,6 +1814,7 @@ namespace luil::android {
             void update_overlays()
             {
                 const std::shared_ptr<const ui_frame> frame { host_->acquire_frame() };
+                overlay_frame_ticket_ = host_->acquired_frame_ticket();
                 if (frame == overlay_frame_ && frame != nullptr)
                     return;
                 // router의 자리가 앞 frame의 스타일과 tree를 가리킨다. 끝에서 자리를 다시 넘길 때까지 놓지 않는다.
@@ -2035,7 +2084,7 @@ namespace luil::android {
 
             void post_enter()
             {
-                host_->post_raw_input(key_pressed_event { key_code::enter, false, false, false, false, std::chrono::steady_clock::now() });
+                post_ticketed_input(key_pressed_event { key_code::enter, false, false, false, false, std::chrono::steady_clock::now() });
             }
 
             void request_keyboard_at(const std::u8string& surface, const float x, const float y)
@@ -2231,7 +2280,10 @@ namespace luil::android {
                     try
                     {
                         if (const auto edit { complete_text_copy(*copy, true) }; edit && environment_.policy != nullptr)
+                        {
                             dispatch(environment_.policy->make_text_edit_action(*edit));
+                            note_posted_edit();
+                        }
                     }
                     catch (...)
                     {
@@ -2278,6 +2330,7 @@ namespace luil::android {
                 try
                 {
                     dispatch(environment_.policy->make_text_edit_action(edit));
+                    note_posted_edit();
                 }
                 catch (...)
                 {
@@ -2394,6 +2447,10 @@ namespace luil::android {
             application_config config_;
             application_environment environment_;
             int wake_fd_ { -1 };
+            // input thread가 마지막으로 처리한 입력의 표다 (`wake::key_report`). input thread가 쓰고 이 thread가 읽는다.
+            std::atomic<std::uint64_t> reported_input_ { 0 };
+            // 마지막으로 단 입력의 표다.
+            std::uint64_t last_input_ticket_ { 0 };
             // 이 Activity의 IME 알림에 glue가 단 처리기다. 우리 것으로 바꾸기 전 값이라 끝날 때 되돌린다.
             void (*glue_text_input_)(GameActivity*, const GameTextInputState*) { nullptr };
             std::unique_ptr<app_host> host_ {};
@@ -2412,6 +2469,8 @@ namespace luil::android {
             std::optional<edit_menu_state> edit_menu_ {};
             // layer를 세운 frame이다. 바뀌면 다시 세운다.
             std::shared_ptr<const ui_frame> overlay_frame_ {};
+            // 그 frame을 짓기 전에 앱이 처리한 메시지의 표다.
+            std::uint64_t overlay_frame_ticket_ { 0 };
             file_dialog_gate file_dialog_gate_ {};
             // 대상이 설 때까지 들고 있는 초점 요청이다 (`process_focus_request`).
             focus_request_tracker focus_tracker_ {};

@@ -2,13 +2,19 @@
 #include "luil/ui/dialog_elements.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <optional>
+#include <random>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -1380,5 +1386,567 @@ TEST_CASE("IME input that would cross the limit is dropped and the IME is restor
         session.reject_oversized();
         REQUIRE(platform.over_limit.empty());
         REQUIRE(platform.sent.size() == 1u);
+    }
+}
+
+namespace {
+    // 입력의 표까지 흉내 낸 host와 앱이다. 키는 input thread를 거쳐 앱의 inbox에 들어가고, 조합 표시와 확정, 붙여넣기는 곧바로
+    // 들어간다. tree에는 그것을 짓기 전에 처리한 표가 실린다. 모두 시험이 시킬 때만 움직인다.
+    class ticketed_app final : public luil::text_input_host
+    {
+    public:
+        using work = std::function<void(luil::text::text_edit_state&)>;
+
+        [[nodiscard]] std::optional<luil::text_input_target> focused_text_target() const override
+        {
+            return target;
+        }
+
+        [[nodiscard]] luil::text_input_document committed_document() const override
+        {
+            return tree_;
+        }
+
+        [[nodiscard]] std::optional<luil::rect_f> text_rect(const luil::text_input_document&, std::size_t, std::size_t) const override
+        {
+            return std::nullopt;
+        }
+
+        void post_composition(luil::text_composition_event event) override
+        {
+            shown = event.composing ? std::optional { std::move(event) } : std::nullopt;
+            post({});
+        }
+
+        void post_edit(luil::text_edit_request request) override
+        {
+            ++edits;
+            if (drops_edits)
+            {
+                post({});
+                return;
+            }
+            post([this, request = std::move(request)](luil::text::text_edit_state& state) {
+                const std::uint64_t before { state.applied_sequence };
+                luil::apply_text_edit(state, request);
+                if (numbered == false)
+                    state.applied_sequence = before;
+            });
+        }
+
+        [[nodiscard]] std::uint64_t posted_ticket() const override
+        {
+            return posted_;
+        }
+
+        [[nodiscard]] std::uint64_t handled_ticket() const override
+        {
+            return tree_ticket_;
+        }
+
+        [[nodiscard]] static work edit(const luil::text::text_edit_command command, const std::u8string& text = {})
+        {
+            luil::text_edit_request request {};
+            request.target = note;
+            request.command = command;
+            request.text = text;
+            return [request](luil::text::text_edit_state& state) { luil::apply_text_edit(state, request); };
+        }
+
+        [[nodiscard]] static work clear()
+        {
+            return [](luil::text::text_edit_state& state) { state = {}; };
+        }
+
+        [[nodiscard]] std::optional<std::uint64_t> post_focus_commit(luil::text_edit_request request) override
+        {
+            post_edit(std::move(request));
+            return posted_;
+        }
+
+        [[nodiscard]] bool awaiting_focus_commit(const std::uint64_t ticket) const override
+        {
+            return holds_focus && tree_ticket_ < ticket;
+        }
+
+        // 앱의 inbox에 넣는다.
+        void post(work message)
+        {
+            inbox_.emplace_back(++posted_, std::move(message));
+        }
+
+        // 하드웨어 키나 키보드의 확정 동작이다.
+        void press(work message)
+        {
+            keys_.emplace_back(++last_key_, std::move(message));
+            session->note_key(last_key_);
+        }
+
+        // 편집 메뉴의 붙여넣기다. UI thread가 앱에 곧바로 보낸다.
+        void paste(work message)
+        {
+            post(std::move(message));
+            session->note_posted_edit();
+        }
+
+        // input thread가 밀린 키를 처리하고 UI thread에 알린다.
+        void input(const std::size_t count = std::numeric_limits<std::size_t>::max())
+        {
+            for (std::size_t done { 0 }; done < count && keys_.empty() == false; ++done)
+            {
+                if (keys_.front().second)
+                    post(std::move(keys_.front().second));
+                const std::uint64_t ticket { keys_.front().first };
+                keys_.erase(keys_.begin());
+                session->note_input_report(ticket);
+            }
+        }
+
+        // 앱이 밀린 메시지를 앞에서부터 처리한다.
+        void handle(const std::size_t count = std::numeric_limits<std::size_t>::max())
+        {
+            for (std::size_t done { 0 }; done < count && inbox_.empty() == false; ++done)
+            {
+                if (inbox_.front().second)
+                    inbox_.front().second(draft);
+                handled_ = inbox_.front().first;
+                inbox_.erase(inbox_.begin());
+            }
+        }
+
+        // 지금 초안을 실은 tree를 낸다. `later`만큼 뒤에 그린 것으로 친다.
+        void frame(const std::chrono::steady_clock::duration later = {})
+        {
+            const auto view { luil::make_text_input_view(draft, std::nullopt, note) };
+            tree_ = { view.text, view.caret, view.anchor, view.applied_sequence };
+            tree_.multiline = true;
+            tree_.read_only = read_only;
+            tree_ticket_ = handled_;
+            session->synchronize(std::chrono::steady_clock::now() + later);
+        }
+
+        void settle(const std::chrono::steady_clock::duration later = {})
+        {
+            input();
+            handle();
+            frame(later);
+        }
+
+        luil::android::ime_session* session { nullptr };
+        std::optional<luil::text_input_target> target { note };
+        luil::text::text_edit_state draft {};
+        std::optional<luil::text_composition_event> shown {};
+        std::size_t edits { 0 };
+        // 거짓이면 처리 번호를 돌려주지 않는 앱이다.
+        bool numbered { true };
+        bool read_only { false };
+        // 편집을 버리고 번호도 옮기지 않는 앱이다.
+        bool drops_edits { false };
+        // 앞 칸의 확정이 처리될 때까지 새 칸을 붙들어 두는 host다.
+        bool holds_focus { false };
+
+    private:
+        luil::text_input_document tree_ {};
+        std::vector<std::pair<std::uint64_t, work>> inbox_ {};
+        std::vector<std::pair<std::uint64_t, work>> keys_ {};
+        std::uint64_t posted_ { 0 };
+        std::uint64_t handled_ { 0 };
+        std::uint64_t tree_ticket_ { 0 };
+        std::uint64_t last_key_ { 0 };
+    };
+
+    // 자기 글을 들고 있는 IME다. 앱이 넘긴 상태를 받고, 고친 상태를 `ime_session`에 보낸다.
+    class soft_ime
+    {
+    public:
+        explicit soft_ime(ticketed_app& app)
+            : session { app, { .set_state = [this](const luil::android::ime_state& state) { state_ = state; }, .restart = [this] { ++restarted; } } }
+        {
+            app.session = &session;
+        }
+
+        void compose(const std::u8string& text)
+        {
+            const luil::android::ime_span range { state_.composing.defined() ? state_.composing : state_.selection };
+            const std::int32_t begin { std::min(range.start, range.end) };
+            const std::size_t first { luil::android::utf8_offset_from_utf16(state_.text, begin) };
+            const std::size_t last { luil::android::utf8_offset_from_utf16(state_.text, std::max(range.start, range.end)) };
+            state_.text.replace(first, last - first, text);
+            const std::int32_t end { luil::android::utf16_offset_from_utf8(state_.text, first + text.size()) };
+            state_.composing = { begin, end };
+            state_.selection = { end, end };
+            session.accept(luil::android::ime_state { state_ });
+        }
+
+        void select(const std::int32_t begin, const std::int32_t end)
+        {
+            state_.selection = { begin, end };
+            session.accept(luil::android::ime_state { state_ });
+        }
+
+        void commit()
+        {
+            state_.composing = {};
+            session.accept(luil::android::ime_state { state_ });
+        }
+
+        [[nodiscard]] const std::u8string& text() const noexcept
+        {
+            return state_.text;
+        }
+
+        luil::android::ime_session session;
+        int restarted { 0 };
+
+    private:
+        luil::android::ime_state state_ {};
+    };
+
+    // IME 밖에서 온 입력 하나와, 그 뒤에 친 음절이 들어갈 자리다.
+    struct outside_input
+    {
+        const char* name;
+        std::u8string_view before;
+        std::size_t caret;
+        std::function<void(ticketed_app&)> send;
+        std::u8string_view head;
+        std::u8string_view tail;
+    };
+
+    [[nodiscard]] std::vector<outside_input> outside_inputs()
+    {
+        using luil::text::text_edit_command;
+        return {
+            { "hardware Enter", u8"가", 3, [](ticketed_app& app) { app.press(app.edit(text_edit_command::insert, u8"\n")); }, u8"가\n", u8"" },
+            { "Enter that sends and clears", u8"가", 3, [](ticketed_app& app) { app.press(app.clear()); }, u8"", u8"" },
+            { "an edit menu paste", u8"가", 3, [](ticketed_app& app) { app.paste(app.edit(text_edit_command::insert, u8"붙임")); }, u8"가붙임", u8"" },
+            { "arrow", u8"가", 3, [](ticketed_app& app) { app.press(app.edit(text_edit_command::move_left)); }, u8"", u8"가" },
+            { "forward delete", u8"마바", 0, [](ticketed_app& app) { app.press(app.edit(text_edit_command::delete_forward)); }, u8"", u8"바" },
+            { "a key without an effect", u8"가", 3, [](ticketed_app& app) { app.press({}); }, u8"가", u8"" },
+        };
+    }
+}
+
+// 하드웨어 키와 편집 메뉴의 결과는 앱을 거쳐 늦게 온다. 그 전에 시작한 음절은 앱이 글을 바꾼 것으로 읽히지 않는다.
+TEST_CASE("Mobile syllables composed before an outside edit comes back land after it", "[android][ime][unanswered-key]")
+{
+    for (const outside_input& outside : outside_inputs())
+    {
+        CAPTURE(outside.name);
+        ticketed_app app {};
+        soft_ime ime { app };
+        app.draft.text = outside.before;
+        app.draft.caret = outside.caret;
+        app.draft.anchor = outside.caret;
+        app.frame();
+        const auto around = [&outside](const std::u8string_view inserted) { return std::u8string { outside.head } + std::u8string { inserted } + std::u8string { outside.tail }; };
+        outside.send(app);
+
+        SECTION("answered while composing")
+        {
+            ime.compose(u8"나");
+            app.settle();
+            REQUIRE(ime.session.composing());
+            REQUIRE(app.shown.has_value());
+            REQUIRE(app.shown->text == around(u8"나"));
+            REQUIRE(app.shown->composing_begin == outside.head.size());
+            REQUIRE(app.shown->composing_end == outside.head.size() + 3);
+            ime.commit();
+            ime.compose(u8"다");
+            app.settle();
+            REQUIRE(ime.session.composing());
+            ime.commit();
+            app.settle();
+            REQUIRE(app.draft.text == around(u8"나다"));
+        }
+        SECTION("answered after the commit")
+        {
+            app.input();
+            ime.compose(u8"나");
+            ime.commit();
+            app.settle();
+            REQUIRE(app.draft.text == around(u8"나"));
+        }
+        SECTION("answered after the next syllable started")
+        {
+            app.input();
+            ime.compose(u8"나");
+            ime.commit();
+            ime.compose(u8"다");
+            app.settle();
+            REQUIRE(ime.session.composing());
+            ime.commit();
+            app.settle();
+            REQUIRE(app.draft.text == around(u8"나다"));
+        }
+        // 조합하는 동안 IME의 글을 바꾸지 않았으므로 연결도 다시 시작하지 않는다. 조합이 끝나면 IME의 글이 앱의 글로 돌아온다.
+        REQUIRE(ime.restarted == 0);
+        app.settle();
+        REQUIRE(ime.text() == app.draft.text);
+    }
+}
+
+TEST_CASE("Mobile app text still ends a composition outside the answer", "[android][ime][unanswered-key]")
+{
+    ticketed_app app {};
+    soft_ime ime { app };
+    app.draft.text = u8"가";
+    app.draft.caret = 3;
+    app.draft.anchor = 3;
+    app.frame();
+    const auto replace = [&app] { app.post([](luil::text::text_edit_state& state) { luil::text::text_edit_set_text(state, u8"앱의 글", true); }); };
+
+    SECTION("after the answer")
+    {
+        app.press(app.edit(luil::text::text_edit_command::insert, u8"\n"));
+        ime.compose(u8"나");
+        app.settle();
+        REQUIRE(ime.session.composing());
+        replace();
+        app.settle();
+    }
+    SECTION("after an answer that never came")
+    {
+        app.press({});
+        ime.compose(u8"나");
+        // host는 이때 깨어 다시 맞춘다.
+        REQUIRE(ime.session.focus_wait_deadline().has_value());
+        app.handle();
+        app.frame(past_the_wait);
+        app.frame();
+        REQUIRE(ime.session.composing());
+        REQUIRE(ime.session.focus_wait_deadline().has_value() == false);
+        replace();
+        app.handle();
+        app.frame();
+    }
+    REQUIRE(ime.session.composing() == false);
+    REQUIRE(ime.restarted == 1);
+    REQUIRE(ime.text() == u8"앱의 글");
+    REQUIRE(app.draft.text == u8"앱의 글");
+    REQUIRE(app.shown.has_value() == false);
+    REQUIRE(app.edits == 0);
+}
+
+TEST_CASE("A mobile composition over an unanswered key follows focus and read-only changes", "[android][ime][unanswered-key]")
+{
+    ticketed_app app {};
+    soft_ime ime { app };
+    app.draft.text = u8"가";
+    app.draft.caret = 3;
+    app.draft.anchor = 3;
+    app.frame();
+    app.press(app.edit(luil::text::text_edit_command::insert, u8"\n"));
+    app.input();
+    ime.compose(u8"나");
+
+    SECTION("focus leaves the box")
+    {
+        app.target.reset();
+        app.frame();
+        app.handle();
+        REQUIRE(app.draft.text == u8"가\n나");
+        REQUIRE(ime.session.composing() == false);
+    }
+    SECTION("the window goes away")
+    {
+        ime.session.detach();
+        app.handle();
+        REQUIRE(app.draft.text == u8"가\n나");
+    }
+    SECTION("the box becomes read-only and comes back")
+    {
+        app.read_only = true;
+        app.settle();
+        REQUIRE(ime.session.composing() == false);
+        app.read_only = false;
+        app.settle();
+        app.settle();
+        REQUIRE(app.draft.text == u8"가\n");
+        REQUIRE(app.edits == 0);
+    }
+}
+
+TEST_CASE("A mobile edit over an unanswered key is sent once", "[android][ime][unanswered-key]")
+{
+    ticketed_app app {};
+    soft_ime ime { app };
+    app.draft.text = u8"가";
+    app.draft.caret = 3;
+
+    SECTION("the IME only moved the selection")
+    {
+        app.draft.anchor = 0;
+        app.frame();
+        app.press(app.edit(luil::text::text_edit_command::move_right));
+        app.input();
+        ime.select(1, 1);
+        app.settle();
+        app.settle();
+        REQUIRE(app.draft.text == u8"가");
+    }
+    SECTION("focus left the box and came back")
+    {
+        app.draft.anchor = 3;
+        app.holds_focus = true;
+        app.frame();
+        app.press(app.edit(luil::text::text_edit_command::insert, u8"\n"));
+        app.input();
+        ime.compose(u8"나");
+        app.target.reset();
+        ime.session.synchronize();
+        app.target = note;
+        ime.session.synchronize(std::chrono::steady_clock::now() + past_the_wait);
+        ime.commit();
+        ime.compose(u8"다");
+        ime.commit();
+        app.settle();
+        app.settle();
+        REQUIRE(app.draft.text == u8"가\n나다");
+    }
+}
+
+// 앱이 메시지를 처리하고도 번호를 옮기지 않았으면 답은 오지 않는다. IME가 앱에 없는 글을 계속 들고 있지 않는다.
+TEST_CASE("The wait for a mobile edit the app dropped ends", "[android][ime][unanswered-key]")
+{
+    ticketed_app app {};
+    soft_ime ime { app };
+    app.frame();
+    ime.compose(u8"가");
+    ime.commit();
+    app.settle();
+    REQUIRE(app.draft.applied_sequence != 0);
+    app.drops_edits = true;
+    ime.compose(u8"나");
+    ime.commit();
+    // 처리하지 않은 동안에는 한도가 없다.
+    app.frame(4 * past_the_wait);
+    REQUIRE(ime.text() == u8"가나");
+    app.settle(4 * past_the_wait);
+    REQUIRE(ime.text() == u8"가나");
+    REQUIRE(ime.session.focus_wait_deadline().has_value());
+    app.frame(8 * past_the_wait);
+    REQUIRE(ime.text() == u8"가");
+}
+
+// 앱이 처리했는지를 표로 안다. 번호가 0인 첫 초안에서 앱이 오래 멈춰도 이어 친 음절이 남는다.
+TEST_CASE("Mobile syllables land in an unnumbered draft while the app stalls", "[android][ime][unanswered-key]")
+{
+    ticketed_app app {};
+    soft_ime ime { app };
+    app.numbered = GENERATE(true, false);
+    app.frame();
+    ime.compose(u8"가");
+    ime.commit();
+    ime.compose(u8"나");
+    app.frame(past_the_wait);
+    app.frame(4 * past_the_wait);
+    REQUIRE(ime.session.composing());
+    ime.commit();
+    ime.compose(u8"다");
+    // 밀린 메시지를 하나씩 처리하는 중간의 글도 앱이 바꾼 글이 아니다.
+    for (int turn { 0 }; turn < 8; ++turn)
+    {
+        app.handle(1);
+        app.frame();
+        REQUIRE(ime.session.composing());
+    }
+    ime.commit();
+    app.settle();
+    REQUIRE(app.draft.text == u8"가나다");
+}
+
+// 키, 붙여넣기, 조합, 앱의 처리를 뒤섞는다. 앱의 글은 앱에 닿은 차례대로 넣은 글과 같아야 한다. 씨를 고정한다.
+TEST_CASE("Mixed mobile keys and compositions never lose a syllable", "[android][ime][unanswered-key]")
+{
+    using luil::text::text_edit_command;
+    constexpr unsigned rounds { 300 };
+    for (unsigned seed { 1 }; seed <= rounds; ++seed)
+    {
+        CAPTURE(seed);
+        ticketed_app app {};
+        soft_ime ime { app };
+        std::mt19937 random { seed };
+        const auto roll = [&random](const unsigned sides) { return static_cast<unsigned>(random() % sides); };
+        app.numbered = seed % 3 != 0;
+        app.frame();
+        luil::text::text_edit_state expected {};
+        const auto both = [&expected](ticketed_app::work edit) {
+            return [&expected, edit = std::move(edit)](luil::text::text_edit_state& state) {
+                edit(state);
+                edit(expected);
+            };
+        };
+        char32_t next { U'가' };
+        std::u8string syllable {};
+        const auto commit = [&] {
+            if (ime.session.composing() == false)
+                return;
+            const std::size_t before { app.edits };
+            ime.commit();
+            REQUIRE(app.edits == before + 1);
+            app.post([&expected, syllable](luil::text::text_edit_state&) { luil::text::text_edit_insert(expected, syllable); });
+        };
+        for (int step { 0 }; step < 60; ++step)
+        {
+            switch (roll(9))
+            {
+            case 0:
+            case 1:
+                commit();
+                syllable = luil::text::text_edit_encode_utf8(next++);
+                ime.compose(syllable);
+                break;
+            case 2:
+                commit();
+                break;
+            case 3:
+            {
+                const unsigned key { roll(7) };
+                if (key != 0)
+                    commit();
+                if (key == 0)
+                    app.press({});
+                else if (key == 1)
+                    app.press(both(app.edit(text_edit_command::insert, u8"\n")));
+                else if (key == 2)
+                    app.paste(both(app.edit(text_edit_command::insert, u8"[P]")));
+                else if (key == 3)
+                    app.press(both(app.edit(text_edit_command::move_left)));
+                else if (key == 4)
+                    app.press(both(app.edit(text_edit_command::delete_forward)));
+                else if (key == 5)
+                    app.press(both(app.edit(text_edit_command::backspace)));
+                else
+                    app.press(both(app.clear()));
+                break;
+            }
+            case 4:
+                app.input(1 + roll(3));
+                break;
+            case 5:
+            case 6:
+                app.handle(1 + roll(4));
+                break;
+            default:
+                app.frame();
+                break;
+            }
+        }
+        commit();
+        for (int turn { 0 }; turn < 4; ++turn)
+            app.settle();
+        REQUIRE(ime.restarted == 0);
+        REQUIRE(app.draft.text == expected.text);
+        REQUIRE(ime.text() == expected.text);
+
+        // 모두 가라앉았으면 앱이 바꾼 글은 다시 조합을 버린다.
+        ime.compose(u8"끝");
+        app.settle();
+        REQUIRE(ime.session.composing());
+        app.post([](luil::text::text_edit_state& state) { luil::text::text_edit_set_text(state, u8"앱의 글", true); });
+        app.settle();
+        REQUIRE(ime.session.composing() == false);
+        REQUIRE(app.draft.text == u8"앱의 글");
     }
 }
