@@ -201,6 +201,7 @@ namespace luil::android {
         bool composition_written_ { false };
         // 보내고 답을 받지 못한 편집이다 (보낸 차례). 마지막 번호가 돌아오기 전의 snapshot은 앞선 편집의 중간 결과다.
         std::vector<composition_overlay::change> pending_edits_ {};
+        released_edits released_ {};
         // IME의 글이 앱의 글과 갈려 있는 동안 조합과 확정을 앱의 글 위에 짓는다. 그동안 `pending_edits_`는 비어 있다.
         composition_overlay overlay_ {};
         // 앱에서 마지막으로 본 처리 번호와, 답을 기다리는 동안 그 번호에 실려 온 글이다. 둘 다 그대로면 앱은 아직 처리하지 않았다.
