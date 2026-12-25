@@ -286,7 +286,7 @@ namespace luil {
     //
     // **luil의 어휘다.** 그리기는 Skia의 표본 값을 쓰지만 그 타입은 이 헤더에
     // 나오지 않는다 — 공개 API에 Skia 타입을 더 늘리지 않는다는 이 파일의
-    // 규칙이고(image_element.h:14-15), 두 어휘를 잇는 표는 `image_element.cpp`의
+    // 규칙이고(`image_frame_list`의 주석), 두 어휘를 잇는 표는 `image_element.cpp`의
     // 익명 namespace 한 자리에만 산다. 앱이 filter와 mipmap을 직접 짝지어 넘기게
     // 하지 않는 이유도 같다 — "nearest인데 mipmap"처럼 뜻이 없는 짝이 생기고, 그
     // 짝을 막는 검사가 다시 필요해진다.
@@ -319,7 +319,7 @@ namespace luil {
         //  - `animation`이 비면 `playback`은 아무 뜻이 없다.
         //  - **꼬리에 둔다** — 위치 초기화로 만드는 자리가 밖에 있을 수 있어
         //    가운데 끼우면 그 자리들의 뜻이 조용히 어긋난다 (`drag_visual::surface`와
-        //    같은 판단이다 — ui_element.h:272).
+        //    같은 판단이다 — ui_element.h).
         ui_animated_image animation {};
         image_playback playback {};
         // 이미지에서 잘라 낼 조각이다 — **한 장을 여러 그림으로 쓰는 문**이다
@@ -329,8 +329,8 @@ namespace luil {
         // 적지 않아야 해서고, `optional`을 쓰지 않는 이유는 "빈 사각형이 곧 없음"을
         // 이미 `image_destination`이 답으로 쓰고 있어서다. 옆에 `has_source` 같은
         // 깃발을 두지 않는 것도 같은 규칙이다 — 빈 값 자체가 스위치다.
-        //  - **꼬리에 둔다** — 바로 위 `animation`과 같은 이유이자 같은 자리다
-        //    (image_element.h:286-288). 가운데 끼우면 위치 초기화로 짓는 자리
+        //  - **꼬리에 둔다** — 바로 위 `animation`과 같은 이유이자 같은 자리다.
+        //    가운데 끼우면 위치 초기화로 짓는 자리
         //    (`examples/demo/images_page.cpp`)의 뜻이 조용히 어긋난다.
         //
         // **단위가 `bounds`와 다르다.** 배치의 칸과 `image_destination`의 답은

@@ -70,7 +70,7 @@ namespace luil {
     //    그림은 옳게 뜨므로 눈으로 잘 걸리지 않는다.
     //  - 값 하나에 `std::function`이 들어 상수 평가에 쓰지 못한다. 옵션 묶음이
     //    갈고리를 드는 순간 치르는 값이고, 이 저장소가 이미 치른 자리이기도 하다
-    //    (dialog_elements.h:196의 `constexpr`이 아닌 이유와 같다).
+    //    (dialog_elements.h의 `text_button_element::icon_width_for`가 `constexpr`이 아닌 이유와 같다).
     struct image_decode_options
     {
         // 0 이하면 그 축에 상한이 없다. 원본이 이미 상한 안이면 늘리지 않는다
@@ -88,7 +88,7 @@ namespace luil {
         // 않았다: 앱의 쓰임이 아니라 프로세스를 지키는 값이라, 잘못 올리면 그 그림
         // 하나가 아니라 프로세스가 죽는다.
         //  - 요청 하나에 붙는 상한이라는 뜻에서 `http_request::max_body_bytes`와
-        //    같은 자리다 (http_message.h:88-93). 기본값은 라이브러리가 대고, 이
+        //    같은 자리다 (http_message.h의 `default_http_body_limit`). 기본값은 라이브러리가 대고, 이
         //    한 번에 무엇이 옳은지는 부르는 쪽이 안다.
         //  - **내리는 것만이 아니라 올리는 것도 된다.** 올리면 그 그림 하나에
         //    대한 책임이 앱으로 넘어온다. 넘어가지 않는 것은 바이트 상한이라,
@@ -107,8 +107,8 @@ namespace luil {
         // `error.empty()`가 "그것이 그림 전부인가"다. **둘을 하나로 묻는 코드는
         // 여기서 반드시 틀린다.**
         //  - 이 짝은 이 저장소에 이미 선 모양이다: 깨진 UTF-8을 U+FFFD로 바꿔
-        //    담은 글이 값과 이유를 함께 든다 (`http_body::parse_error` —
-        //    http_body.h:118-123, "비어 있지 않다고 값이 없는 것은 아니다").
+        //    담은 글이 값과 이유를 함께 든다 (http_body.h의
+        //    `http_body::parse_error`, "비어 있지 않다고 값이 없는 것은 아니다").
         //  - 정지 그림에서는 코덱이 이미 써 놓은 줄까지가 값이다. 움직이는
         //    그림에서는 **첫 실패 앞까지의 장**이 값이고, 한 장도 풀지 못했으면
         //    `accept`라도 실패다 — 장이 없는 애니메이션은 값이 아니다.
@@ -133,7 +133,7 @@ namespace luil {
         //    `incomplete`가 답하는 다른 질문이고, 접었는데 그림이 오면 앱이
         //    "접었다"와 "끝났다"를 다시 갈라 들어야 한다.
         //  - 접힌 것도 알아볼 수 있는 답이다. `http_error_kind::cancelled`가 같은
-        //    이유로 답을 그대로 내보낸다 (http_client.h:136-142 — 취소가 답을
+        //    이유로 답을 그대로 내보낸다 (http_client.h의 `http_client::cancel` — 취소가 답을
         //    지우면 화면에 영원히 도는 표시가 남는다).
         std::function<bool()> cancelled {};
 
@@ -195,7 +195,7 @@ namespace luil {
 
     // 디코딩이 실패한 갈래다.
     //
-    // `http_error_kind`와 같은 모양이고 같은 이유다 (http_message.h:123-154) —
+    // `http_error_kind`와 같은 모양이고 같은 이유다 (http_message.h) —
     // 글은 사람이 읽고 갈래는 코드가 읽는다. 글로 갈래를 가리려고 문장을 뒤지면
     // 문장을 다듬는 날 앱이 조용히 틀린다.
     enum class image_decode_error_kind
@@ -247,7 +247,7 @@ namespace luil {
     {
         image_decode_error_kind kind { image_decode_error_kind::none };
         // 사람이 아니라 개발자가 읽을 진단 영문이다. 사람에게 보일 문장은 앱이
-        // 짓는다 (`http_error::message`와 같은 규약이다 — http_message.h:160-163).
+        // 짓는다 (http_message.h의 `http_error::message`와 같은 규약이다).
         std::u8string message {};
         // 걸린 장의 번호다 (`frame_durations()`와 같은 0부터의 색인이다). 장을
         // 가리지 않는 갈래에서는 0이고, **정지 그림은 언제나 0번 장이다.**

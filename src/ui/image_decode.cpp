@@ -86,7 +86,7 @@ namespace luil {
 
         // 코덱이 말한 이유를 오류 글에 그대로 붙인다. Skia가 내주는 것도, 장
         // 번호도 ASCII라 한 바이트씩 옮기면 그만이다 (`make_hresult_error`가 이미
-        // 선 그 자리다 — src/win32/win32_error.cpp:18-19).
+        // 선 그 자리다 — src/win32/win32_error.cpp).
         void append_ascii(std::u8string& output, const std::string_view text)
         {
             for (const char character : text)
@@ -355,7 +355,7 @@ namespace luil {
                 // 방금 지운 투명 위라 섞을 밑그림이 없다. 그런데도 섞으면 반투명한
                 // 가장자리가 한 번 더 묽어지므로 덮어 쓴다.
                 paint.setBlendMode(SkBlendMode::kSrc);
-                // 그리기와 같은 표본이다 (src/ui/image_element.cpp:120-121) —
+                // 그리기와 같은 표본이다 (src/ui/image_element.cpp의 `sampling_options_for`) —
                 // 디코딩에서 줄인 그림과 그리기에서 줄인 그림이 같아 보인다.
                 //  - 목적 사각형이 **파일 축**의 목표 크기인 것이 요점이다. 위의
                 //    행렬이 그 사각형을 표시 축으로 옮겨 정확히 칸을 채운다.
