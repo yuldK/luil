@@ -2024,6 +2024,19 @@ TEST_CASE("A text store only sends notifications the sink subscribed to", "[win3
 }
 
 namespace {
+    // 마지막 조합 표시다. 없을 때 글을 읽으면 던진다. 제품이 틀려 조합이 없으면 시험이 멈추지 않고 그 자리에서 실패한다.
+    class shown_composition : public std::optional<luil::text_composition_event>
+    {
+    public:
+        using optional::optional;
+        using optional::operator=;
+
+        [[nodiscard]] const luil::text_composition_event* operator->() const
+        {
+            return &value();
+        }
+    };
+
     // 입력의 표까지 흉내 낸 앱이다. 키와 글자는 input thread를 거쳐 앱의 inbox에 들어가고, 조합 표시와 확정은 곧바로 들어간다.
     // tree에는 그것을 짓기 전에 처리한 표가 실린다. input thread, 앱, 화면은 시험이 시킬 때만 움직인다.
     class ticketed_app final : public luil::win32::tsf_host
@@ -2194,7 +2207,7 @@ namespace {
         luil::text_insert_filter filter {};
         // 앱의 처리 함수가 받고도 넣지 않는 글자다. 초안은 버린 것을 모른다 (`filter`와 다르다).
         std::u8string refused {};
-        std::optional<luil::text_composition_event> shown {};
+        shown_composition shown {};
         std::vector<luil::text_edit_request> edits {};
         // 참이면 편집을 받아 두는 앱이다. 글은 `apply_held`에서 바뀐다.
         bool holds_edits { false };
@@ -3111,8 +3124,9 @@ TEST_CASE("Syllables typed after a character the app handler drops all land", "[
         REQUIRE(tip.commit_then_compose(L"라"));
         app.input();
         app.report();
-        while (app.idle() == false)
+        for (int step { 0 }; app.idle() == false; ++step)
         {
+            REQUIRE(step < 1000);
             app.handle(1);
             app.frame();
             REQUIRE(session->composing());
@@ -3198,8 +3212,9 @@ TEST_CASE("An emptied composition does not cost the syllables typed after it", "
     app.frame();
     REQUIRE(tip.compose(L"나"));
     REQUIRE(tip.commit_then_compose(L"다"));
-    while (app.idle() == false)
+    for (int step { 0 }; app.idle() == false; ++step)
     {
+        REQUIRE(step < 1000);
         app.handle(1);
         app.frame();
         REQUIRE(session->composing());
@@ -3514,8 +3529,9 @@ TEST_CASE("Syllables typed after many unanswered characters all land", "[win32][
         REQUIRE(tip.compose(L"가"));
         REQUIRE(tip.commit_then_compose(L"나"));
         app.report();
-        while (app.idle() == false)
+        for (int step { 0 }; app.idle() == false; ++step)
         {
+            REQUIRE(step < 1000);
             app.handle(1);
             app.frame();
             REQUIRE(session->composing());
