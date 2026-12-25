@@ -1938,6 +1938,83 @@ TEST_CASE("The wait for a mobile edit the app dropped ends", "[android][ime][una
     REQUIRE(ime.text() == u8"가");
 }
 
+// 앱이 확정을 이어서 버려도 기다림은 마지막 것을 처리한 때부터 한도까지다. 확정마다 더해지지 않는다.
+TEST_CASE("The wait for several mobile edits the app dropped ends with the last one", "[android][ime][unanswered-key]")
+{
+    ticketed_app app {};
+    soft_ime ime { app };
+    app.numbered = GENERATE(false, true);
+    const bool composing { GENERATE(false, true) };
+    CAPTURE(app.numbered, composing);
+    app.frame();
+    ime.compose(u8"말");
+    ime.commit();
+    app.settle();
+    app.drops_edits = true;
+    std::chrono::milliseconds handled { 0 };
+    for (const std::u8string_view syllable : { u8"가", u8"나", u8"다" })
+    {
+        handled += std::chrono::milliseconds { 100 };
+        ime.compose(std::u8string { syllable });
+        ime.commit();
+        if (composing)
+            ime.compose(u8"끝");
+        app.settle(handled);
+    }
+    REQUIRE(ime.session.focus_wait_deadline().has_value());
+    // 앞의 것부터 하나씩 놓는다. 한도 사이에 host가 깨어 다시 묻는 것과 같다.
+    for (const std::chrono::milliseconds before : { std::chrono::milliseconds { 200 }, std::chrono::milliseconds { 100 }, std::chrono::milliseconds { 0 } })
+        app.settle(handled - before + past_the_wait);
+    REQUIRE(ime.session.focus_wait_deadline().has_value() == false);
+    REQUIRE(app.draft.text == u8"말");
+    REQUIRE(ime.text() == u8"말");
+}
+
+// 버린 확정이 여럿이어도, 그 뒤에 앱이 받은 확정은 답이다. 그 글을 앱이 바꾼 것으로 읽으면 이어 친 음절이 사라진다.
+TEST_CASE("Mobile syllables typed after the app dropped commits all land", "[android][ime][unanswered-key]")
+{
+    ticketed_app app {};
+    soft_ime ime { app };
+    const int dropped { GENERATE(1, 2) };
+    CAPTURE(app.numbered, dropped);
+    app.frame();
+    ime.compose(u8"말");
+    ime.commit();
+    app.settle();
+    app.drops_edits = true;
+    std::chrono::milliseconds handled { 0 };
+    ime.compose(u8"가");
+    for (int index { 0 }; index < dropped; ++index)
+    {
+        ime.commit();
+        ime.compose(index + 1 == dropped ? u8"다" : u8"나");
+        app.settle(handled += std::chrono::milliseconds { 60 });
+        REQUIRE(ime.session.composing());
+    }
+    app.drops_edits = false;
+    ime.commit();
+    ime.compose(u8"라");
+
+    SECTION("the app takes the next one")
+    {
+        app.settle(handled += std::chrono::milliseconds { 60 });
+        REQUIRE(ime.session.composing());
+        REQUIRE(app.shown->text == u8"말다라");
+        ime.commit();
+        app.settle(handled);
+        REQUIRE(app.draft.text == u8"말다라");
+        REQUIRE(ime.restarted == 0);
+        REQUIRE(ime.session.focus_wait_deadline().has_value() == false);
+    }
+    SECTION("the app changes its text")
+    {
+        app.post([](luil::text::text_edit_state& state) { luil::text::text_edit_set_text(state, u8"앱의 글", true); });
+        app.settle(handled += std::chrono::milliseconds { 60 });
+        REQUIRE(ime.session.composing() == false);
+        REQUIRE(app.draft.text == u8"앱의 글");
+    }
+}
+
 // 앱이 처리했는지를 표로 안다. 번호가 0인 첫 초안에서 앱이 오래 멈춰도 이어 친 음절이 남는다.
 TEST_CASE("Mobile syllables land in an unnumbered draft while the app stalls", "[android][ime][unanswered-key]")
 {

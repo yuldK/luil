@@ -528,6 +528,105 @@ TEST_CASE("Every wait for an unanswered input ends", "[host][ime][unanswered-key
     }
 }
 
+// 앞의 확정에 가려 답을 따지지 못한 확정도 처리한 때부터 센다. 확정마다 더해지면 이어 친 만큼 버린 글이 오래 남는다.
+TEST_CASE("Every commit the app drops is given up on its own limit", "[host][ime][unanswered-key]")
+{
+    constexpr std::chrono::milliseconds between { 100 };
+    const bool numbered { GENERATE(false, true) };
+    const bool composing { GENERATE(false, true) };
+    CAPTURE(numbered, composing);
+    composition_overlay overlay {};
+    const luil::text_input_document app { document(u8"말", 3, numbered ? 5 : 0) };
+    luil::text_input_document shown { app };
+    overlay.begin(app, app, {});
+    std::uint64_t ticket { 0 };
+    for (const std::u8string_view syllable : { u8"가", u8"나", u8"다" })
+    {
+        shown.text += syllable;
+        shown.caret = shown.text.size();
+        shown.anchor = shown.caret;
+        REQUIRE(overlay.commit(shown, 9 + ticket).has_value());
+        overlay.note_sent(++ticket);
+        luil::text_input_document next { shown };
+        next.text += u8"끝";
+        next.caret = next.text.size();
+        next.anchor = next.caret;
+        if (overlay.follow(app, ticket, ticket, start + (ticket - 1) * between, composing ? &next : nullptr) == step::load)
+        {
+            overlay.loaded();
+            shown = overlay.ground();
+        }
+        REQUIRE(overlay.active());
+    }
+    for (std::uint64_t index { 0 }; index < ticket; ++index)
+    {
+        REQUIRE(overlay.deadline().has_value());
+        luil::text_input_document next { shown };
+        next.text += u8"끝";
+        next.caret = next.text.size();
+        next.anchor = next.caret;
+        // 조합은 처음 놓을 때 버려진다. 그 뒤에는 조합이 없다.
+        const bool first { composing && index == 0 };
+        const step result { overlay.follow(app, ticket, ticket, start + index * between + composition_overlay::answer_wait, first ? &next : nullptr) };
+        REQUIRE((result == step::discard) == first);
+        overlay.loaded();
+    }
+    REQUIRE(overlay.deadline().has_value() == false);
+    REQUIRE(overlay.ground().text == u8"말");
+    static_cast<void>(overlay.follow(app, ticket, ticket, start + (ticket - 1) * between + composition_overlay::answer_wait, nullptr));
+    REQUIRE(overlay.active() == false);
+}
+
+// 버린 확정의 답은 오지 않는다. 뒤의 확정만 든 글이 그 번호와 함께 오면 앱이 바꾼 글이 아니라 답이다.
+TEST_CASE("A commit the app takes after dropping the ones before it is its answer", "[host][ime][unanswered-key]")
+{
+    const std::size_t dropped { GENERATE(std::size_t { 1 }, std::size_t { 2 }) };
+    CAPTURE(dropped);
+    composition_overlay overlay {};
+    const luil::text_input_document app { document(u8"말", 3, 5) };
+    overlay.begin(app, app, {});
+    std::u8string text { app.text };
+    std::uint64_t ticket { 0 };
+    const auto commit = [&](const std::u8string_view syllable) {
+        text += syllable;
+        REQUIRE(overlay.commit(document(text, text.size()), 9 + ticket).has_value());
+        overlay.note_sent(++ticket);
+    };
+    const auto composing = [&] {
+        return document(text + u8"끝", text.size() + 3);
+    };
+    for (std::size_t index { 0 }; index < dropped; ++index)
+    {
+        commit(index == 0 ? u8"가" : u8"나");
+        const luil::text_input_document next { composing() };
+        REQUIRE(overlay.follow(app, ticket, ticket, start + index * std::chrono::milliseconds { 100 }, &next) == step::keep);
+    }
+    commit(u8"다");
+    const luil::text_input_document next { composing() };
+    const std::uint64_t sequence { 8 + ticket };
+    const auto later { start + std::chrono::milliseconds { 300 } };
+
+    SECTION("the app takes it at once")
+    {
+        REQUIRE(overlay.follow(document(u8"말다", 6, sequence), ticket, ticket, later, &next) == step::redraw);
+        REQUIRE(overlay.place(next)->document.text == u8"말다끝");
+        REQUIRE(overlay.deadline().has_value() == false);
+    }
+    SECTION("the app takes it later")
+    {
+        REQUIRE(overlay.follow(app, ticket, ticket, later, &next) == step::keep);
+        REQUIRE(overlay.follow(document(u8"말다", 6, sequence), ticket, ticket, later, &next) == step::redraw);
+        REQUIRE(overlay.place(next)->document.text == u8"말다끝");
+        REQUIRE(overlay.deadline().has_value() == false);
+    }
+    SECTION("the app changes its text")
+    {
+        const std::u8string_view changed { GENERATE(as<std::u8string_view> {}, u8"앱", u8"앱다", u8"다", u8"말다앱", u8"말끝") };
+        REQUIRE(overlay.follow(document(std::u8string { changed }, changed.size(), sequence), ticket, ticket, later, &next) == step::discard);
+        REQUIRE(overlay.ground().text == changed);
+    }
+}
+
 // 멈춘 앱에 글자를 한도보다 많이 쳤다. 넘친 글자도 앱의 글에 얹혀 있어야 조합이 제자리에 선다.
 TEST_CASE("Characters beyond the kept count still stand on the app text", "[host][ime][unanswered-key]")
 {
