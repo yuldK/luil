@@ -2564,9 +2564,20 @@ TEST_CASE("media: a failed open stops the source that was playing and a later op
     REQUIRE(player->open(gone.path(), error));
     REQUIRE(pump_until([&] { return log.saw(media_state::failed); }));
     const auto failed_at { log.snapshot().size() };
-    // 떼는 일은 비동기라 먼저 가라앉힌 뒤에 자리를 견준다.
-    pump_until([] { return false; }, 300ms);
-    const auto settled { player->snapshot().position };
+    // 떼는 일은 비동기라 자리가 가라앉은 것을 본 뒤에 견준다. 재생이 이어지면 가라앉지 않아 시한에 걸린다.
+    auto settled { player->snapshot().position };
+    auto settled_since { std::chrono::steady_clock::now() };
+    const auto at_rest = [&] {
+        const auto position { player->snapshot().position };
+        const auto now { std::chrono::steady_clock::now() };
+        if (position != settled)
+        {
+            settled = position;
+            settled_since = now;
+        }
+        return now - settled_since >= 300ms;
+    };
+    REQUIRE(pump_until(at_rest));
     pump_until([] { return false; }, 700ms);
     CHECK(player->snapshot().position == settled);
     CHECK(log.snapshot().size() == failed_at);
