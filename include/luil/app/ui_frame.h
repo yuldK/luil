@@ -105,6 +105,11 @@ namespace luil {
         window_backdrop backdrop { window_backdrop::none };
         // 창 배치 적용 요청이다.
         // revision이 바뀐 경우에만 UI thread가 적용한다.
+        //  - Windows는 요청한 사각형이 어느 모니터에도 걸치지 않으면 자리는 지금의 복원 자리(전체 화면이면 전체 화면에서
+        //    돌아갈 자리)를 두고 요청한 크기만 적용한다. `maximized`·`fullscreen`은 그대로 듣는다.
+        //  - Windows는 다음 요청을 `maximized`·`fullscreen`까지 통째로 무시한다: 폭이나 높이가 0 이하이거나 `window_config`의
+        //    최소 client 크기(지금 배율로 옮긴 값)보다 작은 것, 좌표에 크기를 더한 값이 화면 좌표 범위를 넘는 것(복원 자리에
+        //    크기를 더한 값도 같다).
         std::uint64_t window_placement_revision { 0 };
         std::optional<window_placement> window_placement_request {};
         // 뒤로 가기(Android의 뒤로 가기 단추·몸짓)에서 낼 동작이다.
