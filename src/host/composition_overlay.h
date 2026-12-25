@@ -123,12 +123,14 @@ namespace luil {
         // 입력기에 `ground()`를 실었다.
         void loaded();
 
+        // `place`와 `commit`의 `written`은 입력기가 글을 썼는가다. 조합만 시작했거나 선택만 옮겼으면 고른 글이 새로 넣은 글로
+        // 보여 앱의 caret에 한 번 더 들어간다. 고른 글과 같은 글을 다시 친 것과는 문서만으로 갈리지 않는다.
+
         // 조합을 담은 입력기의 문서를 앱의 글 위에 얹는다. 옮길 수 없는 조합이면 nullopt다.
-        [[nodiscard]] std::optional<placement> place(const text_input_document& shown) const;
+        //  - 쓴 글이 없으면 앱의 글 그대로다. 조합의 자리는 고른 글이 앱에도 골라져 있으면 그 글이고, 아니면 앱의 caret이다.
+        [[nodiscard]] std::optional<placement> place(const text_input_document& shown, bool written = true) const;
         // 입력기가 확정한 문서를 앱에 보낼 편집으로 옮긴다. 보낼 것이 없으면 nullopt다. `target`은 부르는 쪽이 채운다.
         //  - 보낸 뒤 `note_sent`로 그 메시지까지의 표를 알린다.
-        //  - `written`은 입력기가 글을 썼는가다. 선택만 옮겼으면 고른 글이 새로 넣은 글로 보여 앱의 caret에 한 번 더 들어간다.
-        //    고른 글과 같은 글을 다시 친 것과는 문서만으로 갈리지 않는다.
         [[nodiscard]] std::optional<text_edit_request> commit(const text_input_document& shown, std::uint64_t sequence, bool written = true);
         void note_sent(std::uint64_t posted) noexcept;
 

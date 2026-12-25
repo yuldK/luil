@@ -113,6 +113,33 @@ TEST_CASE("A commit over an unanswered key never replaces the app text", "[host]
     }
 }
 
+TEST_CASE("A composition that wrote nothing does not show the selected text again", "[host][ime][unanswered-key]")
+{
+    composition_overlay overlay {};
+    luil::text_input_document selected { document(u8"가나", 6) };
+    selected.anchor = 0;
+    overlay.begin(selected, selected, {});
+    overlay.note_input(1, start);
+
+    // 앱의 선택도 그대로다. 조합은 고른 글 자리에 선다.
+    const auto before { overlay.place(selected, false) };
+    REQUIRE(before.has_value());
+    REQUIRE(before->document.text == u8"가나");
+    REQUIRE(before->map(0) == 0);
+    REQUIRE(before->map(6) == 6);
+
+    overlay.note_report(1, 2);
+    REQUIRE(overlay.follow(document(u8"가나", 6), 2, 2, start, &selected) == step::redraw);
+    const auto after { overlay.place(selected, false) };
+    REQUIRE(after.has_value());
+    REQUIRE(after->document.text == u8"가나");
+    REQUIRE(after->document.caret == 6);
+    REQUIRE(after->map(0) == 6);
+    REQUIRE(after->map(6) == 6);
+    // 같은 글을 다시 쳤으면 앱의 caret에 한 번 더 들어간다.
+    REQUIRE(overlay.place(selected)->document.text == u8"가나가나");
+}
+
 TEST_CASE("Every wait for an unanswered input ends", "[host][ime][unanswered-key]")
 {
     composition_overlay overlay {};

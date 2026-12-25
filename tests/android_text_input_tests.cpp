@@ -1584,6 +1584,13 @@ namespace {
             session.accept(luil::android::ime_state { state_ });
         }
 
+        // 있던 글에 조합 구간만 씌운다. 글과 선택은 그대로다.
+        void mark(const std::int32_t begin, const std::int32_t end)
+        {
+            state_.composing = { begin, end };
+            session.accept(luil::android::ime_state { state_ });
+        }
+
         void commit()
         {
             state_.composing = {};
@@ -1782,6 +1789,42 @@ TEST_CASE("A mobile edit over an unanswered key is sent once", "[android][ime][u
         app.input();
         ime.select(1, 1);
         app.settle();
+        app.settle();
+        REQUIRE(app.draft.text == u8"가");
+    }
+    SECTION("the IME only marked the selected text")
+    {
+        app.draft.anchor = 0;
+        app.frame();
+        app.press(app.edit(luil::text::text_edit_command::move_right));
+        app.input();
+        ime.mark(0, 1);
+        app.settle();
+        REQUIRE(ime.session.composing());
+        REQUIRE(app.shown.has_value());
+        REQUIRE(app.shown->text == u8"가");
+        SECTION("the IME ends it")
+        {
+            ime.commit();
+        }
+        SECTION("the host ends it")
+        {
+            ime.session.commit_composition();
+        }
+        app.settle();
+        app.settle();
+        REQUIRE(app.draft.text == u8"가");
+    }
+    SECTION("the IME typed the selected text again")
+    {
+        app.draft.anchor = 0;
+        app.frame();
+        app.press(app.edit(luil::text::text_edit_command::delete_forward));
+        app.input();
+        ime.compose(u8"가");
+        app.settle();
+        REQUIRE(app.shown->text == u8"가");
+        ime.commit();
         app.settle();
         REQUIRE(app.draft.text == u8"가");
     }

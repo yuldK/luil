@@ -2212,6 +2212,19 @@ TEST_CASE("Selected text is added again only when it was typed again", "[win32][
         app.settle();
         REQUIRE(app.draft.text == u8"가나");
     }
+    SECTION("a composition that wrote nothing is shown over the answer once")
+    {
+        app.press(app.edit(luil::text::text_edit_command::move_right));
+        luil::win32::start_session_composition_for_test(*session);
+        app.settle();
+        REQUIRE(session->composing());
+        REQUIRE(app.shown.has_value());
+        REQUIRE(app.shown->text == u8"가나");
+        REQUIRE(app.shown->caret == 6);
+        session->commit_composition();
+        app.settle();
+        REQUIRE(app.draft.text == u8"가나");
+    }
     SECTION("the same text typed after a key deleted it")
     {
         fake_tip tip {};

@@ -197,6 +197,8 @@ namespace luil::android {
         // 조합 중인 구간이다 (`composed_`의 byte offset).
         std::size_t composing_begin_ { 0 };
         std::size_t composing_end_ { 0 };
+        // 이 조합이 글을 썼는가다. 있던 글에 조합 구간만 씌운 것과 가린다 (`composition_overlay::commit`).
+        bool composition_written_ { false };
         // 보내고 답을 받지 못한 편집이다 (보낸 차례). 마지막 번호가 돌아오기 전의 snapshot은 앞선 편집의 중간 결과다.
         std::vector<composition_overlay::change> pending_edits_ {};
         // IME의 글이 앱의 글과 갈려 있는 동안 조합과 확정을 앱의 글 위에 짓는다. 그동안 `pending_edits_`는 비어 있다.
