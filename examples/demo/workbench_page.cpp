@@ -12,6 +12,7 @@
 #include "luil/ui/layer_element.h"
 #include "luil/ui/menu_element.h"
 #include "luil/ui/panel_element.h"
+#include "luil/ui/scroll_area_element.h"
 #include "luil/ui/spinner_element.h"
 #include "luil/ui/stack_element.h"
 #include "luil/ui/ui_tree.h"
@@ -36,6 +37,9 @@ namespace demo {
         constexpr std::chrono::milliseconds author_delay { 250 };
         constexpr float workbench_menu_width { 180.0f };
         constexpr float author_popup_height { 168.0f };
+        // 차이 보기 판의 둘레 여백과 줄 사이 간격이다.
+        constexpr float diff_padding { 8.0f };
+        constexpr float diff_spacing { 6.0f };
         // 보기에 띄울 패치 파일의 상한이다. 넘으면 읽지 않고 이유를 적는다.
         constexpr std::uintmax_t patch_size_limit { 1024u * 1024u };
         // 찾은 곳을 이만큼만 칠한다. 한 글자로 큰 패치를 찾아도 frame이 무거워지지 않는다.
@@ -660,6 +664,11 @@ namespace demo {
             retry(again->key);
             return true;
         }
+        if (const auto* const scroll { message.get<workbench_page_scroll_intent>() }; scroll != nullptr)
+        {
+            page_scroll_ = std::max(0.0f, page_scroll_ + scroll->delta);
+            return true;
+        }
         if (const auto* const scroll { message.get<workbench_tree_scroll_intent>() }; scroll != nullptr)
         {
             tree_scroll_ = std::max(0.0f, tree_scroll_ + scroll->delta);
@@ -1072,9 +1081,33 @@ namespace demo {
 
     std::unique_ptr<luil::ui_element> workbench_page::build(const float width, const float height, const float scale)
     {
-        static_cast<void>(height);
         // 표의 커서가 옮겨 갔거나 행이 지워졌으면 보기도 따라간다.
         refresh_diff();
+        const luil::measure_context measure { .scale = scale, .style = app_style() };
+        const auto needed_height = [&measure](const luil::ui_element& content, const float available) {
+            return content.preferred_size(measure, available).value_or(luil::size_f {}).height;
+        };
+        auto content { make_content(width, scale) };
+        if (needed_height(*content, width) <= height)
+            return content;
+
+        // 낮은 창이나 큰 글자에서는 줄들이 창에 다 들지 않는다. 그대로 두면 표와 차이 보기가 커밋 양식 위로 내려오므로 페이지를 흘린다.
+        const float content_width { std::max(0.0f, width - luil::scroll_area_bar_width) };
+        content = make_content(content_width, scale);
+        luil::scroll_area_config config {};
+        config.owner = u8"workbench-page";
+        config.content_height = needed_height(*content, content_width);
+        config.scroll_offset = page_scroll_;
+        config.scroll = [](const float delta) { return luil::make_app_action(workbench_page_scroll_intent { delta }); };
+        config.bar = luil::scrollbar_visibility::always;
+        auto area { std::make_unique<luil::scroll_area_element>(std::move(config)) };
+        area->set_access_name(std::u8string { navigation_label(page_workbench) });
+        area->set_content(std::move(content));
+        return area;
+    }
+
+    std::unique_ptr<luil::ui_element> workbench_page::make_content(const float width, const float scale)
+    {
         author_combo_ = nullptr;
         luil::stack_config config {};
         config.padding = page_padding;
@@ -1094,10 +1127,15 @@ namespace demo {
         luil::stack_config detail_config {};
         detail_config.spacing = 12.0f;
         auto detail { std::make_unique<luil::stack_element>(workbench_id(u8"detail"), detail_config) };
-        detail->add(make_changes_table(), luil::stack_item { .weight = 1.0f, .minimum = 120.0f });
-        detail->add(make_diff_panel(), luil::stack_item { .weight = 1.0f, .minimum = 160.0f });
+        // 표는 머리글과 두 행, 차이 보기는 찾기 줄과 세 줄이 보이는 높이보다 낮아지지 않는다. 둘 다 아래의 가로 막대까지 센다.
+        const luil::ui_metrics& metrics { app_metrics() };
+        const float table_minimum { std::max(120.0f, luil::scaled_control_height(metrics.controls.header_height) + check_line_height(metrics) * 2.0f + luil::scroll_area_bar_width) };
+        const float lines_minimum { 2.0f * luil::text_area_padding_y + 3.0f * luil::text_area_element::line_height_for() };
+        const float diff_minimum { std::max(160.0f, 2.0f * diff_padding + button_row_height(metrics) + diff_spacing + lines_minimum + luil::scroll_area_bar_width) };
+        detail->add(make_changes_table(), luil::stack_item { .weight = 1.0f, .minimum = table_minimum });
+        detail->add(make_diff_panel(), luil::stack_item { .weight = 1.0f, .minimum = diff_minimum });
         body->add_flexible(std::move(detail), 3.0f);
-        root->add_flexible(std::move(body));
+        root->add(std::move(body), luil::stack_item { .weight = 1.0f, .minimum = table_minimum + diff_minimum + detail_config.spacing });
         root->add_fit(make_form());
         return root;
     }
@@ -1105,6 +1143,7 @@ namespace demo {
     std::unique_ptr<luil::ui_element> workbench_page::make_header(const float width, const float scale)
     {
         constexpr float spacing { 12.0f };
+        const luil::measure_context measure { .scale = scale, .style = app_style() };
         auto title { std::make_unique<luil::label_element>(
             workbench_id(u8"title"), luil::label_config { .text = std::u8string { navigation_label(page_workbench) }, .font_size = page_title_font, .color = luil::label_color_role::primary, .heading_level = page_title_level })
         };
@@ -1145,13 +1184,19 @@ namespace demo {
         auto layer { std::make_unique<luil::layer_element>(workbench_id(u8"commit-layer")) };
         layer->add(std::move(commit));
         if (staged > 0)
-            layer->add(std::make_unique<luil::badge_element>(workbench_id(u8"commit-count"), luil::badge_config { .text = to_u8(static_cast<int>(staged)), .tone = luil::badge_tone::accent }),
-                { .horizontal = luil::layout_alignment::end, .vertical = luil::layout_alignment::start, .margin = { 0.0f, -8.0f, -8.0f, 0.0f } });
+        {
+            // 배지는 단추 위로 10만 내려온다. 큰 글자에서 배지가 커져도 단추의 글을 가리지 않는다.
+            constexpr float overlap { 10.0f };
+            auto badge { std::make_unique<luil::badge_element>(workbench_id(u8"commit-count"), luil::badge_config { .text = to_u8(static_cast<int>(staged)), .tone = luil::badge_tone::accent }) };
+            const float badge_height { badge->preferred_size(measure, std::numeric_limits<float>::infinity()).value_or(luil::size_f {}).height };
+            layer->add(std::move(badge)
+                , { .horizontal = luil::layout_alignment::end, .vertical = luil::layout_alignment::start, .margin = { 0.0f, std::min(-8.0f, overlap - badge_height), -8.0f, 0.0f } }
+            );
+        }
         tools->add(std::move(layer));
 
         // 제목 줄 아래의 설명이다. 단추가 제목과 한 줄이라 `add_page_header`를 쓰지 않고 같은 두 줄을 세운다.
         auto header { std::make_unique<luil::stack_element>(workbench_id(u8"header-block"), luil::stack_config {}) };
-        const luil::measure_context measure { .scale = scale };
         const float unlimited { std::numeric_limits<float>::infinity() };
         const float single_line { title->preferred_size(measure, unlimited).value_or(luil::size_f {}).width + spacing + tools->preferred_size(measure, unlimited).value_or(luil::size_f {}).width };
         if (single_line <= width)
@@ -1433,8 +1478,8 @@ namespace demo {
             view.highlights[current_match_].current = true;
 
         luil::stack_config column_config {};
-        column_config.padding = luil::edge_insets::all(8.0f);
-        column_config.spacing = 6.0f;
+        column_config.padding = luil::edge_insets::all(diff_padding);
+        column_config.spacing = diff_spacing;
         auto column { std::make_unique<luil::stack_element>(workbench_id(u8"diff-column"), column_config) };
         column->add(std::move(head), button_row_height(app_metrics()));
         if (patch_error_.empty() == false)

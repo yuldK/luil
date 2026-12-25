@@ -401,6 +401,10 @@ namespace demo {
         {
             return metrics_of(app_style_);
         }
+        [[nodiscard]] const luil::ui_style* app_style() const noexcept
+        {
+            return app_style_.get();
+        }
 
     private:
         std::shared_ptr<const luil::ui_style> app_style_ {};

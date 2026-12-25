@@ -229,6 +229,10 @@ namespace {
             SkRect shown { run.ink };
             if (shown.intersect(SkRect::Make(run.clip)) == false)
                 continue;
+            // canvas는 자르는 자리를 바깥쪽 정수로 넓혀 답한다. 흘리는 창의 끝에 걸린 행의 1px이 안 되는 조각은 화면에 없고,
+            // 그 자리는 이미 창 아래의 막대다. 그 행의 글을 막대가 그린 것으로 세지 않는다.
+            if (shown.height() < 1.0f && shown.height() < run.ink.height())
+                continue;
             const luil::ui_element* const owner { owner_of(shown) };
             if (owner != nullptr)
             {
@@ -275,21 +279,30 @@ namespace {
             FAIL_CHECK(fault);
     }
 
-    // 페이지를 그 크기에 놓고 글을 본다. `page`는 tree보다 오래 산다.
-    void check_text(const std::string& name, std::unique_ptr<luil::ui_element> page, const float width, const float height, const word_owners& words)
+    // 페이지를 그 크기에 놓고 글을 본다. `page`는 tree보다 오래 산다. `style`이 비면 내장 스타일이다.
+    void check_text(const std::string& name, std::unique_ptr<luil::ui_element> page, const float width, const float height, const word_owners& words
+        , const std::shared_ptr<const luil::ui_style>& style = {})
     {
         const std::string page_name { name + " " + std::to_string(static_cast<int>(width)) + "x" + std::to_string(static_cast<int>(height)) };
         CAPTURE(page_name);
-        const luil::ui_tree tree { luil::make_arranged_tree(std::move(page), { 0.0f, 0.0f, width, height }, 1.0f) };
+        const luil::ui_tree tree { luil::make_arranged_tree(std::move(page), { 0.0f, 0.0f, width, height }, 1.0f, {}, style) };
         check_faults(tree, static_cast<int>(width), static_cast<int>(height), words);
     }
 
     // 창의 자리를 나눠 갖는 데스크톱 페이지다. 사이드바를 뺀 폭 둘에서 본다.
     template <typename Page>
-    void check_desktop_page(const std::string& name, Page& page, const word_owners& words = {}, const float height = 900.0f)
+    void check_desktop_page(const std::string& name, Page& page, const word_owners& words = {}, const float height = 900.0f, const std::shared_ptr<const luil::ui_style>& style = {})
     {
         for (const float width : { 1000.0f, 840.0f })
-            check_text(name, page.build(width, height, 1.0f), width, height, words);
+            check_text(name, page.build(width, height, 1.0f), width, height, words, style);
+    }
+
+    // 고른 모양 세트로 짓고 배치한 페이지다. 셸처럼 짓기 전에 스타일을 넘긴다.
+    template <typename Page>
+    void check_styled_page(const std::string& name, Page& page, const std::shared_ptr<const luil::ui_style>& style, const float height = 900.0f)
+    {
+        page.set_app_style(style);
+        check_desktop_page(name, page, {}, height, style);
     }
 
     // 흘리는 모바일 페이지다. 내용의 높이만큼의 화면에 통째로 놓는다.
@@ -377,6 +390,82 @@ TEST_CASE("The desktop demo pages that share the window keep their text whole at
     check_desktop_page("workbench", workbench);
     demo::zoom_page zoom {};
     check_desktop_page("zoom", zoom);
+}
+
+TEST_CASE("The desktop demo pages keep their text whole in every shape style", "[demo][font-scale][style][native]")
+{
+    for (const float ratio : { 1.0f, desktop_ratio })
+    {
+        CAPTURE(ratio);
+        const system_font_scale scale { ratio };
+        for (const luil::style_preset_info& shape : luil::shape_styles())
+        {
+            const std::string shape_name { narrow(shape.id) };
+            CAPTURE(shape_name);
+            const std::shared_ptr<const luil::ui_style> style { luil::style_preset(u8"default", shape.id) };
+            REQUIRE(style != nullptr);
+            demo::toasts_page toasts {};
+            check_styled_page("toasts", toasts, style, whole_page);
+            demo::webview_page webview {};
+            webview.set_base_url(u8"http://127.0.0.1:8123");
+            check_styled_page("webview", webview, style);
+            // 작업대는 창에 다 들지 않으면 흘린다. 흘리는 창과 다 보이는 창에서 함께 본다.
+            demo::workbench_page workbench {};
+            for (const float height : { 900.0f, 600.0f, 1600.0f })
+                check_styled_page("workbench", workbench, style, height);
+        }
+    }
+}
+
+TEST_CASE("The desktop demo pages keep their places at the default text size and the built-in style", "[demo][font-scale][style][native]")
+{
+    const auto slot_of = [](const luil::ui_tree& tree, const luil::ui_element_id& id) {
+        const luil::ui_element* const found { tree.find(id) };
+        CAPTURE(narrow(id.owner));
+        REQUIRE(found != nullptr);
+        return found->bounds();
+    };
+    const luil::rect_f window { 0.0f, 0.0f, 1000.0f, 900.0f };
+
+    demo::webview_page webview {};
+    webview.set_base_url(u8"http://127.0.0.1:8123");
+    const luil::ui_tree webview_tree { luil::make_arranged_tree(webview.build(window.width, window.height, 1.0f), window, 1.0f) };
+    CHECK(slot_of(webview_tree, { luil::ui_element_kind::tab_bar, u8"webview" }) == luil::rect_f { 40.0f, 100.0f, 920.0f, 34.0f });
+
+    // 정보 막대는 스타일 없이 잰 높이로 서고 8을 띄운다.
+    demo::toasts_page toasts {};
+    const luil::ui_tree toasts_tree { luil::make_arranged_tree(toasts.build(window.width, whole_page, 1.0f), { 0.0f, 0.0f, window.width, whole_page }, 1.0f) };
+    float next { 0.0f };
+    for (const std::u8string_view severity : { u8"info", u8"success", u8"warning", u8"error" })
+    {
+        const luil::ui_element* const bar { toasts_tree.find({ luil::ui_element_kind::info_bar, std::u8string { severity } }) };
+        REQUIRE(bar != nullptr);
+        const luil::rect_f box { bar->bounds() };
+        CHECK(box.width == 688.0f);
+        CHECK(box.height == bar->preferred_size(luil::measure_context { .scale = 1.0f }, box.width).value_or(luil::size_f {}).height);
+        if (next > 0.0f)
+            CHECK(box.y == next);
+        next = box.y + box.height + 8.0f;
+    }
+
+    demo::workbench_page workbench {};
+    const luil::ui_tree workbench_tree { luil::make_arranged_tree(workbench.build(window.width, window.height, 1.0f), window, 1.0f) };
+    const auto part_of = [&](const std::u8string_view owner) {
+        return slot_of(workbench_tree, { demo::kind_workbench, std::u8string { owner } });
+    };
+    CHECK(workbench_tree.find({ luil::ui_element_kind::scroll_area, u8"workbench-page" }) == nullptr);
+    CHECK(part_of(u8"root") == window);
+    CHECK(part_of(u8"header-block") == luil::rect_f { 40.0f, 32.0f, 920.0f, 48.0f });
+    CHECK(part_of(u8"history-bar") == luil::rect_f { 40.0f, 92.0f, 920.0f, 28.0f });
+    CHECK(part_of(u8"body") == luil::rect_f { 40.0f, 132.0f, 920.0f, 628.0f });
+    CHECK(part_of(u8"changes-panel") == luil::rect_f { 279.0f, 132.0f, 681.0f, 308.0f });
+    CHECK(part_of(u8"diff-panel") == luil::rect_f { 279.0f, 452.0f, 681.0f, 308.0f });
+    CHECK(part_of(u8"form") == luil::rect_f { 40.0f, 772.0f, 920.0f, 96.0f });
+    // 배지는 단추의 오른쪽 위 모서리에서 8씩 나간다.
+    const luil::rect_f commit { part_of(u8"commit") };
+    const luil::rect_f badge { part_of(u8"commit-count") };
+    CHECK(badge.y == commit.y - 8.0f);
+    CHECK(badge.x + badge.width == commit.x + commit.width + 8.0f);
 }
 
 TEST_CASE("The pages of the mobile demo keep their text whole at a large system text size", "[mobile-demo][font-scale][native]")
