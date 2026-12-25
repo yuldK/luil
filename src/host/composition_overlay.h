@@ -1,0 +1,164 @@
+#pragma once
+
+#include "host/text_input_host.h"
+
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace luil {
+    // 입력기의 문서와 앱의 글이 갈려 있는 동안, 조합을 앱의 글 위에 얹는 순수 층이다 (docs/concepts/text-input.md).
+    //
+    // 입력기가 먹지 않은 키(Enter, 붙여넣기, 화살표, 실행 취소)는 input thread와 앱을 거쳐 늦게 글을 바꾼다. 결과를 미리 알 수
+    // 없으므로, 그 답이 오기 전에 시작한 조합의 바탕은 앱의 글과 달라진다. 살아 있는 조합 밑의 입력기 문서는 바꿀 수 없다.
+    // 그래서 입력기의 문서는 그대로 두고, 화면에 보일 조합 글과 확정만 앱의 글 위에 짓는다.
+    //  - 확정은 바탕 없는 `insert`로 보낸다. 앱의 글을 덮지 않고 앱의 caret에 들어간다.
+    //  - 답이 왔는지는 표로 안다. 키를 input thread가 처리했다는 알림이 오면 그 키의 메시지는 이미 앱의 inbox에 있다. 그때까지
+    //    접수된 표를 모두 처리한 tree에는 키의 결과가 실려 있다.
+    //  - 답을 기다리는 동안 앱의 글이 바뀌면 조합을 그 위로 옮긴다. 기다리는 것이 없을 때 바뀌면 앱이 바꾼 것이라 조합을 버린다.
+    //  - 고른 구간이 아닌 곳을 바꾸는 조합(재변환)은 옮기지 않는다. 그 사이 글이 바뀌면 버린다.
+    // 입력기 API도 host도 모른다. 부르는 쪽(TSF의 text store, 모바일의 `ime_session`)이 문서를 넘기고 결과를 옮긴다.
+    class composition_overlay
+    {
+    public:
+        using clock = std::chrono::steady_clock;
+
+        // 키를 처리했다는 알림이 오지 않을 때와, 앱이 메시지를 처리하고도 편집의 번호를 돌려주지 않을 때 기다리는 한도다.
+        //  - 앱이 메시지를 처리하지 못한 동안에는 한도가 없다. 그동안의 앱의 글은 옛것이다.
+        static constexpr std::chrono::milliseconds answer_wait { 500 };
+
+        // 앱에 보냈고 아직 앱의 글에서 확인하지 못한 변경 하나다.
+        struct change
+        {
+            enum class action
+            {
+                insert,
+                backspace,
+                delete_word_left,
+                // 글 전체를 바꾼다. 글이 `base`와 같을 때만 듣는다 (`text_edit_request::base`).
+                replace,
+            };
+
+            action kind { action::insert };
+            std::u8string text {};
+            std::size_t caret { 0 };
+            std::size_t anchor { 0 };
+            std::shared_ptr<const std::u8string> base {};
+            // 편집의 번호다. 창의 글자 경로로 간 글자는 0이다.
+            std::uint64_t sequence { 0 };
+            // 이 표까지 처리한 tree에는 이 변경이 처리돼 있다. 아직 모르면 `unknown_ticket`이다.
+            std::uint64_t ticket { 0 };
+            // 글자를 실은 입력의 표다 (`character_typed_event::report_ticket`). 편집은 0이다.
+            std::uint64_t input { 0 };
+            // 앱이 처리한 것을 보았는데 번호가 오지 않은 때다.
+            std::optional<clock::time_point> handled_at {};
+        };
+
+        static constexpr std::uint64_t unknown_ticket { std::numeric_limits<std::uint64_t>::max() };
+
+        // `follow`의 답이다.
+        enum class step
+        {
+            // 할 일이 없다.
+            keep,
+            // 조합이 설 글이 바뀌었다. 조합 표시를 다시 보낸다.
+            redraw,
+            // 앱이 글을 바꿨다. 조합을 버리고 입력기에 `ground()`를 싣는다 (`loaded`).
+            discard,
+            // 조합이 없다. 입력기에 `ground()`를 싣는다 (`loaded`). `active()`가 거짓이면 갈림이 끝났다.
+            load,
+        };
+
+        // 조합 글을 앱의 글 위에 얹은 문서다.
+        struct placement
+        {
+            text_input_document document {};
+            // 입력기 문서의 offset을 이 문서의 offset으로 옮긴다.
+            [[nodiscard]] std::size_t map(std::size_t offset) const noexcept;
+
+            std::size_t source { 0 };
+            std::size_t target { 0 };
+            std::size_t length { 0 };
+        };
+
+        [[nodiscard]] bool active() const noexcept
+        {
+            return active_;
+        }
+
+        // 답을 모르는 입력이 남았는가다.
+        [[nodiscard]] bool awaiting_input() const noexcept
+        {
+            return awaiting_;
+        }
+
+        // 갈림을 시작한다. 이미 시작했으면 아무 일도 없다.
+        //  - `app`은 앱의 확정 글, `rest`는 조합을 뺀 입력기의 문서, `sent`는 답을 기다리는 편집이다.
+        void begin(const text_input_document& app, const text_input_document& rest, std::vector<change> sent);
+        void end() noexcept;
+
+        // 결과를 모르는 입력을 보냈다. `ticket`은 그 입력에 단 표다.
+        void note_input(std::uint64_t ticket, clock::time_point now) noexcept;
+        // 창의 글자 경로로 간 글자다. 하는 일을 알므로 앱의 글에 미리 얹는다. `rest`는 그 글자까지 넣은 입력기의 문서다.
+        void note_character(char32_t character, std::uint64_t ticket, const text_input_document& rest);
+        // input thread가 `ticket`까지의 입력을 처리했다. `posted`는 지금까지 앱 inbox가 받은 마지막 표다.
+        void note_report(std::uint64_t ticket, std::uint64_t posted) noexcept;
+        // UI thread가 글을 바꾸는 메시지를 앱에 곧바로 보냈다 (붙여넣기). `posted`는 그 메시지까지의 표다.
+        void note_posted(std::uint64_t posted) noexcept;
+
+        // 앱의 글을 다시 보았다. `handled`는 그 글을 실은 tree가 처리한 표, `posted`는 앱 inbox가 받은 마지막 표다.
+        //  - `shown`은 조합을 담은 입력기의 문서다. 조합이 없으면 비운다.
+        [[nodiscard]] step follow(const text_input_document& committed, std::uint64_t handled, std::uint64_t posted, clock::time_point now, const text_input_document* shown);
+        // 조합이 설 앱의 글이다. 보냈고 아직 돌아오지 않은 변경까지 얹혀 있다.
+        [[nodiscard]] const text_input_document& ground() const noexcept
+        {
+            return ground_;
+        }
+        // 입력기에 `ground()`를 실었다.
+        void loaded();
+
+        // 조합을 담은 입력기의 문서를 앱의 글 위에 얹는다. 옮길 수 없는 조합이면 nullopt다.
+        [[nodiscard]] std::optional<placement> place(const text_input_document& shown) const;
+        // 입력기가 확정한 문서를 앱에 보낼 편집으로 옮긴다. 보낼 것이 없으면 nullopt다. `target`은 부르는 쪽이 채운다.
+        //  - 보낸 뒤 `note_sent`로 그 메시지까지의 표를 알린다.
+        //  - `written`은 입력기가 글을 썼는가다. 선택만 옮겼으면 고른 글이 새로 넣은 글로 보여 앱의 caret에 한 번 더 들어간다.
+        //    고른 글과 같은 글을 다시 친 것과는 문서만으로 갈리지 않는다.
+        [[nodiscard]] std::optional<text_edit_request> commit(const text_input_document& shown, std::uint64_t sequence, bool written = true);
+        void note_sent(std::uint64_t posted) noexcept;
+
+        // 한도로 끝나는 기다림의 끝이다. host는 늦어도 이때 `follow`를 다시 부른다. 없으면 nullopt다.
+        [[nodiscard]] std::optional<clock::time_point> deadline() const noexcept;
+
+    private:
+        // `shown`에서 고른 구간을 대신한 글이다. 다른 곳까지 바꿨으면 nullopt다.
+        [[nodiscard]] std::optional<std::u8string_view> inserted(const text_input_document& shown) const noexcept;
+        // 앱이 처리한 것이 확실한 앞쪽 변경의 수다.
+        [[nodiscard]] std::size_t answered(const text_input_document& committed, std::uint64_t handled, bool guessing, clock::time_point now, bool& late);
+        // 표나 번호로는 모르지만 돌아온 글에 이미 들어 있는 변경까지 센다. 번호를 돌려주지 않는 앱은 여러 편집을 한꺼번에 답할 수 있다.
+        [[nodiscard]] std::size_t landed(const text_input_document& committed, std::uint64_t handled, std::size_t known) const;
+
+        bool active_ { false };
+        // 결과를 모르는 입력의 답을 기다린다. 마지막 입력 하나만 든다. 그 답이 오면 앞의 것도 모두 왔다.
+        bool awaiting_ { false };
+        std::uint64_t input_ { 0 };
+        // 이 표까지 처리한 tree에 그 입력의 결과가 실린다. 알림이 오기 전에는 `unknown_ticket`이다.
+        std::uint64_t input_ticket_ { 0 };
+        clock::time_point report_deadline_ {};
+
+        // 조합을 뺀 입력기의 문서다. 조합 중에는 바뀌지 않는다.
+        text_input_document rest_ {};
+        // 앱에서 마지막으로 본 확정 글과, 거기에 `sent_`를 얹은 글이다.
+        text_input_document app_ {};
+        text_input_document ground_ {};
+        std::vector<change> sent_ {};
+        std::uint64_t seen_sequence_ { 0 };
+        // 처리된 것으로 보고 놓은 편집의 마지막 번호다. 앱이 뒤늦게 그 번호를 돌려주면 앱이 바꾼 글이 아니라 그 답이다.
+        std::uint64_t released_ { 0 };
+    };
+}

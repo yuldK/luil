@@ -100,6 +100,7 @@ add_executable(luil_core_tests
     multi_item_drag_tests.cpp
     notification_queue_tests.cpp
     number_input_tests.cpp
+    composition_overlay_tests.cpp
     overlay_input_tests.cpp
     palette_role_raster_tests.cpp
     page_transition_tests.cpp
