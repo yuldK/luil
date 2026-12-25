@@ -357,9 +357,8 @@ namespace demo {
         int cards_ { 0 };
     };
 
-    // `heading_level`이 0보다 크면 화면 읽기가 건너뛰어 서는 제목이다 (`label_config::heading_level`). 페이지 제목은 `page_title_level`,
-    // 카드와 구역의 제목은 `section_title_level`이다.
-    [[nodiscard]] std::unique_ptr<luil::label_element> make_label(luil::ui_element_id id, std::u8string text, float font_size, luil::label_color_role color, int heading_level = 0);
+    // 한 줄 글이다. 제목은 `make_sentence`로 세운다.
+    [[nodiscard]] std::unique_ptr<luil::label_element> make_label(luil::ui_element_id id, std::u8string text, float font_size, luil::label_color_role color);
 
     // --- 검색 칸이 달린 메뉴 popup ---
     // popup은 keyboard focus를 받지 못해 자기 IME session이 없다.

@@ -120,6 +120,9 @@ namespace demo {
         luil::text_block_layout layout_ {};
     };
 
+    // 폭에서 줄을 바꾸는 글이다. 제목도 이 함수로 세운다.
+    //  - `heading_level`이 0보다 크면 화면 읽기가 건너뛰어 서는 제목이다 (`sentence_config::heading_level`). 데스크톱 데모의 페이지
+    //    제목은 `page_title_level`, 카드와 구역의 제목은 `section_title_level`이다 (`demo/common.h`).
     [[nodiscard]] inline std::unique_ptr<sentence_element> make_sentence(luil::ui_element_id id, std::u8string text, const float font_size, const luil::label_color_role color, const float row_height,
         const int heading_level = 0)
     {
