@@ -81,6 +81,13 @@ namespace luil::win32 {
         //    그렇다. 앱이 답하거나, 다른 글을 싣거나, 초안을 새로 짓거나, 초점이 칸을 떠나면 끝난다.
         void synchronize(std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now());
 
+        // 시간으로 끝나는 기다림의 끝이다. 늦어도 이때 `synchronize`를 다시 불러야 한다. 시간으로 끝나지 않으면 nullopt다.
+        [[nodiscard]] std::optional<std::chrono::steady_clock::time_point> wait_deadline() const;
+        // 창에 거는 그 기다림의 타이머다. 기다림이 끝날 때 frame이 온다는 보장이 없어(커서 깜빡임을 끈 창) 스스로 깨어난다.
+        //  - 위의 끝이 바뀔 때마다 session이 걸고 푼다. 창의 `WM_TIMER`에 이 번호가 오면 표면이 `wait_elapsed`를 부른다.
+        static constexpr UINT_PTR wait_timer_id { 7 };
+        void wait_elapsed();
+
         // 이 session이 붙은 HWND의 keyboard focus 수명이다.
         // focus를 잃으면 진행 중인 조합을 TSF를 통해 끝내고 문서를 떼며,
         // 다시 얻어도 host의 논리 text focus가 없으면 문서를 붙이지 않는다.

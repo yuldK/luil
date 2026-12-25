@@ -288,12 +288,27 @@ namespace luil::win32 {
                     if (untouched && pending_.back().sent_change.ticket != 0)
                         waits = unhandled || now < *handled_since_ + tsf_input_session::acknowledge_wait;
                 }
+                // 글이 그대로인 동안 앱의 처리를 기다리는 것은 시간으로 끝나지 않는다.
+                if (awaiting_only_characters())
+                    wait_end_ = composing_ ? std::nullopt : std::optional { pending_deadline_ };
+                else if (untouched && pending_.back().sent_change.ticket != 0)
+                    wait_end_ = unhandled ? std::nullopt : std::optional { *handled_since_ + tsf_input_session::acknowledge_wait };
+                else
+                    wait_end_ = untouched && committed.applied_sequence != 0 ? std::nullopt : std::optional { pending_deadline_ };
                 if (waits == false)
                     pending_.clear();
                 return waits;
             }
 
             // 답을 기다리는 것이 글자 경로의 글자뿐인가다.
+            // 시간으로 끝나는 기다림의 끝이다.
+            [[nodiscard]] std::optional<std::chrono::steady_clock::time_point> wait_deadline() const noexcept
+            {
+                if (overlay_.active())
+                    return overlay_.deadline();
+                return pending_.empty() ? std::nullopt : wait_end_;
+            }
+
             [[nodiscard]] bool awaiting_only_characters() const noexcept
             {
                 return pending_.empty() == false && std::ranges::all_of(pending_, [](const pending_input& input) { return input.sequence == 0; });
@@ -411,7 +426,10 @@ namespace luil::win32 {
                 base_ = std::make_shared<const std::u8string>(draft.text);
                 pending_.push_back({ 0, base_, now, {} });
                 if (awaiting_only_characters())
+                {
                     pending_deadline_ = now + character_wait();
+                    wait_end_ = pending_deadline_;
+                }
 
                 const long old_length { acp_length(document_.text) };
                 document_.text = std::move(draft.text);
@@ -580,6 +598,8 @@ namespace luil::win32 {
                 rest_ = document_;
                 host_->post_edit(std::move(edit));
                 pending_.back().sent_change.ticket = host_->posted_ticket();
+                // 표를 알면 앱이 처리한 것을 본 때부터 센다.
+                wait_end_ = pending_.back().sent_change.ticket == 0 ? std::optional { pending_deadline_ } : std::nullopt;
             }
 
             // 조합을 끝내며 확정된 글을 보낸다.
@@ -1213,6 +1233,8 @@ namespace luil::win32 {
             // 글자 경로로 먼저 넣었고 앱의 글에 든 것을 아직 보지 못한 글자의 종류다.
             std::u32string typed_ {};
             std::chrono::steady_clock::time_point pending_deadline_ {};
+            // 지금 기다림이 시간으로 끝나는 때다. 앱이 답할 때까지 두는 기다림이면 비어 있다.
+            std::optional<std::chrono::steady_clock::time_point> wait_end_ {};
             // 앱이 마지막 편집에 답하는 데 걸린 시간이다.
             std::chrono::steady_clock::duration answer_time_ { tsf_input_session::acknowledge_wait };
             // 마지막으로 본 앱의 번호와 글이다. 글은 입력을 기다리는 동안에만 뜻이 있다.
@@ -1264,6 +1286,7 @@ namespace luil::win32 {
 
         ~implementation()
         {
+            disarm_wait();
             set_ime_detached(false);
             finish_composition();
             if (thread_manager_ != nullptr)
@@ -1395,6 +1418,32 @@ namespace luil::win32 {
         {
             window_focused_ = focused;
             synchronize(std::chrono::steady_clock::now());
+        }
+
+        [[nodiscard]] std::optional<std::chrono::steady_clock::time_point> wait_deadline() const
+        {
+            return store_ != nullptr ? store_->wait_deadline() : std::nullopt;
+        }
+
+        // 기다림의 끝에 맞춰 타이머를 걸거나 푼다. 끝이 그대로면 두어, 키를 이어 쳐도 다시 걸지 않는다.
+        void arm_wait()
+        {
+            const std::optional<std::chrono::steady_clock::time_point> deadline { wait_deadline() };
+            if (window_ == nullptr || deadline == armed_wait_)
+                return;
+            disarm_wait();
+            if (deadline.has_value() == false)
+                return;
+            const auto remaining { std::chrono::ceil<std::chrono::milliseconds>(*deadline - std::chrono::steady_clock::now()).count() };
+            if (SetTimer(window_, tsf_input_session::wait_timer_id, static_cast<UINT>(std::max<long long>(remaining, USER_TIMER_MINIMUM)), nullptr) != 0)
+                armed_wait_ = deadline;
+        }
+
+        void disarm_wait() noexcept
+        {
+            if (armed_wait_.has_value())
+                KillTimer(window_, tsf_input_session::wait_timer_id);
+            armed_wait_.reset();
         }
 
         [[nodiscard]] bool handle_key(const UINT message, const WPARAM word_parameter, const LPARAM long_parameter)
@@ -1541,6 +1590,8 @@ namespace luil::win32 {
         bool window_focused_ { false };
         // 암호 칸 때문에 창의 IME 문맥을 떼어 둔 동안 참이다.
         bool ime_detached_ { false };
+        // 창에 걸어 둔 타이머가 깨울 때다.
+        std::optional<std::chrono::steady_clock::time_point> armed_wait_ {};
         ITfThreadMgr2* thread_manager_ { nullptr };
         ITfKeystrokeMgr* keystroke_manager_ { nullptr };
         ITfDocumentMgr* inactive_document_manager_ { nullptr };
@@ -1568,41 +1619,61 @@ namespace luil::win32 {
     void tsf_input_session::synchronize(const std::chrono::steady_clock::time_point now)
     {
         impl_->synchronize(now);
+        impl_->arm_wait();
+    }
+
+    std::optional<std::chrono::steady_clock::time_point> tsf_input_session::wait_deadline() const
+    {
+        return impl_->wait_deadline();
+    }
+
+    void tsf_input_session::wait_elapsed()
+    {
+        impl_->disarm_wait();
+        synchronize();
     }
 
     void tsf_input_session::set_window_focused(const bool focused)
     {
         impl_->set_window_focused(focused);
+        impl_->arm_wait();
     }
 
     bool tsf_input_session::handle_key(const UINT message, const WPARAM word_parameter, const LPARAM long_parameter)
     {
-        return impl_->handle_key(message, word_parameter, long_parameter);
+        const bool eaten { impl_->handle_key(message, word_parameter, long_parameter) };
+        impl_->arm_wait();
+        return eaten;
     }
 
     void tsf_input_session::note_typed_character(const char32_t character, const std::uint64_t ticket)
     {
         impl_->note_typed_character(character, ticket);
+        impl_->arm_wait();
     }
 
     void tsf_input_session::note_key(const std::uint64_t ticket)
     {
         impl_->note_key(ticket);
+        impl_->arm_wait();
     }
 
     void tsf_input_session::note_input_report(const std::uint64_t ticket)
     {
         impl_->note_input_report(ticket);
+        impl_->arm_wait();
     }
 
     void tsf_input_session::note_posted_edit()
     {
         impl_->note_posted_edit();
+        impl_->arm_wait();
     }
 
     void tsf_input_session::commit_composition()
     {
         impl_->commit_composition();
+        impl_->arm_wait();
     }
 
     bool tsf_input_session::composing() const noexcept
