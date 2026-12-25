@@ -263,13 +263,14 @@ namespace luil {
         class table_row_element final : public ui_element
         {
         public:
-            table_row_element(const table_element& table, const virtual_list_item& item, const std::size_t index, const bool selected)
+            table_row_element(const table_element& table, const virtual_list_item& item, const std::size_t index, const bool selected, const row_fill_shape hover_shape)
                 : ui_element { ui_element_id { ui_element_kind::table_row, part_owner(table.config().owner, item.key) } }
                 , table_ { &table }
                 , key_ { item.key }
                 , depth_ { item.depth }
                 , body_ { ui_element_kind::virtual_list, table.config().owner }
                 , row_id_ { virtual_list_row_id(table.config().owner, item.key) }
+                , hover_shape_ { hover_shape }
             {
                 set_clip_children(true);
                 const table_config& config { table.config() };
@@ -443,6 +444,20 @@ namespace luil {
                 draw_cell_cursor(context, interaction, scale);
             }
 
+            // 표가 행 위에 그은 세로 선(`line`) 가운데 이 행의 채움에 덮인 구간을 `ink`로 덧긋는다.
+            //  - 채움의 모양 그대로 덧긋는다. 고른 자리 모양의 채움은 행의 위아래를 비우고, 그 틈의 바탕은 창 바탕이라
+            //    짝 색이 묻힌다.
+            void draw_line_on_fill(draw_context& context, const interaction_snapshot& interaction, const rect_f& line, const ui_color ink) const
+            {
+                if (row_filled(context, interaction) == false)
+                    return;
+                context.canvas.save();
+                context.canvas.clipRect(SkRect::MakeXYWH(line.x, line.y, line.width, line.height));
+                // 놓을 자리의 채움은 언제나 행 전체다.
+                draw_row_fill(context, bounds(), solid_paint(ink), dropping_here(interaction) ? row_fill_shape::full : hover_shape_);
+                context.canvas.restore();
+            }
+
             [[nodiscard]] access_info accessibility() const override
             {
                 // 구조다. 행 자신(DataItem)은 가상 목록의 행이 낸다.
@@ -467,16 +482,23 @@ namespace luil {
                 float inset { 0.0f };
             };
 
-            // 이 행의 글, 커서 테, 부품이 채움의 짝 색이어야 하는가다. 채움은 가상 목록의 행이 깔며 판정 차례도 그것과 같다.
+            // 끌던 것을 이 행에 놓을 수 있어 놓을 자리의 채움이 섰는가다.
+            [[nodiscard]] bool dropping_here(const interaction_snapshot& interaction) const noexcept
+            {
+                const std::optional<drag_visual>& drag { interaction.drag };
+                return drag.has_value() && drag->payload.suppress_drop_highlight == false && drag->hovered_drop_target == row_id_;
+            }
+
+            // 이 행의 글, 커서 테, 부품, 그 위를 지나는 고정 열의 경계선이 채움의 짝 색이어야 하는가다. 채움은 가상 목록의
+            // 행이 깔며 판정 차례도 그것과 같다.
             //  - 놓을 자리의 채움은 고른 행에도 서고 고대비에서만 highlight다.
             //  - 끌려 나간 행의 hover·눌림 채움은 흐려 쉼의 색이 읽힌다. 끄는 동안에도 hover는 포인터를 따라가므로
             //    다른 행의 채움은 온전하다.
             [[nodiscard]] bool row_filled(const draw_context& context, const interaction_snapshot& interaction) const noexcept
             {
-                const std::optional<drag_visual>& drag { interaction.drag };
-                if (drag.has_value() && drag->payload.suppress_drop_highlight == false && drag->hovered_drop_target == row_id_)
+                if (dropping_here(interaction))
                     return drop_fill_takes_pair(context, true);
-                if (drag.has_value() && drag->payload.carries(body_, key_))
+                if (interaction.drag.has_value() && interaction.drag->payload.carries(body_, key_))
                     return false;
                 return fill_row_.has_value() && hover_fill_shown(interaction, *fill_row_, enabled());
             }
@@ -575,6 +597,8 @@ namespace luil {
             ui_element_id row_id_ {};
             // hover·눌림 채움을 깔 수 있는 행이면 그 가상 목록 행의 자리표다.
             std::optional<ui_element_id> fill_row_ {};
+            // 그 채움의 모양이다. 행 모델은 본문으로 옮겨 가 표의 config에 남지 않으므로 행이 든다.
+            row_fill_shape hover_shape_ { row_fill_shape::selection };
             std::vector<std::u8string> texts_ {};
             // 열마다 글과 앱의 칸이 밀리는 거리다 (들여쓰기·삼각형·체크박스, 논리 픽셀).
             std::vector<float> leads_ {};
@@ -583,6 +607,20 @@ namespace luil {
             // 흐르는 열의 부품을 담은 레인이다 (고정 열이 있을 때만 서고, 자식 끝에 있다).
             table_lane_element* lane_ { nullptr };
         };
+
+        // 본문에 지어진 행들 위의 세로 선을 채움이 깔린 구간만 덧긋는다. 행은 본문의 스크롤 창과 레인 아래에 있다.
+        void draw_line_on_filled_rows(const ui_element& from, draw_context& context, const interaction_snapshot& interaction, const rect_f& line, const ui_color ink)
+        {
+            for (const std::unique_ptr<ui_element>& child : from.children())
+            {
+                if (child->visible() == false)
+                    continue;
+                if (const auto* const row { dynamic_cast<const table_row_element*>(child.get()) }; row != nullptr)
+                    row->draw_line_on_fill(context, interaction, line, ink);
+                else
+                    draw_line_on_filled_rows(*child, context, interaction, line, ink);
+            }
+        }
 
         // 머리글의 부품을 누르면 초점이 본문 목록에 선다.
         // 자리가 아닌 것을 누르면 초점이 거둬지는데(`apply_press_focus`), 정렬하려고 머리글을 누른 뒤 ↓가 죽으면
@@ -1320,8 +1358,8 @@ namespace luil {
         rows.role = access_role::table;
         rows.row_role = access_role::data_item;
         // 행 내용이 표의 열 자리를 읽는다. 표는 그 행들을 담은 본문을 소유하므로 행보다 먼저 사라지지 않는다.
-        rows.build_row = [this](const virtual_list_item& item, const std::size_t index, const bool selected) -> std::unique_ptr<ui_element> {
-            return std::make_unique<table_row_element>(*this, item, index, selected);
+        rows.build_row = [this, hover_shape = rows.hover_shape](const virtual_list_item& item, const std::size_t index, const bool selected) -> std::unique_ptr<ui_element> {
+            return std::make_unique<table_row_element>(*this, item, index, selected, hover_shape);
         };
         auto body { std::make_unique<virtual_list_element>(std::move(rows)) };
         body_ = body.get();
@@ -1928,7 +1966,12 @@ namespace luil {
             return;
         const rect_f rows { body_->bounds() };
         const float edge { bounds().x + frozen_width_ * scale_ };
-        context.canvas.drawRect(SkRect::MakeXYWH(edge - scale_, rows.y, scale_, rows.height), solid_paint(context.palette.divider));
+        const rect_f line { edge - scale_, rows.y, scale_, rows.height };
+        context.canvas.drawRect(SkRect::MakeXYWH(line.x, line.y, line.width, line.height), solid_paint(context.palette.divider));
+        // 고대비의 행 채움은 highlight라 쉼의 선이 묻힌다. 채움에 덮인 구간만 짝 색으로 덧긋는다.
+        //  - 짝 색이 선의 색과 같은 테마에서는 덧긋지 않는다. 반투명한 선을 두 번 겹치면 진해진다.
+        if (const ui_color ink { ink_over_hover_fill(context, true, context.palette.divider) }; ink != context.palette.divider)
+            draw_line_on_filled_rows(*body_, context, interaction, line, ink);
     }
 
     std::optional<rect_f> table_element::visible_cell_bounds(const rect_f row, const std::size_t column) const noexcept

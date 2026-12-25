@@ -382,7 +382,9 @@ namespace luil {
                     const SkFont font { make_text_font(context, { .size = context.metrics.body_font_size, .weight = context.metrics.font_weights.body_text }) };
                     static_cast<void>(draw_text_within(context.canvas, item_.label, text_left, box.y + centered_text_baseline(font, box.height), text_width, font, foreground));
                 }
-                if (drop_pair == false)
+                // 삼각형은 끄는 동안 행의 채움을 보지 않는다. 고대비의 채움이 깔린 행이면 놓을 자리가 아니라 지나는 행이어도
+                // 행이 짝 색의 팔레트를 준다.
+                if (filled == false || context.theme != color_theme::high_contrast)
                 {
                     draw_children(context, interaction);
                     return;

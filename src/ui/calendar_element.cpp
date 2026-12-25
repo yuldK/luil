@@ -514,9 +514,15 @@ namespace luil {
         else if (enabled() && interaction.hovered == id())
             background = context.palette.button_hover_background;
         context.canvas.drawRRect(SkRRect::MakeRectXY(body, radius, radius), solid_paint(background));
-        // 열림의 테두리는 바탕과 3:1을 넘는 초점 색이다. 고대비의 hover 채움은 그 색과 같은 highlight라 채움 위에서는 짝 색이다.
+        // 열림의 테두리는 바탕과 3:1을 넘는 초점 색이다. 고대비의 hover 채움은 그 색과 같은 highlight라 채움 위에서는
+        // 열린 칸도 닫힌 칸도 짝 색이다.
+        //  - 이 칸은 테두리가 열림의 하나뿐인 표시다. 고대비에서 두 색이 같아지면(채움 위, 또는 highlight가 창 글자색과
+        //    같은 시스템 색) 열린 칸의 테두리를 안쪽으로 한 단계 두껍게 그려 가른다.
         const bool filled { hover_fill_shown(interaction, id(), enabled()) };
-        draw_inset_border(context.canvas, box, radius, scale, config_.open ? ink_over_hover_fill(context, filled, focus_ring_color_of(context.palette)) : context.palette.input_border);
+        const ui_color closed_border { ink_over_hover_fill(context, filled, context.palette.input_border) };
+        const ui_color border { config_.open ? ink_over_hover_fill(context, filled, focus_ring_color_of(context.palette)) : closed_border };
+        const bool thick { config_.open && context.theme == color_theme::high_contrast && border == closed_border };
+        draw_inset_border(context.canvas, box, radius, thick ? 2.0f * scale : scale, border);
 
         // 오른쪽의 달력 아이콘이다. 열림은 테두리가 알리므로 아이콘은 바꾸지 않는다.
         const float icon_width { field_icon_width * scale };
