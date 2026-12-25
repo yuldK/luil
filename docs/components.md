@@ -94,7 +94,7 @@
 | 앱 안 대화 상자의 캡션(제목·닫기·끌어 옮기기) | `dialog_caption_element` | [ui/dialog_elements.h](../include/luil/ui/dialog_elements.h) | [설명](modal-dialog-design.md) |
 | 모바일 앱 바 | `app_bar_element` | [ui/app_bar_element.h](../include/luil/ui/app_bar_element.h) | [설명](app-bar-design.md) |
 | 플랫폼 성질 | `ui_platform`, `current_ui_platform` | [ui/ui_platform.h](../include/luil/ui/ui_platform.h) | [설명](app-bar-design.md) |
-| 알림과 만료 | `toast_stack_element` | [ui/toast_element.h](../include/luil/ui/toast_element.h) | [설명](concepts/ui-element.md) · [닫기·키보드·시계 멈춤](info-bar-design.md#토스트) · [가운데 자리·단추 폭·줄 수](control-detail-design.md#토스트의-가운데-자리-단추-폭-줄-수) |
+| 알림과 만료 | `toast_stack_element`, `toast_element`(토스트 한 장) | [ui/toast_element.h](../include/luil/ui/toast_element.h) | [설명](concepts/ui-element.md) · [닫기·키보드·시계 멈춤](info-bar-design.md#토스트) · [가운데 자리·단추 폭·줄 수](control-detail-design.md#토스트의-가운데-자리-단추-폭-줄-수) |
 | 남아 있는 상태 알림(심각도 글리프·제목·줄이 바뀌는 본문·동작·닫기) | `info_bar_element`, `info_bar_config` | [ui/info_bar_element.h](../include/luil/ui/info_bar_element.h) | [설명](info-bar-design.md) |
 | 대상을 꼬리로 가리키는 상주 안내(덮개·비modal, 행동 단추 둘, 네 방향 자리) | `teaching_tip_element`, `teaching_tip_target`, `place_field_popup_at_side` | [ui/teaching_tip_element.h](../include/luil/ui/teaching_tip_element.h) · [ui/field_popup.h](../include/luil/ui/field_popup.h) | [설명](teaching-tip-design.md) |
 | 알림 심각도(토스트·정보 막대 공용) | `ui_severity` | [ui/severity.h](../include/luil/ui/severity.h) | [설명](info-bar-design.md) |
