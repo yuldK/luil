@@ -32,7 +32,9 @@ namespace luil {
     enum class dock_placement { center, left, right, top, bottom };
     // resize는 분할의 비율이고 resize_floating은 떠 있는 묶음의 크기다. 떠 있는 묶음 안을 다시 나눌 수 있어
     // 같은 key가 둘 다의 대상이 된다.
-    enum class dock_operation { select, move, detach, resize, raise, reposition, resize_floating };
+    // resize_to는 분할의 비율을 `dock_command::ratio`로 정한다. 변화량인 resize와 달리 다시 짓기 전의 tree에서 거듭 와도
+    // 마지막 값이 남는다. 보조 기술이 분할 손잡이의 값을 정할 때 온다.
+    enum class dock_operation { select, move, detach, resize, raise, reposition, resize_floating, resize_to };
 
     // 떠 있는 묶음의 크기를 바꿀 때의 한 변 하한(논리 픽셀)이다. `dock_command::minimum`이 0 이하일 때 쓴다.
     inline constexpr float dock_floating_minimum { 80.0f };
@@ -60,6 +62,8 @@ namespace luil {
         size_f area {};
         // resize_floating이 지키는 한 변의 하한(논리 픽셀)이다. 0 이하면 `dock_floating_minimum`이다.
         float minimum { 0.0f };
+        // resize_to가 정하는 분할의 비율(앞 칸의 몫)이다. resize처럼 0.05~0.95로 묶는다.
+        float ratio { 0.5f };
     };
 
     [[nodiscard]] bool valid_dock_layout(const dock_layout& layout);
