@@ -1122,6 +1122,75 @@ TEST_CASE("Svg content whose work outgrows what is written is refused by count",
         REQUIRE(opens(cards(25, 2)));
     }
 
+    SECTION("a blur whose result is received again is drawn again")
+    {
+        // 밀어 다시 받으면 Skia가 앞에 그린 것을 쓰지 못한다. 흐림 `length`개를 이은 결과를 받는다.
+        const auto blurred = [](const int length) {
+            std::string text {};
+            for (int index { 1 }; index < length; ++index)
+                text += R"(<feGaussianBlur stdDeviation="9"/>)";
+            return text + R"(<feGaussianBlur stdDeviation="9" result="r"/>)";
+        };
+        const auto used = [](const std::string& primitives, const int users) {
+            std::string text { "<defs><filter id=\"f\">" + primitives + "</filter></defs>" };
+            for (int index { 0 }; index < users; ++index)
+                text += R"svg(<rect width="4" height="4" filter="url(#f)"/>)svg";
+            return svg_with(text);
+        };
+        const auto moved = [](const std::string& result, const int count) {
+            std::string text { result };
+            std::string nodes {};
+            for (int index { 0 }; index < count; ++index)
+            {
+                const std::string name { "o" + std::to_string(index) };
+                text += "<feOffset in=\"r\" dx=\"" + std::to_string(index) + "\" result=\"" + name + "\"/>";
+                nodes += "<feMergeNode in=\"" + name + "\"/>";
+            }
+            return text + "<feMerge>" + nodes + "</feMerge>";
+        };
+        REQUIRE(opens(used(moved(blurred(1), 3424), 1)));
+        REQUIRE(opens(used(moved(blurred(1), 3425), 1)) == false);
+        REQUIRE(opens(used(moved(blurred(2), 472), 1)));
+        REQUIRE(opens(used(moved(blurred(2), 473), 1)) == false);
+        REQUIRE(opens(used(moved(blurred(3), 142), 1)));
+        REQUIRE(opens(used(moved(blurred(3), 143), 1)) == false);
+
+        // 단마다 밀어 원본과 합치면 단마다 두 배다. 첫 입력을 적지 않아 바로 앞의 것을 받는 것도 같다.
+        for (const std::string_view step : { R"(<feOffset in="r" dx="1" result="o"/><feBlend in="r" in2="o" result="r"/>)", R"(<feOffset dx="1" result="o"/><feBlend in2="r" result="r"/>)" })
+        {
+            CAPTURE(step);
+            const auto doubled = [step](const std::string& result, const int length) {
+                std::string text { result };
+                for (int index { 0 }; index < length; ++index)
+                    text += step;
+                return text;
+            };
+            REQUIRE(opens(used(doubled(blurred(1), 11), 1)));
+            REQUIRE(opens(used(doubled(blurred(1), 12), 1)) == false);
+            REQUIRE(opens(used(doubled(blurred(2), 8), 1)));
+            REQUIRE(opens(used(doubled(blurred(2), 9), 1)) == false);
+            REQUIRE(opens(used(doubled(blurred(3), 7), 1)));
+            REQUIRE(opens(used(doubled(blurred(3), 8), 1)) == false);
+        }
+
+        // 모듈은 빈칸만 다른 이름을 다른 이름으로 읽는다. 뒤에 그런 이름을 적어 앞의 흐림을 가려도 거듭 받는 것으로 센다.
+        const std::string hidden { blurred(1) + R"(<feOffset in="SourceGraphic" result="r "/>)" };
+        REQUIRE(opens(used(moved(hidden, 3400), 1)));
+        REQUIRE(opens(used(moved(hidden, 3425), 1)) == false);
+
+        // 한 번만 받는 것은 흐림 하나의 값 그대로다. primitive 하나가 같은 결과를 여럿 받는 것과, 입력을 받지 않는
+        // primitive가 사이에 낀 것과, 그림자마다 같은 이름을 다시 쓰는 것도 그렇다.
+        REQUIRE(opens(used(blurred(1) + R"(<feOffset dx="1"/><feBlend in2="SourceGraphic"/>)", 3831)));
+        REQUIRE(opens(used(blurred(1) + R"(<feOffset dx="1"/><feBlend in2="SourceGraphic"/>)", 3832)) == false);
+        REQUIRE(opens(used(blurred(3) + R"(<feOffset dx="1"/><feBlend in2="SourceGraphic"/>)", 144)));
+        REQUIRE(opens(used(blurred(1) + R"(<feMerge><feMergeNode in="r"/><feMergeNode in="r"/><feMergeNode in="r"/><feMergeNode in="r"/></feMerge>)", 2700)));
+        REQUIRE(opens(used(R"(<feGaussianBlur in="SourceAlpha" stdDeviation="3"/><feOffset dy="2" result="o"/><feFlood flood-color="#000"/><feComposite in2="o" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>)", 3000)));
+        std::string shadows {};
+        for (int index { 0 }; index < 6; ++index)
+            shadows += "<feGaussianBlur in=\"SourceAlpha\" stdDeviation=\"3\" result=\"b\"/><feOffset in=\"b\" dy=\"2\" result=\"o\"/><feBlend in=\"o\" in2=\"" + std::string { index == 0 ? "SourceGraphic" : "s" } + "\" result=\"s\"/>";
+        REQUIRE(opens(used(shadows, 3600)));
+    }
+
     SECTION("a filter that reads the paint draws its pattern again every time")
     {
         // 도형 `shapes`개짜리 pattern으로 칠한 요소 여럿이 filter 하나를 쓴다.
