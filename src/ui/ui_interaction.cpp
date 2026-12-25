@@ -4787,8 +4787,10 @@ namespace luil {
                     if (tooltip_pressed_content_ != nullptr)
                     {
                         std::vector<input_action> actions {};
-                        if (value.button != tooltip_pressed_button_ && value.cancelled == false)
-                            return actions;
+                        // 뗌은 제 단추의 누름만 끝낸다. 다른 단추의 취소된 뗌은 tooltip 밖에서 누른 것의 끝일 수 있어 보통
+                        // 길로 넘긴다.
+                        if (value.button != tooltip_pressed_button_)
+                            return value.cancelled ? std::nullopt : std::optional { std::move(actions) };
                         if (snapshot_.tooltip.has_value() && snapshot_.tooltip->surface == value.surface && value.cancelled == false)
                         {
                             auto& state { *snapshot_.tooltip };
