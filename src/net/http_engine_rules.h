@@ -247,6 +247,17 @@ namespace luil::net {
         return error == std::errc {} && end == first + text.size() ? value : 0u;
     }
 
+    // 끝났다고 온 몸이 선언한 길이보다 짧은가. 상대가 연결을 곱게 닫으면 몸의 끝만 알리는 전송(WinHTTP)이 있어, 잘린 몸을
+    // 온전한 답과 가르는 자리다.
+    //  - `decoded`는 플랫폼이 압축을 풀어 건넨 답인가다. 그때의 길이는 푼 크기가 아니라 견주지 않는다.
+    //  - 덩어리로 오는 답의 길이 줄은 뜻이 없고, 못 읽는 길이는 모르는 길이다. 둘 다 견주지 않는다.
+    [[nodiscard]] inline bool response_body_is_short(const http_method method, const int status, const std::span<const http_header> headers, const bool decoded, const std::size_t received) noexcept
+    {
+        if (response_has_body(method, status) == false || decoded || find_header(headers, u8"transfer-encoding").empty() == false)
+            return false;
+        return received < content_length_or_zero(find_header(headers, u8"content-length"));
+    }
+
     // 방금 끝난 회차가 되풀이의 마지막인가. `rounds`는 그 회차까지 띄운 수다. 정한 횟수를 채웠거나 되풀이해도 같은
     // 실패면 마지막이다.
     [[nodiscard]] inline bool heartbeat_round_is_last(const http_heartbeat& schedule, const std::uint64_t rounds, const http_error_kind failure) noexcept

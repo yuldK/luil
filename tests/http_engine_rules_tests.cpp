@@ -238,6 +238,38 @@ TEST_CASE("A Content-Length that cannot be read is an unknown length", "[net][me
         CHECK(content_length_or_zero(text) == 0u);
 }
 
+TEST_CASE("A body that ends before its declared length is short", "[net][message]")
+{
+    using luil::net::http_header;
+    using luil::net::http_method;
+    using luil::net::response_body_is_short;
+
+    const std::vector<http_header> declared { { u8"Content-Length", u8"4096" } };
+    CHECK(response_body_is_short(http_method::get, 200, declared, false, 0u));
+    CHECK(response_body_is_short(http_method::get, 200, declared, false, 4095u));
+    CHECK(response_body_is_short(http_method::extension, 207, declared, false, 16u));
+    CHECK(response_body_is_short(http_method::post, 500, declared, false, 16u));
+    CHECK_FALSE(response_body_is_short(http_method::get, 200, declared, false, 4096u));
+
+    // 몸이 없는 답의 길이는 오지 않을 몸의 크기고, 푼 몸의 길이는 압축된 크기다.
+    CHECK_FALSE(response_body_is_short(http_method::head, 200, declared, false, 0u));
+    CHECK_FALSE(response_body_is_short(http_method::get, 304, declared, false, 0u));
+    CHECK_FALSE(response_body_is_short(http_method::get, 200, declared, true, 16u));
+
+    const std::vector<http_header> chunked { { u8"Content-Length", u8"4096" }, { u8"transfer-encoding", u8"chunked" } };
+    CHECK_FALSE(response_body_is_short(http_method::get, 200, chunked, false, 16u));
+    CHECK_FALSE(response_body_is_short(http_method::get, 200, {}, false, 0u));
+    for (const std::u8string_view text : { std::u8string_view { u8"abc" }, std::u8string_view { u8"-1" }, std::u8string_view { u8"99999999999999999999999" }, std::u8string_view { u8"5, 9" } })
+    {
+        const std::vector<http_header> unreadable { { u8"Content-Length", std::u8string { text } } };
+        CHECK_FALSE(response_body_is_short(http_method::get, 200, unreadable, false, 0u));
+    }
+
+    // 같은 이름이 여럿이면 첫 줄이다. 전송이 몸을 끊는 줄과 같다.
+    const std::vector<http_header> twice { { u8"Content-Length", u8"5" }, { u8"Content-Length", u8"9" } };
+    CHECK_FALSE(response_body_is_short(http_method::get, 200, twice, false, 5u));
+}
+
 TEST_CASE("A heartbeat ends at its last round or at a failure that cannot change", "[net][client]")
 {
     using luil::net::heartbeat_round_is_last;

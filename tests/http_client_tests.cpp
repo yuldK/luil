@@ -1063,6 +1063,58 @@ TEST_CASE("http client reports a truncated body as a lost connection", "[net][cl
     CHECK(response.body.data().empty());
 }
 
+// 상대가 연결을 곱게(FIN) 닫아 선언한 길이보다 적게 온 몸이다. 전송이 오류 없이 몸의 끝만 알려도 온전한 답이 아니다.
+TEST_CASE("http client reports a body shorter than its Content-Length as a lost connection", "[net][client]")
+{
+    const std::size_t sent { GENERATE(std::size_t { 16u }, std::size_t { 0u }) };
+    // 풀지 않는 부호화가 적힌 답도 선의 바이트 그대로라 길이를 견준다.
+    const bool encoding_given { GENERATE(false, true) };
+    CAPTURE(sent, encoding_given);
+    loopback_http_server server {};
+    REQUIRE(server.port() != 0);
+    server.set_handler([sent, encoding_given](const loopback_request&) {
+        loopback_response response {};
+        response.headers.emplace_back("Content-Type", "application/octet-stream");
+        response.headers.emplace_back("Content-Length", "4096");
+        if (encoding_given)
+            response.headers.emplace_back("Content-Encoding", "identity");
+        response.framing = loopback_framing::close_delimited;
+        response.body.assign(sent, std::uint8_t { 0x42 });
+        return response;
+    });
+
+    collector sink {};
+    const std::unique_ptr<http_client> client { make_client(sink) };
+    REQUIRE(static_cast<bool>(send_to(*client, server.url("/short"))));
+    REQUIRE(sink.wait_for(1, 10s));
+
+    const http_response response { sink.at(0) };
+    CHECK(response.error.kind == http_error_kind::connection_lost);
+    CHECK(response.body.data().empty());
+}
+
+// 덩어리로 오는 답의 길이 줄은 뜻이 없다. 받은 것과 달라도 잘린 답이 아니다.
+TEST_CASE("http client does not hold a chunked body to its Content-Length", "[net][client]")
+{
+    loopback_http_server server {};
+    REQUIRE(server.port() != 0);
+    server.set_handler([](const loopback_request&) {
+        loopback_response response { canned("text/plain", "hello") };
+        response.headers.emplace_back("Content-Length", "9");
+        response.framing = loopback_framing::chunked;
+        return response;
+    });
+
+    collector sink {};
+    const std::unique_ptr<http_client> client { make_client(sink) };
+    REQUIRE(static_cast<bool>(send_to(*client, server.url("/chunked"))));
+    REQUIRE(sink.wait_for(1, 10s));
+
+    const http_response response { sink.at(0) };
+    CHECK(response.error.empty());
+    CHECK(response.body.as_text() == u8"hello");
+}
+
 TEST_CASE("http client reports a closed port as a failed connection", "[net][client]")
 {
     // 서버를 세웠다 멈추는 흉내가 아니라 **묶어만 둔 포트**다. 멈춘 포트는 곧바로
