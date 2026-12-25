@@ -1,6 +1,7 @@
 #include "luil/ui/zoom_view_element.h"
 
 #include "luil/ui/app_message.h"
+#include "luil/ui/font_scale.h"
 #include "luil/ui/ui_interaction.h"
 
 #include <catch2/catch_approx.hpp>
@@ -12,6 +13,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -1390,6 +1392,65 @@ TEST_CASE("Zoom control buttons are named in the default language and the app ca
     controls.increase_label.clear();
     controls.fit_label = u8"Fit";
     REQUIRE(button_names(controls) == std::vector<std::u8string> { u8"축소", u8"확대", u8"Fit" });
+}
+
+TEST_CASE("Zoom controls keep their usual widths at the default text size and widen with the text", "[zoom][font-scale]")
+{
+    // 시스템 글자 크기 표는 전역이다. test가 중간에 그만두어도 비운다.
+    struct font_scale_reset
+    {
+        ~font_scale_reset()
+        {
+            static_cast<void>(luil::set_system_font_sizes({}));
+        }
+    };
+
+    const font_scale_reset reset {};
+    // '1'만 글자 크기의 1/4 폭이고 나머지는 절반이다. 숫자마다 폭이 다른 글꼴이다.
+    const luil::text_measurer measurer = [](const std::u8string_view text, const float size) {
+        float width { 0.0f };
+        for (const char8_t letter : text)
+            width += letter == u8'1' ? size * 0.25f : size * 0.5f;
+        return width;
+    };
+    auto settings { config() };
+    settings.maximum_zoom = 111.0f;
+    settings.content_bounds = luil::rect_f { 0.0f, 0.0f, 400.0f, 200.0f };
+    const luil::measure_context measure { .scale = 1.0f, .measurer = &measurer };
+    const auto widths = [&](const float zoom, const float slot, const float scale = 1.0f) {
+        settings.zoom = zoom;
+        luil::zoom_controls_element controls { { .view = settings, .decrease_label = u8"Zoom out", .increase_label = u8"In", .fit_label = u8"Fit" } };
+        controls.arrange({ .slot = { 0.0f, 0.0f, slot, 32.0f }, .scale = scale, .measurer = &measurer });
+        std::vector<float> result {};
+        for (const auto& child : controls.children())
+            result.push_back(child->bounds().width);
+        return result;
+    };
+    const auto wanted = [&] {
+        const luil::zoom_controls_element controls { { .view = settings, .decrease_label = u8"Zoom out", .increase_label = u8"In", .fit_label = u8"Fit" } };
+        return controls.preferred_size(measure, 1000.0f).value_or(luil::size_f {});
+    };
+
+    REQUIRE(widths(1.0f, 400.0f) == std::vector<float> { 56.0f, 64.0f, 56.0f, 56.0f });
+    REQUIRE(widths(1.0f, 800.0f, 2.0f) == std::vector<float> { 112.0f, 128.0f, 112.0f, 112.0f });
+    REQUIRE(widths(1.0f, 122.0f) == std::vector<float> { 28.0f, 32.0f, 28.0f, 28.0f });
+    REQUIRE(wanted().width == 244.0f);
+
+    // 글자가 두 배면 가장 긴 값(다섯 자리와 %)은 글자 24의 절반이 여섯, 72다. 값이 바뀌어도 폭이 같다.
+    //  - 짧은 글의 단추는 단추가 바라는 폭(64)이고, 긴 글의 단추도 글자가 커진 비율(112)을 넘지 않는다.
+    REQUIRE(luil::set_system_font_sizes({ 0.0f, 2.0f }));
+    const std::vector<float> large { widths(1.0f, 400.0f) };
+    REQUIRE(large[1] == 72.0f);
+    REQUIRE(large[0] == 112.0f);
+    REQUIRE(large[2] >= 56.0f);
+    REQUIRE(large[2] < 112.0f);
+    REQUIRE(widths(111.0f, 400.0f) == large);
+    REQUIRE(wanted().width == Catch::Approx(large[0] + large[1] + large[2] + large[3] + 12.0f));
+
+    // 1배의 폭만 받으면 값의 폭을 지키고 단추가 남은 자리를 나눈다.
+    const std::vector<float> tight { widths(1.0f, 244.0f) };
+    REQUIRE(tight[1] == 72.0f);
+    REQUIRE(tight[0] + tight[1] + tight[2] + tight[3] + 12.0f == Catch::Approx(244.0f));
 }
 
 TEST_CASE("Zoom controls write the percent without a decimal point in a comma decimal locale", "[zoom]")

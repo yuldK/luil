@@ -13,12 +13,14 @@
 //     그만큼이 쌓이고, 그러면 되돌아올 때 헛돈다 (app.cpp의 handle이 자른다).
 //   - 높이는 height_for가 알려 준다. stack에 측정 단계가 없으므로 담는 쪽이
 //     길이를 함께 넣어야 한다.
-//   - 배지 줄은 고정 폭 칸을 늘어놓는 가로 stack이다. 배지는 받은 폭을 그대로
-//     쓴다. 글에 맞춘 폭이 필요하면 `add_fit`으로 담는다 — `preferred_size`가
-//     알약 폭을 답한다.
+//   - 배지 줄은 고정 폭 칸을 늘어놓는 가로 stack이다. 배지는 받은 자리를 그대로
+//     쓴다. 시스템 글자를 키우면 알약도 커져야 하므로 칸은 `preferred_size`가 답한
+//     크기보다 작지 않게 잡는다.
 
 #include "widgets/app.h"
 
+#include <algorithm>
+#include <limits>
 #include <string>
 #include <utility>
 
@@ -96,8 +98,10 @@ namespace widgets {
             luil::badge_config badge {};
             badge.text = std::u8string { sample.text };
             badge.tone = sample.tone;
-            badge_height = luil::badge_element::height_for(badge);
-            badges->add(std::make_unique<luil::badge_element>(luil::ui_element_id { kind_badge, std::u8string { sample.text } }, std::move(badge)), sample.width);
+            auto element { std::make_unique<luil::badge_element>(luil::ui_element_id { kind_badge, std::u8string { sample.text } }, std::move(badge)) };
+            const luil::size_f wanted { element->preferred_size(luil::measure_context {}, std::numeric_limits<float>::infinity()).value_or(luil::size_f {}) };
+            badge_height = std::max(badge_height, wanted.height);
+            badges->add(std::move(element), std::max(sample.width, wanted.width));
         }
         badges->add_flexible_gap();
         column->add(std::move(badges), badge_height);

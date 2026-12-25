@@ -12,6 +12,9 @@ namespace luil {
     // 두 자리가 따로 그리면 한쪽만 고대비 규칙(테·글리프)을 지키게 된다. 그래서 그림은 여기 하나다.
     //  - 좌표와 폭은 물리 픽셀이고 글자 크기는 논리 픽셀이다 (`draw_context::scale`로 곱한다).
 
+    // 글 한 줄을 담는 알약의 높이다 (논리 픽셀). `badge_element::height_for`이고 시스템 글자를 키우면 글자가 커진 비율로 높다.
+    [[nodiscard]] float badge_pill_height(float font_size) noexcept;
+
     // 글 폭에서 알약 폭이다 (둘 다 논리 픽셀). 그리기의 폭과 배치의 원하는 크기(`badge_element::preferred_size`)가 같은
     // 식을 쓴다.
     //  - `glyph`는 앱이 고른 글 앞 글리프가 있는가다. 심각도 tone은 늘 자기 글리프를 쓰므로 그쪽에서는 보지 않는다.

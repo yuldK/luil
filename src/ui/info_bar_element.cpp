@@ -55,10 +55,20 @@ namespace luil {
             return std::isfinite(config.control_size) && config.control_size > 0.0f ? config.control_size : 0.0f;
         }
 
+        // `inline_text`의 제목이다. 한 줄이고 끝을 줄인다.
         // 제목은 본문과 굵기로 갈린다. 스타일의 `title`이 아니라 고정하는 까닭은 그 기본이 regular라 본문과 갈리지 않아서다.
-        [[nodiscard]] text_block_style title_style(const ui_metrics& metrics) noexcept
+        [[nodiscard]] text_block_style inline_title_style(const ui_metrics& metrics) noexcept
         {
             return text_block_style { .font = { .size = metrics.body_font_size, .weight = font_weight::semibold } };
+        }
+
+        // `stacked`의 제목이다. 본문처럼 위에서부터 쌓고 폭에서 줄을 바꾼다.
+        [[nodiscard]] text_block_style title_style(const ui_metrics& metrics) noexcept
+        {
+            text_block_style style { inline_title_style(metrics) };
+            style.vertical = text_vertical_align::top;
+            style.wrap = true;
+            return style;
         }
 
         // 본문은 위에서부터 쌓는다. 한 줄 막대는 제목과 같은 첫 줄에 서고, 여러 줄이면 첫 줄이 늘 같은 자리다.
@@ -100,6 +110,7 @@ namespace luil {
             float top_padding { 0.0f };
             float text_width { 0.0f };
             float title_height { 0.0f };
+            text_block_layout title {};
             text_block_layout message {};
             // 제목과 본문이 차지하는 높이다. 글이 없어도 첫 줄 하나는 있다.
             float rows { 0.0f };
@@ -172,6 +183,11 @@ namespace luil {
             {
                 plan.title_height = config.title.empty() ? 0.0f : plan.line_height;
                 // 글이 설 폭이 없으면 재지 않는다. 한 글자 폭으로 접어 막대가 끝없이 길어지는 것을 막는다.
+                if (config.title.empty() == false && plan.text_width > 0.0f)
+                {
+                    plan.title = measure_text_block(context, config.title, title_style(metrics), plan.text_width);
+                    plan.title_height = plan.title.height;
+                }
                 if (config.message.empty() == false && plan.text_width > 0.0f)
                     plan.message = measure_text_block(context, config.message, message_style(metrics, config.max_lines), plan.text_width);
 
@@ -235,6 +251,7 @@ namespace luil {
         placement_.top_padding = plan.top_padding;
         placement_.text_width = plan.text_width;
         placement_.title_height = plan.title_height;
+        placement_.title = plan.title;
         placement_.message = plan.message;
         placement_.inline_title_width = plan.inline_title_width;
         placement_.inline_message_width = plan.inline_message_width;
@@ -301,7 +318,7 @@ namespace luil {
             // 제목과 본문이 첫 줄에 잇따라 선다. 본문은 흐린 색이고 남은 폭에서 끝을 줄인다.
             const float title_width { placement_.inline_title_width * scale };
             if (title_width > 0.0f)
-                static_cast<void>(draw_text_block(context, config_.title, { text_left, row_top, title_width, line_height }, title_style(context.metrics), solid_paint(context.palette.primary_foreground)));
+                static_cast<void>(draw_text_block(context, config_.title, { text_left, row_top, title_width, line_height }, inline_title_style(context.metrics), solid_paint(context.palette.primary_foreground)));
             const float message_width { placement_.inline_message_width * scale };
             if (message_width > 0.0f)
             {
@@ -312,10 +329,10 @@ namespace luil {
         else if (text_width > 0.0f)
         {
             const SkPaint foreground { solid_paint(context.palette.primary_foreground) };
-            static_cast<void>(draw_text_block(context, config_.title, { text_left, row_top, text_width, line_height }, title_style(context.metrics), foreground));
+            const float title_height { placement_.title_height * scale };
+            static_cast<void>(draw_text_block(context, config_.title, { text_left, row_top, text_width, title_height }, title_style(context.metrics), foreground, placement_.title));
             if (placement_.message.lines.empty() == false)
             {
-                const float title_height { placement_.title_height * scale };
                 const rect_f message_box { text_left, row_top + title_height, text_width, placement_.message.height * scale };
                 static_cast<void>(draw_text_block(context, config_.message, message_box, message_style(context.metrics, config_.max_lines), foreground, placement_.message));
             }

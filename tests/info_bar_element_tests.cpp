@@ -222,12 +222,17 @@ TEST_CASE("An info bar measures one line as the minimum height and grows by line
     capped.max_lines = 2;
     REQUIRE(luil::info_bar_element::measure(capped, context, 78.0f + 50.0f).height == Catch::Approx(height_of_rows(2)));
 
-    // 제목은 한 줄을 더한다. 길어도 한 줄이다.
+    // 제목은 한 줄을 더한다. 폭에 들지 않으면 본문처럼 줄을 바꾸고, `max_lines`는 제목의 줄을 막지 않는다.
     luil::info_bar_config titled { closable() };
-    titled.title = u8"a title that does not fit on a single line of this bar at all";
+    titled.title = u8"short title";
     REQUIRE(luil::info_bar_element::measure(titled, context, 78.0f + 130.0f).height == Catch::Approx(height_of_rows(2)));
+    titled.title = u8"aaaa bbbb cccc dddd eeee ffff gggg";
+    titled.max_lines = 1;
+    REQUIRE(luil::info_bar_element::measure(titled, context, 78.0f + 130.0f).height == Catch::Approx(height_of_rows(3)));
     titled.message = {};
-    REQUIRE(luil::info_bar_element::measure(titled, context, 78.0f + 130.0f).height == Catch::Approx(height_of_rows(1)));
+    REQUIRE(luil::info_bar_element::measure(titled, context, 78.0f + 130.0f).height == Catch::Approx(height_of_rows(2)));
+    // 글이 설 폭이 없는 막대는 제목도 재지 않는다.
+    REQUIRE(luil::info_bar_element::measure(titled, context, 60.0f).height == Catch::Approx(height_of_rows(1)));
 
     // 글이 없어도 첫 줄은 있다.
     REQUIRE(luil::info_bar_element::measure(luil::info_bar_config {}, context, 300.0f).height == Catch::Approx(luil::info_bar_minimum_height));
@@ -329,6 +334,22 @@ TEST_CASE("An info bar keeps its buttons on the first line when the text wraps",
     const luil::rect_f close { child_of(bar, close_id).bounds() };
     REQUIRE(close.y + close.height / 2.0f == Catch::Approx(20.0f + 20.0f));
     REQUIRE(bar.bounds().height == Catch::Approx(height_of_rows(2)));
+}
+
+TEST_CASE("An info bar with a wrapped title keeps its buttons in place and puts the message below the title", "[ui][info-bar][arrange]")
+{
+    // 글 폭 100이면 제목이 두 줄이다. 닫기는 첫 줄에 남고, 아래로 간 동작 단추는 두 줄의 제목과 한 줄의 본문 뒤에 선다.
+    luil::info_bar_config config { actionable() };
+    config.title = u8"aaaa bbbb cccc dddd";
+    luil::info_bar_element bar { config };
+    const luil::info_bar_size size { luil::info_bar_element::measure(config, context_at(1.0f), 178.0f) };
+    REQUIRE(size.action_below);
+    arrange_in(bar, { 10.0f, 20.0f, 178.0f, size.height });
+    const luil::rect_f close { child_of(bar, close_id).bounds() };
+    REQUIRE(close.y + close.height / 2.0f == Catch::Approx(20.0f + 20.0f));
+    const luil::rect_f action { child_of(bar, action_id).bounds() };
+    REQUIRE(action.y == Catch::Approx(20.0f + top_padding() + 3.0f * line_height() + 8.0f));
+    REQUIRE(20.0f + size.height == Catch::Approx(action.y + action.height + top_padding()));
 }
 
 TEST_CASE("An info bar puts the action button beside the text, left of the close button", "[ui][info-bar][arrange]")

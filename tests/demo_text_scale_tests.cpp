@@ -36,9 +36,12 @@
 #include "mobile_demo/zoom_page.h"
 
 #include "luil/ui/badge_element.h"
+#include "luil/ui/color_picker_element.h"
 #include "luil/ui/font_scale.h"
+#include "luil/ui/info_bar_element.h"
 #include "luil/ui/root_element.h"
 #include "luil/ui/ui_tree.h"
+#include "luil/ui/zoom_view_element.h"
 
 #include "host/font_registry.h"
 
@@ -55,6 +58,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstddef>
+#include <limits>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -226,9 +230,6 @@ namespace {
             if (shown.intersect(SkRect::Make(run.clip)) == false)
                 continue;
             const luil::ui_element* const owner { owner_of(shown) };
-            // 배지의 알약은 라이브러리가 크기를 정한다. 페이지가 고를 수 있는 높이가 아니다.
-            if (dynamic_cast<const luil::badge_element*>(owner) != nullptr)
-                continue;
             if (owner != nullptr)
             {
                 const luil::rect_f box { owner->bounds() };
@@ -242,10 +243,15 @@ namespace {
                 const bool label { role == luil::access_role::static_text || role == luil::access_role::heading };
                 if (label && run.ink.right() > box.x + box.width + 1.0f)
                     faults.push_back("past the right edge by " + std::to_string(run.ink.right() - (box.x + box.width)) + ": " + describe(owner));
-                // 줌 단추 줄의 배율 값도 라이브러리가 폭을 정한다.
-                const bool word { owner->id().kind == luil::ui_element_kind::zoom_label || std::ranges::any_of(words, [owner](const std::u8string_view prefix) { return owner->id().owner.starts_with(prefix); }) };
-                if (run.ellipsis && label && word == false && name.ends_with(u8"…") == false)
+                const bool word { std::ranges::any_of(words, [owner](const std::u8string_view prefix) { return owner->id().owner.starts_with(prefix); }) };
+                // 정보 막대는 제목과 본문을 직접 그린다.
+                const bool sentence { label || owner->id().kind == luil::ui_element_kind::info_bar };
+                if (run.ellipsis && sentence && word == false && name.ends_with(u8"…") == false)
                     faults.push_back("sentence cut at the width: " + describe(owner));
+                // 색 고르기의 16진 칸은 값을 끝까지 보인다. 다른 입력 칸의 긴 글은 칸 안에서 흐른다.
+                const bool hex { owner->id().owner.ends_with(u8"color-hex") };
+                if (hex && run.ink.right() > static_cast<float>(run.clip.right()) + 1.0f)
+                    faults.push_back("value cut by " + std::to_string(run.ink.right() - static_cast<float>(run.clip.right())) + ": " + describe(owner));
             }
             for (std::size_t other { index + 1 }; other < runs.size(); ++other)
             {
@@ -433,6 +439,180 @@ TEST_CASE("The toasts of the desktop demo keep their text whole at a large syste
     deliver(toasts, demo::toast_request_intent { u8"항목을 지웠다.", luil::toast_severity::info, std::chrono::milliseconds { 0 } });
     static_cast<void>(toasts.build(1000.0f, 900.0f, 1.0f));
     check_text("toast overlay", toasts.make_overlay(), 1200.0f, 900.0f, {});
+}
+
+namespace {
+    // element 하나를 바라는 크기로 놓은 tree다. 크기를 답하지 않는 축은 `otherwise`다.
+    [[nodiscard]] luil::ui_tree fitted_tree(std::unique_ptr<luil::ui_element> element, const luil::size_f otherwise, const float available_width = std::numeric_limits<float>::infinity())
+    {
+        const luil::size_f size { element->preferred_size(luil::measure_context { .scale = 1.0f }, available_width).value_or(otherwise) };
+        return luil::make_arranged_tree(std::move(element), { 0.0f, 0.0f, size.width, size.height }, 1.0f);
+    }
+
+    [[nodiscard]] std::vector<ink_run> drawn_text(const luil::ui_tree& tree)
+    {
+        const luil::rect_f box { tree.root()->bounds() };
+        return drawn_text(tree, static_cast<int>(std::ceil(box.width)), static_cast<int>(std::ceil(box.height)));
+    }
+
+    [[nodiscard]] std::unique_ptr<luil::ui_element> make_zoom_controls(const float zoom)
+    {
+        luil::zoom_controls_config config {};
+        config.view.owner = u8"plan";
+        config.view.zoom = zoom;
+        config.view.minimum_zoom = 0.1f;
+        config.view.maximum_zoom = 64.0f;
+        config.view.content_bounds = luil::rect_f { 0.0f, 0.0f, 400.0f, 200.0f };
+        config.view.zoom_by = [](const float, const luil::zoom_point) { return luil::make_app_action(0); };
+        config.view.pan_by = [](const luil::zoom_point) { return luil::make_app_action(0); };
+        config.decrease_label = u8"Out";
+        config.increase_label = u8"In";
+        config.fit_label = u8"Fit";
+        return std::make_unique<luil::zoom_controls_element>(std::move(config));
+    }
+
+    [[nodiscard]] std::vector<float> child_widths(const luil::ui_tree& tree)
+    {
+        std::vector<float> widths {};
+        for (const auto& child : tree.root()->children())
+            widths.push_back(child->bounds().width);
+        return widths;
+    }
+
+    const luil::ui_element_id hex_id { demo::kind_gallery_color_hex_input, u8"hex" };
+
+    [[nodiscard]] luil::color_picker_config make_color_picker(const std::u8string& hex)
+    {
+        luil::color_picker_config config {};
+        config.owner = u8"color";
+        config.alpha = true;
+        config.change_to = [](const luil::hsv_color value) { return luil::make_app_action(value); };
+        config.hex = luil::color_picker_hex { .id = hex_id, .value = { .text = hex } };
+        return config;
+    }
+
+    // 큰 배율에서 색 고르기의 16진 글이 칸 오른쪽 끝을 넘은 만큼이다. 0 이하면 값이 다 보인다.
+    [[nodiscard]] float hex_cut(const std::u8string& hex)
+    {
+        const luil::color_picker_config config { make_color_picker(hex) };
+        const luil::size_f size { luil::color_picker_element::size_for(config) };
+        const luil::ui_tree tree { luil::make_arranged_tree(std::make_unique<luil::color_picker_element>(config), { 0.0f, 0.0f, size.width, size.height }, 1.0f) };
+        const std::vector<ink_run> runs { drawn_text(tree) };
+        REQUIRE(runs.size() == 1);
+        return runs.front().ink.right() - static_cast<float>(runs.front().clip.right());
+    }
+
+    [[nodiscard]] luil::info_bar_config make_titled_bar()
+    {
+        luil::info_bar_config config {};
+        config.owner = u8"bar";
+        config.title = u8"The connection to the server was lost";
+        config.message = u8"Check the cable.";
+        config.close = luil::make_message_action(0);
+        return config;
+    }
+}
+
+TEST_CASE("The zoom controls show the whole percent and button text at every text size", "[zoom][font-scale][native]")
+{
+    // 글자 크기 1배에서는 값이 무엇이든 정해 둔 폭이다.
+    const std::vector<float> usual { 56.0f, 64.0f, 56.0f, 56.0f };
+    CHECK(child_widths(fitted_tree(make_zoom_controls(1.0f), { 244.0f, 28.0f })) == usual);
+    CHECK(child_widths(fitted_tree(make_zoom_controls(64.0f), { 244.0f, 28.0f })) == usual);
+
+    for (const float ratio : { 1.0f, 1.5f, 2.0f, 2.25f })
+    {
+        CAPTURE(ratio);
+        const system_font_scale scale { ratio };
+        std::vector<float> widths {};
+        for (const float zoom : { 0.1f, 1.0f, 8.88f, 64.0f })
+        {
+            CAPTURE(zoom);
+            const luil::ui_tree tree { fitted_tree(make_zoom_controls(zoom), { 244.0f, 28.0f }) };
+            const std::vector<ink_run> runs { drawn_text(tree) };
+            CHECK(runs.size() == 4);
+            CHECK(std::ranges::none_of(runs, &ink_run::ellipsis));
+            check_faults(tree, static_cast<int>(std::ceil(tree.root()->bounds().width)), static_cast<int>(std::ceil(tree.root()->bounds().height)), {});
+            // 배율이 바뀌어도 단추의 자리는 그대로다.
+            if (widths.empty())
+                widths = child_widths(tree);
+            CHECK(child_widths(tree) == widths);
+        }
+
+        // 글자 크기 1배의 폭만 받은 줄에서도 값은 줄지 않는다. 단추가 자리를 내준다.
+        const luil::ui_tree tight { luil::make_arranged_tree(make_zoom_controls(64.0f), { 0.0f, 0.0f, 244.0f, 64.0f }, 1.0f) };
+        const luil::ui_element* const value { tight.find({ luil::ui_element_kind::zoom_label, u8"plan" }) };
+        REQUIRE(value != nullptr);
+        for (const ink_run& run : drawn_text(tight))
+            if (value->bounds().x <= run.ink.centerX() && run.ink.centerX() < value->bounds().x + value->bounds().width)
+                CHECK_FALSE(run.ellipsis);
+        const luil::rect_f last { tight.root()->children().back()->bounds() };
+        CHECK(last.x + last.width <= 244.01f);
+    }
+}
+
+TEST_CASE("A badge pill holds its text at every text size", "[ui][badge][font-scale][native]")
+{
+    const auto make_badge = [](const std::u8string& text, const luil::badge_tone tone) {
+        return std::make_unique<luil::badge_element>(luil::ui_element_id { demo::kind_text, u8"badge" }, luil::badge_config { .text = text, .tone = tone });
+    };
+    CHECK(fitted_tree(make_badge(u8"128", luil::badge_tone::accent), {}).root()->bounds().height == 18.0f);
+
+    for (const float ratio : { 1.0f, 1.5f, 2.0f, 2.25f })
+    {
+        CAPTURE(ratio);
+        const system_font_scale scale { ratio };
+        for (const std::u8string_view text : { u8"8", u8"128", u8"Agj|" })
+            for (const luil::badge_tone tone : { luil::badge_tone::accent, luil::badge_tone::neutral, luil::badge_tone::warning })
+            {
+                const luil::ui_tree tree { fitted_tree(make_badge(std::u8string { text }, tone), {}) };
+                const luil::rect_f box { tree.root()->bounds() };
+                const std::vector<ink_run> runs { drawn_text(tree) };
+                CAPTURE(narrow(text), box.width, box.height);
+                REQUIRE(runs.size() == 1);
+                const SkRect ink { runs.front().ink };
+                CAPTURE(ink.left(), ink.top(), ink.right(), ink.bottom());
+                CHECK_FALSE(runs.front().ellipsis);
+                CHECK(ink.top() >= 0.0f);
+                CHECK(ink.bottom() <= box.height);
+                CHECK(ink.left() >= 0.0f);
+                CHECK(ink.right() <= box.width);
+            }
+    }
+}
+
+TEST_CASE("The hex field of a color picker shows the longest value at every text size", "[ui][color-picker][font-scale][native]")
+{
+    CHECK(luil::color_picker_element::size_for(make_color_picker(u8"#FF8800CC")).width == luil::color_picker_plane_size);
+
+    for (const float ratio : { 1.0f, 1.5f, 2.0f, 2.25f })
+    {
+        CAPTURE(ratio);
+        const system_font_scale scale { ratio };
+        // 자리마다 다른 글자와, 폭이 넓은 글자만 든 값이다.
+        for (const std::u8string_view hex : { u8"#FF8800CC", u8"#80FF8040", u8"#DDDDDDDD", u8"#AAAAAAAA", u8"#00000000" })
+        {
+            CAPTURE(narrow(hex));
+            CHECK(hex_cut(std::u8string { hex }) <= 0.0f);
+        }
+    }
+}
+
+TEST_CASE("An info bar title breaks its line instead of ending early at every text size", "[ui][info-bar][font-scale][native]")
+{
+    for (const float ratio : { 1.0f, 1.5f, 2.0f, 2.25f })
+    {
+        CAPTURE(ratio);
+        const system_font_scale scale { ratio };
+        for (const float width : { 640.0f, 320.0f, 220.0f })
+        {
+            CAPTURE(width);
+            const luil::ui_tree tree { fitted_tree(std::make_unique<luil::info_bar_element>(make_titled_bar()), {}, width) };
+            const luil::rect_f box { tree.root()->bounds() };
+            CHECK(std::ranges::none_of(drawn_text(tree), &ink_run::ellipsis));
+            check_faults(tree, static_cast<int>(std::ceil(box.width)), static_cast<int>(std::ceil(box.height)), {});
+        }
+    }
 }
 
 TEST_CASE("The text fields of the demos keep their heights at the default text size and grow with it", "[demo][mobile-demo][font-scale][native]")

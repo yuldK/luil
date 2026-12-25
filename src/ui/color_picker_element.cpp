@@ -424,7 +424,12 @@ namespace luil {
         height += color_picker_gap + swatch_row_height(config, scaled_control_height(metrics.controls.control_height));
         if (config.presets.empty() == false)
             height += color_picker_gap + presets_height(config.presets.size(), width, color_picker_preset_size, color_picker_gap);
-        return { width, height };
+        // 글자가 커지면 16진 칸이 같은 비율로 넓어진다. 그 줄이 판보다 넓으면 본체의 폭이 그 줄을 따른다.
+        const float growth { text_growth(metrics.body_font_size) };
+        if (config.hex.has_value() == false || growth <= 1.0f)
+            return { width, height };
+        const float before_hex { color_picker_swatch_size + color_picker_gap };
+        return { std::max(width, before_hex + std::clamp(width - before_hex, 0.0f, color_picker_hex_width) * growth), height };
     }
 
     ui_element_id color_picker_element::plane_id(const std::u8string_view owner)
@@ -606,9 +611,17 @@ namespace luil {
         place(plane_, plane_box_);
         place(hue_, hue_box_);
         place(alpha_bar_, alpha_box_);
+        float body_width { width };
         if (hex_ != nullptr)
         {
-            const float hex_width { std::min(color_picker_hex_width * scale_, std::max(0.0f, width - swatch - gap)) };
+            float hex_width { std::min(color_picker_hex_width * scale_, std::max(0.0f, width - swatch - gap)) };
+            // 커진 글자의 몫은 판의 오른쪽 끝을 넘어 자리 끝까지 넓힌다. 그래도 모자라면 값은 칸 안에서 흐른다.
+            const float grown { hex_width * text_growth(context.measure().style_metrics().body_font_size) };
+            if (grown > hex_width)
+            {
+                hex_width = slot.width > 0.0f ? std::max(hex_width, std::min(grown, slot.width - swatch - gap)) : grown;
+                body_width = std::max(width, swatch + gap + hex_width);
+            }
             place(hex_, { slot.x + swatch + gap, hex_top, hex_width, hex_height * scale_ });
         }
         if (presets_ != nullptr)
@@ -618,7 +631,7 @@ namespace luil {
             place(presets_, { slot.x, y, width, height });
             y += height;
         }
-        set_bounds({ slot.x, slot.y, width, y - slot.y });
+        set_bounds({ slot.x, slot.y, body_width, y - slot.y });
     }
 
     void color_picker_element::draw_part(draw_context& context, const channel part, const rect_f& box) const
