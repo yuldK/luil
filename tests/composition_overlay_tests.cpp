@@ -407,6 +407,16 @@ TEST_CASE("Every wait for an unanswered input ends", "[host][ime][unanswered-key
             REQUIRE(overlay.place(second)->document.text == u8"가나다");
             REQUIRE(overlay.deadline().has_value() == false);
         }
+        if (numbered)
+        {
+            SECTION("the app trims it as it applies it late")
+            {
+                // 필터가 다듬어 글은 다르지만 번호가 왔다. 답은 끝났다. 그 뒤에 확정을 얹은 것과 같은 글이 와도 앱이 바꾼 것이다.
+                REQUIRE(overlay.follow(document(u8"가a", 4, 9), 3, 3, start, &second) == step::redraw);
+                REQUIRE(overlay.deadline().has_value() == false);
+                REQUIRE(overlay.follow(document(u8"가a나", 7, 9), 3, 3, start, &second) == step::discard);
+            }
+        }
         SECTION("the app applies it as it holds the next commit")
         {
             // 늦은 번호는 다른 초안의 것이 아니다. 뒤의 확정도 버리지 않고 기다린다.
