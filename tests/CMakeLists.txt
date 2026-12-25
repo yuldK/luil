@@ -1,3 +1,6 @@
+# 시험은 옛 이름(`luil::win32`의 별칭)이 그대로 빌드되는 것도 본다. 지울 판 표시를 여기서는 끈다 (luil/win32/app_host.h).
+add_compile_definitions(LUIL_KEEP_OLD_NAMES)
+
 include(Catch)
 
 # 플랫폼을 모르는 층(luil_core)의 test다.

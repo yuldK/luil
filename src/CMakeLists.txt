@@ -1,3 +1,8 @@
+# 라이브러리의 소스는 `luil::win32`에 남긴 옛 이름을 쓴다 (`namespace luil::win32` 안의 한정 없는 이름이 별칭으로 먼저 풀린다).
+# 옛 이름의 지울 판 표시(luil/win32/app_host.h)는 소비자에게 알리는 것이므로 여기서는 끈다.
+#  - 이 폴더의 target에만 걸린다. `luil_options`나 PUBLIC으로 걸면 예제와 소비자에게서도 표시가 꺼진다.
+add_compile_definitions(LUIL_KEEP_OLD_NAMES)
+
 # Codicons C++ 매핑은 파일 하나를 만드는 custom command다.
 # 결과 header를 라이브러리 소스에 넣어 두면 빌드 순서가 저절로 맞으므로 별도 target을 두지 않는다.
 add_custom_command(
