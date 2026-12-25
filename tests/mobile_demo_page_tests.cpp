@@ -3325,6 +3325,19 @@ TEST_CASE("The mobile basics page names its format toggles and reads the rich te
     REQUIRE(basics_text(page, mobile_demo::kind_text, u8"rich-count") == u8"구간 7 · 링크 1 · 되돌리기 1");
 }
 
+namespace {
+    // 셸처럼 페이지가 쥔 클립보드 요청을 넣는다. 넣은 요청을 돌려주고, 쥔 것이 없으면 비어 있다. `accepted`는 host의 답이다.
+    [[nodiscard]] std::optional<luil::clipboard_request> posted_request(mobile_demo::basics_page& page, const bool accepted = true)
+    {
+        std::optional<luil::clipboard_request> posted {};
+        page.post_clipboard_request([&posted, accepted](luil::clipboard_request request) {
+            posted = std::move(request);
+            return accepted;
+        });
+        return posted;
+    }
+}
+
 TEST_CASE("The mobile basics page names its rich clipboard buttons and hands the copy request to the shell", "[mobile-demo][basics][rich-text][clipboard]")
 {
     mobile_demo::basics_page page {};
@@ -3338,23 +3351,43 @@ TEST_CASE("The mobile basics page names its rich clipboard buttons and hands the
     select_all.command = luil::text::text_edit_command::select_all;
     deliver(page, mobile_demo::edit_intent { select_all });
     deliver(page, demo::rich_text_command_intent { luil::rich_text_command::copy });
-    const std::optional<luil::clipboard_request> request { page.take_clipboard_request() };
+    const std::optional<luil::clipboard_request> request { posted_request(page) };
     REQUIRE(request.has_value());
     const auto* const copy { std::get_if<luil::clipboard_data_copy_request>(&*request) };
     REQUIRE(copy != nullptr);
     REQUIRE(copy->html.empty() == false);
-    REQUIRE(page.take_clipboard_request().has_value() == false);
+    REQUIRE(posted_request(page).has_value() == false);
     REQUIRE(basics_text(page, mobile_demo::kind_text, u8"rich-clipboard").starts_with(u8"복사 · HTML "));
 
     // 붙여넣기 답은 표식으로 이 칸에 온다.
     deliver(page, demo::rich_text_command_intent { luil::rich_text_command::paste });
-    REQUIRE(std::holds_alternative<luil::clipboard_data_paste_request>(*page.take_clipboard_request()));
+    REQUIRE(std::holds_alternative<luil::clipboard_data_paste_request>(*posted_request(page)));
     luil::clipboard_data answer {};
     answer.tag = demo::rich_text_clipboard_tag;
     answer.text = copy->text;
     answer.html = copy->html;
     deliver(page, demo::rich_text_clipboard_intent { answer });
     REQUIRE(basics_text(page, mobile_demo::kind_text, u8"rich-clipboard").starts_with(u8"붙여넣기 · HTML "));
+}
+
+TEST_CASE("Cutting in the mobile basics page keeps the text when the clipboard request is refused", "[mobile-demo][basics][rich-text][clipboard]")
+{
+    mobile_demo::basics_page page {};
+    luil::text_edit_request select_all {};
+    select_all.target = mobile_demo::target_rich_editor;
+    select_all.command = luil::text::text_edit_command::select_all;
+    deliver(page, mobile_demo::edit_intent { select_all });
+
+    const std::u8string usual { basics_text(page, mobile_demo::kind_text, u8"rich-count") };
+    deliver(page, demo::rich_text_command_intent { luil::rich_text_command::cut });
+    REQUIRE(posted_request(page, false).has_value());
+    REQUIRE(basics_text(page, mobile_demo::kind_text, u8"rich-count") == usual);
+    REQUIRE(basics_text(page, mobile_demo::kind_text, u8"rich-clipboard") == u8"잘라내지 못함 · 글은 그대로 있음");
+
+    deliver(page, demo::rich_text_command_intent { luil::rich_text_command::cut });
+    REQUIRE(posted_request(page).has_value());
+    REQUIRE(basics_text(page, mobile_demo::kind_text, u8"rich-count") == u8"구간 0 · 링크 0 · 되돌리기 1");
+    REQUIRE(basics_text(page, mobile_demo::kind_text, u8"rich-clipboard").starts_with(u8"잘라내기 · HTML "));
 }
 
 TEST_CASE("The mobile first screen stands no menu bar", "[mobile-demo][menu-bar]")

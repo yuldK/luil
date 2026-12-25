@@ -117,6 +117,7 @@ namespace luil {
     [[nodiscard]] rich_text_fragment rich_text_from_html(std::u8string_view html, const rich_text_html_limits& limits = {});
 
     // 고른 구간의 글과 HTML을 한 클립에 넣는 요청이다 (`app_host::post_clipboard_request`). 고른 구간이 없으면 빈 요청이다.
+    //  - 잘라내기는 그 호출이 참일 때만 고른 구간을 지운다. 거짓이면 요청이 클립보드에 닿지 않아, 지운 글이 어디에도 남지 않는다.
     [[nodiscard]] clipboard_data_copy_request rich_text_copy_request(const text::text_edit_state& state);
 
     // 클립보드 답(`clipboard_data`)을 caret에 넣는다. 넣었으면 참이다. 실행 취소 한 덩어리다.

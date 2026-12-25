@@ -48,7 +48,7 @@ bool clipboard_keys_to_parent { false };
 bool clipboard_keys_to_parent { false };
 ```
 
-앱의 길은 이렇다. 칸에 단 `make_rich_text_key_handler`가 Ctrl+C를 `rich_text_command::copy` 앱 메시지로 낸다. logic thread가 `app_host::post_clipboard_request(rich_text_copy_request(state))`를 부른다. 잘라내기는 그 뒤에 `text_edit_erase_selection`을 부른다. 붙여넣기는 `clipboard_data_paste_request { tag }`를 넣고, `app_delegate::make_clipboard_data_message`의 답을 받은 `handle`이 `rich_text_paste`를 부른다.
+앱의 길은 이렇다. 칸에 단 `make_rich_text_key_handler`가 Ctrl+C를 `rich_text_command::copy` 앱 메시지로 낸다. logic thread가 `app_host::post_clipboard_request(rich_text_copy_request(state))`를 부른다. 잘라내기는 그 호출이 참일 때만 `text_edit_erase_selection`을 부른다. 요청 큐가 가득 차면 거짓이고, 그 요청은 클립보드에 닿지 않으므로 지우면 글을 잃는다. 붙여넣기는 `clipboard_data_paste_request { tag }`를 넣고, `app_delegate::make_clipboard_data_message`의 답을 받은 `handle`이 `rich_text_paste`를 부른다.
 
 ## 규칙
 
@@ -93,7 +93,7 @@ bool clipboard_keys_to_parent { false };
 
 **구현 결정 D. Win32 HTML 읽기 상한.** `win32_image_clipboard.h`의 `max_clipboard_html_bytes`(16 MiB, `rich_text_html_limits::max_bytes`와 같은 값)를 넘는 조각은 UI thread에서 복사하지 않고 `html`을 비운다. 다른 프로세스가 정한 블록 크기라 상한이 없으면 붙여넣기 한 번이 UI thread에서 그만큼을 잡는다. 붙여넣기는 글로 물러선다. Android는 framework가 이미 Java 글로 들고 있어 따로 자르지 않는다.
 
-**구현 결정 E. 데모의 클립보드 요청.** 견본(`examples/demo/rich_text_sample.h`)이 복사·붙여넣기 명령을 받으면 요청(`clipboard_data_copy_request`나 표식 단 `clipboard_data_paste_request`)을 지어 쥐고, host를 쥔 셸이 같은 logic turn에 `take_clipboard_request`로 가져가 넣는다. 붙여넣기 답은 셸의 `make_clipboard_data_message`가 표식(`rich_text_clipboard_tag`)으로 갈라 `rich_text_clipboard_intent`로 짓는다. 모바일 driver는 host를 몰라 delegate가 `on_started`에서 `clipboard_host_intent { &host }`를 한 번 보낸다(데스크톱 셸이 `host_`를 쥐는 것과 같은 수명). 앱 UI 명령의 인자에 HTML을 실으면 잘라내기가 두 메시지로 갈리고 글을 HTML에서 다시 꺼내야 한다.
+**구현 결정 E. 데모의 클립보드 요청.** 견본(`examples/demo/rich_text_sample.h`)이 복사·붙여넣기 명령을 받으면 요청(`clipboard_data_copy_request`나 표식 단 `clipboard_data_paste_request`)을 지어 쥐고, host를 쥔 셸이 같은 logic turn에 `post_clipboard_request`로 넣는 함수를 넘긴다. 견본은 그 함수의 답을 보고 마무리한다: 받아들였으면 상태 글을 적고 잘라낸 글을 지우며, 거절됐거나 host가 없으면 글과 고른 곳을 그대로 두고 못 했다고 적는다. 요청과 답이 한 호출에 묶여 있어 다른 요청의 답과 섞이지 않는다. 붙여넣기 답은 셸의 `make_clipboard_data_message`가 표식(`rich_text_clipboard_tag`)으로 갈라 `rich_text_clipboard_intent`로 짓는다. 모바일 driver는 host를 몰라 delegate가 `on_started`에서 `clipboard_host_intent { &host }`를 한 번 보낸다(데스크톱 셸이 `host_`를 쥐는 것과 같은 수명). 앱 UI 명령의 인자에 HTML을 실으면 잘라내기가 두 메시지로 갈리고 글을 HTML에서 다시 꺼내야 한다.
 
 ## 플랫폼
 
