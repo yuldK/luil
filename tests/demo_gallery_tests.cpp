@@ -1,4 +1,7 @@
 #include "demo/gallery_page.h"
+#include "demo/groups_page.h"
+#include "demo/images_page.h"
+#include "demo/ink_page.h"
 #include "demo/inspector_page.h"
 #include "demo/line_break_sample.h"
 #include "demo/lists_page.h"
@@ -24,6 +27,7 @@
 #include "luil/ui/calendar_element.h"
 #include "luil/ui/color_picker_element.h"
 #include "luil/ui/font_scale.h"
+#include "luil/ui/image_encode.h"
 #include "luil/ui/menu_bar_element.h"
 #include "luil/ui/menu_element.h"
 #include "luil/ui/root_element.h"
@@ -31,6 +35,7 @@
 #include "luil/ui/table_element.h"
 #include "luil/ui/teaching_tip_element.h"
 #include "luil/ui/text_area_element.h"
+#include "luil/ui/ui_image.h"
 #include "luil/ui/ui_inspect.h"
 #include "luil/ui/ui_interaction.h"
 #include "luil/ui/ui_tree.h"
@@ -3000,6 +3005,192 @@ TEST_CASE("The demo popups, menus and secondary windows carry the chosen style",
     REQUIRE(bar_menu.front().tree->style() == style);
 }
 
+namespace {
+    // 창의 자리를 나눠 갖는 페이지의 머리다. 보조 기술이 읽는 제목이 사이드바의 이름과 같다.
+    void require_page_heading(const luil::ui_tree& tree, const std::u8string_view page)
+    {
+        const luil::ui_element* const title { tree.find({ demo::kind_text, std::u8string { page } + u8"/heading/0" }) };
+        REQUIRE(title != nullptr);
+        REQUIRE(title->accessibility().role == luil::access_role::heading);
+        REQUIRE(title->accessibility().heading_level == 1);
+        REQUIRE(title->accessibility().name == demo::navigation_label(page));
+    }
+}
+
+TEST_CASE("The groups page drops the content of a collapsed section and moves both choices", "[demo][groups]")
+{
+    demo::groups_page page {};
+    const auto selected_choice = [](const luil::ui_tree& tree, const std::u8string& value) {
+        const luil::ui_element* const choice { tree.find({ luil::ui_element_kind::choice, value }) };
+        REQUIRE(choice != nullptr);
+        return choice->accessibility().selected == true;
+    };
+
+    const luil::ui_tree first { arranged(page.build(800.0f, 600.0f, 1.0f)) };
+    require_page_heading(first, demo::page_groups);
+    CHECK(selected_choice(first, u8"mocha"));
+    CHECK(selected_choice(first, u8"grid"));
+
+    // 고른 값은 메시지로 바뀌고 묶음마다 하나만 선다.
+    send(page, demo::coffee_intent { u8"drip" });
+    send(page, demo::view_intent { u8"detail" });
+    const luil::ui_tree picked { arranged(page.build(800.0f, 600.0f, 1.0f)) };
+    CHECK(selected_choice(picked, u8"drip"));
+    CHECK(selected_choice(picked, u8"mocha") == false);
+    CHECK(selected_choice(picked, u8"detail"));
+    CHECK(selected_choice(picked, u8"grid") == false);
+
+    // 접으면 안의 라디오가 사라지고 아래의 선택 묶음이 올라온다. 펴면 고른 값이 그대로다.
+    send(page, demo::group_collapse_intent { true });
+    const luil::ui_tree collapsed { arranged(page.build(800.0f, 600.0f, 1.0f)) };
+    const luil::ui_element* const hidden { collapsed.find({ luil::ui_element_kind::choice, u8"drip" }) };
+    CHECK((hidden == nullptr || hidden->visible() == false));
+    CHECK(selected_choice(collapsed, u8"detail"));
+    CHECK(collapsed.find({ luil::ui_element_kind::choice, u8"detail" })->bounds().y < picked.find({ luil::ui_element_kind::choice, u8"detail" })->bounds().y);
+    send(page, demo::group_collapse_intent { false });
+    CHECK(selected_choice(arranged(page.build(800.0f, 600.0f, 1.0f)), u8"drip"));
+}
+
+TEST_CASE("The images page takes the listed extensions and says why a picture did not open", "[demo][images]")
+{
+    // 안내 줄과 드롭 수락, 파일 대화가 이 목록 하나를 쓴다. 대소문자는 가리지 않고 디렉터리 이름의 점은 보지 않는다.
+    for (const std::u8string_view extension : demo::image_extensions)
+    {
+        const std::string extension_name { extension.begin(), extension.end() };
+        CAPTURE(extension_name);
+        CHECK(demo::is_supported_image(u8"pictures/sample." + std::u8string { extension }));
+    }
+    CHECK(demo::is_supported_image(u8"pictures/SAMPLE.PNG"));
+    CHECK(demo::is_supported_image(u8"pictures/sample.tiff") == false);
+    CHECK(demo::is_supported_image(u8"pictures/sample") == false);
+    CHECK(demo::is_supported_image(u8"pictures.png/sample") == false);
+
+    demo::images_page page {};
+    const auto text_of = [&page](const std::u8string& owner) { return label_text(arranged(page.build(800.0f, 600.0f, 1.0f)), owner); };
+    require_page_heading(arranged(page.build(800.0f, 600.0f, 1.0f)), demo::page_images);
+    CHECK(text_of(u8"images-status") == u8"아직 고른 그림이 없다.");
+    CHECK(text_of(u8"images-extensions-1") == u8"지원 형식: apng · png · jpg · jpeg");
+
+    // 읽지 못한 파일은 이름과 까닭을 적는다. 넣을 그림이 없으므로 복사할 것도 없다.
+    send(page, demo::image_open_intent { u8"pictures/no-such-picture.png" });
+    CHECK(text_of(u8"images-status").starts_with(u8"그림을 읽지 못했다 — no-such-picture.png: "));
+    CHECK(page.make_copy_request().has_value() == false);
+}
+
+TEST_CASE("The images page names each answer to a pasted picture", "[demo][images]")
+{
+    // 답은 셸이 메시지로 넘긴다. OS 클립보드는 열지 않는다.
+    demo::images_page page {};
+    const auto text_of = [&page](const std::u8string& owner) { return label_text(arranged(page.build(800.0f, 600.0f, 1.0f)), owner); };
+    CHECK(text_of(u8"images-clipboard-has") == u8"클립보드 그림: 알림 전");
+    page.set_clipboard_has_image(true);
+    CHECK(text_of(u8"images-clipboard-has") == u8"클립보드 그림: 있음");
+
+    send(page, demo::image_clipboard_data_intent {});
+    CHECK(text_of(u8"images-clipboard-result") == u8"붙여넣기 결과: 그림 없음");
+    send(page, demo::image_clipboard_data_intent { { .image_too_large = true } });
+    CHECK(text_of(u8"images-clipboard-result") == u8"붙여넣기 결과: 너무 큼");
+    const auto encoded = [](std::vector<std::uint8_t> bytes) {
+        luil::clipboard_data data {};
+        data.image_format = luil::clipboard_image_format::encoded;
+        data.image = std::make_shared<const std::vector<std::uint8_t>>(std::move(bytes));
+        return demo::image_clipboard_data_intent { std::move(data) };
+    };
+    send(page, encoded({ 1u, 2u, 3u }));
+    CHECK(text_of(u8"images-clipboard-result").starts_with(u8"붙여넣기 결과: 풀지 못함 ("));
+    CHECK(text_of(u8"images-status") == u8"아직 고른 그림이 없다.");
+
+    // 붙인 그림은 연 그림처럼 미리 보기에 서고, 다시 복사할 수 있다.
+    const std::vector<std::uint8_t> pixels(3u * 2u * 4u, 0xFFu);
+    std::u8string error {};
+    send(page, encoded(luil::encode_png(luil::make_rgba_image(3, 2, pixels), error)));
+    CHECK(text_of(u8"images-clipboard-result") == u8"붙여넣기 결과: 3×2 PNG");
+    CHECK(text_of(u8"images-status").starts_with(u8"클립보드 그림 — 3×2 픽셀, 1"));
+    const std::optional<luil::clipboard_data_copy_request> copy { page.make_copy_request() };
+    REQUIRE(copy.has_value());
+    CHECK(copy->text == u8"클립보드 그림");
+    CHECK(copy->png.empty() == false);
+    CHECK(text_of(u8"images-clipboard-copy").starts_with(u8"그림 복사: 보냈다 (3×2, PNG "));
+}
+
+TEST_CASE("The ink page of the desktop demo counts strokes, says their pressure and erases them", "[demo][ink]")
+{
+    demo::ink_page page {};
+    const auto build = [&page] { return std::make_shared<const luil::ui_tree>(arranged(page.build(800.0f, 600.0f, 1.0f))); };
+    const auto text_of = [&build](const std::u8string& owner) { return label_text(*build(), owner); };
+    // 앱처럼 낸 메시지를 페이지에 돌려준다. 돌려준 수를 답한다.
+    const auto deliver = [&page](const std::vector<luil::input_action>& actions) {
+        int delivered { 0 };
+        for (const luil::input_action& action : actions)
+            if (const auto* const message { std::get_if<luil::app_message>(&action) }; message != nullptr)
+            {
+                REQUIRE(page.handle(*message));
+                ++delivered;
+            }
+        return delivered;
+    };
+    const auto press = [&](const std::u8string& owner) {
+        const auto tree { build() };
+        const luil::ui_element* const button { tree->find({ demo::kind_layout, owner }) };
+        REQUIRE(button != nullptr);
+        const luil::ui_action* const action { button->action(luil::ui_trigger::left_click) };
+        REQUIRE(action != nullptr);
+        return deliver((*action)({ button->id() }));
+    };
+    // 한 접촉을 실제 입력 경로로 긋는다. 표본마다 tree를 다시 짓는다.
+    const auto stroke = [&](const std::vector<luil::point_f>& points, const bool eraser) {
+        const std::chrono::steady_clock::time_point start {};
+        const std::optional<luil::pen_sample> pen { luil::pen_sample { 0.6f, 0.0f, 0.0f, eraser } };
+        luil::interaction_controller controller {};
+        controller.set_tree(build());
+        luil::pointer_pressed_event pressed { points.front().x, points.front().y, luil::pointer_button::left, start };
+        pressed.device = luil::pointer_device::pen;
+        pressed.pointer_id = 4;
+        pressed.pen = pen;
+        static_cast<void>(deliver(controller.process(pressed)));
+        for (std::size_t index { 1 }; index < points.size(); ++index)
+        {
+            controller.set_tree(build());
+            luil::pointer_moved_event moved { points[index].x, points[index].y, start + std::chrono::milliseconds { index * 8 } };
+            moved.device = luil::pointer_device::pen;
+            moved.pointer_id = 4;
+            moved.in_contact = true;
+            moved.pen = pen;
+            static_cast<void>(deliver(controller.process(moved)));
+        }
+        luil::pointer_released_event released { points.back().x, points.back().y, luil::pointer_button::left, start + std::chrono::milliseconds { 200 } };
+        released.device = luil::pointer_device::pen;
+        released.pointer_id = 4;
+        released.pen = pen;
+        static_cast<void>(deliver(controller.process(released)));
+    };
+
+    require_page_heading(*build(), demo::page_ink);
+    CHECK(text_of(u8"ink-count") == u8"획 0개");
+    CHECK(text_of(u8"ink-tool") == u8"도구: 펜");
+    CHECK(text_of(u8"ink-last") == u8"마지막 획: 없음");
+    const auto tree { build() };
+    const luil::ui_element* const canvas { tree->find({ luil::ui_element_kind::ink_canvas, u8"ink-canvas" }) };
+    REQUIRE(canvas != nullptr);
+    const luil::rect_f box { canvas->bounds() };
+    const float y { box.y + 60.0f };
+    stroke({ { box.x + 20.0f, y }, { box.x + 60.0f, y + 5.0f }, { box.x + 100.0f, y } }, false);
+    CHECK(text_of(u8"ink-count") == u8"획 1개");
+    CHECK(text_of(u8"ink-last") == u8"마지막 획: 펜, 압력 있음");
+    // 지우개 끝이 가로지른 획만 사라진다.
+    stroke({ { box.x + 60.0f, y - 40.0f }, { box.x + 60.0f, y + 40.0f } }, true);
+    CHECK(text_of(u8"ink-count") == u8"획 0개");
+    CHECK(text_of(u8"ink-last") == u8"지운 획 1");
+
+    CHECK(press(u8"ink-sample") > 2);
+    CHECK(press(u8"ink-sample") > 2);
+    CHECK(text_of(u8"ink-count") == u8"획 2개");
+    CHECK(press(u8"ink-clear") == 1);
+    CHECK(text_of(u8"ink-count") == u8"획 0개");
+    CHECK(press(u8"ink-tool-toggle") == 1);
+    CHECK(text_of(u8"ink-tool") == u8"도구: 지우개");
+}
+
 TEST_CASE("Every demo page arranges and draws with each color scheme and shape set", "[demo][theme][theme-switcher]")
 {
     demo::theme_page theme {};
@@ -3012,6 +3203,9 @@ TEST_CASE("Every demo page arranges and draws with each color scheme and shape s
     demo::toasts_page toasts {};
     demo::zoom_page zoom {};
     demo::workbench_page workbench {};
+    demo::groups_page groups {};
+    demo::images_page images {};
+    demo::ink_page ink {};
 
     const auto draw_all {
         [&] {
@@ -3019,6 +3213,9 @@ TEST_CASE("Every demo page arranges and draws with each color scheme and shape s
             tab_page.set_app_style(style);
             inspector.set_style(style);
             gallery.set_app_style(style);
+            groups.set_app_style(style);
+            images.set_app_style(style);
+            ink.set_app_style(style);
             std::vector<std::unique_ptr<luil::ui_element>> pages {};
             pages.push_back(theme.build(900.0f, 700.0f, 1.0f));
             pages.push_back(gallery.build_overview(900.0f));
@@ -3031,6 +3228,9 @@ TEST_CASE("Every demo page arranges and draws with each color scheme and shape s
             pages.push_back(toasts.build(900.0f, 700.0f, 1.0f));
             pages.push_back(zoom.build(900.0f, 700.0f, 1.0f));
             pages.push_back(workbench.build(900.0f, 700.0f, 1.0f));
+            pages.push_back(groups.build(900.0f, 700.0f, 1.0f));
+            pages.push_back(images.build(900.0f, 700.0f, 1.0f));
+            pages.push_back(ink.build(900.0f, 700.0f, 1.0f));
             const luil::ui_color_palette palette { luil::color_palette_for(*style, luil::color_theme::dark, luil::accent_for(*style, theme.appearance().accent_id)) };
             for (std::size_t index = 0; index < pages.size(); ++index)
             {
@@ -3102,4 +3302,13 @@ TEST_CASE("The desktop demo pages give every control the height of a large contr
     demo::workbench_page workbench {};
     workbench.set_app_style(style);
     require_fits(u8"workbench", workbench.build(1200.0f, 900.0f, 1.0f));
+    demo::groups_page groups {};
+    groups.set_app_style(style);
+    require_fits(u8"groups", groups.build(1200.0f, 900.0f, 1.0f));
+    demo::images_page images {};
+    images.set_app_style(style);
+    require_fits(u8"images", images.build(1200.0f, 900.0f, 1.0f));
+    demo::ink_page ink {};
+    ink.set_app_style(style);
+    require_fits(u8"ink", ink.build(1200.0f, 900.0f, 1.0f));
 }

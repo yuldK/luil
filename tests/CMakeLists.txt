@@ -311,6 +311,9 @@ target_sources(luil_core_tests PRIVATE
     "${PROJECT_SOURCE_DIR}/examples/demo/workbench_page.cpp"
     workbench_page_tests.cpp
     "${PROJECT_SOURCE_DIR}/examples/demo/gallery_page.cpp"
+    "${PROJECT_SOURCE_DIR}/examples/demo/groups_page.cpp"
+    "${PROJECT_SOURCE_DIR}/examples/demo/images_page.cpp"
+    "${PROJECT_SOURCE_DIR}/examples/demo/ink_page.cpp"
     "${PROJECT_SOURCE_DIR}/examples/demo/inspector_page.cpp"
     "${PROJECT_SOURCE_DIR}/examples/demo/lists_page.cpp"
     "${PROJECT_SOURCE_DIR}/examples/demo/palette.cpp"
