@@ -205,7 +205,7 @@ Windows의 WebSocket 전송([`websocket_transport.cpp`](../src/net/winhttp/webso
 
 `stop()` 반환 뒤에는 `deliver`가 다시 호출되지 않는다. Shutdown으로 종료된 request의 관측된 response는 `stopped`지만, internal channel에서 기다리던 completion은 process shutdown 중 비싼 parsing을 피하려고 폐기될 수 있다. 따라서 outstanding request마다 최종 callback을 보장하지 않는다.
 
-WinHTTP는 request의 proxy 해석 RPC가 아직 binding 중일 때 handle이 닫히면 그 RPC를 취소하는데, 이 취소가 handle close callback 뒤에도 WinHTTP thread pool에서 이어지다 RPCRT4 안에서 접근 위반이나 `RPC_NT_INTERNAL_ERROR`(0xC0020043)로 process를 끝낼 수 있다. Session을 닫는 시점과는 관계없으며, `send` 직후의 `stop`만으로 들어간다. 같은 방식으로 handle을 닫는 `cancel`도 같은 경로에 들어갈 수 있다. 직접 연결 client는 위의 request별 proxy 지정으로 그 RPC 자체를 건너뛴다. System proxy를 쓰는 client와, 늘 system proxy를 따르는 WebSocket 전송은 그 RPC를 건너뛰지 않는다. 연결을 열자마자 멈추는 WebSocket도 같은 경로에 들어갈 수 있다.
+WinHTTP는 request의 proxy 해석 RPC가 아직 binding 중일 때 handle이 닫히면 그 RPC를 취소하는데, 이 취소가 handle close callback 뒤에도 WinHTTP thread pool에서 이어지다 RPCRT4 안에서 접근 위반이나 `RPC_NT_INTERNAL_ERROR`(0xC0020043)로 process를 끝낼 수 있다. Session을 닫는 시점과는 관계없으며, `send` 직후의 `stop`만으로 들어간다. 같은 방식으로 handle을 닫는 `cancel`도 같은 경로에 들어갈 수 있다. `use_system_proxy`가 거짓인 client는 아래의 request별 proxy 지정으로 그 RPC 자체를 건너뛴다. WebSocket도 같다: 연결을 열자마자 멈추면 같은 경로에 들어갈 수 있고, `websocket_request::use_system_proxy`를 거짓으로 두면 피한다. 둘 다 기본값(참)에서는 그 RPC를 건너뛰지 않으므로 이 한계가 남는다. WebSocket의 닫기를 proxy 해석 뒤로 미루지 않는 것은, 자동 proxy 찾기가 오래 걸리면 `stop()`과 소멸이 그만큼 늦어지기 때문이다.
 
 WinHTTP가 budget 안에 모든 handle을 해제하지 않으면 작은 engine과 session allocation을 의도적으로 남긴다. Callback이 볼 수 있는 상태를 해제하면 use-after-free 위험이 있으므로 이미 종료 중인 process의 shutdown 시간을 제한하는 선택이다.
 
@@ -213,7 +213,7 @@ Destructor는 `stop()`을 호출한다. `deliver`가 참조하는 resource를 �
 
 ## TLS와 trust boundary
 
-HTTPS는 지원되는 환경에서 TLS 1.2 또는 1.3을 사용하고 WinHTTP certificate validation을 유지한다. Certificate error 무시와 HTTPS-to-HTTP redirect 허용 API는 없다. Proxy 사용은 configuration에서 명시하며, system proxy 비활성화는 통제된 loopback test에 유용하다. `use_system_proxy = false`는 session뿐 아니라 request handle마다 `WINHTTP_OPTION_PROXY`로 직접 연결을 지정한다. Session만 `NO_PROXY`로 열면 WinHTTP가 요청마다 process 밖 proxy 해석 RPC를 띄우기 때문이다.
+HTTPS는 지원되는 환경에서 TLS 1.2 또는 1.3을 사용하고 WinHTTP certificate validation을 유지한다. Certificate error 무시와 HTTPS-to-HTTP redirect 허용 API는 없다. Proxy 사용은 configuration에서 명시하며, system proxy 비활성화는 통제된 loopback test에 유용하다. `use_system_proxy = false`는 session뿐 아니라 request handle마다 `WINHTTP_OPTION_PROXY`로 직접 연결을 지정한다. Session만 `NO_PROXY`로 열면 WinHTTP가 요청마다 process 밖 proxy 해석 RPC를 띄우기 때문이다. WebSocket의 같은 설정은 연결마다 `websocket_request`가 들며, Windows 전송은 session과 request handle에 같은 함수로 같은 지정을 한다. 플랫폼마다의 동작은 [WebSocket 연결](selected-nodes.md#websocket-연결)에 적는다.
 
 Windows의 HTTP client와 [WebSocket](selected-nodes.md#websocket-연결) 전송은 session을 여는 함수 하나([`winhttp_session.cpp`](../src/net/winhttp/winhttp_session.cpp))를 함께 쓴다. TLS 하한, 자동 proxy를 모르는 OS에서 시스템 설정으로 여는 것, 아래의 자격 규칙이 둘에서 갈리지 않는다. TLS를 묶지 못하면 session을 열지 않는다.
 

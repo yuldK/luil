@@ -1747,6 +1747,7 @@ TEST_CASE("a WebSocket upgrade answers an NTLM challenge with the logon credenti
     luil::net::websocket_request request {};
     request.url = challenge_url("ws", host, server.port());
     request.use_integrated_authentication = enabled;
+    request.use_system_proxy = false;
     luil::net::websocket_client_config configuration {};
     configuration.deliver = [&](const luil::net::websocket_event& event) {
         if (event.kind != luil::net::websocket_event_kind::closed)

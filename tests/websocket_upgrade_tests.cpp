@@ -64,7 +64,7 @@ namespace {
         return luil::testing::websocket_switching_protocols(key.empty() ? std::string {} : key.front(), extra);
     }
 
-    // 연결을 시작하고 `opened`나 `closed`가 올 때까지의 이벤트를 모은다.
+    // 연결을 시작하고 `opened`나 `closed`가 올 때까지의 이벤트를 모은다. 서버가 되돌이 주소라 시스템 proxy를 찾지 않는다.
     struct connection
     {
         std::mutex mutex {};
@@ -74,6 +74,7 @@ namespace {
 
         explicit connection(websocket_request request)
         {
+            request.use_system_proxy = false;
             std::u8string error {};
             client = websocket_client::create(std::move(request), {
                 .deliver = [this](websocket_event event) {
