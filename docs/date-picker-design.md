@@ -140,7 +140,7 @@ calendar, calendar_nav, calendar_grid, calendar_day, date_field,
 
 **N1-input.** 읽기 전용 칸이고 날짜는 달력으로만 고른다. 근거는 [색 고르기 결정 2](color-picker-design.md)와 [dropdown_element.h](../include/luil/ui/dropdown_element.h)다.
 
-**N1-focus.** 열 때 초점을 달력 popup으로 옮기고 Esc·날 고르기로 닫을 때 칸으로 되돌리는 요청을 앱이 싣는다. controller를 고치지 않는다. 근거는 [색 고르기 결정 3](color-picker-design.md)과 [분할 버튼](split-button-design.md)의 popup 초점 규약이다.
+**N1-focus.** 열 때 초점을 달력 popup으로 옮기고 Esc·날 고르기로 닫을 때 칸으로 되돌리는 요청을 앱이 싣는다. 근거는 [색 고르기 결정 3](color-picker-design.md)과 [분할 버튼](split-button-design.md)의 popup 초점 규약이다.
 
 **1. 시간 고르기.** 날짜만 고른다. popup에 글 칸이 없어 닫는 계기·IME·앱 편집 대상이 단순하고 크기가 날짜에 머문다. 날짜와 시각을 함께 받는 앱은 칸 곁에 [`time_picker_element`](../include/luil/ui/time_picker_element.h)를 따로 둔다([시·분 칸](selected-nodes.md)).
 
@@ -162,7 +162,7 @@ calendar, calendar_nav, calendar_grid, calendar_day, date_field,
 
 ## 플랫폼
 
-**Win32.** `win32_window.cpp`·`window_surface.cpp`·`uia_provider.cpp`·`accessibility.h`를 고치지 않는다. UIA는 날짜 칸에 ExpandCollapse와 Value, 격자에 Selection, 날에 SelectionItem, 단추에 Invoke를 낸다. 초점은 논리 초점이고(`GetFocus`, uia_provider.cpp) popup 안 날의 FocusChanged도 같은 길이다. popup은 활성화를 받지 않는 창이라 키는 앵커 창에서 오고 논리 초점이 popup tree로 보낸다.
+**Win32.** UIA는 날짜 칸에 ExpandCollapse와 Value, 격자에 Selection, 날에 SelectionItem, 단추에 Invoke를 낸다. 초점은 논리 초점이고(`GetFocus`, uia_provider.cpp) popup 안 날의 FocusChanged도 같은 길이다. popup은 활성화를 받지 않는 창이라 키는 앵커 창에서 오고 논리 초점이 popup tree로 보낸다.
 
 **Android.** Java 소스는 0줄이다. 코어 요소와 overlay라 JNI도 unsupported도 없다. 시스템 날짜 대화는 Java 콜백 구현이 필요해 쓰지 않고 같은 요소를 그린다. 초점 요청은 overlay tree에서 이행한다([android_app.cpp](../src/android/android_app.cpp)). 탭은 클릭이고 터치 앱은 `cell_size`를 44 안팎으로 올린다(7칸과 여백이 좁은 폰 폭에 들어간다). 글 칸이 없어 소프트 키보드가 뜨지 않는다. Android의 luil에는 접근성 계층이 없다. 접근성 규칙은 Win32 UIA 기준이다.
 

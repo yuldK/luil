@@ -81,22 +81,22 @@ else if (const auto* const rotate { message.get<rotate_intent>() }; rotate != nu
 - 문턱. 잰 `δ`를 부호째 쌓는다. 합의 절댓값이 `minimum_rotation_angle`에 닿으면 회전이 서고 그 쌍이 끝날 때까지 유지한다. 서는 이벤트가 쌓은 합 전체를 한 번에 보내고 이후는 이벤트마다 `δ`를 보낸다. 서기 전에는 보내지 않는다. 확대와 이동은 문턱과 무관하게 나간다.
 - 쌓는 값과 서 있는지는 접촉 쌍의 것이다. 하나를 떼면 지워지고, 남은 접촉에 새 둘째가 합류하면 0에서 다시 쌓는다.
 - 발행 순서는 `pan_by`, `zoom_by`, `rotate_by`다. 기준점은 `zoom_by`와 같은 현재 가운데다. 앱은 셋을 지금 상태에 차례로 적용한다.
-- 보기에 `rotate_by`가 있어야 잰다. 접촉 쌍은 지금처럼 `zoom_by`·`pan_by`가 있어야 선다. `rotate_by`가 없는 보기는 핀치만 한다. 접촉 중에 최신 tree의 보기가 `rotate_by`를 잃으면 회전만 멈추고 접촉은 취소하지 않는다.
-- 진행 중에 `rotate_enabled`를 끄면 그 접촉의 회전만 멈추고 핀치와 이동은 이어진다. 다시 켜도 되살아나지 않는다. 설정은 `pinch_enabled`처럼 누른 접촉이 든 것이라, 첫 손가락을 떼고 새 손가락이 합류한 쌍도 그 접촉이 끝날 때까지 돌리지 않는다. `pinch_enabled`를 끄면 지금처럼 두 접촉을 함께 취소한다.
+- 보기에 `rotate_by`가 있어야 잰다. 접촉 쌍은 `zoom_by`·`pan_by`가 있어야 선다. `rotate_by`가 없는 보기는 핀치만 한다. 접촉 중에 최신 tree의 보기가 `rotate_by`를 잃으면 회전만 멈추고 접촉은 취소하지 않는다.
+- 진행 중에 `rotate_enabled`를 끄면 그 접촉의 회전만 멈추고 핀치와 이동은 이어진다. 다시 켜도 되살아나지 않는다. 설정은 `pinch_enabled`처럼 누른 접촉이 든 것이라, 첫 손가락을 떼고 새 손가락이 합류한 쌍도 그 접촉이 끝날 때까지 돌리지 않는다. `pinch_enabled`를 끄면 두 접촉을 함께 취소한다.
 - `minimum_rotation_angle`은 유한한 양수여야 한다(`valid_touch_gesture_config`). 잘못된 설정은 거절되고 기존 설정이 남는다.
 - 취소, 입력 큐 유실, 표면 소멸, 마우스·펜의 새 누름은 핀치와 같이 두 접촉을 함께 거둔다. 마우스·펜에는 회전이 없다. 핀치가 섞인 접촉이 경계 쓸기를 알리지 않는 규칙도 그대로다.
 
 내용.
 
 - `zoom_view_element`는 `rotation`을 배치·그리기에 쓰지 않는다. 경계(`overlap`·`contain`), `zoom_to_fit`, 두 번 탭 맞춤, 경계 쓸기가 돌린 내용을 보려면 앱이 `content_bounds`에 `rotated_bounds`를 준다. 안 주면 돌리기 전의 경계를 본다. `contain`은 돌린 상자의 빈 모서리를 막지 못한다.
-- 내용은 지금처럼 한 번 배치된다. slot은 `content_bounds`가 정하고, 내용은 자기 원점의 화면 자리를 `slot − 돌린 경계의 왼쪽 위 × 배율`로 얻는다.
+- 내용은 한 번 배치된다. slot은 `content_bounds`가 정하고, 내용은 자기 원점의 화면 자리를 `slot − 돌린 경계의 왼쪽 위 × 배율`로 얻는다.
 - 자식을 돌릴 때는 자리만 돌린다. 글자가 선 채 회전한 자리의 축 정렬 slot을 주면 기본 `hit_test`, 접근성 bounds, popup 앵커, IME caret이 그대로 맞는다. 글을 눕히지 않는다.
 - 요소 하나를 통째로 돌려 그리는 내용은 가상 함수 `ui_element::hit_test`를 재정의해 누른 점을 `rotate_point(점, -rotation)`으로 되돌린다. 그 요소의 접근성 bounds는 축 정렬인 slot이다.
 
 키보드.
 
 - 초점 있는 보기에 `rotate_by`가 있을 때만 쓴다. Shift+←는 `-rotation_step`, Shift+→는 `+rotation_step`, Shift+Home은 0도 복귀다 (`rotate_by(-rotation, {})`). 발행본이 이미 0도면 키만 소비하고 메시지는 없다. 기준점은 보기 가운데다.
-- `rotate_by`가 없으면 Shift+화살표는 지금처럼 이동이다. Ctrl이 든 키는 앱 단축키로 남는다(`zoom_source::on_key`의 기존 규칙). 키는 `zoom_view_element::keys`에서 처리하고 문자 입력 경로는 고치지 않는다.
+- `rotate_by`가 없으면 Shift+화살표는 이동이다. Ctrl이 든 키는 앱 단축키로 남는다(`zoom_source::on_key`의 기존 규칙). 키는 `zoom_view_element::keys`에서 처리하고 문자 입력 경로는 이 키를 모른다.
 
 움직임·접근성.
 
@@ -123,7 +123,7 @@ else if (const auto* const rotate { message.get<rotate_intent>() }; rotate != nu
 
 ### Win32
 
-플랫폼 호출이 없다. `src/win32`는 고치지 않는다. 두 접촉은 이미 `WM_POINTER`에서 `pointer_sequence_tracker`를 지나 컨트롤러에 온다. 각도는 그 좌표로 잰다. 정밀 터치패드는 기본 처리에 맡기는 기존 계약이라 회전하지 않는다. 키는 Shift+화살표·Home의 기존 키 경로다. UIA Transform은 노출하지 않는다(결정 6).
+플랫폼 호출이 없다. 두 접촉은 `WM_POINTER`에서 `pointer_sequence_tracker`를 지나 컨트롤러에 온다. 각도는 그 좌표로 잰다. 정밀 터치패드는 기본 처리에 맡기는 계약이라 회전하지 않는다. 키는 Shift+화살표·Home의 키 경로다. UIA Transform은 노출하지 않는다(결정 6).
 
 ### Android
 

@@ -41,7 +41,7 @@ frame은 그 셋을 이미 다 한다.
 macOS의 `webview_profile_isolation`은 macOS 14 이상에서 참이다. 그 아래 판의 WKWebView는 저장소를 자리마다
 가를 수 없다.
 
-창과 표면의 네 칸은 **기본값이 참이고 하지 못하는 host가 끈다.** 이 기능들은 데스크톱에서는 늘 되던 것이라,
+창과 표면의 네 칸은 **기본값이 참이고 하지 못하는 host가 끈다.** 이 기능들은 데스크톱에서는 늘 되는 것이라,
 값을 적지 않은 host를 "안 된다"로 읽으면 앱이 되는 단추를 감춘다. 격리처럼 틀리게 약속하면 다른 계정의 상태가
 섞이는 칸은 반대로 기본값이 거짓이다.
 
@@ -131,7 +131,7 @@ macOS의 `webview_profile_isolation`은 macOS 14 이상에서 참이다. 그 아
 - **뒤로 가기와 같은 방식이다.** `ui_frame::back`처럼 frame의 앱 상태이고, host가 그것을 원자 값으로 옮겨
   GameActivity의 키 필터(Java thread)가 읽는다. 받을 화면에 있는 동안만 싣는다.
 - **이름 있는 키다.** `key_code::volume_up`·`volume_down`으로 와서 다른 키처럼 controller와
-  `interaction_policy::on_key`를 지난다. Windows 키보드의 볼륨 키는 지금처럼 플랫폼 대역
+  `interaction_policy::on_key`를 지난다. Windows 키보드의 볼륨 키는 플랫폼 대역
   (`platform_key_code(VK_VOLUME_*)`)으로 온다 — 이름 키로 옮기면 그 값을 이미 받던 앱이 보는 것이 바뀐다.
 - **누르고 있으면 이어 온다.** 반복은 `key_pressed_event::repeat`가 참인 누름이다. luil에는 키 뗌 이벤트가
   없어 뗌은 앱에 가지 않는다. 받기로 한 키의 뗌은 시스템에도 가지 않는다 (누름과 뗌이 갈리지 않게 둘 다 앱이
@@ -173,8 +173,8 @@ macOS의 `webview_profile_isolation`은 macOS 14 이상에서 참이다. 그 아
   | core·Windows (`interaction_config`, `window_config`) | 끔 | Windows에는 햅틱 출력이 없다. 켜도 아무 일이 없지만 controller의 액션 목록을 바꾸지 않는다 |
   | Android (`application_config::touch`) | 켬 | 길게 눌러 메뉴가 열릴 때의 짧은 진동은 Android의 관례다. 사용자가 시스템에서 터치 피드백을 끄면 울리지 않는다 |
 
-  Android에서는 새 기능을 쓰지 않는 앱도 길게 누르기에 진동이 생긴다. 다른 기본값은 모두 "지금과 같음"인데
-  이것만 다른 이유는 진동이 없는 것이 그 플랫폼의 관례를 어기는 쪽이기 때문이다. 앱이 끄려면
+  Android에서는 이 설정을 적지 않은 앱도 길게 누르기에 진동이 생긴다. 이 문서의 다른 기능은 앱이 청해야
+  일하는데 이것만 다른 이유는 진동이 없는 것이 그 플랫폼의 관례를 어기는 쪽이기 때문이다. 앱이 끄려면
   `application_config::touch.long_press_haptic`을 거짓으로 둔다.
 
 ## 창 폭 등급
@@ -207,7 +207,7 @@ Android에서 앱은 안전 영역(상태 표시줄·제스처 막대·컷아웃
   host가 지금 재는 안전 영역 값을 싣고 Windows는 0이다. 크기가 같아도 이 값이 바뀌면 다시 알린다 (막대 숨김, 돌림).
 - **배치 문맥으로 넘긴다.** `window_surface(metrics)`가 root를 (0, 0)에 둘 때의 표면 전체를 tree 좌표로 돌려준다 (세로
   1080×2199 자리에 위 75·아래 42면 `(0, −75, 1080, 2316)`). 앱이 overlay를 배치할 때 `arrange_context::surface`로 넘긴다.
-  **넘기지 않은 앱은 지금과 같다.**
+  **넘기지 않으면 자리 안에만 그린다.**
 - **그리기만 늘린다.** modal dialog와 시트의 scrim은 자리 밖의 띠(`bands_outside`)도 같은 색으로 칠하고, 시트 바탕은 자리
   가장자리에 닿은 변만 표면 끝까지 늘린다 ([시트](sheet-design.md#안전-영역-밖)). 손잡이·내용·누르는 자리는 그대로 안전
   영역 안이다. 상태 표시줄과 제스처 막대 위의 손짓은 시스템의 것이다.

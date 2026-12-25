@@ -1,8 +1,8 @@
 # 장 하나 읽기·고품질 축소·큰 그림 그리기·축 맞춤
 
-큰 그림과 움직이는 그림을 다루는 앱이 직접 해 오던 일 넷을 라이브러리가 맡는다.
+큰 그림과 움직이는 그림을 다루는 앱에 필요한 일 넷을 라이브러리가 맡는다.
 
-| 앱이 하던 일 | 이제 |
+| 앱이 직접 하면 | 라이브러리 |
 | --- | --- |
 | 움직이는 그림의 장 수·길이를 알려고 전부 디코드하거나, Skia 코덱을 직접 부른다 | `read_image_frames_bytes`·`read_image_frames_file`이 픽셀 없이 목록만 읽는다 |
 | 특정 장(미리 보기·탐색)을 보려고 전부 디코드한다 | `decode_image_frame_bytes`·`load_image_frame_file`이 그 장 하나를 합성까지 마쳐 준다 |
@@ -68,7 +68,7 @@ const auto fit_width { luil::zoom_fit_actions(config, viewport, 16.0f, 4.0f, lui
 - `zoom_fit::whole`(기본)은 내용 전체를 여백 뺀 창에 맞춘다. `width`는 내용 폭을, `height`는 내용 높이를 여백 뺀 창에 맞춘다.
 - **다른 축은 지금 창 가운데에 있는 내용 자리를 지킨다.** 긴 세로 그림을 읽다가 폭 맞춤을 눌러도 읽던 자리가 그대로다. 그 뒤 경계 다듬기(`zoom_bounds`)가 평소처럼 걸린다. `contain`이면 창보다 작은 축은 가운데로 가고, 큰 축은 빈 곳이 보이지 않게 밀린다.
 - 맞춤 축은 `maximum_fit_zoom`과 `minimum_zoom`·`maximum_zoom`으로 자른다.
-- `zoom_fit_actions`는 그 상태로 가는 `zoom_by`·`pan_by` 메시지다. 맞춤 단추와 두 번 탭이 쓰던 계산을 그대로 공개한 것이다. 단추 글은 앱이 단다.
+- `zoom_fit_actions`는 그 상태로 가는 `zoom_by`·`pan_by` 메시지다. 맞춤 단추와 두 번 탭이 쓰는 계산과 같다. 단추 글은 앱이 단다.
 
 ## 검증
 

@@ -93,8 +93,8 @@ Android 앱 host는 GameActivity가 모아 준 움직임·키 이벤트를 [`inp
 
 ## 내부 이벤트와 접촉 소유권
 
-[ui_events.h](../include/luil/ui/ui_events.h)의 이동·누름·뗌·이탈 이벤트에 장치 정보를
-뒤에 붙였다. 앞 필드만 채운 기존 초기화가 그대로 마우스를 뜻한다.
+[ui_events.h](../include/luil/ui/ui_events.h)의 이동·누름·뗌·이탈 이벤트에는 앞 필드 뒤에
+장치 정보가 있다. 앞 필드만 채우면 마우스를 뜻한다.
 
 | 필드 | 이벤트 | 뜻 |
 | --- | --- | --- |
@@ -208,7 +208,7 @@ id는 보지 않는다. 마우스 클릭과 터치 탭, 펜 접촉은 서로 합
 
 ## 스크롤 대상과 범용 컨테이너
 
-`scroll_source`에 축(`scroll_axis { vertical, horizontal }`)을 뒤에 붙였다. 기존 초기화는
+`scroll_source`에 축(`scroll_axis { vertical, horizontal }`)이 있다. 비우면
 세로다. 터치 끌기의 후보는 소유자 id·축·배율·스크롤 메시지 factory를 가진 `pan_target`이다.
 
 후보 탐색은 휠과 같은 규칙(그리기 역순, clip, 비활성 가지, `hit_opaque` 방벽)을 따르되

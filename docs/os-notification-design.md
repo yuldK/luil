@@ -1,6 +1,6 @@
 # OS 알림
 
-앱 창 밖, 운영 체제의 알림 자리(Windows 토스트와 알림 센터, Android 알림 창, macOS 알림 센터)에 알림을 올리고 바꾸고 거둔다. 사용자가 누르면 앱이 앞으로 서고 누른 알림의 id가 앱 메시지로 온다. 창 안에 그리는 [toast_element](../include/luil/ui/toast_element.h)와는 다른 기능이다. 공개 형식은 새 헤더 `include/luil/app/notification.h`의 `notification`·`notification_event`·`notification_availability`와 자유 함수 `show_notification`·`close_notification`·`close_all_notifications`·`notification_status`·`notification_launch`, `app_delegate::make_notification_message`, `app_permission::notifications`, `ui_platform_capabilities::notifications`, Win32의 `window_config::identity`(`win32::app_identity`)와 `win32::unregister_app_identity`다.
+앱 창 밖, 운영 체제의 알림 자리(Windows 토스트와 알림 센터, Android 알림 창, macOS 알림 센터)에 알림을 올리고 바꾸고 거둔다. 사용자가 누르면 앱이 앞으로 서고 누른 알림의 id가 앱 메시지로 온다. 창 안에 그리는 [toast_element](../include/luil/ui/toast_element.h)와는 다른 기능이다. 공개 형식은 헤더 `include/luil/app/notification.h`의 `notification`·`notification_event`·`notification_availability`와 자유 함수 `show_notification`·`close_notification`·`close_all_notifications`·`notification_status`·`notification_launch`, `app_delegate::make_notification_message`, `app_permission::notifications`, `ui_platform_capabilities::notifications`, Win32의 `window_config::identity`(`win32::app_identity`)와 `win32::unregister_app_identity`다.
 
 Windows 쪽은 앱 식별(AUMID)도 이 기능이 세운다.
 
@@ -66,15 +66,15 @@ namespace luil {
 }
 ```
 
-- `app_delegate`(app_delegate.h의 `make_permission_message` 뒤)에 `[[nodiscard]] virtual app_message make_notification_message(const notification_event& event)`를 더한다. 기본은 빈 메시지다. UI thread에서 불린다.
+- `app_delegate`에는 `[[nodiscard]] virtual app_message make_notification_message(const notification_event& event)`가 있다. 기본은 빈 메시지다. UI thread에서 불린다.
 - `app_permission`에는 `notifications`, `ui_platform_capabilities`에는 `bool notifications { false }`가 있다.
-- Win32는 `window_config` 끝에 `app_identity identity {}`를 더한다.
+- Win32의 `window_config`에는 `app_identity identity {}`가 있다.
 
 ```cpp
 namespace luil::win32 {
     struct app_identity
     {
-        // AUMID다. 비면 앱 식별을 세우지 않는다 (지금과 같다). 128자 이하, 공백 없음, `회사.제품` 꼴을 권한다.
+        // AUMID다. 비면 앱 식별을 세우지 않는다. 128자 이하, 공백 없음, `회사.제품` 꼴을 권한다.
         std::u8string id {};
         std::u8string display_name {}; // 알림의 앱 이름. 비면 caption.title
         std::u8string icon_path {};    // 앱 아이콘 파일(.png·.ico)의 절대 경로. 비면 적지 않는다
@@ -130,7 +130,7 @@ namespace luil::win32 {
 - 콜드 스타트는 첫 `APP_CMD_GAINED_FOCUS`에서 한 번(`start()` 밖, 한 번 플래그) `Activity.getIntent()`의 extra를 JNI로 읽어 `launched` 눌림으로 낸다. 초점이 오기 전에는 사건이 앱에 가지 않는다. `FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`가 있으면(최근 앱에서 다시 연 것) 읽지 않는다. 읽은 뒤 `removeExtra`로 지워 Activity가 다시 서도 같은 프로세스에서 두 번 내지 않는다. 시스템이 프로세스만 거두고 task를 남겼으면 Activity가 처음의 intent로 다시 서므로, 알림을 눌러도 앱만 앞으로 오고 `launched`는 없다.
 - `notification_status()`는 `areNotificationsEnabled()`와 채널 importance가 `NONE`인지를 본다. 꺼져 있고 `POST_NOTIFICATIONS`가 필요한데 없으면 `permission_needed`, 아니면 `blocked`다. 방해 금지 중에도 알림 창에는 들어가므로 `available`이다.
 
-**권한.** `android_permission_name`([device_request.cpp](../src/android/device_request.cpp))에 `notifications` case를 더한다. 기기와 targetSdk가 둘 다 33 이상이면 `android.permission.POST_NOTIFICATIONS`, 아니면 `nullptr`(`not_required`)이다. 묻기와 답은 `local_network`와 같은 길이다([기기 요청](device-request-design.md)의 권한 절). targetSdk 33 미만 앱이 33 이상 기기에서 돌면 시스템이 첫 채널을 만들 때 스스로 묻는다. 이때 `permission`은 `not_required`이고 답 전까지 `notification_status()`가 `blocked`다. Windows는 늘 `not_required`이고 끈 설정은 `notification_status()`가 말한다.
+**권한.** `android_permission_name`([device_request.cpp](../src/android/device_request.cpp))에 `notifications` case가 있다. 기기와 targetSdk가 둘 다 33 이상이면 `android.permission.POST_NOTIFICATIONS`, 아니면 `nullptr`(`not_required`)이다. 묻기와 답은 `local_network`와 같은 길이다([기기 요청](device-request-design.md)의 권한 절). targetSdk 33 미만 앱이 33 이상 기기에서 돌면 시스템이 첫 채널을 만들 때 스스로 묻는다. 이때 `permission`은 `not_required`이고 답 전까지 `notification_status()`가 `blocked`다. Windows는 늘 `not_required`이고 끈 설정은 `notification_status()`가 말한다.
 
 **접근성·배율·테마·움직임 줄이기.** 알림은 OS가 그리고 읽는다. luil은 글과 그림만 준다. Windows의 고대비·배율은 셸이 따른다. 움직임 줄이기도 셸 몫이다.
 
@@ -162,7 +162,7 @@ namespace luil::win32 {
 
 ### Win32
 
-- `notification_win32.cpp`가 공개 함수를 정의한다. `IToastNotificationManagerStatics`로 `CreateToastNotifierWithId(aumid)`, `IToastNotificationFactory`로 토스트를 짓고 `put_Tag`·`put_Group` 뒤 `Show`다. 거두기는 `IToastNotificationManagerStatics2::get_History`의 `Remove(tag, group, aumid)`·`Clear(aumid)`다. 링크에 `runtimeobject`를 더한다([src/CMakeLists.txt](../src/CMakeLists.txt)의 링크 목록).
+- `notification_win32.cpp`가 공개 함수를 정의한다. `IToastNotificationManagerStatics`로 `CreateToastNotifierWithId(aumid)`, `IToastNotificationFactory`로 토스트를 짓고 `put_Tag`·`put_Group` 뒤 `Show`다. 거두기는 `IToastNotificationManagerStatics2::get_History`의 `Remove(tag, group, aumid)`·`Clear(aumid)`다. 링크에 `runtimeobject`가 든다([src/CMakeLists.txt](../src/CMakeLists.txt)의 링크 목록).
 - [win32_window.cpp](../src/win32/win32_window.cpp)에서 잇는 자리는 `run_application_window`의 식별 적용, `run()`의 `on_started` 뒤 사건 받는 곳(주 창 `HWND`) 등록과 활성화기 등록, `handle_window_message`의 `notification_event_message` case와 `snapshot_wake_message`의 다시 내기, host를 멈추는 세 자리 앞의 해제다. 능력은 [application_window_appearance.cpp](../src/win32/application_window_appearance.cpp)의 `publish_platform()`이 `notifications` 한 줄로 알린다. 그 값은 식별이 서고 팩토리를 얻었을 때 참이다.
 - 레이어드 표시와 Direct3D 합성 창은 같다. 창을 그리지 않는다.
 
@@ -170,7 +170,7 @@ namespace luil::win32 {
 
 - 모두 기존 framework 클래스 호출이라 Java 소스는 0줄이다([Android 플랫폼 구조](android-design.md)의 Java 소스 방침). `NotificationChannel`은 API 26이라 minSdk 26(examples/android/app/build.gradle.kts)과 맞는다.
 - [android_app.cpp](../src/android/android_app.cpp)에서 잇는 자리: `refresh_permissions`의 고정 목록, `permission_book`의 칸과 `state` switch, `APP_CMD_GAINED_FOCUS` 분기의 콜드 스타트 읽기와 큐 비우기, 함수 `take_launch_notification`이다. `start()` 안은 `set_ui_platform`의 `.notifications = true` 한 줄뿐이다.
-- 알림을 위해 main 매니페스트를 고치지 않는다. Activity의 `launchMode`는 알림이 아니라 Activity 하나 계약이 정한다([Android 플랫폼 구조](android-design.md)). mobile demo flavor 매니페스트에만 `POST_NOTIFICATIONS`를 더한다.
+- main 매니페스트에는 알림을 위한 항목이 없다. Activity의 `launchMode`는 알림이 아니라 Activity 하나 계약이 정한다([Android 플랫폼 구조](android-design.md)). mobile demo flavor 매니페스트에만 `POST_NOTIFICATIONS`가 있다.
 - 살아 있는 앱의 눌림 사건, `dismissed`, `failed`, 단추·답장·예약은 unsupported다(결정 5·6).
 
 ### macOS

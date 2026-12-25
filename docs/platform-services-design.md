@@ -1,6 +1,6 @@
 # 플랫폼 도구
 
-앱마다 Win32를 직접 불러 해 오던 작은 일 여덟이다. 하나하나는 짧지만 바르게 하기는 어렵다. 쓰다 끊긴 설정 파일, 따옴표가 깨진 명령 줄, 해제하지 않은 뮤텍스, 붙들지 않은 thread 핸들 같은 실수가 앱마다 되풀이됐다. 공개 형식은 [platform_services.h](../include/luil/app/platform_services.h)다.
+앱마다 OS API를 직접 불러야 하는 작은 일 여덟이다. 하나하나는 짧지만 바르게 하기는 어렵다. 쓰다 끊긴 설정 파일, 따옴표가 깨진 명령 줄, 해제하지 않은 뮤텍스, 붙들지 않은 thread 핸들 같은 실수가 앱마다 되풀이되기 쉽다. 공개 형식은 [platform_services.h](../include/luil/app/platform_services.h)다.
 
 모든 함수가 `platform_result`를 돌려준다. 상태는 넷이다.
 
@@ -74,7 +74,7 @@ const auto result = luil::replace_file_atomically(path, bytes, { .revision = ver
 ## 파일 관리자·외부 프로그램
 
 - `reveal_in_file_manager(path)`는 탐색기 창을 열고 그 파일을 고른 채로 둔다. 폴더를 주면 그 폴더를 고른다. 없는 경로는 `not_found`다. 부르는 thread에서 COM을 apartment로 연다(이미 열려 있으면 그대로 쓴다).
-- `launch_program(program, arguments, options)`은 인자 목록을 Windows의 명령 줄 규칙(따옴표 안의 백슬래시와 따옴표)으로 이어 넘긴다. 앱이 이어 붙인 명령 줄이 빈칸·따옴표 든 경로에서 깨지던 자리다. `options`는 셋이다.
+- `launch_program(program, arguments, options)`은 인자 목록을 Windows의 명령 줄 규칙(따옴표 안의 백슬래시와 따옴표)으로 이어 넘긴다. 앱이 이어 붙인 명령 줄이 빈칸·따옴표 든 경로에서 깨지지 않게 하려는 것이다. `options`는 셋이다.
   - `working_directory`;
   - `show_window`(거짓이면 콘솔 창을 띄우지 않는다);
   - `wait`(참이면 끝날 때까지 기다려 `exit_code`를 싣는다).

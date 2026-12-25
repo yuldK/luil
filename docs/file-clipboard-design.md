@@ -26,7 +26,7 @@
 
 읽기는 `CF_HDROP`의 목록(파일 끌기와 같은 상한 `max_dropped_paths`)과 `Preferred DropEffect`를 읽는다. 값이 없으면 복사다. 이동만 있으면 잘라내기이고, 복사와 함께 있으면(탐색기의 복사는 복사+링크다) 복사다 — 원본을 옮겨 버리는 쪽으로 추측하지 않는다.
 
-Win32에서 파일 목록을 열지 못했거나 1,024개 상한을 넘었거나 경로를 하나라도 읽고 변환하는 데 실패하면 `incomplete`가 참이다. 복사·잘라내기 모두 `paths`는 비우고 `intent`는 `copy`로 돌려준다. 앱은 붙여넣기와 클립보드 비우기를 중단하고 사용자에게 목록 전체를 읽지 못했다고 알릴 수 있다. 파일 형식이 없으면 빈 목록에 `incomplete`는 거짓이다. 일반 끌어 놓기는 기존대로 상한 안에서 읽은 경로를 전달한다.
+Win32에서 파일 목록을 열지 못했거나 1,024개 상한을 넘었거나 경로를 하나라도 읽고 변환하는 데 실패하면 `incomplete`가 참이다. 복사·잘라내기 모두 `paths`는 비우고 `intent`는 `copy`로 돌려준다. 앱은 붙여넣기와 클립보드 비우기를 중단하고 사용자에게 목록 전체를 읽지 못했다고 알릴 수 있다. 파일 형식이 없으면 빈 목록에 `incomplete`는 거짓이다. 일반 끌어 놓기는 상한 안에서 읽은 경로를 전달한다.
 
 주 창은 시작할 때 `AddClipboardFormatListener`로 클립보드를 듣고, `WM_CLIPBOARDUPDATE`마다 `clipboard_change`를 알린다. `owned`는 지금 클립보드의 임자가 이 앱의 주 창인가(`GetClipboardOwner`)이고 `sequence`는 `GetClipboardSequenceNumber`, `has_files`는 지금 `CF_HDROP`이 있는가, `has_image`는 지금 등록 형식 "PNG"나 `CF_DIB`가 있는가다. 앱이 넣은 직후에도 한 번 온다(`owned` 참).
 

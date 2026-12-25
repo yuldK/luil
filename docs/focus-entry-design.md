@@ -72,7 +72,7 @@ Controller는 유효한 trap이 있는 동안 그 trap의 `focus_return`과 활�
 dialog가 떠 있는 동안 그 dialog가 연 단추가 꺼지거나 사라질 수 있다 (삭제 확인 뒤 선택이 비어 "삭제"가 꺼진다). `focus_return_fallbacks`(`ui_element::set_focus_return_fallbacks`, 그리고 `modal_host_config`·`sheet_host_config`·`teaching_tip_config`·`message_box_config`의 같은 이름 필드)는 그때 차례로 볼 대체 자리다.
 
 - Controller는 `focus_return` 다음에 대체 목록을 이어 한 목록으로 저장한다. 앞에서부터 현재 tree에서 `focusable()`이고 보이는 첫 자리에 초점을 둔다. 테는 첫 자리 복귀와 같이 켠다.
-- 모두 쓸 수 없으면 지금처럼 초점 없음이다. 목록은 한 번 소비한다.
+- 모두 쓸 수 없으면 초점 없음이다. 목록은 한 번 소비한다.
 - `focus_return`이 비어 있으면 대체 목록도 쓰지 않는다 — "돌려보내지 않는다"는 뜻이 앞선다.
 
 ## 사라진 초점의 가까운 자리

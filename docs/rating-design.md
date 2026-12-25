@@ -39,7 +39,7 @@ struct rating_config
     float value { 0.0f };
     rating_precision precision { rating_precision::whole };
     // 값을 이것으로 하라는 절대 메시지다. 눌림, 끌기, 키, 보조 기술이 모두 이 하나를 탄다.
-    // 없으면 표시 전용이다. 칸도 커서도 Tab 자리도 서지 않고 보조 기술은 읽기만 한다 (slider에서는 `change`가 가르던 자리다).
+    // 없으면 표시 전용이다. 칸도 커서도 Tab 자리도 서지 않고 보조 기술은 읽기만 한다 (slider에서는 `change`가 가르는 자리다).
     std::function<input_action(float value)> change_to {};
     // 참이면 칸의 값이 현재 값과 같은 칸을 다시 눌러 0으로 지울 수 있다. 거짓이면 한 번 매긴 뒤에는 0으로 돌아갈 수 없다(최소가 한 걸음이다).
     bool clearable { true };
@@ -92,7 +92,7 @@ column.add(std::make_unique<luil::rating_element>(std::move(rating)), { .length 
 
 - 칸은 hit와 hover와 끌기만 맡는다. 그리지 않고, 접근 역할은 none, Tab 자리는 아니며(`set_tab_stop(false)`), 손 모양 커서를 든다. 눌러서 얻는 초점은 root로 보낸다(`set_pointer_focus_target`). 칸을 누른 뒤 곧바로 ← →가 먹히게 하려는 것이다.
 - root는 Tab 자리이고 `key_step_target`(가로 축)을 든다. 키는 초점을 따르므로 hit 대상은 넓히지 않는다. 표시 전용에는 칸도 커서도 키 역할도 없다.
-- kind 둘(`rating`, `rating_cell`)은 `ui_element_id.h`의 `end_of_library_kinds` 바로 위에 더한다. test와 UIA 스크립트에 kind 숫자를 박지 않는다.
+- kind 둘(`rating`, `rating_cell`)은 `ui_element_id.h`에 있다. test와 UIA 스크립트에 kind 숫자를 박지 않는다.
 - root의 bounds는 별 줄이 차지한 폭이다 (결정 11). 비활성은 앱이 root에 거는 `set_enabled(false)`이고 칸이 arrange에서 따라간다 (결정 12).
 
 **치수.** 논리 픽셀이고 그릴 때 배율을 곱한다.
@@ -179,7 +179,7 @@ column.add(std::make_unique<luil::rating_element>(std::move(rating)), { .length 
 
 ## 플랫폼
 
-**Win32.** `win32_window.cpp`와 `window_surface.cpp`를 고치지 않는다. UIA는 Slider에 RangeValue(Value·Minimum·Maximum·IsReadOnly)와 값 글의 Value 패턴을 낸다. SmallChange·LargeChange는 별점이 걸음과 한 별을 알린다(결정 7). `step`·`page`를 비워 둔 요소는 0이다. 마우스·펜의 hover 미리 보기와 손 모양 커서는 지금의 입력 경로 그대로고, Windows 터치도 같은 controller라 결정 6의 규칙을 따른다.
+**Win32.** UIA는 Slider에 RangeValue(Value·Minimum·Maximum·IsReadOnly)와 값 글의 Value 패턴을 낸다. SmallChange·LargeChange는 별점이 걸음과 한 별을 알린다(결정 7). `step`·`page`를 비워 둔 요소는 0이다. 마우스·펜의 hover 미리 보기와 손 모양 커서는 보통의 입력 경로로 오고, Windows 터치도 같은 controller라 결정 6의 규칙을 따른다.
 
 **Android.** Java 소스는 0줄이다. 코어 element라 JNI도 unsupported도 없다.
 

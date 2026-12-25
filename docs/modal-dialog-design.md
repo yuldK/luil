@@ -52,7 +52,7 @@ modal.scrim_background = [](const luil::ui_color_palette& palette) { return luil
 선택자를 주면 `scrim_opacity`는 쓰이지 않는다. 알파까지 정해진 색이 돌아오는데 그 위에 진하기를 다시 곱하면 앱이 적은 값과 화면의 값이 갈리기 때문이다. 진하기가 필요하면 선택자 안에서 `with_alpha()`로 적는다.
 
 **안전 영역 밖.** 배치 문맥에 `surface`(그릴 수 있는 표면 전체)가 있으면 scrim 색을 자리 밖의 띠까지 칠한다 — Android에서
-상태 표시줄·제스처 막대·컷아웃 자리다. 누르기는 자리 안의 scrim만 받는다. 앱이 `surface`를 넘기지 않으면 지금과 같다
+상태 표시줄·제스처 막대·컷아웃 자리다. 누르기는 자리 안의 scrim만 받는다. 앱이 `surface`를 넘기지 않으면 자리 안에만 칠한다
 ([기기 요청](device-request-design.md#안전-영역-밖)).
 
 구체 색이 아니라 선택자를 받는 이유는 라이브러리의 다른 자리와 같다. 색을 그대로 받으면 테마 전환과 고대비를 따라오지 못한다 ([concepts/theming.md](concepts/theming.md)).
@@ -76,7 +76,7 @@ surface.corner_radius = 8.0f;
 modal.surface = surface;
 ```
 
-편의 기능이다. 앱이 직접 `panel_element`로 content를 감싸도 화면은 같다. 다만 dialog를 세우는 앱이 예외 없이 같은 다섯 줄을 적고 있었고([examples/demo/basics_page.cpp](../examples/demo/basics_page.cpp)의 dialog), 되풀이되는 다섯 줄은 언젠가 한 앱에서만 모서리 반지름이 달라진다. 그래서 설정 한 줄로 옮겼다.
+편의 기능이다. 앱이 직접 `panel_element`로 content를 감싸도 화면은 같다. 다만 그러면 dialog를 세우는 앱마다 같은 다섯 줄을 적게 되고([examples/demo/basics_page.cpp](../examples/demo/basics_page.cpp)의 dialog), 되풀이되는 다섯 줄은 언젠가 한 앱에서만 모서리 반지름이 달라진다. 그래서 설정 한 줄로 받는다.
 
 표면은 가운데 자리를 받고 content는 그 안에서 같은 자리를 물려받는다. 크기는 기본으로 `content_width`와 `content_height`가 정한다. `fit_height`를 켜지 않은 host(기본)는 content 크기를 재지 않는다. host가 추측하면 그 추측이 앱의 배치와 어긋나기 때문이다. 켠 host는 추측하지 않고 content에게 묻는다([아래 절](#내용에게-높이-묻기)). 포인터 흡수도 그대로 content의 몫이다. panel은 자기 slot을 content에게 통째로 물려주므로 표면이 content보다 넓은 자리가 생기지 않는다.
 
@@ -132,7 +132,7 @@ Modal host는 자신이 속한 한 표면의 입력만 가둔다. 활성 보조 
 - `scrim_background`가 있으면 `scrim_opacity`는 쓰이지 않는다.
 - Content의 빈 영역은 outside click으로 취급되지 않는다. 표면이 있어도 흡수는 content가 한다.
 - `surface`가 비어 있으면 표면 element를 만들지 않고 배치도 달라지지 않는다.
-- `fit_height`를 켜지 않은 host는 content 크기를 재지 않고, host는 offset을 clamp하지 않는다. 기본 설정(`fit_height` 거짓, `edge_margin` 0)의 배치는 두 칸이 생기기 전과 같다.
+- `fit_height`를 켜지 않은 host는 content 크기를 재지 않고, host는 offset을 clamp하지 않는다. 기본 설정(`fit_height` 거짓, `edge_margin` 0)의 배치는 `content_width`·`content_height` 그대로다.
 - 열림 상태와 offset은 앱 상태다.
 - Host는 focus trap, entry, return, dismiss를 함께 선언한다.
 - Trap 밖의 초점과 기본 버튼은 modal 범위에서 무효다.

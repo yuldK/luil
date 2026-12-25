@@ -44,7 +44,7 @@ popup.tree = luil::make_arranged_tree(luil::make_command_palette(std::move(palet
 
 둘 다 팔레트 밖의 메뉴에도 쓴다.
 
-- `default_key`: 강조가 없을 때 Enter가 고를 항목이다. 비어 있으면 지금처럼 Enter가 아무것도 하지 않는다.
+- `default_key`: 강조가 없을 때 Enter가 고를 항목이다. 비어 있으면 Enter가 아무것도 하지 않는다.
 - `after_select`: 끝 항목(하위 메뉴가 없는 것)을 고르면 `select` 다음에 함께 내는 메시지다. "고르면 닫히는 메뉴"를 앱 쪽 두 메시지 처리 없이 짓는다.
 
 ## 진입 단추

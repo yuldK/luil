@@ -16,7 +16,7 @@ file_list->set_focus_entry(selected_row_id);
 details->set_focus_region(true);
 ```
 
-- 기본값은 거짓이다. 그때 F6은 지금처럼 앱 정책의 키 라우팅으로 흐른다. luil은 탈출 키·순환 키를 라이브러리가 예약하지 않는다는 규약을 지킨다 ([focus-group-design.md](focus-group-design.md)).
+- 기본값은 거짓이다. 그때 F6은 앱 정책의 키 라우팅으로 흐른다. luil은 탈출 키·순환 키를 라이브러리가 예약하지 않는다는 규약을 지킨다 ([focus-group-design.md](focus-group-design.md)).
 - 영역 표시만으로는 아무것도 바뀌지 않는다. 키를 켠 앱에서만 돈다.
 - 앱은 창 runner의 설정에서 켠다. Windows는 `window_config::interaction`, Android는 `application_config::interaction`이고, runner가 그 값을 `app_host::config::interaction`으로 옮긴다 ([앱이 고르는 입력 설정](concepts/interaction.md#앱이-고르는-입력-설정)). macOS와 iOS의 runner는 아직 받지 않는다.
 - Ctrl·Alt가 함께 눌린 F6은 돌지 않고 앱으로 흐른다. Ctrl+F6은 흔히 문서 창 순환이다.

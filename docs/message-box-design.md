@@ -93,7 +93,7 @@ box.buttons = { luil::message_box_cancel(), { .key = u8"reset", .text = u8"초�
 box.result = [](const std::u8string_view key) { return luil::make_app_action(reset_dialog_result { std::u8string { key } }); };
 box.focus_return = luil::ui_element_id { kind_dialog_open };
 auto host { luil::make_message_box(std::move(box)) };
-host->arrange({ { 0.0f, 0.0f, width, height }, scale });  // 지금 데모가 하는 배치 그대로다
+host->arrange({ { 0.0f, 0.0f, width, height }, scale });  // 데모와 같은 배치다
 root.add(std::move(host));
 ```
 
@@ -143,7 +143,7 @@ root.add(std::move(host));
 
 **테마·움직임.** 색은 팔레트 역할뿐이고 표면의 `divider` 테가 고대비에서 경계를 남긴다. 움직임이 없어 움직임 줄이기와 무관하다.
 
-**kind.** `ui_element_id.h`의 `end_of_library_kinds` 바로 위에 `message_box`, `message_box_button`을 더한다. 단추의 owner는 상자 owner와 key 사이에 U+001F를 둔다(표의 부품 owner와 같은 꼴이다). 확인 칸은 기존 `check` kind에 같은 꼴의 owner(끝 조각이 `check`)다. 둘 다 공개 helper `message_box_button_id`·`message_box_check_id`가 짓는다. test와 UIA 스크립트에 kind 숫자를 박지 않는다.
+**kind.** `ui_element_id.h`의 `message_box`와 `message_box_button`이다. 단추의 owner는 상자 owner와 key 사이에 U+001F를 둔다(표의 부품 owner와 같은 꼴이다). 확인 칸은 `check` kind에 같은 꼴의 owner(끝 조각이 `check`)다. 둘 다 공개 helper `message_box_button_id`·`message_box_check_id`가 짓는다. test와 UIA 스크립트에 kind 숫자를 박지 않는다.
 
 ## 결정
 
@@ -171,7 +171,7 @@ root.add(std::move(host));
 
 ## 플랫폼
 
-**Win32.** 같은 표면 안 modal이라 `win32_window.cpp`·`window_surface.cpp`를 고치지 않는다. UIA는 host가 Window(접근 역할 dialog는 ControlType Window로 간다, `uia_provider.cpp`)와 Name을, 단추가 Invoke를, 칸이 Toggle을 낸다. 고대비와 글자 크기는 위 규칙을 따른다.
+**Win32.** 같은 표면 안 modal이라 창 코드는 상자를 모른다. UIA는 host가 Window(접근 역할 dialog는 ControlType Window로 간다, `uia_provider.cpp`)와 Name을, 단추가 Invoke를, 칸이 Toggle을 낸다. 고대비와 글자 크기는 위 규칙을 따른다.
 
 **Android.** Java 소스는 0줄이다. 코어 element라 JNI도 unsupported도 없다.
 

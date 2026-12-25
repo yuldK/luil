@@ -25,7 +25,7 @@ input 스레드의 [`interaction_controller`](../../include/luil/ui/ui_interacti
 | `drop_target::on_drop` | 놓는 순간 |
 | Space·Enter의 실행 | 그 키의 수식 키 (Ctrl·Alt는 앱 단축키라 실제로는 Shift뿐) |
 
-플랫폼은 누름·이동·뗌 이벤트에 수식 키를 싣는다. Win32 마우스는 wparam의 `MK_CONTROL`·`MK_SHIFT`와 `GetKeyState(VK_MENU)`, 터치·펜은 `POINTER_MOD_CTRL`·`POINTER_MOD_SHIFT`와 `GetKeyState(VK_MENU)`, Android는 하드웨어 키보드의 meta state를 쓰고 키보드가 없으면 모두 거짓이다. 텍스트 칸의 Shift+클릭 선택 확장은 지금처럼 누른 순간의 `shift`로 정한다. OS 파일 drop의 `on_drop`도 놓는 순간의 키 상태를 받지만 OLE에 답하는 효과는 그대로 복사다.
+플랫폼은 누름·이동·뗌 이벤트에 수식 키를 싣는다. Win32 마우스는 wparam의 `MK_CONTROL`·`MK_SHIFT`와 `GetKeyState(VK_MENU)`, 터치·펜은 `POINTER_MOD_CTRL`·`POINTER_MOD_SHIFT`와 `GetKeyState(VK_MENU)`, Android는 하드웨어 키보드의 meta state를 쓰고 키보드가 없으면 모두 거짓이다. 텍스트 칸의 Shift+클릭 선택 확장은 누른 순간의 `shift`로 정한다. OS 파일 drop의 `on_drop`도 놓는 순간의 키 상태를 받지만 OLE에 답하는 효과는 그대로 복사다.
 
 액션 문맥은 그 액션을 부른 입력(`ui_action_context::origin`)과 실행 순간의 키보드 초점(`focused`·`focused_surface`)도 싣는다. 한 요소의 `left_click`을 누름(`pointer`)·Enter(`keyboard_enter`)·Space(`keyboard_space`)·보조 기술(`assistive_technology`)이 함께 부르므로, Enter는 열기이고 Space는 체크인 요소가 이 값으로 가른다. 컨텍스트 메뉴 키와 Shift+F10은 `keyboard_context_menu`, 메뉴 접근 키와 가둠·하위 메뉴를 닫는 키는 `keyboard`다. 초점이 가지를 떠날 때 호출되는 액션은 초점을 옮긴 입력의 출처와 옮긴 뒤의 초점을 받는다. 초점은 실행 순간의 것이라, 누르는 동안 초점을 옮기지 않는 메뉴 막대·메뉴·도구 막대(`set_preserve_pointer_focus`)에서는 명령을 시킨 자리다 — 키 단축키 경로가 정책에서 보는 초점과 같은 값이다. 보조 기술이 시킨 기본 실행은 Windows(UIA)에서만 그 표면의 초점 id를 싣고 표면은 비운다. 다른 플랫폼에서는 둘 다 비어 있다.
 

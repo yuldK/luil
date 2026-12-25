@@ -1,6 +1,6 @@
 # 파일 변경 감시
 
-폴더 하나, 그 아래 전부, 또는 파일 하나의 변경을 OS 알림으로 받아 앱에 묶음으로 건넨다. Windows는 `ReadDirectoryChangesW`, Android는 NDK의 inotify다. 공개 형식은 새 헤더 `include/luil/app/file_watcher.h`의 `file_watcher`·`file_watcher_config`·`file_change_batch`다. thread 수명과 전달은 [`http_client`](http-client-design.md)와 같은 계약이다.
+폴더 하나, 그 아래 전부, 또는 파일 하나의 변경을 OS 알림으로 받아 앱에 묶음으로 건넨다. Windows는 `ReadDirectoryChangesW`, Android는 NDK의 inotify다. 공개 형식은 헤더 `include/luil/app/file_watcher.h`의 `file_watcher`·`file_watcher_config`·`file_change_batch`다. thread 수명과 전달은 [`http_client`](http-client-design.md)와 같은 계약이다.
 
 ## 문제
 
@@ -97,13 +97,13 @@ namespace luil {
 }
 ```
 
-헤더는 이 위에 복사·이동 금지와 비공개 생성자(`http_client`와 같다), test가 쓰는 `file_change::operator==`를 더한다.
+헤더에는 이 밖에 복사·이동 금지와 비공개 생성자(`http_client`와 같다), test가 쓰는 `file_change::operator==`가 있다.
 
 비공개 파일은 셋에 test 손잡이 header 하나다. 합치기·짝짓기·디바운스·넘침·거절된 묶음의 재전달은 OS를 모르는 순수 로직이라 core의 `src/host/file_watch_batch.h`·`.cpp`에 둔다(`file_watch_batch`와 `offer_file_change_batch`). OS 호출은 `src/win32/file_watcher_win32.cpp`와 `src/android/file_watcher_android.cpp`에 둔다. Windows의 작은 버퍼 test 손잡이 `win32::set_file_watch_buffer_bytes_for_tests`와 `win32::set_file_watch_open_hook_for_tests`만 `src/win32/file_watcher_win32.h`에 따로 둔다.
 
 ## 규칙
 
-**thread와 전달.** 감시자는 thread 하나를 소유한다. [threading-model.md](concepts/threading-model.md)는 일반 worker를 앱 정책이라 했고 그 판단은 그대로다. 이것은 `http_client`처럼 OS API를 옳게 쓰는 데 필요한 부품이다. OS 알림은 막히는 기다림으로 오고, logic thread는 막힐 수 없다.
+**thread와 전달.** 감시자는 thread 하나를 소유한다. [threading-model.md](concepts/threading-model.md)는 일반 worker를 앱 정책으로 둔다. 이것은 `http_client`처럼 OS API를 옳게 쓰는 데 필요한 부품이다. OS 알림은 막히는 기다림으로 오고, logic thread는 막힐 수 없다.
 
 - 그 thread가 OS를 기다리고, 묶음을 짓고, `deliver`를 차례로 부른다. 앱은 `deliver`에서 `post_app_message_ticketed`로 넘기고 그 표가 0이 아닌지를 답한다.
 - `deliver` 안에서 `add`·`remove`는 되고 `stop`은 안 된다. 자기 자신을 join한다. debug 빌드가 assert로 잡는다. 던지면 삼키고 거절로 본다.
@@ -218,7 +218,7 @@ namespace luil {
 - stream은 감시자의 직렬 dispatch queue에 건다. 콜백은 이벤트마다 그 경로를 `lstat`으로 보아 지금 있는지와 파일 번호(inode)를 실어 감시 thread에 넘긴다. 감시 thread는 조건 변수를 가장 가까운 묶음 시각까지 기다린다. 묶음 짓기와 `deliver`는 그 thread가 한다. `add`는 그 thread가 `FSEventStreamStart`를 마친 뒤 돌아온다.
 - FSEvents는 늘 그 아래 전부를 본다. `folder`·`file`은 바로 아래 이름만 남긴다. 뿌리 자신의 이벤트는 버린다. 경로는 FSEvents가 주는 정식 경로(`/var` → `/private/var`)이므로 뿌리도 `F_GETPATH`로 같은 꼴로 바꿔 견준다.
 - **표지가 쌓인다.** 같은 경로의 표지는 그 이름이 사는 동안 쌓여 온다(만든 파일을 고쳐도 `ItemCreated`, 이름을 바꿔 온 파일을 고쳐도 `ItemRenamed`가 붙는다). 그래서 표지만으로 종류를 정하지 않는다.
-  - 내용·이름 표지(`ItemCreated`·`ItemRemoved`·`ItemRenamed`·`ItemModified`)가 하나도 없는 이벤트는 버린다. 속성만 바뀐 것을 받지 않는 다른 플랫폼과 같다. 새 파일의 첫 이벤트가 `XattrMod`만 들고 `ItemCreated`보다 먼저 올 때가 있어(여러 test가 함께 돌 때) 그것을 고침으로 내지 않는 자리이기도 하다.
+  - 내용·이름 표지(`ItemCreated`·`ItemRemoved`·`ItemRenamed`·`ItemModified`)가 하나도 없는 이벤트는 버린다. 속성만 바뀐 것을 받지 않는 다른 플랫폼과 같다. 새 파일의 첫 이벤트가 `XattrMod`만 들고 `ItemCreated`보다 먼저 올 때가 있어 그것을 고침으로 내지 않는 자리이기도 하다.
   - 지금 없는 이름: `ItemRenamed`가 있으면 이름 바꿈의 옛 이름(`moved_from`, cookie는 파일 번호), 없으면 removed다.
   - 지금 있는 이름: 바로 앞이 같은 파일 번호의 옛 이름이면 새 이름(`moved_to`)이다. FSEvents는 옛 이름·새 이름을 이어 준다. 아니면 이 감시가 이미 본 이름은 modified(지우고 다시 만들었거나 덮어쓴 이름 바꿈도 순 변화는 고침이다), 처음 보는 이름은 `ItemCreated`나 `ItemRenamed`가 있으면 created, 없으면 modified다.
   - 본 이름은 감시마다 65536개까지 쥔다. 넘으면 잊고, 잊은 이름의 다음 고침은 created로 올 수 있다. 감시를 걸기 직전에 만든 파일도 표지가 남아 첫 고침이 created로 올 수 있다. 둘 다 "다시 읽어라"라 앱의 일은 같다.

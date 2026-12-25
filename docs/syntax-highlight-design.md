@@ -32,8 +32,8 @@ enum class text_color_role
 
 struct text_span
 {
-    // begin, end, color, bold, background는 지금과 같다.
-    // `background` 뒤에 둔다. `{ begin, end, color, bold }` 같은 순서 초기화가 그대로 읽힌다.
+    // 앞에 begin, end, color, bold, background가 있다.
+    // `background` 뒤에 있어 `{ begin, end, color, bold }` 같은 순서 초기화가 읽힌다.
     bool italic { false };
 };
 ```
@@ -167,7 +167,7 @@ namespace luil::text {
 - `span_foreground`가 여섯 역할을 팔레트 칸으로 잇는다. 시험이 부를 수 있도록 비공개 `src/ui/text_span_color.h`에 둔다.
 - 배치가 있는 길은 `metric_styles`가 `bold`와 `italic`을 `text_layout_style`로 넘기고, `fonts_for`가 진짜 Italic face를 고른다(없으면 눕힌다). 이웃 항목은 두 값이 모두 같을 때만 합친다.
 - 배치가 없는 길(주입 측정기, shaping 끔)은 굵기의 덧칠처럼 폭을 바꾸지 않는 눕힘(`setSkewX`, `synthetic_skew`)만 남긴다. caret 자리를 보통 글꼴로 재기 때문이다.
-- `text_area_wrap_cache`는 문단을 글과 `text_layout_style` 전체로 찾으므로 기울임 구간도 따로 쥔다. 캐시 코드는 바꾸지 않는다. 색 구간은 지금처럼 캐시를 무효로 하지 않는다.
+- `text_area_wrap_cache`는 문단을 글과 `text_layout_style` 전체로 찾으므로 기울임 구간도 따로 쥔다. 색 구간은 캐시를 무효로 하지 않는다.
 
 **고대비·접근성·배율·움직임**
 - 고대비는 여섯 역할을 모두 시스템 창 글자색(`high_contrast_colors::window_foreground`)으로 접는다. `warning_accent`·`error_accent`와 같다. 색으로 갈리던 토큰은 하나로 모이므로, 렉서는 의미를 색에만 싣지 않는다. 예제 렉서는 키워드를 굵게, 주석을 기울여 낸다.
@@ -197,7 +197,7 @@ namespace luil::text {
 ## 다른 기능과의 관계
 
 - **`text_change_between`의 계약.** [서식 있는 글 편집](rich-edit-design.md)도 이 함수를 쓴다. (1) `include/luil/text/`에 두어 ui와 Skia를 모른다. (2) 결과의 `offset`과 변경 끝은 두 글 모두에서 코드포인트 경계다. (3) 겹치지 않는 범위에서 접두를 먼저 가져간다(`aa`에서 `aaa`는 `{2, 0, 1}`). (4) 같은 글은 `empty()`다. (5) 비용은 접두·접미 길이에 비례한다. 글자소 경계는 계약에 없다. 필요한 호출자가 두 글에서 경계가 될 때까지 넓힌다.
-- **`text_span`.** 순서 초기화가 그대로 읽히도록 필드는 끝에 더한다.
+- **`text_span`.** 순서 초기화가 그대로 읽히도록 새 필드는 끝에 더한다.
 - **팔레트에서 맞출 곳.** 구문 여섯 키는 `neutral_optional_fields`의 연속한 여섯 행이다. 구조체 선언 순서(`neutral_color_palette`, `ui_color_palette`), 표의 행 순서, `tests/style_tests.cmake`의 빠진 키 시험을 함께 맞춘다. `compose_palette`와 `high_contrast_palette_for`의 여섯 줄은 손으로 쓰는 곳이라 표에 없다.
 
 ## 확인

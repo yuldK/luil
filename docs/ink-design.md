@@ -2,7 +2,7 @@
 
 펜으로 그린 획을 받아 그리고 지운다. 컨트롤러는 펜 접촉 하나를 통째로 쥐고 압력·기울기·시각이 든 표본을 캔버스에 건넨다. 획은 앱 상태이고 캔버스는 그 획을 그리며 앱 메시지를 낸다. 지우개 끝과 지우개 도구는 닿은 획을 통째로 지운다.
 
-공개 형식은 [ui_element.h](../include/luil/ui/ui_element.h)의 입력 역할 `ink_source`·`ink_input`·`ink_sample`, 새 헤더 [ink.h](../include/luil/ui/ink.h)의 `ink_point`·`ink_style`·`ink_stroke`·`ink_layer`와 도우미, 새 헤더 [ink_canvas_element.h](../include/luil/ui/ink_canvas_element.h)의 `ink_canvas_config`·`ink_canvas_element`와 좌표 함수 `ink_content_point`다. 펜 값이 이벤트에 실리는 길과 지우개 계약의 개정은 [잉크 입력](ink-input-design.md)에 따로 적었다. 새 헤더 둘은 `luil.h`에도 더한다(`luil_umbrella_header` 검사가 막는다).
+공개 형식은 [ui_element.h](../include/luil/ui/ui_element.h)의 입력 역할 `ink_source`·`ink_input`·`ink_sample`, 헤더 [ink.h](../include/luil/ui/ink.h)의 `ink_point`·`ink_style`·`ink_stroke`·`ink_layer`와 도우미, 헤더 [ink_canvas_element.h](../include/luil/ui/ink_canvas_element.h)의 `ink_canvas_config`·`ink_canvas_element`와 좌표 함수 `ink_content_point`다. 펜 값이 이벤트에 실리는 길과 지우개 계약은 [잉크 입력](ink-input-design.md)에 있다. 두 헤더는 `luil.h`에도 들어 있다(`luil_umbrella_header` 검사가 지킨다).
 
 ## 문제
 
@@ -132,17 +132,17 @@ else points_.clear(); // cancel
 입력.
 
 - 펜촉 접촉이 캔버스(`ink()`가 그 장치를 받는 요소)를 누르면 컨트롤러가 그 접촉을 쥔다. 누름마다 `begin`, 이동마다 `extend`, 뗌에 `end`를 하나씩 낸다. 묶여 온 과거 표본도 이동 하나씩이다([잉크 입력](ink-input-design.md)).
-- 캔버스 판정은 지금의 누름 대상 찾기(`press_target`) 뒤, 확대 보기 이동(`zoom_owner_at`) 앞이다. 캔버스 위의 자식 단추는 지금처럼 먼저 hit한다. 확대 보기 안의 캔버스는 보기 이동보다 앞선다([확대 보기](zoom-view-design.md)의 "자식의 손잡이가 앞선다"와 같다).
+- 캔버스 판정은 지금의 누름 대상 찾기(`press_target`) 뒤, 확대 보기 이동(`zoom_owner_at`) 앞이다. 캔버스 위의 자식 단추는 먼저 hit한다. 확대 보기 안의 캔버스는 보기 이동보다 앞선다([확대 보기](zoom-view-design.md)의 "자식의 손잡이가 앞선다"와 같다).
 - 쥔 동안 캔버스 밖으로 나간 점도 같은 획이다. 그리기는 캔버스 안으로 자른다. 이동마다 최신 tree에서 같은 id의 캔버스를 다시 찾는다. 사라졌거나 숨었거나 비활성이면 `cancel`을 내고 접촉의 나머지를 삼킨다. 표면 소멸도 같다. 표면이 사라지면 그 접촉의 이벤트가 더 오지 않으므로, 입력 pump가 새 tree를 받을 때마다 부르는 `refresh_hover_tracking`도 같은 판정으로 `cancel`을 낸다(결정 12).
 - 시스템의 접촉 취소(`pointer_cancelled_event`)는 `cancel`이다. 손바닥 판정의 취소가 여기로 온다. 마우스 캡처 상실의 뗌(`pointer_released_event::cancelled`)도 `cancel`이다. 배럴 전환으로 온 취소와 입력 큐 유실은 `end`에 `interrupted`를 단다([잉크 입력](ink-input-design.md#결정)의 결정 4). 배럴 전환 뒤에 오는 같은 포인터의 다시 누름도 남은 이벤트라 삼킨다.
-- 누름 관찰(`interaction_policy::on_press`)은 펜촉·마우스 왼쪽·손가락의 누름이라 지금처럼 부른다. 지우개 끝으로 캔버스를 누른 것도 캔버스를 누른 것이라 부른다. 텍스트 초점은 지금처럼 거둔다. 손가락 획도 누르는 즉시 쥐므로 초점을 누를 때 옮긴다(손잡이와 같다). 캔버스는 클릭·더블 클릭·길게 누르기를 만들지 않고 누름 표시(`snapshot.pressed`)도 세우지 않는다. 배럴 버튼 접촉은 지금처럼 우클릭이다.
-- 마우스는 `mouse`를 켠 캔버스에서만 그린다. 끄면 지금처럼 일반 요소다. 손가락은 `touch`를 켠 캔버스에서만 그린다. 끄면 손가락은 감싼 창의 스크롤, 확대 보기 이동·핀치를 한다. 켜면 `pointer_drag()`처럼 누르는 즉시 쥐고 스크롤 후보가 아니다. 쥐는 자리가 확대 보기 판정 앞이라 그 조건은 고치지 않는다.
-- 그리는 동안의 둘째 손가락, 펜이 쥔 동안의 터치 누름은 지금처럼 삼킨다. 펜의 새 누름은 진행 중인 터치 조작을 취소한다. 손바닥이 먼저 닿아 시작한 터치 획(`touch`를 켠 캔버스)은 펜이 닿는 순간 `cancel`이다. 마우스·펜의 새 누름은 다른 장치의 잉크 접촉도 같은 길로 거둔다.
+- 누름 관찰(`interaction_policy::on_press`)은 펜촉·마우스 왼쪽·손가락의 누름이라 부른다. 지우개 끝으로 캔버스를 누른 것도 캔버스를 누른 것이라 부른다. 텍스트 초점은 거둔다. 손가락 획도 누르는 즉시 쥐므로 초점을 누를 때 옮긴다(손잡이와 같다). 캔버스는 클릭·더블 클릭·길게 누르기를 만들지 않고 누름 표시(`snapshot.pressed`)도 세우지 않는다. 배럴 버튼 접촉은 우클릭이다.
+- 마우스는 `mouse`를 켠 캔버스에서만 그린다. 끄면 일반 요소다. 손가락은 `touch`를 켠 캔버스에서만 그린다. 끄면 손가락은 감싼 창의 스크롤, 확대 보기 이동·핀치를 한다. 켜면 `pointer_drag()`처럼 누르는 즉시 쥐고 스크롤 후보가 아니다. 쥐는 자리가 확대 보기 판정 앞이라 그 판정은 캔버스를 모른다.
+- 그리는 동안의 둘째 손가락, 펜이 쥔 동안의 터치 누름은 삼킨다. 펜의 새 누름은 진행 중인 터치 조작을 취소한다. 손바닥이 먼저 닿아 시작한 터치 획(`touch`를 켠 캔버스)은 펜이 닿는 순간 `cancel`이다. 마우스·펜의 새 누름은 다른 장치의 잉크 접촉도 같은 길로 거둔다.
 
 지우개.
 
 - 지우개 끝의 접촉과 `tool == eraser`인 펜촉·마우스·손가락은 지우개다. 캔버스는 직전 표본(`ink_input::previous`)에서 이번 표본까지의 선분을 `eraser_radius`로 쓸어 `ink_strokes_hit`로 닿은 획을 찾고, 있으면 `on_erase(ids)`를 낸다. 누름은 그 점 하나다. 획을 쪼개지 않는다(결정 3).
-- 같은 id가 앱이 지우기 전에 다시 올 수 있다. 앱은 없는 id를 무시한다. `without`이 그렇게 한다. 캔버스가 아닌 요소 위의 지우개 접촉은 지금처럼 아무 일도 하지 않는다. 그 자리가 추적기에서 컨트롤러로 옮겨 간다([잉크 입력](ink-input-design.md#규칙)).
+- 같은 id가 앱이 지우기 전에 다시 올 수 있다. 앱은 없는 id를 무시한다. `without`이 그렇게 한다. 캔버스가 아닌 요소 위의 지우개 접촉은 아무 일도 하지 않는다. 컨트롤러가 가른다([잉크 입력](ink-input-design.md#규칙)).
 
 좌표와 배율.
 
@@ -191,7 +191,7 @@ else points_.clear(); // cancel
 
 ### Win32
 
-- 펜 값은 `handle_pointer_message`가 이미 읽는 `POINTER_PEN_INFO`에서 옮기고, 과거 표본은 `GetPointerPenInfoHistory`다([잉크 입력](ink-input-design.md#win32)). `win32_window.cpp`는 고치지 않는다.
+- 펜 값은 `handle_pointer_message`가 이미 읽는 `POINTER_PEN_INFO`에서 옮기고, 과거 표본은 `GetPointerPenInfoHistory`다([잉크 입력](ink-input-design.md#win32)).
 - 캔버스 그리기는 공용 Skia 경로다. Windows Ink(`InkPresenter`, DirectInk)의 저지연 그리기는 쓰지 않는다. 원격 연결이 압력을 보존하지 않으면 `pressure`가 비어 `width`로 그린다.
 
 ### Android

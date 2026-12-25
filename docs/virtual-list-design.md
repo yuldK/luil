@@ -259,7 +259,7 @@ controller는 초점을 가진 element에게 **묶음보다 먼저** 묻는다. 
 | 행 누름 | `pick`(또는 `select`) 다음 `move_with(key, { 없음, false, true })` |
 | 글자 탐색 | `move_with(key, {})` |
 
-받은 앱은 `ui/selection_model.h`의 `selection_pick`·`selection_move`·`selection_toggle`·`selection_select_all`로 다음 선택을 계산하고, 모델이 바뀌면 `selection_reconcile`로 맞춘다. `move`만 든 목록은 지금과 같다 — Shift는 보이지 않고 Ctrl+화살표·Ctrl+A는 앱 정책으로 흐른다.
+받은 앱은 `ui/selection_model.h`의 `selection_pick`·`selection_move`·`selection_toggle`·`selection_select_all`로 다음 선택을 계산하고, 모델이 바뀌면 `selection_reconcile`로 맞춘다. `move`만 든 목록에서는 Shift가 보이지 않고 Ctrl+화살표·Ctrl+A는 앱 정책으로 흐른다.
 
 다른 목록에 놓으려면 그 목록의 행이나 목록을 감싼 element에 `drop_target`을 단다. payload는 표면 안의 어느 놓을 자리로도 간다 — 받는 쪽이 `dragged_owner`·`dragged_owners`(항목 키)와 `container`(출발 목록)로 무엇이 왔는지 본다. `source`는 눌린 행의 자리표라 그 owner는 키가 아니다 (아래 행 자리표).
 

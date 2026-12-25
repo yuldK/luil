@@ -1,6 +1,6 @@
 # 작업 표시줄 진행률과 오버레이
 
-작업 표시줄 단추에 진행률(없음·불확정·정상·오류·일시정지와 0..1 값)과 오버레이 아이콘을 앱이 선언하는 길이다. 앱은 `ui_frame::taskbar`에 지금 바라는 상태를 싣고, UI thread가 바뀐 것만 `ITaskbarList3`로 옮긴다. Win32와 macOS(Dock 타일, 아래 "macOS" 절)가 하고, Android·iOS는 능력 플래그가 거짓이며 필드를 받고 무시한다. 공개 형식은 새 헤더 `include/luil/app/taskbar.h`의 `taskbar_request`·`taskbar_progress`·`taskbar_overlay`, `ui_platform_capabilities::taskbar`, Win32의 `taskbar_report`다.
+작업 표시줄 단추에 진행률(없음·불확정·정상·오류·일시정지와 0..1 값)과 오버레이 아이콘을 앱이 선언하는 길이다. 앱은 `ui_frame::taskbar`에 지금 바라는 상태를 싣고, UI thread가 바뀐 것만 `ITaskbarList3`로 옮긴다. Win32와 macOS(Dock 타일, 아래 "macOS" 절)가 하고, Android·iOS는 능력 플래그가 거짓이며 필드를 받고 무시한다. 공개 형식은 헤더 `include/luil/app/taskbar.h`의 `taskbar_request`·`taskbar_progress`·`taskbar_overlay`, `ui_platform_capabilities::taskbar`, Win32의 `taskbar_report`다.
 
 Win32 창 계층의 공통 자리도 이 문서가 정한다. `WM_APP` 번호표, `TaskbarButtonCreated` 같은 등록 메시지의 수신, 능력 플래그를 게시하는 자리다. tray와 hotkey가 같은 자리를 쓴다. [점프 목록](jump-list-design.md)은 같은 `taskbar_request`의 `jump_list` 칸이다.
 
@@ -50,7 +50,7 @@ namespace luil {
 ```
 
 - `ui_frame::taskbar`는 주 창, `ui_window::taskbar`는 독립 창(`independent`)의 것이다. 소유된 창은 단추가 없어 읽지 않는다 (결정 1).
-- `ui_platform_capabilities`는 끝에 `bool taskbar { false }`를 더한다. 참은 이 프로세스가 요청을 셸에 낼 수 있다는 뜻이다. 단추가 실제로 섰는지는 보고가 말한다.
+- `ui_platform_capabilities`에는 `bool taskbar { false }`가 있다. 참은 이 프로세스가 요청을 셸에 낼 수 있다는 뜻이다. 단추가 실제로 섰는지는 보고가 말한다.
 - 보고 형은 [window_delegate.h](../include/luil/app/window_delegate.h)의 `backdrop_report` 옆에 둔다.
 
 ```cpp
@@ -190,7 +190,7 @@ tray·hotkey·OS 알림도 Win32 창 계층의 공통 자리를 아래 규칙으
 
 **기본 문구.** 오버레이의 `description`은 앱이 준다. 라이브러리가 만드는 글이 없어 [기본 문구](default-text-design.md)의 헤더에 작업 표시줄의 함수가 없다.
 
-**움직임 줄이기.** Win32의 `window_metrics::reduce_motion`은 `make_window_metrics_message`가 채운다. `WM_SETTINGCHANGE` case는 기존 갱신을 모두 한 뒤 값이 달라졌을 때만 `post_window_metrics()`를 부른다([움직임 줄이기](reduce-motion-design.md) 결정 4).
+**움직임 줄이기.** Win32의 `window_metrics::reduce_motion`은 `make_window_metrics_message`가 채운다. `WM_SETTINGCHANGE` case는 다른 갱신을 모두 한 뒤 값이 달라졌을 때만 `post_window_metrics()`를 부른다([움직임 줄이기](reduce-motion-design.md) 결정 4).
 
 ## 확인
 

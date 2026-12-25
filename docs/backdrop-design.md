@@ -1,6 +1,6 @@
 # 창 배경 효과
 
-top-level 표면(주 창·보조 창·popup) 뒤에 mica나 acrylic 같은 배경 효과를 깐다. 앱은 효과를 **뜻으로** 고르고, 어떤 길로 세울지는 luil이 표면의 표시 방식(표준·레이어드)·활성화 여부와 OS 사정에 맞춰 고른다. 효과가 실제로 선 표면에서만 바탕이 옅어지고, 서지 않으면 표면은 지금처럼 불투명하며 그 까닭을 앱에 알린다.
+top-level 표면(주 창·보조 창·popup) 뒤에 mica나 acrylic 같은 배경 효과를 깐다. 앱은 효과를 **뜻으로** 고르고, 어떤 길로 세울지는 luil이 표면의 표시 방식(표준·레이어드)·활성화 여부와 OS 사정에 맞춰 고른다. 효과가 실제로 선 표면에서만 바탕이 옅어지고, 서지 않으면 표면은 불투명하며 그 까닭을 앱에 알린다.
 
 공개 형식은 [window_values.h](../include/luil/app/window_values.h)의 `window_backdrop`, [ui_frame.h](../include/luil/app/ui_frame.h)의 `ui_frame::backdrop`, [ui_window.h](../include/luil/app/ui_window.h)의 `ui_window::backdrop`, [ui_popup.h](../include/luil/app/ui_popup.h)의 `ui_popup::backdrop`과 [window_delegate.h](../include/luil/app/window_delegate.h)의 `backdrop_status`·`backdrop_report`·`window_delegate::make_backdrop_message`다.
 
@@ -92,9 +92,9 @@ popup에서는 시스템 acrylic이 서지 않는다. `WS_POPUP`만 가진 창�
 
 효과가 비치려면 표면의 바탕이 반투명해야 한다. 그런데 효과가 서지 않은 표면에 반투명 바탕을 칠하면 위 표의 마지막 줄처럼 창이 검게 되거나 통째로 비쳐 글을 읽을 수 없다. 그래서 바탕을 옅게 하는 판단은 앱 스타일이 아니라 luil이 든다.
 
-- 효과가 **실제로 선** 표면에서만 `frame_state::backdrop`이 참이다(표면 종류와 상관없이 이 한 값이다). 그때 표면 전체를 칠하는 바탕(`draw_frame`의 `clear`)과 캡션 바탕이 `backdrop_background`가 된다. 고대비·원격 세션·투명 효과 꺼짐·API 없음·popup의 mica에서는 거짓이라 지금처럼 불투명하다.
-- 효과가 선 **popup**이면 그리기 문맥에도 간다(`draw_context::backdrop`). popup의 창 바탕을 대신하는 판인 메뉴(`menu_element`)는 참일 때 몸통을 칠하지 않아 효과를 비춘다. 그래서 `make_menu_popup`에 효과를 주면 메뉴가 반투명해진다. 주 창·보조 창 안에 둔 메뉴는 창에 효과가 서도 거짓이라 지금처럼 불투명하다 — 이미 주 창에 효과를 건 앱의 창 안 메뉴가 바뀌지 않는다. 그 밖의 element는 이 값을 보지 않는다.
-- `backdrop_background`는 스타일의 중립 색이다(`assets/style.json`의 `backdropBackground`, 테마마다). 알파가 효과를 얼마나 비출지다. 내장값은 어두운 테마 `#1e1e1e59`, 밝은 테마 `#f8f8f866`이다. 이 키가 없는 옛 스타일은 `windowBackground`를 쓴다 — 효과가 서도 불투명해 지금과 같은 그림이다.
+- 효과가 **실제로 선** 표면에서만 `frame_state::backdrop`이 참이다(표면 종류와 상관없이 이 한 값이다). 그때 표면 전체를 칠하는 바탕(`draw_frame`의 `clear`)과 캡션 바탕이 `backdrop_background`가 된다. 고대비·원격 세션·투명 효과 꺼짐·API 없음·popup의 mica에서는 거짓이라 불투명하다.
+- 효과가 선 **popup**이면 그리기 문맥에도 간다(`draw_context::backdrop`). popup의 창 바탕을 대신하는 판인 메뉴(`menu_element`)는 참일 때 몸통을 칠하지 않아 효과를 비춘다. 그래서 `make_menu_popup`에 효과를 주면 메뉴가 반투명해진다. 주 창·보조 창 안에 둔 메뉴는 창에 효과가 서도 거짓이라 불투명하다 — 이미 주 창에 효과를 건 앱의 창 안 메뉴가 바뀌지 않는다. 그 밖의 element는 이 값을 보지 않는다.
+- `backdrop_background`는 스타일의 중립 색이다(`assets/style.json`의 `backdropBackground`, 테마마다). 알파가 효과를 얼마나 비출지다. 내장값은 어두운 테마 `#1e1e1e59`, 밝은 테마 `#f8f8f866`이다. 이 키가 없는 옛 스타일은 `windowBackground`를 쓴다 — 효과가 서도 불투명하다.
 - 창 바탕 **역할**(`window_background`)은 그대로 둔다. 체크 표시처럼 그 색을 대비로 쓰는 자리가 있어 옅게 하면 표시가 흐려진다. 표면(`surface_background`)·입력칸·떠 있는 판도 불투명하다(효과가 선 창의 표면 칸은 효과 없는 창과 같은 색이다).
 
 ## DWM 프레임과 모양

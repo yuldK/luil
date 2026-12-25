@@ -1,6 +1,6 @@
 # 서식 있는 글 편집
 
-여러 줄 칸(`text_area_element`)에서 굵게·기울임·밑줄·코드·링크를 보이는 대로 편집한다. 글은 지금처럼 `text_edit_state`가 들고, 서식은 그 곁에 text 층의 값 `text_format`이 든다. 편집마다 서식 구간이 글을 따라 옮겨 가고, 실행 취소가 글과 서식을 함께 되돌린다. 1단계는 인라인 서식만이고 목록·제목·인용 같은 블록은 2단계다. 공개 형식은 [text_format.h](../include/luil/text/text_format.h)의 `text_mark`·`text_format`, [text_edit.h](../include/luil/text/text_edit.h)에 더하는 서식 칸, [rich_text.h](../include/luil/ui/rich_text.h)의 `rich_text_command`·`rich_text_presenter`, [rich_text_commands.h](../include/luil/ui/rich_text_commands.h)의 `make_rich_text_commands`·`make_rich_text_key_handler`다. 새 요소 kind는 없다. 클립보드 교환과 저장 형식은 [서식 글 교환](rich-edit-exchange-design.md)에 나눠 적는다.
+여러 줄 칸(`text_area_element`)에서 굵게·기울임·밑줄·코드·링크를 보이는 대로 편집한다. 글은 `text_edit_state`가 들고, 서식은 그 곁에 text 층의 값 `text_format`이 든다. 편집마다 서식 구간이 글을 따라 옮겨 가고, 실행 취소가 글과 서식을 함께 되돌린다. 1단계는 인라인 서식만이고 목록·제목·인용 같은 블록은 2단계다. 공개 형식은 [text_format.h](../include/luil/text/text_format.h)의 `text_mark`·`text_format`, [text_edit.h](../include/luil/text/text_edit.h)의 서식 칸, [rich_text.h](../include/luil/ui/rich_text.h)의 `rich_text_command`·`rich_text_presenter`, [rich_text_commands.h](../include/luil/ui/rich_text_commands.h)의 `make_rich_text_commands`·`make_rich_text_key_handler`다. 새 요소 kind는 없다. 클립보드 교환과 저장 형식은 [서식 글 교환](rich-edit-exchange-design.md)에 나눠 적는다.
 
 ## 문제
 
@@ -16,7 +16,7 @@
 ## 공개 형식
 
 ```cpp
-// include/luil/text/text_format.h (새 파일, text_change.h만 include한다. ui와 Skia를 모른다)
+// include/luil/text/text_format.h (text_change.h만 include한다. ui와 Skia를 모른다)
 enum class text_mark : std::uint8_t   // 비트 합이다. 뒤 비트는 2단계 몫(취소선 등)으로 남긴다
 {
     none = 0,
@@ -48,7 +48,7 @@ struct text_format
 [[nodiscard]] text_format text_format_slice(const text_format& format, std::size_t begin, std::size_t end);  // 0부터 다시 센다
 [[nodiscard]] std::size_t text_format_bytes(const text_format& format) noexcept;  // 기록 상한이 세는 크기
 
-// include/luil/text/text_edit.h (구조체 끝에 더한다. 기존 `{ text, caret, anchor }` 초기화는 그대로 읽힌다)
+// include/luil/text/text_edit.h (뒤쪽 칸이라 `{ text, caret, anchor }` 초기화가 읽힌다)
 struct text_edit_revision { /* ... */ std::shared_ptr<const text_format> format {}; };
 struct text_edit_state
 {
@@ -65,7 +65,7 @@ void text_edit_set_formatted_text(text_edit_state& state, std::u8string_view tex
 bool underline { false };
 bool code { false };
 
-// include/luil/ui/rich_text.h (새 파일)
+// include/luil/ui/rich_text.h
 enum class rich_text_command { bold, italic, underline, code, clear_format, link, copy, cut, paste, paste_plain };
 struct rich_text_state { bool bold { false }; bool italic { false }; bool underline { false }; bool code { false }; bool link { false }; };
 [[nodiscard]] rich_text_state rich_text_state_of(const text::text_edit_state& state);
@@ -79,7 +79,7 @@ public:
     [[nodiscard]] std::shared_ptr<const std::vector<text_link>> links() const noexcept;
 };
 
-// include/luil/ui/rich_text_commands.h (새 파일, commands.h를 include한다)
+// include/luil/ui/rich_text_commands.h (commands.h를 include한다)
 inline constexpr std::u8string_view rich_text_bold_command_id { u8"format.bold" };  // italic·underline·code·link, clear_format은 "format.clear" (구현 결정 B)
 struct rich_text_command_labels { std::u8string bold {}, italic {}, underline {}, code {}, link {}, clear_format {}; };
 [[nodiscard]] std::vector<app_command> make_rich_text_commands(const rich_text_state& state, const rich_text_command_labels& labels = {});
@@ -107,7 +107,7 @@ struct rich_text_command_labels { std::u8string bold {}, italic {}, underline {}
 - `text_edit_set_format`은 서식만 바꾸는 한 덩어리다. `replace`처럼 묶이지 않고 redo를 비운다. 같은 포인터나 같은 값이면 걸음이 아니다. 고른 구간이 없어 `typing_marks`만 바꾼 명령도 걸음이 아니다.
 - 바이트 상한(`text_edit_history_byte_limit`)은 글 크기에 `text_format_bytes`를 더해 센다(`history_bytes`, text_edit.cpp). 나눠 쥔 서식도 시점마다 센다. 실제보다 크게 세어 상한을 넘지 않는 쪽이다.
 - `text_edit_set_text`는 기록과 함께 서식도 비운다. 서식 있는 글을 밖에서 불러오면 `text_edit_set_formatted_text`다.
-- 앱 수준 [실행 취소 stack](undo-stack-design.md)과는 지금처럼 따로 간다(그 문서의 결정 3). 칸에 초점이 있으면 Ctrl+Z가 칸의 기록으로 글과 서식을 함께 되돌린다.
+- 앱 수준 [실행 취소 stack](undo-stack-design.md)과는 따로 간다(그 문서의 결정 3). 칸에 초점이 있으면 Ctrl+Z가 칸의 기록으로 글과 서식을 함께 되돌린다.
 
 **다음 글자 서식과 명령.**
 
@@ -120,21 +120,21 @@ struct rich_text_command_labels { std::u8string bold {}, italic {}, underline {}
 
 **키.**
 
-- Ctrl+B·I·U·K는 `process_text_input_key`(ui_interaction.cpp)가 쓰지 않아 8단계 `key_handler`에 닿는다([key-propagation-design.md](key-propagation-design.md)). 앱이 칸에 `make_rich_text_key_handler`를 달면 명령표를 `match_command`(범위 `focused`)로 맞추고 앱 메시지를 낸다. controller는 고치지 않는다.
+- Ctrl+B·I·U·K는 `process_text_input_key`(ui_interaction.cpp)가 쓰지 않아 8단계 `key_handler`에 닿는다([key-propagation-design.md](key-propagation-design.md)). 앱이 칸에 `make_rich_text_key_handler`를 달면 명령표를 `match_command`(범위 `focused`)로 맞추고 앱 메시지를 낸다. controller는 서식 명령을 모른다.
 - 기본 단축키는 굵게 Ctrl+B, 기울임 Ctrl+I, 밑줄 Ctrl+U, 링크 Ctrl+K다. 코드와 서식 지우기는 기본 단축키가 없다. Ctrl+E는 2단계 가운데 정렬의 자리이고 Ctrl+Space는 IME 전환과 겹치는 환경이 있다. 사용자가 다시 정한 단축키(`user_shortcuts`)를 따른다.
 - 판정용 표는 정적이고 모두 켠다. 판정은 input thread가 하고 칸의 기록은 logic thread의 것이라서다(실행 취소 stack의 같은 규칙). 체크와 켜짐은 메뉴·팔레트에 보이는 표만 `rich_text_state_of`로 짓는다.
-- Tab은 지금처럼 칸을 떠난다. Enter는 줄 바꿈이고 목록 이어 쓰기는 2단계다.
+- Tab은 칸을 떠난다. Enter는 줄 바꿈이고 목록 이어 쓰기는 2단계다.
 - 앱이 이름을 주지 않으면 `default_text`의 기본 이름이다(굵게, 기울임꼴, 밑줄, 코드, 링크, 서식 지우기).
 
 **IME.**
 
-- 조합 중의 글은 서식 없이 지금처럼 밑줄로 그린다. 앱의 구간은 확정 글 기준이고 칸이 조합 글만큼 옮겨 그린다(text_area_element.h). 확정하면 `replace_all`이 넣은 글에 위의 차례대로 서식을 준다. 조합 중에 누른 서식 명령은 `typing_marks`만 바꿔 확정 글이 받는다.
+- 조합 중의 글은 서식 없이 밑줄로 그린다. 앱의 구간은 확정 글 기준이고 칸이 조합 글만큼 옮겨 그린다(text_area_element.h). 확정하면 `replace_all`이 넣은 글에 위의 차례대로 서식을 준다. 조합 중에 누른 서식 명령은 `typing_marks`만 바꿔 확정 글이 받는다.
 - TSF와 GameTextInput은 평문만 본다. `GetText`가 `TS_RT_PLAIN` 한 run인 것(win32_tsf_input.cpp)을 바꾸지 않는다.
 
 **그리기.**
 
 - `text_span::underline`은 글자 아래 1 논리 픽셀 선을 그 구간의 글자색으로 긋는다. 링크 밑줄과 같은 자리이고 배율을 곱한다. 줄 바꿈 칸에는 긋지 않는다. `code`는 code face로 배치하고 바탕을 `raised_background`로 칠한다. 코드 바탕은 `text_background_role`을 늘리지 않고 `draw_content` 앞의 바탕 칠하기에서 `palette.raised_background`로 직접 칠한다. 구간에 바탕 역할이 함께 있으면 그쪽이 앞선다.
-- `metric_styles`가 `bold || italic || code`인 구간을 배치에 넘긴다. code face는 advance를 바꾸므로 `text_area_wrap_cache`가 글과 함께 견주는 굵기 구간(`entry::styles`)에 실린다. 밑줄은 폭을 바꾸지 않아 배치에 넘기지 않는다. 배치가 없는 측정기 길은 지금처럼 보통 글꼴로 재고 코드는 바탕만 칠한다.
+- `metric_styles`가 `bold || italic || code`인 구간을 배치에 넘긴다. code face는 advance를 바꾸므로 `text_area_wrap_cache`가 글과 함께 견주는 굵기 구간(`entry::styles`)에 실린다. 밑줄은 폭을 바꾸지 않아 배치에 넘기지 않는다. 배치가 없는 측정기 길은 보통 글꼴로 재고 코드는 바탕만 칠한다.
 - 고대비에서 `raised_background`는 `window_background`라(`src/theme/ui_theme.cpp`) 코드 바탕은 사라지고 code face가 유일한 단서다. 색이 모여도 굵기·기울임·밑줄·code face가 남는 단서다. 밑줄은 글자색이라 고대비 글자색을 따른다. 움직임은 없다.
 - 한 칸의 줄은 모두 같은 높이(`text_area_element::line_height_for`)라 글자 크기를 바꾸는 서식은 두지 않는다. 줄 번호에 줄 높이를 곱해 줄의 자리와 내용 높이를 셈하기 때문이다. 그 높이는 칸의 글자 크기와 시스템 글자 배율로 정해진다. 배율이 1보다 크면 글자가 커진 만큼 줄도 커져 이웃 줄이 겹치지 않는다. 서식은 `text_layout_request::line_break`를 건드리지 않고 칸이 푼 정책(`resolved_line_break_`)을 그대로 쓴다. 블록이 없어 문단마다 접는 폭이 같다.
 - 구문 강조와는 칸 하나에 하나다. `spans`를 두 도우미가 함께 채우지 않는다. 코드 칸은 `syntax_highlighter`, 서식 칸은 `rich_text_presenter`다.
@@ -154,7 +154,7 @@ struct rich_text_command_labels { std::u8string bold {}, italic {}, underline {}
 
 **4. 넣은 글의 서식.** 새 글은 앞 글자의 서식을 이어받고, 고른 구간 없이 누른 명령은 `typing_marks`로 다음 글자에 건다. 굵은 낱말 끝에 이어 쓰면 굵게이고, Ctrl+B를 누르고 쓰면 그 글부터 굵게다. `typing_marks`는 기록 밖 상태라 caret을 옮기면 비운다.
 
-**5. 서식 명령의 키.** 앱이 `make_rich_text_key_handler`를 칸에 단다. 키가 이미 `key_handler`까지 흐르므로 controller를 고치지 않고, 명령표 하나를 판정·메뉴·팔레트·사용자 단축키가 함께 쓴다. 칸이 키를 내장하면 단축키를 다시 정하는 길이 명령표와 갈린다.
+**5. 서식 명령의 키.** 앱이 `make_rich_text_key_handler`를 칸에 단다. 키가 `key_handler`까지 흐르므로 controller는 서식 명령을 몰라도 되고, 명령표 하나를 판정·메뉴·팔레트·사용자 단축키가 함께 쓴다. 칸이 키를 내장하면 단축키를 다시 정하는 길이 명령표와 갈린다.
 
 **6. 보조 기술의 서식.** 굵기·기울임·밑줄을 UIA `GetAttributeValue`·`FindAttribute`로 답한다. 답하지 않으면 화면에 보이는 차이를 화면 읽기 사용자가 알 길이 없다. 그리는 구간은 `text_input_snapshot::spans`가 나른다.
 
@@ -166,9 +166,9 @@ struct rich_text_command_labels { std::u8string bold {}, italic {}, underline {}
 
 ## 플랫폼
 
-**Win32.** 서식은 C++ 값이고 그리기는 공통 칸이다. 플랫폼 파일은 `uia_provider.cpp`의 `uia_text_range_provider::GetAttributeValue`·`FindAttribute`와 그 위의 익명 `access_text_document`만 고친다. TSF(`win32_tsf_input.cpp`)는 평문 그대로이고 `win32_window.cpp`는 고치지 않는다. 클립보드는 교환 문서다.
+**Win32.** 서식은 C++ 값이고 그리기는 공통 칸이다. 플랫폼에서는 `uia_provider.cpp`의 `uia_text_range_provider::GetAttributeValue`·`FindAttribute`와 그 위의 익명 `access_text_document`가 서식을 맡는다. TSF(`win32_tsf_input.cpp`)는 평문만 다룬다. 클립보드는 교환 문서다.
 
-**Android.** Java 소스는 0줄이다. 서식 모델·옮기기·그리기는 같은 C++이고 JNI를 부르지 않는다. GameTextInput은 평문을 `replace_all`로 보내 위의 옮기기 규칙을 그대로 탄다. 하드웨어 키보드가 없으면 단축키가 없으므로 도구 막대 단추가 같은 앱 메시지를 낸다(앱 몫). 접근성 계층이 없어 서식 속성은 알리지 않는다. 터치 편집 메뉴(`src/host/text_edit_menu.cpp`)는 고치지 않는다. unsupported로 둘 부분은 없다.
+**Android.** Java 소스는 0줄이다. 서식 모델·옮기기·그리기는 같은 C++이고 JNI를 부르지 않는다. GameTextInput은 평문을 `replace_all`로 보내 위의 옮기기 규칙을 그대로 탄다. 하드웨어 키보드가 없으면 단축키가 없으므로 도구 막대 단추가 같은 앱 메시지를 낸다(앱 몫). 접근성 계층이 없어 서식 속성은 알리지 않는다. 터치 편집 메뉴(`src/host/text_edit_menu.cpp`)는 서식을 모른다. unsupported로 둘 부분은 없다.
 
 ## 다른 기능과의 관계
 

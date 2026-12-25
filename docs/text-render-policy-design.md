@@ -16,12 +16,12 @@ luil::set_text_render_policy(luil::text_render_policy::grayscale);  // 앱이 �
 
 | 정책 | 그리는 품질 |
 | --- | --- |
-| `follow_system`(기본) | platform이 읽은 OS 설정 — 지금과 같다 |
+| `follow_system`(기본) | platform이 읽은 OS 설정 |
 | `grayscale` | OS 설정과 무관하게 회색조 |
 | `subpixel_lcd` | OS 설정과 무관하게 LCD를 청한다 |
 
 - 값은 둘로 나뉜다. platform이 읽은 OS 값(`set_text_render_quality`)과 앱의 정책이다. 그리는 품질(`effective_text_render_quality`)은 정책이 `follow_system`이면 OS 값, 아니면 정책의 값이다. 그래서 platform이 OS 설정을 다시 읽어도 정책이 남고, 정책을 `follow_system`으로 되돌리면 마지막으로 읽은 OS 값이 다시 선다.
-- LCD는 청하는 것이다. 표면이 픽셀 배치를 알려야(가로 RGB) 실제로 켜진다. 투명 합성, WebView 구멍이 있는 frame, 끌기 그림자처럼 픽셀 배치를 모르는 표면(`kUnknown_SkPixelGeometry`)은 지금처럼 회색조로 낮아진다. `subpixel_lcd` 정책도 이 규칙을 넘지 않는다.
+- LCD는 청하는 것이다. 표면이 픽셀 배치를 알려야(가로 RGB) 실제로 켜진다. 투명 합성, WebView 구멍이 있는 frame, 끌기 그림자처럼 픽셀 배치를 모르는 표면(`kUnknown_SkPixelGeometry`)은 회색조로 낮아진다. `subpixel_lcd` 정책도 이 규칙을 넘지 않는다.
 - 그리는 품질이 바뀔 때만 글 배치 cache를 비운다. 정책이 앞서는 동안 OS 값이 바뀌는 것은 저장만 한다.
 - 글리프는 어느 정책에서나 소수 자리에 놓는다(픽셀 격자에 스냅하지 않는다). 자간과 caret 자리는 정책과 무관하다.
 - 정책은 그리기 thread와 입력 thread(측정)가 함께 읽어 atomic이다. 품질처럼 프로세스에 하나다 — 창마다 다른 정책은 두지 않는다.

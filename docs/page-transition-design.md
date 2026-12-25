@@ -1,6 +1,6 @@
 # 화면 전환 움직임
 
-페이지를 바꿀 때 이전 화면이 밀려 나가고 새 화면이 들어오는 움직임을 요소 하나가 그린다. 앱은 떠나는 화면을 따로 지은 tree로 한 번 넘기고, 요소는 시각만의 함수로 두 화면을 겹쳐 그린다. 앱은 시작과 끝에만 tree를 짓는다. 공개 형식은 새 헤더 `include/luil/ui/page_transition.h`의 `page_transition`·`page_transition_style`·`page_transition_curve`와 짝 함수(`start_page_transition`·`page_transition_progress`·`page_transition_finished`·`page_transition_end`·`page_transition_next_update`), 새 헤더 `include/luil/ui/page_transition_element.h`의 `page_transition_element`, [spring.h](../include/luil/ui/spring.h)의 `spring_rest_time`(결정 2), 새 kind `page_transition`·`page_transition_cover`다.
+페이지를 바꿀 때 이전 화면이 밀려 나가고 새 화면이 들어오는 움직임을 요소 하나가 그린다. 앱은 떠나는 화면을 따로 지은 tree로 한 번 넘기고, 요소는 시각만의 함수로 두 화면을 겹쳐 그린다. 앱은 시작과 끝에만 tree를 짓는다. 공개 형식은 헤더 `include/luil/ui/page_transition.h`의 `page_transition`·`page_transition_style`·`page_transition_curve`와 짝 함수(`start_page_transition`·`page_transition_progress`·`page_transition_finished`·`page_transition_end`·`page_transition_next_update`), 헤더 `include/luil/ui/page_transition_element.h`의 `page_transition_element`, [spring.h](../include/luil/ui/spring.h)의 `spring_rest_time`(결정 2), kind `page_transition`·`page_transition_cover`다.
 
 ## 문제
 
@@ -67,7 +67,7 @@ namespace luil {
 }
 ```
 
-`spring.h` 끝에는 `[[nodiscard]] inline std::chrono::steady_clock::time_point spring_rest_time(const spring& value, std::chrono::milliseconds limit = std::chrono::seconds { 10 }) noexcept`를 더한다. `started`부터 `transition_frame` 간격으로 재어 처음 끝난 시각을 답하고, `limit` 안에 끝나지 않으면 `started + limit`이다.
+`spring.h`에는 `[[nodiscard]] inline std::chrono::steady_clock::time_point spring_rest_time(const spring& value, std::chrono::milliseconds limit = std::chrono::seconds { 10 }) noexcept`가 있다. `started`부터 `transition_frame` 간격으로 재어 처음 끝난 시각을 답하고, `limit` 안에 끝나지 않으면 `started + limit`이다.
 
 `include/luil/ui/page_transition_element.h`다.
 
@@ -129,7 +129,7 @@ shell->add_flexible(std::make_unique<luil::page_transition_element>(luil::page_t
 
 - prior가 있는 동안(시각과 무관하게) 요소는 마지막 자식으로 덮개를 담는다. 덮개는 칠하지 않는 `hit_opaque` 판이다(scrim은 진하기 0이어도 막는다는 [modal_host_element.h](../include/luil/ui/modal_host_element.h) 선례). 누름·요소의 hover·끌어 놓기가 덮개에서 멈춘다. 커서 자동 숨김도 hit 검사로 멈춘다(`cursor_idle_hide_at`, [ui_tree.cpp](../src/ui/ui_tree.cpp)). hover 영역(`hover_region_target`)은 덮개 아래에서도 들고 난다. `hover_regions_at`(같은 파일)이 hit 없이 보이는 자리만 보기 때문이다. 전환이 도는 짧은 동안 메뉴 막대 같은 영역이 들 수 있고, modal 아래 등 전환 밖의 동작까지 바뀌므로 규칙을 고치지 않고 한계로 둔다. `drop_hit_test`는 virtual이 아니고 자식부터 걷기 때문에(ui_element.cpp) `hit_test` 재정의가 아니라 자식으로 둔다. `hit_test`는 시각을 받지 않아 요소가 끝을 스스로 알 수 없다. 입력이 풀리는 것은 앱이 prior 없는 tree를 낼 때다. 그래서 끝 시각을 앱에 알리는 길이 필요하다(결정 2).
 - 키는 막지 않는다. 키는 자리와 무관하고 controller가 새 tree의 초점 자리에 보낸다. Tab은 새 화면으로 들어간다.
-- 초점은 새 tree에만 선다. controller가 받는 것은 발행한 tree 하나이고(`set_tree`, [ui_interaction.cpp](../src/ui/ui_interaction.cpp)) 사라진 자리의 초점은 `update_focus`가 거둔다. controller의 `prior_tree_`([ui_interaction.h](../include/luil/ui/ui_interaction.h))는 닫힌 popup 누름 판정 전용이라 이 전환과 무관하다. **controller를 고치지 않는다.**
+- 초점은 새 tree에만 선다. controller가 받는 것은 발행한 tree 하나이고(`set_tree`, [ui_interaction.cpp](../src/ui/ui_interaction.cpp)) 사라진 자리의 초점은 `update_focus`가 거둔다. controller의 `prior_tree_`([ui_interaction.h](../include/luil/ui/ui_interaction.h))는 닫힌 popup 누름 판정 전용이라 이 전환과 무관하다. **controller는 전환을 모른다.**
 - 새 화면 안에 키보드 초점이 있는 채 밀기·확대가 돌면 초점 테와 IME 후보 창은 최종 자리에 먼저 선다(결정 1). 전환이 끝나 tree가 바뀌면 `set_tree`가 hover를 다시 판정해 포인터 아래 자리가 곧 선다.
 
 **접근성(Win32 UIA).**
@@ -172,7 +172,7 @@ shell->add_flexible(std::make_unique<luil::page_transition_element>(luil::page_t
 
 ### Win32
 
-고칠 플랫폼 파일이 없다. 요소의 `next_update`를 [application_window_repaint.cpp](../src/win32/application_window_repaint.cpp)의 `arm_update_timer`가 받고, 움직임 줄이기는 [system_appearance_win32.cpp](../src/win32/system_appearance_win32.cpp)의 `read_reduce_motion`이 이미 채운다. `win32_window.cpp`·`window_surface.cpp`·`surface_input.cpp`를 고치지 않는다. `draw_frame`([frame_state.cpp](../src/host/frame_state.cpp))도 그대로라 검사기는 지금 tree만 본다. WebView2와 네이티브 자식 표면은 표면 좌표의 구멍과 창으로 서서 함께 움직이지 않는다. 그런 화면은 전환하지 않는다.
+플랫폼 코드는 전환을 모른다. 요소의 `next_update`를 [application_window_repaint.cpp](../src/win32/application_window_repaint.cpp)의 `arm_update_timer`가 받고, 움직임 줄이기는 [system_appearance_win32.cpp](../src/win32/system_appearance_win32.cpp)의 `read_reduce_motion`이 채운다. `draw_frame`([frame_state.cpp](../src/host/frame_state.cpp))이 받는 것은 발행된 tree 하나라 검사기는 지금 tree만 본다. WebView2와 네이티브 자식 표면은 표면 좌표의 구멍과 창으로 서서 함께 움직이지 않는다. 그런 화면은 전환하지 않는다.
 
 ### Android
 

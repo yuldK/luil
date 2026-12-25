@@ -1,6 +1,6 @@
 # 전역 단축키
 
-앱이 뒤에 있거나 창이 최소화·숨김이어도 받는 키 조합을 OS에 걸고, 눌림을 앱에 돌려주고, 못 걸었을 때 까닭을 알려 주는 길이다. 앱은 `ui_frame::hotkeys`에 지금 바라는 단축키 목록을 싣고, UI thread가 바뀐 것만 `RegisterHotKey`·`UnregisterHotKey`로 옮긴다. 조합은 앱 안 단축키와 같은 `key_chord`다. Win32와 macOS가 하고 Android·iOS는 unsupported다(받고 무시한다). 공개 형식은 새 헤더 `include/luil/app/global_hotkey.h`의 `global_hotkey`, `ui_frame::hotkeys`, `ui_platform_capabilities::global_hotkeys`, [window_delegate.h](../include/luil/app/window_delegate.h)의 `hotkey_status`·`hotkey_report`·`window_delegate::make_hotkey_message`다.
+앱이 뒤에 있거나 창이 최소화·숨김이어도 받는 키 조합을 OS에 걸고, 눌림을 앱에 돌려주고, 못 걸었을 때 까닭을 알려 주는 길이다. 앱은 `ui_frame::hotkeys`에 지금 바라는 단축키 목록을 싣고, UI thread가 바뀐 것만 `RegisterHotKey`·`UnregisterHotKey`로 옮긴다. 조합은 앱 안 단축키와 같은 `key_chord`다. Win32와 macOS가 하고 Android·iOS는 unsupported다(받고 무시한다). 공개 형식은 헤더 `include/luil/app/global_hotkey.h`의 `global_hotkey`, `ui_frame::hotkeys`, `ui_platform_capabilities::global_hotkeys`, [window_delegate.h](../include/luil/app/window_delegate.h)의 `hotkey_status`·`hotkey_report`·`window_delegate::make_hotkey_message`다.
 
 눌림을 받는 창은 [알림 영역 아이콘](tray-icon-design.md)과 같은 주 창이다. `WM_HOTKEY`는 시스템 번호라 [작업 표시줄](taskbar-design.md)이 정한 `WM_APP` 번호표에 넣지 않는다.
 
@@ -61,7 +61,7 @@ namespace luil {
 }
 ```
 
-비공개 파일은 셋이다. `src/host/hotkey_sync.h`·`.cpp`(core)는 바라는 목록과 적용한 목록을 견줘 할 호출(풀기 먼저, 걸기 나중)과 OS를 부르지 않고 정해지는 결과(걸러낸 항목), OS 번호와 id의 장부를 낸다. 창이 부르는 입구는 다섯이다. `update(목록, 키 잡는 중인가)`는 대조하고(참이면 건 것을 모두 푸는 호출을 내고 거짓이 되면 다시 건다), `completed(호출, 결과, 진단)`은 걸기 호출마다 OS의 답(걸림·충돌·실패)을 곧바로 되돌려 알릴 결과를 받으며(`tray_sync::completed`와 같은 틀이다, 결정 9), `reactivated()`는 주 창이 활성화됐을 때 `conflict`·`failed` 항목을 다음 `update`에서 다시 걸게 하고(tray의 `shell_restarted`처럼 창이 알리고 sync가 기록을 고친다), `release_all()`은 끝날 때 모두 푸는 호출을 내고, `id_of(번호)`는 눌림의 번호를 id로 푼다. 걸 키를 거르는 `classify_hotkey_chord(chord)`도 core에 있다(결정 8). `src/host/key_mapping.h`·`.cpp` 끝에 `win32_virtual_from_key(key_code)`(0이면 없음)를 더한다. 플랫폼 header 없이 값으로 적어 core test가 앞의 두 표와 왕복을 잠근다. `src/win32/hotkey_win32.h`·`.cpp`는 `RegisterHotKey`·`UnregisterHotKey`를 함수 객체 seam(`hotkey_api`) 뒤에서 부르고 오류 번호를 `hotkey_status`로 옮기며 바뀐 항목만 보고한다(`hotkey_host`). 새 주 창이 쓸 OS 호출을 프로세스 전체에서 갈아 끼우는 `scoped_hotkey_api`가 있다(결정 9).
+비공개 파일은 셋이다. `src/host/hotkey_sync.h`·`.cpp`(core)는 바라는 목록과 적용한 목록을 견줘 할 호출(풀기 먼저, 걸기 나중)과 OS를 부르지 않고 정해지는 결과(걸러낸 항목), OS 번호와 id의 장부를 낸다. 창이 부르는 입구는 다섯이다. `update(목록, 키 잡는 중인가)`는 대조하고(참이면 건 것을 모두 푸는 호출을 내고 거짓이 되면 다시 건다), `completed(호출, 결과, 진단)`은 걸기 호출마다 OS의 답(걸림·충돌·실패)을 곧바로 되돌려 알릴 결과를 받으며(`tray_sync::completed`와 같은 틀이다, 결정 9), `reactivated()`는 주 창이 활성화됐을 때 `conflict`·`failed` 항목을 다음 `update`에서 다시 걸게 하고(tray의 `shell_restarted`처럼 창이 알리고 sync가 기록을 고친다), `release_all()`은 끝날 때 모두 푸는 호출을 내고, `id_of(번호)`는 눌림의 번호를 id로 푼다. 걸 키를 거르는 `classify_hotkey_chord(chord)`도 core에 있다(결정 8). `src/host/key_mapping.h`·`.cpp`의 `win32_virtual_from_key(key_code)`가 키를 Win32 가상 키로 되돌린다(0이면 없음). 플랫폼 header 없이 값으로 적어 core test가 앞의 두 표와 왕복을 잠근다. `src/win32/hotkey_win32.h`·`.cpp`는 `RegisterHotKey`·`UnregisterHotKey`를 함수 객체 seam(`hotkey_api`) 뒤에서 부르고 오류 번호를 `hotkey_status`로 옮기며 바뀐 항목만 보고한다(`hotkey_host`). 새 주 창이 쓸 OS 호출을 프로세스 전체에서 갈아 끼우는 `scoped_hotkey_api`가 있다(결정 9).
 
 ## 규칙
 

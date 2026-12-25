@@ -4,7 +4,7 @@
 
 ## 설정
 
-- `win32::window_config::scale_override`: 0이면 지금처럼 시스템 배율(`GetDpiForWindow`, `WM_DPICHANGED`)이다. 0.5..4 안의 값이면 그 배율이다.
+- `win32::window_config::scale_override`: 0이면 시스템 배율(`GetDpiForWindow`, `WM_DPICHANGED`)이다. 0.5..4 안의 값이면 그 배율이다.
 - 환경 변수 `LUIL_SCALE`: 설정 값이 0일 때만 읽는다. "1.5"처럼 배수로, "150%"처럼 백분율로 쓴다. 앞뒤 공백은 무시한다.
 - 범위 밖·읽을 수 없는 값(0, 음수, NaN, "1.5x", 8)은 재정의가 없는 것이다. 잘못 친 값으로 창이 쓸 수 없게 커지거나 작아지지 않는다.
 

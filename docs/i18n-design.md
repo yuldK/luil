@@ -2,7 +2,7 @@
 
 > 이 문서에 나오는 차트, 마크업, 자동 업데이트, 실행 중 스타일 읽기, 핫 리로드는 이 저장소에 없는 기능이다.
 
-앱과 라이브러리가 화면 글을 언어마다 다른 문장으로 고르게 한다. 언어마다 JSON 파일 하나를 두고 빌드 때 생성기가 C++ 헤더로 바꾼다. 실행 중에는 그 정적 표에서 고른 언어의 문장을 찾고 자리 값과 복수형을 채운다. 공개 형식은 새 헤더 `include/luil/text/string_table.h`의 `string_table`·`string_lookup`·`select_strings`·`set_text_languages`와 설치되는 CMake 함수 `luil_add_string_table`이다. 라이브러리 기본 문구([default_text.h](../src/ui/default_text.h))가 이 표의 첫 소비자다. 기본 문구와 편집 메뉴·강조색 이름을 표로 옮기는 일, OS 지역 질의는 [라이브러리 문구의 표 흡수와 지역 질의](i18n-adoption-design.md)로 나눴다.
+앱과 라이브러리가 화면 글을 언어마다 다른 문장으로 고르게 한다. 언어마다 JSON 파일 하나를 두고 빌드 때 생성기가 C++ 헤더로 바꾼다. 실행 중에는 그 정적 표에서 고른 언어의 문장을 찾고 자리 값과 복수형을 채운다. 공개 형식은 헤더 `include/luil/text/string_table.h`의 `string_table`·`string_lookup`·`select_strings`·`set_text_languages`와 설치되는 CMake 함수 `luil_add_string_table`이다. 라이브러리 기본 문구([default_text.h](../src/ui/default_text.h))가 이 표의 첫 소비자다. 기본 문구와 편집 메뉴·강조색 이름의 표, OS 지역 질의는 [라이브러리 문구의 표 흡수와 지역 질의](i18n-adoption-design.md)에 있다.
 
 ## 문제
 

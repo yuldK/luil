@@ -11,7 +11,7 @@
 
 ## 공개 형식
 
-`platform_services.h`는 `<chrono>`만 더한다. `include/luil/app`은 core 검사 범위라([verify_core_portability.cmake](../cmake/verify_core_portability.cmake)) OS 헤더가 없다. 새 공개 헤더는 없어 `luil.h`를 고치지 않는다.
+`include/luil/app`은 core 검사 범위라([verify_core_portability.cmake](../cmake/verify_core_portability.cmake)) OS 헤더가 없다.
 
 ```cpp
 namespace luil {

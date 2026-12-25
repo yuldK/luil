@@ -2,7 +2,7 @@
 
 화면의 한 요소를 꼬리로 가리키며 제목, 본문, 선택적 그림, 행동 단추 0~2개, 닫기 단추를 띄운다. 처음 쓰는 기능을 알리거나 다음 할 일을 짚는 상주 안내다. 주 tree 안에 겹치는 요소로 그리고, modal 칸 하나로 덮개(light-dismiss)와 비modal을 고른다. 열림, 가리킬 사각형, 연 시각은 앱 상태다. 공개 형식은 [teaching_tip_element.h](../include/luil/ui/teaching_tip_element.h)의 `teaching_tip_config`·`teaching_tip_button`·`teaching_tip_dismiss_reason`·`teaching_tip_placement`·`teaching_tip_element`·`teaching_tip_target`과 [field_popup.h](../include/luil/ui/field_popup.h) 끝에 더하는 `field_popup_side`·`field_popup_side_position`·`place_field_popup_at_side`다.
 
-자리 잡기는 [분할 버튼](split-button-design.md)의 `place_field_popup` 규칙을 네 방향으로 늘리고, 가둠·Esc·진입·복귀는 [modal dialog](modal-dialog-design.md)와 [시트](sheet-design.md)가 쓰는 `ui_element` 부품을 그대로 쓴다. controller(`ui_interaction.*`)와 `ui_tree.*`를 고치지 않는다.
+자리 잡기는 [분할 버튼](split-button-design.md)의 `place_field_popup` 규칙을 네 방향으로 늘리고, 가둠·Esc·진입·복귀는 [modal dialog](modal-dialog-design.md)와 [시트](sheet-design.md)가 쓰는 `ui_element` 부품을 그대로 쓴다. controller(`ui_interaction.*`)와 `ui_tree.*`는 풍선을 모른다.
 
 ## 문제
 
@@ -27,7 +27,7 @@
 ## 공개 형식
 
 ```cpp
-// include/luil/ui/field_popup.h 끝에 더한다. place_field_popup은 그대로다
+// include/luil/ui/field_popup.h, `place_field_popup` 옆
 enum class field_popup_side { below, above, left, right };  // 왼쪽·오른쪽은 읽는 방향과 무관하다
 struct field_popup_side_position
 {
@@ -142,7 +142,7 @@ teaching_tip, teaching_tip_scrim, teaching_tip_body, teaching_tip_image, teachin
 - root는 modal이면 `dialog`(UIA Window), 아니면 `pane`(sheet_host_element.cpp)이다. 이름은 `name`, 비면 `title`, 둘 다 비면 기본 문구(안내)다.
 - 몸은 본문이 있으면 `static_text`(이름은 전체 본문), 없으면 구조다([message_box_element.cpp](../src/ui/message_box_element.cpp)). 그림은 `image_config::description`이 있을 때만 읽힌다. 단추는 `button`(Invoke)이다. 나타남 알림은 없다(결정 6). modal은 진입 초점의 FocusChanged에서 화면 읽기가 창 이름을 함께 읽기를 기대한다. 대상과의 관계(UIA DescribedBy·ControllerFor)는 provider에 없어 범위 밖이다.
 
-**기본 문구.** [default_text.h](../src/ui/default_text.h)·`.cpp` 끝에 `teaching_tip_name()`(안내)과 `teaching_tip_close()`(닫기)를 더한다. 정보 막대의 `info_bar_close()`와 같은 낱말이지만 요소마다 함수를 둔다([default-text-design.md](default-text-design.md)). 한글은 `default_text.cpp`에만 둔다.
+**기본 문구.** [default_text.h](../src/ui/default_text.h)·`.cpp`의 `teaching_tip_name()`(안내)과 `teaching_tip_close()`(닫기)다. 정보 막대의 `info_bar_close()`와 같은 낱말이지만 요소마다 함수를 둔다([default-text-design.md](default-text-design.md)). 한글은 `default_text.cpp`에만 둔다.
 
 ## 결정
 
@@ -170,7 +170,7 @@ teaching_tip, teaching_tip_scrim, teaching_tip_body, teaching_tip_image, teachin
 
 ## 플랫폼
 
-**Win32.** tree 안 요소라 `win32_window.cpp`·`window_surface.cpp`·`uia_provider.cpp`를 고치지 않는다. UIA는 root가 Window 또는 Pane과 Name을, 단추가 Invoke를 낸다. 풍선은 창 client 안에만 그리고 popup 배경 효과(아크릴)를 쓰지 않는다.
+**Win32.** tree 안 요소라 창 코드는 풍선을 모른다. UIA는 root가 Window 또는 Pane과 Name을, 단추가 Invoke를 낸다. 풍선은 창 client 안에만 그리고 popup 배경 효과(아크릴)를 쓰지 않는다.
 
 **Android.** Java 소스는 0줄이다. 코어 요소라 JNI도 unsupported도 없고 데스크톱과 같은 코드다. 탭은 클릭이라 덮개 탭이 `outside`, 단추 탭이 그 액션이다. 뒤로 가기는 modal 풍선이 열려 있을 때 앱이 `ui_frame::back`에 `dismiss(back)`을 싣는다([ui_frame.h](../include/luil/app/ui_frame.h)). 비modal은 G2-dismiss대로 닫기 단추로만 닫아 싣지 않고, 뒤로 가기는 앱의 다음 갈래(좁은 화면이면 페이지 닫기)로 흐른다. hover가 없어 머물면 여는 계기는 쓰지 않고 앱이 연다. 행동 단추의 높이는 스타일의 `control_height`라 손가락에 맞는 높이는 앱이 고른 스타일에서 온다. 닫기 단추까지 크게 그리려는 앱만 `control_size`를 올린다. 회전·화면 분할 뒤에도 열림은 앱 상태라 남고 새 자리에 다시 놓인다. root 자리가 안전 영역이면 풍선도 그 안이다. Android의 luil에는 접근성 계층이 없다. 접근성 규칙은 Win32 UIA 기준이다.
 

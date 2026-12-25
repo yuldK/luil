@@ -122,7 +122,7 @@ status->set_tooltip_passthrough(true);
 - `ui_tree::tooltip_passthrough_at`이 hit test와 같은 순서(뒤에 그린 것부터, 자르는 컨테이너 존중)로 칸을 찾는다.
   칸보다 위에서 누름을 받는 것이 먼저 걸리면 칸의 tooltip은 없다 — 위에 겹친 단추의 자리를 칸이 설명하지 않는다.
 - 찾은 칸은 `interaction_snapshot::tooltip_owner`에 실린다. tooltip을 세우는 것·지연·포인터 자리·Esc 닫기는
-  `hovered` 대신 이 값을 쓴다. 칸이 없으면 비어 있고 이전처럼 `hovered`의 tooltip이다.
+  `hovered` 대신 이 값을 쓴다. 칸이 없으면 비어 있고 `hovered`의 tooltip이다.
 - 행에 tooltip이 있어도 칸 위에서는 칸의 것이 이긴다. 더 좁은 자리의 설명이다.
 - 칸은 자기 tooltip만 뜻이 있다. tooltip이 없는 통과 칸은 아무것도 아니다.
 

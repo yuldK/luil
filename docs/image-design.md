@@ -60,7 +60,7 @@ config.sampling = luil::image_sampling::sharp;
 
 `source`의 좌표는 **이미지 자신의 픽셀**이고 화면 배율과 무관하다. 배치 slot과 `image_destination`의 답은 창의 물리 픽셀이다. 두 뜻이 같은 `rect_f` 형식을 쓰므로 형식이 그 차이를 막아 주지 않는다. 배율이 2인 화면에서도 `{ 0, 0, 32, 32 }`는 이미지의 32×32 픽셀이지 화면의 32×32가 아니다.
 
-`source`는 `image_config`의 꼬리에 있다. `animation`, `playback`과 같은 이유이며, 위치 초기화로 config를 짓는 앱 코드가 조용히 어긋나지 않게 한다.
+`source`는 `image_config`의 뒤쪽 칸이다. `animation`, `playback`과 같은 이유이며, 위치 초기화로 config를 짓는 앱 코드가 조용히 어긋나지 않게 한다.
 
 `image_source_rect(source, width, height)`는 그리기와 같은 다듬기를 공개한다. 어떤 입력에도 예외를 던지지 않는다.
 
@@ -131,7 +131,7 @@ Skia는 엄격한 제약에서 mipmap을 끈다. 따라서 조각을 크게 줄�
 - `image_source_rect`는 어떤 입력에도 던지지 않으며, 빈 이미지에서만 빈 사각형을 돌려준다.
 - `image_fit` 계산은 조각의 크기로 한다. 그 크기는 반올림한 정수이고 1 아래로 내려가지 않는다. `image_source_rect`를 지난 조각은 언제나 무언가를 그린다.
 - 조각이 이미지 전체가 아니면 표본은 조각을 넘지 않는다.
-- `image_config`의 새 필드는 꼬리에 붙인다. 기존 필드의 선언 순서는 바꾸지 않는다.
+- `image_config` 필드의 선언 순서는 계약이다. 위치 초기화로 짓는 앱이 있어 새 필드는 끝에만 온다.
 - 공개 헤더는 Skia 타입을 이름으로도 드러내지 않는다. `image_sampling`에서 Skia 값으로 가는 변환은 `src/ui/image_element.cpp` 안에만 있다.
 
 ## 검증

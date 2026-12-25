@@ -54,7 +54,7 @@ add_subdirectory(luil)
 
 | 키 | 뜻 | 빠졌을 때 |
 | --- | --- | --- |
-| `raisedBackground` | 배지·고정되는 묶음 머리행·토스트의 몸에 까는 뜻 없는 바탕 | `noticeBackground` (전과 같은 색이다. 붉은 notice 바탕을 걷어내려면 이 키를 적는다) |
+| `raisedBackground` | 배지·고정되는 묶음 머리행·토스트의 몸에 까는 뜻 없는 바탕 | `noticeBackground` (붉은 notice 바탕을 쓰지 않으려면 이 키를 적는다) |
 | `thumbBackground` | 선택 묶음에서 고른 칸이 트랙 위에 뜨는 판. 트랙(`inputBackground`)보다 밝아야 한다 | `buttonPressedBackground` |
 | `syntaxKeyword` · `syntaxString` · `syntaxComment` · `syntaxNumber` · `syntaxType` · `syntaxFunction` | 코드 칸의 구문 색 여섯 역할 (`text_color_role`의 keyword·string·comment·number·type·function). 키 컬러와 무관하다 | `primaryForeground` (옛 JSON은 구문 색 없이 본문색으로 그린다) |
 | `placeholderForeground` | 입력 칸의 자리 표시 글. 알파까지 적는다. 입력 칸의 바탕 위에서 대비 4.5:1 이상이어야 한다 | 팔레트 합성이 `primaryForeground`에 알파 0.5를 얹는다 |
