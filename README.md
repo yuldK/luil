@@ -125,7 +125,12 @@ ctest --test-dir build/vs2026-tests-debug -C Debug -L desktop
 실행한다. 빌드·실행 방법과 검증 범위는 [터치·펜 입력 설계](docs/touch-pen-input-design.md#uia와-네이티브-입력-자동화의-역할)를 참조한다.
 
 Android와 iOS의 SMB client는 기본적으로 꺼져 있다. 필요한 구성에서 `-DLUIL_ENABLE_SMB=ON`을
-주고 [모바일 패키지와 고지](docs/concepts/consumer-contract.md#smb)를 함께 확인한다.
+주고 [모바일 패키지와 고지](docs/concepts/consumer-contract.md#smb)를 함께 확인한다. 켜기 전에
+libsmb2 서브모듈을 받는다.
+
+```powershell
+git submodule update --init third_party/libsmb2
+```
 
 Android arm64에서도 세운다. core test는 adb로 연결한 기기에서 돌고, 예제는 Gradle이
 APK로 싼다. Android Studio(SDK·JBR), NDK r27d, Ninja가 필요하다
