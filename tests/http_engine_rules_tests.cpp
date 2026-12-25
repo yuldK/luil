@@ -224,11 +224,14 @@ TEST_CASE("A Content-Length that cannot be read is an unknown length", "[net][me
     CHECK(content_length_or_zero(u8"4096") == 4096u);
     for (const std::u8string_view text : {
              std::u8string_view { u8"" },
+             std::u8string_view { u8"abc" },
+             std::u8string_view { u8"5abc" },
              std::u8string_view { u8"-1" },
              std::u8string_view { u8"+1" },
              std::u8string_view { u8" 12" },
              std::u8string_view { u8"12 " },
              std::u8string_view { u8"12, 12" },
+             std::u8string_view { u8"5, 9" },
              std::u8string_view { u8"0x10" },
              std::u8string_view { u8"99999999999999999999999" },
          })
