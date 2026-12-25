@@ -184,6 +184,62 @@ TEST_CASE("A composition that wrote nothing does not show the selected text agai
     REQUIRE(overlay.place(selected)->document.text == u8"가나가나");
 }
 
+// 후보 창은 조합 밖의 글이 있는 자리도 묻는다. 그 글이 앱의 어디로 옮겨 갔는지를 답한다.
+TEST_CASE("Text around a composition is found where the app shows it", "[host][ime][unanswered-key]")
+{
+    using range = std::pair<std::size_t, std::size_t>;
+    const auto locate = [](const composition_overlay& overlay, const luil::text_input_document& shown, const std::size_t begin, const std::size_t end) {
+        const auto placed { overlay.place(shown) };
+        REQUIRE(placed.has_value());
+        return overlay.locate(*placed, shown, begin, end);
+    };
+    composition_overlay overlay {};
+    const luil::text_input_document rest { document(u8"하늘", 3) };
+    const luil::text_input_document shown { document(u8"하가늘", 6) };
+    overlay.begin(rest, rest, {});
+    overlay.note_input(1, start);
+    REQUIRE(locate(overlay, shown, 0, 3) == range { 0, 3 });
+    REQUIRE(locate(overlay, shown, 6, 9) == range { 6, 9 });
+    overlay.note_report(1, 1);
+
+    SECTION("a line break before the composition")
+    {
+        REQUIRE(overlay.follow(document(u8"하\n늘", 4), 1, 1, start, &shown) == step::redraw);
+        // 하\n가늘
+        REQUIRE(locate(overlay, shown, 0, 3) == range { 0, 3 });
+        REQUIRE(locate(overlay, shown, 6, 9) == range { 7, 10 });
+        REQUIRE(locate(overlay, shown, 3, 6) == range { 4, 7 });
+        REQUIRE(locate(overlay, shown, 0, 9) == range { 0, 10 });
+        REQUIRE(locate(overlay, shown, 0, 0) == range { 0, 0 });
+        REQUIRE(locate(overlay, shown, 9, 9) == range { 10, 10 });
+    }
+    SECTION("the caret moved over the text before it")
+    {
+        REQUIRE(overlay.follow(document(u8"하늘", 0), 1, 1, start, &shown) == step::redraw);
+        // 가하늘
+        REQUIRE(locate(overlay, shown, 0, 3) == range { 3, 6 });
+        REQUIRE(locate(overlay, shown, 6, 9) == range { 6, 9 });
+        REQUIRE(locate(overlay, shown, 3, 6) == range { 0, 3 });
+        // 앞 글과 조합을 함께 물으면 앱에서는 차례가 뒤집혔다. 조합의 자리로 답한다.
+        REQUIRE(locate(overlay, shown, 0, 6) == range { 0, 3 });
+    }
+    SECTION("text the app no longer has")
+    {
+        // 첫 바이트가 같은 다른 글자다. 글자의 가운데를 가리키지 않는다.
+        REQUIRE(overlay.follow(document(u8"핳늘", 3), 1, 1, start, &shown) == step::redraw);
+        REQUIRE(locate(overlay, shown, 0, 3) == range { 3, 3 });
+        REQUIRE(locate(overlay, shown, 6, 9) == range { 6, 9 });
+    }
+    SECTION("the app selected everything")
+    {
+        luil::text_input_document all { document(u8"하늘", 6) };
+        all.anchor = 0;
+        REQUIRE(overlay.follow(all, 1, 1, start, &shown) == step::redraw);
+        REQUIRE(locate(overlay, shown, 0, 3) == range { 0, 0 });
+        REQUIRE(locate(overlay, shown, 6, 9) == range { 3, 3 });
+    }
+}
+
 TEST_CASE("Every wait for an unanswered input ends", "[host][ime][unanswered-key]")
 {
     composition_overlay overlay {};

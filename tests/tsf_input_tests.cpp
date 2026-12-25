@@ -369,6 +369,30 @@ namespace {
             });
         }
 
+        // 글 [begin, end)가 화면에서 차지하는 자리를 묻는다. 후보 창을 놓는 입력기의 차례다.
+        [[nodiscard]] std::optional<RECT> extent(const LONG begin, const LONG end)
+        {
+            RECT result {};
+            const bool answered {
+                edit([begin, end, &result](ITfContext& context, const TfEditCookie cookie) {
+                    ITfRange* place { nullptr };
+                    if (FAILED(context.GetStart(cookie, &place)) || place == nullptr)
+                        return false;
+                    const com_pointer<ITfRange> range { place };
+                    LONG moved { 0 };
+                    if (FAILED(range->ShiftEnd(cookie, end, &moved, nullptr)) || FAILED(range->ShiftStart(cookie, begin, &moved, nullptr)))
+                        return false;
+                    ITfContextView* active { nullptr };
+                    if (FAILED(context.GetActiveView(&active)) || active == nullptr)
+                        return false;
+                    const com_pointer<ITfContextView> view { active };
+                    BOOL clipped { FALSE };
+                    return SUCCEEDED(view->GetTextExt(cookie, range.get(), &result, &clipped));
+                }),
+            };
+            return answered ? std::optional { result } : std::nullopt;
+        }
+
         [[nodiscard]] bool composing() const noexcept
         {
             return composition_ != nullptr;
@@ -1699,9 +1723,10 @@ namespace {
             return tree_;
         }
 
-        [[nodiscard]] std::optional<RECT> text_screen_rect(const luil::win32::shadow_document&, std::size_t, std::size_t) const override
+        // 한 바이트를 1픽셀로 본다.
+        [[nodiscard]] std::optional<RECT> text_screen_rect(const luil::win32::shadow_document&, const std::size_t begin, const std::size_t end) const override
         {
-            return RECT { 0, 0, 100, 20 };
+            return RECT { static_cast<LONG>(begin), 0, static_cast<LONG>(end), 20 };
         }
 
         void post_composition(luil::text_composition_event event) override
@@ -2384,6 +2409,38 @@ TEST_CASE("A syllable after a partly reconverted selection survives the answer o
     app.settle();
     // 키는 입력기의 caret이 있던 자리에서 줄을 나눴다.
     REQUIRE(app.draft.text == u8"漢\n나자");
+}
+
+// 후보 창이 조합 밖의 글을 물어도 앱의 화면에서 그 글이 있는 자리를 답한다.
+TEST_CASE("The IME finds the text around a moved composition", "[win32][tsf][unanswered-key]")
+{
+    const com_scope com {};
+    if (com.ready() == false)
+        SKIP("COM apartment initialization failed.");
+    ticketed_app app {};
+    const std::unique_ptr<luil::win32::tsf_input_session> session { luil::win32::tsf_input_session::create(nullptr, app) };
+    if (session == nullptr)
+        SKIP("Text Services Framework is not available on this machine.");
+    app.session = session.get();
+    app.draft.text = u8"하늘";
+    app.draft.caret = 3;
+    app.draft.anchor = 3;
+    app.frame();
+    fake_tip tip {};
+    app.press(app.edit(luil::text::text_edit_command::insert, u8"\n"));
+    REQUIRE(tip.compose(L"가"));
+    app.settle();
+    REQUIRE(app.shown.has_value());
+    REQUIRE(app.shown->text == u8"하\n가늘");
+
+    const auto range = [&tip](const LONG begin, const LONG end) {
+        const std::optional<RECT> rect { tip.extent(begin, end) };
+        REQUIRE(rect.has_value());
+        return std::pair { rect->left, rect->right };
+    };
+    REQUIRE(range(0, 1) == std::pair<LONG, LONG> { 0, 3 });
+    REQUIRE(range(1, 2) == std::pair<LONG, LONG> { 4, 7 });
+    REQUIRE(range(2, 3) == std::pair<LONG, LONG> { 7, 10 });
 }
 
 // 키, 글자, 조합, 앱의 처리, 화면을 뒤섞는다. 씨를 고정해 언제나 같은 차례를 돈다.

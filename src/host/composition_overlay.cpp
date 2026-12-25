@@ -15,6 +15,14 @@ namespace luil {
             return left.text == right.text && left.caret == right.caret && left.anchor == right.anchor;
         }
 
+        // `offset`이 글자의 가운데면 그 글자의 처음이다.
+        [[nodiscard]] std::size_t character_start(const std::u8string_view text, std::size_t offset) noexcept
+        {
+            while (offset > 0 && offset < text.size() && (static_cast<unsigned int>(text[offset]) & 0xC0u) == 0x80u)
+                --offset;
+            return offset;
+        }
+
         // 앱이 하는 것과 같은 함수로 변경을 얹는다.
         void apply(text_input_document& document, const composition_overlay::change& change)
         {
@@ -256,6 +264,59 @@ namespace luil {
         result.document.caret = result.map(shown.caret);
         result.document.anchor = result.map(shown.anchor);
         return result;
+    }
+
+    std::pair<std::size_t, std::size_t> composition_overlay::locate(const placement& placed, const text_input_document& shown, const std::size_t begin, const std::size_t end) const
+    {
+        const std::pair<std::size_t, std::size_t> inside { placed.map(begin), placed.map(end) };
+        const std::optional<std::u8string_view> text { inserted(shown) };
+        if (text.has_value() == false)
+            return inside;
+        const std::size_t composed { placed.source + text->size() };
+
+        // 입력기의 문서와 앱의 글에서 앞과 뒤가 같은 만큼이다. 키는 그 사이만 바꿨다.
+        const std::u8string_view from { rest_.text };
+        const std::u8string_view onto { ground_.text };
+        const std::size_t shorter { std::min(from.size(), onto.size()) };
+        const std::size_t head { character_start(from, static_cast<std::size_t>(std::ranges::mismatch(from, onto).in1 - from.begin())) };
+        std::size_t tail { 0 };
+        while (tail < shorter - head && from[from.size() - tail - 1] == onto[onto.size() - tail - 1])
+            ++tail;
+        while (tail > 0 && character_start(from, from.size() - tail) != from.size() - tail)
+            --tail;
+
+        const auto [cut_begin, cut_end] { std::minmax({ std::min(ground_.caret, onto.size()), std::min(ground_.anchor, onto.size()) }) };
+        const bool replaced { placed.document.text != ground_.text };
+        // 조합 밖의 글자 하나를 옮긴다. `first`면 그 글자의 처음, 아니면 끝을 옮긴다.
+        const auto move = [&](const std::size_t offset, const bool first) -> std::optional<std::size_t> {
+            const bool after { offset > placed.source || (first && offset >= composed) };
+            const std::size_t source { after ? offset + from.size() - shown.text.size() : offset };
+            std::size_t place { source };
+            if (first ? source >= head : source > head)
+            {
+                if (first ? source < from.size() - tail : source <= from.size() - tail)
+                    return std::nullopt;
+                place = source + onto.size() - from.size();
+            }
+            if (replaced == false || (first ? place < cut_begin : place <= cut_begin))
+                return place;
+            // 조합이 대신한 고른 글이다.
+            if (first ? place < cut_end : place <= cut_end)
+                return std::nullopt;
+            return place + placed.document.text.size() - onto.size();
+        };
+
+        // 구간의 처음은 뒤 글자를, 끝은 앞 글자를 따라간다. 빈 구간은 조합에서 먼 쪽 글자를 따라간다.
+        const bool empty { begin >= end };
+        std::pair<std::optional<std::size_t>, std::optional<std::size_t>> outside { inside };
+        if (begin < placed.source || (begin >= composed && (empty == false || begin > composed)))
+            outside.first = move(begin, empty == false || begin < placed.source);
+        if (empty)
+            outside.second = outside.first;
+        else if (end <= placed.source || end > composed)
+            outside.second = move(end, false);
+        const std::pair<std::size_t, std::size_t> result { outside.first.value_or(inside.first), outside.second.value_or(inside.second) };
+        return result.first > result.second || (empty == false && result.first == result.second) ? inside : result;
     }
 
     std::optional<text_edit_request> composition_overlay::commit(const text_input_document& shown, const std::uint64_t sequence, const bool written)
