@@ -237,6 +237,41 @@ TEST_CASE("The popup scrolls after an inner scroll area reaches the direction's 
         REQUIRE(as<luil::pointer_moved_event>(moved.events.front()).y == 65.0f);
 }
 
+TEST_CASE("A touch configuration with panning off keeps a finger from scrolling a clipped popup", "[overlay][popup][touch]")
+{
+    luil::touch_gesture_config off {};
+    off.pan_enabled = false;
+    luil::overlay_input_router router {};
+    router.set_areas({ { u8"menu", { 10.0f, 20.0f, 150.0f, 100.0f }, 60.0f, 200.0f } });
+    router.follow_touch_config({ 1, {} });
+
+    SECTION("before the press")
+    {
+        router.follow_touch_config({ 2, off });
+        static_cast<void>(router.route(touch_press(30.0f, 80.0f)));
+        const auto moved { router.route(touch_move(30.0f, 40.0f)) };
+        REQUIRE(moved.scroll.has_value() == false);
+        // 흘리지 않은 접촉은 popup 안의 끌기로 그대로 간다.
+        REQUIRE(moved.events.size() == 1u);
+        REQUIRE(as<luil::pointer_moved_event>(moved.events.front()).surface == u8"menu");
+    }
+    SECTION("while the finger scrolls")
+    {
+        static_cast<void>(router.route(touch_press(30.0f, 80.0f)));
+        REQUIRE(router.route(touch_move(30.0f, 60.0f)).scroll.has_value());
+        router.follow_touch_config({ 2, off });
+        const auto moved { router.route(touch_move(30.0f, 40.0f)) };
+        REQUIRE(moved.scroll.has_value() == false);
+        REQUIRE(moved.events.empty());
+    }
+    SECTION("a version already followed changes nothing")
+    {
+        router.follow_touch_config({ 1, off });
+        static_cast<void>(router.route(touch_press(30.0f, 80.0f)));
+        REQUIRE(router.route(touch_move(30.0f, 40.0f)).scroll.has_value());
+    }
+}
+
 TEST_CASE("An overlay popup's wheel notch follows the row height of the style that draws it", "[overlay][popup][scroll][tree-style]")
 {
     const auto style_with_rows = [](const float height) {
