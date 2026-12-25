@@ -320,8 +320,17 @@ namespace luil::win32 {
         // 그 표면의 tree에서 초점을 가진 텍스트 박스를 찾는다.
         [[nodiscard]] const ui_element* focused_element(const window_surface& surface) const;
 
+        // 글을 답한 마지막 칸과, 그 칸이 암호 칸이라고 답했는가다. 칸이 던져 물을 수 없을 때 읽는다.
+        struct answered_field
+        {
+            std::u8string surface {};
+            ui_element_id element {};
+            bool secret { false };
+        };
+
         surface_context* context_ { nullptr };
         const window_surface* surface_ { nullptr };
+        mutable std::optional<answered_field> answered_ {};
     };
 
     // 창 하나에 대응하는 표면이다.
