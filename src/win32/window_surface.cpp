@@ -2054,15 +2054,22 @@ namespace luil::win32 {
 
     shadow_document surface_tsf_host::committed_document() const
     {
+        const window_surface* surface { nullptr };
+        const ui_element* element { nullptr };
+        const auto answered_here = [&] { return answered_.has_value() && answered_->element == element->id() && answered_->surface == surface->id(); };
         try
         {
-            const window_surface* const surface { text_surface() };
-            const ui_element* const element { surface != nullptr ? focused_element(*surface) : nullptr };
+            surface = text_surface();
+            element = surface != nullptr ? focused_element(*surface) : nullptr;
             if (element == nullptr)
                 return {};
             const std::optional<text_input_snapshot> value { element->text_input() };
             if (value.has_value() == false)
                 return {};
+            if (answered_here())
+                answered_->secret = value->secret;
+            else
+                answered_ = answered_field { surface->id(), element->id(), value->secret };
             shadow_document document { std::u8string { value->text }, value->caret, value->anchor, value->applied_sequence };
             document.secret = value->secret;
             document.multiline = value->multiline;
@@ -2071,10 +2078,14 @@ namespace luil::win32 {
         }
         catch (...)
         {
-            report_app_failure(*context_, u8"The focused text element threw an exception.");
-            // 무엇이 든 칸인지 모른다. 쓸 수 있는 빈 글로 답하면 다음 확정이 그 위에 서고, 암호 칸일 때 입력기에 문서를 넘긴다.
+            // 무엇이 든 칸인지 모른다.
+            //  - 쓸 수 있는 빈 글로 답하면 다음 확정이 그 위에 선다.
+            //  - 암호 칸이 아니라고 답하면 창의 입력기가 다시 붙어 암호를 조합 창에 띄운다. 언제나 암호 칸이라고 답하면 한 번
+            //    던진 보통 칸의 조합이 끊긴다. 그 칸의 마지막 답을 따르고, 답한 적이 없으면 암호 칸으로 다룬다.
             shadow_document unknown {};
             unknown.read_only = true;
+            unknown.secret = element == nullptr || answered_here() == false || answered_->secret;
+            report_app_failure(*context_, u8"The focused text element threw an exception.");
             return unknown;
         }
     }

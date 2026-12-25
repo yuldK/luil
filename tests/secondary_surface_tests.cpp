@@ -13,6 +13,8 @@
 #include "luil/ui/stack_element.h"
 #include "luil/win32/app_host.h"
 
+#include <imm.h>
+
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
@@ -828,10 +830,17 @@ namespace {
     public:
         void at(const text_failure place) const
         {
-            if (std::this_thread::get_id() == owner_ && failing == place)
-                throw std::runtime_error { "text" };
+            if (std::this_thread::get_id() != owner_ || failing != place)
+                return;
+            if (once)
+                failing = text_failure::none;
+            throw std::runtime_error { "text" };
         }
-        text_failure failing { text_failure::none };
+        mutable text_failure failing { text_failure::none };
+        // 한 번 던지고 나면 다시 답한다.
+        bool once { false };
+        // 칸이 암호 칸이라고 답한다. input thread도 읽는다.
+        std::atomic<bool> secret { false };
 
     private:
         std::thread::id owner_ { std::this_thread::get_id() };
@@ -865,7 +874,7 @@ namespace {
         [[nodiscard]] std::optional<luil::text_input_snapshot> text_input() const override
         {
             failures_.at(text_failure::document);
-            return luil::text_input_snapshot { .text = u8"main", .caret = 4, .anchor = 4 };
+            return luil::text_input_snapshot { .text = u8"main", .caret = 4, .anchor = 4, .secret = failures_.secret.load() };
         }
 
         [[nodiscard]] std::optional<luil::rect_f> text_span_bounds(const luil::text_span_query&, const luil::text_measurer&) const override
@@ -964,10 +973,18 @@ TEST_CASE("An app that throws under the text input bridge loses only that call",
     };
     REQUIRE(reported(text_failure::target, u8"The text target policy threw an exception.", [&] { return bridge.focused_text_target().has_value() == false; }));
     // 글을 모르는 칸에는 쓰지도 않는다. 빈 글로 알고 받은 편집은 앱의 글을 모두 지운다.
-    REQUIRE(reported(text_failure::document, u8"The focused text element threw an exception.", [&] {
+    CHECK(reported(text_failure::document, u8"The focused text element threw an exception.", [&] {
         const luil::win32::shadow_document document { bridge.committed_document() };
-        return document.text.empty() && document.read_only;
+        return document.text.empty() && document.read_only && document.secret == false;
     }));
+    // 암호 칸이었거나 한 번도 답하지 않은 칸은 암호 칸으로 다룬다.
+    failures.secret.store(true);
+    REQUIRE(bridge.committed_document().secret);
+    CHECK(reported(text_failure::document, u8"The focused text element threw an exception.", [&] { return bridge.committed_document().secret; }));
+    failures.secret.store(false);
+    REQUIRE(bridge.committed_document() == written);
+    const luil::win32::surface_tsf_host unasked { context, surface };
+    CHECK(reported(text_failure::document, u8"The focused text element threw an exception.", [&] { return unasked.committed_document().secret; }));
     REQUIRE(reported(text_failure::bounds, u8"The focused text element threw an exception.", [&] { return bridge.text_rect(written, 0, 4).has_value() == false; }));
     REQUIRE(reported(text_failure::bounds, u8"The focused text element threw an exception.", [&] { return bridge.text_screen_rect(written, 0, 4).has_value() == false; }));
     REQUIRE(reported(text_failure::composition, u8"The text composition policy threw an exception.", [&] {
@@ -978,6 +995,31 @@ TEST_CASE("An app that throws under the text input bridge loses only that call",
         bridge.post_edit({ .target = luil::text_input_target { 1 }, .text = u8"lost" });
         return context.dispatched == 0;
     }));
+
+    // 암호 칸이 던지는 동안에도 창의 입력기는 떨어져 있다. 붙으면 암호가 조합 창에 서고 입력기에 넘어간다.
+    if (const std::unique_ptr<luil::win32::tsf_input_session> attached { luil::win32::tsf_input_session::create(window.handle(), bridge) }; attached != nullptr)
+    {
+        const auto detached = [&window, &attached] {
+            const HIMC ime { ImmGetContext(window.handle()) };
+            if (ime != nullptr)
+                ImmReleaseContext(window.handle(), ime);
+            return ime == nullptr && attached->owns_tsf_focus() == false;
+        };
+        attached->set_window_focused(true);
+        CHECK_FALSE(detached());
+        failures.secret.store(true);
+        attached->synchronize();
+        CHECK(detached());
+        failures.failing = text_failure::document;
+        attached->synchronize();
+        CHECK(detached());
+        failures.failing = text_failure::none;
+        attached->synchronize();
+        CHECK(detached());
+        failures.secret.store(false);
+        attached->synchronize();
+        CHECK_FALSE(detached());
+    }
 
     std::unique_ptr<luil::win32::tsf_input_session> session { luil::win32::tsf_input_session::create(nullptr, bridge) };
     if (session == nullptr)
@@ -1014,13 +1056,27 @@ TEST_CASE("An app that throws under the text input bridge loses only that call",
     REQUIRE(policy.edits.size() == 4u);
     REQUIRE(policy.edits.back() == u8"main");
 
+    // 암호 칸이 아니라고 답했던 칸이 한 번만 던지면 조합도 그 뒤의 확정도 온전하다.
+    luil::win32::start_session_composition_for_test(*session);
+    failures.once = true;
+    failures.failing = text_failure::document;
+    session->synchronize();
+    failures.once = false;
+    REQUIRE(failures.failing == text_failure::none);
+    REQUIRE(session->composing());
+    REQUIRE(policy.edits.size() == 4u);
+    session->commit_composition();
+    REQUIRE(session->composing() == false);
+    REQUIRE(policy.edits.size() == 5u);
+    REQUIRE(policy.edits.back() == u8"main");
+
     // 조합 중에 창이 사라져도 정상으로 끝난다.
     luil::win32::start_session_composition_for_test(*session);
     REQUIRE(reported(text_failure::edit, u8"The text edit policy threw an exception.", [&session] {
         session.reset();
         return true;
     }));
-    REQUIRE(policy.edits.size() == 4u);
+    REQUIRE(policy.edits.size() == 5u);
     host.shutdown();
 }
 
