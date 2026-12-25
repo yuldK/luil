@@ -2,6 +2,7 @@
 
 #include "host/system_appearance_observer.h"
 #include "host/tick_wait.h"
+#include "host/ui_request_queue.h"
 
 #include "luil/ui/app_message.h"
 #include "luil/ui/ui_interaction.h"
@@ -985,6 +986,24 @@ namespace {
     };
 }
 
+namespace {
+    // 줄에 옮겨 담을 때 던질 수 있는 요청이다. 메모리가 모자란 넣기를 대신한다.
+    struct fragile_request
+    {
+        explicit fragile_request(const bool fails)
+            : fails { fails }
+        {
+        }
+        fragile_request(fragile_request&& other)
+            : fails { other.fails }
+        {
+            if (fails)
+                throw std::runtime_error { "store" };
+        }
+        bool fails { false };
+    };
+}
+
 TEST_CASE("File clipboard requests reach the UI thread from input actions and from any thread", "[win32][host][clipboard]")
 {
     counting_driver driver {};
@@ -1165,6 +1184,168 @@ TEST_CASE("App UI commands and capture requests posted from the logic thread sha
     host.post_capture_command(luil::capture_request { u8"x.webp" });
     REQUIRE(host.take_app_ui_commands().empty());
     REQUIRE(host.take_capture_requests().empty());
+}
+
+TEST_CASE("A full UI request queue refuses new requests and counts them", "[host][ui-request]")
+{
+    counting_driver driver {};
+    luil::app_host::config config {};
+    config.wake.app_ui_command = [] {};
+    luil::app_host host { std::move(config), driver, nullptr };
+    for (std::uint32_t index { 0 }; index < 1024u; ++index)
+        REQUIRE(host.post_app_ui_command(luil::app_ui_command { index }));
+    for (std::uint32_t index { 0 }; index < 10u; ++index)
+        REQUIRE_FALSE(host.post_app_ui_command(luil::app_ui_command { 5000u }));
+
+    const auto statistics { host.ui_request_queue_statistics() };
+    CHECK(statistics.app_ui_commands.posted == 1024u);
+    CHECK(statistics.app_ui_commands.rejected == 10u);
+    CHECK(statistics.app_ui_commands.peak_depth == 1024u);
+    CHECK(statistics.app_ui_commands.dropped_oldest == 0u);
+    CHECK(statistics.ui_commands.rejected == 0u);
+
+    // 이미 선 것은 그대로다. 꺼내고 나면 다시 받는다.
+    const auto commands { host.take_app_ui_commands() };
+    REQUIRE(commands.size() == 1024u);
+    CHECK(commands.front() == luil::app_ui_command { 0u });
+    CHECK(commands.back() == luil::app_ui_command { 1023u });
+    REQUIRE(host.post_app_ui_command(luil::app_ui_command { 1u }));
+}
+
+TEST_CASE("Exit and an app close reach a full window command queue once while other commands are refused", "[host][ui-request]")
+{
+    using request = luil::app_host::ui_command_request;
+    counting_driver driver {};
+    luil::app_host::config config {};
+    config.wake.ui_command = [] {};
+    luil::app_host host { std::move(config), driver, nullptr };
+
+    // 상한 아래에서는 같은 명령도 낸 만큼 선다.
+    REQUIRE(host.post_ui_command(luil::ui_command::application_exit));
+    REQUIRE(host.post_ui_command(luil::ui_command::application_exit));
+    REQUIRE(host.take_ui_command_requests() == std::vector<request>(2u, { luil::ui_command::application_exit, true }));
+
+    // 사용자의 닫기는 앱이 낸 닫기를 대신하지 못한다.
+    luil::access_click_event click {};
+    click.actions.push_back(luil::ui_command::window_close);
+    host.post_raw_input(click);
+    REQUIRE(wait_until([&] { return host.ui_request_queue_statistics().ui_commands.posted == 3u; }));
+    for (int index { 0 }; index < 1023; ++index)
+        REQUIRE(host.post_ui_command(luil::ui_command::window_minimize));
+
+    for (const auto command : { luil::ui_command::window_minimize, luil::ui_command::window_toggle_maximize, luil::ui_command::window_toggle_fullscreen, luil::ui_command::text_edit_menu })
+        REQUIRE_FALSE(host.post_ui_command(command));
+    // 입력이 낸 닫기는 사용자가 다시 누를 수 있어 상한을 지킨다.
+    host.post_raw_input(click);
+    REQUIRE(wait_until([&] { return host.ui_request_queue_statistics().ui_commands.rejected == 5u; }));
+
+    int refused { 0 };
+    refused += host.post_ui_command(luil::ui_command::window_close) ? 0 : 1;
+    for (int index { 0 }; index < 10000; ++index)
+        refused += host.post_ui_command(luil::ui_command::application_exit) ? 0 : 1;
+    refused += host.post_ui_command(luil::ui_command::window_close) ? 0 : 1;
+    REQUIRE(refused == 0);
+    CHECK(host.ui_request_queue_statistics().ui_commands.rejected == 5u);
+
+    std::vector<request> expected(1024u, { luil::ui_command::window_minimize, true });
+    expected.front() = { luil::ui_command::window_close, false };
+    expected.push_back({ luil::ui_command::window_close, true });
+    expected.push_back({ luil::ui_command::application_exit, true });
+    REQUIRE(host.take_ui_command_requests() == expected);
+}
+
+TEST_CASE("Requests an app waits on reach a full queue in the order they were posted", "[host][ui-request]")
+{
+    counting_driver driver {};
+    luil::app_host::config config {};
+    config.wake.clipboard = [] {};
+    config.wake.capture = [] {};
+    luil::app_host host { std::move(config), driver, nullptr };
+
+    for (int index { 0 }; index < 1024; ++index)
+        REQUIRE(host.post_clipboard_request(luil::clipboard_copy_request { u8"text" }));
+    REQUIRE(host.post_clipboard_request(luil::clipboard_files_paste_request { 7u }));
+    REQUIRE_FALSE(host.post_clipboard_request(luil::clipboard_copy_request { u8"late" }));
+    REQUIRE_FALSE(host.post_clipboard_request(luil::clipboard_paste_request {}));
+    REQUIRE_FALSE(host.post_clipboard_request(luil::clipboard_files_copy_request {}));
+    REQUIRE_FALSE(host.post_clipboard_request(luil::clipboard_data_copy_request {}));
+    REQUIRE(host.post_clipboard_request(luil::clipboard_data_paste_request { 9u }));
+    CHECK(host.ui_request_queue_statistics().clipboard_requests.rejected == 4u);
+    const auto requests { host.take_clipboard_requests() };
+    REQUIRE(requests.size() == 1026u);
+    REQUIRE(std::holds_alternative<luil::clipboard_files_paste_request>(requests[1024]));
+    CHECK(std::get<luil::clipboard_files_paste_request>(requests[1024]).tag == 7u);
+    REQUIRE(std::holds_alternative<luil::clipboard_data_paste_request>(requests[1025]));
+    CHECK(std::get<luil::clipboard_data_paste_request>(requests[1025]).tag == 9u);
+
+    for (int index { 0 }; index < 1024; ++index)
+        REQUIRE(host.post_capture_command(luil::capture_request { u8"shot.webp" }));
+    const luil::record_request start { luil::record_command::start, u8"record.webp", {} };
+    const luil::record_request stop { luil::record_command::stop, {}, {} };
+    REQUIRE(host.post_capture_command(start));
+    REQUIRE(host.post_capture_command(luil::capture_request { u8"last.webp" }));
+    REQUIRE(host.post_capture_command(stop));
+    CHECK(host.ui_request_queue_statistics().capture_requests.rejected == 0u);
+    const auto captures { host.take_capture_requests() };
+    REQUIRE(captures.size() == 1027u);
+    CHECK(captures[1024] == luil::capture_command { start });
+    CHECK(captures[1025] == luil::capture_command { luil::capture_request { u8"last.webp" } });
+    CHECK(captures[1026] == luil::capture_command { stop });
+}
+
+TEST_CASE("A platform without the queues refuses every UI request and counts none", "[host][ui-request]")
+{
+    counting_driver driver {};
+    luil::app_host host { luil::app_host::config {}, driver, nullptr };
+    REQUIRE_FALSE(host.post_ui_command(luil::ui_command::application_exit));
+    REQUIRE_FALSE(host.post_app_ui_command(luil::app_ui_command { 1u }));
+    REQUIRE_FALSE(host.post_clipboard_request(luil::clipboard_files_paste_request {}));
+    REQUIRE_FALSE(host.post_capture_command(luil::capture_request { u8"x.webp" }));
+    REQUIRE(host.take_ui_commands().empty());
+    const auto statistics { host.ui_request_queue_statistics() };
+    CHECK(statistics.ui_commands.rejected + statistics.app_ui_commands.rejected + statistics.clipboard_requests.rejected + statistics.capture_requests.rejected == 0u);
+    CHECK(statistics.ui_commands.posted + statistics.app_ui_commands.posted + statistics.clipboard_requests.posted + statistics.capture_requests.posted == 0u);
+}
+
+TEST_CASE("A UI request that cannot be stored counts as refused and one whose wake fails stays queued", "[host][ui-request]")
+{
+    luil::ui_request_queue<fragile_request> queue {};
+    int wakes { 0 };
+    bool wake_fails { false };
+    queue.connect([&] {
+        ++wakes;
+        if (wake_fails)
+            throw std::runtime_error { "wake" };
+    });
+    // 줄에 옮겨 담는 일이 던진다.
+    REQUIRE_FALSE(queue.try_push(fragile_request { true }));
+    CHECK(queue.statistics().rejected == 1u);
+    CHECK(queue.statistics().posted == 0u);
+    CHECK(wakes == 0);
+    // input thread의 넣기는 같은 것을 세고 예외를 그대로 낸다. 그 thread의 실패로 드러나야 한다.
+    REQUIRE_THROWS_AS(queue.push(fragile_request { true }), std::runtime_error);
+    CHECK(queue.statistics().rejected == 2u);
+
+    wake_fails = true;
+    REQUIRE(queue.try_push(fragile_request { false }));
+    CHECK(wakes == 1);
+    CHECK(queue.statistics().posted == 1u);
+    CHECK(queue.statistics().rejected == 2u);
+    REQUIRE(queue.take().size() == 1u);
+}
+
+TEST_CASE("A full UI request queue still wakes the UI thread when it refuses", "[host][ui-request]")
+{
+    luil::ui_request_queue<int> queue {};
+    int wakes { 0 };
+    queue.connect([&] { ++wakes; });
+    for (int index { 0 }; index < 1024; ++index)
+        REQUIRE(queue.push(index));
+    // 앞의 신호를 모두 잃었어도 이 신호로 줄이 비워진다.
+    REQUIRE_FALSE(queue.try_push(1024));
+    CHECK(wakes == 1025);
+    REQUIRE(queue.take().size() == 1024u);
+    REQUIRE(queue.push(0));
 }
 
 TEST_CASE("A key carrying a report ticket comes back with whether anyone took it", "[win32][host][key]")

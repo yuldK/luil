@@ -22,6 +22,7 @@
 #include <string_view>
 #include <thread>
 #include <utility>
+#include <variant>
 
 namespace luil {
     namespace {
@@ -152,6 +153,31 @@ namespace luil {
                 std::this_thread::sleep_for(std::chrono::milliseconds { 1 });
             }
         }
+
+        // 종료와 앱이 낸 닫기는 잃으면 다시 낼 쪽이 없다. 나머지 창 명령은 사용자가 다시 누른다.
+        // 거듭 내도 줄이 끝없이 자라지 않도록 가득 찬 줄에서는 이미 선 같은 명령이 대신한다. 사용자의 닫기는 훅의 중복
+        // 방지에 걸릴 수 있어 앱이 낸 닫기를 대신하지 못한다.
+        constexpr ui_request_rules<app_host::ui_command_request> ui_command_rules {
+            [](const app_host::ui_command_request& request) {
+                return request.command == ui_command::application_exit || (request.command == ui_command::window_close && request.from_app);
+            },
+            [](const app_host::ui_command_request& queued, const app_host::ui_command_request& added) {
+                return queued.command == added.command && (added.command == ui_command::application_exit || queued.from_app);
+            },
+        };
+
+        // 앱이 답을 기다리는 읽기는 거절하지 않는다. 거절의 답을 지을 수 있는 것은 UI thread뿐이고, 표식 하나라 거절해도
+        // 아끼는 메모리가 없다.
+        constexpr ui_request_rules<clipboard_request> clipboard_rules {
+            [](const clipboard_request& request) {
+                return std::holds_alternative<clipboard_files_paste_request>(request) || std::holds_alternative<clipboard_data_paste_request>(request);
+            },
+        };
+
+        // 남기기와 녹화는 실패만 알리므로 소리 없이 거절하면 앱이 성공으로 안다. 멈춤을 잃으면 녹화가 계속된다.
+        constexpr ui_request_rules<capture_command> capture_rules {
+            [](const capture_command&) { return true; },
+        };
     }
 
     // 구성 요소의 선언 순서가 곧 파괴의 역순이다.
@@ -225,10 +251,10 @@ namespace luil {
         std::atomic<bool> holding_work { false };
 
         // UI thread의 일을 나르는 큐들이다. input thread와 `post_*`가 넣고 UI thread가 꺼낸다.
-        ui_request_queue<ui_command_request> ui_commands {};
+        ui_request_queue<ui_command_request> ui_commands { ui_command_rules };
         ui_request_queue<app_ui_command> app_ui_commands {};
-        ui_request_queue<clipboard_request> clipboard_requests {};
-        ui_request_queue<capture_command> capture_requests {};
+        ui_request_queue<clipboard_request> clipboard_requests { clipboard_rules };
+        ui_request_queue<capture_command> capture_requests { capture_rules };
 
         // shutdown()이 정한 종료 예산의 마감시각이다.
         // 종료 신호 게시와 logic 처리 대기가 이 하나를 나눠 본다.
@@ -513,6 +539,16 @@ namespace luil {
         return assembly_->app_inbox.statistics();
     }
 
+    app_host::ui_request_statistics app_host::ui_request_queue_statistics() const
+    {
+        return ui_request_statistics {
+            assembly_->ui_commands.statistics(),
+            assembly_->app_ui_commands.statistics(),
+            assembly_->clipboard_requests.statistics(),
+            assembly_->capture_requests.statistics(),
+        };
+    }
+
     void app_host::post_raw_input(raw_input_event event) noexcept
     {
         try
@@ -577,48 +613,24 @@ namespace luil {
         assembly_->flush_lifecycle();
     }
 
-    void app_host::post_clipboard_request(clipboard_request request) noexcept
+    bool app_host::post_clipboard_request(clipboard_request request) noexcept
     {
-        try
-        {
-            assembly_->clipboard_requests.push(std::move(request));
-        }
-        catch (...)
-        {
-        }
+        return assembly_->clipboard_requests.try_push(std::move(request));
     }
 
-    void app_host::post_ui_command(const ui_command command) noexcept
+    bool app_host::post_ui_command(const ui_command command) noexcept
     {
-        try
-        {
-            assembly_->ui_commands.push(ui_command_request { command, true });
-        }
-        catch (...)
-        {
-        }
+        return assembly_->ui_commands.try_push(ui_command_request { command, true });
     }
 
-    void app_host::post_app_ui_command(app_ui_command command) noexcept
+    bool app_host::post_app_ui_command(app_ui_command command) noexcept
     {
-        try
-        {
-            assembly_->app_ui_commands.push(std::move(command));
-        }
-        catch (...)
-        {
-        }
+        return assembly_->app_ui_commands.try_push(std::move(command));
     }
 
-    void app_host::post_capture_command(capture_command command) noexcept
+    bool app_host::post_capture_command(capture_command command) noexcept
     {
-        try
-        {
-            assembly_->capture_requests.push(std::move(command));
-        }
-        catch (...)
-        {
-        }
+        return assembly_->capture_requests.try_push(std::move(command));
     }
 
     permission_state app_host::permission(const app_permission permission) const noexcept
