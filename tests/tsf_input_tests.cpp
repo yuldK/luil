@@ -2536,6 +2536,43 @@ TEST_CASE("Only a wait that ends by time gives its deadline", "[win32][tsf][unan
     }
 }
 
+// 확정한 음절도 그 뒤에 누른 키도 앱에 닿기 전에 다음 음절을 친다. 음절은 키의 답이 정한 자리에 들어간다.
+TEST_CASE("A syllable typed after an unanswered commit and key lands where the key points", "[win32][tsf][unanswered-key]")
+{
+    const com_scope com {};
+    if (com.ready() == false)
+        SKIP("COM apartment initialization failed.");
+    ticketed_app app {};
+    const std::unique_ptr<luil::win32::tsf_input_session> session { luil::win32::tsf_input_session::create(nullptr, app) };
+    if (session == nullptr)
+        SKIP("Text Services Framework is not available on this machine.");
+    app.session = session.get();
+    app.frame();
+    using luil::text::text_edit_command;
+    struct expectation
+    {
+        text_edit_command key;
+        std::u8string_view text;
+    };
+    // 왼쪽 화살표는 확정한 음절 앞으로 가고, 전체 선택은 그 음절을 고른다.
+    const auto expected { GENERATE(expectation { text_edit_command::move_left, u8"가하" }, expectation { text_edit_command::select_all, u8"가" }) };
+    CAPTURE(static_cast<int>(expected.key));
+
+    fake_tip tip {};
+    REQUIRE(tip.compose(L"하"));
+    REQUIRE(tip.commit());
+    app.press(app.edit(expected.key));
+    REQUIRE(tip.compose(L"가"));
+    app.settle();
+    REQUIRE(session->composing());
+    REQUIRE(app.shown.has_value());
+    REQUIRE(app.shown->text == expected.text);
+    REQUIRE(tip.commit());
+    app.settle();
+    REQUIRE(app.draft.text == expected.text);
+    REQUIRE(tip.terminated == 0);
+}
+
 // 멈춘 앱에 글자를 많이 치고 이어 친 음절이다. 기억하는 입력의 수를 넘어도 글자와 음절이 모두 남는다.
 TEST_CASE("Syllables typed after many unanswered characters all land", "[win32][tsf][unanswered-key]")
 {
