@@ -1003,7 +1003,9 @@ TEST_CASE("WinHTTP ends a large upload once with the early answer or a transport
     request.method = http_method::post;
     request.url = server.url("/upload");
     request.body.assign(size, std::uint8_t { 0x42 });
-    request.send_timeout = 1s;
+    // 짧은 시한은 읽기를 멈추는 서버에만 필요하다. 닫는 서버에 걸면 서버 thread가 늦게 돌 때 끊김보다 시한이 먼저 온다.
+    if (after == loopback_after_early_answer::stop_reading)
+        request.send_timeout = 1s;
     request.total_timeout = 0ms;
     std::u8string error {};
     REQUIRE(static_cast<bool>(client->send(std::move(request), error)));
