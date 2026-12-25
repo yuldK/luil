@@ -257,12 +257,12 @@ namespace mobile_demo {
         };
         const bool narrow { width < 480.0f };
         auto first { make_row(u8"toast-triggers") };
-        first->add_flexible(make_trigger(u8"info", u8"info", luil::toast_severity::info));
-        first->add_flexible(make_trigger(u8"success", u8"success", luil::toast_severity::success));
+        first->add_flexible(make_trigger(u8"info", u8"정보", luil::toast_severity::info));
+        first->add_flexible(make_trigger(u8"success", u8"성공", luil::toast_severity::success));
         auto second { narrow ? make_row(u8"toast-triggers-2") : nullptr };
         luil::stack_element& rest { narrow ? *second : *first };
-        rest.add_flexible(make_trigger(u8"warning", u8"warning", luil::toast_severity::warning));
-        rest.add_flexible(make_trigger(u8"error", u8"error", luil::toast_severity::error));
+        rest.add_flexible(make_trigger(u8"warning", u8"경고", luil::toast_severity::warning));
+        rest.add_flexible(make_trigger(u8"error", u8"오류", luil::toast_severity::error));
         column.add(std::move(first), touch_height);
         if (second != nullptr)
         {

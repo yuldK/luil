@@ -35,9 +35,9 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPWSTR, _In_ int)
     luil::win32::window_config config {};
     config.class_name = L"Luil.Hello.Window";
     config.caption.title = u8"hello luil";
-    config.caption.minimize_tooltip = u8"Minimize";
-    config.caption.maximize_tooltip = u8"Maximize or restore";
-    config.caption.close_tooltip = u8"Close";
+    config.caption.minimize_tooltip = u8"최소화";
+    config.caption.maximize_tooltip = u8"최대화 / 복원";
+    config.caption.close_tooltip = u8"닫기";
     config.initial_width = 800;
     config.initial_height = 500;
 

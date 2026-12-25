@@ -43,10 +43,10 @@ namespace widgets {
             button->set_action(luil::ui_trigger::right_click, luil::make_message_action(toast_intent { u8"우클릭: " + text, severity }));
             row->add(std::move(button), { .length = 88.0f });
         };
-        add_trigger(u8"info", u8"info", u8"새 소식이 있다.", luil::toast_severity::info);
-        add_trigger(u8"success", u8"success", u8"저장했다.", luil::toast_severity::success);
-        add_trigger(u8"warning", u8"warning", u8"공간이 얼마 남지 않았다.", luil::toast_severity::warning);
-        add_trigger(u8"error", u8"error", u8"저장에 실패했다.", luil::toast_severity::error);
+        add_trigger(u8"info", u8"정보", u8"새 소식이 있다.", luil::toast_severity::info);
+        add_trigger(u8"success", u8"성공", u8"저장했다.", luil::toast_severity::success);
+        add_trigger(u8"warning", u8"경고", u8"공간이 얼마 남지 않았다.", luil::toast_severity::warning);
+        add_trigger(u8"error", u8"오류", u8"저장에 실패했다.", luil::toast_severity::error);
         // 단추 줄은 스타일의 컨트롤 높이이고 시스템 글자 배율만큼 커진다.
         const float row_height { luil::scaled_control_height(luil::default_ui_style().metrics.controls.control_height) };
         column->add(std::move(row), row_height);

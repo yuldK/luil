@@ -13,9 +13,9 @@ namespace widgets {
         {
             luil::caption_config caption {};
             caption.title = u8"luil widgets";
-            caption.minimize_tooltip = u8"Minimize";
-            caption.maximize_tooltip = u8"Maximize or restore";
-            caption.close_tooltip = u8"Close";
+            caption.minimize_tooltip = u8"최소화";
+            caption.maximize_tooltip = u8"최대화 / 복원";
+            caption.close_tooltip = u8"닫기";
             return caption;
         }
 

@@ -294,13 +294,13 @@ namespace demo {
             if (path == "/image.png")
             {
                 if (gradient->empty())
-                    return make_missing_response(R"({"title":"assets/gradient.png is missing"})");
+                    return make_missing_response(R"({"title":"assets/gradient.png가 없다"})");
                 return make_body_response("image/png", *gradient);
             }
             if (path == "/spinner.gif")
             {
                 if (spinner->empty())
-                    return make_missing_response(R"({"title":"assets/spinner.gif is missing"})");
+                    return make_missing_response(R"({"title":"assets/spinner.gif가 없다"})");
                 return make_body_response("image/gif", *spinner);
             }
             if (path == "/text")
@@ -367,7 +367,7 @@ namespace demo {
             {
                 // **Content-Type을 적지 않는다.** 냄새로 그림이 되는 자리다.
                 if (gradient->empty())
-                    return make_missing_response(R"({"title":"assets/gradient.png is missing"})");
+                    return make_missing_response(R"({"title":"assets/gradient.png가 없다"})");
                 return make_body_response("", *gradient);
             }
             if (path == "/slow")
@@ -386,7 +386,7 @@ namespace demo {
             if (path == "/echo")
             {
                 if (request.method != "POST")
-                    return make_missing_response(R"({"title":"POST only"})");
+                    return make_missing_response(R"({"title":"POST만 받는다"})");
                 nlohmann::json body {};
                 body["received"] = request.body.size();
                 body["text"] = std::string { reinterpret_cast<const char*>(request.body.data()), request.body.size() };
@@ -394,7 +394,7 @@ namespace demo {
                 // 서버 thread를 벗어난 예외는 그 연결 하나가 아니라 예제 전체의 문제다.
                 return make_text_response("application/json", body.dump(2, ' ', false, nlohmann::json::error_handler_t::replace));
             }
-            return make_missing_response(R"({"title":"no such route"})");
+            return make_missing_response(R"({"title":"그런 길이 없다"})");
         };
     }
 

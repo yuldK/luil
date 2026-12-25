@@ -72,13 +72,13 @@ namespace mobile_demo {
             switch (value)
             {
             case luil::window_width_class::compact:
-                return u8"compact";
+                return u8"좁음";
             case luil::window_width_class::medium:
-                return u8"medium";
+                return u8"중간";
             case luil::window_width_class::expanded:
-                return u8"expanded";
+                return u8"넓음";
             }
-            return u8"compact";
+            return u8"좁음";
         }
 
         [[nodiscard]] std::u8string first_weekday_text(const std::optional<device_locale_intent>& locale)
