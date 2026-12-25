@@ -975,9 +975,8 @@ namespace luil {
             svg_filter_cost previous {};
             svg_filter_cost largest { .source = false };
             double primitives { 0.0 };
-            // 가장 무거운 사슬 하나와, morphology가 든 사슬을 적은 만큼 모두 더한 것이다.
+            // 가장 무거운 사슬 하나다.
             double chained { 0.0 };
-            double written { 0.0 };
             // 결과의 번호마다의 것이다. 받는 쪽의 번호가 언제나 뒤라, `inputs`를 뒤에서부터 보면 거슬러 오르는 차례다.
             std::vector<svg_filter_result> drawings(1);
             std::vector<svg_filter_input> inputs {};
@@ -1056,7 +1055,6 @@ namespace luil {
                     const double added { spread_chain_work(previous) - spread_chain_work(before) };
                     drawings[order].added = added;
                     drawings[order].heavy = previous.morphologies > 0.0;
-                    written += drawings[order].heavy ? added : 0.0;
                 }
                 previous.evaluations = evaluations;
                 previous.paints = paints;
@@ -1094,7 +1092,7 @@ namespace luil {
             }
             largest.repeated = std::max(largest.evaluations - primitives, 0.0);
             largest.drawn_paints = largest.paints > 0.0 && largest.source ? largest.paints + 1.0 : largest.paints;
-            largest.spread_work = std::max({ redrawn, written, heavy });
+            largest.spread_work = std::max(redrawn, heavy);
             return largest;
         }
 

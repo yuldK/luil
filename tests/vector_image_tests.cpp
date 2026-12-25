@@ -1062,6 +1062,9 @@ TEST_CASE("Svg content whose work outgrows what is written is refused by count",
         };
         REQUIRE(opens(used(beside(122), 1)));
         REQUIRE(opens(used(beside(123), 1)) == false);
+        // 마지막 결과로 이어지지 않는 것은 그려지지 않아 세지 않는다.
+        REQUIRE(opens(used(beside(123) + R"(<feOffset in="SourceGraphic" dx="1"/>)", 1)));
+        REQUIRE(opens(used(beside(123) + R"(<feFlood flood-color="#000"/>)", 1)));
         REQUIRE(opens(used(chained(dilate + R"(<feOffset dx="1"/>)", 5), 1)) == false);
 
         // 결과를 두 번씩 받으면 그때마다 다시 돈다.
@@ -2029,6 +2032,15 @@ TEST_CASE("Lottie shapes whose work outgrows what is written are refused by coun
         }
         REQUIRE(opens(shapes(slid + merge(2) + fill)) == false);
         REQUIRE(opens(shapes(nudged + merge(2) + fill)) == false);
+        // 꼭 겹치지 않고 거의 겹친 짝은 둘로 센다. 하나로 세면 마흔 개가 넘어야 거절된다.
+        const auto almost = [&](const int count) {
+            std::string items {};
+            for (int index { 0 }; index < count; ++index)
+                items += (index == 0 ? "" : ",") + square(10.0 + index * 0.00004, 10.0 + index * 0.00004, 100.0);
+            return shapes(items + merge(2) + fill);
+        };
+        REQUIRE(opens(almost(34)));
+        REQUIRE(opens(almost(35)) == false);
         REQUIRE(opens(shapes(apart + merge(2) + fill)));
         REQUIRE(opens(shapes(grid + merge(2) + fill)));
         REQUIRE(opens(shapes(boxes + merge(2) + fill)));
