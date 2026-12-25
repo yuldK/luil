@@ -161,6 +161,9 @@ namespace luil {
         //    이미 접수된 입력 큐와의 순서를 묶어 주지 않는다.
         //  - 진행 중 접촉은 누를 때의 거리·시간을 그대로 쓴다. 끈 몸짓이 진행 중이면
         //    그 접촉을 취소한다 (`interaction_controller::set_touch_config`).
+        //  - 시스템의 터치 설정을 따르는 플랫폼(Android의 `application_config::use_system_touch_settings`)에서는 그 값이 이
+        //    설정 위에 덮인다. 시스템 값은 시간과 거리만 덮는다. 앱이 끈 몸짓은 화면을 돌리거나 앱을 떠났다 와도 꺼져 있다.
+        //  - 주 표면에 겹쳐 그린 popup의 흘리기도 이 설정을 따른다.
         bool set_touch_gesture_config(const touch_gesture_config& config) noexcept;
         // 햅틱을 한 번 낸다. **어느 thread에서 불러도 된다.** logic thread가 앱 상태에서 정한 순간(쪽이
         // 넘어감, 끌어 놓기 완료 등)에 쓴다. element 액션은 `haptic_request`를 돌려주면 같은 출력으로 간다.
@@ -352,6 +355,18 @@ namespace luil {
         [[nodiscard]] std::vector<clipboard_request> take_clipboard_requests();
         // input thread가 큐에 넣은 화면 남기기·녹화 요청을 모두 꺼낸다 (UI thread 전용).
         [[nodiscard]] std::vector<capture_command> take_capture_requests();
+        // 앱이 준 터치 설정에 시스템 값을 덮는 함수를 맡긴다. 어느 thread에서 불러도 된다.
+        //  - 앱이 준 설정(시작 설정이나 `set_touch_gesture_config`의 값)은 그대로 두고, 덮은 결과를 입력에 건다. 앱이 설정을
+        //    바꾸면 새 설정에 다시 덮는다. 시스템 값이 바뀌면 플랫폼이 새 함수를 맡긴다. 늘 앱의 설정에서 다시 셈하므로, 줄었던
+        //    시간은 시스템 값이 늘면 앱의 값까지 돌아온다.
+        //  - 덮은 결과가 잘못된 값이거나 함수가 던지면 앱이 준 설정을 그대로 건다. 빈 함수는 덮지 않는다.
+        //  - 함수는 `set_touch_gesture_config`를 부른 thread에서도 이 host의 자물쇠 안에서 불린다. 쓸 값을 복사해 쥐고, 이 host를
+        //    부르지 않아야 한다.
+        void set_touch_config_overlay(std::function<touch_gesture_config(const touch_gesture_config&)> overlay) noexcept;
+        // 지금 입력에 건 터치 설정(덮은 결과)과 그 판 번호다. 어느 thread에서 불러도 된다.
+        //  - 판 번호는 1부터고 건 설정이 달라질 때만 커진다. popup의 입력을 스스로 보내는 플랫폼이 이것을 router에 넣는다
+        //    (`overlay_input_router::follow_touch_config`).
+        [[nodiscard]] messaging::versioned<touch_gesture_config> touch_config_in_effect() const;
 
     private:
         void logic_thread_main();

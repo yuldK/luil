@@ -1004,6 +1004,108 @@ namespace {
     };
 }
 
+namespace {
+    // 시스템의 길게 누르기 시간을 덮는다. 스크롤 시간 창은 그보다 짧게 줄이기만 한다.
+    [[nodiscard]] std::function<luil::touch_gesture_config(const luil::touch_gesture_config&)> long_press_overlay(const std::chrono::milliseconds time)
+    {
+        return [time](const luil::touch_gesture_config& app) {
+            luil::touch_gesture_config covered { app };
+            covered.long_press_time = time;
+            covered.pan_start_time = std::min(app.pan_start_time, time - 1ms);
+            return covered;
+        };
+    }
+}
+
+TEST_CASE("A system touch overlay is computed from what the app gave and never from an earlier result", "[host][touch]")
+{
+    counting_driver driver {};
+    luil::app_host::config config {};
+    config.interaction.touch.pan_start_time = 800ms;
+    config.interaction.touch.long_press_time = 1000ms;
+    luil::app_host host { std::move(config), driver, nullptr };
+    REQUIRE(host.touch_config_in_effect().version == 1);
+    REQUIRE(host.touch_config_in_effect().value.pan_start_time == 800ms);
+
+    host.set_touch_config_overlay(long_press_overlay(400ms));
+    REQUIRE(host.touch_config_in_effect().version == 2);
+    REQUIRE(host.touch_config_in_effect().value.pan_start_time == 399ms);
+    // 시스템 시간이 다시 길어지면 앱의 값이 돌아온다.
+    host.set_touch_config_overlay(long_press_overlay(1500ms));
+    REQUIRE(host.touch_config_in_effect().version == 3);
+    REQUIRE(host.touch_config_in_effect().value.pan_start_time == 800ms);
+    REQUIRE(host.touch_config_in_effect().value.long_press_time == 1500ms);
+    // 결과가 같으면 판이 그대로다.
+    host.set_touch_config_overlay(long_press_overlay(1500ms));
+    REQUIRE(host.touch_config_in_effect().version == 3);
+    // 덮기를 거두면 앱이 준 값이다.
+    host.set_touch_config_overlay({});
+    REQUIRE(host.touch_config_in_effect().value.long_press_time == 1000ms);
+}
+
+TEST_CASE("A gesture the app turned off stays off when the system touch settings change", "[host][touch]")
+{
+    counting_driver driver {};
+    luil::app_host host { luil::app_host::config {}, driver, nullptr };
+    host.set_touch_config_overlay(long_press_overlay(300ms));
+
+    luil::touch_gesture_config off {};
+    off.pan_enabled = false;
+    REQUIRE(host.set_touch_gesture_config(off));
+    // 앱의 변경에도 시스템 값이 곧바로 덮인다.
+    REQUIRE(host.touch_config_in_effect().value.pan_enabled == false);
+    REQUIRE(host.touch_config_in_effect().value.long_press_time == 300ms);
+    host.set_touch_config_overlay(long_press_overlay(500ms));
+    REQUIRE(host.touch_config_in_effect().value.pan_enabled == false);
+    REQUIRE(host.touch_config_in_effect().value.long_press_time == 500ms);
+
+    // 잘못된 값은 거절하고 직전 설정이 남는다.
+    const auto before { host.touch_config_in_effect() };
+    luil::touch_gesture_config invalid {};
+    invalid.pan_start_distance = 0.0f;
+    REQUIRE(host.set_touch_gesture_config(invalid) == false);
+    REQUIRE(host.touch_config_in_effect().version == before.version);
+    REQUIRE(host.touch_config_in_effect().value == before.value);
+}
+
+TEST_CASE("A system touch overlay that throws or gives an invalid value leaves what the app gave", "[host][touch]")
+{
+    counting_driver driver {};
+    luil::app_host host { luil::app_host::config {}, driver, nullptr };
+    SECTION("invalid")
+    {
+        host.set_touch_config_overlay(long_press_overlay(1ms));
+    }
+    SECTION("throws")
+    {
+        host.set_touch_config_overlay([](const luil::touch_gesture_config&) -> luil::touch_gesture_config { throw std::runtime_error { "overlay" }; });
+    }
+    luil::touch_gesture_config off {};
+    off.pan_enabled = false;
+    REQUIRE(host.set_touch_gesture_config(off));
+    REQUIRE(host.touch_config_in_effect().value == off);
+}
+
+TEST_CASE("App touch changes and system overlays from different threads do not erase each other", "[host][touch]")
+{
+    counting_driver driver {};
+    luil::app_host host { luil::app_host::config {}, driver, nullptr };
+    const auto change_system = [&host] {
+        for (int index { 0 }; index < 500; ++index)
+            host.set_touch_config_overlay(long_press_overlay(std::chrono::milliseconds { 500 + index }));
+    };
+    std::thread platform { change_system };
+    luil::touch_gesture_config config {};
+    for (int index { 0 }; index < 501; ++index)
+    {
+        config.pan_enabled = index % 2 != 0;
+        static_cast<void>(host.set_touch_gesture_config(config));
+    }
+    platform.join();
+    REQUIRE(host.touch_config_in_effect().value.pan_enabled == false);
+    REQUIRE(host.touch_config_in_effect().value.long_press_time == 999ms);
+}
+
 TEST_CASE("File clipboard requests reach the UI thread from input actions and from any thread", "[win32][host][clipboard]")
 {
     counting_driver driver {};

@@ -78,6 +78,14 @@ namespace luil {
         touch_ = config;
     }
 
+    void overlay_input_router::follow_touch_config(const messaging::versioned<touch_gesture_config>& config) noexcept
+    {
+        if (config.version == touch_version_)
+            return;
+        touch_version_ = config.version;
+        set_touch_config(config.value);
+    }
+
     const overlay_area* overlay_input_router::hit(const float x, const float y) const noexcept
     {
         for (auto area { areas_.rbegin() }; area != areas_.rend(); ++area)

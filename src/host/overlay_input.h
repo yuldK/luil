@@ -1,5 +1,6 @@
 #pragma once
 
+#include "luil/messaging/latest_slot.h"
 #include "luil/ui/ui_element.h"
 #include "luil/ui/ui_events.h"
 #include "luil/ui/ui_interaction.h"
@@ -64,6 +65,9 @@ namespace luil {
         // 지금 frame의 popup 자리다. 뒤의 것이 위다.
         void set_areas(std::vector<overlay_area> areas);
         void set_touch_config(const touch_gesture_config& config) noexcept;
+        // 입력에 건 설정(`app_host::touch_config_in_effect`)을 따라간다. 본 판이면 아무 일도 없다. 호스트가 `route` 앞에서
+        // 부른다. 설정을 쓰는 곳이 `route`뿐이라, 새 frame 없이 바뀐 설정도 다음 이벤트부터 선다.
+        void follow_touch_config(const messaging::versioned<touch_gesture_config>& config) noexcept;
         [[nodiscard]] routed_input route(raw_input_event event);
 
     private:
@@ -100,6 +104,8 @@ namespace luil {
         std::vector<overlay_area> areas_ {};
         std::vector<capture> captures_ {};
         touch_gesture_config touch_ {};
+        // 마지막으로 따라간 설정의 판이다. 0이면 아직 없다.
+        std::uint64_t touch_version_ { 0 };
         bool hovering_ { false };
         pointer_device hover_device_ { pointer_device::mouse };
         std::u8string hover_surface_ {};

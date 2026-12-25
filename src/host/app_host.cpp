@@ -211,6 +211,40 @@ namespace luil {
         messaging::latest_slot<interaction_snapshot> interaction_slot {};
         // 실행 중 바꾼 터치 설정이다. 최신 값 하나만 의미가 있다.
         messaging::latest_slot<touch_gesture_config> touch_slot {};
+        // 앱이 준 터치 설정과, 플랫폼이 그 위에 덮는 함수와, 덮어서 입력에 건 결과다. 덮은 결과를 다음 덮기의 바탕으로 쓰면
+        // 시스템 값이 줄인 시간이 돌아오지 않아 따로 쥔다. 셈과 게시를 한 자물쇠로 묶어 앱의 변경과 시스템 값이 서로를 지우지 않는다.
+        std::mutex touch_mutex {};
+        touch_gesture_config app_touch {};
+        std::function<touch_gesture_config(const touch_gesture_config&)> touch_overlay {};
+        messaging::versioned<touch_gesture_config> touch_in_effect { 1, {} };
+
+        // 앱의 설정에 덮기를 다시 셈한다. touch_mutex를 쥔 채 부른다.
+        [[nodiscard]] touch_gesture_config resolve_touch() const noexcept
+        {
+            if (touch_overlay != nullptr)
+            {
+                try
+                {
+                    if (const touch_gesture_config covered { touch_overlay(app_touch) }; valid_touch_gesture_config(covered))
+                        return covered;
+                }
+                catch (...)
+                {
+                }
+            }
+            // 잘못된 시작 설정은 controller도 기본값으로 물러선다.
+            return valid_touch_gesture_config(app_touch) ? app_touch : touch_gesture_config {};
+        }
+
+        // 결과가 달라졌으면 input thread에 게시한다. touch_mutex를 쥔 채 부른다.
+        void publish_touch()
+        {
+            const touch_gesture_config next { resolve_touch() };
+            if (next == touch_in_effect.value)
+                return;
+            static_cast<void>(touch_slot.publish(next));
+            touch_in_effect = { touch_in_effect.version + 1, next };
+        }
         // 플랫폼의 햅틱 출력이다. 만든 뒤로 바뀌지 않아 여러 thread가 그대로 부른다.
         std::function<void(haptic_feedback)> haptic {};
         // 플랫폼의 권한 조회와 묻기다. 햅틱과 같이 만든 뒤로 바뀌지 않는다.
@@ -353,6 +387,8 @@ namespace luil {
         std::function<void(capture_command)> execute_capture { parts.capture_requests.pusher() };
 
         parts.initial_messages = std::move(configuration.initial_messages);
+        parts.app_touch = configuration.interaction.touch;
+        parts.touch_in_effect.value = parts.resolve_touch();
         assembly_->logic_thread = std::thread { &app_host::logic_thread_main, this };
 
         try
@@ -668,13 +704,34 @@ namespace luil {
             return false;
         try
         {
-            static_cast<void>(assembly_->touch_slot.publish(config));
+            const std::lock_guard<std::mutex> lock { assembly_->touch_mutex };
+            assembly_->app_touch = config;
+            assembly_->publish_touch();
             return true;
         }
         catch (...)
         {
             return false;
         }
+    }
+
+    void app_host::set_touch_config_overlay(std::function<touch_gesture_config(const touch_gesture_config&)> overlay) noexcept
+    {
+        try
+        {
+            const std::lock_guard<std::mutex> lock { assembly_->touch_mutex };
+            assembly_->touch_overlay = std::move(overlay);
+            assembly_->publish_touch();
+        }
+        catch (...)
+        {
+        }
+    }
+
+    messaging::versioned<touch_gesture_config> app_host::touch_config_in_effect() const
+    {
+        const std::lock_guard<std::mutex> lock { assembly_->touch_mutex };
+        return assembly_->touch_in_effect;
     }
 
     void app_host::post_app_message(app_message message) noexcept
