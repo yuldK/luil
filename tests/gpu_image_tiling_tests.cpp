@@ -263,6 +263,8 @@ TEST_CASE("An svg filter at the colour table limit draws on a Direct3D surface",
 TEST_CASE("A Lottie with more colour tables than one draw can hold draws the same on a Direct3D surface", "[gpu][image][lottie]")
 {
     // 색 효과를 여럿 건 문서는 거절하지 않고 CPU 표면에 그려 얹는다. GPU에 바로 그리면 프로세스가 끝나는 수다.
+    // 단언이 없는 Release 패키지는 아홉이나 열이 넘어도 끝나지 않고 그려 내기도 한다. 그 패키지에서도 우회가 꺼진 것이
+    // 드러나도록, sampler가 모자라 셰이더를 짓지 못하는 스무 개를 함께 본다.
     headless_direct3d gpu {};
     if (gpu.start() == false)
         SKIP("There is no hardware Direct3D 12 adapter.");
@@ -309,7 +311,7 @@ TEST_CASE("A Lottie with more colour tables than one draw can hold draws the sam
     REQUIRE(luil::decode_lottie_bytes(bytes_of(document(hidden, "", shape)), refusal).valid() == false);
     REQUIRE(refusal.kind == luil::image_decode_error_kind::unsupported_format);
 
-    for (const std::string& text : { document(levels, "", shape), document(repeated(levels, 10), "", shape), document(repeated(levels, 5), asset, precomp), document(shader, "", solid) })
+    for (const std::string& text : { document(levels, "", shape), document(repeated(levels, 10), "", shape), document(repeated(levels, 20), "", shape), document(repeated(levels, 5), asset, precomp), document(shader, "", solid) })
     {
         CAPTURE(text);
         luil::image_decode_error error {};
