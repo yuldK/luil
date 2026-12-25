@@ -9,6 +9,7 @@
 #include <catch2/generators/catch_generators.hpp>
 
 #include <arpa/inet.h>
+#include <fcntl.h>
 #include <netinet/in.h>
 #include <poll.h>
 #include <signal.h>
@@ -507,7 +508,7 @@ namespace {
     class test_server
     {
     public:
-        // `mode`는 시험 서버의 둘째 인자다 (`signing`, `shares` 등). 비면 넘기지 않는다.
+        // `mode`는 시험 서버의 둘째 인자다 (`signing`, `shares` 등). 비면 빈 글을 넘긴다. 서버는 그것을 없음으로 읽는다.
         explicit test_server(std::string mode = {})
             : port_ { silent_server {}.port() }
             , mode_ { std::move(mode) }
@@ -530,7 +531,17 @@ namespace {
             program = program.substr(0, program.rfind('/') + 1) + "luil_smb_test_server";
             static_cast<void>(::chmod(program.c_str(), 0755));
             std::string port { std::to_string(port_) };
-            char* const arguments[] { program.data(), port.data(), mode_.empty() ? nullptr : mode_.data(), nullptr };
+            // 서버가 `slow`를 열기 시작한 것을 알리는 통로다. 쓰는 쪽만 서버가 물려받고, 그 번호를 셋째 인자로 넘긴다.
+            close_notice();
+            int notice[2] { -1, -1 };
+            std::string notice_target {};
+            if (::pipe(notice) == 0)
+            {
+                notice_ = notice[0];
+                static_cast<void>(::fcntl(notice_, F_SETFD, FD_CLOEXEC));
+                notice_target = std::to_string(notice[1]);
+            }
+            char* const arguments[] { program.data(), port.data(), mode_.data(), notice_target.empty() ? nullptr : notice_target.data(), nullptr };
             process_ = ::fork();
             if (process_ == 0)
             {
@@ -542,6 +553,9 @@ namespace {
                 ::execve(program.c_str(), arguments, environ);
                 ::_exit(127);
             }
+            // 쓰는 쪽을 쥐고 있으면 서버가 죽어도 통로가 닫히지 않는다.
+            if (notice[1] >= 0)
+                ::close(notice[1]);
             if (process_ < 0)
                 return false;
             const auto deadline { std::chrono::steady_clock::now() + 5s };
@@ -573,8 +587,30 @@ namespace {
             return false;
         }
 
+        // 서버가 `slow`를 열기 시작할 때까지 기다린다. 한 번 열 때마다 한 번 온다. 시한을 넘기거나 서버가 죽었으면 거짓이다.
+        [[nodiscard]] bool wait_slow_opened()
+        {
+            const auto deadline { std::chrono::steady_clock::now() + 10s };
+            while (notice_ >= 0)
+            {
+                const auto left { std::chrono::duration_cast<std::chrono::milliseconds>(deadline - std::chrono::steady_clock::now()) };
+                if (left.count() <= 0)
+                    return false;
+                pollfd waiting {};
+                waiting.fd = notice_;
+                waiting.events = POLLIN;
+                const int ready { ::poll(&waiting, 1, static_cast<int>(left.count())) };
+                if (ready < 0 && errno == EINTR)
+                    continue;
+                char byte { 0 };
+                return ready > 0 && ::read(notice_, &byte, 1) == 1;
+            }
+            return false;
+        }
+
         void halt()
         {
+            close_notice();
             if (process_ <= 0)
                 return;
             ::kill(process_, SIGKILL);
@@ -593,9 +629,18 @@ namespace {
         }
 
     private:
+        void close_notice()
+        {
+            if (notice_ >= 0)
+                ::close(notice_);
+            notice_ = -1;
+        }
+
         std::uint16_t port_ { 0 };
         std::string mode_ {};
         pid_t process_ { -1 };
+        // 서버가 알리는 통로의 읽는 쪽이다. 서버를 띄울 때마다 새로 연다.
+        int notice_ { -1 };
     };
 
     // 지나간 바이트에서 읽은 SMB 메시지의 요약이다.
@@ -1026,7 +1071,7 @@ TEST_CASE("A full server makes the next request wait for a connection", "[net][s
     // 시험 서버는 `slow` 폴더를 여는 데 2초를 쓴다. 그동안 그 서버의 연결 하나가 쓰는 중이다.
     const luil::net::smb_ticket slow { client->send(in_folder(server.server(), u8"slow"), error) };
     REQUIRE(static_cast<bool>(slow));
-    std::this_thread::sleep_for(200ms);
+    REQUIRE(server.wait_slow_opened());
     const luil::net::smb_ticket waiting { client->send(list_on(server.server(), 10s), error) };
     REQUIRE(static_cast<bool>(waiting));
     REQUIRE(sink.wait_for(2, 15s));
@@ -1092,7 +1137,7 @@ TEST_CASE("A cancelled request leaves no connection to reuse", "[net][smb][andro
     std::u8string error {};
     const luil::net::smb_ticket slow { client->send(in_folder(server.server(), u8"slow"), error) };
     REQUIRE(static_cast<bool>(slow));
-    std::this_thread::sleep_for(500ms);
+    REQUIRE(server.wait_slow_opened());
     client->cancel(slow);
     REQUIRE(sink.wait_for(1, 5s));
     CHECK(sink.snapshot().at(0).error.kind == smb_error_kind::cancelled);

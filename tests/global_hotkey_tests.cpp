@@ -495,8 +495,9 @@ namespace {
                 poster_.join();
         }
 
-        void on_started(luil::app_host&) override
+        void on_started(luil::app_host& host) override
         {
+            host_ = &host;
             HWND window { nullptr };
             EnumThreadWindows(GetCurrentThreadId(), &find_hotkey_window, reinterpret_cast<LPARAM>(&window));
             if (window == nullptr)
@@ -517,12 +518,33 @@ namespace {
             return {};
         }
 
+        // 창 thread가 frame 하나의 단축키 대조를 마친 뒤에 부른다.
+        void on_native_frame(luil::app_host&, const luil::ui_frame&) override
+        {
+            ++frames_;
+        }
+
+        // `script`가 부른다. frame을 새로 게시하고 창이 그것을 처리할 때까지 기다린다.
+        void show_new_frame()
+        {
+            const int before { frames_.load() };
+            host_->post_app_message(luil::app_message { 0 });
+            wait_for([&] { return frames_.load() > before; });
+        }
+
+        [[nodiscard]] int frames() const noexcept
+        {
+            return frames_.load();
+        }
+
         // 켜면 첫 보고에서 던진다.
         bool throw_on_first_report { false };
 
     private:
         hotkey_probe& probe_;
         script_type script_;
+        luil::app_host* host_ { nullptr };
+        std::atomic<int> frames_ { 0 };
         std::thread poster_ {};
     };
 
@@ -600,16 +622,31 @@ TEST_CASE("A conflicting hotkey is retried once when the main window is activate
     const luil::win32::scoped_hotkey_api scope { os.api() };
     hotkey_probe probe {};
     hotkey_driver driver { probe, false };
+    hotkey_delegate* started { nullptr };
+    int adds_before { 0 };
+    int adds_after { -1 };
+    int frames_between { 0 };
     const auto script = [&](const HWND window) {
         wait_for([&] { return probe.report_count.load() >= 1; });
         // frame이 몇 번 더 와도 같은 요청으로 다시 걸지 않는다. 활성화가 와야 다시 건다.
-        std::this_thread::sleep_for(std::chrono::milliseconds { 100 });
+        // 창이 처음 설 때의 활성화가 끼어들어도 셈에 들지 않게 frame 하나를 먼저 지나게 한다.
+        started->show_new_frame();
+        adds_before = os.adds.load();
+        const int first_frame { started->frames() };
+        for (int frame { 0 }; frame < 3; ++frame)
+            started->show_new_frame();
+        frames_between = started->frames() - first_frame;
+        adds_after = os.adds.load();
         os.release_elsewhere();
         PostMessageW(window, WM_ACTIVATE, WA_ACTIVE, 0);
         wait_for([&] { return probe.report_count.load() >= 2; });
     };
     hotkey_delegate delegate { probe, script };
+    started = &delegate;
     REQUIRE(run_hotkey_window(driver, delegate) == 0);
+
+    REQUIRE(frames_between >= 3);
+    REQUIRE(adds_after == adds_before);
 
     REQUIRE(probe.reports.size() == 2);
     REQUIRE(probe.reports[0] == hotkey_report { .id = u8"hk-a", .status = hotkey_status::conflict });

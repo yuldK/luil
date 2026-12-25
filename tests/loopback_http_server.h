@@ -130,6 +130,8 @@ namespace luil::testing {
         // 몸통 있는 요청은 머리만 읽고 몸통을 읽지 않은 채 붙잡는다 (보내기 시한 축). stop()이 그 연결을 끝낸다.
         // 그런 요청은 handler에 가지 않고 요청 목록에도 남지 않는다.
         void stall_request_bodies() noexcept;
+        // 그렇게 붙잡은 요청의 수다. 머리를 다 읽고 몸통을 읽지 않기로 한 때에 센다.
+        [[nodiscard]] std::size_t stalled_requests() const noexcept;
         // 몸통을 `bytes`만큼 읽을 때마다 `pause`만큼 쉰다 (느리지만 멈추지 않는 upload 축). stop()이 이 잠을 깨운다.
         void throttle_request_bodies(std::size_t bytes, std::chrono::milliseconds pause) noexcept;
         // 몸통 있는 요청에 머리만 읽고 `response`로 답한다 (413처럼 몸통을 기다리지 않는 답의 축). 그런 요청은 handler에
@@ -178,6 +180,7 @@ namespace luil::testing {
         std::atomic<bool> stopping_ { false };
         std::atomic<bool> stopped_ { false };
         std::atomic<bool> stall_bodies_ { false };
+        std::atomic<std::size_t> stalled_requests_ { 0 };
         // 0이면 쉬지 않고 읽는다.
         std::atomic<std::size_t> throttle_bytes_ { 0 };
         std::atomic<std::chrono::milliseconds::rep> throttle_pause_ { 0 };

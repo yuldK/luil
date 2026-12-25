@@ -202,6 +202,31 @@ namespace {
         return true;
     }
 
+    // 조건이 설 때까지 기다린다. 시한을 넘기면 거짓이다.
+    [[nodiscard]] bool wait_until(const std::function<bool()>& done, const std::chrono::milliseconds limit = 10s)
+    {
+        const auto deadline { std::chrono::steady_clock::now() + limit };
+        while (done() == false)
+        {
+            if (std::chrono::steady_clock::now() >= deadline)
+                return false;
+            std::this_thread::sleep_for(5ms);
+        }
+        return true;
+    }
+
+    // 거절한 요청이 선을 타지도 답을 내지도 않았는지 본다. 거절한 것이 뒤늦게 나갔다면 뒤이어 보낸 요청의 답이 올 때까지는
+    // 드러나므로, 서버와 배출구가 본 것이 그 하나뿐인지 센다.
+    void check_only_next_request(http_client& client, const loopback_http_server& server, collector& sink)
+    {
+        const http_ticket next { send_to(client, server.url("/next")) };
+        REQUIRE(static_cast<bool>(next));
+        REQUIRE(sink.wait_for(1, 10s));
+        CHECK(sink.size() == 1);
+        CHECK(sink.at(0).ticket == next);
+        CHECK(server.request_count() == 1);
+    }
+
     // "/hop/3"의 3이다. 그 꼴이 아니면 -1이다.
     [[nodiscard]] int hop_number(const std::string& target) noexcept
     {
@@ -1040,15 +1065,18 @@ TEST_CASE("http client cancels an upload whose body is stuck", "[net][client]")
     std::u8string error {};
     const http_ticket ticket { client->send(std::move(request), error) };
     REQUIRE(static_cast<bool>(ticket));
-    // 소켓 버퍼가 차서 쓰기가 막힐 틈을 준다.
-    std::this_thread::sleep_for(500ms);
+    // 서버가 머리만 읽고 멈췄다. 몸통이 소켓 버퍼보다 커서 요청은 끝까지 나가지 못한다.
+    REQUIRE(wait_until([&server] { return server.stalled_requests() == 1; }));
     REQUIRE(sink.size() == 0);
 
     client->cancel(ticket);
     REQUIRE(sink.wait_for(1, 10s));
     CHECK(sink.at(0).error.kind == http_error_kind::cancelled);
-    std::this_thread::sleep_for(500ms);
-    CHECK(sink.size() == 1);
+    // 취소한 요청의 답이 더 있으면 뒤이은 요청의 답과 함께 셋이 된다.
+    const http_ticket next { send_to(*client, server.url("/next")) };
+    REQUIRE(sink.wait_for(2, 10s));
+    CHECK(sink.at(1).ticket == next);
+    CHECK(sink.size() == 2);
 }
 
 TEST_CASE("http client gives up when the server never answers within the receive timeout", "[net][client]")
@@ -1240,9 +1268,7 @@ TEST_CASE("http client refuses a malformed url before touching the wire", "[net]
         CHECK(error.empty() == false);
     }
 
-    std::this_thread::sleep_for(300ms);
-    CHECK(server.request_count() == 0);
-    CHECK(sink.size() == 0);
+    check_only_next_request(*client, server, sink);
 }
 
 TEST_CASE("http client sends a header whose value is empty", "[net][client]")
@@ -1303,9 +1329,7 @@ TEST_CASE("http client refuses a header that carries a line break", "[net][clien
     CHECK(static_cast<bool>(ticket) == false);
     CHECK(error.empty() == false);
 
-    std::this_thread::sleep_for(300ms);
-    CHECK(server.request_count() == 0);
-    CHECK(sink.size() == 0);
+    check_only_next_request(*client, server, sink);
 }
 
 TEST_CASE("Host, Content-Length and Transfer-Encoding are refused whatever their case", "[net][message]")
@@ -1354,9 +1378,7 @@ TEST_CASE("http client refuses an app supplied framing or Host header before tou
         CHECK(error.empty() == false);
     }
 
-    std::this_thread::sleep_for(300ms);
-    CHECK(server.request_count() == 0);
-    CHECK(sink.size() == 0);
+    check_only_next_request(*client, server, sink);
 }
 
 TEST_CASE("http client follows a redirect unless the policy says otherwise", "[net][client]")
@@ -1895,9 +1917,10 @@ TEST_CASE("http client answers a cancelled request exactly once", "[net][client]
 {
     loopback_http_server server {};
     REQUIRE(server.port() != 0);
-    server.set_handler([](const loopback_request&) {
+    server.set_handler([](const loopback_request& request) {
         loopback_response response { canned("text/plain", "late") };
-        response.delay_before_headers = 1500ms;
+        if (request.target == "/slow")
+            response.delay_before_headers = 1500ms;
         return response;
     });
 
@@ -1905,6 +1928,8 @@ TEST_CASE("http client answers a cancelled request exactly once", "[net][client]
     const std::unique_ptr<http_client> client { make_client(sink) };
     const http_ticket ticket { send_to(*client, server.url("/slow")) };
     REQUIRE(static_cast<bool>(ticket));
+    // 서버가 요청을 받은 뒤에 취소해야 늦은 답이 생긴다.
+    REQUIRE(wait_until([&server] { return server.request_count() == 1; }));
 
     client->cancel(ticket);
     // 모르는 표는 아무 일도 하지 않는다.
@@ -1913,8 +1938,12 @@ TEST_CASE("http client answers a cancelled request exactly once", "[net][client]
 
     CHECK(sink.at(0).error.kind == http_error_kind::cancelled);
     CHECK(sink.at(0).ticket == ticket);
-    std::this_thread::sleep_for(2s);
-    CHECK(sink.size() == 1);
+    // 서버가 늦은 답을 다 쓰고 연결을 닫은 뒤에 요청을 하나 더 보낸다. 늦은 답이 새어 나왔다면 그 답과 함께 셋이 된다.
+    REQUIRE(wait_until([&server] { return server.open_connections() == 0; }));
+    const http_ticket next { send_to(*client, server.url("/next")) };
+    REQUIRE(sink.wait_for(2, 10s));
+    CHECK(sink.at(1).ticket == next);
+    CHECK(sink.size() == 2);
 }
 
 // 요청이 섞이지 않는지를 본다. 손잡이의 수명을 지키는 것은 winhttp_handle_tests.cpp가 본다.
@@ -2099,11 +2128,16 @@ TEST_CASE("http client repeats a heartbeat under one ticket", "[net][client]")
     CHECK(server.request_count() >= 3);
 
     client->cancel(ticket);
-    std::this_thread::sleep_for(700ms);
+    const auto ended = [&sink] { return sink.snapshot().back().last; };
+    REQUIRE(wait_until(ended));
     const std::size_t settled { sink.size() };
+    // 취소한 회차의 요청을 서버가 늦게 셀 수 있다. 연결은 온 차례대로 받으므로, 뒤이은 요청의 답이 왔고 열린 연결이 없으면 다 셌다.
+    const http_ticket next { send_to(*client, server.url("/next")) };
+    REQUIRE(wait_for_ticket(sink, next, 1, 10s));
+    REQUIRE(wait_until([&server] { return server.open_connections() == 0; }));
     const std::size_t served { server.request_count() };
     std::this_thread::sleep_for(700ms);
-    CHECK(sink.size() == settled);
+    CHECK(sink.size() == settled + 1);
     CHECK(server.request_count() == served);
     REQUIRE(settled >= 3);
     CHECK(sink.at(settled - 1).last);
@@ -2222,17 +2256,19 @@ TEST_CASE("http client floors the heartbeat interval", "[net][client]")
     schedule.interval = 0ms;
     schedule.immediate = true;
     std::u8string error {};
+    const auto started { std::chrono::steady_clock::now() };
     const http_ticket ticket { client->start_heartbeat(std::move(request), schedule, error) };
     REQUIRE(static_cast<bool>(ticket));
 
     std::this_thread::sleep_for(300ms);
     const std::size_t rounds { sink.size() };
+    const auto elapsed { std::chrono::steady_clock::now() - started };
     client->cancel(ticket);
     // 0을 넘기는 것이 서버를 두드리는 고리가 되지 않는다 (바닥은 100 ms다).
-    //  - 상한이 3이 아니라 5인 것은 이 축이 재는 것이 **바닥이 있는가**이지 박자의
-    //    정확도가 아니기 때문이다. 300 ms 창은 sleep_for의 늦잠만큼 길어지고,
-    //    바닥이 없으면 회차는 수백 개가 되므로 5로도 그 둘은 갈린다.
-    CHECK(rounds <= 5);
+    //  - 부하가 걸리면 잠이 길어져 회차도 는다. 그래서 상한을 실제로 흐른 시간에서 셈한다.
+    //  - 둘을 더하는 것은 이 축이 재는 것이 **바닥이 있는가**이지 박자의 정확도가 아니기 때문이다. 바닥이 없으면
+    //    회차는 수백 개가 되므로 그 둘은 갈린다.
+    CHECK(rounds <= static_cast<std::size_t>(elapsed / 100ms) + 2);
 }
 
 TEST_CASE("http client accepts a new request from inside deliver", "[net][client]")
@@ -2309,8 +2345,7 @@ TEST_CASE("in_flight counts a request until its response is delivered", "[net][c
 
     CHECK(counted.load() >= 1u);
     // 빠지는 것은 배달이 끝난 **뒤**다.
-    std::this_thread::sleep_for(50ms);
-    CHECK(client->in_flight() == 0u);
+    CHECK(wait_until([&client] { return client->in_flight() == 0u; }));
 }
 
 TEST_CASE("http client answers every concurrent request under its own ticket", "[net][client]")
@@ -2387,10 +2422,13 @@ TEST_CASE("http client survives stop with requests in flight", "[net][client]")
     });
 
     // use-after-free는 한 번에 걸리지 않는다 — 되풀이가 창을 넓힌다.
-    for (int round { 0 }; round < 50; ++round)
+    constexpr int rounds { 50 };
+    constexpr std::chrono::milliseconds stop_budget { 1000 };
+    std::chrono::steady_clock::duration stopping {};
+    for (int round { 0 }; round < rounds; ++round)
     {
         collector sink {};
-        std::unique_ptr<http_client> client { make_client(sink) };
+        std::unique_ptr<http_client> client { make_client(sink, stop_budget) };
         for (int index { 0 }; index < 8; ++index)
             static_cast<void>(send_to(*client, server.url("/stop")));
 
@@ -2398,13 +2436,15 @@ TEST_CASE("http client survives stop with requests in flight", "[net][client]")
         const auto started { std::chrono::steady_clock::now() };
         client->stop();
         sink.seal();
-        const auto elapsed { std::chrono::steady_clock::now() - started };
+        stopping += std::chrono::steady_clock::now() - started;
 
-        CHECK(elapsed < 3s);
         std::this_thread::sleep_for(20ms);
         CHECK(sink.late() == 0);
         client.reset();
     }
+    // `stop()`은 손잡이가 놓이는 대로 돌아온다. 놓이지 않으면 회차마다 `stop_budget`을 통째로 태운다.
+    // 부하가 걸린 PC에서는 한 회차가 몇 초씩 서기도 하므로 회차마다 재지 않고 모두 더해 견준다.
+    CHECK(stopping < rounds * stop_budget);
 }
 
 TEST_CASE("http client survives stop right after send without a proxy", "[net][client]")

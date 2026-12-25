@@ -238,6 +238,11 @@ namespace luil::testing {
         stall_bodies_.store(true, std::memory_order_release);
     }
 
+    std::size_t loopback_http_server::stalled_requests() const noexcept
+    {
+        return stalled_requests_.load(std::memory_order_acquire);
+    }
+
     void loopback_http_server::throttle_request_bodies(const std::size_t bytes, const std::chrono::milliseconds pause) noexcept
     {
         throttle_pause_.store(pause.count(), std::memory_order_release);
@@ -502,6 +507,7 @@ namespace luil::testing {
 
         if (content_length > 0 && stall_bodies_.load(std::memory_order_acquire))
         {
+            stalled_requests_.fetch_add(1, std::memory_order_release);
             wait_until_stop();
             return false;
         }

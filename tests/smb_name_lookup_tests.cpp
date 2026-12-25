@@ -105,7 +105,6 @@ TEST_CASE("The same name shares one lookup and too many names are refused", "[ne
     const auto deadline { std::chrono::steady_clock::now() + 5s };
     while (waiting == false && std::chrono::steady_clock::now() < deadline)
         std::this_thread::sleep_for(1ms);
-    std::this_thread::sleep_for(50ms);
     blocked->release.set_value();
     second.join();
     CHECK(outcome == smb_lookup_outcome::answered);
