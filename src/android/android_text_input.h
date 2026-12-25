@@ -1,5 +1,6 @@
 #pragma once
 
+#include "host/composition_overlay.h"
 #include "host/text_input_host.h"
 
 #include <chrono>
@@ -61,6 +62,9 @@ namespace luil::android {
     // 상태가 오면 조합 중이면 `post_composition`(화면에만), 조합이 없으면 `post_edit`의
     // `replace_all` 하나로 확정한다. 앱이 글을 바꾸면(하드웨어 키, 붙여넣기) 다음
     // `synchronize`가 IME에 다시 넘긴다. 조합 중에 앱이 글을 바꾸면 조합 글을 버리고 앱의 글을 넘긴다.
+    //  - IME 밖에서 글을 바꾸는 사용자의 입력(하드웨어 키, 편집 메뉴의 붙여넣기)은 앱이 바꾼 것으로 보지 않는다. host가
+    //    `note_key`나 `note_posted_edit`으로 알리면, 그 답이 올 때까지 IME의 글은 그대로 두고 조합 표시와 확정만 앱의 글
+    //    위에 짓는다 (`composition_overlay`).
     //  - 글이 platform의 상한(`platform::text_limit`)을 넘는 칸은 IME에 넘기지 않고 그 칸의 IME 편집을 받지 않는다.
     //    키보드를 내리고 IME의 상태를 비운다. 글이 상한 안으로 돌아오면 다시 넘긴다.
     //  - GameActivity를 모른다. 상태를 넘기고 키보드를 띄우는 일은 `platform`이 한다.
@@ -94,7 +98,9 @@ namespace luil::android {
         //  - 앱이 그 편집을 처리한 tree를 내지 않아도 새 칸의 입력이 끝없이 막히지 않는다.
         static constexpr std::chrono::milliseconds focus_commit_wait { 500 };
         // 보낸 편집의 답(`text_input_document::applied_sequence`)이 오지 않을 때, 앱의 글을 믿기 전에 기다리는 한도다.
-        //  - 글과 번호가 편집을 보낼 때 그대로면 한도를 넘겨도 기다린다. 다만 번호가 0이면 새로 지은 초안일 수 있어 한도를 지킨다.
+        //  - 앱이 편집을 실은 메시지를 아직 처리하지 않은 것을 표로 알면(`text_input_host::handled_ticket`) 한도를 넘겨도 기다린다.
+        //  - 표를 모르는 host에서는 글과 번호가 편집을 보낼 때 그대로면 한도를 넘겨도 기다린다. 다만 번호가 0이면 새로 지은
+        //    초안일 수 있어 한도를 지킨다.
         static constexpr std::chrono::milliseconds answer_wait { 500 };
 
         ime_session(text_input_host& host, platform platform);
@@ -118,6 +124,13 @@ namespace luil::android {
         }
         // IME가 고친 상태다.
         void accept(const ime_state& state);
+        // 글을 바꿀 수 있는 입력을 `ticket`을 달아 input thread에 넘겼다 (`key_pressed_event::report_ticket`). 넘긴 뒤 같은 차례에
+        // 부른다. 표가 0이면 아무 일도 없다.
+        void note_key(std::uint64_t ticket);
+        // input thread가 `ticket`까지의 입력을 처리했다 (`app_host::config::wake::key_report`). 다음 `synchronize` 전에 부른다.
+        void note_input_report(std::uint64_t ticket);
+        // 글을 바꾸는 메시지를 앱에 곧바로 보냈다 (붙여넣기, 잘라내기, 칸의 확정 동작). 보낸 뒤 같은 차례에 부른다.
+        void note_posted_edit();
         // IME의 상태가 상한을 넘었다. 그 상태는 버려질 만큼 잘렸을 수 있어 읽지 않는다. 조합 중이었으면 마지막으로
         // 받은 조합 글을 확정하고, IME를 상한 안의 마지막 글로 되돌린다.
         void reject_oversized();
@@ -152,6 +165,14 @@ namespace luil::android {
         // 보낸 편집을 앱이 아직 처리하지 않았는가다. 그동안의 `committed`는 앞선 편집까지만 실린 글이다. 거짓을 답하면
         // 기다리는 편집을 모두 놓은 뒤다.
         [[nodiscard]] bool awaiting_answer(const text_input_document& committed, std::chrono::steady_clock::time_point now);
+        // 답을 모르는 입력을 보냈다. IME의 글을 앱의 글과 갈라 둔다. 글을 받는 칸이 없으면 거짓이다.
+        [[nodiscard]] bool begin_overlay();
+        // 갈려 있는 동안 앱의 글을 다시 본다.
+        void follow_overlay(const text_input_document& committed, std::chrono::steady_clock::time_point now);
+        // 지금 조합을 화면에 보인다. 갈려 있으면 앱의 글 위에 옮겨 보인다.
+        void show_composition();
+        // 조합 글을 확정하지 않고 버린다.
+        void discard_composition();
         // 키보드를 이 상태로 둔다. 이미 그 상태면(띄운 것이면 종류까지 같으면) 부르지 않는다.
         void update_keyboard(bool show);
         // IME의 앞 글(`before`)에 견주어 새로 들어온 구간에 붙여넣기와 같은 규칙(`single_line_paste_text`)을 걸고 범위를
@@ -162,7 +183,7 @@ namespace luil::android {
         void send(const text_input_document& document);
         void report_over_limit();
         // 확정 글을 보내고 IME가 가진 글(`document_`)로 삼는다. 바탕은 그 전의 `document_`다.
-        void post_document(const text_input_document& document);
+        void post_document(const text_input_document& document, bool written = true);
 
         text_input_host* host_;
         platform platform_ {};
@@ -173,8 +194,13 @@ namespace luil::android {
         text_input_document observed_ {};
         // 조합 중인 글 전체다. 초점이 옮겨 가면 이것으로 확정한다.
         text_input_document composed_ {};
-        // 보내고 답을 받지 못한 편집의 번호다 (보낸 차례). 마지막 번호가 돌아오기 전의 snapshot은 앞선 편집의 중간 결과다.
-        std::vector<std::uint64_t> pending_sequences_ {};
+        // 조합 중인 구간이다 (`composed_`의 byte offset).
+        std::size_t composing_begin_ { 0 };
+        std::size_t composing_end_ { 0 };
+        // 보내고 답을 받지 못한 편집이다 (보낸 차례). 마지막 번호가 돌아오기 전의 snapshot은 앞선 편집의 중간 결과다.
+        std::vector<composition_overlay::change> pending_edits_ {};
+        // IME의 글이 앱의 글과 갈려 있는 동안 조합과 확정을 앱의 글 위에 짓는다. 그동안 `pending_edits_`는 비어 있다.
+        composition_overlay overlay_ {};
         // 앱에서 마지막으로 본 처리 번호와, 답을 기다리는 동안 그 번호에 실려 온 글이다. 둘 다 그대로면 앱은 아직 처리하지 않았다.
         std::uint64_t seen_sequence_ { 0 };
         std::u8string seen_text_ {};

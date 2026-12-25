@@ -208,15 +208,28 @@ namespace luil::android {
             // 새 칸의 읽기 전용 상태를 이전 칸에 적용하지 않는다. 이전 칸이 그 사이 읽기 전용이 됐을 때만 조합 글을 버린다.
             if (observed_.read_only == false && host_->retained_input_read_only() == false)
             {
+                const std::uint64_t sequence { edit_sequence.fetch_add(1, std::memory_order_relaxed) + 1 };
                 text_edit_request edit {};
+                std::optional<composition_overlay> overlay {};
+                if (overlay_.active())
+                {
+                    // 거절된 전송은 다시 시도한다. 그때 같은 편집이 나오게 사본에서 짓는다.
+                    overlay = overlay_;
+                    edit = overlay->commit(composed_, sequence).value_or(text_edit_request {});
+                }
+                else
+                {
+                    edit.command = text::text_edit_command::replace_all;
+                    edit.text = composed_.text;
+                    edit.offset = composed_.caret;
+                    edit.anchor = composed_.anchor;
+                    edit.sequence = sequence;
+                    edit.base = std::make_shared<const std::u8string>(document_.text);
+                }
                 edit.target = *target_;
-                edit.command = text::text_edit_command::replace_all;
-                edit.text = composed_.text;
-                edit.offset = composed_.caret;
-                edit.anchor = composed_.anchor;
-                edit.sequence = edit_sequence.fetch_add(1, std::memory_order_relaxed) + 1;
-                edit.base = std::make_shared<const std::u8string>(document_.text);
-                if (host_->retained_input_editable())
+                // 번호가 없으면 조합 글이 비어 보낼 것이 없다.
+                const bool empty { edit.sequence == 0 };
+                if (empty == false && host_->retained_input_editable())
                 {
                     // 거절된 전송은 다음 동기화에서 재시도한다.
                     const auto ticket { host_->post_focus_commit(std::move(edit)) };
@@ -225,11 +238,17 @@ namespace luil::android {
                     focus_ticket_ = *ticket;
                     focus_deadline_ = now + focus_commit_wait;
                 }
-                else
+                else if (empty == false)
                 {
                     // 이전 칸이 화면에서 사라졌다. 앱의 초안은 남아 있으므로 조합 글을 한 번 확정해 보낸다.
                     // 그 칸을 다시 그린 tree는 오지 않을 수 있어 처리를 기다리지 않는다.
                     host_->post_edit(std::move(edit));
+                }
+                if (empty == false && overlay.has_value())
+                {
+                    // 초점이 이 칸으로 되돌아올 수 있다. 보낸 것을 적어 두지 않으면 다음 음절과 함께 한 번 더 넣는다.
+                    overlay_ = std::move(*overlay);
+                    overlay_.note_sent(host_->posted_ticket());
                 }
                 document_ = composed_;
             }
@@ -265,7 +284,8 @@ namespace luil::android {
         {
             // 초점이 옮겨 간다. 조합 중이었으면 옛 칸에 확정한다.
             target_ = target;
-            pending_sequences_.clear();
+            pending_edits_.clear();
+            overlay_.end();
             over_limit_ = false;
             over_limit_reported_ = false;
             if (target_.has_value())
@@ -291,7 +311,8 @@ namespace luil::android {
             const bool changed { was_composing || document_ != committed };
             observed_ = committed;
             document_ = committed;
-            pending_sequences_.clear();
+            pending_edits_.clear();
+            overlay_.end();
             seen_sequence_ = committed.applied_sequence;
             if (changed)
                 send(document_);
@@ -310,7 +331,12 @@ namespace luil::android {
         //  - 돌아온 글이 IME의 것과 같으면 넘길 것이 없다. 다르면 앱이 따로 바꾼 것이다
         //    (하드웨어 키, 붙여넣기, 앱의 입력 거르기).
         const text_input_document committed { host_->committed_document() };
-        const bool sent_edits { pending_sequences_.empty() == false };
+        if (overlay_.active())
+        {
+            follow_overlay(committed, now);
+            return;
+        }
+        const bool sent_edits { pending_edits_.empty() == false };
         if (awaiting_answer(committed, now))
             return;
         if (composing_)
@@ -319,10 +345,7 @@ namespace luil::android {
             if (committed.text == document_.text)
                 return;
             // 앱의 글이 이긴다. 조합 글을 확정하면 앱이 바꾼 글을 덮으므로 버린다.
-            composing_ = false;
-            text_composition_event clear {};
-            clear.target = *target_;
-            host_->post_composition(std::move(clear));
+            discard_composition();
             observed_ = committed;
             document_ = committed;
             send(document_);
@@ -343,34 +366,57 @@ namespace luil::android {
     bool ime_session::awaiting_answer(const text_input_document& committed, const std::chrono::steady_clock::time_point now)
     {
         const std::uint64_t before { std::exchange(seen_sequence_, committed.applied_sequence) };
-        if (pending_sequences_.empty())
+        if (pending_edits_.empty())
             return false;
+        const auto take_answer = [&](const std::vector<composition_overlay::change>::iterator answered) {
+            pending_edits_.erase(pending_edits_.begin(), answered + 1);
+            seen_text_ = committed.text;
+            answer_deadline_ = now + answer_wait;
+        };
+        const std::uint64_t handled { host_->handled_ticket() };
         if (committed.applied_sequence != before)
         {
-            const auto answered { std::ranges::find(pending_sequences_, committed.applied_sequence) };
-            if (answered == pending_sequences_.end())
+            const auto answered { std::ranges::find(pending_edits_, committed.applied_sequence, &composition_overlay::change::sequence) };
+            if (answered == pending_edits_.end())
             {
                 // 보낸 편집의 답이 아니다. 앱이 초안을 새로 지어 번호가 0으로 돌아갔거나 다른 초안을 보인다. 앞서 보낸
                 // 편집의 번호는 이 초안에 오지 않을 수 있으므로 기다리지 않는다.
-                pending_sequences_.clear();
+                pending_edits_.clear();
                 return false;
             }
             // 앱이 앞에서부터 하나씩 답하는 중이다. 글이 보낸 것과 달라도(거르개) 남은 편집의 답을 기다린다.
-            pending_sequences_.erase(pending_sequences_.begin(), answered + 1);
-            seen_text_ = committed.text;
-            answer_deadline_ = now + answer_wait;
+            take_answer(answered);
+        }
+        else if (committed.applied_sequence == 0 && committed.text != seen_text_)
+        {
+            // 번호를 돌려주지 않는 앱이 밀린 편집을 하나씩 처리하는 중이다. 처리한 편집의 글이 왔으면 거기까지를 답으로 본다.
+            for (auto answered { pending_edits_.end() }; answered != pending_edits_.begin();)
+            {
+                if (--answered; answered->ticket != 0 && answered->ticket <= handled && answered->text == committed.text)
+                {
+                    take_answer(answered);
+                    break;
+                }
+            }
         }
         const bool untouched { committed.text == seen_text_ };
         // 뷰를 손으로 짓는 앱은 번호를 돌려주지 않는다. 글이 바뀌어 보낸 글과 같아진 것을 답으로 본다.
         if (committed.applied_sequence == 0 && untouched == false && committed.text == document_.text)
-            pending_sequences_.clear();
-        if (pending_sequences_.empty())
+            pending_edits_.clear();
+        if (pending_edits_.empty())
             return false;
 
+        // 앱이 편집을 실은 메시지를 아직 처리하지 않았다. 번호가 0이어도 새로 지은 초안이 아니라 옛 글이다. 한도는 처리한 때부터 센다.
+        if (untouched && pending_edits_.back().ticket > handled)
+        {
+            answer_deadline_ = now + answer_wait;
+            return true;
+        }
         // 마지막으로 본 글과 번호 그대로면 앱이 아직 처리하지 않은 것이다. 앱이 오래 멈춰도 이어 친 글을 지킨다.
         //  - 번호가 0이면 처리하고 새로 지은 초안도 똑같이 보인다. 새 초안이면 지금 조합은 이미 보낸 글 위에 서 있어 확정해도
         //    거절되므로, 아래의 한도까지만 기다린다.
-        if (untouched && committed.applied_sequence != 0)
+        //  - 표를 알면 앱은 이미 처리했다. 번호를 옮기지 않고 버린 편집이면 답이 오지 않으므로 역시 한도까지만 기다린다.
+        if (untouched && committed.applied_sequence != 0 && pending_edits_.back().ticket == 0)
             return true;
         // 답 없이 글이 바뀌었으면 편집의 답이 뒤따라올 수 있다. 한도가 지나면 앱의 글을 믿는다.
         if (now < answer_deadline_)
@@ -378,8 +424,103 @@ namespace luil::android {
             edit_wake_ = answer_deadline_;
             return true;
         }
-        pending_sequences_.clear();
+        pending_edits_.clear();
         return false;
+    }
+
+    void ime_session::note_key(const std::uint64_t ticket)
+    {
+        if (ticket == 0 || begin_overlay() == false)
+            return;
+        overlay_.note_input(ticket, std::chrono::steady_clock::now());
+        edit_wake_ = overlay_.deadline();
+    }
+
+    void ime_session::note_input_report(const std::uint64_t ticket)
+    {
+        if (overlay_.active())
+            overlay_.note_report(ticket, host_->posted_ticket());
+    }
+
+    void ime_session::note_posted_edit()
+    {
+        // 표를 모르는 host에서는 답이 왔는지 알 수 없다.
+        if (const std::uint64_t posted { host_->posted_ticket() }; posted != 0 && begin_overlay())
+            overlay_.note_posted(posted);
+    }
+
+    bool ime_session::begin_overlay()
+    {
+        // 초점을 옮기는 중이거나 IME와 주고받지 않는 칸이면 갈릴 것이 없다.
+        if (focus_ticket_ != 0 || over_limit_ || target_.has_value() == false || target_ != host_->focused_text_target())
+            return false;
+        if (overlay_.active())
+            return true;
+        const text_input_document committed { host_->committed_document() };
+        if (committed.read_only)
+            return false;
+        overlay_.begin(committed, document_, std::exchange(pending_edits_, {}));
+        return true;
+    }
+
+    void ime_session::follow_overlay(const text_input_document& committed, const std::chrono::steady_clock::time_point now)
+    {
+        using step = composition_overlay::step;
+        const step next { overlay_.follow(committed, host_->handled_ticket(), host_->posted_ticket(), now, composing_ ? &composed_ : nullptr) };
+        edit_wake_ = overlay_.deadline();
+        if (next == step::keep)
+            return;
+        if (next == step::redraw)
+        {
+            show_composition();
+            return;
+        }
+        if (next == step::discard)
+            discard_composition();
+        const text_input_document ground { overlay_.ground() };
+        if (overlay_.active())
+            // 보낸 편집의 답은 아직이다. 그 편집까지 얹은 글을 넘기고 기다림은 이어 간다.
+            overlay_.loaded();
+        observed_ = committed;
+        seen_sequence_ = committed.applied_sequence;
+        const bool changed { document_ != ground };
+        document_ = ground;
+        if (changed || next == step::discard)
+            send(document_);
+        if (next == step::discard && platform_.restart)
+            platform_.restart();
+    }
+
+    void ime_session::show_composition()
+    {
+        text_composition_event event {};
+        event.target = *target_;
+        event.text = composed_.text;
+        event.caret = composed_.caret;
+        event.composing_begin = composing_begin_;
+        event.composing_end = composing_end_;
+        event.composing = true;
+        if (overlay_.active())
+        {
+            if (const auto placed { overlay_.place(composed_) }; placed.has_value())
+            {
+                event.text = placed->document.text;
+                event.caret = placed->document.caret;
+                event.composing_begin = placed->map(composing_begin_);
+                event.composing_end = placed->map(composing_end_);
+            }
+        }
+        host_->post_composition(std::move(event));
+    }
+
+    void ime_session::discard_composition()
+    {
+        if (composing_ == false)
+            return;
+        composing_ = false;
+        text_composition_event clear {};
+        clear.target = *target_;
+        host_->post_composition(std::move(clear));
     }
 
     void ime_session::accept(const ime_state& original)
@@ -441,14 +582,9 @@ namespace luil::android {
         {
             composing_ = true;
             composed_ = text_input_document { state.text, caret, anchor };
-            text_composition_event event {};
-            event.target = *target_;
-            event.text = state.text;
-            event.caret = caret;
-            event.composing_begin = utf8_offset_from_utf16(state.text, state.composing.start);
-            event.composing_end = utf8_offset_from_utf16(state.text, state.composing.end);
-            event.composing = true;
-            host_->post_composition(std::move(event));
+            composing_begin_ = utf8_offset_from_utf16(state.text, state.composing.start);
+            composing_end_ = utf8_offset_from_utf16(state.text, state.composing.end);
+            show_composition();
             return;
         }
 
@@ -457,7 +593,7 @@ namespace luil::android {
         const text_input_document document { state.text, caret, anchor };
         if (document != document_)
             // 조합 없이 IME가 곧바로 쓴 글이거나 조합이 끝난 글이다. 확정된 글이므로 초안으로 보낸다.
-            post_document(document);
+            post_document(document, was_composing || document.text != document_.text);
         if (was_composing)
         {
             text_composition_event clear {};
@@ -510,7 +646,8 @@ namespace luil::android {
         focus_ticket_ = 0;
         finish_composition();
         target_.reset();
-        pending_sequences_.clear();
+        pending_edits_.clear();
+        overlay_.end();
         edit_wake_.reset();
         update_keyboard(false);
     }
@@ -569,25 +706,44 @@ namespace luil::android {
         send(document_);
     }
 
-    void ime_session::post_document(const text_input_document& document)
+    void ime_session::post_document(const text_input_document& document, const bool written)
     {
         const text_input_document base { std::exchange(document_, document) };
         if (host_->committed_document().read_only)
             return;
+        const std::uint64_t sequence { edit_sequence.fetch_add(1, std::memory_order_relaxed) + 1 };
+        if (overlay_.active())
+        {
+            std::optional<text_edit_request> edit { overlay_.commit(document, sequence, written) };
+            if (edit.has_value() == false)
+                return;
+            edit->target = *target_;
+            host_->post_edit(std::move(*edit));
+            overlay_.note_sent(host_->posted_ticket());
+            return;
+        }
         text_edit_request edit {};
         edit.target = *target_;
         edit.command = text::text_edit_command::replace_all;
         edit.text = document.text;
         edit.offset = document.caret;
         edit.anchor = document.anchor;
-        edit.sequence = edit_sequence.fetch_add(1, std::memory_order_relaxed) + 1;
+        edit.sequence = sequence;
         // 기다리는 편집이 없으면 IME의 바탕이 곧 마지막으로 본 앱의 글이다.
-        if (pending_sequences_.empty())
+        if (pending_edits_.empty())
             seen_text_ = base.text;
         edit.base = std::make_shared<const std::u8string>(base.text);
-        pending_sequences_.push_back(edit.sequence);
+        composition_overlay::change change {};
+        change.kind = composition_overlay::change::action::replace;
+        change.text = edit.text;
+        change.caret = edit.offset;
+        change.anchor = document.anchor;
+        change.base = edit.base;
+        change.sequence = sequence;
+        pending_edits_.push_back(std::move(change));
         answer_deadline_ = std::chrono::steady_clock::now() + answer_wait;
         host_->post_edit(std::move(edit));
+        pending_edits_.back().ticket = host_->posted_ticket();
     }
 
     void ime_session::report_over_limit()
