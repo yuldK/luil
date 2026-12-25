@@ -111,11 +111,6 @@ namespace luil::win32 {
             return S_OK;
         }
 
-        // `ITextStoreACP2` 구현이다.
-        // 그림자 문서를 TSF에 열어 주고, TSF가 쓴 결과를 session이 logic으로 흘려보낸다.
-        //
-        // 문서 하나만 산다.
-        //  - 초점이 옮겨 가면 session이 내용을 갈아 끼우고 sink에 알린다.
         // `answer`가 `sent`에서 `typed`의 글자만 빠진 글인가다. 앱의 필터가 글자 경로의 글자를 버린 답이다.
         [[nodiscard]] bool drops_only_typed(const std::u8string_view sent, const std::u8string_view answer, const std::u32string_view typed) noexcept
         {
@@ -133,6 +128,11 @@ namespace luil::win32 {
             return kept == answer.size();
         }
 
+        // `ITextStoreACP2` 구현이다.
+        // 그림자 문서를 TSF에 열어 주고, TSF가 쓴 결과를 session이 logic으로 흘려보낸다.
+        //
+        // 문서 하나만 산다.
+        //  - 초점이 옮겨 가면 session이 내용을 갈아 끼우고 sink에 알린다.
         class text_store final
             : public ITextStoreACP2
             , public ITfContextOwnerCompositionSink
