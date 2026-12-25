@@ -990,6 +990,32 @@ TEST_CASE("A sheet in high contrast is outlined instead of shadowed", "[ui][shee
     CHECK(frame.pixel_at(100, 403) == palette.surface_background);
 }
 
+TEST_CASE("High contrast draws the sheet handle without alpha", "[ui][sheet][raster][high-contrast]")
+{
+    const auto tree { sheet_tree(sheet_config(luil::sheet_kind::bottom, false)) };
+    const luil::rect_f box { handle_of(*tree).bounds() };
+    const auto bar = [&](const luil::ui_color_palette& palette, const luil::color_theme theme) {
+        luil::testing::raster_frame frame { 400, 800, palette, 1.0f };
+        frame.set_theme(theme);
+        frame.draw(*tree, {});
+        return frame.pixel_at(static_cast<int>(box.x + box.width / 2.0f), static_cast<int>(box.y + box.height / 2.0f));
+    };
+    luil::high_contrast_colors colors {};
+    colors.window_background = luil::make_ui_color(255, 255, 255);
+    colors.window_foreground = luil::make_ui_color(0, 0, 0);
+    const luil::ui_color_palette contrast { luil::high_contrast_palette_for(colors) };
+    CHECK(bar(contrast, luil::color_theme::high_contrast) == contrast.secondary_foreground);
+
+    // 다른 테마의 막대는 표면에 옅게 얹힌다.
+    for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
+    {
+        luil::ui_color_palette palette { luil::color_palette_for(theme) };
+        palette.secondary_foreground = luil::make_ui_color(255, 0, 0);
+        CHECK(bar(palette, theme) != palette.secondary_foreground);
+        CHECK(bar(palette, theme) != palette.surface_background);
+    }
+}
+
 TEST_CASE("A handle with no stop to report only drags", "[ui][sheet]")
 {
     auto config { sheet_config() };

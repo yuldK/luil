@@ -495,19 +495,23 @@ namespace luil {
 
                 // 이어지는 모양은 바탕이 없는 탭도 있어 바탕만 흐리면 끌리는 탭이 보이지 않는다 — 탭 전체를 흐린다.
                 //  - `underline`은 처음부터 바탕만 흐렸다. 그 그림을 그대로 둔다.
+                //  - 고대비에서는 알파를 섞지 않는다. 흐리는 대신 글과 글리프를 비활성 글자색으로 그린다. 그 색은 highlight
+                //    위에서 읽힌다는 보장이 없어 hover·눌림 채움은 깔지 않는다.
+                const bool drop_fill { drop_here && gaps_ == false };
+                const bool leaving { dragged && style_.variant != tab_bar_variant::underline };
+                const bool muted { leaving && context.theme == color_theme::high_contrast && drop_fill == false };
                 SkAutoCanvasRestore restore { &context.canvas, true };
-                if (dragged && style_.variant != tab_bar_variant::underline)
+                if (leaving && context.theme != color_theme::high_contrast)
                     context.canvas.saveLayerAlphaf(nullptr, 0.35f);
 
-                draw_background(context, box, hovered, pressed, dragged, drop_here);
+                draw_background(context, box, hovered && muted == false, pressed && muted == false, dragged, drop_here);
                 auto content_context { context };
                 content_context.reduce_motion = motion_still(context.reduce_motion);
                 // 짝 색으로 그릴 채움이 깔린 탭이다. 놓을 자리의 채움은 고른 탭에도 서고 hover·눌림 채움보다 앞선다. hover·눌림
                 // 채움은 고른 탭에 서지 않는다. 밑줄 모양은 끌리는 동안 바탕이 흐려 짝 색을 쓰지 않는다.
-                const bool drop_fill { drop_here && gaps_ == false };
                 const bool faded { dragged && style_.variant == tab_bar_variant::underline };
-                const bool filled { faded == false && (drop_fill ? drop_fill_takes_pair(context, true) : place_.selected == false && (hovered || pressed)) };
-                draw_content(content_context, box, filled, hovered || close_hovered, close_hovered, close_pressed, close_focused, interaction);
+                const bool filled { faded == false && muted == false && (drop_fill ? drop_fill_takes_pair(context, true) : place_.selected == false && (hovered || pressed)) };
+                draw_content(content_context, box, filled, muted, hovered || close_hovered, close_hovered, close_pressed, close_focused, interaction);
 
                 if (previewing && pinned_->focused)
                     draw_pinned_focus(context, box);
@@ -715,19 +719,20 @@ namespace luil {
                 return place_.selected ? selected_background(style_, palette) : bar_background(style_, palette);
             }
 
-            void draw_content(draw_context& context, const rect_f& box, const bool filled, const bool pointer_over, const bool close_hovered, const bool close_pressed,
+            // `filled`는 짝 색으로 그릴 채움이 깔렸는가이고, `muted`는 고대비에서 끌려 나가 비활성 색으로 그릴 탭인가다.
+            void draw_content(draw_context& context, const rect_f& box, const bool filled, const bool muted, const bool pointer_over, const bool close_hovered, const bool close_pressed,
                 const bool close_focused, const interaction_snapshot& interaction) const
             {
                 const float scale { positive_scale(context.scale) };
                 const bool selected { place_.selected };
                 float text_left { box.x + tab_padding * scale };
                 // 고대비의 hover·놓을 자리 채움은 highlight다. 그 위에 서는 점·고리 표시와 닫기 단추는 짝 글자색의 팔레트로 그린다.
-                // 배지 알약은 제 바탕이 있어 그대로 둔다.
+                // 끌려 나간 탭의 표시와 단추는 비활성 글자색이다. 배지 알약은 제 바탕이 있어 그대로 둔다.
                 const bool paired { filled && context.theme == color_theme::high_contrast };
                 ui_color_palette marks { context.palette };
-                if (paired)
+                if (paired || muted)
                 {
-                    const ui_color ink { marks.button_hover_foreground };
+                    const ui_color ink { paired ? marks.button_hover_foreground : marks.disabled_foreground };
                     marks.primary_foreground = ink;
                     marks.secondary_foreground = ink;
                     marks.divider = ink;
@@ -737,6 +742,8 @@ namespace luil {
                     marks.success_accent = ink;
                 }
                 draw_context marked { derive_draw_context(context, marks, context.scale) };
+                // 이름과 아이콘의 색이다.
+                const auto ink_of = [&](const ui_color rest) { return muted ? context.palette.disabled_foreground : ink_over_hover_fill(context, filled, rest); };
 
                 // 아이콘 모서리 자리다. 아이콘이 없으면 표시가 아이콘 칸에 선다.
                 const bool corner_indicator { item_.indicator.has_value() && style_.indicator_placement == tab_indicator_placement::icon_corner };
@@ -746,11 +753,11 @@ namespace luil {
                     if (item_.icon != 0 && context.codicon_typeface != nullptr)
                     {
                         const SkFont glyph_font { sk_ref_sp(context.codicon_typeface), tab_icon_size * scale };
-                        const SkPaint dim { solid_paint(ink_over_hover_fill(context, filled, context.palette.secondary_foreground)) };
+                        const SkPaint dim { solid_paint(ink_of(context.palette.secondary_foreground)) };
                         draw_centered_glyph(context.canvas, item_.icon, icon_box, glyph_font, dim);
                     }
                     if (corner_indicator)
-                        draw_corner_indicator(marked, icon_box, paired || (pointer_over && selected == false));
+                        draw_corner_indicator(marked, icon_box, paired || (pointer_over && selected == false && muted == false));
                     text_left += tab_icon_advance * scale;
                 }
 
@@ -781,9 +788,9 @@ namespace luil {
                 if (text_width > 0.0f)
                 {
                     const SkFont& font { label_font };
-                    SkPaint foreground { solid_paint(ink_over_hover_fill(context, filled, context.palette.primary_foreground)) };
-                    // 고대비의 채움 위에서는 알파를 섞지 않는다.
-                    if (selected == false && paired == false)
+                    SkPaint foreground { solid_paint(ink_of(context.palette.primary_foreground)) };
+                    // 고대비에서는 알파를 섞지 않는다. 고른 탭은 바탕과 선으로 갈린다.
+                    if (selected == false && context.theme != color_theme::high_contrast)
                         foreground.setAlphaf(0.75f);
                     static_cast<void>(draw_text_within(context.canvas, item_.label, text_left, box.y + centered_text_baseline(font, box.height), text_width, font, foreground));
                 }
