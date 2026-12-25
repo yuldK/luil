@@ -76,6 +76,8 @@ namespace luil::net {
         //    이유와 같다: 공개 API에 그 스위치가 있으면 켠 채로 출시하는 앱이 생긴다.
         //  - `Location`이 http·https가 아니면 따라가지 않고 그 3xx가 답이다 (`Location` 헤더에 그 주소가 남는다).
         //    Windows에서는 그 답의 몸이 비어 있다.
+        //  - `Location`이 없거나 비었으면 갈 곳이 없어 그 3xx가 답이다. Windows에서는 이 답의 몸도 비어 있다.
+        //  - 따라갈 `Location`의 호스트나 포트를 읽을 수 없으면 `invalid_url`이다.
         follow,
     };
 
@@ -176,7 +178,8 @@ namespace luil::net {
     {
         // 오류가 없다. **4xx·5xx도 여기다** — 답이 온 것은 사고가 아니다.
         none,
-        // URL을 읽지 못했다 (선을 건드리지 않았다).
+        // URL을 읽지 못했다 (선을 건드리지 않았다). 따라갈 재지정의 `Location`을 읽지 못한 것도 여기고, 그때는
+        // `status_code`가 그 3xx다.
         invalid_url,
         // http·https가 아니다 (선을 건드리지 않았다).
         unsupported_scheme,

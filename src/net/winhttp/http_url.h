@@ -27,8 +27,9 @@ namespace luil::net {
     //    그것이기 때문이다. 우리가 따로 가르면 파서가 둘이 되어 언젠가 어긋난다.
     [[nodiscard]] std::optional<parsed_url> parse_http_url(std::u8string_view url, http_error& error);
 
-    // WinHTTP가 재지정 실패(`ERROR_WINHTTP_REDIRECT_FAILED`)로 끝낸 걸음에서 받은 3xx를 답으로 돌려줄 것인가.
-    // `from`은 그 3xx를 준 주소이고 `location`은 그 답의 `Location` 값이다.
+    // WinHTTP가 재지정 실패로 끝낸 걸음에서 받은 3xx를 답으로 돌려줄 것인가.
+    // `from`은 그 3xx를 준 주소이고 `location`은 그 답의 `Location` 값이다 (없으면 비어 있다).
+    //  - `Location`이 없거나 비었으면 참이다. 갈 곳이 없는 걸음이다.
     //  - https에서 http로 내려가는 걸음과 http·https가 아닌 곳은 참이다. `follow`가 따라가지 않는 걸음이다.
     //  - 상대 주소와 따라갈 수 있는 곳은 거짓이다. 그때 난 실패는 오류로 남는다.
     //  - 재지정 상태(301·302·303·307·308)가 아니면 거짓이다.

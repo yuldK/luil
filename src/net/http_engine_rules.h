@@ -17,7 +17,7 @@
 
 // 전송을 직접 모는 백엔드(Android·macOS·iOS)가 함께 쓰는 순수 규칙이다. OS 호출이 없어 어느 플랫폼에서나 시험한다
 // (http_engine_rules_tests.cpp). WinHTTP 백엔드는 `stall_watch`(큰 몸을 나눠 쓸 때 보내기 시한을 직접 잰다), 글자·
-// charset 이름 도우미, 길이 헤더의 해석, 답과 되풀이의 판정을 함께 쓴다. 출처 판정과 별칭표는 제 것이 있다 — 주소는
+// charset 이름 도우미, 길이 헤더의 해석, 읽을 수 없는 `Location`·답·되풀이의 판정을 함께 쓴다. 출처 판정과 별칭표는 제 것이 있다 — 주소는
 // WinHTTP가 읽는 규칙으로 갈라야 하고, 이름은 코드 페이지 번호로 옮긴다.
 namespace luil::net {
     [[nodiscard]] inline char8_t lower_ascii(const char8_t byte) noexcept
@@ -420,6 +420,38 @@ namespace luil::net {
         origin.host = host;
         origin.valid = true;
         return origin;
+    }
+
+    // 절대 주소의 scheme이다 (RFC 3986). 상대 주소면 빈 view다.
+    [[nodiscard]] inline std::u8string_view url_scheme(const std::u8string_view url) noexcept
+    {
+        const std::size_t end { url.find(u8':') };
+        if (end == std::u8string_view::npos || end == 0)
+            return {};
+        const char8_t first { lower_ascii(url.front()) };
+        const std::u8string_view scheme { url.substr(0, end) };
+        return first >= u8'a' && first <= u8'z' && std::all_of(scheme.begin(), scheme.end(), is_scheme_character) ? scheme : std::u8string_view {};
+    }
+
+    // 따라갈 걸음의 `Location`이 갈 곳을 적었지만 읽을 수 없는가 (호스트가 없거나 포트가 틀렸다). 참이면 그 걸음은
+    // `invalid_url`이다. `from`은 그 3xx를 준 주소다.
+    //  - 따라가지 않는 곳(http·https가 아닌 곳, https에서 http)은 거짓이다. 읽을 것 없이 그 3xx가 답이다.
+    //  - 상대 주소와 빈 `Location`은 거짓이다. 적은 호스트가 없다.
+    //  - authority의 `\`는 거짓이다. 백엔드마다 정한 규칙이 따로 있다 (`parse_origin`).
+    [[nodiscard]] inline bool redirect_location_is_unreadable(const std::u8string_view from, const std::u8string_view location)
+    {
+        const std::u8string_view scheme { url_scheme(location) };
+        const bool secure { same_ascii_ci(scheme, u8"https") };
+        if (scheme.empty() == false && secure == false && (same_ascii_ci(scheme, u8"http") == false || same_ascii_ci(url_scheme(from), u8"https")))
+            return false;
+        const std::u8string_view rest { scheme.empty() ? location : location.substr(scheme.size() + 1u) };
+        if (scheme.empty() && rest.starts_with(u8"//") == false)
+            return false;
+
+        // 경로의 글자는 플랫폼의 해석기가 고쳐 읽기도 하므로 authority까지만 본다.
+        const std::u8string_view target { rest.substr(0, rest.find_first_of(u8"/?#", 2u)) };
+        http_error ignored {};
+        return target.find(u8'\\') == std::u8string_view::npos && parse_origin(std::u8string { u8"http:" }.append(target), ignored).valid == false;
     }
 
     [[nodiscard]] inline bool same_origin(const url_origin& left, const url_origin& right) noexcept
