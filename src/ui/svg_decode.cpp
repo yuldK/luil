@@ -133,6 +133,10 @@ namespace luil {
         // 한 filter에서 이어받은 흐림이다. 하나마다 앞의 것을 더 넓어진 면에 다시 그려, 일이 이은 수의 세제곱으로 는다.
         // 그 세제곱에 이 값을 곱한 만큼을 filter를 쓰는 요소마다 더한다. Lottie의 `lottie_spread_objects`와 같은 값이다.
         constexpr double svg_blur_elements { 256.0 };
+        // 윤곽을 굵히거나 깎는 `feMorphology`도 흐림처럼 이어져, 섞어 이은 것은 한 사슬로 센다. 하나가 넓은 흐림 여럿만큼
+        // 무거워, 가장 무거운 반지름 하나를 흐림 하나와 견주어 이 값을 골랐다. 반지름은 그릴 때의 픽셀로 정해져 문서로는 알
+        // 수 없으므로 크기를 보지 않는다.
+        constexpr double svg_morphology_elements { 8192.0 };
         // `clipPath`는 자식의 윤곽을 하나씩 합친다 (`vector_work.h`). 글은 윤곽을 짓지 않고 센다. 글자 하나의 윤곽에
         // 드는 점과, 겹쳐 놓은 두 글자가 서로 가로지르는 자리의 어림이다.
         constexpr double svg_letter_points { 24.0 };
@@ -165,9 +169,10 @@ namespace luil {
             mask,
             text,
             filter,
-            // 입력이 하나인 primitive, 그 가운데 흐림과 색 표를 쓰는 것, 입력이 둘인 primitive다.
+            // 입력이 하나인 primitive, 그 가운데 흐림과 반지름을 적은 `feMorphology`와 색 표를 쓰는 것, 입력이 둘인 primitive다.
             primitive,
             blur,
+            morphology,
             transfer,
             primitive_of_two,
             merge,
@@ -635,6 +640,12 @@ namespace luil {
                 else if (value.empty() == false && std::ranges::none_of(sources, [value](const std::string_view source) { return value.starts_with(source); }))
                     add_reference(structure, element, value, kind);
             }
+            else if (element_name == "feMorphology" && name == "radius")
+            {
+                // 반지름이 0이면 모듈은 입력을 그대로 넘긴다. 거듭 적은 것은 하나라도 0이 아니면 센다.
+                if (value.find_first_not_of("0., \t\r\n") != std::string_view::npos)
+                    structure.elements[element].kind = svg_element_kind::morphology;
+            }
             else
             {
                 add_property_references(structure, element, name, value);
@@ -882,8 +893,12 @@ namespace luil {
             std::uint32_t depth { 0 };
             // 이 결과를 읽는 그리기에 드는 텍스처다. 그림 하나에 뒤로 미룬 색 표를 더한다.
             std::uint32_t textures { 1 };
-            // 이어받은 흐림의 수다.
-            std::uint32_t blurs { 0 };
+            // 이어받은 흐림과 morphology의 수, 하나마다의 값을 더한 것, 그 가운데 morphology가 있는가다.
+            double spreads { 0.0 };
+            double spread_weight { 0.0 };
+            bool morphology { false };
+            // 이 결과를 한 번 얻으며 morphology가 든 사슬을 그리는 일이다. 같은 결과를 두 번 받으면 두 번 센다.
+            double morphology_work { 0.0 };
             // 이 결과를 한 번 얻으며 primitive를 그리는 수다. 같은 결과를 두 번 받으면 두 번 센다.
             double evaluations { 0.0 };
             // 이 결과를 한 번 얻으며 요소의 칠을 그리는 수와, 요소 자신도 받는가다.
@@ -893,7 +908,15 @@ namespace luil {
             // 모두 몇 번 그리는가다. 요소 자신은 몇 번을 받든 한 번 그린다.
             double repeated { 0.0 };
             double drawn_paints { 0.0 };
+            // 이어받은 흐림과 morphology의 일이다 (요소 수로 바꾼 값).
+            double spread_work { 0.0 };
         };
+
+        // 흐림과 morphology를 이은 사슬 하나의 일이다. 모두 같은 것이면 하나의 값에 이은 수의 세제곱을 곱한 것이다.
+        [[nodiscard]] double spread_chain_work(const svg_filter_cost& cost) noexcept
+        {
+            return cost.spread_weight * cost.spreads * cost.spreads;
+        }
 
         // filter의 primitive를 따라가 가장 큰 값을 잰다.
         //
@@ -902,12 +925,17 @@ namespace luil {
         //  - 이름을 모르는 입력은 바로 앞의 결과를 받는 것으로 본다. 같은 이름을 거듭 쓰면 큰 쪽이다.
         //  - 색 표는 어느 primitive를 지나도 남는 것으로 본다. 새로 그려 비우는 primitive도 값에 따라(흐림의
         //    크기가 0일 때 따위) 입력을 그대로 넘긴다.
+        //  - 흐림만 이은 것은 가장 긴 사슬 하나로 센다. morphology가 든 사슬은 하나하나가 무거워 나란한 것을 더하고, 결과를
+        //    거듭 받으면 받는 만큼 센다.
         [[nodiscard]] svg_filter_cost measure_filter(const svg_structure& structure, const svg_element& filter)
         {
             const auto widen = [](svg_filter_cost& cost, const svg_filter_cost& other) {
                 cost.depth = std::max(cost.depth, other.depth);
                 cost.textures = std::max(cost.textures, other.textures);
-                cost.blurs = std::max(cost.blurs, other.blurs);
+                cost.spreads = std::max(cost.spreads, other.spreads);
+                cost.spread_weight = std::max(cost.spread_weight, other.spread_weight);
+                cost.morphology = cost.morphology || other.morphology;
+                cost.morphology_work = std::max(cost.morphology_work, other.morphology_work);
                 cost.evaluations = std::max(cost.evaluations, other.evaluations);
                 cost.paints = std::max(cost.paints, other.paints);
                 cost.source = cost.source || other.source;
@@ -916,6 +944,9 @@ namespace luil {
             svg_filter_cost previous {};
             svg_filter_cost largest { .source = false };
             double primitives { 0.0 };
+            // 가장 무거운 사슬 하나와, morphology가 든 사슬을 적은 만큼 모두 더한 것이다.
+            double chained { 0.0 };
+            double written { 0.0 };
             for (std::uint32_t child { filter.first_child }; child != no_svg_index; child = structure.elements[child].next_sibling)
             {
                 const svg_element& primitive { structure.elements[child] };
@@ -926,10 +957,12 @@ namespace luil {
                 std::uint32_t read_together { 0 };
                 double evaluations { 1.0 };
                 double paints { 0.0 };
+                double morphology_work { 0.0 };
                 const auto receive = [&](const svg_filter_cost& input) {
                     widen(before, input);
                     evaluations += input.evaluations;
                     paints += input.paints;
+                    morphology_work += input.morphology_work;
                     read_together = std::min(read_together, maximum_filter_textures) + input.textures;
                 };
                 const auto follow = [&](const svg_element& element, const bool two_inputs) {
@@ -971,7 +1004,22 @@ namespace luil {
 
                 previous.depth = std::min(before.depth, maximum_svg_depth) + svg_filter_primitive_depth;
                 previous.textures = std::min(before.textures, maximum_filter_textures) + (primitive.kind == svg_element_kind::transfer ? 1 : 0);
-                previous.blurs = std::min(before.blurs, maximum_svg_depth) + (primitive.kind == svg_element_kind::blur ? 1 : 0);
+                previous.spreads = before.spreads;
+                previous.spread_weight = before.spread_weight;
+                previous.morphology = before.morphology || primitive.kind == svg_element_kind::morphology;
+                previous.morphology_work = morphology_work;
+                if (primitive.kind == svg_element_kind::blur || primitive.kind == svg_element_kind::morphology)
+                {
+                    previous.spreads += 1.0;
+                    previous.spread_weight += primitive.kind == svg_element_kind::blur ? svg_blur_elements : svg_morphology_elements;
+                    chained = std::max(chained, spread_chain_work(previous));
+                    if (previous.morphology)
+                    {
+                        const double added { spread_chain_work(previous) - spread_chain_work(before) };
+                        written += added;
+                        previous.morphology_work += added;
+                    }
+                }
                 previous.evaluations = evaluations;
                 previous.paints = paints;
                 previous.source = before.source;
@@ -986,6 +1034,7 @@ namespace luil {
             }
             largest.repeated = std::max(largest.evaluations - primitives, 0.0);
             largest.drawn_paints = largest.paints > 0.0 && largest.source ? largest.paints + 1.0 : largest.paints;
+            largest.spread_work = std::max({ chained, written, largest.morphology_work });
             return largest;
         }
 
@@ -1474,10 +1523,9 @@ namespace luil {
                     if (cost.textures > maximum_filter_textures)
                         return false;
                     depth += cost.depth;
-                    const double blurs { static_cast<double>(cost.blurs) };
                     // filter나 primitive가 칠을 정하면 그것이 요소의 칠을 덮는다. 한 벌은 위에서 세었다.
                     const double own_paints { static_cast<double>(own.patterns) * std::max(cost.drawn_paints - 1.0, 0.0) };
-                    own.called = capped_work(cost.repeated * svg_filter_evaluation_elements + blurs * blurs * blurs * svg_blur_elements + own_paints);
+                    own.called = capped_work(cost.repeated * svg_filter_evaluation_elements + cost.spread_work + own_paints);
                     // 요소의 칠은 filter가 그리는 도형 수만큼 센다. 칠을 받는 수가 primitive의 수보다 많으면 그만큼으로 올린다.
                     shapes = std::max(shapes, capped_work(cost.drawn_paints));
                 }
