@@ -1421,6 +1421,19 @@ TEST_CASE("IME input that would cross the limit is dropped and the IME is restor
 }
 
 namespace {
+    // 마지막 조합 표시다. 없을 때 글을 읽으면 던진다. 제품이 틀려 조합이 없으면 시험이 멈추지 않고 그 자리에서 실패한다.
+    class shown_composition : public std::optional<luil::text_composition_event>
+    {
+    public:
+        using optional::optional;
+        using optional::operator=;
+
+        [[nodiscard]] const luil::text_composition_event* operator->() const
+        {
+            return &value();
+        }
+    };
+
     // 입력의 표까지 흉내 낸 host와 앱이다. 키는 input thread를 거쳐 앱의 inbox에 들어가고, 조합 표시와 확정, 붙여넣기는 곧바로
     // 들어간다. tree에는 그것을 짓기 전에 처리한 표가 실린다. 모두 시험이 시킬 때만 움직인다.
     class ticketed_app final : public luil::text_input_host
@@ -1576,7 +1589,7 @@ namespace {
         luil::android::ime_session* session { nullptr };
         std::optional<luil::text_input_target> target { note };
         luil::text::text_edit_state draft {};
-        std::optional<luil::text_composition_event> shown {};
+        shown_composition shown {};
         std::size_t edits { 0 };
         // 거짓이면 처리 번호를 돌려주지 않는 앱이다.
         bool numbered { true };
@@ -2118,6 +2131,8 @@ TEST_CASE("Mobile syllables typed after a key the app drops all land", "[android
     if (GENERATE(false, true))
         app.settle();
     app.press([](luil::text::text_edit_state&) {});
+    // 버린 키는 IME의 글을 바꾸지 않아, 키의 답을 기다리지 않아도 음절은 남는다. 기다리기 시작한 것은 따로 본다.
+    REQUIRE(ime.session.focus_wait_deadline().has_value());
     const bool quick { GENERATE(false, true) };
     const bool drained { GENERATE(false, true) };
     if (quick)
@@ -2134,8 +2149,9 @@ TEST_CASE("Mobile syllables typed after a key the app drops all land", "[android
         REQUIRE(ime.session.composing());
     }
     app.input();
-    while (app.handled_ticket() < app.posted_ticket())
+    for (int step { 0 }; app.handled_ticket() < app.posted_ticket(); ++step)
     {
+        REQUIRE(step < 1000);
         app.handle(1);
         app.frame();
         REQUIRE(ime.session.composing());
