@@ -72,6 +72,9 @@ namespace luil {
         // 이 묶음만의 트랙 테다. 비면 앱 스타일(`ui_style::choice_group`)을 따른다. 라디오에는 뜻이 없다.
         //  - 그림만 바꾼다. 고대비는 어느 값에서도 테를 두른다 (`track_outline`).
         std::optional<track_outline> outline {};
+        // 이 묶음만의 고른 칸 가장자리다. 비면 앱 스타일(`ui_style::choice_group`)을 따른다. 라디오에는 뜻이 없다.
+        //  - 비활성 칸은 어느 값이든 같은 그림이다 (`segment_edge`).
+        std::optional<segment_edge> selected_edge {};
     };
 
     // 라디오 행 하나와 선택 묶음 전체(트랙)의 데스크톱 기본 높이다 (논리 픽셀). 실제 높이와 고리의 지름은 스타일이
@@ -94,6 +97,7 @@ namespace luil {
     //
     // 선택 묶음의 트랙은 `input_background`의 옅은 채움이고, 기본은 `control_border`의 가는 테를 두른다.
     // 테 없는 모양은 앱 스타일의 `choice_group.outline`이나 config의 `outline`으로 고른다. 고대비에서는 그때도 테를 두른다.
+    // 고른 칸의 판은 `thumb_background`의 채움에 옅은 구분선(`divider`)의 가장자리다. 가장자리의 색은 `selected_edge`로 고른다.
     class choice_group_element final : public ui_element
     {
     public:

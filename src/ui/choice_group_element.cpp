@@ -104,17 +104,37 @@ namespace luil {
             float ring_size_ { choice_radio_ring_size };
         };
 
+        // 고른 판의 가장자리 색이다. 꺼진 칸은 고른 값과 상관없이 옅은 구분선이다. 또렷한 테나 강조색이 누를 수 있는 칸처럼
+        // 보이게 하지 않는다.
+        [[nodiscard]] ui_color selected_edge_color(const ui_color_palette& palette, const segment_edge edge, const bool enabled) noexcept
+        {
+            if (enabled == false)
+                return palette.divider;
+            switch (edge)
+            {
+            case segment_edge::control_border:
+                return palette.control_border;
+            case segment_edge::accent:
+                return palette.accent;
+            case segment_edge::divider:
+                break;
+            }
+            return palette.divider;
+        }
+
         // 선택 묶음의 칸 하나다.
         // 고른 칸은 트랙 위에 밝은 판(`thumb_background`)이 뜨고 글이 진해진다. 나머지는 흐린 글만 둔다.
-        //  - 밝기와 굵기로 말하고 강조색을 쓰지 않는다 — 강조 채움은 「누르면 실행」하는 기본 단추의 그림이다.
+        //  - 밝기와 굵기로 말하고 기본값은 강조색을 쓰지 않는다 — 강조 채움은 「누르면 실행」하는 기본 단추의 그림이다.
+        //  - `style`은 묶음이 배치에서 정한 모양이다. 묶음이 들고 칸은 자리만 가리킨다.
         class toggle_segment_element final : public ui_element
         {
         public:
-            toggle_segment_element(choice_item item, const bool selected, const choice_message_factory& select, const float padding)
+            toggle_segment_element(choice_item item, const bool selected, const choice_message_factory& select, const float padding, const choice_group_style& style)
                 : ui_element { ui_element_id { ui_element_kind::choice, item.value } }
                 , item_ { std::move(item) }
                 , selected_ { selected }
                 , padding_ { padding }
+                , style_ { style }
             {
                 set_search_label(item_.label);
                 set_enabled(item_.enabled);
@@ -145,8 +165,8 @@ namespace luil {
                     SkPaint thumb { solid_paint(enabled() ? context.palette.thumb_background : context.palette.input_background) };
                     thumb.setAntiAlias(true);
                     context.canvas.drawRRect(SkRRect::MakeRectXY(shape, radius, radius), thumb);
-                    // 판의 가장자리다. 라이트의 흰 판이 밝은 트랙에서 번지지 않게 1px 선을 몸 안쪽에 긋는다.
-                    SkPaint edge { solid_paint(context.palette.divider) };
+                    // 판의 가장자리다. 라이트의 흰 판이 밝은 트랙에서 번지지 않게 1px 선을 몸 안쪽에 긋는다. 색은 앱 스타일이 고른다.
+                    SkPaint edge { solid_paint(selected_edge_color(context.palette, style_.selected_edge, enabled())) };
                     edge.setStyle(SkPaint::kStroke_Style);
                     edge.setStrokeWidth(scale);
                     edge.setAntiAlias(true);
@@ -184,6 +204,7 @@ namespace luil {
             bool selected_ { false };
             // 칸 안의 좌우 여백이다 (논리 픽셀).
             float padding_ { choice_segment_padding };
+            const choice_group_style& style_;
         };
 
         // 칸 안의 좌우 여백이다 (논리 픽셀). 정하지 않았거나 잘못된 값이면 기본 14다.
@@ -230,7 +251,7 @@ namespace luil {
             if (config_.style == choice_style::radio)
                 add_child(std::make_unique<radio_choice_element>(item, selected, config_.select));
             else
-                add_child(std::make_unique<toggle_segment_element>(item, selected, config_.select, segment_padding_of(config_)));
+                add_child(std::make_unique<toggle_segment_element>(item, selected, config_.select, segment_padding_of(config_), style_));
         }
     }
 
@@ -272,6 +293,7 @@ namespace luil {
 
         style_ = context.app_style().choice_group;
         style_.outline = config_.outline.value_or(style_.outline);
+        style_.selected_edge = config_.selected_edge.value_or(style_.selected_edge);
 
         // 선택 묶음의 자리는 트랙이다. 맞춤이면 칸 폭에서 잰 트랙만큼, 채움이면 받은 폭 전부다.
         float track { context.slot.width };

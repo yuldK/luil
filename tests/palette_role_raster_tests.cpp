@@ -37,6 +37,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <memory>
 #include <optional>
@@ -1391,6 +1392,92 @@ TEST_CASE("The track outline is chosen per element and a config overrides the st
         CHECK(same_picture(styled_frame(std::move(track_elements(luil::track_outline::control_border)[index]), without_outline(index), look), outlined));
         CHECK(same_picture(styled_frame(std::move(track_elements(luil::track_outline::none)[index]), luil::default_ui_style(), look), plain));
     }
+}
+
+namespace {
+    constexpr std::array<luil::segment_edge, 3> segment_edges { luil::segment_edge::divider, luil::segment_edge::control_border, luil::segment_edge::accent };
+
+    [[nodiscard]] luil::ui_style with_selected_edge(const luil::segment_edge edge)
+    {
+        luil::ui_style style { luil::default_ui_style() };
+        style.choice_group.selected_edge = edge;
+        return style;
+    }
+
+    [[nodiscard]] float contrast_between(const luil::ui_color left, const luil::ui_color right)
+    {
+        const float a { luil::relative_luminance(left) };
+        const float b { luil::relative_luminance(right) };
+        return (std::max(a, b) + 0.05f) / (std::min(a, b) + 0.05f);
+    }
+}
+
+TEST_CASE("The edge of the selected segment takes the chosen role", "[ui][raster][choice][style]")
+{
+    for (const track_look& look : track_looks())
+        for (const luil::segment_edge edge : segment_edges)
+        {
+            CAPTURE(static_cast<int>(look.theme), look.palette.window_background, static_cast<int>(edge));
+            luil::ui_color expected { look.palette.divider };
+            if (edge == luil::segment_edge::control_border)
+                expected = look.palette.control_border;
+            else if (edge == luil::segment_edge::accent)
+                expected = look.palette.accent;
+            const luil::testing::raster_frame frame { styled_frame(std::make_unique<luil::choice_group_element>(two_segments()), with_selected_edge(edge), look) };
+            CHECK(frame.pixel_at(71, 24) == expected);
+            CHECK(frame.pixel_at(71, 25) == expected);
+            CHECK(frame.pixel_at(24, 46) == expected);
+            // 판의 채움, 트랙, 고르지 않은 칸은 그대로다.
+            CHECK(frame.pixel_at(71, 46) == look.palette.thumb_background);
+            CHECK(frame.pixel_at(120, 20) == look.palette.control_border);
+            CHECK(frame.pixel_at(170, 24) == look.palette.input_background);
+        }
+}
+
+TEST_CASE("The control border sets the selected segment apart from the track more than the default edge", "[ui][raster][choice][style]")
+{
+    for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
+    {
+        const track_look look { luil::color_palette_for(theme), theme };
+        const auto edge_contrast = [&look](const luil::segment_edge edge) {
+            const luil::testing::raster_frame frame { styled_frame(std::make_unique<luil::choice_group_element>(two_segments()), with_selected_edge(edge), look) };
+            return contrast_between(frame.pixel_at(71, 24), frame.pixel_at(120, 46));
+        };
+        CAPTURE(static_cast<int>(theme));
+        CHECK(edge_contrast(luil::segment_edge::control_border) > edge_contrast(luil::segment_edge::divider));
+    }
+}
+
+TEST_CASE("A disabled selected segment looks the same whatever edge the style chose", "[ui][raster][choice][style]")
+{
+    for (const track_look& look : track_looks())
+        for (const bool whole_group : { true, false })
+        {
+            const auto draw = [&look, whole_group](const luil::segment_edge edge) {
+                luil::choice_group_config config { two_segments() };
+                config.items.front().enabled = whole_group;
+                return styled_frame(std::make_unique<luil::choice_group_element>(std::move(config)), with_selected_edge(edge), look, whole_group == false);
+            };
+            CAPTURE(static_cast<int>(look.theme), look.palette.window_background, whole_group);
+            const luil::testing::raster_frame fallback { draw(luil::segment_edge::divider) };
+            CHECK(fallback.pixel_at(71, 24) == look.palette.divider);
+            CHECK(same_picture(draw(luil::segment_edge::control_border), fallback));
+            CHECK(same_picture(draw(luil::segment_edge::accent), fallback));
+        }
+}
+
+TEST_CASE("A choice group config overrides the selected edge of the style", "[ui][raster][choice][style]")
+{
+    const track_look look { track_palette(), luil::color_theme::dark };
+    for (const luil::segment_edge styled : segment_edges)
+        for (const luil::segment_edge chosen : segment_edges)
+        {
+            CAPTURE(static_cast<int>(styled), static_cast<int>(chosen));
+            luil::choice_group_config config { two_segments() };
+            config.selected_edge = chosen;
+            const luil::testing::raster_frame overridden { styled_frame(std::make_unique<luil::choice_group_element>(std::move(config)), with_selected_edge(styled), look) };
+            CHECK(same_picture(overridden, styled_frame(std::make_unique<luil::choice_group_element>(two_segments()), with_selected_edge(chosen), look)));
+        }
 }
 
 namespace {

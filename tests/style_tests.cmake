@@ -44,7 +44,7 @@ foreach(needle
     ".line_break = single_line_break::space"
     ".slider = {\n            .outline = track_outline::control_border,"
     ".progress = {\n            .outline = track_outline::control_border,"
-    ".choice_group = {\n            .outline = track_outline::control_border,")
+    ".choice_group = {\n            .outline = track_outline::control_border,\n            .selected_edge = segment_edge::divider,")
     string(FIND "${header}" "${needle}" position)
     if(position EQUAL -1)
         message(FATAL_ERROR "The generated header lacks: ${needle}")
@@ -67,6 +67,7 @@ string(JSON custom SET "${custom}" text lineBreak "\"paragraphs\"")
 string(JSON custom SET "${custom}" slider outline "\"none\"")
 string(JSON custom SET "${custom}" progress outline "\"none\"")
 string(JSON custom SET "${custom}" choiceGroup outline "\"none\"")
+string(JSON custom SET "${custom}" choiceGroup selectedEdge "\"controlBorder\"")
 string(JSON custom SET "${custom}" metrics fontWeights bodyText "\"medium\"")
 string(JSON custom SET "${custom}" metrics fontWeights title "\"extraBold\"")
 luil_expect_generation("${custom}" TRUE "a customized style")
@@ -81,7 +82,7 @@ foreach(needle
     ".line_break = single_line_break::paragraphs"
     ".slider = {\n            .outline = track_outline::none,"
     ".progress = {\n            .outline = track_outline::none,"
-    ".choice_group = {\n            .outline = track_outline::none,")
+    ".choice_group = {\n            .outline = track_outline::none,\n            .selected_edge = segment_edge::control_border,")
     string(FIND "${header}" "${needle}" position)
     if(position EQUAL -1)
         message(FATAL_ERROR "The customized header lacks: ${needle}")
@@ -312,6 +313,8 @@ foreach(key slider progress choiceGroup)
     string(JSON broken SET "${style}" ${key} outlin "\"none\"")
     luil_expect_generation("${broken}" FALSE "an unknown key in ${key} (typo)")
 endforeach()
+string(JSON broken SET "${style}" choiceGroup selectedEdge "\"focusRing\"")
+luil_expect_generation("${broken}" FALSE "an unknown selected edge value")
 
 # 터치 크기는 숫자를 되풀이하지 않고 `base`로 부른다. 준 칸만 그 위에 덮는다.
 string(JSON custom SET "${style}" metrics controls "{\"base\": \"touch\", \"rowHeight\": 50}")

@@ -321,13 +321,29 @@ namespace luil {
         [[nodiscard]] bool operator==(const progress_style&) const noexcept = default;
     };
 
+    // 선택 묶음에서 고른 칸의 판에 긋는 가장자리의 색이다. 굵기와 자리는 어느 값이나 같다.
+    //  - 비활성 칸은 어느 값이든 `divider`의 그림이다. 또렷한 테가 누를 수 있는 칸처럼 보이게 하지 않는다.
+    //  - 고대비에서는 팔레트가 그 역할에 준 색을 그대로 쓴다. `divider`와 `control_border`는 고대비에서 같은 색이다.
+    enum class segment_edge
+    {
+        // 옅은 구분선(`divider`)이다.
+        divider,
+        // 컨트롤 테두리 색(`control_border`)이다. 고른 판이 트랙에서 더 또렷이 갈린다.
+        control_border,
+        // 강조색(`accent`)이다. 키보드 초점 고리와 비슷해 보일 수 있다.
+        accent,
+    };
+
     // 선택 묶음(`choice_style::toggle`)의 앱 스타일이다 (`ui_style::choice_group`, JSON `choiceGroup`). 한 묶음만 달라야 하면
     // `choice_group_config`의 같은 이름 칸이 덮는다.
-    //  - 라디오 꼴에는 트랙이 없어 쓰이지 않는다.
+    //  - 라디오 꼴에는 트랙도 판도 없어 쓰이지 않는다.
     struct choice_group_style
     {
         // 칸들이 앉는 트랙의 테다.
         track_outline outline { track_outline::control_border };
+        // 고른 칸의 판 가장자리다. 기본은 옅은 구분선이고, 고른 칸을 더 또렷이 하려면 `control_border`를 고른다.
+        //  - 판의 채움은 이 값이 아니라 색 테마의 `thumb_background`가 정한다.
+        segment_edge selected_edge { segment_edge::divider };
 
         [[nodiscard]] bool operator==(const choice_group_style&) const noexcept = default;
     };
