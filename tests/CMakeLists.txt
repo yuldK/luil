@@ -291,6 +291,7 @@ target_sources(luil_core_tests PRIVATE
     "${PROJECT_SOURCE_DIR}/examples/mobile_demo/common.cpp"
     "${PROJECT_SOURCE_DIR}/examples/mobile_demo/device_page.cpp"
     "${PROJECT_SOURCE_DIR}/examples/mobile_demo/files_page.cpp"
+    "${PROJECT_SOURCE_DIR}/examples/mobile_demo/groups_page.cpp"
     "${PROJECT_SOURCE_DIR}/examples/mobile_demo/ink_page.cpp"
     "${PROJECT_SOURCE_DIR}/examples/mobile_demo/inspector_page.cpp"
     "${PROJECT_SOURCE_DIR}/examples/mobile_demo/lists_page.cpp"

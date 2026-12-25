@@ -497,7 +497,7 @@ namespace mobile_demo {
         };
         signing.name = u8"SMB 서명";
         column.note(u8"smb-signing-label", u8"서명");
-        column.add(std::make_unique<luil::choice_group_element>(std::move(signing)), pressable_height(metrics.controls.choice_height), field_width);
+        column.add(make_pressable(std::make_unique<luil::choice_group_element>(std::move(signing)), metrics), pressable_height(metrics.controls.choice_height), field_width);
         column.wrapped_note(u8"smb-signing-help", u8"자동은 계정으로 붙을 때 서명을 요구한다. 서명을 못 하는 서버에 계정으로 붙으려면 \"서버 따름\"을 고른다.", width, scale);
         column.gap(8.0f);
 

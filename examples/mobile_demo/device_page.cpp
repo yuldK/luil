@@ -239,6 +239,7 @@ namespace mobile_demo {
     {
         const luil::ui_metrics& metrics { metrics_of(style) };
         const float button_height { pressable_height(metrics.controls.control_height) };
+        const float choice_height { pressable_height(metrics.controls.choice_height) };
         const luil::ui_platform_capabilities capabilities { luil::current_ui_platform().capabilities };
         const float choice_width { std::min(width - 2.0f * page_padding, 360.0f) };
 
@@ -279,9 +280,8 @@ namespace mobile_demo {
         languages.items = { { language_cell(u8"system"), u8"시스템" }, { language_cell(u8"ko"), u8"한국어" }, { language_cell(u8"en"), u8"English" } };
         languages.selected = language_cell(language_);
         languages.select = [](const std::u8string& key) { return luil::make_app_action(device_language_intent { key.substr(language_cell_prefix.size()) }); };
-        const float languages_height { luil::choice_group_element::height_for(languages, metrics) };
         column.gap(6.0f);
-        column.add(std::make_unique<luil::choice_group_element>(std::move(languages)), languages_height, choice_width);
+        column.add(make_pressable(std::make_unique<luil::choice_group_element>(std::move(languages)), metrics), choice_height, choice_width);
         column.gap(6.0f);
         column.note(u8"device-text-language", text_language_text());
         column.gap(20.0f);
@@ -308,9 +308,8 @@ namespace mobile_demo {
                         return luil::make_app_action(orientation_intent { choice.value });
                 return luil::input_action {};
             };
-            const float height { luil::choice_group_element::height_for(orientations, metrics) };
             column.gap(6.0f);
-            column.add(std::make_unique<luil::choice_group_element>(std::move(orientations)), height, choice_width);
+            column.add(make_pressable(std::make_unique<luil::choice_group_element>(std::move(orientations)), metrics), choice_height, choice_width);
             column.gap(6.0f);
             column.note(u8"orientation-note-1", u8"지금 고정은 고른 순간의 방향에 묶는다.");
             column.note(u8"orientation-note-2", u8"다른 페이지로 가도 요청은 그대로다.");
@@ -331,9 +330,8 @@ namespace mobile_demo {
             bars.selected = request_.system_bars == luil::system_bars_mode::immersive ? u8"immersive" : u8"visible";
             bars.select
                 = [](const std::u8string& key) { return luil::make_app_action(system_bars_intent { key == u8"immersive" ? luil::system_bars_mode::immersive : luil::system_bars_mode::visible }); };
-            const float bars_height { luil::choice_group_element::height_for(bars, metrics) };
             column.gap(6.0f);
-            column.add(std::make_unique<luil::choice_group_element>(std::move(bars)), bars_height, std::min(choice_width, 240.0f));
+            column.add(make_pressable(std::make_unique<luil::choice_group_element>(std::move(bars)), metrics), choice_height, std::min(choice_width, 240.0f));
             column.gap(6.0f);
             column.note(u8"bars-note", u8"몰입이면 가장자리에서 쓸 때만 잠시 보인다.");
 

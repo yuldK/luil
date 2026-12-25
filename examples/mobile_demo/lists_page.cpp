@@ -311,7 +311,7 @@ namespace mobile_demo {
         // 좁은 화면은 목록 셋 가운데 하나만 보인다. 넓으면 셋이 나란히 선다.
         if (narrow)
         {
-            column->add(make_view_choice(), pressable_height(metrics.controls.choice_height));
+            column->add(make_pressable(make_view_choice(), metrics), pressable_height(metrics.controls.choice_height));
             column->add_gap(8.0f);
         }
         else
