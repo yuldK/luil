@@ -1325,6 +1325,7 @@ TEST_CASE("Android WebSocket keeps Close separate from the data limit and clears
     fake_env scope {};
     current->websocket_frame = std::vector<jbyte> { 8, 3, -24 };
     bool clean { false };
+    bool too_large { false };
     std::u8string reason {};
     SECTION("Close 1000")
     {
@@ -1338,7 +1339,17 @@ TEST_CASE("Android WebSocket keeps Close separate from the data limit and clears
     }
     SECTION("two data bytes exceed the limit")
     {
+        too_large = true;
         current->websocket_frame = std::vector<jbyte> { 2, 1, 2 };
+    }
+    SECTION("the transport reports a message over the limit")
+    {
+        too_large = true;
+        current->websocket_frame = std::vector<jbyte> { 16 };
+    }
+    SECTION("unknown opcode with more bytes than the limit")
+    {
+        current->websocket_frame = std::vector<jbyte> { 3, 1, 2 };
     }
     SECTION("missing opcode")
     {
@@ -1384,6 +1395,9 @@ TEST_CASE("Android WebSocket keeps Close separate from the data limit and clears
     CHECK(closed.front().error.empty() == clean);
     CHECK(closed.front().close_code == (clean ? 1000 : 1006));
     CHECK(closed.front().close_reason == reason);
+    CHECK((closed.front().error.kind == http_error_kind::body_too_large) == too_large);
+    if (too_large)
+        CHECK((closed.front().error.message == u8"WebSocket message exceeds its limit."));
     CHECK_FALSE(scope.state().pending);
     CHECK(scope.state().calls_while_pending == 0);
     CHECK(scope.state().null_method_calls == 0);
