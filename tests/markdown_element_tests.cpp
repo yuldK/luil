@@ -2,6 +2,7 @@
 
 #include "luil/text/grapheme.h"
 #include "luil/ui/app_message.h"
+#include "luil/ui/font_scale.h"
 #include "luil/ui/ui_interaction.h"
 
 #include "include/core/SkCanvas.h"
@@ -26,6 +27,23 @@ namespace {
     {
         std::u8string destination {};
     };
+
+    // 시험이 중간에 그만두어도 시스템 글자 크기 표를 비운다.
+    struct system_font_reset
+    {
+        ~system_font_reset()
+        {
+            static_cast<void>(luil::set_system_font_sizes({}));
+        }
+    };
+
+    [[nodiscard]] std::vector<float> font_table(const float ratio)
+    {
+        std::vector<float> sizes {};
+        for (int size { 0 }; size <= 64; ++size)
+            sizes.push_back(static_cast<float>(size) * ratio);
+        return sizes;
+    }
 
     class test_group final : public luil::ui_element
     {
@@ -635,6 +653,101 @@ TEST_CASE("A markdown cache reuses the parsed blocks and their layouts across tr
     CHECK(build(text + u8"tail", 300.0f, cache) == paragraphs + 1);
     CHECK(cache->parse_count() == 2);
     CHECK(cache->block_layout_count() == paragraphs * 3 + 1);
+}
+
+TEST_CASE("Markdown text and its lines follow the system text size", "[ui][markdown][font-scale]")
+{
+    const luil::text_measurer sized { [](const std::u8string_view value, const float size) { return static_cast<float>(value.size()) * size * 0.5f; } };
+    const std::u8string text { u8"# One\n\n###### Six\n\nbody\n\n```\ncode\n```\n\n---\n\n> quote" };
+    const auto element_height = [&](const float scale) {
+        const luil::markdown_element markdown { owner, { .text = text } };
+        return markdown.preferred_size({ .scale = scale, .measurer = &sized }, 400.0f)->height;
+    };
+    // 블록 조각의 높이를 문서 순서로 모은다 (논리 픽셀).
+    const auto block_heights = [&](const float scale) {
+        luil::markdown_element markdown { owner, { .text = text } };
+        markdown.arrange({ .slot = { 0.0f, 0.0f, 400.0f * scale, 1000.0f * scale }, .scale = scale, .measurer = &sized });
+        std::vector<float> heights {};
+        for (const auto& child : markdown.children())
+            heights.push_back(child->bounds().height / scale);
+        return heights;
+    };
+
+    const system_font_reset reset {};
+    for (const float scale : { 1.0f, 2.0f })
+    {
+        CAPTURE(scale);
+        REQUIRE(luil::set_system_font_sizes({}));
+        // 제목 1은 18, 제목 6은 13의 1.5배이고 코드 블록은 위아래 여백 8씩이다.
+        const std::vector<float> plain { 27.0f, 19.5f, 18.0f, 34.0f, 4.0f, 18.0f };
+        REQUIRE(block_heights(scale) == plain);
+        REQUIRE(element_height(scale) == 120.5f + 5.0f * 8.0f);
+        REQUIRE(luil::set_system_font_sizes(font_table(1.0f)));
+        REQUIRE(block_heights(scale) == plain);
+
+        REQUIRE(luil::set_system_font_sizes(font_table(1.5f)));
+        // 글의 줄만 커진다. 코드 블록의 여백, 구분선, 블록 사이는 그대로다.
+        CHECK(block_heights(scale) == std::vector<float> { 40.5f, 29.25f, 27.0f, 43.0f, 4.0f, 27.0f });
+        CHECK(element_height(scale) == 170.75f + 5.0f * 8.0f);
+    }
+
+    // 커진 글자의 폭으로 접는다.
+    const auto lines_at = [&](const float ratio) {
+        REQUIRE(luil::set_system_font_sizes(font_table(ratio)));
+        const luil::markdown_element markdown { owner, { .text = u8"aaaa bbbb cccc dddd" } };
+        return markdown.preferred_size({ .measurer = &sized }, 120.0f)->height / (18.0f * ratio);
+    };
+    CHECK(lines_at(1.0f) == 1.0f);
+    CHECK(lines_at(1.5f) == 2.0f);
+
+    const auto tooltip_height = [&](const float ratio) {
+        REQUIRE(luil::set_system_font_sizes(font_table(ratio)));
+        return luil::make_markdown_tooltip({ .text = u8"first\n\nsecond" }).content->root()->bounds().height;
+    };
+    CHECK(tooltip_height(1.0f) == 44.0f);
+    CHECK(tooltip_height(1.5f) == 62.0f);
+}
+
+TEST_CASE("A markdown cache lays out again when the system text size changes", "[ui][markdown][cache][font-scale]")
+{
+    const luil::text_measurer sized { [](const std::u8string_view value, const float size) { return static_cast<float>(value.size()) * size * 0.5f; } };
+    const auto cache { std::make_shared<luil::markdown_cache>() };
+    // 높이와 모든 조각·링크의 자리다.
+    const auto placed = [&sized](const std::shared_ptr<luil::markdown_cache>& held) {
+        luil::markdown_config config { .text = u8"# One\n\n##### Five\n\nbody with a [link](app:x) in it\n\n- item\n\n```\ncode\n```" };
+        config.cache = held;
+        luil::markdown_element markdown { owner, std::move(config) };
+        const luil::size_f size { *markdown.preferred_size({ .measurer = &sized }, 200.0f) };
+        markdown.arrange({ .slot = { 0.0f, 0.0f, 200.0f, 1000.0f }, .measurer = &sized });
+        std::vector<luil::rect_f> boxes { { 0.0f, 0.0f, size.width, size.height } };
+        for (const auto& child : markdown.children())
+            boxes.push_back(child->bounds());
+        return boxes;
+    };
+    const system_font_reset reset {};
+    const auto plain { placed(cache) };
+    REQUIRE(plain == placed(nullptr));
+    const std::size_t blocks { cache->block_layout_count() };
+
+    REQUIRE(luil::set_system_font_sizes(font_table(1.5f)));
+    const auto large { placed(cache) };
+    CHECK(large != plain);
+    CHECK(large == placed(nullptr));
+    CHECK(cache->block_layout_count() == blocks * 2);
+    // 같은 배율에서는 다시 배치하지 않는다.
+    CHECK(placed(cache) == large);
+    CHECK(cache->block_layout_count() == blocks * 2);
+    CHECK(cache->parse_count() == 1);
+
+    // 시스템의 표는 비례하지 않을 수 있다. 본문과 줄 높이가 그대로고 한 제목의 크기만 바뀌어도 다시 배치한다.
+    std::vector<float> bent { font_table(1.0f) };
+    REQUIRE(luil::set_system_font_sizes(bent));
+    CHECK(placed(cache) == plain);
+    bent[14] = 14.5f;
+    REQUIRE(luil::set_system_font_sizes(bent));
+    const auto headed { placed(cache) };
+    CHECK(headed != plain);
+    CHECK(headed == placed(nullptr));
 }
 
 TEST_CASE("A markdown cache lets go of the layouts of a replaced text", "[ui][markdown][cache]")
