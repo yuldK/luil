@@ -50,6 +50,21 @@ namespace {
     {
         return saves.save(path, { &revision, 1 }, { revision, automatic }, create_document).ok();
     }
+
+    // ASCII 대소문자를 접어 견주는 규칙이다. 플랫폼의 규칙 대신 넣어 어느 파일 시스템에서나 같은 것을 본다.
+    [[nodiscard]] bool folded_less(const std::filesystem::path& left, const std::filesystem::path& right)
+    {
+        const auto fold = [](const std::filesystem::path& path) {
+            auto text { path.u8string() };
+            for (char8_t& character : text)
+            {
+                if (character >= u8'A' && character <= u8'Z')
+                    character = static_cast<char8_t>(character - u8'A' + u8'a');
+            }
+            return text;
+        };
+        return fold(left) < fold(right);
+    }
 }
 
 TEST_CASE("A new document named without a folder keeps its revision once the file exists", "[document-saves]")
@@ -63,12 +78,10 @@ TEST_CASE("A new document named without a folder keeps its revision once the fil
     REQUIRE(save(saves, u8"document.txt", 3, true));
 }
 
-#if defined(_WIN32)
-// 대소문자를 가리는 파일 시스템에서는 서로 다른 문서라 Windows에서만 본다.
-TEST_CASE("Names that differ only in case are one document on Windows before the file exists", "[document-saves]")
+TEST_CASE("Names the key rule holds equal are one document before the file exists", "[document-saves]")
 {
     const document_folder folder {};
-    luil::detail::document_saves saves {};
+    luil::detail::document_saves saves { &folded_less };
     bool same_name_saved { true };
     bool other_case_saved { true };
     // 5를 쓰는 동안 낮은 판본이 온다. 문서는 아직 디스크에 없다.
@@ -86,7 +99,22 @@ TEST_CASE("Names that differ only in case are one document on Windows before the
     REQUIRE(saves.reset(u8"DOCUMENT.txt"));
     REQUIRE(save(saves, u8"document.TXT", 3, true));
 }
-#endif
+
+TEST_CASE("Names that differ only in case are separate documents without a key rule", "[document-saves]")
+{
+    const document_folder folder {};
+    luil::detail::document_saves saves {};
+    // 디스크에 쓰지 않는다. 대소문자를 가리지 않는 파일 시스템에서는 파일이 생기면 두 이름이 디스크의 이름 하나로 풀린다.
+    const auto record = [&saves](const std::u8string_view path, const std::uint8_t revision, const bool automatic) {
+        const auto write = [](const std::u8string_view, const std::span<const std::uint8_t>) {
+            return luil::platform_result { luil::platform_status::ok };
+        };
+        return saves.save(path, { &revision, 1 }, { revision, automatic }, write).ok();
+    };
+    REQUIRE(record(u8"Document.txt", 5, false));
+    REQUIRE(record(u8"document.TXT", 3, true));
+    REQUIRE_FALSE(record(u8"Document.txt", 3, true));
+}
 
 // 링크는 대역으로 읽는다. 링크를 만들 권한 없이 어느 플랫폼에서나 두 규칙을 본다.
 TEST_CASE("A save through a dangling link and a save to its target are one document where writes follow links", "[document-saves]")
