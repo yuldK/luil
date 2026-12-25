@@ -351,7 +351,8 @@ namespace luil::android {
     }
 
     std::optional<std::u8string> read_text_from_clipboard(JNIEnv& env, const jobject context, const bool multiline, const std::size_t max_units, std::size_t* const rejected_units)
-    {        if (rejected_units != nullptr)
+    {
+        if (rejected_units != nullptr)
             *rejected_units = 0;
         const jni_local_frame frame { env };
         if (frame.pushed() == false)
