@@ -1,6 +1,7 @@
 // 뒤에 적힌 명령을 비활성 시작 정보로 띄우고 끝 코드를 그대로 돌려준다.
 //
 //   luil_inactive_launcher <실행 파일> [인자...]
+//   luil_inactive_launcher --report-startup    (이 실행기의 시험만 쓴다: 자기가 받은 시작 정보를 찍고 끝난다)
 //
 // 라이브러리의 주 창은 프로세스의 시작 정보(`STARTUPINFO`)에서 처음 표시 명령을 읽는다. `desktop` 레이블의 시험을 이것으로
 // 감싸 띄우면 시험 창이 사용자가 쓰던 창의 초점을 가져가지 않는다. 시작 정보는 띄우는 쪽만 정할 수 있어 실행기가 따로 있다.
@@ -41,6 +42,14 @@ int main()
     {
         std::fprintf(stderr, "usage: luil_inactive_launcher <executable> [arguments...]\n");
         return launch_failed;
+    }
+    if (command == L"--report-startup")
+    {
+        STARTUPINFOW received {};
+        received.cb = sizeof(received);
+        GetStartupInfoW(&received);
+        std::printf("show=%u flags=%lu\n", static_cast<unsigned int>(received.wShowWindow), received.dwFlags);
+        return 0;
     }
 
     // 시간을 넘긴 시험을 ctest가 끝낼 때 죽는 것은 이 실행기다. 핸들이 닫히면 띄운 프로세스도 함께 끝나게 한다.

@@ -1,4 +1,4 @@
-# 실행기(inactive_launcher.cpp)가 띄운 명령의 끝 코드와 출력, 인자를 그대로 넘기는지 본다.
+# 실행기(inactive_launcher.cpp)가 띄운 명령의 끝 코드와 출력, 인자를 그대로 넘기는지, 비활성 시작 정보로 띄우는지 본다.
 # 인자: LAUNCHER(실행기의 경로), BINARY_DIR.
 
 set(work "${BINARY_DIR}/inactive-launcher-test")
@@ -26,6 +26,17 @@ if(found EQUAL -1)
 endif()
 if(NOT errors MATCHES "on stderr")
     message(FATAL_ERROR "The error output was not passed on.\n${output}\n${errors}")
+endif()
+
+# 띄운 프로세스가 받은 시작 정보다. 표시 명령은 SW_SHOWNOACTIVATE(4)이고, STARTF_USESHOWWINDOW(1)가 있어야 읽힌다.
+execute_process(COMMAND "${LAUNCHER}" "${LAUNCHER}" --report-startup RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors)
+if(NOT result EQUAL 0 OR NOT output MATCHES "show=([0-9]+) flags=([0-9]+)")
+    message(FATAL_ERROR "The startup information was not reported: ${result}\n${output}\n${errors}")
+endif()
+set(show "${CMAKE_MATCH_1}")
+math(EXPR uses_show_window "${CMAKE_MATCH_2} & 1")
+if(NOT show EQUAL 4 OR NOT uses_show_window EQUAL 1)
+    message(FATAL_ERROR "The command was not started with an inactive show command.\n${output}")
 endif()
 
 # 띄우지 못한 것은 시험이 통과하거나 건너뛴 것으로 읽히지 않는다.
