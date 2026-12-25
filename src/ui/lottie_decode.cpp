@@ -189,6 +189,8 @@ namespace luil {
             std::vector<std::vector<std::size_t>> definitions {};
             // 셰이더 효과 하나가 `maximum_lottie_shader_children`보다 많이 읽는가.
             bool crowded_shader { false };
+            // Skottie가 여기서와 다르게 읽을 수 있는 글이 있는가. 잰 값을 믿을 수 없어 거절한다.
+            bool unreadable { false };
         };
 
         // 이름의 번호다. 처음 보는 이름이면 새로 낸다.
@@ -209,33 +211,45 @@ namespace luil {
             return character >= 'A' && character <= 'F' ? character - 'A' + 10 : -1;
         }
 
-        // 여는 따옴표 다음부터 JSON 글 하나를 읽고 `position`을 닫는 따옴표 뒤에 둔다. `\u`를 푸는 것은
-        // 이름을 escape로 적어 검사를 비켜 가지 못하게 하려는 것이다.
-        [[nodiscard]] std::string read_json_string(const std::string_view text, std::size_t& position)
+        // 여는 따옴표 다음부터 JSON 글 하나를 읽고 `position`을 닫는 따옴표 뒤에 둔다. escape는 Skottie와 같은 글자로
+        // 푼다 — 다르게 풀면 이름을 escape로 적어 검사를 비켜 간다. 같게 읽을 수 없으면 빈 값이다.
+        //  - Skottie는 이름을 NUL까지만 견준다. `\u0000` 뒤에 무엇을 이어도 그 앞의 이름으로 읽는다.
+        [[nodiscard]] std::optional<std::string> read_json_string(const std::string_view text, std::size_t& position)
         {
             std::string value {};
             while (position < text.size())
             {
                 const char character { text[position++] };
                 if (character == '"')
-                    break;
-                if (character != '\\' || position >= text.size())
+                    return value;
+                if (character == '\0')
+                    return std::nullopt;
+                if (character != '\\')
                 {
                     value.push_back(character);
                     continue;
                 }
-                const char escaped { text[position++] };
-                if (escaped != 'u' || position + 4 > text.size())
+                const char escaped { position < text.size() ? text[position++] : '\0' };
+                if (escaped != 'u')
                 {
-                    value.push_back(escaped);
+                    constexpr std::string_view names { "\"\\/bfnrt" };
+                    constexpr std::string_view characters { "\"\\/\b\f\n\r\t" };
+                    const std::size_t found { names.find(escaped) };
+                    if (found == std::string_view::npos)
+                        return std::nullopt;
+                    value.push_back(characters[found]);
                     continue;
                 }
                 unsigned int code { 0 };
                 for (int digit = 0; digit < 4; ++digit)
                 {
-                    const int nibble { hex_value(text[position++]) };
-                    code = code * 16 + static_cast<unsigned int>(nibble < 0 ? 0 : nibble);
+                    const int nibble { position < text.size() ? hex_value(text[position++]) : -1 };
+                    if (nibble < 0)
+                        return std::nullopt;
+                    code = code * 16 + static_cast<unsigned int>(nibble);
                 }
+                if (code == 0)
+                    return std::nullopt;
                 if (code < 0x80)
                 {
                     value.push_back(static_cast<char>(code));
@@ -252,7 +266,44 @@ namespace luil {
                     value.push_back(static_cast<char>(0x80 | (code & 0x3F)));
                 }
             }
-            return value;
+            return std::nullopt;
+        }
+
+        // 글이 아닌 값 하나를 어느 플랫폼의 Skottie나 같게 읽는가. 해석기는 못 읽은 수를 플랫폼의 함수에 넘겨 `inf`나
+        // 십육진수까지 받고, 실수의 범위를 넘으면 무한대나 수가 아닌 것이 된다.
+        [[nodiscard]] bool plain_json_value(const std::string_view value) noexcept
+        {
+            if (value == "true" || value == "false" || value == "null")
+                return true;
+            constexpr double largest { std::numeric_limits<float>::max() };
+            std::size_t position { value.starts_with('-') ? std::size_t { 1 } : std::size_t { 0 } };
+            const auto digit = [&value, &position] { return position < value.size() && value[position] >= '0' && value[position] <= '9'; };
+            // 소수점을 뺀 자리를 모두 이은 수다. 해석기도 이 수를 먼저 모은 뒤 줄이므로 이것부터 넘치지 않아야 한다.
+            double written { 0.0 };
+            int decimals { 0 };
+            bool digits { false };
+            for (; digit(); ++position, digits = true)
+                written = written * 10.0 + (value[position] - '0');
+            if (position < value.size() && value[position] == '.')
+            {
+                for (++position; digit(); ++position, ++decimals, digits = true)
+                    written = written * 10.0 + (value[position] - '0');
+            }
+            if (digits == false || written > largest)
+                return false;
+            if (position == value.size())
+                return true;
+            if (value[position] != 'e' && value[position] != 'E')
+                return false;
+
+            ++position;
+            const bool shrinks { position < value.size() && value[position] == '-' };
+            if (position < value.size() && (value[position] == '-' || value[position] == '+'))
+                ++position;
+            int power { 0 };
+            for (digits = false; digit(); ++position, digits = true)
+                power = std::min(power * 10 + (value[position] - '0'), 100000);
+            return digits && position == value.size() && written * std::pow(10.0, (shrinks ? -power : power) - decimals) <= largest;
         }
 
         // `layers` 배열의 레이어 하나가 다른 레이어와 이어지는 것이다.
@@ -362,13 +413,53 @@ namespace luil {
             return negative ? -value : value;
         }
 
-        // Skottie가 정수로 읽는 값이다. 소수는 버린다.
-        [[nodiscard]] std::optional<int> read_json_integer(const std::string_view text, const std::size_t position) noexcept
+        // 레이어의 번호나 항목의 종류로 읽는 값이다. 글이나 배열처럼 수가 아니면 빈 값이다.
+        struct json_integer
         {
-            const std::optional<double> value { read_json_number(text, position) };
-            if (value.has_value() == false || *value < std::numeric_limits<int>::min() || *value > std::numeric_limits<int>::max())
-                return std::nullopt;
-            return static_cast<int>(*value);
+            std::optional<int> value {};
+            // Skottie가 이 값을 어느 정수로 읽는지 알 수 없는가.
+            bool uncertain { false };
+        };
+
+        // `position`부터의 JSON 값을 Skottie와 같은 정수로 읽는다.
+        //
+        // 해석기는 소수점이 없는 수만 정수로 두고, 나머지는 단정밀도 실수로 셈한 뒤 소수를 버린다. 2.9999999가 3이 되듯
+        // 끝자리에 달려 있어, 정수와 소수점 아래 몇 자리까지는 같은 셈을 하고 그 밖에는 알 수 없는 것으로 본다.
+        [[nodiscard]] json_integer read_json_integer(const std::string_view text, std::size_t position) noexcept
+        {
+            constexpr float scales[] { 1.0f, 1e-1f, 1e-2f, 1e-3f, 1e-4f, 1e-5f, 1e-6f, 1e-7f, 1e-8f, 1e-9f };
+            // 해석기가 32비트 정수로 모을 수 있는 가장 큰 값이다.
+            constexpr std::int64_t largest { 2147483639 };
+            while (position < text.size() && (text[position] == ' ' || text[position] == '\t' || text[position] == '\r' || text[position] == '\n'))
+                ++position;
+            const bool negative { position < text.size() && text[position] == '-' };
+            if (negative)
+                ++position;
+            std::int64_t written { 0 };
+            std::size_t decimals { 0 };
+            bool digits { false };
+            bool point { false };
+            for (; position < text.size(); ++position)
+            {
+                const char character { text[position] };
+                if (character == '.' && point == false)
+                {
+                    point = true;
+                    continue;
+                }
+                if (character < '0' || character > '9')
+                    break;
+                written = std::min(written * 10 + (character - '0'), largest + 1);
+                decimals += point ? 1 : 0;
+                digits = true;
+            }
+            if (digits == false)
+                return {};
+            const bool ends { position >= text.size() || (text[position] != 'e' && text[position] != 'E') };
+            if (ends == false || written > largest || decimals >= std::size(scales) || (point && decimals == 0))
+                return { .uncertain = true };
+            const int number { static_cast<int>(negative ? -written : written) };
+            return { .value = point ? static_cast<int>(static_cast<float>(number) * scales[decimals]) : number };
         }
 
         // 도형 배열의 항목이다. 한 객체에 `ty`를 거듭 적으면 적은 것을 모두 센다.
@@ -584,7 +675,7 @@ namespace luil {
                 std::size_t shader_children { 0 };
                 bool shader { false };
                 bool displacement { false };
-                std::optional<int> displaced {};
+                json_integer displaced {};
                 // 이 안에 적은 경로의 점과, `amount`에서 읽은 가장 큰 수다. 도형 항목과 마스크까지 올라간다.
                 double points { 0.0 };
                 double amount { 0.0 };
@@ -704,8 +795,10 @@ namespace luil {
                     json_frame& layer { stack[stack.size() - 2] };
                     layer.wraps += lottie_effect_depth;
                     layer.tables += frame.tables;
-                    if (frame.displacement && frame.displaced.has_value())
-                        layer.link.displacements.push_back(*frame.displaced);
+                    if (frame.displacement && frame.displaced.value.has_value())
+                        layer.link.displacements.push_back(*frame.displaced.value);
+                    // 다른 효과의 첫 값은 번호가 아니라 흔히 실수다.
+                    structure.unreadable = structure.unreadable || (frame.displacement && frame.displaced.uncertain);
                     structure.crowded_shader = structure.crowded_shader || (frame.shader && frame.shader_children > maximum_lottie_shader_children);
                 }
                 else if (frame.role == json_role::style)
@@ -759,6 +852,16 @@ namespace luil {
                     stack.back().below = std::max(stack.back().below, depth);
                 }
             };
+            // 어느 정수로 읽히는지 알 수 없는 수가 있으면 문서를 거절한다.
+            const auto read_integer = [&text, &structure](const std::size_t position) {
+                const json_integer number { read_json_integer(text, position) };
+                structure.unreadable = structure.unreadable || number.uncertain;
+                return number.value;
+            };
+            const auto unreadable = [&structure] {
+                structure.unreadable = true;
+                return false;
+            };
             std::uint64_t objects { 0 };
             // 한 객체에 `refId`를 거듭 적으면 객체 수보다 많아진다. 따로 센다.
             std::uint64_t references { 0 };
@@ -774,9 +877,12 @@ namespace luil {
                 const char character { text[position++] };
                 if (character == '"')
                 {
-                    std::string value { read_json_string(text, position) };
+                    std::optional<std::string> read { read_json_string(text, position) };
+                    if (read.has_value() == false)
+                        return unreadable();
                     if (stack.empty() || stack.back().object == false)
                         continue;
+                    std::string& value { *read };
                     if (stack.back().role == json_role::shape && stack.back().expects_key == false && stack.back().key == "ty")
                     {
                         if (shape_modifier(value))
@@ -845,23 +951,25 @@ namespace luil {
                     frame.expects_key = character == ',';
                     if (character == ':' && frame.role == json_role::layer && (frame.key == "ind" || frame.key == "parent"))
                     {
-                        std::optional<int>& number { frame.key == "ind" ? frame.link.index : frame.link.parent };
-                        const std::optional<int> value { read_json_integer(text, position) };
-                        // 읽지 못했거나 거듭 적은 부모도 부모를 적은 레이어로 센다.
+                        const bool own { frame.key == "ind" };
+                        std::optional<int>& number { own ? frame.link.index : frame.link.parent };
+                        const std::optional<int> value { read_integer(position) };
+                        // 읽지 못했거나 거듭 적은 부모도 부모를 적은 레이어로 센다. 읽지 못한 자기 번호는 번호가 없는 것이다.
+                        // 아무 번호나 주면 그 번호를 진짜로 쓰는 레이어를 가린다.
                         frame.tangled = frame.tangled || number.has_value() || value.has_value() == false;
-                        number = value.value_or(0);
+                        number = own ? value : std::optional<int> { value.value_or(0) };
                     }
                     else if (character == ':' && frame.role == json_role::layer && frame.key == "tt")
                     {
-                        frame.link.matted = read_json_integer(text, position).value_or(0) != 0;
+                        frame.link.matted = read_integer(position).value_or(0) != 0;
                     }
                     else if (character == ':' && frame.role == json_role::layer && frame.key == "tp")
                     {
-                        frame.link.matte = read_json_integer(text, position);
+                        frame.link.matte = read_integer(position);
                     }
                     else if (character == ':' && frame.role == json_role::effect && frame.key == "ty")
                     {
-                        const std::optional<int> type { read_json_integer(text, position) };
+                        const std::optional<int> type { read_integer(position) };
                         (type == 5 ? frame.control_type : frame.drawn_effect) = true;
                         // 이름 없이 번호만 적은 tritone이다.
                         if (type == 23)
@@ -870,12 +978,12 @@ namespace luil {
                     else if (character == ':' && (frame.role == json_role::property || frame.role == json_role::first_property) && frame.key == "ty")
                     {
                         // 셰이더에 넘기는 그림(98)과 레이어 자신(99)이다.
-                        if (const std::optional<int> type { read_json_integer(text, position) }; type == 98 || type == 99)
+                        if (const std::optional<int> type { read_integer(position) }; type == 98 || type == 99)
                             ++stack[stack.size() - 3].shader_children;
                     }
                     else if (character == ':' && frame.role == json_role::shape && frame.key == "mm")
                     {
-                        frame.joins = frame.joins || read_json_integer(text, position) != 1;
+                        frame.joins = frame.joins || read_integer(position) != 1;
                     }
                     else if (character == ':' && frame.role == json_role::shape && (frame.key == "pt" || frame.key == "c"))
                     {
@@ -897,10 +1005,17 @@ namespace luil {
                         stack[stack.size() - 4].displaced = read_json_integer(text, position);
                     }
                 }
+                else if (character != ',' && character != ':' && character != ' ' && character != '\t' && character != '\r' && character != '\n')
+                {
+                    const std::size_t start { position - 1 };
+                    position = std::min(text.find_first_of(",:[]{}\" \t\r\n", position), text.size());
+                    if (plain_json_value(text.substr(start, position - start)) == false)
+                        return unreadable();
+                }
             }
             while (stack.empty() == false)
                 close();
-            return true;
+            return structure.unreadable == false;
         }
 
         // 부르는 것을 펼친 객체 수와 깊이가 상한 안이면, 그리기 하나에 모일 수 있는 색 표의 수다. 상한을
@@ -998,6 +1113,11 @@ namespace luil {
             if (decode_cancelled(options))
             {
                 error = cancelled_error();
+                return {};
+            }
+            if (structure.unreadable)
+            {
+                error = make_error(image_decode_error_kind::unsupported_format, u8"The data is not a Lottie animation, or holds text or numbers that readers disagree on.");
                 return {};
             }
             if (tables.has_value() == false)

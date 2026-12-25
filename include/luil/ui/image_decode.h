@@ -147,6 +147,7 @@ namespace luil {
         // 참조(`<use>`, `url(#…)`, `refId`)를 펼쳐 센 수이고, 참조를 적은 수도 같은 값으로 막는다.
         // 적은 양보다 일이 불어나는 것(같은 결과를 거듭 받는 filter, 윤곽을 합치는 `clipPath`·offset·merge,
         // 도형을 되풀이하는 repeater)은 요소 몇 개만큼의 일인지로 바꿔 더한다. 넘으면 `unsupported_format`이다.
+        //  - 세는 쪽과 Skia가 다르게 읽을 수 있는 문서(NUL이 든 Lottie 따위)는 수와 상관없이 거절한다.
         //  - 지도나 도면처럼 정말로 큰 문서를 여는 앱이 올리고, 받은 아이콘만 여는 앱이 내린다.
         //  - **올리면 메모리와 시간은 앱의 책임이다.** 둘 다 이 수에 비례해 늘고, 문서를 짓고 그리는
         //    동안에는 `cancelled`를 물을 자리가 없다.
@@ -407,6 +408,9 @@ namespace luil {
     //    12단, 이어받는 filter primitive는 하나에 8단, `clip-path`·`mask`·글 요소는 2단이다.
     //  - 한 filter에서 색 표(`feComponentTransfer`)를 여섯 이상 잇는 문서도 `unsupported_format`이다.
     //    그리기 하나에 모여 GPU 백엔드의 한도를 넘는다. 입력이 둘인 primitive는 두 갈래를 더해 센다.
+    //  - 상한을 재는 쪽과 Skia가 다르게 읽을 수 있는 문서도 `unsupported_format`이다: `<!ATTLIST>`로 이름
+    //    공간 말고 다른 속성을 선언한 것, filter의 입력이나 결과의 이름을 `style`에 적은 것, 글꼴이 아닌
+    //    `style` 선언이 ASCII가 아닌 글자로 시작하거나 끝나는 것이다.
     //  - **부르는 thread와 그리는 thread의 stack은 512 KB 이상이어야 한다.** 깊이 상한이 그 크기에
     //    맞춘 값이고, 모자란 stack이 넘치는 것은 오류 값이 아니라 프로세스의 종료다.
     //  - **밖의 자원을 열지 않는다.** `<image href>`의 파일·네트워크 경로는 그리지 않고,
@@ -441,6 +445,9 @@ namespace luil {
     //    `max_document_elements`(기본 100만)를 넘거나, precomp가 자기를 다시 부르는 파일은
     //    `unsupported_format`이다. 나란히 적었어도 재귀로 이어지는 것은 깊이로 센다: 레이어의 효과와
     //    스타일은 하나에 8단, 도형을 바꾸는 항목(trim path 따위)과 `parent`로 이은 부모는 1단이다.
+    //  - 글이나 이름에 NUL(`\u0000`)이 든 파일은 `unsupported_format`이다. Skottie는 이름을 NUL까지만 읽어,
+    //    상한을 재는 쪽이 다른 이름으로 읽는다. JSON에 없는 escape나 수(`inf`, `0x10`)를 적은 것, 레이어의
+    //    번호나 종류를 지수나 긴 소수로 적은 것도 같은 까닭으로 거절한다.
     //  - 색 표를 쓰는 효과(levels·tritone·toner)가 한 그림에 둘 이상 걸리는 파일은 GPU로 그리는 창에서도
     //    그 장면을 그리는 thread의 CPU로 그린다. 보이는 것은 같다.
     //  - stack은 `load_svg_file`과 같이 512 KB 이상이어야 한다 (부르는 thread와 그리는 thread).

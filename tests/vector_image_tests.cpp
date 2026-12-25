@@ -746,6 +746,124 @@ TEST_CASE("An svg that nests or repeats beyond the limit is refused before it is
     require_svg_refused(bytes_of(svg_with("<rect width=\"4\" height=\"4\" clip-path=\"" + references + "\"/>")));
 }
 
+TEST_CASE("An svg that Skia would read differently from the check is refused", "[ui][image][svg]")
+{
+    // 상한을 재는 쪽과 그리는 쪽이 같은 글을 다르게 읽으면 상한을 비켜 간다. 사슬은 상한을 조금만 넘겨, 놓쳐도 stack이 넘치지는 않는다.
+    const auto opens = [](const std::span<const std::uint8_t> bytes) {
+        luil::image_decode_error error {};
+        const bool valid { luil::decode_svg_bytes(bytes, error).valid() };
+        REQUIRE(error.kind == (valid ? luil::image_decode_error_kind::none : luil::image_decode_error_kind::unsupported_format));
+        return valid;
+    };
+    const auto opens_text = [&opens](const std::string& text) { return opens(bytes_of(text)); };
+    const auto replaced = [](std::string text, const std::string_view from, const std::string_view to) {
+        for (std::size_t found { text.find(from) }; found != std::string::npos; found = text.find(from, found + to.size()))
+            text.replace(found, from.size(), to);
+        return text;
+    };
+    const std::string uses { use_chain_svg(130, 1) };
+    const std::string clips { clip_chain_svg(130) };
+    const auto chain = [](const std::string_view step) { return filter_svg(40, [step](int) { return std::string { step }; }); };
+
+    SECTION("bytes and references no reader accepts")
+    {
+        std::string text { svg_with(R"(<rect id="a" width="4" height="4"/>)") };
+        REQUIRE(opens_text(text));
+        CHECK(opens_text(replaced(text, "\"a\"", "\"a&#0;\"")) == false);
+        CHECK(opens_text(replaced(text, "\"a\"", "\"a\" id=\"b\"")) == false);
+        text.insert(text.find("\"a\"") + 2, 1, '\0');
+        CHECK(opens_text(text) == false);
+    }
+
+    SECTION("a reference is followed however it is written")
+    {
+        CHECK(opens_text(replaced(uses, "href=\"#", "href=\"&#0000000000000000035;")) == false);
+        CHECK(opens_text(replaced(uses, "href=\"#", "href=\"&#x00000000000000000023;")) == false);
+        CHECK(opens_text(replaced(uses, "\"/>", ")x\"/>")) == false);
+        CHECK(opens_text(replaced(uses, "xlink:href", "href=\"#none\" xlink:href")) == false);
+        CHECK(opens_text(replaced(clips, "url(", "url (")) == false);
+        CHECK(opens_text(replaced(replaced(clips, "id=\"a", "id=\"a'"), "url(#a", "url(#a'")) == false);
+
+        // 빈칸뿐인 이름도 이름이다.
+        std::string opened {};
+        std::string closed {};
+        for (int index { 0 }; index < 150; ++index)
+        {
+            opened += "<g>";
+            closed += "</g>";
+        }
+        const std::string blank { svg_with("<defs><g id=\" \">" + opened + "<rect width=\"4\" height=\"4\"/>" + closed + "</g></defs>" + opened + "<use xlink:href=\"# \"/>" + closed) };
+        CHECK(opens_text(blank) == false);
+    }
+
+    SECTION("names are compared in one encoding")
+    {
+        const std::string latin { R"(<?xml version="1.0" encoding="ISO-8859-1"?>)" + replaced(replaced(uses, "id=\"a", "id=\"\xE9"), "#a", "#&#xE9;") };
+        CHECK(opens_text(latin) == false);
+        CHECK(opens_text(R"(<?xml version="1.0" encoding="ISO-8859-1"?>)" + svg_with("<g id=\"\xE9\"><rect width=\"4\" height=\"4\"/></g>")));
+
+        // UTF-16의 대리 쌍은 글자 하나다. 이름의 'a'를 그 쌍으로 바꾼다.
+        std::vector<std::uint8_t> wide {};
+        const std::string escaped { replaced(uses, "#a", "#&#x1F600;") };
+        const std::vector<std::uint8_t> narrow { utf16_of(escaped) };
+        for (std::size_t index { 0 }; index < narrow.size(); index += 2)
+        {
+            if (narrow[index] == 'a' && narrow[index - 2] == '"' && narrow[index - 4] == '=')
+                wide.insert(wide.end(), { 0x3D, 0xD8, 0x00, 0xDE });
+            else
+                wide.insert(wide.end(), { narrow[index], narrow[index + 1] });
+        }
+        CHECK(opens(wide) == false);
+    }
+
+    SECTION("a document type cannot add attributes")
+    {
+        const std::string text { svg_with(R"(<defs><filter id="f"/></defs><rect width="4" height="4"/>)") };
+        CHECK(opens_text("<!DOCTYPE svg [<!ATTLIST rect filter CDATA \"url(#f)\">]>" + text) == false);
+        CHECK(opens_text("<!DOCTYPE svg [<!ELEMENT rect ANY><!ATTLIST svg xmlns:x CDATA #IMPLIED filter CDATA 'url(#f)'>]>" + text) == false);
+        // 옛 도구가 이름 공간만 적은 것과, 흔한 공용 식별자는 열린다.
+        CHECK(opens_text("<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd\">" + text));
+        CHECK(opens_text("<!DOCTYPE svg [ <!ATTLIST svg xmlns:xlink CDATA #FIXED \"http://www.w3.org/1999/xlink\"> ]>" + text));
+        CHECK(opens_text("<!DOCTYPE svg [ <!-- <!ATTLIST rect filter CDATA \"url(#f)\"> --> ]>" + text));
+    }
+
+    SECTION("only a primitive Skia knows breaks a filter chain")
+    {
+        REQUIRE(opens_text(chain(R"(<feOffset in="SourceGraphic" dx="0"/>)")));
+        // 모르는 요소는 세워지지 않아 앞의 결과가 그대로 이어진다.
+        for (const std::string_view ignored : { "feTile", "feDropShadow", "x:feOffset", "feFuncR", "feMergeNode", "title" })
+        {
+            CAPTURE(ignored);
+            CHECK(opens_text(chain(R"(<feOffset dx="0"/><)" + std::string { ignored } + R"( in="SourceGraphic"/>)")) == false);
+        }
+        // 약속된 이름에 다른 글을 이으면 읽히지 않아 입력을 적지 않은 것과 같다.
+        CHECK(opens_text(filter_svg(40, [](const int index) { return std::string { index == 0 ? R"(<feOffset in="SourceGraphic" result="SourceGraphicX"/>)" : R"(<feOffset in="SourceGraphicX"/>)" }; })) == false);
+        CHECK(opens_text(chain(R"(<feOffset in=" " result=" "/><feOffset in="SourceGraphic"/>)")) == false);
+    }
+
+    SECTION("a style cannot carry what only an attribute may")
+    {
+        CHECK(opens_text(chain(R"(<feOffset in="r" result="r" style=";result:x"/><feOffset in="SourceGraphic"/>)")) == false);
+        CHECK(opens_text(chain(R"(<feOffset in="r" result="r" style="result: "/><feOffset in="SourceGraphic"/>)")) == false);
+        // 이름 곁의 ASCII가 아닌 글자를 떼어 내는지는 플랫폼에 달렸다.
+        CHECK(opens_text(svg_with("<rect width=\"4\" height=\"4\" style=\"\xC3\xA9opacity:1\"/>")) == false);
+        CHECK(opens_text(svg_with("<rect width=\"4\" height=\"4\" style=\"opacity:1\xC3\xA9\"/>")) == false);
+        CHECK(opens_text(svg_with("<rect width=\"4\" height=\"4\" style=\"font-family:맑은 고딕;-inkscape-font-specification:맑은 고딕;opacity:1\"/>")));
+
+        // 읽히지 않는 선언은 앞에 적은 윤곽을 바꾸지 못한다.
+        std::string data {};
+        for (int index { 0 }; index < 3000; ++index)
+            data += (index == 0 ? "M" : "L") + std::to_string(2.0 + 1.9 * std::cos(6.283185307 * index / 3000)) + " " + std::to_string(2.0 + 1.9 * std::sin(6.283185307 * index / 3000));
+        const auto clipped = [&data](const std::string_view style) {
+            const std::string shape { "<path d=\"" + data + "Z\" style=\"" + std::string { style } + "\"/>" };
+            return svg_with("<defs><clipPath id=\"c\">" + shape + shape + "</clipPath></defs><rect width=\"4\" height=\"4\" clip-path=\"url(#c)\"/>");
+        };
+        REQUIRE(opens_text(clipped("")) == false);
+        CHECK(opens_text(clipped(";d:M0 0")) == false);
+        CHECK(opens_text(clipped("d:none")) == false);
+    }
+}
+
 TEST_CASE("The app moves the svg element limit", "[ui][image][svg]")
 {
     const auto opens = [](const std::string& text, const std::uint64_t limit) {
@@ -1230,6 +1348,117 @@ TEST_CASE("A Lottie that nests or repeats beyond the limit is refused before it 
     for (int index { 0 }; index <= 1'000'000; ++index)
         repeated += R"("refId":"a",)";
     require_lottie_refused(repeated + R"("ty":0}]})");
+}
+
+TEST_CASE("A Lottie that Skottie would read differently from the check is refused", "[ui][image][lottie]")
+{
+    // 상한을 재는 쪽과 그리는 쪽이 같은 글을 다르게 읽으면 상한을 비켜 간다. 모두 작은 문서라, 거절된 것은 크기 때문이 아니다.
+    const auto opens = [](const std::string& text) {
+        luil::image_decode_error error {};
+        const bool valid { luil::decode_lottie_bytes(bytes_of(text), error).valid() };
+        REQUIRE(error.kind == (valid ? luil::image_decode_error_kind::none : luil::image_decode_error_kind::unsupported_format));
+        return valid;
+    };
+    const auto shapes = [](const std::string& items, const std::string& key = "shapes") {
+        return std::string { lottie_head } + R"("layers":[{"ty":4,"ind":1,"ip":0,"op":10,"st":0,"ks":{},")" + key + "\":[" + items + "]}]}";
+    };
+    const std::string drawn { R"({"ty":"rc","p":{"a":0,"k":[2,2]},"s":{"a":0,"k":[4,4]},"r":{"a":0,"k":0}},{"ty":"fl","c":{"a":0,"k":[1,0,0,1]},"o":{"a":0,"k":100}})" };
+    const auto layer = [](const std::string& properties) { return layered_lottie(1, [&properties](int) { return "," + properties; }); };
+    const auto effect = [&layer](const std::string& properties, const std::string& key = "ef") { return layer("\"" + key + "\":[{" + properties + R"(,"ef":[]}])"); };
+
+    SECTION("a nul ends a name for Skottie but not for the check")
+    {
+        REQUIRE(opens(shapes(drawn)));
+        REQUIRE(opens(effect(R"("ty":5,"mn":"ADBE Tint")")));
+        CHECK(opens(effect(R"("ty":5,"mn":"ADBE Tint")", R"(ef\u0000x)")) == false);
+        CHECK(opens(shapes(drawn, R"(shapes\u0000x)")) == false);
+        CHECK(opens(shapes(drawn + R"(,{"ty\u0000x":"tm"})")) == false);
+        CHECK(opens(shapes(drawn + R"(,{"ty":"tm\u0000x"})")) == false);
+        CHECK(opens(effect(R"("ty":5,"mn":"ADBE Tint\u0000x")")) == false);
+        // 그리기와 상관없는 이름에 들어도 같다.
+        CHECK(opens(layer(R"("nm":"a\u0000")")) == false);
+        for (const std::string_view found : { "shapes", "\"rc", "4,4" })
+        {
+            CAPTURE(found);
+            std::string text { shapes(drawn) };
+            text.insert(text.find(found) + found.size(), 1, '\0');
+            CHECK(opens(text) == false);
+        }
+    }
+
+    SECTION("escapes are read the way Skottie reads them")
+    {
+        REQUIRE(opens(layer(R"("nm":"\"\\\/\b\f\n\r\t\u0041\uD83D\uDE00\uD83D 가")")));
+        CHECK(opens(layer(R"("nm":"\x41")")) == false);
+        CHECK(opens(layer(R"("nm":"\u00g1")")) == false);
+        CHECK(opens(layer(R"("nm":"\u  41")")) == false);
+
+        // "\tt"는 "tt"가 아니다. 앞에 적은 매트를 지우지 못하므로 단마다 세 배로 센다.
+        const auto matted = [](const std::string_view suffix) {
+            const auto reference = [](const int target, const int index) { return "{\"ty\":0,\"ind\":" + std::to_string(index) + ",\"refId\":\"c" + std::to_string(target) + R"(","ip":0,"op":10,"st":0,"w":4,"h":4,"ks":{})"; };
+            std::string text { std::string { lottie_head } + R"("assets":[{"id":"c0","layers":[)" + std::string { lottie_solid } + "]}" };
+            for (int index { 1 }; index <= 11; ++index)
+                text += ",{\"id\":\"c" + std::to_string(index) + "\",\"layers\":[" + reference(index - 1, 1) + "}," + reference(index - 1, 2) + R"(,"tt":1)" + std::string { suffix } + "}]}";
+            return text + "],\"layers\":[" + reference(11, 1) + "}]}";
+        };
+        REQUIRE(opens(matted(R"(,"tt":0)")));
+        REQUIRE(opens(matted("")) == false);
+        CHECK(opens(matted(R"(,"\tt":0)")) == false);
+        CHECK(opens(matted(R"(,"TT":0)")) == false);
+    }
+
+    SECTION("a number is only what every platform reads alike")
+    {
+        const auto numbered = [&layer](const std::string& number) { return layer("\"x\":" + number); };
+        for (const std::string& number : { "0", "-1", "1.5", "-.5", "5.", "1e3", "1E-3", "0.30000001192092896", "123456789012", "true", "null", "[1,[2]]" })
+        {
+            CAPTURE(number);
+            CHECK(opens(numbered(number)));
+        }
+        for (const std::string& number : { "inf", "-inf", "infinity", "nan", "+1", "0x10", "1e39", "-", ".", "1e", "1.2.3", "True" })
+        {
+            CAPTURE(number);
+            CHECK(opens(numbered(number)) == false);
+        }
+        CHECK(opens(numbered("1" + std::string(39, '0'))) == false);
+        CHECK(opens(numbered("1." + std::string(39, '0'))) == false);
+    }
+
+    SECTION("a number that names a layer or a kind is never a guess")
+    {
+        // 실수로 적은 번호는 Skottie가 반올림해, 어느 레이어인지가 끝자리에 달린다.
+        CHECK(opens(layered_lottie(2, [](const int index) { return index == 1 ? std::string {} : std::string { R"(,"parent":1.0)" }; })));
+        CHECK(opens(layered_lottie(40, [](const int index) { return index < 40 ? ",\"ef\":[" + displacement_effect(std::to_string(index) + ".9999999") + "]" : std::string {}; })) == false);
+        CHECK(opens(layer(R"("ind":16777217.000)")) == false);
+        CHECK(opens(layer(R"("parent":1e0)")) == false);
+        CHECK(opens(layer(R"("tt":0.123456789012)")) == false);
+        CHECK(opens(effect(R"("ty":2.9e1)")) == false);
+        CHECK(opens(shapes(drawn + R"(,{"ty":"mm","mm":1e0})")) == false);
+        // 다른 효과의 값은 번호가 아니라 자릿수가 많아도 된다.
+        REQUIRE(opens(affected_lottie(1, R"({"ty":5,"mn":"ADBE Tint","ef":[{"ty":2,"v":{"a":0,"k":0.30000001192092896}}]})")));
+
+        // 배열로 싼 번호는 Skottie에게 번호가 아니다. 뒤에 적은 빈 레이어가 앞의 것을 가리지 못한다.
+        std::string hidden { displaced_lottie(40) };
+        std::string decoys {};
+        for (int index { 1 }; index <= 40; ++index)
+            decoys += ",{\"ind\":[" + std::to_string(index) + R"(],"ty":3,"ip":0,"op":10,"st":0,"ks":{}})";
+        hidden.insert(hidden.size() - 2, decoys);
+        CHECK(opens(hidden) == false);
+    }
+
+    SECTION("a key or a name written twice does not hide the heavier one")
+    {
+        std::string trims {};
+        for (int index { 0 }; index < 300; ++index)
+            trims += R"(,{"ty":"tm","s":{"a":0,"k":0},"e":{"a":0,"k":100},"o":{"a":0,"k":0}})";
+        const std::string light { R"(],"shapes":[)" };
+        CHECK(opens(shapes(drawn + trims + light)) == false);
+        CHECK(opens(shapes(light + drawn + trims)) == false);
+        CHECK(opens(shapes(drawn + trims, R"(sh\u0061pes)")) == false);
+        // 열쇠의 대소문자는 Skottie도 가린다. 형을 글로 적은 수도 Skottie에게 그 형이 아니다.
+        CHECK(opens(shapes(drawn + trims, "Shapes")));
+        CHECK(opens(effect(R"("ty":"29")")));
+    }
 }
 
 TEST_CASE("Lottie shapes whose work outgrows what is written are refused by count", "[ui][image][lottie]")
