@@ -125,8 +125,9 @@ namespace {
         slider_outline = luil::track_outline::none;
         auto& [progress_outline] { progress };
         progress_outline = luil::track_outline::none;
-        auto& [choice_outline] { choice_group };
+        auto& [choice_outline, selected_edge] { choice_group };
         choice_outline = luil::track_outline::none;
+        selected_edge = luil::segment_edge::accent;
 
         accents = luil::make_accent_list({ .default_id = u8"brand", .remove = { u8"blue" }, .items = { luil::accent_key { u8"brand", u8"브랜드", luil::make_ui_color(200, 69, 44) } } });
         return style;
@@ -181,6 +182,7 @@ TEST_CASE("The built-in style is the generated one and carries the documented de
     REQUIRE(luil::slider_style {}.outline == luil::track_outline::control_border);
     REQUIRE(luil::progress_style {}.outline == luil::track_outline::control_border);
     REQUIRE(luil::choice_group_style {}.outline == luil::track_outline::control_border);
+    REQUIRE(luil::choice_group_style {}.selected_edge == luil::segment_edge::divider);
     // 이 칸을 적지 않은 프리셋도 같은 기본값이다.
     for (const luil::style_preset_info& info : luil::shape_styles())
     {

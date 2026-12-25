@@ -127,6 +127,7 @@
         "outline": "controlBorder"
     },
     "choiceGroup": {
-        "outline": "controlBorder"
+        "outline": "controlBorder",
+        "selectedEdge": "divider"
     }
 }

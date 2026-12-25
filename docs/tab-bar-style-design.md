@@ -52,9 +52,12 @@ tree = luil::make_arranged_tree(std::move(root), slot, scale, {}, style);
 | `slider` (`slider`) | `outline` | 손잡이 오른쪽 빈 트랙의 테: `control_border`·`none` | `control_border` | `slider_config::outline` |
 | `progress` (`progress`) | `outline` | 진행 막대 트랙의 테: 위와 같다 | `control_border` | `progress_config::outline` |
 | `choice_group` (`choiceGroup`) | `outline` | 선택 묶음 트랙의 테: 위와 같다 | `control_border` | `choice_group_config::outline` |
+| | `selected_edge` (`selectedEdge`) | 고른 칸의 판에 긋는 가장자리의 색: `divider`·`control_border`·`accent` | `divider` | `choice_group_config::selected_edge` |
 
 - **기본은 컨트롤 테두리 색의 가는 테다.** 트랙의 채움은 바탕과 거의 같은 색이라 테가 빈 트랙의 자리를 보인다. 테 없는 모양은 `none`으로 고른다. 옅은 채움만 남으므로 값은 채움, 손잡이, 고른 칸이 말한다.
 - **고대비는 이 값을 보지 않고 언제나 테를 두른다.** 고대비의 트랙 채움은 창 바탕색이라 테가 없으면 트랙이 사라진다.
+- **고른 칸의 가장자리는 기본이 옅은 구분선이다.** 고른 칸을 트랙에서 더 또렷이 가르려면 `control_border`를 고른다. `accent`는 키보드 초점 고리와 비슷해 보일 수 있다. 판의 채움은 이 값이 아니라 색 테마의 `thumb_background`가 정한다. 선의 굵기와 자리는 값에 따라 달라지지 않는다.
+- **비활성 칸은 `selected_edge`의 어느 값이든 같은 그림이다.** 구분선 색으로 물러서, 또렷한 테나 강조색이 누를 수 없는 칸을 누를 수 있는 것처럼 보이게 하지 않는다. 고대비에서는 팔레트가 그 역할에 준 색을 그대로 쓴다.
 - **그림만 정한다.** 자리, 맞춤 크기, 접근성은 값에 따라 달라지지 않는다. 그래도 탭 막대처럼 배치에서 읽어 한 tree가 한 스타일을 본다.
 - 대상은 이 셋뿐이다. 색 고르기의 막대, 스위치, 스크롤 막대, 미디어 탐색 막대는 다른 그림이라 이 값을 따르지 않는다. 선택 묶음의 라디오 꼴에는 트랙이 없다.
 

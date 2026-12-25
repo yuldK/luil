@@ -525,6 +525,18 @@ namespace demo {
         add_choice_outline(u8"border", u8"가는 테 (기본)", luil::track_outline::control_border);
         add_choice_outline(u8"none", u8"테 없음", luil::track_outline::none);
         add_samples(page, u8"choice-outline", choice_row_height(metrics_of(app_style_)), std::move(choice_outlines));
+        page.gap(14.0f);
+        page.add_fit(make_sentence({ kind_text, u8"gallery/choice-edge-title" }, u8"고른 칸의 가장자리 — 더 또렷한 색을 고를 수 있다", 11.0f, luil::label_color_role::dim, 18.0f));
+        std::vector<style_sample> choice_edges {};
+        const auto add_choice_edge = [this, &choice_edges](std::u8string key, std::u8string caption, const luil::segment_edge edge) {
+            luil::choice_group_config config { sample_choice(u8"choice-edge-" + key, u8"견본 시간대, " + caption, sample_) };
+            config.selected_edge = edge;
+            choice_edges.push_back({ std::move(key), std::move(caption), std::make_unique<luil::choice_group_element>(std::move(config)) });
+        };
+        add_choice_edge(u8"divider", u8"구분선 (기본)", luil::segment_edge::divider);
+        add_choice_edge(u8"border", u8"컨트롤 테두리", luil::segment_edge::control_border);
+        add_choice_edge(u8"accent", u8"강조색", luil::segment_edge::accent);
+        add_samples(page, u8"choice-edge", choice_row_height(metrics_of(app_style_)), std::move(choice_edges));
         page.end_card();
 
         page.begin_card(u8"진행률 · " + to_u8(static_cast<int>(value_)) + u8"%");

@@ -280,7 +280,8 @@ set(slider_fields
 set(progress_fields
     "outline|outline|track_outline|${track_outlines}")
 set(choice_group_fields
-    "outline|outline|track_outline|${track_outlines}")
+    "outline|outline|track_outline|${track_outlines}"
+    "selectedEdge|selected_edge|segment_edge|divider,controlBorder,accent")
 # `metrics.fontWeights`다 (`ui_font_weights`). 값은 굵기의 이름이고 빠진 칸은 struct의 기본값이다.
 set(font_weight_names "thin,extraLight,light,regular,medium,semibold,bold,extraBold,black")
 set(font_weight_fields
