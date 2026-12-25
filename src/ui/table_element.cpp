@@ -18,6 +18,7 @@
 #include "include/core/SkTypeface.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <functional>
 #include <optional>
@@ -804,7 +805,11 @@ namespace luil {
                     return std::nullopt;
                 const float position { std::clamp(std::round(request.value), static_cast<float>(first_ + 1u), static_cast<float>(first_ + zone_keys_.size())) };
                 const std::size_t target { static_cast<std::size_t>(position) - 1u };
+                // 지금 자리로 묻는 것은 옮김이 아니라 빗장을 걸지 않는다. 플랫폼 다리가 읽기 전용인지 지금 값으로 묻는다.
                 if (target == index_)
+                    return std::vector<input_action> {};
+                // 이 발행본에서 이미 옮긴 열이다. 두 번째 옮김은 옛 순서로 셈한 것이라 앞의 옮김을 되돌릴 수 있다.
+                if (access_moved_.exchange(true))
                     return std::vector<input_action> {};
                 return std::vector<input_action> { reorder_(zone_keys_[index_ - first_], zone_keys_[target - first_]) };
             }
@@ -815,6 +820,10 @@ namespace luil {
             std::function<input_action(const std::u8string&, const std::u8string&)> reorder_ {};
             std::size_t index_ { 0 };
             std::size_t first_ { 0 };
+            // 옮김을 낸 적이 있는가다. element는 발행본마다 새로 서므로 새 발행본에서는 다시 받는다.
+            //  - 게시한 element는 바뀌지 않는다는 규칙의 예외다. 여러 thread가 물어도 되게 atomic이다.
+            //  - 낸 메시지가 버려져도(app inbox가 찼을 때) 새 tree가 올 때까지 걸려 있다 (keyboard-reorder-design.md).
+            mutable std::atomic<bool> access_moved_ { false };
         };
 
         // 머리글 칸이다. 눌러서 정렬을 청하고, 지금 정렬 방향을 화살표로 보인다.

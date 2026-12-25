@@ -2708,8 +2708,8 @@ TEST_CASE("The header cursor ring replaces the row cursor ring", "[ui][table][ra
 TEST_CASE("Assistive technology reads a column position and sets it to reorder", "[ui][table][accessibility][table-access][table-header-keys]")
 {
     const std::shared_ptr<const luil::ui_tree> tree { published(header_config({})) };
-    const luil::ui_element& position { find(*tree, { luil::ui_element_kind::table_column_position, part(u8"name") }) };
-    const luil::access_info info { position.accessibility() };
+    const auto position_of = [](const luil::ui_tree& shown) -> const luil::ui_element& { return find(shown, { luil::ui_element_kind::table_column_position, part(u8"name") }); };
+    const luil::access_info info { position_of(*tree).accessibility() };
     REQUIRE(info.role == luil::access_role::slider);
     REQUIRE(info.name == u8"이름");
     REQUIRE(info.range.has_value());
@@ -2717,7 +2717,9 @@ TEST_CASE("Assistive technology reads a column position and sets it to reorder",
     REQUIRE(info.range->maximum == 3.0f);
     REQUIRE(info.range->value == 1.0f);
 
-    const auto set = [&position](const float value) { return luil::plan_access_request(position, { luil::access_command::set_value, value }); };
+    const auto set_on = [&position_of](const luil::ui_tree& shown, const float value) { return luil::plan_access_request(position_of(shown), { luil::access_command::set_value, value }); };
+    // 물을 때마다 새로 지은 tree다. 옮김은 발행본 하나에 한 번만 나간다.
+    const auto set = [&set_on](const float value) { return set_on(*published(header_config({})), value); };
     const std::optional<std::vector<luil::input_action>> moved { set(2.0f) };
     REQUIRE(moved.has_value());
     REQUIRE(message_at<reorder_intent>(*moved, 0) != nullptr);
@@ -2727,6 +2729,22 @@ TEST_CASE("Assistive technology reads a column position and sets it to reorder",
     REQUIRE(message_at<reorder_intent>(*set(10.0f), 0)->target == u8"revision");
     REQUIRE(set(1.0f)->empty());
     REQUIRE_FALSE(set(std::numeric_limits<float>::quiet_NaN()).has_value());
+
+    // 지금 자리로 묻는 것은 옮김이 아니다. 플랫폼 다리가 읽기 전용인지 이렇게 물으므로, 그 뒤에도 옮김은 나간다.
+    REQUIRE(set_on(*tree, 1.0f)->empty());
+    REQUIRE(set_on(*tree, 1.2f)->empty());
+    const std::optional<std::vector<luil::input_action>> first { set_on(*tree, 3.0f) };
+    REQUIRE(first.has_value());
+    REQUIRE(message_at<reorder_intent>(*first, 0) != nullptr);
+    CHECK(message_at<reorder_intent>(*first, 0)->target == u8"revision");
+    // 같은 발행본의 두 번째 옮김은 할 수 있지만 할 일이 없는 것이다. 옛 순서로 셈해 앞의 옮김을 되돌리기 때문이다.
+    const std::optional<std::vector<luil::input_action>> again { set_on(*tree, 2.0f) };
+    REQUIRE(again.has_value());
+    CHECK(again->empty());
+    CHECK(set_on(*tree, 1.0f).has_value());
+    // 빗장은 열마다의 것이다.
+    const luil::ui_element& author { find(*tree, { luil::ui_element_kind::table_column_position, part(u8"author") }) };
+    CHECK(message_at<reorder_intent>(*luil::plan_access_request(author, { luil::access_command::set_value, 3.0f }), 0) != nullptr);
 
     // 순서를 바꿀 수 없는 표에는 값이 없다.
     REQUIRE(published(make_config())->find({ luil::ui_element_kind::table_column_position, part(u8"name") }) == nullptr);
