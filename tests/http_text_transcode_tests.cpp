@@ -53,6 +53,31 @@ TEST_CASE("A broken euc-kr body keeps its text and says bytes were replaced", "[
     CHECK(body.data().size() == broken.size());
 }
 
+// 갈고리의 계약이다 (`http_text_transcoder`): 다 옮겼으면 `error`를 건드리지 않는다. 앞 글을 비우는 것은 부르는 쪽이다.
+TEST_CASE("The default transcoder leaves the error text alone when it succeeds", "[net][body]")
+{
+    const luil::net::http_text_transcoder convert { luil::net::codepage_text_transcoder() };
+    const std::vector<std::uint8_t> korean { 0xC7u, 0xD1u };
+    const std::vector<std::uint8_t> accent { 0xE9u };
+    const std::vector<std::uint8_t> wide { 0x5Cu, 0xD5u };
+
+    std::u8string error { u8"kept" };
+    CHECK(convert(korean, u8"euc-kr", error) == u8"한");
+    CHECK(convert(accent, u8"windows-1252", error) == u8"é");
+    CHECK(convert(wide, u8"utf-16le", error) == u8"한");
+    CHECK(convert({}, u8"euc-kr", error).empty());
+    CHECK(error == u8"kept");
+
+    // 앞 변환이 남긴 까닭은 다음 변환이 성공해도 남는다.
+    error.clear();
+    const std::vector<std::uint8_t> broken { 0xC7u, 0xD1u, 0x20u, 0x81u };
+    CHECK(convert(broken, u8"euc-kr", error).starts_with(u8"한 "));
+    const std::u8string reason { error };
+    CHECK(reason.empty() == false);
+    CHECK(convert(accent, u8"windows-1252", error) == u8"é");
+    CHECK(error == reason);
+}
+
 #if defined(_WIN32)
 // Android·macOS의 별칭표(net/http_engine_rules.h)는 Windows의 표와 같은 문자 집합으로 읽는다.
 TEST_CASE("The shared charset aliases agree with the Windows code page table", "[net][body]")
