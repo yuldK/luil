@@ -1383,7 +1383,7 @@ namespace luil {
     // 햅틱은 `execute_haptic`으로 곧장 넘긴다 (플랫폼의 출력이 thread를 가린다).
     // `touch_slot`이 있으면 실행 중 바뀐 터치 설정을 다음 이벤트 처리 전에 적용한다.
     // `report_key`가 있으면 표(`key_pressed_event::report_ticket`)를 단 키를 처리한 뒤 그 표와 받았는가
-    // (`interaction_controller::last_key_handled`)를 넘긴다. input thread에서 불리므로 thread-safe해야 한다.
+    // (`interaction_controller::last_key_handled`)를 넘긴다. 표를 단 글자도 넘긴다. input thread에서 불리므로 thread-safe해야 한다.
     void run_ui_input_pump(messaging::channel<raw_input_event>& input_inbox, messaging::latest_slot<std::shared_ptr<const ui_tree>>& tree_slot,
         messaging::latest_slot<surface_tree_list>& surface_tree_slot, messaging::channel<app_message>& app_inbox, messaging::latest_slot<interaction_snapshot>& interaction_slot,
         const std::function<void(ui_command)>& execute_ui_command, interaction_policy* policy = nullptr, interaction_config config = {},

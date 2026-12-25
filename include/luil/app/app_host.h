@@ -236,7 +236,8 @@ namespace luil {
             std::function<void()> app_ui_command {};
             // 클립보드 요청이 큐에 들어갔다.
             std::function<void()> clipboard {};
-            // 표를 단 키(`key_pressed_event::report_ticket`)를 input thread가 처리했다 — 받았는가와 함께다.
+            // 표를 단 키(`key_pressed_event::report_ticket`)를 input thread가 처리했다 — 받았는가와 함께다. 표를 단
+            // 글자(`character_typed_event::report_ticket`)도 같은 길로 알리고, 받았는가는 늘 참이다.
             // 내용이 표와 참거짓 하나라 큐 없이 신호가 나른다. 유실되면 그 키의 답은 오지 않는다 (플랫폼이 견딘다).
             std::function<void(std::uint64_t ticket, bool handled)> key_report {};
             // 화면 남기기·녹화 요청이 큐에 들어갔다.
@@ -304,6 +305,15 @@ namespace luil {
         {
             return current_tree_ticket_;
         }
+        // 마지막 `acquire_frame`이 집은 frame을 짓기 전에 logic이 처리를 마친 app 메시지의 표다. 보조 창, popup, 도킹 표면의
+        // tree는 frame의 목록에서 오므로 그 tree의 표는 이것이다.
+        [[nodiscard]] std::uint64_t acquired_frame_ticket() const noexcept
+        {
+            return current_frame_ticket_;
+        }
+        // app inbox가 지금까지 받은 마지막 메시지의 표다. 아직 없으면 0이다. 어느 thread에서 불러도 된다.
+        //  - 이 값까지 처리한 tree에는 지금까지 접수된 메시지가 모두 반영됐다.
+        [[nodiscard]] std::uint64_t posted_app_message_ticket() const;
         // input thread가 게시한 최신 상호작용 상태다.
         // hover·tooltip 그리기가 쓴다.
         [[nodiscard]] interaction_snapshot acquire_interaction();
@@ -342,6 +352,7 @@ namespace luil {
         std::shared_ptr<const ui_tree> current_tree_ {};
         std::uint64_t seen_tree_version_ { 0 };
         std::uint64_t current_tree_ticket_ { 0 };
+        std::uint64_t current_frame_ticket_ { 0 };
         interaction_snapshot current_interaction_ {};
         std::uint64_t seen_interaction_version_ { 0 };
         bool shut_down_ { false };

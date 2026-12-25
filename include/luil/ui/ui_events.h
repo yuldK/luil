@@ -523,6 +523,7 @@ namespace luil {
         // 0이 아니면 처리한 뒤 "누가 받았는가"를 플랫폼에 돌려줄 표다 (`run_ui_input_pump`의 `report_key`).
         // Win32가 Alt 조합에 단다 — 받은 조합이면 뒤따르는 `WM_SYSCHAR`·`WM_SYSKEYUP`을 기본 처리(경고음·메뉴
         // 모드)에 넘기지 않으려는 것이다. 처리는 input thread의 일이라 UI thread는 이 표로 답을 기다린다.
+        // 입력기 연결도 이 답을 쓴다. 키의 결과가 앱에 닿기 전에 시작한 조합을 앱이 바꾼 글로 보고 버리지 않는다.
         std::uint64_t report_ticket { 0 };
 
         // Shift를 뺀 수정자가 하나라도 눌렸는가. 눌렸으면 그 키는 앱 단축키라
@@ -564,6 +565,9 @@ namespace luil {
         // 손으로 정할 수 있다. 그래서 "연달아 친 글자"처럼 시간이 필요한 판정은
         // 이 값으로만 잴 수 있다.
         std::chrono::steady_clock::time_point time {};
+        // 0이 아니면 처리한 뒤 플랫폼에 돌려줄 표다 (`key_pressed_event::report_ticket`과 같은 규칙이고 같은 알림으로 간다).
+        // 입력기 연결이 이 글자의 결과가 앱에 닿았는지 아는 데 쓴다.
+        std::uint64_t report_ticket { 0 };
     };
 
     // 보조 기술이 논리 초점을 이 요소로 옮겨 달라고 청한다 (UIA의 SetFocus).

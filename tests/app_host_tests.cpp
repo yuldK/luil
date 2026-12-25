@@ -1193,6 +1193,43 @@ TEST_CASE("A key carrying a report ticket comes back with whether anyone took it
     REQUIRE(reports == std::vector<std::pair<std::uint64_t, bool>> { { 7u, false } });
 }
 
+// 입력기는 이 차례로 글자의 답을 안다. 알림이 온 때까지 접수된 표를 처리한 tree에는 그 글자의 결과가 실려 있다.
+TEST_CASE("A character carrying a report ticket comes back after its messages are posted", "[win32][host][key]")
+{
+    counting_driver driver {};
+    std::mutex mutex {};
+    std::vector<std::pair<std::uint64_t, bool>> reports {};
+    luil::win32::app_host::config config {};
+    config.wake.key_report = [&](const std::uint64_t ticket, const bool handled) {
+        const std::lock_guard<std::mutex> lock { mutex };
+        reports.emplace_back(ticket, handled);
+    };
+    luil::win32::app_host host { std::move(config), driver, nullptr };
+    host.post_raw_input(luil::character_typed_event { U'a' });
+    host.post_raw_input(luil::character_typed_event { .character = U'b', .report_ticket = 3u });
+    REQUIRE(wait_until([&] {
+        const std::lock_guard<std::mutex> lock { mutex };
+        return reports.empty() == false;
+    }));
+    const std::lock_guard<std::mutex> lock { mutex };
+    REQUIRE(reports == std::vector<std::pair<std::uint64_t, bool>> { { 3u, true } });
+}
+
+TEST_CASE("The posted ticket is reached by a frame built after the message", "[win32][host][inbox]")
+{
+    counting_driver driver {};
+    luil::win32::app_host host { luil::win32::app_host::config {}, driver, nullptr };
+    const std::uint64_t before { host.posted_app_message_ticket() };
+    const std::uint64_t ticket { host.post_app_message_ticketed(luil::app_message { ping_intent {} }) };
+    REQUIRE(ticket == before + 1);
+    REQUIRE(host.posted_app_message_ticket() == ticket);
+    REQUIRE(wait_until([&] {
+        static_cast<void>(host.acquire_frame());
+        return host.acquired_frame_ticket() >= ticket;
+    }));
+    REQUIRE(driver.pings.load() == 1);
+}
+
 namespace {
     struct slow_intent
     {
