@@ -25,6 +25,16 @@ namespace demo_tests {
         return std::make_shared<const luil::ui_style>(std::move(style));
     }
 
+    // 컨트롤이 기본보다 큰 스타일들이다. 손가락 크기와, 글자까지 큰 '여유' 모양을 본다.
+    [[nodiscard]] inline std::vector<std::shared_ptr<const luil::ui_style>> raised_control_styles()
+    {
+        std::vector<std::shared_ptr<const luil::ui_style>> styles { large_control_style() };
+        // 프리셋 폴더를 바꾼 빌드에는 이 모양이 없을 수 있다.
+        if (auto comfort { luil::style_preset(u8"default", u8"comfort") }; comfort != nullptr)
+            styles.push_back(std::move(comfort));
+        return styles;
+    }
+
     inline void collect_short_controls(const luil::ui_element& element, const float height, std::vector<std::string>& found)
     {
         const bool control { dynamic_cast<const luil::text_button_element*>(&element) != nullptr
