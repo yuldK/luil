@@ -4147,6 +4147,10 @@ namespace luil {
                     if (const std::optional<context_menu_target> target { element->keyboard_context_menu_target() }; target.has_value())
                     {
                         const ui_element* const chosen { target->element == ui_element_id {} ? element : focused_tree->find(target->element) };
+                        // 자신을 답했지만 자손의 초점에는 열 메뉴가 없는 요소다 (고를 수 있는 행이 없는 목록). 지나 위를 본다.
+                        if (chosen == element && element->id() != snapshot_.focused
+                            && (element->action(ui_trigger::right_click) == nullptr || element->context_menu_key_needs_focus()))
+                            continue;
                         if (chosen == nullptr || chosen->enabled() == false || chosen->action(ui_trigger::right_click) == nullptr
                             || focused_tree->within_focus_trap(chosen->id()) == false)
                             return {};
