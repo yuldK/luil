@@ -154,6 +154,50 @@ TEST_CASE("A disabled accent picker draws its swatches dimmed", "[ui][theme-pick
     }
 }
 
+TEST_CASE("A disabled swatch dims only its color and keeps its outlines in a palette color", "[ui][theme-picker][raster][high-contrast]")
+{
+    luil::accent_picker_config config {};
+    config.owner = u8"accent";
+    config.include_system = false;
+    config.selected = u8"blue";
+    config.swatch_size = 40.0f;
+    const float height { luil::accent_picker_element::height_for(config, 600.0f) };
+    luil::high_contrast_colors colors {};
+    colors.window_background = luil::make_ui_color(255, 255, 255);
+    colors.window_foreground = luil::make_ui_color(0, 0, 0);
+    colors.disabled_foreground = luil::make_ui_color(96, 96, 96);
+
+    for (const luil::color_theme theme : { luil::color_theme::high_contrast, luil::color_theme::dark, luil::color_theme::light })
+    {
+        CAPTURE(static_cast<int>(theme));
+        const bool contrast { theme == luil::color_theme::high_contrast };
+        luil::ui_color_palette palette { contrast ? luil::high_contrast_palette_for(colors) : luil::color_palette_for(theme) };
+        palette.primary_foreground = luil::make_ui_color(0, 0, 1);
+        palette.control_border = luil::make_ui_color(0, 1, 0);
+        palette.disabled_foreground = colors.disabled_foreground;
+        for (const bool enabled : { true, false })
+        {
+            CAPTURE(enabled);
+            auto picker { std::make_unique<luil::accent_picker_element>(config) };
+            picker->set_enabled(enabled);
+            const luil::ui_tree tree { luil::make_arranged_tree(std::move(picker), { 0.0f, 0.0f, 1200.0f, height * 2.0f }, 2.0f) };
+            luil::testing::raster_frame frame { 1200, static_cast<int>(height * 2.0f) + 1, palette };
+            frame.set_theme(theme);
+            frame.draw(tree, {});
+            const auto bounds_of = [&tree](const std::u8string& id) { return tree.find({ luil::ui_element_kind::choice, u8"accent/" + id })->bounds(); };
+            const luil::rect_f selected { bounds_of(u8"blue") };
+            const luil::rect_f other { bounds_of(u8"rose") };
+            // 고름 고리는 견본의 색과 떨어져 있다. 왼쪽 끝에서 고리까지만 본다.
+            const luil::rect_f ring { selected.x, selected.y + selected.height / 2.0f - 6.0f, 9.0f, 12.0f };
+            CHECK(frame.contains_color(ring, enabled ? palette.primary_foreground : palette.disabled_foreground));
+            CHECK(frame.contains_color(selected, palette.primary_foreground) == enabled);
+            // 고대비의 테는 모든 견본에 서고 다른 테마에는 없다.
+            CHECK(frame.contains_color(other, palette.control_border) == (contrast && enabled));
+            CHECK(frame.contains_color(other, palette.disabled_foreground) == (contrast && enabled == false));
+        }
+    }
+}
+
 TEST_CASE("A disabled picker disables its choices and offers no Tab stop", "[ui][theme-picker]")
 {
     luil::accent_picker_config accents {};

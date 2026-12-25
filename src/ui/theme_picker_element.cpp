@@ -134,39 +134,40 @@ namespace luil {
                 const float radius { std::min(box.width, box.height) / 2.0f - 5.0f * scale };
                 if (radius <= 0.0f)
                     return;
-                // 견본의 색은 내용이라 비활성은 색을 바꾸지 않고 통째로 옅게 그린다 (color picker와 같다).
+                // 견본의 색은 내용이라 비활성은 색을 바꾸지 않고 옅게 그린다. 테, 고리, 체크는 팔레트의 역할색이라 옅게 하지
+                // 않고 비활성 글자색으로 그린다 (color picker와 같다).
                 const bool dim { enabled() == false };
-                if (dim)
-                    context.canvas.saveLayerAlphaf(nullptr, disabled_swatch_alpha);
                 // 고대비에는 강조색이 적용되지 않는다. 색은 고르는 이름표로만 쓰고, 바탕과 갈리는 일은 테가 맡는다.
                 const bool contrast { context.theme == color_theme::high_contrast };
                 const color_theme side { contrast ? (is_dark_background(context.palette.window_background) ? color_theme::dark : color_theme::light) : context.theme };
                 const ui_color color { accent_.for_theme(side).accent };
-                context.canvas.drawCircle(cx, cy, radius, solid_paint(color));
+                SkPaint fill { solid_paint(color) };
+                if (dim)
+                    fill.setAlphaf(fill.getAlphaf() * disabled_swatch_alpha);
+                context.canvas.drawCircle(cx, cy, radius, fill);
                 if (contrast)
                 {
-                    SkPaint edge { solid_paint(context.palette.control_border) };
+                    SkPaint edge { solid_paint(dim ? context.palette.disabled_foreground : context.palette.control_border) };
                     edge.setStyle(SkPaint::kStroke_Style);
                     edge.setStrokeWidth(scale);
                     context.canvas.drawCircle(cx, cy, radius - 0.5f * scale, edge);
                 }
                 if (selected_ || interaction.hovered == id())
                 {
-                    SkPaint ring { solid_paint(context.palette.primary_foreground) };
+                    SkPaint ring { solid_paint(dim ? context.palette.disabled_foreground : context.palette.primary_foreground) };
                     ring.setStyle(SkPaint::kStroke_Style);
                     ring.setStrokeWidth((selected_ ? 2.0f : 1.0f) * scale);
                     context.canvas.drawCircle(cx, cy, radius + 3.0f * scale, ring);
                 }
                 if (selected_)
                 {
-                    SkPaint tick { solid_paint(foreground_on(color)) };
+                    // 옅어진 색은 바탕에 가까워 온전한 색에 맞춘 체크 색이 읽히지 않는다.
+                    SkPaint tick { solid_paint(dim ? context.palette.disabled_foreground : foreground_on(color)) };
                     tick.setStrokeWidth(1.8f * scale);
                     tick.setStrokeCap(SkPaint::kRound_Cap);
                     context.canvas.drawLine(cx - 4.0f * scale, cy, cx - 1.0f * scale, cy + 3.0f * scale, tick);
                     context.canvas.drawLine(cx - 1.0f * scale, cy + 3.0f * scale, cx + 5.0f * scale, cy - 4.0f * scale, tick);
                 }
-                if (dim)
-                    context.canvas.restore();
             }
 
             [[nodiscard]] access_info accessibility() const override
