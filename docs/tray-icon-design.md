@@ -10,7 +10,7 @@
 
 - `Shell_NotifyIconW`는 콜백을 받을 `HWND`와 창 메시지 번호를 요구한다. 주 창 프로시저와 `WM_APP` 번호([window_messages.h](../src/win32/window_messages.h))는 라이브러리의 것이다.
 - 탐색기가 다시 뜨면 아이콘이 사라진다. 다시 달려면 `TaskbarCreated` 방송을 받아야 하고 관리자 권한 창은 UIPI 허용이 든다.
-- `ui_popup`은 표면 id 앵커만 있어 화면 좌표에 메뉴를 세울 수 없다. popup 창은 `WS_EX_NOACTIVATE`라 다른 앱을 누를 때의 닫힘을 스스로 받지 못하고, 트레이 앱이 주 창을 숨긴(`main_hidden`) 채 메뉴를 띄우면 숨은 창은 앵커가 될 수 없다.
+- `ui_popup::anchor`는 표면 id라 직접 지은 아이콘의 화면 자리에는 메뉴를 세울 수 없다. 항목에 붙이는 `ui_popup::system_anchor`([시스템 항목에 붙는 popup](popup-system-anchor-design.md))는 `ui_frame::tray`의 아이콘만 가리키고 macOS에서만 선다. popup 창은 `WS_EX_NOACTIVATE`라 다른 앱을 누를 때의 닫힘을 스스로 받지 못하고, 트레이 앱이 주 창을 숨긴(`main_hidden`) 채 메뉴를 띄우면 숨은 창은 앵커가 될 수 없다.
 - 창 아이콘은 실행 파일 리소스 id(`window_config::icon_resource`)라 실행 중 지은 그림은 `HICON`으로 옮겨야 한다. 알림 영역은 작업 표시줄의 테마(`SystemUsesLightTheme`)를 따르므로 앱 모드(`AppsUseLightTheme`)와 다를 수 있다.
 - "닫으면 트레이로 숨기고 트레이에서 끝낸다"는 `ui_frame::close`·`main_hidden`([ui_frame.h](../include/luil/app/ui_frame.h))과 `ui_command::application_exit`로 짓는다.
 
