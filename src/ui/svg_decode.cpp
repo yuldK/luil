@@ -37,6 +37,7 @@
 #include <cstdint>
 #include <iterator>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <string>
 #include <string_view>
@@ -169,8 +170,10 @@ namespace luil {
             mask,
             text,
             filter,
-            // 입력이 하나인 primitive, 그 가운데 흐림과 반지름을 적은 `feMorphology`와 색 표를 쓰는 것, 입력이 둘인 primitive다.
+            // 입력이 하나인 primitive와 입력을 받지 않는 것, 하나를 받는 것 가운데 흐림과 반지름을 적은 `feMorphology`와 색 표를
+            // 쓰는 것, 입력이 둘인 primitive다.
             primitive,
+            source_primitive,
             blur,
             morphology,
             transfer,
@@ -225,6 +228,8 @@ namespace luil {
             // 어느 것을 부를지 따지지 않고 모두를 잰다 — 모듈이 세우지 않는 요소의 `id`는 부르지 않는다.
             std::unordered_map<std::string, std::uint32_t> names {};
             std::vector<std::vector<std::uint32_t>> definitions {};
+            // 이름마다, 빈칸을 넣어 적은 자리가 있는가다. 모듈은 그것을 빈칸이 없는 이름과 다른 이름으로 읽는다.
+            std::vector<bool> spaced {};
             // `style`을 모듈과 똑같이 읽을 수 없는가 (`visit_style`).
             bool unreadable_style { false };
             // 방금 훑은 요소의 `style`에 이름이나 값이 빈 선언이 있는가.
@@ -255,9 +260,15 @@ namespace luil {
                     key.push_back(character);
             if (id.empty())
                 return no_svg_index;
+            const bool spaced { key.size() != id.size() };
             const auto [found, added] { structure.names.try_emplace(std::move(key), static_cast<std::uint32_t>(structure.definitions.size())) };
             if (added)
+            {
                 structure.definitions.emplace_back();
+                structure.spaced.push_back(false);
+            }
+            if (spaced)
+                structure.spaced[found->second] = true;
             return found->second;
         }
 
@@ -300,15 +311,14 @@ namespace luil {
                 return svg_element_kind::merge_node;
             if (name == "feGaussianBlur")
                 return svg_element_kind::blur;
+            if (name == "feFlood" || name == "feImage" || name == "feTurbulence")
+                return svg_element_kind::source_primitive;
             constexpr std::string_view primitives[] {
                 "feColorMatrix",
                 "feDiffuseLighting",
-                "feFlood",
-                "feImage",
                 "feMorphology",
                 "feOffset",
                 "feSpecularLighting",
-                "feTurbulence",
             };
             return std::ranges::find(primitives, name) != std::end(primitives) ? svg_element_kind::primitive : svg_element_kind::other;
         }
@@ -897,10 +907,8 @@ namespace luil {
             double spreads { 0.0 };
             double spread_weight { 0.0 };
             double morphologies { 0.0 };
-            // 몇째 primitive의 결과인가다. 0이면 primitive의 결과가 아니다.
+            // 결과의 번호다 (`svg_filter_result`). 0이면 primitive의 결과가 아니다.
             std::uint32_t order { 0 };
-            // 이 결과를 한 번 얻으며 morphology가 든 사슬을 그리는 일이다. 저마다 다른 primitive가 받으면 받는 만큼 센다.
-            double morphology_work { 0.0 };
             // 이 결과를 한 번 얻으며 primitive를 그리는 수다. 같은 결과를 두 번 받으면 두 번 센다.
             double evaluations { 0.0 };
             // 이 결과를 한 번 얻으며 요소의 칠을 그리는 수와, 요소 자신도 받는가다.
@@ -912,6 +920,24 @@ namespace luil {
             double drawn_paints { 0.0 };
             // 이어받은 흐림과 morphology의 일이다 (요소 수로 바꾼 값).
             double spread_work { 0.0 };
+        };
+
+        // filter 안의 결과 하나를 마지막 결과까지 몇 번 그리는지 세는 것이다.
+        struct svg_filter_result
+        {
+            // 마지막으로 받은 결과의 번호다.
+            std::uint32_t receiver { 0 };
+            // 흐림이나 morphology면 사슬에 더한 일이고, 그 사슬에 morphology가 있는가다.
+            double added { 0.0 };
+            bool heavy { false };
+            double drawn { 0.0 };
+        };
+
+        // `receiver`가 `result`를 받는다.
+        struct svg_filter_input
+        {
+            std::uint32_t receiver { 0 };
+            std::uint32_t result { 0 };
         };
 
         // 흐림과 morphology를 이은 사슬 하나의 일이다. 모두 같은 것이면 하나의 값에 이은 수의 세제곱을 곱한 것이다.
@@ -929,9 +955,10 @@ namespace luil {
         //  - 이름을 모르는 입력은 바로 앞의 결과를 받는 것으로 본다. 같은 이름을 거듭 쓰면 큰 쪽이다.
         //  - 색 표는 어느 primitive를 지나도 남는 것으로 본다. 새로 그려 비우는 primitive도 값에 따라(흐림의
         //    크기가 0일 때 따위) 입력을 그대로 넘긴다.
-        //  - 흐림만 이은 것은 가장 긴 사슬 하나로 센다. morphology가 든 사슬은 하나하나가 무거워 나란한 것을 더하고, 결과를
-        //    거듭 받으면 받는 만큼 센다. primitive 하나가 같은 결과를 두 입력으로 받는 것은 한 번이다 — Skia가 한 번 그려
-        //    함께 쓴다.
+        //  - 흐림만 이은 것은 가장 긴 사슬 하나로 센다. morphology가 든 사슬은 하나하나가 무거워 나란한 것을 더한다.
+        //  - 흐림이든 morphology든 여러 primitive가 한 결과를 받으면 받는 만큼 다시 그린다. primitive 하나가 같은 결과를 두
+        //    입력으로 받는 것은 한 번이다 — Skia가 한 번 그려 함께 쓴다. 몇 번 그리는지는 모듈이 그리는 대로 마지막 결과에서
+        //    거슬러 오르며 센다.
         [[nodiscard]] svg_filter_cost measure_filter(const svg_structure& structure, const svg_element& filter)
         {
             const auto widen = [](svg_filter_cost& cost, const svg_filter_cost& other) {
@@ -940,7 +967,6 @@ namespace luil {
                 cost.spreads = std::max(cost.spreads, other.spreads);
                 cost.spread_weight = std::max(cost.spread_weight, other.spread_weight);
                 cost.morphologies = std::max(cost.morphologies, other.morphologies);
-                cost.morphology_work = std::max(cost.morphology_work, other.morphology_work);
                 cost.evaluations = std::max(cost.evaluations, other.evaluations);
                 cost.paints = std::max(cost.paints, other.paints);
                 cost.source = cost.source || other.source;
@@ -952,26 +978,31 @@ namespace luil {
             // 가장 무거운 사슬 하나와, morphology가 든 사슬을 적은 만큼 모두 더한 것이다.
             double chained { 0.0 };
             double written { 0.0 };
-            // 결과마다 마지막으로 받은 primitive의 번호다.
-            std::vector<std::uint32_t> receivers { 0 };
+            // 결과의 번호마다의 것이다. 받는 쪽의 번호가 언제나 뒤라, `inputs`를 뒤에서부터 보면 거슬러 오르는 차례다.
+            std::vector<svg_filter_result> drawings(1);
+            std::vector<svg_filter_input> inputs {};
+            const auto take = [&drawings, &inputs](const std::uint32_t receiver, const std::uint32_t result) {
+                if (result != 0 && std::exchange(drawings[result].receiver, receiver) != receiver)
+                    inputs.push_back({ receiver, result });
+            };
             for (std::uint32_t child { filter.first_child }; child != no_svg_index; child = structure.elements[child].next_sibling)
             {
                 const svg_element& primitive { structure.elements[child] };
                 if (primitive.kind < svg_element_kind::primitive || primitive.kind == svg_element_kind::merge_node)
                     continue;
-                const std::uint32_t order { static_cast<std::uint32_t>(receivers.size()) };
+                const std::uint32_t order { static_cast<std::uint32_t>(drawings.size()) };
+                drawings.emplace_back();
                 svg_filter_cost before { .source = false };
                 // 두 입력을 받는 primitive는 둘을 그리기 하나에서 함께 읽는다.
                 std::uint32_t read_together { 0 };
                 double evaluations { 1.0 };
                 double paints { 0.0 };
-                double morphology_work { 0.0 };
                 const auto receive = [&](const svg_filter_cost& input) {
                     widen(before, input);
                     evaluations += input.evaluations;
                     paints += input.paints;
-                    if (std::exchange(receivers[input.order], order) != order)
-                        morphology_work += input.morphology_work;
+                    if (primitive.kind != svg_element_kind::source_primitive)
+                        take(order, input.order);
                     read_together = std::min(read_together, maximum_filter_textures) + input.textures;
                 };
                 const auto follow = [&](const svg_element& element, const bool two_inputs) {
@@ -1017,19 +1048,15 @@ namespace luil {
                 previous.spread_weight = before.spread_weight;
                 previous.morphologies = before.morphologies + (primitive.kind == svg_element_kind::morphology ? 1.0 : 0.0);
                 previous.order = order;
-                previous.morphology_work = morphology_work;
-                receivers.push_back(0);
                 if (primitive.kind == svg_element_kind::blur || primitive.kind == svg_element_kind::morphology)
                 {
                     previous.spreads += 1.0;
                     previous.spread_weight += primitive.kind == svg_element_kind::blur ? svg_blur_elements : svg_morphology_elements;
                     chained = std::max(chained, spread_chain_work(previous));
-                    if (previous.morphologies > 0.0)
-                    {
-                        const double added { spread_chain_work(previous) - spread_chain_work(before) };
-                        written += added;
-                        previous.morphology_work += added;
-                    }
+                    const double added { spread_chain_work(previous) - spread_chain_work(before) };
+                    drawings[order].added = added;
+                    drawings[order].heavy = previous.morphologies > 0.0;
+                    written += drawings[order].heavy ? added : 0.0;
                 }
                 previous.evaluations = evaluations;
                 previous.paints = paints;
@@ -1043,12 +1070,31 @@ namespace luil {
                 if (const auto [found, added] { results.try_emplace(primitive.result, previous) }; added == false)
                 {
                     widen(found->second, previous);
-                    found->second.order = order;
+                    const std::uint32_t earlier { std::exchange(found->second.order, order) };
+                    // 빈칸만 다르게 적은 이름은 어느 것을 받을지 모른다. 둘을 다 받는 결과를 하나 세워 그것을 받는 것으로 본다.
+                    if (structure.spaced[primitive.result])
+                    {
+                        found->second.order = static_cast<std::uint32_t>(drawings.size());
+                        drawings.emplace_back();
+                        take(found->second.order, earlier);
+                        take(found->second.order, order);
+                    }
                 }
+            }
+            drawings[previous.order].drawn = 1.0;
+            for (const svg_filter_input& input : std::views::reverse(inputs))
+                drawings[input.result].drawn += drawings[input.receiver].drawn;
+            // 가장 무거운 사슬에 다시 그리는 것을 더한 값과, morphology가 든 것을 그리는 만큼 모두 더한 값이다.
+            double redrawn { chained };
+            double heavy { 0.0 };
+            for (const svg_filter_result& result : drawings)
+            {
+                redrawn += result.added * std::max(result.drawn - 1.0, 0.0);
+                heavy += result.heavy ? result.added * result.drawn : 0.0;
             }
             largest.repeated = std::max(largest.evaluations - primitives, 0.0);
             largest.drawn_paints = largest.paints > 0.0 && largest.source ? largest.paints + 1.0 : largest.paints;
-            largest.spread_work = std::max({ chained, written, largest.morphology_work });
+            largest.spread_work = std::max({ redrawn, written, heavy });
             return largest;
         }
 
