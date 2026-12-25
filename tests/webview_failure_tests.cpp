@@ -29,7 +29,7 @@ namespace {
 
 #if LUIL_TESTS_WEBVIEW
 // 실제 WebView2 런타임을 띄운다. 창은 보이지 않고 빈 문서만 연다. 런타임이 없거나 낮은 자리에서는 건너뛴다.
-TEST_CASE("A ready webview reports surface transitions even with a zero page event budget", "[win32][webview][webview-presentation][desktop]")
+TEST_CASE("A ready webview reports surface transitions even with a zero page event budget", "[win32][webview][webview-presentation]")
 {
     REQUIRE(SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED)));
     // 건너뛰거나 중간에 실패해도 뒤의 시험에 창과 COM 상태를 남기지 않는다.
@@ -216,7 +216,7 @@ namespace {
     }
 }
 
-TEST_CASE("Immediate creation failure notifies each requested webview once", "[win32][webview][webview-failure-once][desktop]")
+TEST_CASE("Immediate creation failure notifies each requested webview once", "[win32][webview][webview-failure-once]")
 {
     verify_failures(false);
 }
