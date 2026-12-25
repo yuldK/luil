@@ -1753,3 +1753,110 @@ TEST_CASE("An open date field differs from a closed one when both borders share 
         }
     }
 }
+
+namespace {
+    // 두 탭의 막대다. `selected`가 고른 탭이다. 아이콘과 닫기 단추까지 글리프를 고루 둔다.
+    [[nodiscard]] luil::ui_tree two_tabs(const luil::tab_bar_variant variant, const char8_t* const selected)
+    {
+        luil::tab_bar_config config {};
+        config.owner = u8"tabs";
+        config.style = luil::tab_bar_style { .variant = variant };
+        config.items = {
+            { .key = u8"a", .label = u8"aaaa", .icon = 0xea83, .closable = true, .indicator = luil::tab_indicator { .kind = luil::tab_indicator_kind::dot } },
+            { .key = u8"b", .label = u8"bbbb", .icon = 0xea83, .closable = true },
+        };
+        config.selected = selected;
+        config.tab_width = 110.0f;
+        config.select = [](const std::u8string&) -> luil::input_action { return luil::make_app_action(0); };
+        config.close = [](const std::u8string&) -> luil::input_action { return luil::make_app_action(0); };
+        config.reorder = [](const std::u8string&, const std::u8string&) -> luil::input_action { return luil::make_app_action(0); };
+        return arranged(std::make_unique<luil::tab_bar_element>(std::move(config)), { 0.0f, 0.0f, 460.0f, 70.0f });
+    }
+
+    // 탭 안에서 글과 글리프만 드는 자리다. 모양마다 다른 테, 칸막이, 강조선을 비킨다.
+    [[nodiscard]] luil::rect_f tab_content(const luil::ui_tree& tree, const char8_t* const key)
+    {
+        const luil::rect_f box { tree.find({ luil::ui_element_kind::tab, key })->bounds() };
+        return { box.x + 18.0f, box.y + 20.0f, box.width - 32.0f, box.height - 34.0f };
+    }
+}
+
+TEST_CASE("High contrast draws tab labels without alpha", "[ui][raster][high-contrast][tab]")
+{
+    for (const luil::tab_bar_variant variant : { luil::tab_bar_variant::underline, luil::tab_bar_variant::connected, luil::tab_bar_variant::flat })
+    {
+        CAPTURE(static_cast<int>(variant));
+        const luil::ui_tree tree { two_tabs(variant, u8"b") };
+        const luil::rect_f tab { tree.find({ luil::ui_element_kind::tab, u8"a" })->bounds() };
+        // 아이콘 칸 뒤, 닫기 단추 앞이라 이름만 든다.
+        const luil::rect_f content { tab_content(tree, u8"a") };
+        const luil::rect_f label { content.x + 44.0f, content.y, 80.0f, content.height };
+        for (const luil::high_contrast_colors& colors : system_color_sets())
+        {
+            CAPTURE(colors.window_background);
+            const luil::ui_color_palette contrast { luil::high_contrast_palette_for(colors) };
+            const luil::testing::raster_frame frame { draw_tree(tree, contrast, luil::color_theme::high_contrast, {}) };
+            CHECK(frame.count_color(label, colors.window_foreground) > 0);
+            // 고른 탭은 글의 진하기가 아니라 바탕과 선으로 갈린다.
+            const luil::testing::raster_frame chosen { draw_tree(two_tabs(variant, u8"a"), contrast, luil::color_theme::high_contrast, {}) };
+            const int lines { chosen.count_color(tab, colors.emphasis) + chosen.count_color(tab, colors.window_foreground) };
+            CHECK(lines > frame.count_color(tab, colors.emphasis) + frame.count_color(tab, colors.window_foreground));
+        }
+
+        // 다른 테마는 고르지 않은 탭의 이름을 낮춘다.
+        for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
+        {
+            CAPTURE(static_cast<int>(theme));
+            luil::ui_color_palette palette { luil::color_palette_for(theme) };
+            palette.primary_foreground = marker;
+            CHECK(draw_tree(tree, palette, theme, {}).count_color(label, marker) == 0);
+        }
+    }
+}
+
+TEST_CASE("High contrast draws the tab being dragged in the disabled color instead of fading it", "[ui][raster][high-contrast][tab][drag]")
+{
+    for (const luil::tab_bar_variant variant : { luil::tab_bar_variant::connected, luil::tab_bar_variant::flat })
+    {
+        for (const char8_t* const selected : { u8"a", u8"b" })
+        {
+            CAPTURE(static_cast<int>(variant), selected == std::u8string_view { u8"a" });
+            const luil::ui_tree tree { two_tabs(variant, selected) };
+            const luil::ui_element_id tab { luil::ui_element_kind::tab, u8"a" };
+            const luil::ui_element_id bar { tree.root()->id() };
+            const luil::rect_f content { tab_content(tree, u8"a") };
+            const luil::rect_f other { tab_content(tree, u8"b") };
+            // 포인터가 원래 자리에 머물 때와 밖으로 나갔을 때다.
+            for (const luil::interaction_snapshot& interaction : { dragging_over(tab, bar, u8"a"), dragging_over({}, bar, u8"a") })
+            {
+                for (luil::high_contrast_colors colors : system_color_sets())
+                {
+                    // 글 가장자리의 섞인 회색과 겹치지 않는 비활성 색이다.
+                    colors.disabled_foreground = luil::make_ui_color(0, 120, 0);
+                    CAPTURE(colors.window_background, interaction.hovered == tab);
+                    const luil::ui_color_palette contrast { luil::high_contrast_palette_for(colors) };
+                    const luil::testing::raster_frame frame { draw_with_glyphs(tree, contrast, luil::color_theme::high_contrast, interaction) };
+                    CHECK(frame.count_color(content, colors.disabled_foreground) > 0);
+                    CHECK(frame.count_color(content, colors.window_foreground) == 0);
+                    CHECK(frame.count_color(content, colors.emphasis) == 0);
+                    // 비활성 글자색은 highlight 위에서 읽힌다는 보장이 없어 hover 채움을 깔지 않는다.
+                    CHECK(frame.count_color(content, colors.highlight_background) == 0);
+                    CHECK(frame.count_color(other, colors.window_foreground) > 0);
+                    CHECK(frame.count_color(other, colors.disabled_foreground) == 0);
+                }
+
+                // 다른 테마는 탭 전체를 흐린다.
+                for (const luil::color_theme theme : { luil::color_theme::dark, luil::color_theme::light })
+                {
+                    CAPTURE(static_cast<int>(theme));
+                    luil::ui_color_palette palette { luil::color_palette_for(theme) };
+                    palette.primary_foreground = marker;
+                    palette.disabled_foreground = second_marker;
+                    const luil::testing::raster_frame frame { draw_with_glyphs(tree, palette, theme, interaction) };
+                    CHECK(frame.count_color(content, second_marker) == 0);
+                    CHECK(frame.count_color(content, marker) == 0);
+                }
+            }
+        }
+    }
+}

@@ -119,7 +119,10 @@ namespace luil {
                 const float width { handle_bar_width * scale_ };
                 const float height { handle_bar_height * scale_ };
                 const SkRect bar { SkRect::MakeXYWH(box.x + (box.width - width) / 2.0f, box.y + (box.height - height) / 2.0f, width, height) };
-                context.canvas.drawRRect(SkRRect::MakeRectXY(bar, height / 2.0f, height / 2.0f), solid_paint(with_alpha(context.palette.secondary_foreground, 0.6f)));
+                // 고대비에서는 알파를 섞지 않는다. 섞은 색은 사용자가 고른 색 짝이 아니다.
+                const ui_color rest { context.palette.secondary_foreground };
+                const ui_color color { context.theme == color_theme::high_contrast ? rest : with_alpha(rest, 0.6f) };
+                context.canvas.drawRRect(SkRRect::MakeRectXY(bar, height / 2.0f, height / 2.0f), solid_paint(color));
             }
 
         private:
