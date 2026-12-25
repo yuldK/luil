@@ -386,6 +386,17 @@ if(LUIL_ENABLE_ASAN)
     endif()
     set(LUIL_INSTALL OFF)
 endif()
+# 같은 것을 clang의 UndefinedBehaviorSanitizer로 짓는다. 개발용이라 최상위 구성에서만 선다. Windows에서는 clang-cl이 짓는다
+# (docs/concepts/build-system.md의 "정의되지 않은 동작 검사").
+option(LUIL_ENABLE_UBSAN "Build luil and its tests with UndefinedBehaviorSanitizer (clang only, clang-cl on Windows)." OFF)
+if(LUIL_ENABLE_UBSAN)
+    if(LUIL_ENABLE_ASAN)
+        message(FATAL_ERROR
+            "LUIL_ENABLE_UBSAN and LUIL_ENABLE_ASAN cannot share a build: "
+            "AddressSanitizer is built with MSVC and UndefinedBehaviorSanitizer with clang.")
+    endif()
+    set(LUIL_INSTALL OFF)
+endif()
 # 바깥에서 온 바이트를 읽는 분석기의 libFuzzer 진입점을 짓는다 (tests/fuzz).
 #  - 라이브러리까지 퍼징용으로 계측하므로 제 `main`을 가진 test와 한 빌드에 두지 않는다.
 option(LUIL_BUILD_FUZZERS "Build the libFuzzer entry points (requires LUIL_ENABLE_ASAN, excludes LUIL_BUILD_TESTS)." OFF)
@@ -566,6 +577,11 @@ elseif(LUIL_PLATFORM STREQUAL "ios")
         ARCHITECTURE "${LUIL_IOS_ARCHITECTURE}"
         MINIMUM_VERSION "${LUIL_MINIMUM_IOS_VERSION}"
     )
+endif()
+if(LUIL_ENABLE_UBSAN)
+    include("${LUIL_CMAKE_DIRECTORY}/compiler/clang_sanitizers.cmake")
+    luil_validate_clang_ubsan()
+    luil_enable_clang_ubsan()
 endif()
 
 # 내부 규율(경고 수준·경고를 오류로·분석)이다.

@@ -152,6 +152,16 @@
             }
         },
         {
+            "name": "vs2026-ubsan",
+            "displayName": "Visual Studio 2026 x64 clang-cl core tests with UndefinedBehaviorSanitizer (Debug)",
+            "description": "Needs the C++ Clang Compiler for Windows component of Visual Studio.",
+            "inherits": "vs2026-tests-debug",
+            "toolset": "ClangCL",
+            "cacheVariables": {
+                "LUIL_ENABLE_UBSAN": "ON"
+            }
+        },
+        {
             "name": "vs2022-fuzz",
             "displayName": "Visual Studio 2022 x64 libFuzzer entry points (Release)",
             "inherits": "vs2022-asan",
@@ -441,6 +451,14 @@
             "configuration": "Release"
         },
         {
+            "name": "vs2026-ubsan",
+            "configurePreset": "vs2026-ubsan",
+            "configuration": "Debug",
+            "targets": [
+                "luil_core_tests"
+            ]
+        },
+        {
             "name": "vs2022-fuzz",
             "configurePreset": "vs2022-fuzz",
             "configuration": "Release",
@@ -612,6 +630,17 @@
                 "exclude": {
                     "label": "^desktop$"
                 }
+            }
+        },
+        {
+            "name": "vs2026-ubsan",
+            "configurePreset": "vs2026-ubsan",
+            "configuration": "Debug",
+            "output": {
+                "outputOnFailure": true
+            },
+            "execution": {
+                "noTestsAction": "error"
             }
         },
         {
