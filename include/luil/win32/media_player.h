@@ -40,7 +40,7 @@ namespace luil::win32 {
     //  - 원본: UTF-8의 파일 경로나 URL이다.
     //  - 오류: 부른 자리에서 거절하면 `false`와 `error`다. `open`의 `true`는 요청을 받았다는 뜻이며, 그 뒤의 실패는
     //    `deliver`의 `failed` 사건(`error`·`native_error`)으로 온다. 상태가 `failed`인 동안 `snapshot()`도 같은 까닭을 담는다.
-    //    다시 `open`하면 지워진다.
+    //    다시 `open`하면 지워진다. 글은 `set_text_languages`로 고른 언어의 라이브러리 문구이고, OS가 낸 실패면 그 코드가 든다.
     //  - 닫기: `stop()`이나 소멸이다. UI thread에서 한다.
     class media_player final
     {
