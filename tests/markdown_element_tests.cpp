@@ -402,6 +402,13 @@ TEST_CASE("Tooltip dismissal and changed content cancel pressed links", "[ui][to
         static_cast<void>(controller.process(luil::pointer_pressed_event { .x = 40.0f, .y = 60.0f, .time = started + 502ms }));
         REQUIRE(controller.process(luil::pointer_released_event { .cancelled = true }).empty());
     }
+    SECTION("another button's press cancelled")
+    {
+        // 플랫폼은 쥔 단추마다 취소된 뗌을 보낸다. 다른 단추의 것은 왼쪽 누름을 거두지 않는다.
+        static_cast<void>(controller.process(luil::pointer_pressed_event { .x = 40.0f, .y = 60.0f, .time = started + 502ms }));
+        REQUIRE(controller.process(luil::pointer_released_event { .x = -10000.0f, .y = -10000.0f, .button = luil::pointer_button::middle, .time = started + 503ms, .cancelled = true }).empty());
+        REQUIRE(activated(controller.process(luil::pointer_released_event { .x = 40.0f, .y = 60.0f, .time = started + 504ms })) == u8"app:first");
+    }
     auto snapshot { controller.snapshot() };
     REQUIRE_FALSE(luil::interaction_for_surface(std::move(snapshot), u8"other-window").tooltip.has_value());
 }
