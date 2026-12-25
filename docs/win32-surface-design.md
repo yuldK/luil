@@ -124,7 +124,7 @@ Main application window는 `window_surface`에 `app_host`, popup과 secondary su
 
 | 파일 | 맡은 일 |
 | --- | --- |
-| [`win32_window.cpp`](../src/win32/win32_window.cpp) | 창 만들기, 메시지 배분, 메시지 루프, 종료, 앱 진입점 |
+| [`win32_window.cpp`](../src/win32/win32_window.cpp) | 창 만들기, 메시지 배분, 액션과 창 명령 배분, 메시지 루프, 종료, 앱 진입점 |
 | [`application_window_failures.cpp`](../src/win32/application_window_failures.cpp) | 실행 중 실패를 쌓고 알리기 |
 | [`application_window_placement.cpp`](../src/win32/application_window_placement.cpp) | 배치, 전체 화면, 레이어드 창이 미룬 배치, metrics |
 | [`application_window_repaint.cpp`](../src/win32/application_window_repaint.cpp) | 다시 그릴 표면 고르기, 예고 timer, 커서와 끌기 그림 |
@@ -138,6 +138,8 @@ Main application window는 `window_surface`에 `app_host`, popup과 secondary su
 | [`application_window_activation.cpp`](../src/win32/application_window_activation.cpp) | 초점 요청, 둘째 인스턴스, OS 알림 |
 
 창의 상태 없이 답할 수 있는 일은 class 밖에 둔다. OS 외양 읽기(`system_appearance_win32`), 첫 창의 자리(`initial_placement`), 창 클래스 등록(`surface_window_class`), 예고를 모아 timer의 지연을 정하는 일(`update_schedule`)이 그렇다.
+
+주 창의 표면(`main_surface`)도 자기 파일에 둔다. Caption chrome 위에 host가 없을 때의 대체 화면, tree가 등록한 caption 단추의 액션, 예고 걸기를 더하고, 레이어드 표시에서는 미룬 배치를 `layered_placement_host`에 물어 frame과 함께 낸다.
 
 나머지를 class 하나에 두는 까닭은 창 메시지 하나가 여러 묶음의 상태를 정해진 차례로 바꾸기 때문이다. 데이터 멤버의 선언 차례는 파괴 차례의 계약이라 파일 구분에 맞춰 옮기지 않는다.
 
