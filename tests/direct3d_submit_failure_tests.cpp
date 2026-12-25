@@ -10,10 +10,12 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 
 // 제출하지 못한 frame을 Direct3D 렌더러가 스스로 알아채는지를 실제 장치로 본다 (docs/concepts/rendering.md).
 // 렌더러 안에서 Skia 컨텍스트만 버린다. 장치는 멀쩡하므로 `Present`는 성공하고, 제출 결과를 보지 않으면 빈 화면이
-// 오류 없이 나간다. 하드웨어 어댑터가 없는 기계(가상 머신·CI)에서는 건너뛴다.
+// 오류 없이 나간다. 백버퍼를 표면으로 감싸지 못한 뒤에 다시 만드는 길도 여기서 본다.
+// 하드웨어 어댑터가 없는 기계(가상 머신·CI)에서는 건너뛴다.
 
 namespace {
     constexpr int width { 96 };
@@ -80,6 +82,18 @@ namespace {
         const luil::win32::composition_renderer* const renderer { luil::win32::renderer_composition(host) };
         return renderer != nullptr ? renderer->present_count() : std::nullopt;
     }
+
+    struct surface_setup_failure
+    {
+        luil::win32::surface_setup_fault fault { luil::win32::surface_setup_fault::none };
+        std::u8string_view message {};
+    };
+
+    // 백버퍼를 표면으로 감싸다 실패하는 두 자리와, 렌더러가 답해야 하는 오류 글의 첫머리다.
+    constexpr std::array surface_setup_failures {
+        surface_setup_failure { luil::win32::surface_setup_fault::back_buffer, u8"Failed to retrieve a Direct3D back buffer" },
+        surface_setup_failure { luil::win32::surface_setup_fault::wrap, u8"Skia failed to wrap a Direct3D back buffer as a surface." },
+    };
 
     [[nodiscard]] bool hardware_direct3d_works()
     {
@@ -204,6 +218,136 @@ TEST_CASE("A Direct3D surface that failed to resize reports errors until it is r
     REQUIRE(error.empty());
     REQUIRE(present_count(*host) == *presented + 2);
     REQUIRE(host->backend() == luil::renderer_backend::direct3d);
+}
+
+TEST_CASE("A Direct3D surface whose back buffers could not be wrapped is rebuilt by the next frame or resize", "[win32][renderer][direct3d][resize-failure][desktop]")
+{
+    if (hardware_direct3d_works() == false)
+        SKIP("There is no hardware Direct3D 12 adapter.");
+
+    // 앞의 백버퍼는 감싸고 마지막에서 실패한다. 반만 남은 표면을 온전한 것으로 여기면 다음 그리기가 없는 표면에 그린다.
+    for (const auto& [fault, message] : surface_setup_failures)
+    {
+        CAPTURE(static_cast<int>(fault));
+        const test_window window {};
+        luil::win32::composition_host composition {};
+        std::u8string error {};
+        const auto host { make_host(window, luil::renderer_mode::direct3d, {}, composition, error) };
+        REQUIRE(host != nullptr);
+        REQUIRE(host->resize(width, height, error));
+        REQUIRE(host->render(light_frame(), error));
+        const std::optional<unsigned int> presented { present_count(*host) };
+        REQUIRE(presented.has_value());
+        luil::win32::composition_renderer* const renderer { luil::win32::renderer_composition(*host) };
+        REQUIRE(renderer != nullptr);
+
+        // 여러 frame을 그려 모든 백버퍼를 한 번 넘게 쓴다.
+        const auto renders_every_back_buffer = [&](const luil::frame_state& state) {
+            error.clear();
+            const std::optional<unsigned int> before { present_count(*host) };
+            REQUIRE(before.has_value());
+            for (int frame { 0 }; frame < 3; ++frame)
+                REQUIRE(host->render(state, error));
+            REQUIRE(error.empty());
+            REQUIRE(present_count(*host) == *before + 3);
+            REQUIRE(host->backend() == luil::renderer_backend::direct3d);
+            REQUIRE_FALSE(host->used_fallback());
+        };
+
+        // 크기 변경 도중의 실패다.
+        renderer->fail_next_surface_setup(fault);
+        REQUIRE_FALSE(host->resize(width + 8, height, error));
+        REQUIRE(error.starts_with(message));
+        // 다음 그리기가 표면을 다시 만들다 또 실패하면 그 오류가 답이다.
+        luil::frame_state state { light_frame() };
+        state.width = width + 8;
+        error.clear();
+        renderer->fail_next_surface_setup(fault);
+        REQUIRE_FALSE(host->render(state, error));
+        REQUIRE(error.starts_with(message));
+        REQUIRE(present_count(*host) == presented);
+        renders_every_back_buffer(state);
+
+        // 글자 픽셀 배치를 바꾸는 frame 도중의 실패다.
+        const std::array holes { luil::pixel_rect { 0, 0, 8, 8 } };
+        state.holes = holes;
+        const std::optional<unsigned int> before_holes { present_count(*host) };
+        renderer->fail_next_surface_setup(fault);
+        REQUIRE_FALSE(host->render(state, error));
+        REQUIRE(error.starts_with(message));
+        REQUIRE(present_count(*host) == before_holes);
+        renders_every_back_buffer(state);
+
+        // 실패한 크기를 다시 요청해도 크기가 같다고 넘기지 않고 표면을 만든다.
+        renderer->fail_next_surface_setup(fault);
+        REQUIRE_FALSE(host->resize(width, height, error));
+        REQUIRE(error.starts_with(message));
+        error.clear();
+        REQUIRE(host->resize(width, height, error));
+        REQUIRE(error.empty());
+        state.width = width;
+        renders_every_back_buffer(state);
+    }
+}
+
+TEST_CASE("An automatic surface whose back buffers could not be wrapped falls back within the same call", "[win32][renderer][direct3d][resize-failure][desktop]")
+{
+    if (hardware_direct3d_works() == false)
+        SKIP("There is no hardware Direct3D 12 adapter.");
+
+    const test_window reference_window {};
+    luil::win32::composition_host composition {};
+    std::u8string error {};
+    const auto reference { make_host(reference_window, luil::renderer_mode::cpu, {}, composition, error) };
+    REQUIRE(reference != nullptr);
+    REQUIRE(reference->resize(width, height, error));
+    REQUIRE(reference->render(light_frame(), error));
+    const COLORREF expected { reference_window.gdi_pixel() };
+    REQUIRE(expected != CLR_INVALID);
+
+    const std::array holes { luil::pixel_rect { 0, 0, 8, 8 } };
+    for (const auto& [fault, message] : surface_setup_failures)
+    {
+        for (const bool during_resize : { true, false })
+        {
+            CAPTURE(static_cast<int>(fault), during_resize);
+            const test_window window {};
+            const auto host { make_host(window, luil::renderer_mode::automatic, {}, composition, error) };
+            REQUIRE(host != nullptr);
+            REQUIRE(host->resize(width, height, error));
+            REQUIRE(host->render(light_frame(), error));
+            REQUIRE(host->backend() == luil::renderer_backend::direct3d);
+            REQUIRE(window.gdi_pixel() != expected);
+            luil::win32::composition_renderer* const renderer { luil::win32::renderer_composition(*host) };
+            REQUIRE(renderer != nullptr);
+
+            luil::frame_state state { light_frame() };
+            error.clear();
+            renderer->fail_next_surface_setup(fault);
+            if (during_resize)
+            {
+                state.width = width + 8;
+                REQUIRE(host->resize(state.width, state.height, error));
+            }
+            else
+            {
+                state.holes = holes;
+                REQUIRE(host->render(state, error));
+                REQUIRE(window.gdi_pixel() == expected);
+            }
+            REQUIRE(error.starts_with(message));
+            REQUIRE(host->backend() == luil::renderer_backend::cpu);
+            REQUIRE(host->used_fallback());
+            REQUIRE(luil::win32::renderer_composition(*host) == nullptr);
+
+            // 실패가 한 번뿐이었어도 GPU로 돌아가지 않는다.
+            error.clear();
+            REQUIRE(host->render(state, error));
+            REQUIRE(error.empty());
+            REQUIRE(window.gdi_pixel() == expected);
+            REQUIRE(host->backend() == luil::renderer_backend::cpu);
+        }
+    }
 }
 
 TEST_CASE("Only the surface whose Direct3D frame failed falls back and shows the CPU frame", "[win32][renderer][direct3d][desktop]")
