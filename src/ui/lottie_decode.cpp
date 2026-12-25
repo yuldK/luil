@@ -620,6 +620,7 @@ namespace luil {
         {
             std::string_view text {};
             double limit { 0.0 };
+            const image_decode_options* options { nullptr };
             std::uint64_t checks { maximum_outline_checks };
             std::vector<lottie_outline> outlines {};
             std::vector<lottie_paint> paints {};
@@ -654,6 +655,15 @@ namespace luil {
                 const bool enough { checks >= cost };
                 checks = enough ? checks - cost : 0;
                 return enough;
+            }
+
+            // 앱이 접었는가. 접었으면 남은 윤곽도 견주지 않는다.
+            [[nodiscard]] bool cancelled()
+            {
+                if (decode_cancelled(*options) == false)
+                    return false;
+                checks = 0;
+                return true;
             }
         };
 
@@ -1327,7 +1337,8 @@ namespace luil {
             std::vector<outline_segment> places {};
             for (std::size_t index { 0 }; index < bodies.size(); ++index)
                 places.push_back({ .bounds = bodies[index].bounds, .outline = static_cast<std::uint32_t>(index) });
-            return visit_near_segments(places, list.checks, [&bodies, &visit](const outline_segment& one, const outline_segment& other) {
+            const auto stop = [&list] { return list.cancelled(); };
+            return visit_near_segments(places, list.checks, stop, [&bodies, &visit](const outline_segment& one, const outline_segment& other) {
                 if (bodies[one.outline].placed == false || bodies[other.outline].placed == false)
                     visit(std::min(one.outline, other.outline), std::max(one.outline, other.outline));
             });
@@ -1461,7 +1472,7 @@ namespace luil {
                     later.crossings += 1.0;
             };
             // 견주는 상한을 다 써도 포개진 짝은 센 데까지 쓴다.
-            whole = visit_near_segments(segments, list.checks, count_pair) && whole;
+            whole = visit_near_segments(segments, list.checks, [&list] { return list.cancelled(); }, count_pair) && whole;
 
             // 자리를 모르는 것은 더하기만 할 때, 지나는 자리가 겹치는 것끼리 모두 포개진 것으로 본다.
             double pairs { folds.pairs() * growth * growth };
@@ -1671,7 +1682,7 @@ namespace luil {
                 crossings += segments_touch(one, other) ? 1.0 : 0.0;
                 overlaps.add(one, other);
             };
-            if (visit_near_segments(segments, list.checks, count_pair) == false)
+            if (visit_near_segments(segments, list.checks, [&list] { return list.cancelled(); }, count_pair) == false)
                 return std::nullopt;
             return least + crossings * crossings / outline_crossings_per_element + overlap_work(overlaps.pairs(), overlaps.depth());
         }
@@ -1942,7 +1953,7 @@ namespace luil {
 
             std::vector<json_frame> stack {};
             std::vector<lottie_layer_link> layers {};
-            lottie_outline_list outlines { .text = text, .limit = static_cast<double>(structure.object_limit) };
+            lottie_outline_list outlines { .text = text, .limit = static_cast<double>(structure.object_limit), .options = &options };
             // 지금 든 단위와, 그 단위 밖에서 연 것의 수다.
             std::size_t current { 0 };
             std::size_t base { 0 };

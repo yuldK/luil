@@ -392,6 +392,44 @@ TEST_CASE("A cancelled svg decode stops wherever it is asked", "[ui][image][svg]
         REQUIRE(luil::decode_svg_bytes(bytes_of(with_picture), { .cancelled = cancel_after(asked, after) }, error).valid() == false);
         REQUIRE(error.kind == luil::image_decode_error_kind::cancelled);
     }
+
+    // `clipPath`의 선끼리 견주는 동안에도 묻는다. 나란한 대각선은 사각형이 모두 겹치지만 서로 만나지 않아 끝까지 견준다.
+    const auto clipped = [](const std::string& path) {
+        return svg_with("<clipPath id=\"c\"><path d=\"" + path + "\"/></clipPath><rect width=\"4\" height=\"4\" clip-path=\"url(#c)\"/>");
+    };
+    const auto diagonals = [&clipped](const int count) {
+        std::string path {};
+        for (int index { 0 }; index < count; ++index)
+            path += "M0 " + std::to_string(index) + "L" + std::to_string(count) + " " + std::to_string(index + count);
+        return clipped(path);
+    };
+    const std::string crowded { diagonals(3000) };
+    const int asked_in_all { asks(crowded) };
+    REQUIRE(asked_in_all > asks(plain) + 3);
+    for (int after { 0 }; after < asked_in_all; ++after)
+    {
+        CAPTURE(after);
+        const auto asked { std::make_shared<int>(0) };
+        luil::image_decode_error error {};
+        REQUIRE(luil::decode_svg_bytes(bytes_of(crowded), { .cancelled = cancel_after(asked, after) }, error).valid() == false);
+        REQUIRE(error.kind == luil::image_decode_error_kind::cancelled);
+        // 접은 뒤에는 남은 선도 견주지 않는다. 까닭을 가리려고 한 번 더 묻는다.
+        REQUIRE(*asked <= after + 2);
+    }
+
+    // 점이나 만난 자리만으로 상한을 넘으면 끝까지 견주지 않고 거절한다. 견준 만큼 물으므로 물은 수로 본다.
+    std::string star { "M" };
+    for (int index { 0 }; index < 9001; ++index)
+        star += (index == 0 ? "" : "L") + std::to_string(500.0 + 400.0 * std::cos(index * 3.1412436)) + " " + std::to_string(500.0 + 400.0 * std::sin(index * 3.1412436));
+    for (const auto& [text, limit] : { std::pair { diagonals(9000), std::uint64_t { 10000 } }, std::pair { diagonals(19000), std::uint64_t { 0 } }, std::pair { clipped(star), std::uint64_t { 0 } } })
+    {
+        CAPTURE(limit);
+        const auto asked { std::make_shared<int>(0) };
+        luil::image_decode_error error {};
+        REQUIRE(luil::decode_svg_bytes(bytes_of(text), { .cancelled = cancel_after(asked, 1000), .max_document_elements = limit }, error).valid() == false);
+        REQUIRE(error.kind == luil::image_decode_error_kind::unsupported_format);
+        REQUIRE(*asked <= asks(plain) + 1);
+    }
 }
 
 namespace {
@@ -1540,6 +1578,31 @@ TEST_CASE("A picture embedded in a Lottie obeys the source pixel limit", "[ui][i
         luil::image_decode_error cancelled {};
         REQUIRE(luil::decode_lottie_bytes(bytes_of(text), { .cancelled = cancel_after(asked, after) }, cancelled).valid() == false);
         REQUIRE(cancelled.kind == luil::image_decode_error_kind::cancelled);
+    }
+
+    // merge가 받는 선끼리 견주는 동안에도 묻는다.
+    std::string shapes {};
+    for (const int top : { 0, 5000 })
+    {
+        std::string points {};
+        for (int index { 0 }; index < 3000; ++index)
+            points += (index == 0 ? "[" : ",[") + std::to_string(index % 2 * 1000) + "," + std::to_string(top + index) + "]";
+        shapes += R"({"ty":"sh","ks":{"a":0,"k":{"c":true,"v":[)" + points + R"(],"i":[],"o":[]}}},)";
+    }
+    const std::string crowded { R"({"v":"5.7.0","fr":10,"ip":0,"op":10,"w":4,"h":4,"layers":[{"ty":4,"ind":1,"ip":0,"op":10,"st":0,"ks":{},"shapes":[)" + shapes + R"({"ty":"mm","mm":2},{"ty":"fl","c":{"a":0,"k":[1,0,0,1]},"o":{"a":0,"k":100}}]}]})" };
+    const auto all { std::make_shared<int>(0) };
+    error = {};
+    static_cast<void>(luil::decode_lottie_bytes(bytes_of(crowded), { .cancelled = cancel_after(all, 1000) }, error));
+    REQUIRE(error.kind != luil::image_decode_error_kind::cancelled);
+    REQUIRE(*all > 5);
+    for (int after { 0 }; after < 5; ++after)
+    {
+        CAPTURE(after);
+        const auto asked { std::make_shared<int>(0) };
+        luil::image_decode_error cancelled {};
+        REQUIRE(luil::decode_lottie_bytes(bytes_of(crowded), { .cancelled = cancel_after(asked, after) }, cancelled).valid() == false);
+        REQUIRE(cancelled.kind == luil::image_decode_error_kind::cancelled);
+        REQUIRE(*asked <= after + 2);
     }
 }
 

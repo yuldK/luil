@@ -26,6 +26,8 @@ namespace luil {
     inline constexpr double outline_overlaps_per_element { 512.0 };
     // 가로지르는 자리를 세며 견주는 선의 짝의 상한이다. 넘으면 모든 짝이 가로지르는 것으로 본다.
     inline constexpr std::uint64_t maximum_outline_checks { std::uint64_t { 1 } << 28 };
+    // 견주는 동안 멈출지를 묻는 간격이다.
+    inline constexpr std::uint64_t outline_stop_checks { std::uint64_t { 1 } << 20 };
 
     // 윤곽의 선 하나다. 곡선이면 양 끝과, 조절점을 감싼 사각형만 본다.
     struct outline_segment
@@ -177,9 +179,11 @@ namespace luil {
         }
     }
 
-    // 사각형이 겹치는 선의 짝마다 `visit`를 부른다. 선은 왼쪽부터 다시 늘어선다. `checks`를 다 쓰면 멈추고 거짓이다.
-    template <typename Visit>
-    [[nodiscard]] bool visit_near_segments(std::vector<outline_segment>& segments, std::uint64_t& checks, const Visit& visit)
+    // 사각형이 겹치는 선의 짝마다 `visit`를 부른다. 선은 왼쪽부터 다시 늘어선다. `checks`를 다 쓰거나 `stop`이 참이면 멈추고
+    // 거짓이다.
+    //  - 남은 `checks`로 간격을 재므로, 작은 것을 여러 번 견주어도 `outline_stop_checks`마다 한 번 묻는다.
+    template <typename Stop, typename Visit>
+    [[nodiscard]] bool visit_near_segments(std::vector<outline_segment>& segments, std::uint64_t& checks, const Stop& stop, const Visit& visit)
     {
         std::ranges::sort(segments, std::ranges::less {}, [](const outline_segment& part) { return part.bounds.left(); });
         for (std::size_t first { 0 }; first < segments.size(); ++first)
@@ -190,6 +194,8 @@ namespace luil {
                 if (checks == 0)
                     return false;
                 --checks;
+                if (checks % outline_stop_checks == 0 && stop())
+                    return false;
                 const outline_segment& other { segments[second] };
                 if (other.bounds.top() <= own.bounds.bottom() && own.bounds.top() <= other.bounds.bottom())
                     visit(own, other);

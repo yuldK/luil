@@ -1137,6 +1137,26 @@ namespace luil {
         // 선 하나를 다른 요소로 넘기는 일이다. `maximum_outline_checks`에서 빼므로 모으는 선의 메모리도 여기서 막힌다.
         constexpr std::uint64_t svg_segment_checks { 128 };
 
+        // 문서 하나의 윤곽을 재며 쓰는 것이다.
+        struct svg_outline_budget
+        {
+            const image_decode_options* options { nullptr };
+            // 요소 수의 상한이다.
+            double limit { 0.0 };
+            // 경로 하나가 스스로 만나는 자리의 수가 언제나 `clipPath`까지 올라가는가. 글 안에 적은 경로의 것은 글에서 버려진다.
+            bool crossings_kept { false };
+            std::uint64_t checks { maximum_outline_checks };
+
+            // 앱이 접었는가. 접었으면 남은 윤곽도 견주지 않는다.
+            [[nodiscard]] bool cancelled()
+            {
+                if (decode_cancelled(*options) == false)
+                    return false;
+                checks = 0;
+                return true;
+            }
+        };
+
         // 선 말고는 모두 옮겨 적고, 선은 상한이 남았을 때만 옮긴다. 하나를 `use` 여럿이 부르면 부를 때마다 옮긴다.
         [[nodiscard]] svg_outline borrow_outline(const svg_outline& other, std::uint64_t& checks)
         {
@@ -1151,7 +1171,10 @@ namespace luil {
 
         // 윤곽의 점과 스스로 가로지르는 자리를 센다. 곡선은 조절점을 감싼 사각형이 겹치면 가로지르는 것으로 본다. 한 경로가 같은
         // 선을 거듭 지나면 겹친 짝의 일을 더한다.
-        void measure_path(const SkPath& path, svg_outline& outline, std::uint64_t& checks)
+        //
+        // 이미 상한을 넘었으면 더 견주지 않는다. 거절을 앞당길 뿐 열리는 문서는 달라지지 않는다: `clipPath`는 자식이 하나여도 점² × 3
+        // ÷ 1024를 더하고, 만난 자리와 겹친 짝은 견줄수록 늘기만 하며, 겹친 선이 있으면 포개진 깊이는 2보다 작지 않다.
+        void measure_path(const SkPath& path, svg_outline& outline, svg_outline_budget& budget)
         {
             std::vector<outline_segment>& segments { outline.segments };
             SkPathIter iterator { path.iter() };
@@ -1165,6 +1188,11 @@ namespace luil {
             outline.crossings = outline.points * outline.points / 2.0;
             outline.bounds = path.getBounds();
             outline.placed = path.isFinite();
+            if (const double least { outline.points * outline.points * 3.0 / outline_points_per_element }; least > budget.limit)
+            {
+                outline.work = least;
+                return;
+            }
 
             std::uint64_t crossings { 0 };
             outline_overlaps overlaps { segments };
@@ -1173,7 +1201,12 @@ namespace luil {
                 outline.crossed += segments_cross(one, other) ? 1.0 : 0.0;
                 overlaps.add(one, other);
             };
-            if (visit_near_segments(segments, checks, count_pair))
+            const auto stop = [&budget, &crossings, &overlaps] {
+                const double met { static_cast<double>(crossings) };
+                return budget.cancelled() || overlap_work(overlaps.pairs(), 2.0) > budget.limit || (budget.crossings_kept && met * met / outline_crossings_per_element > budget.limit);
+            };
+            // 멈추면 만나는 자리는 모든 짝이 가로지르는 것으로 남는다.
+            if (visit_near_segments(segments, budget.checks, stop, count_pair))
                 outline.crossings = static_cast<double>(crossings);
             outline.work = overlap_work(overlaps.pairs(), overlaps.depth());
         }
@@ -1255,7 +1288,7 @@ namespace luil {
             std::optional<SkMatrix> transform { SkMatrix::I() };
         };
 
-        [[nodiscard]] svg_placed_outline read_outline(const svg_structure& structure, const svg_element& element, std::uint64_t& checks)
+        [[nodiscard]] svg_placed_outline read_outline(const svg_structure& structure, const svg_element& element, svg_outline_budget& budget)
         {
             svg_placed_outline result {};
             std::vector<std::string> data {};
@@ -1331,7 +1364,7 @@ namespace luil {
                     svg_outline outline {};
                     if (const std::optional<SkPath> path { SkParsePath::FromSVGString((element.outline == svg_outline_kind::points ? "M" + written : written).c_str()) }; path.has_value())
                     {
-                        measure_path(*path, outline, checks);
+                        measure_path(*path, outline, budget);
                     }
                     else if (element.outline == svg_outline_kind::points)
                     {
@@ -1383,7 +1416,7 @@ namespace luil {
         //  - 자리를 아는 둘이 떨어져 있으면 서로 가로지르지 않는다. 그 밖에는 모든 선이 가로지르는 것으로 본다.
         //  - 앞에서 정말로 가로지른 자리는 합친 결과의 점이 되어, 뒤의 합치기마다 다시 거친다. 이것은 만나는 자리를 하나씩 견주어
         //    세고, 자리를 모르는 것끼리는 세지 않는다.
-        [[nodiscard]] svg_outline join_outlines(const svg_element& element, const svg_placed_outline& placed, std::vector<svg_outline>& parts, const double limit, std::uint64_t& checks)
+        [[nodiscard]] svg_outline join_outlines(const svg_element& element, const svg_placed_outline& placed, std::vector<svg_outline>& parts, svg_outline_budget& budget)
         {
             svg_outline joined { .placed = placed.transform.has_value() };
             for (const svg_outline& part : parts)
@@ -1441,27 +1474,9 @@ namespace luil {
                 return joined;
             }
             joined.work += joined.points * joined.points * (operations + 2.0) / outline_points_per_element;
-            if (joined.work > limit)
+            if (joined.work > budget.limit)
                 return joined;
 
-            gather(true);
-            std::vector<double> crossed(parts.size());
-            const auto count_pair = [&crossed](const outline_segment& one, const outline_segment& other) {
-                if (one.outline != other.outline && segments_cross(one, other))
-                    crossed[std::max(one.outline, other.outline)] += 1.0;
-            };
-            // 견주는 상한을 다 썼으면 센 데까지만 쓴다.
-            static_cast<void>(visit_near_segments(joined.segments, checks, count_pair));
-            double points { 0.0 };
-            double settled { 0.0 };
-            for (std::size_t index { 0 }; index < parts.size(); ++index)
-            {
-                points += parts[index].points;
-                joined.work += settled * (settled + 2.0 * points) / outline_points_per_element;
-                settled += parts[index].crossed + crossed[index];
-            }
-            joined.crossed = settled;
-            leave();
             for (std::size_t first { 0 }; first < parts.size(); ++first)
             {
                 for (std::size_t second { first + 1 }; second < parts.size(); ++second)
@@ -1474,11 +1489,33 @@ namespace luil {
                 }
             }
             joined.work += joined.crossings * joined.crossings / outline_crossings_per_element;
+            // 이것만으로 넘으면 선끼리 견주지 않는다.
+            if (joined.work > budget.limit)
+                return joined;
+
+            gather(true);
+            std::vector<double> crossed(parts.size());
+            const auto count_pair = [&crossed](const outline_segment& one, const outline_segment& other) {
+                if (one.outline != other.outline && segments_cross(one, other))
+                    crossed[std::max(one.outline, other.outline)] += 1.0;
+            };
+            // 견주는 상한을 다 썼으면 센 데까지만 쓴다.
+            static_cast<void>(visit_near_segments(joined.segments, budget.checks, [&budget] { return budget.cancelled(); }, count_pair));
+            double points { 0.0 };
+            double settled { 0.0 };
+            for (std::size_t index { 0 }; index < parts.size(); ++index)
+            {
+                points += parts[index].points;
+                joined.work += settled * (settled + 2.0 * points) / outline_points_per_element;
+                settled += parts[index].crossed + crossed[index];
+            }
+            joined.crossed = settled;
+            leave();
             return joined;
         }
 
         // 참조를 펼친 요소 수와 깊이가 상한 안인가. 자기를 다시 거치는 참조는 거짓이다.
-        [[nodiscard]] bool expansion_within_limits(const svg_structure& structure)
+        [[nodiscard]] bool expansion_within_limits(const svg_structure& structure, const image_decode_options& options)
         {
             enum class visit
             {
@@ -1530,8 +1567,23 @@ namespace luil {
 
             // `clipPath`가 합치는 윤곽을 아래에서 위로 잰다. 여기 닿는 것은 모두 위에서 순환이 없다고 본 뒤다.
             std::vector<svg_outline> outlines {};
-            std::uint64_t outline_checks { maximum_outline_checks };
+            svg_outline_budget budget { .options = &options, .limit = static_cast<double>(structure.element_limit) };
+            // 글이 글 아닌 것을 품거나 부르면 참이다.
+            const auto text_holds_outline = [&structure, &for_each_target, element_count] {
+                bool holds { false };
+                for (std::uint32_t index { 0 }; index < element_count && holds == false; ++index)
+                {
+                    if (structure.elements[index].outline != svg_outline_kind::text)
+                        continue;
+                    for_each_target(index, [&structure, &holds, element_count](const std::uint32_t target, const svg_reference_kind kind) {
+                        holds = holds || (kind == svg_reference_kind::content && (target >= element_count || structure.elements[target].outline != svg_outline_kind::text));
+                    });
+                }
+                return holds;
+            };
             const auto outline_work = [&](const std::uint32_t root) {
+                if (outlines.empty())
+                    budget.crossings_kept = text_holds_outline() == false;
                 outlines.resize(measured.size());
                 std::vector<std::uint32_t> waiting { root };
                 std::vector<svg_outline> parts {};
@@ -1561,7 +1613,7 @@ namespace luil {
                         {
                             const svg_outline& other { outlines[definition] };
                             if (definitions.size() == 1)
-                                outline = borrow_outline(other, outline_checks);
+                                outline = borrow_outline(other, budget.checks);
                             outline.points = std::max(outline.points, other.points);
                             outline.crossings = std::max(outline.crossings, other.crossings);
                             outline.crossed = std::max(outline.crossed, other.crossed);
@@ -1573,7 +1625,7 @@ namespace luil {
                     else
                     {
                         const svg_element& element { structure.elements[index] };
-                        svg_placed_outline placed { read_outline(structure, element, outline_checks) };
+                        svg_placed_outline placed { read_outline(structure, element, budget) };
                         parts.clear();
                         if (placed.own.points > 0.0)
                             parts.push_back(std::move(placed.own));
@@ -1581,7 +1633,7 @@ namespace luil {
                         for_each_target(index, [&](const std::uint32_t target, const svg_reference_kind kind) {
                             if (kind != svg_reference_kind::content || outlines[target].points <= 0.0)
                                 return;
-                            parts.push_back(borrow_outline(outlines[target], outline_checks));
+                            parts.push_back(borrow_outline(outlines[target], budget.checks));
                             if (target < element_count)
                                 return;
                             // `use`가 부른 것은 그 자리에 놓이지만, 자르는 윤곽은 요소의 변환을 다르게 받는다.
@@ -1589,7 +1641,7 @@ namespace luil {
                                 parts.back().placed = false;
                             called = true;
                         });
-                        outline = join_outlines(element, placed, parts, static_cast<double>(structure.element_limit), outline_checks);
+                        outline = join_outlines(element, placed, parts, budget);
                     }
                     outline.measured = true;
                 }
@@ -1716,7 +1768,7 @@ namespace luil {
             if (converted.empty())
                 converted = utf8_from_latin(text);
             svg_structure structure { .element_limit = document_element_limit(options) };
-            return scan_svg(converted.empty() ? text : std::string_view { converted }, options, structure) && expansion_within_limits(structure);
+            return scan_svg(converted.empty() ? text : std::string_view { converted }, options, structure) && expansion_within_limits(structure, options);
         }
 
         // 읽은 바이트를 SVG로 세워 한 번 기록한다.
