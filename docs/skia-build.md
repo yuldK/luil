@@ -115,8 +115,8 @@ Skia commit만으로는 판정하지 않는다. **같은 소스 commit을 다시
 
 ## 기능별 아카이브
 
-Skia 152의 win-x64 r3·android-arm64 r2부터 SVG·텍스트·Lottie·AVIF가 별도 아카이브로
-제공된다. 157 r1은 ICU가 없는 플랫폼의 텍스트 fallback을 더한다 (skia-prep
+패키지는 SVG·텍스트·Lottie·AVIF를 별도 아카이브로 담고, ICU가 없는 플랫폼의 텍스트
+fallback도 싣는다 (skia-prep
 `docs/skia-build.md` 6장). luil은 기능마다 옵션을 두고 **모두 기본은 끈다**.
 
 | 옵션 | 패키지 기능 | 아카이브 (win-x64) | 요구 인자 |
@@ -229,7 +229,7 @@ ctest --test-dir build/vs2026-tests-release -C Release -R luil_skia_init_order
 Apple의 링커는 아카이브를 순서와 무관하게 풀므로 Android의 다시 훑는 묶음이 없다. 계약의 근거는 skia-prep `docs/skia-build.md` 9장이다.
 
 
-- 157 r1은 rust 아카이브에 겹쳐 들었던 Skia 오브젝트를 패키징할 때 걷는다. `--allow-multiple-definition`은 사용하지 않으며 중복 정의가 생기면 링크가 실패한다. 아카이브끼리 서로 부르는 기호는 `$<LINK_GROUP:RESCAN,...>`의 재검색 묶음으로 푼다.
+- 패키지의 rust 아카이브에는 겹친 Skia 오브젝트가 없다. `--allow-multiple-definition`은 사용하지 않으며 중복 정의가 생기면 링크가 실패한다. 아카이브끼리 서로 부르는 기호는 `$<LINK_GROUP:RESCAN,...>`의 재검색 묶음으로 푼다.
 - `-landroid -llog`를 링크한다. 그 밖의 시스템 라이브러리는 libc·libm·libdl뿐이다.
 - 최저 API 수준은 26이다 (8.4). C++ 런타임은 NDK의 `c++_static`이다.
 - FreeType은 FTL로 고른다. 앱 문서에 FreeType을 밝힌다 (8.5).
@@ -325,7 +325,7 @@ Debug 산출물이 필요하지 않다. Visual Studio 같은 다중 구성 gener
 `features.<기능>.notices`가 그 기능을 쓸 때 실행 파일에 들어오는 구성 요소의 id를, `notices`가
 id마다 `NOTICE.md`의 절 이름을 적는다. 끈 기능의 고지(HarfBuzz·ICU·libavif·libgav1·libyuv,
 libgrapheme·Windows의 Expat)는 그 코드가 실행 파일에 없으므로 싣지 않는다. 절이 `NOTICE.md`에 없으면
-configure가 멈춘다. `NOTICE.json`이 없는 앞 판번은 전처럼 `NOTICE.md` 전체를 싣는다.
+configure가 멈춘다. `NOTICE.json`이 없는 패키지는 `NOTICE.md` 전체를 싣는다.
 
 직접 빌드한 소스 트리를 지정하면 고지를 개별 의존성 디렉터리에서 읽을 수 있다.
 이 경우 Rust 구성 요소의 고지가 완전하지 않을 수 있으며 configure가 경고한다.
