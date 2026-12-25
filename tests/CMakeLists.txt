@@ -1296,7 +1296,21 @@ endif()
 #  - `[.uia-client-move-keys]`는 실제 창을 보이는 시험이라 이 레이블로만 돈다. 실행 파일을 통째로 한 프로세스에서 돌릴 때만
 #    뒤 시험에 영향을 주어 숨긴 것이고, ctest는 시험마다 프로세스를 새로 띄운다.
 catch_discover_tests(luil_tests TEST_SPEC "~[desktop]~[.]" PROPERTIES TIMEOUT 120)
+# `desktop` 시험은 비활성 시작 정보로 띄우는 실행기로 감싼다. 창이 앞 창의 초점을 가져가지 않게 하려는 것이다.
+#  - `catch_discover_tests`는 부르는 순간의 `CROSSCOMPILING_EMULATOR`를 읽는다. 이 등록에만 걸리게 뒤에서 비운다.
+#  - 빌드 직후 시험 목록을 읽을 때도 실행기를 거치므로 먼저 지어 둔다.
+add_executable(luil_inactive_launcher inactive_launcher.cpp)
+target_link_libraries(luil_inactive_launcher PRIVATE luil_options)
+luil_disable_automatic_windows_manifest(luil_inactive_launcher)
+add_dependencies(luil_tests luil_inactive_launcher)
+set_target_properties(luil_tests PROPERTIES CROSSCOMPILING_EMULATOR "$<TARGET_FILE:luil_inactive_launcher>")
 catch_discover_tests(luil_tests TEST_SPEC "[desktop]~[.],[.uia-client-move-keys]" PROPERTIES TIMEOUT 120 LABELS "desktop")
+set_property(TARGET luil_tests PROPERTY CROSSCOMPILING_EMULATOR)
+add_test(NAME luil_inactive_launcher
+    COMMAND "${CMAKE_COMMAND}"
+        "-DLAUNCHER=$<TARGET_FILE:luil_inactive_launcher>"
+        "-DBINARY_DIR=${PROJECT_BINARY_DIR}"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/inactive_launcher_tests.cmake")
 
 add_test(NAME luil_assets_checksum
     COMMAND "${CMAKE_COMMAND}"
@@ -1407,6 +1421,7 @@ set_tests_properties(${luil_smoke_tests} PROPERTIES TIMEOUT 30 LABELS "smoke")
 
 luil_set_ide_folder("Tests"
     luil_core_tests
+    luil_inactive_launcher
     luil_messaging_asan_tests
     luil_tests)
 
