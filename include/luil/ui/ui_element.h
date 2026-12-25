@@ -1054,6 +1054,8 @@ namespace luil {
     {
         // `right_click` 액션을 실행할 요소다 (보통 지금 행·칸). 비면 답한 요소 자신이다.
         //  - 그 요소가 tree에 없거나, 꺼졌거나, `right_click` 액션이 없으면 아무 일도 없다 (키는 쓰인 것이다).
+        //  - 답한 요소 자신이고 초점이 그 자손에 있을 때만 다르다. 자신에게 `right_click`이 없거나
+        //    `set_context_menu_key_needs_focus`를 켰으면 그 요소를 지나 위의 임자를 찾는다.
         ui_element_id element {};
         // 액션 문맥의 좌표다 (표면 좌표, 물리 픽셀). 메뉴가 놓일 자리이기도 하다.
         float x { 0.0f };
@@ -1552,7 +1554,7 @@ namespace luil {
         // 기본은 거짓이다.
         //  - 초점을 쥔 채 안에 따로 커서를 두고 그 커서의 메뉴를 여는 element의 자리다 (표 본문의 머리글 커서). 답을 비워
         //    돌려주면 메뉴 키가 거기서 끝나 바깥의 메뉴가 열리지 않는다.
-        //  - `keyboard_context_menu_target`이 고른 대상에는 걸리지 않는다.
+        //  - `keyboard_context_menu_target`이 고른 다른 요소(커서 행)에는 걸리지 않는다. 자신을 답했으면 걸린다.
         void set_context_menu_key_needs_focus(bool value);
         // 포인터로 누르면 초점이 갈 곳을 다른 element로 정한다 (`pointer_focus_target`).
         //  - 합성 컨트롤이 **이미 있는 컨트롤**을 부품으로 담을 때 쓴다. 표의 체크 칸을 눌러도 초점은 표 본문에 남는다 —

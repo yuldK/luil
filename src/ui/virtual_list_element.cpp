@@ -960,7 +960,8 @@ namespace luil {
         if (config_.context_menu == nullptr)
             return std::nullopt;
         const rect_f view { area_ != nullptr ? area_->bounds() : bounds() };
-        // 커서가 없으면 목록 자신(`right_click`이 없다)을 답해 아무 일도 없게 한다.
+        // 커서가 없으면 목록 자신을 답한다. 초점이 목록에 있으면 바깥의 메뉴로 새지 않고 끝나고, 행 안의 부품에 있으면
+        // 목록을 지나 위로 간다 (`context_menu_target::element`).
         context_menu_target target { .x = view.x + view.width / 2.0f, .y = view.y + view.height / 2.0f };
         if (cursor_.has_value() == false || *cursor_ >= model().size())
             return target;

@@ -2658,6 +2658,55 @@ TEST_CASE("Keys from a control inside the table are not the header cursor's", "[
     CHECK(message_at<menu_intent>(own, 0) != nullptr);
 }
 
+TEST_CASE("The menu key of a control in a cell opens a row menu or goes on past the table", "[ui][table][keys][keyboard-context-menu]")
+{
+    // 행 메뉴와 열 메뉴를 함께 주고 행 커서는 주지 않은 표다. 바깥 판에도 메뉴가 있다.
+    const auto with_menus = [] {
+        luil::table_config config { header_config({}) };
+        config.build_cell = [](const luil::virtual_list_item& row, std::size_t, const luil::table_column& column, bool) -> std::unique_ptr<luil::ui_element> {
+            return std::make_unique<swatch_probe>(row.key + u8"/" + column.key, 0u);
+        };
+        config.column_menu = [](const std::u8string& key, const luil::ui_action_context& context) { return luil::make_app_action(menu_intent { key, context.x, context.y }); };
+        config.rows.context_menu = [](const std::u8string& key, const luil::ui_action_context&) { return luil::make_app_action(row_menu_intent { key }); };
+        return config;
+    };
+    // 메뉴를 연 행의 키다. 바깥 판의 메뉴면 "wrapper", 아무것도 열리지 않으면 빈 값이다.
+    const auto opened = [](luil::table_config config, const luil::ui_element_id& focus) -> std::u8string {
+        auto wrapper { std::make_unique<luil::panel_element>(luil::ui_element_id { kind_editor, u8"wrapper" }, luil::panel_config {}) };
+        wrapper->set_content(std::make_unique<luil::table_element>(std::move(config)));
+        wrapper->set_action(luil::ui_trigger::right_click, luil::make_message_action(row_menu_intent { u8"wrapper" }));
+        luil::interaction_controller controller {};
+        controller.set_tree(std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(wrapper), { 0.0f, 0.0f, 200.0f, 300.0f }, 1.0f, {}, &desktop_metrics())));
+        static_cast<void>(controller.process(luil::access_focus_event { focus, {}, at(5) }));
+        REQUIRE(controller.snapshot().focused == focus);
+        const std::vector<luil::input_action> actions { controller.process(luil::key_pressed_event { luil::key_code::context_menu, false, false, false, false, at(10) }) };
+        const row_menu_intent* const menu { message_at<row_menu_intent>(actions, 0) };
+        return menu != nullptr ? menu->key : std::u8string {};
+    };
+    const luil::ui_element_id button { kind_cell, u8"row-b/name" };
+    const luil::ui_element_id body { luil::ui_element_kind::virtual_list, u8"files" };
+
+    // 고를 수 있는 행의 단추에서는 그 행의 메뉴다.
+    CHECK(opened(with_menus(), button) == u8"row-b");
+
+    // 고를 수 없는 행(제목 줄)에는 자기 메뉴가 없어 본문의 커서 행이 답한다. 커서를 주지 않은 표의 커서는 고를 수 있는 첫 행이다.
+    luil::table_config heading { with_menus() };
+    heading.rows.items[1].role = luil::access_role::group;
+    CHECK(opened(heading, button) == u8"row-a");
+
+    // 고를 수 있는 행이 하나도 없으면 표를 감싼 요소의 메뉴로 넘어간다.
+    luil::table_config headings { with_menus() };
+    for (luil::virtual_list_item& item : headings.rows.items)
+        item.role = luil::access_role::group;
+    CHECK(opened(headings, button) == u8"wrapper");
+    // 머리글에 선 커서의 열 메뉴도 단추의 것이 아니다.
+    luil::table_config under_header { headings };
+    under_header.header_column = u8"name";
+    CHECK(opened(under_header, button) == u8"wrapper");
+    // 초점이 본문 자신에 있으면 바깥의 메뉴로 새지 않는다.
+    CHECK(opened(headings, body).empty());
+}
+
 TEST_CASE("The header cursor ring replaces the row cursor ring", "[ui][table][raster][table-header-keys]")
 {
     const luil::ui_color_palette palette { luil::color_palette_for(luil::color_theme::dark) };

@@ -456,6 +456,7 @@ namespace luil {
         // 키보드 컨텍스트 메뉴는 커서 행을 겨냥한다 (`context_menu`가 있을 때만).
         //  - 좌표는 행이 창에 보이는 몫의 가운데다. 행이 창 밖으로 흘러 가려졌으면 목록 창의 가운데다.
         //  - 커서가 없거나, 비활성·제목 줄 행이면 아무 일도 없다 (목록 바깥의 메뉴로 새지 않는다).
+        //  - 커서가 없는 목록(고를 수 있는 행이 하나도 없다)의 행 안 부품에 초점이 있으면 목록을 지나 바깥의 메뉴를 찾는다.
         //  - 고르기·커서·초점은 바뀌지 않는다. 행 메뉴(`context_menu`)가 그대로 불리고 문맥의 `origin`이
         //    `action_origin::keyboard_context_menu`다.
         [[nodiscard]] std::optional<context_menu_target> keyboard_context_menu_target() const override;

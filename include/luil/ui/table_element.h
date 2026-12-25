@@ -274,7 +274,8 @@ namespace luil {
         //    `header_column`도 비운다.** 편집 중(`editing`)에는 서지 않는다.
         //  - 머리글의 키는 초점이 본문 자신에 있을 때만 받는다. `build_header`의 단추나 칸 안 단추에 초점이 있으면
         //    `header_column`이 남아 있어도 그 단추에서 올라온 키는 머리글 커서가 없을 때와 같다. 행 메뉴 없이
-        //    `column_menu`만 준 표에서 칸 안 단추의 메뉴 키는 표를 감싼 요소의 메뉴로 넘어간다.
+        //    `column_menu`만 준 표에서 칸 안 단추의 메뉴 키는 표를 감싼 요소의 메뉴로 넘어간다. 행 메뉴가 있으면 그 행의
+        //    메뉴이고, 고를 수 없는 행(비활성·제목 줄)의 단추에서는 커서 행의 메뉴다. 고를 수 있는 행이 없으면 넘어간다.
         table_column_message_factory move_header_column {};
     };
 
