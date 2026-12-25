@@ -41,7 +41,12 @@ Application-window 구현이 process 또는 window-set concern을 소유하므�
 
 반환값은 optional `LRESULT`다. 값이 있으면 공통 계층이 처리했으며 `nullopt`이면 concrete surface가 main-window, caption, popup, sizing 또는 lifecycle 동작을 계속 처리한다.
 
-모든 surface의 window procedure는 `guard_window_procedure`를 지난다. Application의 factory·element·policy나 할당이 던진 예외는 여기서 진단으로 보고하고 기본 처리로 물러선다. 예외가 User32 callback 경계를 넘으면 동작이 정해지지 않으며, 같은 element가 main window에 있든 popup에 있든 결과가 같아야 하기 때문이다. `BeginPaint`와 `EndPaint`의 짝은 예외가 나도 맞는다. Close factory와 popup dismiss factory는 부르는 자리에서 따로 거둔다. 경계까지 새면 `WM_CLOSE`의 기본 처리가 window를 없애거나 나머지 popup이 닫히지 않는다.
+Application의 함수가 던진 예외는 부르는 길에 따라 다음 자리에서 거둔다.
+
+- **부르는 자리.** Host가 UI thread에서 부르는 application 함수(delegate 훅, policy, frame·popup이 실은 factory, webview의 `on_event`, caption 단추의 action)는 부르는 자리에서 거둔다. 진단 하나를 남기고 같은 message의 남은 일을 잇는다. 여기서 거두지 않으면 그 message의 남은 일이 사라진다. Close factory가 새면 `WM_CLOSE`의 기본 처리가 window를 없애고, popup dismiss factory가 새면 나머지 popup이 닫히지 않는다.
+- **COM 경계.** TSF, OLE drag, WebView2 callback, UI Automation은 window procedure를 지나지 않고 불리므로 각자의 COM 경계에서 거둔다. 예외가 이 경계를 넘으면 process가 끝나거나 OS 쪽의 상태가 어긋난다. OS에서 끌어온 것을 묻는 `accepts`·`accepts_at`과 받는 `on_drop`은 OLE drag의 경계에서 거두며, 던지면 그 끌기를 끝낸다([OS 파일 drag & drop](os-dragdrop-design.md)).
+- **마지막 그물.** 모든 surface의 window procedure는 `guard_window_procedure`를 지난다. Element의 가상 함수와 할당에서 난 예외가 여기로 온다. 진단으로 보고하고 기본 처리로 물러선다. 예외가 User32 callback 경계를 넘으면 동작이 정해지지 않으며, 같은 element가 main window에 있든 popup에 있든 결과가 같아야 하기 때문이다. `BeginPaint`와 `EndPaint`의 짝은 예외가 나도 맞는다.
+- **시작 훅은 거두지 않는다.** `on_native_window_created`와 `on_started`는 message loop가 돌기 전에 불리므로 예외가 `run_application_window`를 부른 쪽으로 나간다. Window와 thread는 거두고, 훅이 window를 부순 뒤 던졌으면 그 파괴가 남긴 종료 신호도 거둔다.
 
 Custom caption을 가진 main·secondary surface는 `caption_surface::handle_caption_message`에서 `WM_NCACTIVATE`를 함께 처리한다. 최소화되지 않은 창은 `DefWindowProcW(hwnd, WM_NCACTIVATE, wParam, -1)`에 맡겨 활성 상태 전환을 유지하면서 기본 비클라이언트 재그리기만 억제한다. 반환값도 그대로 전달한다. 비활성 요청에 무조건 0을 반환하면 전환을 거부하므로 사용하지 않는다. 최소화된 창은 원래 `lParam`으로 기본 처리한다 ([Microsoft 문서](https://learn.microsoft.com/en-us/windows/win32/winmsg/wm-ncactivate)).
 
