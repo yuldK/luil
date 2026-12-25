@@ -386,8 +386,8 @@ namespace luil::net {
                 return false;
             }
 
-            // 열린 뒤의 실패다. 받기에는 시한을 걸지 않으므로(`complete_upgrade`) 여기 오는 시한 초과는 우리가 건
-            // 값을 넘긴 것이 아니다. WinHTTP는 답 없는 상대를 TCP가 포기한 것도 같은 코드로 알린다.
+            // 연결이 열린 뒤에는 받기에 시한을 걸지 않는다(`complete_upgrade`).
+            // 이 단계에서 WinHTTP가 시한 초과를 알리면 상대가 응답을 멈춘 것으로 처리한다.
             static bool fail_opened(http_error& error, const DWORD code)
             {
                 error = make_winhttp_websocket_error(code, websocket_phase::opened);
