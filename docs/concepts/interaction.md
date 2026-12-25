@@ -108,4 +108,4 @@ controller의 설정(`interaction_config`)에는 주인이 다른 두 묶음이 
 
 앱은 Windows의 `win32::window_config::interaction`과 Android의 `android::application_config::interaction`에 값을 준다. runner는 `apply_interaction_preferences`로 옮긴 뒤 자기 칸을 채우므로 앱의 값이 시스템의 두 번 누르기 시간을 덮지 않는다. 시작할 때 정하고 실행 중에는 바꾸지 않는다.
 
-macOS와 iOS의 `application_config`에는 아직 이 칸이 없어 기본값으로 돈다. `app_host`를 직접 조립하는 앱은 `app_host::config::interaction`을 스스로 채운다.
+macOS와 iOS의 `application_config`에는 아직 이 칸이 없어 기본값으로 돈다. 창 runner를 직접 만드는 쪽은 `app_host::config::interaction`을 스스로 채운다.
