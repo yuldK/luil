@@ -432,7 +432,7 @@ namespace demo {
         diff_.caret_upstream = false;
         // 접지 않는 보기라 논리 줄이 화면 줄이다. 찾은 줄 위로 세 줄을 남기고 세운다 (넘친 값은 배치가 다듬는다).
         const float line { static_cast<float>(line_of(diff_.text, match.begin)) };
-        diff_scroll_ = std::max(0.0f, (line - 3.0f) * luil::text_area_line_height);
+        diff_scroll_ = std::max(0.0f, (line - 3.0f) * luil::text_area_element::line_height_for());
     }
 
     void workbench_page::apply_author_edit(const luil::text_edit_request& request)

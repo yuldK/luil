@@ -23,6 +23,7 @@
 #include "luil/ui/app_message.h"
 #include "luil/ui/calendar_element.h"
 #include "luil/ui/color_picker_element.h"
+#include "luil/ui/font_scale.h"
 #include "luil/ui/menu_bar_element.h"
 #include "luil/ui/menu_element.h"
 #include "luil/ui/root_element.h"
@@ -928,6 +929,39 @@ TEST_CASE("The workbench clears the header cursor when the app picks or moves ro
     REQUIRE(changes_column(driver.table(), u8"path").width == width + 60.0f);
     driver.post(demo::workbench_undo_intent {});
     REQUIRE(changes_column(driver.table(), u8"path").width == width);
+}
+
+TEST_CASE("Finding text in the workbench diff leaves three lines above it at any system text size", "[demo][workbench][font-scale]")
+{
+    struct system_font_reset
+    {
+        ~system_font_reset()
+        {
+            static_cast<void>(luil::set_system_font_sizes({}));
+        }
+    } const reset {};
+    for (const float ratio : { 1.0f, 2.25f })
+    {
+        CAPTURE(ratio);
+        std::vector<float> sizes {};
+        for (int size { 0 }; size <= 64; ++size)
+            sizes.push_back(static_cast<float>(size) * ratio);
+        REQUIRE(luil::set_system_font_sizes(std::move(sizes)));
+
+        demo::workbench_page page {};
+        send(page, demo::workbench_change_pick_intent { u8"trunk/CMakeLists.txt" });
+        const std::u8string wanted { u8"constexpr int row_height" };
+        send(page, demo::edit_intent { { .target = demo::target_workbench_find, .text = wanted } });
+        const luil::ui_tree tree { arranged(page.build(1000.0f, 700.0f, 1.0f), 1000.0f, 700.0f) };
+        const auto* const diff { dynamic_cast<const luil::text_area_element*>(tree.find({ demo::kind_workbench_diff })) };
+        REQUIRE(diff != nullptr);
+        const std::u8string_view text { diff->text_input()->text };
+        const std::size_t match { text.find(wanted) };
+        REQUIRE(match != std::u8string_view::npos);
+        const auto line { std::count(text.begin(), text.begin() + static_cast<std::ptrdiff_t>(match), u8'\n') };
+        REQUIRE(line > 3);
+        CHECK(diff->config().scroll_offset == static_cast<float>(line - 3) * diff->line_rect(static_cast<std::size_t>(line))->height);
+    }
 }
 
 TEST_CASE("A page layout names its body after the first heading and leaves it nameless without one", "[demo][scroll]")

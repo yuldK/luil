@@ -1276,6 +1276,88 @@ TEST_CASE("The text tooltip box grows with the small font so the text stays insi
     }
 }
 
+namespace {
+    void set_system_font_ratio(const float ratio)
+    {
+        std::vector<float> sizes {};
+        for (int size { 0 }; size <= 64; ++size)
+            sizes.push_back(static_cast<float>(size) * ratio);
+        REQUIRE(luil::set_system_font_sizes(std::move(sizes)));
+    }
+
+    constexpr float area_scale { 2.0f };
+    constexpr luil::rect_f area_slot { 0.0f, 0.0f, 300.0f * area_scale, 160.0f * area_scale };
+
+    [[nodiscard]] luil::testing::raster_frame draw_text_area(const std::u8string& text, const float font_size = 0.0f, std::shared_ptr<luil::text_area_wrap_cache> cache = {})
+    {
+        luil::text_area_config config {};
+        config.font_size = font_size;
+        config.wrap_cache = std::move(cache);
+        luil::text_input_view view {};
+        view.text = text;
+        const luil::ui_tree tree { luil::make_arranged_tree(
+            std::make_unique<luil::text_area_element>(luil::ui_element_id { luil::application_element_kind(1), u8"lines" }, std::move(view), std::move(config)), area_slot, area_scale)
+        };
+        luil::testing::raster_frame frame { static_cast<int>(area_slot.width), static_cast<int>(area_slot.height), luil::color_palette_for(luil::color_theme::dark), area_scale };
+        frame.set_typeface(luil::configured_ui_typeface());
+        frame.draw(tree, luil::interaction_snapshot {});
+        return frame;
+    }
+
+    // 글자가 있는 화소 줄이 이어진 덩어리의 수다. 이웃한 글 줄이 겹치거나 맞닿으면 하나로 센다.
+    [[nodiscard]] int text_bands(const luil::testing::raster_frame& frame)
+    {
+        // 글이 닿지 않는 오른쪽 열이 그 화소 줄의 바탕이다.
+        const int blank { static_cast<int>(280.0f * area_scale) };
+        int bands { 0 };
+        bool inside { false };
+        for (int y { 4 }; y < static_cast<int>(area_slot.height) - 4; ++y)
+        {
+            bool ink { false };
+            for (int x { 8 }; x < blank && ink == false; ++x)
+                ink = frame.pixel_at(x, y) != frame.pixel_at(blank, y);
+            if (ink && inside == false)
+                ++bands;
+            inside = ink;
+        }
+        return bands;
+    }
+}
+
+TEST_CASE("The lines of a text area stay apart at large system text sizes", "[ui][text-layout][native][text-area][font-scale][raster]")
+{
+    const system_font_reset reset {};
+    for (const float ratio : { 1.0f, 1.5f, 2.0f, 2.25f })
+    {
+        CAPTURE(ratio);
+        set_system_font_ratio(ratio);
+        // 세로 줄(`|`)이 글자의 위 끝과 아래 끝을 이어 한 줄이 한 덩어리다.
+        REQUIRE(text_bands(draw_text_area(u8"|뷁gjpq")) == 1);
+        CHECK(text_bands(draw_text_area(u8"|뷁gjpq\n|뷁gjpq\n|뷁gjpq")) == 3);
+    }
+}
+
+TEST_CASE("A text area cache redraws its lines when only the line height changes", "[ui][text-layout][native][text-area][font-scale][raster]")
+{
+    if (luil::ui_text_shaping_enabled() == false)
+        SKIP("Text shaping is disabled");
+
+    // 배율 2의 11과 배율 1의 22는 글자 크기가 같고 줄 높이만 다르다.
+    const std::u8string text { u8"뷁gjpq\nAgj" };
+    const system_font_reset reset {};
+    const auto cache { std::make_shared<luil::text_area_wrap_cache>() };
+    set_system_font_ratio(2.0f);
+    static_cast<void>(draw_text_area(text, 11.0f, cache));
+    set_system_font_ratio(1.0f);
+    const auto cached { draw_text_area(text, 22.0f, cache) };
+    const auto fresh { draw_text_area(text, 22.0f) };
+    int different { 0 };
+    for (int y { 0 }; y < static_cast<int>(area_slot.height); ++y)
+        for (int x { 0 }; x < static_cast<int>(area_slot.width); ++x)
+            different += cached.pixel_at(x, y) != fresh.pixel_at(x, y) ? 1 : 0;
+    CHECK(different == 0);
+}
+
 TEST_CASE("A palette filled by hand without the text and line roles still draws the focus ring and links", "[ui][theme][native][raster]")
 {
     constexpr float scale { 2.0f };
