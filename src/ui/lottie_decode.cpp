@@ -5,6 +5,7 @@
 #include "ui/image_backing.h"
 #include "ui/image_codecs.h"
 #include "ui/image_source.h"
+#include "ui/lottie_backend.h"
 #include "ui/text_shaping.h"
 
 #include "include/core/SkCanvas.h"
@@ -19,6 +20,8 @@
 #include "include/core/SkRefCnt.h"
 #include "include/core/SkSize.h"
 #include "include/core/SkSurface.h"
+#include "include/gpu/ganesh/GrRecordingContext.h"
+#include "include/gpu/ganesh/GrTypes.h"
 #include "modules/skottie/include/Skottie.h"
 #include "modules/skshaper/include/SkShaper_factory.h"
 
@@ -53,20 +56,39 @@ namespace luil {
         // 한 변의 상한이다 (svg_decode.cpp와 같은 값, 같은 이유).
         constexpr float maximum_lottie_extent { 1'000'000.0f };
 
+        // canvas가 그리는 GPU 백엔드다.
+        [[nodiscard]] lottie_backend backend_of(const SkCanvas& canvas)
+        {
+            const GrRecordingContext* const context { canvas.recordingContext() };
+            if (context == nullptr)
+                return lottie_backend::unknown;
+            switch (context->backend())
+            {
+            case GrBackendApi::kDirect3D:
+                return lottie_backend::direct3d;
+            case GrBackendApi::kMetal:
+                return lottie_backend::metal;
+            case GrBackendApi::kVulkan:
+                return lottie_backend::vulkan;
+            default:
+                return lottie_backend::unknown;
+            }
+        }
+
         // Skottie 장면 하나다.
         //
         // 장면은 시각으로 옮길 때마다 바뀐다(`seekFrameTime`). 그래서 옮기고 그리는 두 걸음을
         // 자물쇠 하나로 묶는다 — 같은 값을 두 창이 서로 다른 시각으로 함께 그릴 수 있고,
         // 그 사이에 다른 시각이 끼면 엉뚱한 장면이 그려진다.
-        //  - `on_cpu`인 장면은 언제나 CPU 표면에 그려, 다른 표면에는 그 결과를 그림 한 장으로 얹는다.
-        //    그리기 하나에 GPU 백엔드가 다루지 못할 만큼의 텍스처가 모일 수 있는 문서다
-        //    (`maximum_lottie_tables`).
+        //  - 그리기 하나에 GPU 백엔드가 다루지 못할 만큼의 텍스처가 모일 수 있는 장면은 CPU 표면에 그려, 그 결과를
+        //    그림 한 장으로 얹는다 (`draws_lottie_on_cpu`). 한도가 백엔드마다 달라 그릴 때 정한다.
         class skottie_scene final : public lottie_backing
         {
         public:
-            skottie_scene(sk_sp<skottie::Animation> animation, const bool on_cpu)
+            skottie_scene(sk_sp<skottie::Animation> animation, const std::size_t tables, const bool crowded_shader)
                 : animation_ { std::move(animation) }
-                , on_cpu_ { on_cpu }
+                , tables_ { tables }
+                , crowded_shader_ { crowded_shader }
             {
             }
 
@@ -76,7 +98,7 @@ namespace luil {
                 animation_->seekFrameTime(seconds);
                 // 픽셀이 메모리에 있는 canvas면 이미 CPU로 그린다.
                 SkPixmap pixels {};
-                if (on_cpu_ && canvas.peekPixels(&pixels) == false)
+                if (canvas.peekPixels(&pixels) == false && draws_lottie_on_cpu(backend_of(canvas), tables_, crowded_shader_))
                     draw_on_cpu(canvas, bounds);
                 else
                     animation_->render(&canvas, &bounds);
@@ -106,7 +128,9 @@ namespace luil {
             }
 
             sk_sp<skottie::Animation> animation_ {};
-            bool on_cpu_ { false };
+            // 그리기 하나에 모일 수 있는 색 표의 수와, 읽는 것이 많은 셰이더가 있는가다.
+            std::size_t tables_ { 0 };
+            bool crowded_shader_ { false };
             mutable std::mutex mutex_ {};
         };
 
@@ -129,17 +153,8 @@ namespace luil {
         constexpr std::size_t maximum_lottie_depth { 256 };
         // 효과와 레이어 스타일 하나를 몇 단으로 세는가. 그리는 도중에 그 레이어를 안에서 다시 그리는 효과가 있다.
         constexpr std::size_t lottie_effect_depth { 8 };
-        // GPU에 바로 그리는 장면에서 그리기 하나에 모일 수 있는 색 표의 상한이다. 넘으면 CPU 표면에 그린다.
-        //
-        // Skottie는 레이어의 색 효과를 바로 그리지 않고 자손의 그리기까지 내려 합치며, 그 가운데 levels·
-        // tritone·toner는 하나마다 색 표를 텍스처로 더한다. Skia의 Direct3D 12 백엔드는 그리기 하나에 텍스처
-        // 여덟까지만 다루고 넘으면 배열 밖을 읽는다 — 잡을 수 있는 실패가 아니다.
-        //  - 표가 없는 그리기도 일곱까지 쓴다: 작은 도형이나 글리프의 atlas 네 쪽, gradient, 가위의 mask, 섞을
-        //    때 읽는 바탕. 그래서 남는 하나까지만 GPU에 맡긴다.
-        //  - 색 효과를 여럿 건 문서는 흔하므로 거절하지 않는다. CPU 그리기에는 이 한도가 없다.
-        constexpr std::size_t maximum_lottie_tables { 1 };
-        // 문서가 품은 셰이더 효과 하나가 읽는 그림과 레이어의 상한이다. 까닭은 같고, 그 그리기에는 가위의
-        // mask와 바탕만 더 들어 둘을 남긴다.
+        // 문서가 품은 셰이더 효과 하나가 읽는 그림과 레이어의 상한이다. 넘으면 CPU 표면에 그린다
+        // (`draws_lottie_on_cpu`). Direct3D가 그리기 하나에 다루는 여덟에서, 가위의 mask와 바탕이 쓰는 둘을 남긴다.
         constexpr std::size_t maximum_lottie_shader_children { 6 };
         // 문서에 적은 양보다 일이 훨씬 많아지는 도형 항목의 셈이다. 객체 몇 개만큼의 일인가로 바꾸어 객체 수에
         // 더하므로 상한은 `max_document_elements` 하나다.
@@ -1195,7 +1210,7 @@ namespace luil {
             const image_pixel_size size { decoded_image_size(width > 0 ? width : 1, height > 0 ? height : 1, options) };
             const std::chrono::nanoseconds duration { std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::duration<double> { seconds }) };
 
-            ui_lottie result { image_access::lottie(std::make_shared<const skottie_scene>(std::move(animation), *tables > maximum_lottie_tables || structure.crowded_shader), size.width, size.height, duration, frame_rate) };
+            ui_lottie result { image_access::lottie(std::make_shared<const skottie_scene>(std::move(animation), *tables, structure.crowded_shader), size.width, size.height, duration, frame_rate) };
             if (result.valid() == false)
                 error = make_error(image_decode_error_kind::internal_error, u8"Failed to build the Lottie animation.");
             return result;

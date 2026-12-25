@@ -449,8 +449,10 @@ namespace luil {
     //  - 글이나 이름에 NUL(`\u0000`)이 든 파일은 `unsupported_format`이다. Skottie는 이름을 NUL까지만 읽어,
     //    상한을 재는 쪽이 다른 이름으로 읽는다. JSON에 없는 escape나 수(`inf`, `0x10`)를 적은 것, 레이어의
     //    번호나 종류를 지수나 긴 소수로 적은 것도 같은 까닭으로 거절한다.
-    //  - 색 표를 쓰는 효과(levels·tritone·toner)가 한 그림에 둘 이상 걸리는 파일은 GPU로 그리는 창에서도
-    //    그 장면을 그리는 thread의 CPU로 그린다. 보이는 것은 같다.
+    //  - 색 표를 쓰는 효과(levels·tritone·toner)가 한 그림에 많이 걸리는 파일은 GPU로 그리는 창에서도 그 장면을
+    //    그리는 thread의 CPU로 그린다. Direct3D는 표 둘부터, Metal과 Vulkan은 열부터다(levels 하나가 표
+    //    하나나 둘이다). 셰이더 효과 하나가 그림과 레이어를 일곱 이상 읽는 파일은 어느 백엔드에서나 그렇다.
+    //    보이는 것은 같다.
     //  - stack은 `load_svg_file`과 같이 512 KB 이상이어야 한다 (부르는 thread와 그리는 thread).
     //  - 밖의 자원 규칙, 품은 그림의 픽셀 상한(`max_source_pixels`), 글자 레이어의 모양 잡기는
     //    `load_svg_file`과 같다. 품은 움직이는 그림은 장을 모두 들 수 있어 장 수를 곱해 세고,

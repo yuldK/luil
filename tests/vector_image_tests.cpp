@@ -6,6 +6,7 @@
 #include "luil/ui/ui_tree.h"
 #include "raster_probe.h"
 #include "sample_image_bytes.h"
+#include "ui/lottie_backend.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -1664,6 +1665,40 @@ TEST_CASE("Blurs and shadows chained on one Lottie layer count by the cube of th
     };
     REQUIRE(opens(called(7)));
     REQUIRE(opens(called(8)) == false);
+}
+
+TEST_CASE("Each GPU backend decides how many colour tables of a Lottie it draws directly", "[ui][image][lottie]")
+{
+    // Direct3D는 넘으면 프로세스가 끝나고, Metal과 Vulkan은 그 그리기를 버린다. 모르는 백엔드는 가장 좁은 한도로 본다.
+    struct expectation
+    {
+        luil::lottie_backend backend { luil::lottie_backend::unknown };
+        std::size_t tables { 0 };
+        bool on_cpu { false };
+    };
+    constexpr expectation expectations[] {
+        { luil::lottie_backend::direct3d, 0, false },
+        { luil::lottie_backend::direct3d, 1, false },
+        { luil::lottie_backend::direct3d, 2, true },
+        { luil::lottie_backend::metal, 0, false },
+        { luil::lottie_backend::metal, 2, false },
+        { luil::lottie_backend::metal, 9, false },
+        { luil::lottie_backend::metal, 10, true },
+        { luil::lottie_backend::vulkan, 0, false },
+        { luil::lottie_backend::vulkan, 2, false },
+        { luil::lottie_backend::vulkan, 9, false },
+        { luil::lottie_backend::vulkan, 10, true },
+        { luil::lottie_backend::unknown, 0, false },
+        { luil::lottie_backend::unknown, 1, false },
+        { luil::lottie_backend::unknown, 2, true },
+    };
+    for (const expectation& expected : expectations)
+    {
+        CAPTURE(static_cast<int>(expected.backend), expected.tables);
+        REQUIRE(luil::draws_lottie_on_cpu(expected.backend, expected.tables, false) == expected.on_cpu);
+        // 읽는 것이 많은 셰이더는 백엔드를 가리지 않는다.
+        REQUIRE(luil::draws_lottie_on_cpu(expected.backend, expected.tables, true));
+    }
 }
 
 TEST_CASE("The app moves the Lottie object limit", "[ui][image][lottie]")
