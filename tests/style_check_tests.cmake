@@ -55,6 +55,20 @@ expect_check("A closing brace in a C++ file" fail)
 expect_output("A closing brace in a C++ file" "brace.cpp:2")
 file(REMOVE "${root}/brace.mm" "${root}/brace.cpp")
 
+# 숫자의 자리 구분은 문자 리터럴을 열지 않는다. 연다고 읽으면 그 뒤에서 코드와 글이 뒤집혀 위반을 놓친다.
+#  - 구분이 짝수 개면 우연히 제자리로 돌아오므로 홀수 개인 숫자로 본다.
+foreach(number IN ITEMS "1'000" "0xFFFF'FFFFu" "0b1'0" "1'000.5e-3")
+    write_source("digits.cpp" "const auto limit { ${number} };\n${closing_brace}")
+    expect_check("A closing brace after ${number}" fail)
+    expect_output("A closing brace after ${number}" "digits.cpp:3")
+endforeach()
+# 문자 리터럴 안의 괄호와 따옴표는 여전히 코드가 아니다. 위반은 그 뒤의 한 곳뿐이다.
+write_source("digits.cpp" "const char open { '{' };\nconst char8_t quote { u8'\"' };\nconst char digit { '1' };\nconst char tick { '\\'' };\n${closing_brace}")
+expect_check("A closing brace after character literals" fail)
+expect_output("A closing brace after character literals" "digits.cpp:6")
+expect_output("A closing brace after character literals" "failed: 1 violation(s)")
+file(REMOVE "${root}/digits.cpp")
+
 # 나머지 C++ 규칙은 `.mm`도 본다.
 function(expect_violation what content message)
     write_source("broken.mm" "${content}")

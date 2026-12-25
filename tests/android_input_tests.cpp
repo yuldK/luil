@@ -428,7 +428,8 @@ TEST_CASE("The system keeps its keys unless the app claims back or the volume ke
     // 음소거·미디어·카메라·전원·홈은 무엇을 받겠다고 해도 시스템의 것이다.
     const luil::android::key_claims all { true, true, true };
     for (const std::int32_t code : { AKEYCODE_VOLUME_MUTE, AKEYCODE_MUTE, AKEYCODE_MEDIA_PLAY_PAUSE, AKEYCODE_MEDIA_NEXT, AKEYCODE_HEADSETHOOK, AKEYCODE_CAMERA, AKEYCODE_FOCUS, AKEYCODE_POWER,
-             AKEYCODE_HOME, AKEYCODE_APP_SWITCH })
+             AKEYCODE_HOME, AKEYCODE_APP_SWITCH
+         })
         REQUIRE(app_takes_key(code, all) == false);
 }
 

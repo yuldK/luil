@@ -1593,7 +1593,8 @@ namespace luil::android {
                 const int below { static_cast<int>(std::lround(location.origin_y + anchor.y + anchor.height + 4.0f * scale_)) };
                 const int above { static_cast<int>(std::lround(location.origin_y + anchor.y - static_cast<float>(height) - 4.0f * scale_)) };
                 edit_menu_->bounds = { std::clamp(left, insets_.left, insets_.left + content_width() - width),
-                    std::clamp(below + height <= insets_.top + content_height() ? below : above, insets_.top, insets_.top + content_height() - height), width, height };
+                    std::clamp(below + height <= insets_.top + content_height() ? below : above, insets_.top, insets_.top + content_height() - height), width, height
+                };
                 publish_process_value(popups_visible, true);
             }
 
@@ -1802,7 +1803,8 @@ namespace luil::android {
                             added.metrics = std::move(old->metrics);
                         added.metrics.adopt(popup.metrics);
                         added.measured = popup_metrics { static_cast<float>(width), static_cast<float>(height), static_cast<float>(std::lround(popup.width * scale)),
-                            static_cast<float>(full_height), scale };
+                            static_cast<float>(full_height), scale
+                        };
                     }
                     if (frame->windows.empty() == false && warned_windows_ == false)
                     {
