@@ -1002,6 +1002,91 @@ TEST_CASE("Svg content whose work outgrows what is written is refused by count",
         REQUIRE(opens(shadows));
     }
 
+    SECTION("a morphology weighs far more than a blur")
+    {
+        // 반지름은 그릴 때의 픽셀로 정해져 문서로는 알 수 없다. 크기를 보지 않고 수로만 센다.
+        const std::string dilate { R"(<feMorphology operator="dilate" radius="60"/>)" };
+        const std::string blur { R"(<feGaussianBlur stdDeviation="60"/>)" };
+        const auto used = [](const std::string& primitives, const int users) {
+            std::string text { filter_svg(1, [&primitives](int) { return primitives; }) };
+            for (int index { 1 }; index < users; ++index)
+                text.insert(text.rfind("</svg>"), R"svg(<rect width="4" height="4" filter="url(#f)"/>)svg");
+            return text;
+        };
+        const auto chained = [](const std::string& primitive, const int count) {
+            std::string text {};
+            for (int index { 0 }; index < count; ++index)
+                text += primitive;
+            return text;
+        };
+        // 하나씩 쓰는 요소의 수와, 이은 수의 경계다. 이은 것은 앞의 것을 넓어진 면에 다시 그려 세제곱으로 센다.
+        REQUIRE(opens(used(dilate, 122)));
+        REQUIRE(opens(used(dilate, 123)) == false);
+        REQUIRE(opens(used(chained(dilate, 4), 1)));
+        REQUIRE(opens(used(chained(dilate, 5), 1)) == false);
+        REQUIRE(opens(used(chained(dilate, 3), 4)));
+        REQUIRE(opens(used(chained(dilate, 3), 5)) == false);
+        REQUIRE(opens(used(chained(dilate, 5), 1), 2'000'000));
+
+        // 반지름을 어떻게 적든 같다.
+        for (const std::string_view radius : { R"(radius="0.001")", R"(radius="0 1")", R"(radius="1,0")", R"(operator="erode" radius="9")", R"(style="radius:60")", R"(style="style:radius:60")", R"(radius="0" style="radius:60")", R"(radius="60" style="radius:0")" })
+        {
+            CAPTURE(radius);
+            const std::string primitive { "<feMorphology " + std::string { radius } + "/>" };
+            REQUIRE(opens(used(chained(primitive, 4), 1)));
+            REQUIRE(opens(used(chained(primitive, 5), 1)) == false);
+        }
+        std::string scaled { used(chained(R"(<feMorphology radius="0.6"/>)", 5), 1) };
+        scaled.insert(scaled.find("width"), R"(viewBox="0 0 0.04 0.04" )");
+        REQUIRE(opens(scaled) == false);
+        std::string transformed { used(chained(R"(<feMorphology radius="0.6"/>)", 5), 1) };
+        transformed.insert(transformed.rfind("filter="), R"svg(transform="scale(100)" )svg");
+        REQUIRE(opens(transformed) == false);
+        // 반지름이 없거나 0이면 넓히거나 깎지 않는다.
+        for (const std::string_view radius : { "", R"(radius="0")", R"(radius="0, 0.0")", R"(style="radius:0 0")" })
+        {
+            CAPTURE(radius);
+            REQUIRE(opens(used(chained("<feMorphology " + std::string { radius } + "/>", 30), 1)));
+        }
+
+        // 나란한 것은 더한다. 사이에 다른 것이 끼어도 이어진 것이다.
+        const auto beside = [](const int count) {
+            std::string text {};
+            std::string nodes {};
+            for (int index { 0 }; index < count; ++index)
+            {
+                text += "<feMorphology in=\"SourceGraphic\" radius=\"9\" result=\"m" + std::to_string(index) + "\"/>";
+                nodes += "<feMergeNode in=\"m" + std::to_string(index) + "\"/>";
+            }
+            return text + "<feMerge>" + nodes + "</feMerge>";
+        };
+        REQUIRE(opens(used(beside(122), 1)));
+        REQUIRE(opens(used(beside(123), 1)) == false);
+        REQUIRE(opens(used(chained(dilate + R"(<feOffset dx="1"/>)", 5), 1)) == false);
+
+        // 결과를 두 번씩 받으면 그때마다 다시 돈다.
+        const auto doubled = [&dilate](const int length) {
+            std::string text { dilate + R"(<feOffset dx="0" result="r"/>)" };
+            for (int index { 0 }; index < length; ++index)
+                text += R"(<feOffset in="r" dx="1" result="o"/><feBlend in="r" in2="o" result="r"/>)";
+            return text;
+        };
+        REQUIRE(opens(used(doubled(6), 1)));
+        REQUIRE(opens(used(doubled(7), 1)) == false);
+
+        // 흐림과 섞어 이은 것은 한 사슬이다. 따로 세면 넷과 넷이 저마다 상한 아래다.
+        REQUIRE(opens(used(chained(blur, 4), 1)));
+        REQUIRE(opens(used(chained(dilate, 4) + chained(blur, 4), 1)) == false);
+        REQUIRE(opens(used(chained(blur, 4) + chained(dilate, 4), 1)) == false);
+        REQUIRE(opens(used(chained(dilate + blur, 3), 1)));
+        REQUIRE(opens(used(chained(dilate + blur, 4), 1)) == false);
+
+        // 윤곽을 두르는 흔한 문서다. 요소마다 하나씩 쓰거나 묶음 하나에 셋을 잇는다.
+        const std::string outline { R"(<feMorphology in="SourceAlpha" operator="dilate" radius="2" result="m"/><feFlood flood-color="#fff"/><feComposite in2="m" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>)" };
+        REQUIRE(opens(used(outline, 30)));
+        REQUIRE(opens(svg_with("<defs><filter id=\"f\">" + chained(R"(<feMorphology operator="dilate" radius="2"/>)", 3) + "</filter></defs><g filter=\"url(#f)\"><rect width=\"4\" height=\"4\"/><rect width=\"2\" height=\"2\"/></g>")));
+    }
+
     SECTION("a filter that reads the paint draws its pattern again every time")
     {
         // 도형 `shapes`개짜리 pattern으로 칠한 요소 여럿이 filter 하나를 쓴다.
