@@ -261,7 +261,7 @@ function(luil_style_numbers output_variable object_key field_pairs optional_pair
 endfunction()
 
 # 컴포넌트 스타일(`tabBar`·`popup`·`text`·`slider`·`progress`·`choiceGroup`)은 **빠져도 된다** — 앱이 LUIL_STYLE로 준 옛 JSON이 그대로 빌드되어야 하고,
-# 빠진 칸은 struct의 기본값(처음부터의 모양)이다. 낯선 키와 모르는 값은 여기서도 막는다.
+# 빠진 칸은 struct의 기본값이다. 낯선 키와 모르는 값은 여기서도 막는다.
 #  - 짝은 `key|field|enum type|허용 값들`이고 허용 값은 `,`로 적는다. JSON 값은 camelCase, C++ 값은 snake_case다.
 set(palette_roles "windowBackground,surfaceBackground,inputBackground,tooltipBackground,noticeBackground,captionBackground,buttonHoverBackground,accentSoft")
 set(tab_bar_fields
