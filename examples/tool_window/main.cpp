@@ -2,17 +2,17 @@
 //
 // macOS host의 창 설정과 popup 판을 한자리에서 본다 (docs/concepts/build-system.md의 macOS 표).
 //  - 주 창은 `borderless`·`layered`·둥근 모서리다. 머릿줄은 `caption_element`이고 앱 단추(늘 위 고정)를 담는다.
-//  - "Details"는 창 오른쪽 곁에, "List"는 창 아래로 펼쳐지는 popup이다. 둘 다 창 밖에 선다.
-//  - "Hover me"에 머무르면 곁에 미리보기 카드가 선다 (`hover_dwell`). 앱이 뒤에 있어도 선다.
+//  - "자세히"는 창 오른쪽 곁에, "목록"은 창 아래로 펼쳐지는 popup이다. 둘 다 창 밖에 선다.
+//  - "여기에 머무르기"에 머무르면 곁에 미리보기 카드가 선다 (`hover_dwell`). 앱이 뒤에 있어도 선다.
 //  - `--tray`면 메뉴 막대에 상태 항목을 세우고, 누르면 그 항목 아래에 끝을 맞춘 popup이 선다 (`ui_popup::system_anchor`).
 //    판의 단추로 주 창을 숨기고, 항목 글을 늘이고, 항목을 거둔다 (popup-system-anchor-design.md).
-//  - popup은 실제 크기·배율을 받아(`ui_popup::metrics`) 그 배율로 tree를 배치한다. 판의 "Taller"는 판을 화면보다 길게 늘여
+//  - popup은 실제 크기·배율을 받아(`ui_popup::metrics`) 그 배율로 tree를 배치한다. 판의 "판 늘이기"는 판을 화면보다 길게 늘여
 //    보이는 영역과 내용이 갈리게 한다 (popup-metrics-design.md).
 //  - `--fields`면 글 칸과 단축키 잡기 칸을 더하고, `--windows`면 독립 보조 창(`free`)과 소유된 보조 창(`owned`)을 함께 연다.
 //    둘 다 메뉴 막대의 단축키(가리기·최소화)를 볼 때 쓴다. 앱에 온 키(`key …`)와 주 창의 닫힘 훅(`close hook`)도 적는다.
 //  - 배치 보고·끌기 중 자리 고치기·popup 최종 자리·popup metrics를 stderr에 `luil tool:` 줄로 적는다. tests/macos의 입력 대본이 그 줄을 본다.
 //
-// 인자: --smoke-test, --tray, --keep-popups(Details 카드가 활성 전환에 닫히지 않는다), --titled(시스템 제목 막대), --opaque(불투명 바탕), --click-through(알파 0 자리의 누름을 뒤로), --topmost, --all-spaces, --accessory, --active-hover,
+// 인자: --smoke-test, --tray, --keep-popups("자세히" 카드가 활성 전환에 닫히지 않는다), --titled(시스템 제목 막대), --opaque(불투명 바탕), --click-through(알파 0 자리의 누름을 뒤로), --topmost, --all-spaces, --accessory, --active-hover,
 //       --fields, --windows, --no-standard-menu(가리기·최소화 항목과 단축키를 끈다), --language=<태그>(라이브러리 글의 언어. Command+L이 ko와 en을 바꾼다),
 //       --placement=x,y,w,h[,max], --position=x,y, --clamp-top=<y>(끌기 중 창 위 끝의 하한)
 
@@ -341,7 +341,7 @@ namespace tool {
                     log("tray main hidden");
                     break;
                 case tray_command::longer_text:
-                    tray_text_ = u8"tool · a much longer status text";
+                    tray_text_ = u8"tool · 훨씬 길게 늘인 상태 글";
                     log("tray text longer");
                     break;
                 case tray_command::remove_icon:
@@ -399,13 +399,13 @@ namespace tool {
             // 머릿줄이다. 제목 막대가 있는 창에서는 자리를 차지하지 않고, 앱 단추는 시스템 제목 막대에 선다.
             luil::caption_config caption_config {};
             caption_config.title = u8"tool";
-            caption_config.minimize_tooltip = u8"Minimize";
-            caption_config.maximize_tooltip = u8"Zoom";
-            caption_config.close_tooltip = u8"Close";
+            caption_config.minimize_tooltip = u8"최소화";
+            caption_config.maximize_tooltip = u8"최대화 / 복원";
+            caption_config.close_tooltip = u8"닫기";
             caption_config.app_buttons.push_back(luil::caption_app_button {
                 .key = u8"pin",
                 .glyph = pinned_ ? luil::codicons::icon_pinned : luil::codicons::icon_pin,
-                .tooltip = pinned_ ? u8"Unpin" : u8"Keep on top",
+                .tooltip = pinned_ ? u8"늘 위 고정 풀기" : u8"늘 위에 고정",
                 .action = luil::make_message_action(pin_intent { pinned_ == false }),
             });
             const float caption_height { luil::caption_element::height_for(caption_config) * scale };
@@ -417,21 +417,21 @@ namespace tool {
             column_config.padding = luil::edge_insets::all(12.0f);
             column_config.spacing = 8.0f;
             auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"column" }, column_config) };
-            column->add(make_opener(u8"details", u8"Details", detail_, [](const bool open) -> luil::input_action { return luil::app_message { detail_intent { open } }; }), { .length = 28.0f, .cross_length = 140.0f });
-            column->add(make_opener(u8"list", u8"List", list_, [](const bool open) -> luil::input_action { return luil::app_message { list_intent { open } }; }), { .length = 28.0f, .cross_length = 140.0f });
-            auto hover { make_button(u8"hover", u8"Hover me", luil::make_message_action(dwell_intent { false })) };
+            column->add(make_opener(u8"details", u8"자세히", detail_, [](const bool open) -> luil::input_action { return luil::app_message { detail_intent { open } }; }), { .length = 28.0f, .cross_length = 140.0f });
+            column->add(make_opener(u8"list", u8"목록", list_, [](const bool open) -> luil::input_action { return luil::app_message { list_intent { open } }; }), { .length = 28.0f, .cross_length = 140.0f });
+            auto hover { make_button(u8"hover", u8"여기에 머무르기", luil::make_message_action(dwell_intent { false })) };
             hover->set_hover_dwell(luil::hover_dwell_target {
                 .delay = std::chrono::milliseconds { 300 },
                 .on_dwell = luil::make_message_action(dwell_intent { true }),
                 .on_end = luil::make_message_action(dwell_intent { false }),
             });
             column->add(std::move(hover), { .length = 28.0f, .cross_length = 140.0f });
-            column->add(make_label(u8"status", pinned_ ? u8"on top" : u8"normal level"), 18.0f);
+            column->add(make_label(u8"status", pinned_ ? u8"늘 위에 있다" : u8"보통 높이에 있다"), 18.0f);
             if (fields_)
             {
                 column->add(std::make_unique<luil::text_input_element>(luil::ui_element_id { kind_note }, luil::make_text_input_view(note_, composition_, target_note), luil::text_input_config {}),
                     { .length = 28.0f, .cross_length = 140.0f });
-                auto capture { make_button(u8"capture", u8"Shortcut", [](const luil::ui_action_context&) -> std::vector<luil::input_action> { return {}; }) };
+                auto capture { make_button(u8"capture", u8"단축키", [](const luil::ui_action_context&) -> std::vector<luil::input_action> { return {}; }) };
                 capture->set_key_capture(luil::key_capture_target {
                     .on_key = [](const luil::key_pressed_event& event) -> std::vector<luil::input_action> {
                         log_key("capture", event);
@@ -472,8 +472,8 @@ namespace tool {
                 popup.height = 140.0f;
                 const float popup_scale { scale_of(u8"detail", scale) };
                 auto lines { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"detail-lines" }, column_config) };
-                lines->add(make_label(u8"detail-title", dwell_ ? u8"Preview" : u8"Details"), 18.0f);
-                lines->add(make_label(u8"detail-body", u8"This card stands beside the window."), 18.0f);
+                lines->add(make_label(u8"detail-title", dwell_ ? u8"미리보기" : u8"자세히"), 18.0f);
+                lines->add(make_label(u8"detail-body", u8"이 카드는 창 곁에 선다."), 18.0f);
                 popup.tree = make_popup_tree(popup.width, popup.height, popup_scale, std::move(lines));
                 const bool from_dwell { dwell_ && detail_ == false };
                 const bool keep { keep_popups_ };
@@ -507,7 +507,7 @@ namespace tool {
                 {
                     const std::string digits { std::to_string(index) };
                     const std::u8string number { digits.begin(), digits.end() };
-                    rows->add(make_button(u8"row-" + number, u8"Item " + number, luil::make_message_action(pick_intent { index })), 24.0f);
+                    rows->add(make_button(u8"row-" + number, u8"항목 " + number, luil::make_message_action(pick_intent { index })), 24.0f);
                 }
                 popup.tree = make_popup_tree(popup.width, popup.height, scale, std::move(rows));
                 popup.dismiss = [](const luil::popup_dismiss_reason) -> luil::input_action { return luil::app_message { list_intent { false } }; };
@@ -541,10 +541,10 @@ namespace tool {
                     .gap = 4.0f,
                 };
                 auto rows { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"tray-rows" }, column_config) };
-                rows->add(make_button(u8"tray-hide", u8"Hide main", luil::make_message_action(tray_command_intent { tray_command::hide_main })), 28.0f);
-                rows->add(make_button(u8"tray-longer", u8"Longer text", luil::make_message_action(tray_command_intent { tray_command::longer_text })), 28.0f);
-                rows->add(make_button(u8"tray-remove", u8"Remove icon", luil::make_message_action(tray_command_intent { tray_command::remove_icon })), 28.0f);
-                rows->add(make_button(u8"tray-taller", u8"Taller", luil::make_message_action(tray_command_intent { tray_command::taller })), 28.0f);
+                rows->add(make_button(u8"tray-hide", u8"주 창 숨기기", luil::make_message_action(tray_command_intent { tray_command::hide_main })), 28.0f);
+                rows->add(make_button(u8"tray-longer", u8"글 늘이기", luil::make_message_action(tray_command_intent { tray_command::longer_text })), 28.0f);
+                rows->add(make_button(u8"tray-remove", u8"아이콘 없애기", luil::make_message_action(tray_command_intent { tray_command::remove_icon })), 28.0f);
+                rows->add(make_button(u8"tray-taller", u8"판 늘이기", luil::make_message_action(tray_command_intent { tray_command::taller })), 28.0f);
                 // 판은 주 창이 아니라 항목이 선 화면의 배율로 그린다. 처음 frame은 그 배율을 모르니 주 창 것을 빌리고, metrics가 오면 고친다.
                 popup.tree = make_popup_tree(popup.width, popup.height, scale_of(u8"tray-panel", scale), std::move(rows));
                 // 메뉴처럼 바깥 누름·Esc·활성 전환·항목 사라짐에 닫힌다. 주 창의 이동·크기는 남는다.
@@ -602,7 +602,7 @@ namespace tool {
             return found != popup_metrics_.end() && found->second.last.scale > 0.0f ? found->second.last.scale : fallback;
         }
 
-        // 항목 판의 높이다. "Taller"를 누르면 어느 화면보다도 길어 작업 영역에 맞춰 줄고 흘린다.
+        // 항목 판의 높이다. "판 늘이기"를 누르면 어느 화면보다도 길어 작업 영역에 맞춰 줄고 흘린다.
         [[nodiscard]] float tray_panel_height() const noexcept
         {
             return tray_tall_ ? 4000.0f : 160.0f;

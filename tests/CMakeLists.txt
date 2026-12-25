@@ -856,7 +856,7 @@ if(LUIL_PLATFORM STREQUAL "macos")
         # 화면의 배율로 처음부터 알린다. 같은 배율을 두 번 줘도 n은 늘지 않는다 (n=4가 없다).
         #  - 대본의 `luil script:` 줄과 앱의 `luil tool:` 줄은 다른 thread가 적어 서로의 순서를 보지 않는다.
         #  - 앞 test가 남긴 활성 전환이 늦게 와도 카드가 닫히지 않게 `--keep-popups`로 돈다.
-        #  - 판을 적는 `popups`는 두 번이다. 300%로 옮긴 뒤에는 판이 있고, "Details"를 다시 눌러 닫은 뒤에는 없다. 그래서 판 줄은 한 번이다.
+        #  - 판을 적는 `popups`는 두 번이다. 300%로 옮긴 뒤에는 판이 있고, "자세히"를 다시 눌러 닫은 뒤에는 없다. 그래서 판 줄은 한 번이다.
         luil_add_window_script_test(luil_macos_window_popup_metrics tool_window_popup_metrics.script
             ARGUMENTS --keep-popups
             EXPECT
@@ -915,11 +915,11 @@ if(LUIL_PLATFORM STREQUAL "macos")
         luil_add_window_script_test(luil_macos_window_titlebar tool_window_titled.script
             ARGUMENTS --titled
             EXPECT
-                "titlebar pin tooltip=\"Keep on top\" name=\"Keep on top\" enabled=1 image=1"
+                "titlebar pin tooltip=\"늘 위에 고정\" name=\"늘 위에 고정\" enabled=1 image=1"
                 "pinned 1"
-                "titlebar pin tooltip=\"Unpin\" name=\"Unpin\" enabled=1 image=1"
+                "titlebar pin tooltip=\"늘 위 고정 풀기\" name=\"늘 위 고정 풀기\" enabled=1 image=1"
                 "frame [0-9 -]+ key=[01] main=[01] level=3 all_spaces=0 opaque=1 titled=1"
-                "ax AXButton \"Unpin\"")
+                "ax AXButton \"늘 위 고정 풀기\"")
         # 9. 메뉴 막대다. 가리기·최소화가 메뉴로 가고 앱에는 키가 오지 않는다. 시스템 제목 막대 창, 테두리 없는 창, accessory 앱이 같다.
         #  - 키 창에 닿는 단축키라 앱이 활성을 얻지 못하면 건너뛴다. 기타 가리기는 다른 앱을 가리므로 실행하지 않는다.
         set(menu_keys
