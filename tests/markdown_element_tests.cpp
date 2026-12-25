@@ -636,3 +636,31 @@ TEST_CASE("A markdown cache reuses the parsed blocks and their layouts across tr
     CHECK(cache->parse_count() == 2);
     CHECK(cache->block_layout_count() == paragraphs * 3 + 1);
 }
+
+TEST_CASE("A markdown cache lets go of the layouts of a replaced text", "[ui][markdown][cache]")
+{
+    std::u8string text {};
+    for (int count { 0 }; count < 50; ++count)
+        text += u8"paragraph\n\n";
+    const auto cache { std::make_shared<luil::markdown_cache>() };
+    const auto build = [&cache](const std::u8string& body, const float width) {
+        luil::markdown_config config { .text = body };
+        config.cache = cache;
+        luil::markdown_element markdown { owner, std::move(config) };
+        static_cast<void>(markdown.preferred_size({ .measurer = &cells }, width));
+        markdown.arrange({ .slot = { 0.0f, 0.0f, width, 20000.0f }, .scale = 1.0f, .measurer = &cells });
+    };
+    REQUIRE(cache->held_block_count() == 0);
+    build(text, 300.0f);
+    build(text, 200.0f);
+    REQUIRE(cache->held_block_count() == 100);
+
+    // 옛 글의 배치는 다시 쓰일 수 없다. 짧은 글을 한 폭으로만 보여도 옛 두 벌이 남지 않는다.
+    build(u8"short", 300.0f);
+    CHECK(cache->held_block_count() == 1);
+    // 배치하기 전에 해석만 새로 해도 놓는다.
+    luil::markdown_config next { .text = u8"next" };
+    next.cache = cache;
+    const luil::markdown_element parsed { owner, std::move(next) };
+    CHECK(cache->held_block_count() == 0);
+}

@@ -62,7 +62,7 @@ namespace luil {
     // 블록을 모두 다시 shape한다.
     //  - 글이 같으면 해석한 블록을 다시 쓴다. 블록 배치는 폭, 배율, `font_size`, `line_height`, `block_spacing`, 줄 나눔 정책,
     //    글꼴 판(`text_layout_revision`), 주입한 측정기의 표본 폭이 모두 같을 때 다시 쓴다.
-    //  - 배치는 두 벌까지 쥔다. `preferred_size`와 `arrange`가 다른 폭으로 묻는 자리를 위해서다.
+    //  - 배치는 두 벌까지 쥔다. `preferred_size`와 `arrange`가 다른 폭으로 묻는 자리를 위해서다. 글이 바뀌면 옛 글의 배치를 놓는다.
     //  - 본문 하나에 하나다. 본문 둘이 나눠 쓰면 서로의 것을 밀어낸다.
     //  - 배치(logic thread)에서만 쓴다. 안의 잠금이 한 번에 배치 하나만 들인다.
     class markdown_cache
@@ -71,6 +71,8 @@ namespace luil {
         // 지금까지 글을 해석한 횟수와 블록 하나를 배치한 횟수다 (test·진단용).
         [[nodiscard]] std::size_t parse_count() const;
         [[nodiscard]] std::size_t block_layout_count() const;
+        // 지금 쥐고 있는 블록 배치의 수다 (test·진단용). 두 벌을 쥐면 두 벌을 더해 센다.
+        [[nodiscard]] std::size_t held_block_count() const;
 
     private:
         friend class markdown_element;

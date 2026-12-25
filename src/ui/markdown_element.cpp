@@ -491,6 +491,16 @@ namespace luil {
         return block_layout_count_;
     }
 
+    std::size_t markdown_cache::held_block_count() const
+    {
+        const std::lock_guard lock { mutex_ };
+        std::size_t count { 0 };
+        for (const std::optional<layout_set>& slot : layouts_)
+            if (slot.has_value())
+                count += slot->blocks.size();
+        return count;
+    }
+
     std::shared_ptr<const std::vector<markdown_block>> markdown_element::parsed(const markdown_config& config)
     {
         if (config.cache == nullptr)
@@ -502,6 +512,9 @@ namespace luil {
         {
             cache.parsed_ = std::make_shared<const std::vector<markdown_block>>(parse_markdown(config.text));
             cache.text_ = config.text;
+            // 배치의 열쇠는 블록의 주소라 옛 블록의 배치는 다시 쓰일 수 없다. 두면 긴 옛 글이 새 글로 두 벌을 채울 때까지 남는다.
+            for (std::optional<markdown_cache::layout_set>& slot : cache.layouts_)
+                slot.reset();
             ++cache.parse_count_;
         }
         return cache.parsed_;
