@@ -298,7 +298,7 @@ TEST_CASE("Every wait for an unanswered input ends", "[host][ime][unanswered-key
     }
     SECTION("the app handles a commit into a draft without a number")
     {
-        // 새로 지은 초안도 번호가 0이다. 앱의 글을 곧바로 싣고, 한도까지는 뒤늦은 번호를 그 편집의 답으로 받는다.
+        // 새로 지은 초안도 번호가 0이다. 앱의 글을 곧바로 싣고, 한도까지는 뒤늦은 번호나 글을 그 편집의 답으로 받는다.
         REQUIRE(overlay.commit(shown, 9).has_value());
         overlay.note_sent(2);
         REQUIRE(overlay.follow(rest, 1, 2, start, nullptr) == step::keep);
@@ -314,6 +314,62 @@ TEST_CASE("Every wait for an unanswered input ends", "[host][ime][unanswered-key
         {
             REQUIRE(overlay.follow(document(u8"가나", 6, 9), 3, 3, start, &next) == step::redraw);
             REQUIRE(overlay.place(next)->document.text == u8"가나다");
+        }
+        SECTION("the text comes late without a number")
+        {
+            REQUIRE(overlay.follow(document(u8"가나", 6), 3, 3, start, &next) == step::redraw);
+            REQUIRE(overlay.place(next)->document.text == u8"가나다");
+            // 답은 한 번뿐이다. 그 뒤의 변경은 앱이 바꾼 것이다.
+            REQUIRE(overlay.deadline().has_value() == false);
+            REQUIRE(overlay.follow(document(u8"가나나", 9), 3, 3, start, &next) == step::discard);
+        }
+        SECTION("the text comes after the limit")
+        {
+            REQUIRE(overlay.follow(rest, 3, 3, late, &next) == step::keep);
+            REQUIRE(overlay.deadline().has_value() == false);
+            REQUIRE(overlay.follow(document(u8"가나", 6), 3, 3, late, &next) == step::discard);
+        }
+        SECTION("the text comes late together with the commit after it")
+        {
+            // 뒤에 친 지우기는 아직이다. 온 글에 이미 든 편집을 다시 얹지 않는다.
+            REQUIRE(overlay.commit(next, 10).has_value());
+            overlay.note_sent(4);
+            overlay.note_character(U'\b', 1, rest);
+            REQUIRE(overlay.ground().text == u8"가");
+            static_cast<void>(overlay.follow(document(u8"가나다", 9), 4, 4, start, nullptr));
+            REQUIRE(overlay.ground().text == u8"가나");
+        }
+        SECTION("the app takes the same syllable typed again")
+        {
+            // 앞의 것은 버렸다. 뒤의 것의 답을 앞의 것의 늦은 답으로 읽으면 뒤의 것을 더 기다리다 조합을 버린다.
+            const luil::text_input_document second { document(u8"가나다", 9) };
+            REQUIRE(overlay.commit(shown, 10).has_value());
+            overlay.note_sent(4);
+            REQUIRE(overlay.follow(document(u8"가나", 6), 4, 4, start, &second) == step::keep);
+            REQUIRE(overlay.follow(document(u8"가나", 6), 4, 4, late, &second) == step::keep);
+            REQUIRE(overlay.deadline().has_value() == false);
+            REQUIRE(overlay.place(second)->document.text == u8"가나다");
+        }
+        SECTION("commits after it do not extend its limit")
+        {
+            // 앱이 확정을 모두 버린다. 편집마다 제 한도까지만 든다. 함께 늘어나면 이어 치는 동안 끝없이 쌓인다.
+            const auto later { start + composition_overlay::answer_wait / 2 };
+            REQUIRE(overlay.commit(next, 10).has_value());
+            overlay.note_sent(4);
+            REQUIRE(overlay.follow(rest, 4, 4, later, nullptr) == step::load);
+            overlay.loaded();
+            REQUIRE(overlay.deadline() == later + composition_overlay::answer_wait);
+            const luil::text_input_document third { document(u8"가라", 6) };
+
+            SECTION("the first one is given up")
+            {
+                REQUIRE(overlay.follow(document(u8"가나", 6), 5, 5, late, &third) == step::discard);
+            }
+            SECTION("the second one is still answered")
+            {
+                REQUIRE(overlay.follow(document(u8"가다", 6), 5, 5, late, &third) == step::redraw);
+                REQUIRE(overlay.place(third)->document.text == u8"가다라");
+            }
         }
         SECTION("the app changes its text")
         {

@@ -69,7 +69,7 @@ namespace luil {
         // 키를 처리했다는 알림이 오지 않을 때와, 앱이 메시지를 처리하고도 편집의 번호를 돌려주지 않을 때 기다리는 한도다.
         //  - 앱이 메시지를 처리하지 못한 동안에는 한도가 없다. 그동안의 앱의 글은 옛것이다.
         //  - 번호가 0인 초안은 처리하고 새로 지어도 번호가 그대로다. 조합이 없으면 편집을 곧바로 놓고 앱의 글을 싣는다. 앱이 편집을
-        //    미뤄 적용하는 것일 수도 있어, 한도까지는 갈림을 두고 뒤늦은 번호를 그 편집의 답으로 받는다.
+        //    미뤄 적용하는 것일 수도 있어, 한도까지는 갈림을 두고 뒤늦은 번호나 글을 그 편집의 답으로 받는다.
         static constexpr std::chrono::milliseconds answer_wait { 500 };
 
         // 앱에 보냈고 아직 앱의 글에서 확인하지 못한 변경 하나다.
@@ -191,8 +191,9 @@ namespace luil {
         [[nodiscard]] std::size_t answered(const text_input_document& committed, std::uint64_t handled, bool guessing, bool idle, clock::time_point now, bool& late);
         // 합친 글자의 앞부분만 돌아왔으면 그만큼을 던다. `before`는 그 글자들 앞의 글이다.
         void take_landed_characters(text_input_document before, const text_input_document& committed);
-        // 표나 번호로는 모르지만 돌아온 글에 이미 들어 있는 변경까지 센다. 번호를 돌려주지 않는 앱은 여러 편집을 한꺼번에 답할 수 있다.
-        [[nodiscard]] std::size_t landed(const text_input_document& committed, std::uint64_t handled, std::size_t known) const;
+        // `from`에 보낸 변경을 앞에서부터 얹어 돌아온 글과 같아지는 가장 큰 수다. 앞의 `known`개는 이미 든 것으로 안다. 없으면 nullopt다.
+        //  - 표나 번호로는 모르지만 글에 이미 들어 있는 변경까지 센다. 번호를 돌려주지 않는 앱은 여러 편집을 한꺼번에 답할 수 있다.
+        [[nodiscard]] std::optional<std::size_t> landed(text_input_document from, const text_input_document& committed, std::uint64_t handled, std::size_t known) const;
 
         bool active_ { false };
         // 결과를 모르는 입력의 답을 기다린다. 마지막 입력 하나만 든다. 그 답이 오면 앞의 것도 모두 왔다.
@@ -211,7 +212,8 @@ namespace luil {
         std::uint64_t seen_sequence_ { 0 };
         // 처리된 것으로 보고 놓은 편집의 마지막 번호다. 앱이 뒤늦게 그 번호를 돌려주면 앱이 바꾼 글이 아니라 그 답이다.
         std::uint64_t released_ { 0 };
-        // 한도 전에 놓은 편집의 뒤늦은 답을 받는 끝이다. 그때까지 갈림을 끝내지 않는다.
-        std::optional<clock::time_point> late_until_ {};
+        // 한도 전에 놓은 편집이다. 저마다 처리한 때부터 한도까지 뒤늦은 답을 받는다. 남은 동안에는 갈림을 끝내지 않는다.
+        //  - 번호를 돌려주지 않는 앱의 답은 글로만 알아볼 수 있어 편집을 든다.
+        std::vector<change> late_edits_ {};
     };
 }
