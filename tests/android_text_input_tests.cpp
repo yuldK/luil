@@ -1842,6 +1842,20 @@ TEST_CASE("A mobile edit over an unanswered key is sent once", "[android][ime][u
         app.settle();
         REQUIRE(app.draft.text == u8"가");
     }
+    // 고른 글을 다시 조합해 바꾼 것은 그 위에 새로 친 것과 갈리지 않는다. 앱의 글은 덮지 않는다.
+    SECTION("the IME replaced the selected text it had marked")
+    {
+        app.draft.anchor = 0;
+        app.frame();
+        app.press(app.edit(luil::text::text_edit_command::move_right));
+        app.input();
+        ime.mark(0, 1);
+        ime.compose(u8"나");
+        app.settle();
+        ime.commit();
+        app.settle();
+        REQUIRE(app.draft.text == u8"가나");
+    }
     SECTION("the IME typed the selected text again")
     {
         app.draft.anchor = 0;

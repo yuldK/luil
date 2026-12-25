@@ -2649,6 +2649,44 @@ TEST_CASE("Syllables typed after many unanswered characters all land", "[win32][
     REQUIRE(app.draft.text == typed + u8"가나");
 }
 
+// 표를 모르는 host에서 합친 지우기의 일부만 처리한 글은 앱이 바꾼 글과 갈리지 않는다. 조합은 버려도 앱의 글은 그대로다.
+TEST_CASE("A host without tickets drops the composition on a partial answer to merged backspaces", "[win32][tsf][unanswered-key]")
+{
+    const com_scope com {};
+    if (com.ready() == false)
+        SKIP("COM apartment initialization failed.");
+    ticketed_app app {};
+    const std::unique_ptr<luil::win32::tsf_input_session> session { luil::win32::tsf_input_session::create(nullptr, app) };
+    if (session == nullptr)
+        SKIP("Text Services Framework is not available on this machine.");
+    app.session = session.get();
+    app.ticketed = false;
+    app.draft.text = std::u8string(40, u8'a');
+    app.draft.caret = 40;
+    app.draft.anchor = 40;
+    app.frame();
+    for (int count { 0 }; count < 40; ++count)
+    {
+        app.post(app.edit(luil::text::text_edit_command::backspace));
+        session->note_typed_character(U'\b');
+    }
+    fake_tip tip {};
+    REQUIRE(tip.compose(L"가"));
+    app.handle(20);
+    app.frame();
+    REQUIRE(session->composing());
+    app.handle(15);
+    app.frame();
+    REQUIRE(session->composing() == false);
+    app.handle();
+    app.frame();
+    REQUIRE(app.draft.text.empty());
+    REQUIRE(tip.compose(L"나"));
+    REQUIRE(tip.commit());
+    app.settle();
+    REQUIRE(app.draft.text == u8"나");
+}
+
 // 키, 글자, 조합, 앱의 처리, 화면을 뒤섞는다. 씨를 고정해 언제나 같은 차례를 돈다.
 TEST_CASE("Mixed keys and compositions never lose a syllable or the app text", "[win32][tsf][unanswered-key]")
 {
