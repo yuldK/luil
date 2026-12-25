@@ -35,6 +35,7 @@ namespace luil {
 
     // 색 고르기 popup을 조립한다 (`make_menu_popup`과 같은 꼴, docs/color-picker-design.md).
     //  - 크기는 `color_picker_element::size_for`에 여백을 더한 논리 상수의 합이다. 글 폭을 재지 않아 배율이 달라도 잘리지 않는다.
+    //    16진 칸이 있으면 시스템 글자 배율이 1보다 클 때 본체를 따라 커진다 (`size_for`의 주석).
     //  - tree를 `scale`로 배치하고 `place_field_popup`으로 자리를 놓는다. 바탕 판이 popup 전체를 칠하고 여백의 누름을 흡수한다.
     //  - 열림 상태와 초점 요청은 앱의 몫이다. 열 때 popup 표면의 판(`color_picker_element::plane_id`)으로 초점을 옮긴다.
     [[nodiscard]] ui_popup make_color_picker_popup(color_picker_config picker, color_picker_popup_config popup);
