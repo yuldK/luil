@@ -163,7 +163,12 @@ namespace luil {
                 late = dropped && kept.text == committed.text;
             }
             else if (committed.applied_sequence <= released_)
+            {
                 late = true;
+                // 뒤늦은 답을 받는 편집의 번호면 같은 초안이다. 그 뒤에 보낸 편집의 번호도 온다.
+                if (std::ranges::find(late_edits_, committed.applied_sequence, &change::sequence) != late_edits_.end())
+                    renumbered = false;
+            }
         }
 
         // 놓은 편집을 앱이 뒤늦게 적용했으면 그 글이 앞에 얹혀 온다. 그 뒤에 보낸 편집까지 함께 들었을 수 있다.
@@ -196,22 +201,27 @@ namespace luil {
             change& next { sent_[known] };
             if (handled < next.ticket)
                 break;
+            // 앞의 편집을 놓았으면 그 글을 바탕으로 실은 편집은 얹히지 않는다. 앱이 둘 다 미뤘을 수 있어 앞의 것과 함께 뒤늦은
+            // 답을 받는다.
+            const bool chained { late_edits_.empty() == false && next.base != nullptr && expected.text != *next.base };
             apply(expected, next);
             if (next.sequence == 0)
                 continue;
             // 앱은 메시지를 처리했는데 번호를 옮기지 않았다. 번호를 돌려주지 않는 앱이면 글이 같은 것을 답으로 본다. 편집을
-            // 미뤄 두고 나중에 적용하는 앱일 수도 있어, 다른 글이면 한도까지만 기다린다.
-            //  - 답을 모르는 입력이 함께 있으면 그 입력이 글을 바꾼 것일 수 있다 (`draft = {}`로 비운 칸). 기다리지 않는다.
+            // 미뤄 두고 나중에 적용하는 앱일 수도 있어, 다른 글이면 한도까지만 답을 받는다.
             //  - 번호가 다른 초안의 것이면 그 편집의 번호는 오지 않는다.
-            if (guessing == false && renumbered == false && committed.text != expected.text)
+            if (renumbered == false && (chained || committed.text != expected.text))
             {
                 if (next.handled_at.has_value() == false)
                     next.handled_at = now;
-                if (const clock::time_point limit { *next.handled_at + answer_wait }; now < limit)
+                if (now < *next.handled_at + answer_wait)
                 {
-                    //  - 번호가 0이면 초안을 새로 지은 것일 수 있다. 기다리면 그 사이에 시작한 조합이 앱에 없는 글 위에 선다.
-                    //  - 이미 선 조합은 그 편집 위에 있다. 놓으면 버려야 하므로 한도까지 둔다.
-                    if (idle == false || committed.applied_sequence != 0)
+                    // 편집을 앱의 글에 얹은 채 기다린다. 얹히지 않는 편집과 아래 둘은 놓고 뒤늦은 답만 받는다.
+                    //  - 답을 모르는 입력이 함께 있으면 그 입력이 글을 바꾼 것일 수 있다 (`draft = {}`로 비운 칸). 조합은 온 글
+                    //    위로 옮긴다.
+                    //  - 번호가 0이면 초안을 새로 지은 것일 수 있다. 얹어 두면 그 사이에 시작한 조합이 앱에 없는 글 위에 선다.
+                    //    이미 선 조합은 그 편집 위에 있다. 놓으면 버려야 하므로 한도까지 둔다.
+                    if (chained == false && guessing == false && (idle == false || committed.applied_sequence != 0))
                         break;
                     late_edits_.push_back(next);
                 }

@@ -6,9 +6,11 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace {
     using luil::composition_overlay;
@@ -379,6 +381,118 @@ TEST_CASE("Every wait for an unanswered input ends", "[host][ime][unanswered-key
         {
             REQUIRE(overlay.follow(rest, 2, 2, late, nullptr) == step::load);
             REQUIRE(overlay.active() == false);
+        }
+    }
+    SECTION("the app handles a commit after a key without returning its number")
+    {
+        // 키가 글을 바꾼 것일 수 있어 온 글 위로 곧바로 옮긴다. 앱이 확정을 미룬 것일 수도 있어 한도까지는 뒤늦은 답을 받는다.
+        const bool numbered { GENERATE(false, true) };
+        CAPTURE(numbered);
+        const luil::text_input_document committed { document(u8"가", 3, numbered ? 5 : 0) };
+        const luil::text_input_document second { document(u8"가나다", 9) };
+        overlay.end();
+        overlay.begin(committed, committed, {});
+        overlay.note_input(1, start);
+        REQUIRE(overlay.commit(shown, 9).has_value());
+        overlay.note_sent(2);
+        overlay.note_report(1, 2);
+        REQUIRE(overlay.follow(committed, 2, 2, start, &second) == step::redraw);
+        REQUIRE(overlay.place(second)->document.text == u8"가다");
+        REQUIRE(overlay.awaiting_input() == false);
+        REQUIRE(overlay.deadline() == late);
+
+        SECTION("the app applies it late")
+        {
+            REQUIRE(overlay.follow(document(u8"가나", 6, numbered ? 9 : 0), 3, 3, start, &second) == step::redraw);
+            REQUIRE(overlay.place(second)->document.text == u8"가나다");
+            REQUIRE(overlay.deadline().has_value() == false);
+        }
+        SECTION("the app applies it as it holds the next commit")
+        {
+            // 늦은 번호는 다른 초안의 것이 아니다. 뒤의 확정도 버리지 않고 기다린다.
+            const luil::text_input_document third { document(u8"가나다라", 12) };
+            REQUIRE(overlay.commit(second, 10).has_value());
+            overlay.note_sent(3);
+            REQUIRE(overlay.follow(document(u8"가나", 6, numbered ? 9 : 0), 3, 3, start, &third) == step::redraw);
+            REQUIRE(overlay.place(third)->document.text == u8"가나다라");
+            REQUIRE(overlay.follow(document(u8"가나다", 9, numbered ? 10 : 0), 4, 4, start, &third) == step::keep);
+            REQUIRE(overlay.deadline().has_value() == false);
+        }
+        SECTION("the app changes its text")
+        {
+            REQUIRE(overlay.follow(document(u8"앱", 3, numbered ? 5 : 0), 3, 3, start, &second) == step::discard);
+        }
+        SECTION("nothing comes")
+        {
+            REQUIRE(overlay.follow(committed, 2, 2, late, &second) == step::keep);
+            REQUIRE(overlay.deadline().has_value() == false);
+            REQUIRE(overlay.place(second)->document.text == u8"가다");
+        }
+    }
+    SECTION("the app applies late a chain of commits sent before the divergence")
+    {
+        // 갈리기 전의 확정은 앞 확정이 든 글을 바탕으로 싣는다. 앱이 하나씩 처리하고 미뤄도 뒤의 것까지 늦은 답으로 읽어야 한다.
+        const bool key { GENERATE(false, true) };
+        const bool numbered { GENERATE(false, true) };
+        CAPTURE(key, numbered);
+        const luil::text_input_document sent { document(u8"가나다", 9) };
+        std::vector<composition_overlay::change> chain(2);
+        chain[0].text = u8"가나";
+        chain[0].base = std::make_shared<const std::u8string>(rest.text);
+        chain[1].text = sent.text;
+        chain[1].base = std::make_shared<const std::u8string>(chain[0].text);
+        for (std::size_t index { 0 }; index < chain.size(); ++index)
+        {
+            chain[index].kind = composition_overlay::change::action::replace;
+            chain[index].caret = chain[index].text.size();
+            chain[index].anchor = chain[index].caret;
+            chain[index].sequence = 9 + index;
+            chain[index].ticket = 2 + index;
+        }
+        overlay.end();
+        overlay.begin(rest, sent, chain);
+        if (key)
+        {
+            overlay.note_input(1, start);
+            overlay.note_report(1, 3);
+        }
+        static_cast<void>(overlay.follow(rest, 2, 3, start, nullptr));
+        overlay.loaded();
+        static_cast<void>(overlay.follow(rest, 3, 3, start, nullptr));
+        overlay.loaded();
+        REQUIRE(overlay.active());
+        const luil::text_input_document next { document(u8"가라", 6) };
+        if (GENERATE(false, true))
+        {
+            REQUIRE(overlay.follow(document(u8"가나", 6, numbered ? 9 : 0), 4, 4, start, &next) == step::redraw);
+            REQUIRE(overlay.place(next)->document.text == u8"가나라");
+        }
+        REQUIRE(overlay.follow(document(u8"가나다", 9, numbered ? 10 : 0), 5, 5, start, &next) == step::redraw);
+        REQUIRE(overlay.place(next)->document.text == u8"가나다라");
+        REQUIRE(overlay.deadline().has_value() == false);
+    }
+    SECTION("a key clears the draft before the commit lands")
+    {
+        const luil::text_input_document second { document(u8"가나다", 9) };
+        overlay.note_input(1, start);
+        REQUIRE(overlay.commit(shown, 9).has_value());
+        overlay.note_sent(2);
+        overlay.note_report(1, 2);
+        const luil::text_input_document cleared { document(u8"나", 3) };
+        REQUIRE(overlay.follow(cleared, 2, 2, start, &second) == step::redraw);
+        REQUIRE(overlay.place(second)->document.text == u8"나다");
+
+        SECTION("the app changes its text")
+        {
+            REQUIRE(overlay.follow(document(u8"앱", 3), 3, 3, start, &second) == step::discard);
+        }
+        SECTION("nothing else comes")
+        {
+            REQUIRE(overlay.follow(cleared, 3, 3, start, nullptr) == step::load);
+            overlay.loaded();
+            REQUIRE(overlay.follow(cleared, 3, 3, late, nullptr) == step::load);
+            REQUIRE(overlay.active() == false);
+            REQUIRE(overlay.ground().text == u8"나");
         }
     }
     SECTION("a composition stands on a commit the app does not answer")

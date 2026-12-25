@@ -1458,10 +1458,10 @@ namespace {
                 return;
             }
             post([this, request = std::move(request)](luil::text::text_edit_state& state) {
-                const std::uint64_t before { state.applied_sequence };
-                luil::apply_text_edit(state, request);
-                if (numbered == false)
-                    state.applied_sequence = before;
+                if (holds_edits)
+                    held_edits_.push_back(request);
+                else
+                    apply(state, request);
             });
         }
 
@@ -1545,6 +1545,16 @@ namespace {
             }
         }
 
+        // 받아 둔 편집을 앞에서부터 적용한다.
+        void apply_held(const std::size_t count = std::numeric_limits<std::size_t>::max())
+        {
+            for (std::size_t done { 0 }; done < count && held_edits_.empty() == false; ++done)
+            {
+                apply(draft, held_edits_.front());
+                held_edits_.erase(held_edits_.begin());
+            }
+        }
+
         // 지금 초안을 실은 tree를 낸다. `later`만큼 뒤에 그린 것으로 친다.
         void frame(const std::chrono::steady_clock::duration later = {})
         {
@@ -1571,14 +1581,25 @@ namespace {
         // 거짓이면 처리 번호를 돌려주지 않는 앱이다.
         bool numbered { true };
         bool read_only { false };
+        // 참이면 편집을 받아 두는 앱이다. 글은 `apply_held`에서 바뀐다.
+        bool holds_edits { false };
         // 편집을 버리고 번호도 옮기지 않는 앱이다.
         bool drops_edits { false };
         // 앞 칸의 확정이 처리될 때까지 새 칸을 붙들어 두는 host다.
         bool holds_focus { false };
 
     private:
+        void apply(luil::text::text_edit_state& state, const luil::text_edit_request& request) const
+        {
+            const std::uint64_t before { state.applied_sequence };
+            luil::apply_text_edit(state, request);
+            if (numbered == false)
+                state.applied_sequence = before;
+        }
+
         luil::text_input_document tree_ {};
         std::vector<std::pair<std::uint64_t, work>> inbox_ {};
+        std::vector<luil::text_edit_request> held_edits_ {};
         std::vector<std::pair<std::uint64_t, work>> keys_ {};
         std::uint64_t posted_ { 0 };
         std::uint64_t handled_ { 0 };
@@ -2097,6 +2118,82 @@ TEST_CASE("A mobile syllable typed before an app without numbers applies the las
     }
     SECTION("the app changes its text")
     {
+        luil::text::text_edit_set_text(app.draft, u8"앱의 글", true);
+        app.frame(std::chrono::milliseconds { 200 });
+        REQUIRE(ime.session.composing() == false);
+        REQUIRE(app.draft.text == u8"앱의 글");
+    }
+    app.settle(2 * past_the_wait);
+    REQUIRE(ime.session.focus_wait_deadline().has_value() == false);
+    REQUIRE(ime.text() == app.draft.text);
+}
+
+// 글을 바꾸지 않은 키 뒤에 확정한 글을 앱이 받아 두었다가 적용한다. 키의 답과 함께 처리된 것으로 보여도 뒤늦은 글은 그 확정의 답이다.
+TEST_CASE("Mobile syllables typed after a key all land when the app applies the commits later", "[android][ime][unanswered-key]")
+{
+    ticketed_app app {};
+    soft_ime ime { app };
+    app.numbered = GENERATE(false, true);
+    enum class order
+    {
+        together,
+        together_after_a_frame,
+        one_by_one,
+        started_after_a_pause,
+    };
+    const order applied { GENERATE(order::together, order::together_after_a_frame, order::one_by_one, order::started_after_a_pause) };
+    CAPTURE(app.numbered, static_cast<int>(applied));
+    app.frame();
+    ime.compose(u8"말");
+    ime.commit();
+    app.settle();
+
+    app.press({});
+    app.holds_edits = true;
+    ime.compose(u8"가");
+    std::u8string all { u8"말가나다" };
+    if (applied == order::started_after_a_pause)
+    {
+        all = u8"말가나";
+        ime.commit();
+        app.settle(std::chrono::milliseconds { 30 });
+        ime.compose(u8"나");
+        app.settle(std::chrono::milliseconds { 100 });
+    }
+    else
+    {
+        ime.commit();
+        ime.compose(u8"나");
+        if (applied != order::together)
+            app.settle(std::chrono::milliseconds { 30 });
+        ime.commit();
+        ime.compose(u8"다");
+        app.settle(std::chrono::milliseconds { 60 });
+    }
+    REQUIRE(ime.session.composing());
+
+    SECTION("the app applies them")
+    {
+        if (applied == order::one_by_one)
+        {
+            app.apply_held(1);
+            app.frame(std::chrono::milliseconds { 200 });
+            REQUIRE(ime.session.composing());
+            REQUIRE(app.shown->text == all);
+        }
+        app.apply_held();
+        app.frame(std::chrono::milliseconds { 230 });
+        REQUIRE(ime.session.composing());
+        REQUIRE(app.shown->text == all);
+        app.holds_edits = false;
+        ime.commit();
+        app.settle(std::chrono::milliseconds { 300 });
+        REQUIRE(app.draft.text == all);
+        REQUIRE(ime.restarted == 0);
+    }
+    SECTION("the app changes its text")
+    {
+        // 확정을 얹은 글이 아니다. 답을 모르는 키가 앞에 있었어도 그 답은 이미 왔다.
         luil::text::text_edit_set_text(app.draft, u8"앱의 글", true);
         app.frame(std::chrono::milliseconds { 200 });
         REQUIRE(ime.session.composing() == false);
