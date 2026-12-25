@@ -79,6 +79,38 @@ function(expect_violation what content message)
 endfunction()
 
 expect_violation("A type that is not snake_case" "struct trailing_\n{\n}\n" "not snake_case: trailing_")
+foreach(definition IN ITEMS
+    "struct CamelCase\n{\n}\n"
+    "class CamelCase final : public base\n{\n}\n"
+    "enum class CamelCase : int\n{\n    first\n}\n"
+    "namespace sample::CamelCase {\n}\n"
+    "template <typename value_type>\nstruct CamelCase<value_type*>\n{\n}\n"
+    "struct [[nodiscard]] CamelCase // 까닭\n{\n}\n")
+    expect_violation("A CamelCase definition" "${definition}" "not snake_case: CamelCase")
+endforeach()
+# 바깥 이름의 전방 선언, 바깥 라이브러리의 이름공간, 글 안의 낱말, template 인자는 우리가 짓는 이름이 아니다.
+write_source("names.mm" "@class NSView;
+class SkFont;
+struct SkRect;
+enum class ThreadSafe : bool;
+namespace SkShapers {
+    class Factory;
+}
+// class CamelCase {
+/* struct CamelCase { */
+const char* const text { \"class CamelCase {\" };
+const char* const raw { R\"js(class CamelCase { })js\" };
+struct SkRect bounds { 0, 0 };
+template <class T>
+struct holder
+{
+};
+@interface LuilView : NSView {
+}
+@end
+")
+expect_check("Names that are not ours" pass)
+file(REMOVE "${root}/names.mm")
 expect_violation("A line that ends with an operator" "const bool both { first &&\n    second };\n" "A line must not end with")
 expect_violation("A one-value json brace" "json copy { other }\n" "one-element array")
 expect_violation("A template on the signature line" "template <typename value_type> void run();\n" "must be on separate lines")
