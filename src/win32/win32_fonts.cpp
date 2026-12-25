@@ -2,6 +2,7 @@
 
 #include "luil/app/platform_services.h"
 #include "text/skia_setup.h"
+#include "win32/win32_locale.h"
 
 #include "include/core/SkFontMgr.h"
 #include "include/core/SkTypeface.h"
@@ -13,7 +14,7 @@
 
 #include <cstddef>
 #include <string>
-#include <vector>
+#include <string_view>
 
 namespace luil {
     namespace {
@@ -69,24 +70,15 @@ namespace luil {
                 return u8"Segoe UI";
             }
 
-            // 사용자 UI 언어를 OS에서 읽는다 (`ko-KR` 꼴). 표시 언어의 첫 태그라 한자처럼 언어마다 자형이 갈리는 글자가
-            // 화면의 언어를 따른다. 지역 서식의 이름은 표시 언어와 다를 수 있어 표시 언어를 읽지 못할 때만 쓴다.
-            // 둘 다 읽지 못하면 빈 문자열이고, 그때는 언어 없이 대체 글꼴을 고른다.
+            // 표시 언어와 지역 서식의 이름을 OS에서 읽는다. 어느 쪽을 쓸지는 `win32::fallback_font_language`가 고른다.
+            // 빈 문자열이면 언어 없이 대체 글꼴을 고른다.
             [[nodiscard]] std::string read_user_language() const override
             {
-                if (const std::vector<std::u8string> languages { user_ui_languages() }; languages.empty() == false)
-                    return std::string { languages.front().begin(), languages.front().end() };
                 wchar_t buffer[LOCALE_NAME_MAX_LENGTH] {};
                 const int length { GetUserDefaultLocaleName(buffer, LOCALE_NAME_MAX_LENGTH) };
-                // 반환값은 끝의 NUL을 포함한 길이다. 1이면 이름이 비어 있다.
-                if (length <= 1)
-                    return {};
-                // 로케일 이름은 ASCII다. 좁히는 것으로 충분하다.
-                std::string result {};
-                result.reserve(static_cast<std::size_t>(length) - 1u);
-                for (int index = 0; index < length - 1; ++index)
-                    result.push_back(static_cast<char>(buffer[index]));
-                return result;
+                // 반환값은 끝의 NUL을 포함한 길이다. 읽지 못하면 0이다.
+                const std::wstring_view regional_format { buffer, length > 0 ? static_cast<std::size_t>(length) - 1u : 0u };
+                return win32::fallback_font_language(user_ui_languages(), regional_format);
             }
         };
     }
