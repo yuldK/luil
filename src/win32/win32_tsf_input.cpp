@@ -339,9 +339,9 @@ namespace luil::win32 {
                 const bool in_time { now < pending_deadline_ };
                 // 앱이 편집을 실은 메시지를 아직 처리하지 않았다. 번호가 0이어도 새로 지은 초안이 아니라 옛 글이다.
                 const bool unhandled { pending_.back().sent_change.ticket > host_->handled_ticket() };
-                // 앱이 처리하고도 번호가 0 그대로다. 초안을 새로 지었거나 편집을 버렸거나 나중에 적용한다. 바탕을 실은 확정은 앞의 둘에서
-                // 거절되므로, 조합과 확정을 앱의 글 위에 지으며 답을 기다린다.
-                if (untouched && unhandled == false && committed.applied_sequence == 0 && pending_.back().sent_change.ticket != 0)
+                // 앱이 처리하고도 글과 번호가 그대로다. 편집을 버렸거나 나중에 적용하거나, 번호가 0인 초안을 새로 지었다. 버렸거나 새로
+                // 지었으면 바탕을 실은 확정은 거절되므로, 조합과 확정을 앱의 글 위에 지으며 답을 기다린다.
+                if (untouched && unhandled == false && pending_.back().sent_change.ticket != 0)
                 {
                     for (const pending_input& input : pending_)
                         released_.add(input.sequence);

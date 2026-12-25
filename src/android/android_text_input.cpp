@@ -424,9 +424,9 @@ namespace luil::android {
             answer_deadline_ = now + answer_wait;
             return true;
         }
-        // 앱이 처리하고도 번호가 0 그대로다. 초안을 새로 지었거나 편집을 버렸거나 나중에 적용한다. 바탕을 실은 확정은 앞의 둘에서
-        // 거절되므로, 조합과 확정을 앱의 글 위에 지으며 답을 기다린다.
-        if (untouched && committed.applied_sequence == 0 && pending_edits_.back().ticket != 0)
+        // 앱이 처리하고도 글과 번호가 그대로다. 편집을 버렸거나 나중에 적용하거나, 번호가 0인 초안을 새로 지었다. 버렸거나 새로
+        // 지었으면 바탕을 실은 확정은 거절되므로, 조합과 확정을 앱의 글 위에 지으며 답을 기다린다.
+        if (untouched && pending_edits_.back().ticket != 0)
         {
             for (const composition_overlay::change& edit : pending_edits_)
                 released_.add(edit.sequence);

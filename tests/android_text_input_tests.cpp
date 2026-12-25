@@ -2061,6 +2061,74 @@ TEST_CASE("Mobile syllables typed after a zero draft was assigned anew all land"
     REQUIRE(ime.text() == app.draft.text);
 }
 
+// 번호를 돌려주던 초안에서 앱이 확정을 처리하고도 글과 번호를 옮기지 않았다. 버렸는지 미뤘는지 모르므로 이어 친 음절은 앱의 글 위에
+// 서야 한다. 보낸 글을 바탕으로 실으면 앱이 거절한다.
+TEST_CASE("Mobile syllables typed after a numbered draft dropped a commit all land", "[android][ime][unanswered-key]")
+{
+    ticketed_app app {};
+    soft_ime ime { app };
+    app.frame();
+    ime.compose(u8"말");
+    ime.commit();
+    app.settle();
+    REQUIRE(app.draft.applied_sequence != 0);
+    const luil::text::text_edit_state before { app.draft };
+    ime.compose(u8"가");
+    ime.commit();
+    const bool started { GENERATE(false, true) };
+    CAPTURE(started);
+    if (started)
+        ime.compose(u8"나");
+    app.handle();
+    const luil::text::text_edit_state applied { std::exchange(app.draft, before) };
+    app.frame(std::chrono::milliseconds { 30 });
+    if (started == false)
+        ime.compose(u8"나");
+    app.frame(std::chrono::milliseconds { 100 });
+    REQUIRE(ime.session.composing());
+
+    SECTION("the app dropped it")
+    {
+        ime.commit();
+        ime.compose(u8"다");
+        app.settle(std::chrono::milliseconds { 200 });
+        REQUIRE(ime.session.composing());
+        REQUIRE(app.shown->text == u8"말나다");
+        ime.commit();
+        app.settle(std::chrono::milliseconds { 300 });
+        REQUIRE(app.draft.text == u8"말나다");
+        REQUIRE(ime.restarted == 0);
+    }
+    SECTION("the app applies it later")
+    {
+        app.draft = applied;
+        app.frame(std::chrono::milliseconds { 300 });
+        REQUIRE(ime.session.composing());
+        REQUIRE(app.shown->text == u8"말가나");
+        ime.commit();
+        app.settle(std::chrono::milliseconds { 400 });
+        REQUIRE(app.draft.text == u8"말가나");
+        REQUIRE(ime.restarted == 0);
+    }
+    SECTION("the app changes its text")
+    {
+        luil::text::text_edit_set_text(app.draft, u8"앱의 글", true);
+        app.settle(std::chrono::milliseconds { 200 });
+        REQUIRE(ime.session.composing() == false);
+        REQUIRE(app.draft.text == u8"앱의 글");
+    }
+    SECTION("the wait ends")
+    {
+        REQUIRE(ime.session.focus_wait_deadline().has_value());
+        app.settle(past_the_wait);
+        REQUIRE(ime.session.composing() == false);
+        REQUIRE(app.draft.text == u8"말");
+    }
+    app.settle(2 * past_the_wait);
+    REQUIRE(ime.session.focus_wait_deadline().has_value() == false);
+    REQUIRE(ime.text() == app.draft.text);
+}
+
 // 키, 붙여넣기, 조합, 앱의 처리를 뒤섞는다. 앱의 글은 앱에 닿은 차례대로 넣은 글과 같아야 한다. 씨를 고정한다.
 TEST_CASE("Mixed mobile keys and compositions never lose a syllable", "[android][ime][unanswered-key]")
 {
