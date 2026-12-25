@@ -266,10 +266,6 @@ namespace luil {
             edit.command = text::text_edit_command::insert;
             edit.text = std::u8string { *text };
             sent.text = edit.text;
-            const std::size_t caret { std::min(rest_.caret, rest_.anchor) + text->size() };
-            rest_ = shown;
-            rest_.caret = caret;
-            rest_.anchor = caret;
         }
         else
         {
@@ -287,8 +283,9 @@ namespace luil {
             sent.caret = shown.caret;
             sent.anchor = shown.anchor;
             sent.base = edit.base;
-            rest_ = shown;
         }
+        // 다음 조합은 입력기의 caret에서 시작한다. 앱의 caret은 넣은 글의 끝이라 둘이 다를 수 있다.
+        rest_ = shown;
         apply(ground_, sent);
         sent_.push_back(std::move(sent));
         return edit;

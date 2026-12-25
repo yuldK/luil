@@ -101,6 +101,24 @@ TEST_CASE("A commit over an unanswered key never replaces the app text", "[host]
         REQUIRE(edit->base != nullptr);
         REQUIRE(edit->text == u8"가");
     }
+    SECTION("the IME left its caret inside the text it committed")
+    {
+        // 고른 글의 앞부분만 바꿔 확정했다. 다음 조합은 입력기의 caret에서 시작하고 앱의 caret에 보인다.
+        composition_overlay selected {};
+        luil::text_input_document picked { document(u8"한자", 6) };
+        picked.anchor = 0;
+        selected.begin(picked, picked, {});
+        selected.note_input(1, start);
+        REQUIRE(selected.commit(document(u8"漢자", 3), 9).has_value());
+        selected.note_sent(2);
+        const luil::text_input_document next { document(u8"漢나자", 6) };
+        const auto placed { selected.place(next) };
+        REQUIRE(placed.has_value());
+        REQUIRE(placed->document.text == u8"漢자나");
+        selected.note_report(1, 3);
+        REQUIRE(selected.follow(document(u8"漢자\n", 7, 9), 3, 3, start, &next) == step::redraw);
+        REQUIRE(selected.place(next)->document.text == u8"漢자\n나");
+    }
     SECTION("nothing changed")
     {
         REQUIRE(overlay.commit(rest, 9).has_value() == false);

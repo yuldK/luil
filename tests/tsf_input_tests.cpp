@@ -2303,6 +2303,37 @@ TEST_CASE("A reconversion is not moved onto the answer of a key", "[win32][tsf][
     REQUIRE(app.draft.text == u8"한자\n");
 }
 
+// 고른 글의 일부만 다시 조합해 확정하면 입력기의 caret은 그 글의 가운데에 남는다. 거기서 이어 친 음절도 남는다.
+TEST_CASE("A syllable after a partly reconverted selection survives the answer of a key", "[win32][tsf][unanswered-key]")
+{
+    const com_scope com {};
+    if (com.ready() == false)
+        SKIP("COM apartment initialization failed.");
+    ticketed_app app {};
+    const std::unique_ptr<luil::win32::tsf_input_session> session { luil::win32::tsf_input_session::create(nullptr, app) };
+    if (session == nullptr)
+        SKIP("Text Services Framework is not available on this machine.");
+    app.session = session.get();
+    app.draft.text = u8"한자";
+    app.draft.caret = 6;
+    app.draft.anchor = 0;
+    app.frame();
+    fake_tip tip {};
+    app.press(app.edit(luil::text::text_edit_command::insert, u8"\n"));
+    REQUIRE(tip.reconvert(0, 1, L"漢"));
+    REQUIRE(tip.commit());
+    app.handle();
+    REQUIRE(tip.compose(L"나"));
+    app.settle();
+    REQUIRE(session->composing());
+    REQUIRE(tip.terminated == 0);
+    REQUIRE(tip.commit());
+    app.settle();
+    app.settle();
+    REQUIRE(app.draft.text.find(u8"漢") != std::u8string::npos);
+    REQUIRE(app.draft.text.find(u8"나") != std::u8string::npos);
+}
+
 // 키, 글자, 조합, 앱의 처리, 화면을 뒤섞는다. 씨를 고정해 언제나 같은 차례를 돈다.
 TEST_CASE("Mixed keys and compositions never lose a syllable or the app text", "[win32][tsf][unanswered-key]")
 {
