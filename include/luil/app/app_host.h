@@ -167,27 +167,37 @@ namespace luil {
         //  - 플랫폼에 출력이 없으면(`config::haptic`이 비었다) 아무 일도 없다. 사용자가 시스템에서 진동을
         //    껐으면 플랫폼이 조용히 둔다.
         void perform_haptic(haptic_feedback feedback) const noexcept;
+        // 아래 `post_*` 넷(클립보드·창 명령·앱 UI 명령·화면 남기기)은 요청을 종류마다의 줄에 세우고, UI thread가 꺼내 실행한다.
+        //  - 돌려주는 값은 줄이 받았는지다. 참이어도 아직 실행한 것은 아니다. 거짓이면 이 요청은 실행되지 않는다. 플랫폼이 그
+        //    길을 꽂지 않았거나, 줄이 상한에 닿았거나, 넣다가 예외(메모리 부족)가 났다.
+        //  - **상한은 줄마다 1024개다.** UI thread가 묶여(오래 걸리는 콜백, 모달) 꺼내지 못한 요청이 그만큼 쌓이면 새 요청을 받지
+        //    않는다. element 액션이 낸 같은 요청도 이 규칙을 따른다. 유실은 `ui_request_queue_statistics`가 답한다.
+        //  - 상한 밖이라 가득 찬 줄에도 서는 것이 있다. 잃으면 다시 낼 쪽이 없는 `ui_command::application_exit`와
+        //    `post_ui_command`로 낸 `window_close`, 앱이 결과를 기다리는 `clipboard_files_paste_request`·
+        //    `clipboard_data_paste_request`와 화면 남기기·녹화 전부다. 줄에는 섞여도 낸 차례대로 선다.
+
         // 클립보드 요청을 UI thread에 넘긴다. **어느 thread에서 불러도 된다.** logic thread가 앱 상태에서 정한
         // 순간(골라 둔 파일의 잘라내기·복사)에 쓴다. element 액션은 같은 요청을 돌려주면 같은 길로 간다.
-        //  - 플랫폼이 클립보드 길을 꽂지 않았으면(`wake_signals::clipboard`가 비었다) 아무 일도 없다.
-        void post_clipboard_request(clipboard_request request) noexcept;
+        //  - 플랫폼이 클립보드 길을 꽂지 않았으면(`wake_signals::clipboard`가 비었다) 아무 일도 없고 거짓이다.
+        bool post_clipboard_request(clipboard_request request) noexcept;
         // 창 명령(`ui_command`)을 UI thread에 넘긴다. **어느 thread에서 불러도 된다.** logic thread가 앱 상태에서 정한
         // 순간(기다리던 비동기 작업이 끝났다)에 앱을 끝내거나 주 창을 닫는 길이다. element 액션이 같은 명령을 돌려주면
         // 같은 큐로 간다.
         //  - `ui_command::application_exit`는 주 창의 닫힘 훅(`ui_frame::close`)을 거치지 않고 끝낸다. 훅이 종료를 미뤄
         //    두었다가 작업이 끝난 뒤 정말로 끝내는 길이 이것이다.
         //  - `ui_command::window_close`는 사용자가 닫기를 누른 것과 같다 — 훅이 있으면 훅을 다시 거친다.
-        //  - 플랫폼이 창 명령의 길을 꽂지 않았으면(`wake_signals::ui_command`가 비었다) 아무 일도 없다.
-        void post_ui_command(ui_command command) noexcept;
+        //  - 이 둘은 상한 밖이다. 줄이 상한에 닿은 동안 거듭 내면 이미 선 같은 명령이 대신하고 참을 돌려준다.
+        //  - 플랫폼이 창 명령의 길을 꽂지 않았으면(`wake_signals::ui_command`가 비었다) 아무 일도 없고 거짓이다.
+        bool post_ui_command(ui_command command) noexcept;
         // 앱 정의 UI 명령(`app_ui_command` — 셸 실행·파일 대화상자 같은 것)을 UI thread에 넘긴다. **어느 thread에서 불러도
         // 된다.** 오래 걸리는 작업이 끝난 순간 logic thread가 앱 상태에서 정한 명령을 내는 길이다. element 액션이 같은
         // 명령을 돌려주면 같은 큐로 가서, 둘이 섞여도 낸 차례대로 `app_delegate::execute_app_ui_command`에 간다.
-        //  - 플랫폼이 길을 꽂지 않았으면(`wake_signals::app_ui_command`가 비었다) 아무 일도 없다.
-        void post_app_ui_command(app_ui_command command) noexcept;
+        //  - 플랫폼이 길을 꽂지 않았으면(`wake_signals::app_ui_command`가 비었다) 아무 일도 없고 거짓이다.
+        bool post_app_ui_command(app_ui_command command) noexcept;
         // 화면 남기기·녹화 요청(`capture_command`)을 UI thread에 넘긴다. **어느 thread에서 불러도 된다.** element 액션이
         // 돌려준 요청과 같은 큐·같은 처리다 (`post_app_ui_command`와 같은 규약).
-        //  - 플랫폼이 길을 꽂지 않았으면(`wake_signals::capture`가 비었다) 아무 일도 없다.
-        void post_capture_command(capture_command command) noexcept;
+        //  - 플랫폼이 길을 꽂지 않았으면(`wake_signals::capture`가 비었다) 아무 일도 없고 거짓이다.
+        bool post_capture_command(capture_command command) noexcept;
         // 권한의 지금 상태다. **어느 thread에서 불러도 된다.**
         [[nodiscard]] permission_state permission(app_permission permission) const noexcept;
         // 사용자에게 권한을 묻는다. **어느 thread에서 불러도 된다.**
@@ -200,6 +210,19 @@ namespace luil {
         // reject_newest 정책이라 포화 중의 게시는 조용히 버려진다
         // (의도된 한계 — docs/concepts/input-pump.md). 유실 여부는 rejected로 관찰한다.
         [[nodiscard]] messaging::channel_statistics app_inbox_statistics() const;
+        // UI thread로 가는 네 줄의 통계다.
+        //  - `posted`는 받은 수다. 가득 찬 줄에서 이미 선 같은 종료·닫기가 대신한 것도 든다. `rejected`는 상한이나 넣다가 난
+        //    예외로 받지 못한 수다. `dropped_oldest`는 늘 0이다.
+        //  - 플랫폼이 길을 꽂지 않은 줄은 세지 않는다. `peak_depth`는 상한 밖의 요청 때문에 1024를 넘을 수 있다.
+        struct ui_request_statistics
+        {
+            messaging::channel_statistics ui_commands {};
+            messaging::channel_statistics app_ui_commands {};
+            messaging::channel_statistics clipboard_requests {};
+            messaging::channel_statistics capture_requests {};
+        };
+        // 네 줄의 게시·유실 통계다 (임의 스레드에서 조회 가능). 줄마다 따로 읽으므로 네 값이 한 순간의 것은 아니다.
+        [[nodiscard]] ui_request_statistics ui_request_queue_statistics() const;
 
         // --- 플랫폼 host만 부르는 것 ---
         // 부르는 쪽은 창 runner와, 창 없이 host를 조립하는 시험이다. 앱은 부르지 않는다 — 앱도 같은 객체를 받으므로 컴파일러가
@@ -318,8 +341,8 @@ namespace luil {
         // hover·tooltip 그리기가 쓴다.
         [[nodiscard]] interaction_snapshot acquire_interaction();
         // input thread가 큐에 넣은 창 명령을 모두 꺼낸다 (UI thread 전용).
-        //  - 아래 `take_*`가 꺼내는 큐(창 명령·앱 UI 명령·클립보드·화면 남기기)에는 상한이 없고 버리지 않는다. UI thread가
-        //    묶인 동안 다른 thread가 거듭 넣으면 그만큼 메모리에 쌓인다.
+        //  - 아래 `take_*`가 꺼내는 큐(창 명령·앱 UI 명령·클립보드·화면 남기기)에는 낸 차례대로 서 있다. 줄이 상한(1024)에
+        //    닿으면 상한을 지키는 새 요청은 서지 않고, 상한 밖의 요청(`post_*`의 주석)은 그 뒤에도 선다.
         [[nodiscard]] std::vector<ui_command> take_ui_commands();
         // 명령과 그 출처를 함께 꺼낸다. 닫힘 훅의 중복 방지를 구분하는 플랫폼은 이 짝을 쓴다.
         [[nodiscard]] std::vector<ui_command_request> take_ui_command_requests();
