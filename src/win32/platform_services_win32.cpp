@@ -14,6 +14,7 @@
 
 #include <aclapi.h>
 #include <objbase.h>
+#include <sddl.h>
 #include <shellapi.h>
 #include <shlobj.h>
 
@@ -124,6 +125,23 @@ namespace luil {
                 }
             }
             LocalFree(descriptor);
+        }
+
+        // 핸들을 닫은 임시 파일을 이름으로 지운다. 지우지 못하면 남긴다.
+        //  - 대상에서 옮긴 규칙이 지우기를 막으면, 만든 계정이 소유자로서 갖는 규칙 바꾸기 권한으로 규칙을 통째로 바꾸고 다시
+        //    지운다. 허용 규칙을 더하기만 하면 지우기를 거부하는 규칙에 진다. 옮긴 규칙이 소유자의 그 권한까지 뺐으면 남는다.
+        //  - 새 규칙은 소유자의 지우기만 준다. 다시 지우지 못해도 내용이 더 읽히지 않는다.
+        void discard_temporary(const wchar_t* const temporary) noexcept
+        {
+            if (DeleteFileW(temporary) != FALSE || GetLastError() != ERROR_ACCESS_DENIED)
+                return;
+            PSECURITY_DESCRIPTOR descriptor { nullptr };
+            if (ConvertStringSecurityDescriptorToSecurityDescriptorW(L"D:P(A;;SD;;;OW)", SDDL_REVISION_1, &descriptor, nullptr) == FALSE)
+                return;
+            const bool replaced { SetFileSecurityW(temporary, DACL_SECURITY_INFORMATION, descriptor) != FALSE };
+            LocalFree(descriptor);
+            if (replaced)
+                static_cast<void>(DeleteFileW(temporary));
         }
 
         // 다 쓴 임시 파일의 이름을 대상 이름으로 바꾼다. 성공하면 `ERROR_SUCCESS`, 아니면 마지막 오류 번호다.
@@ -405,7 +423,7 @@ namespace luil {
             ~pending_file()
             {
                 if (owned)
-                    static_cast<void>(DeleteFileW(name.c_str()));
+                    discard_temporary(name.c_str());
             }
         };
         pending_file temporary {};
