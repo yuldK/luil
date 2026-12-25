@@ -1232,6 +1232,126 @@ TEST_CASE("Syllables typed right after a character the field drops all land", "[
     CHECK(host.compositions.back().text == app.draft.text + u8"끝");
 }
 
+// 앱이 받아들인 글자가 뒤에 사라지면 버린 것이 아니라 앱이 글을 바꾼 것이다.
+TEST_CASE("App text that loses a character it had taken ends the composition", "[win32][tsf][dropped-character]")
+{
+    const com_scope com {};
+    if (com.ready() == false)
+        SKIP("COM apartment initialization failed.");
+
+    stub_host host {};
+    const std::unique_ptr<luil::win32::tsf_input_session> session {
+        luil::win32::tsf_input_session::create(nullptr, host),
+    };
+    if (session == nullptr)
+        SKIP("Text Services Framework is not available on this machine.");
+    host.focused = luil::text_input_target { 1 };
+    slow_app app { host, *session };
+    fake_tip tip {};
+    const auto replace = [&app](const std::u8string& text) { luil::text::text_edit_set_text(app.draft, text, true); };
+
+    SECTION("a space the app had answered while later syllables were on the way")
+    {
+        replace(u8"가");
+        app.frame();
+        app.type(U' ');
+        REQUIRE(tip.compose(L"나"));
+        REQUIRE(tip.commit_then_compose(L"다"));
+        REQUIRE(tip.commit_then_compose(L"라"));
+        SECTION("answered by itself")
+        {
+            app.handle(1);
+            app.frame();
+            app.handle(1);
+            app.frame();
+        }
+        SECTION("answered with the syllable after it")
+        {
+            app.handle(2);
+            app.frame();
+        }
+        REQUIRE(session->composing());
+        REQUIRE(app.draft.text == u8"가 나");
+        app.handle();
+        REQUIRE(app.draft.text == u8"가 나다");
+        replace(u8"가나다");
+        app.frame();
+    }
+    SECTION("letters of the app that equal the typed one")
+    {
+        replace(u8"a가a");
+        app.frame();
+        app.type(U'a');
+        REQUIRE(tip.compose(L"나"));
+        replace(u8"가");
+        app.frame();
+    }
+    SECTION("a letter of the app that equals the typed one")
+    {
+        replace(u8"a가");
+        app.frame();
+        app.type(U'a');
+        REQUIRE(tip.compose(L"나"));
+        replace(u8"가a");
+        app.frame();
+    }
+    REQUIRE(session->composing() == false);
+    REQUIRE(tip.terminated == 1);
+    const std::u8string kept { app.draft.text };
+    REQUIRE(tip.compose(L"끝"));
+    REQUIRE(host.compositions.back().text == kept + u8"끝");
+}
+
+// 버린 글자를 자리로 가린다. 그 글자의 앞뒤에서 글이 바뀌어도, 이웃한 같은 글자가 있어도 조합은 이어진다.
+TEST_CASE("A dropped character is told apart by its place", "[win32][tsf][dropped-character]")
+{
+    const com_scope com {};
+    if (com.ready() == false)
+        SKIP("COM apartment initialization failed.");
+
+    stub_host host {};
+    const std::unique_ptr<luil::win32::tsf_input_session> session {
+        luil::win32::tsf_input_session::create(nullptr, host),
+    };
+    if (session == nullptr)
+        SKIP("Text Services Framework is not available on this machine.");
+    host.focused = luil::text_input_target { 1 };
+    slow_app app { host, *session };
+    app.draft.text = u8"aba";
+    app.draft.caret = 1;
+    app.draft.anchor = 1;
+    app.frame();
+    fake_tip tip {};
+
+    SECTION("next to the same letter")
+    {
+        app.type(U'a');
+        app.type(U'b');
+        REQUIRE(tip.compose(L"나"));
+        app.frame(stalled_frame);
+        REQUIRE(session->composing());
+        // 앱이 둘 가운데 하나만 받거나 모두 버렸다.
+        app.draft.text = GENERATE(u8"aba", u8"abba", u8"aaba");
+        app.frame();
+        REQUIRE(session->composing());
+    }
+    SECTION("a backspace took the letter before it")
+    {
+        app.type(U'c');
+        app.type(U'\b');
+        app.type(U'\b');
+        app.type(U'd');
+        REQUIRE(tip.compose(L"나"));
+        REQUIRE(host.compositions.back().text == u8"d나ba");
+        app.draft.text = u8"ba";
+        app.frame();
+        REQUIRE(session->composing());
+        app.draft.text = u8"da";
+        app.frame();
+        REQUIRE(session->composing() == false);
+    }
+}
+
 // 앱이 글자를 넣는 대신 다른 글을 실으면(구분 글자로 항목을 만드는 칸) 기다리지 않는다.
 TEST_CASE("App text that answers a typed character is loaded at once", "[win32][tsf]")
 {
@@ -2114,6 +2234,34 @@ TEST_CASE("App text that changes after a key is answered ends the composition", 
         app.frame();
         REQUIRE(session->composing() == false);
         REQUIRE(app.draft.text == u8"앱의 글");
+    }
+    SECTION("the app takes a typed character and then removes it")
+    {
+        // 글자의 답은 이미 왔다. 뒤의 확정이 아직 앱에 가는 중이어도 앱이 바꾼 글이다.
+        app.type(U' ');
+        REQUIRE(tip.compose(L"나"));
+        app.settle();
+        REQUIRE(app.draft.text == u8"가 ");
+        REQUIRE(session->composing());
+        REQUIRE(tip.commit_then_compose(L"다"));
+        luil::text::text_edit_set_text(app.draft, u8"가", true);
+        app.frame();
+        REQUIRE(session->composing() == false);
+        REQUIRE(tip.terminated == 1);
+    }
+    SECTION("the app removes its own letters after it took the same one")
+    {
+        replace(u8"a가a");
+        app.settle();
+        app.type(U'a');
+        REQUIRE(tip.compose(L"나"));
+        app.settle();
+        REQUIRE(app.draft.text == u8"a가aa");
+        REQUIRE(session->composing());
+        replace(u8"가");
+        app.settle();
+        REQUIRE(session->composing() == false);
+        REQUIRE(app.draft.text == u8"가");
     }
     SECTION("the host does not know tickets")
     {
