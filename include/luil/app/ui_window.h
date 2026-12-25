@@ -83,6 +83,8 @@ namespace luil {
         // 처음 표시한 자리와 이동·크기·최대화 변경을 알린다. 끌기 안에서는 끝에 한 번 알린다.
         //  - 앱은 받은 값을 저장했다가 다음 실행의 `initial_placement`로 되돌린다. 주 창의
         //    `window_delegate::make_window_placement_message`와 같은 값이다 (`fullscreen`은 늘 거짓).
+        //  - macOS에서 제목 막대가 있는 창은 시스템의 전체 화면인 동안 알리지 않는다. 화면을 덮은 크기를 돌아갈 자리로
+        //    저장하지 않게 하려는 것이다.
         //  - 비어 있으면 알리지 않는다.
         std::function<app_message(const window_placement&)> placement {};
         // 이 창 뒤의 배경 효과다. 주 창(`ui_frame::backdrop`)과 같은 규칙으로 서고, 기본값이면 지금까지의 창이다.
