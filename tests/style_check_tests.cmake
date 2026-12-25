@@ -150,6 +150,27 @@ expect_home_path("docs/remote.md" "ssh://build-box/home/${account}/work")
 expect_home_path("docs/share.md" "smb://nas/Users/${account}/work")
 expect_home_path("docs/joined.md" "url=https://example.com/a,path=/home/${account}/work")
 
+# 저장소 안의 상대 경로에 든 마디도 이 기기의 경로가 아니다.
+write_source("docs/relative.md" "[안내](../docs/home/${account}/page.md)\n`docs/home/${account}/page.md`\n")
+write_source("demo/relative.cpp" "#include \"demo/home/${account}/page.h\"\n#include \"./home/${account}/page.h\"\n")
+expect_check("A relative path with a segment that looks like a home folder" pass)
+file(REMOVE "${root}/docs/relative.md" "${root}/demo/relative.cpp")
+# 상대 경로처럼 보여도 저장소를 벗어나거나, 옵션·드라이브 문자·글·주소에 붙여 쓴 것은 이 기기의 경로다.
+expect_home_path("docs/outside.md" "[기록](../../../home/${account}/work)")
+expect_home_path("docs/outside.md" "../../home/${account}/work")
+expect_home_path("cmake/option.cmake" "-I/home/${account}/include")
+expect_home_path("docs/drive.md" "mnt/c/Users/${account}/work")
+expect_home_path("docs/drive.md" "(/c/Users/${account}/work)")
+expect_home_path("docs/address.md" "(file:///home/${account}/work)")
+expect_home_path("docs/address.md" "build-box:/home/${account}/work")
+expect_home_path("docs/sentence.md" "폴더는/home/${account}/work")
+expect_home_path("docs/variable.md" "$PREFIX/home/${account}/work")
+# 지어낸 이름은 적힌 그대로일 때만 봐준다.
+set(other_case "App")
+write_source("docs/account.md" "/home/${other_case}/work\n")
+expect_check("An account name that differs from a made-up one in case" fail)
+file(REMOVE "${root}/docs/account.md")
+
 # git 작업 트리에서는 git이 아는 파일을 본다. 형식 검사가 건너뛰는 third_party도 보고, 무시하는 파일은 보지 않는다.
 find_program(git_executable NAMES git NO_CACHE)
 if(git_executable)
