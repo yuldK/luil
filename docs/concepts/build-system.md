@@ -99,7 +99,7 @@ ctest --preset vs2026-ubsan
 - luil이 최상위 프로젝트일 때만 서고 `LUIL_INSTALL`을 함께 끈다. 컴파일러가 clang이 아니면 configure가 멈춘다. 두 선택은 컴파일러가 달라 한 빌드에 함께 켤 수 없고, 함께 켜도 configure가 멈춘다.
 - Windows의 프리셋은 Visual Studio의 "C++ Clang Compiler for Windows" 구성 요소를 쓴다(`-T ClangCL`). 배포하는 라이브러리를 짓는 컴파일러는 여전히 MSVC이고, clang-cl은 이 검사에만 쓴다. 런타임 라이브러리의 자리는 configure가 컴파일러에게 물어 찾는다 ([`clang_sanitizers.cmake`](../../cmake/compiler/clang_sanitizers.cmake)).
 - Windows에서는 core 테스트만 짓는다. clang-cl로 지은 코드는 미리 지은 Skia Debug와 표준 라이브러리 함수 일부의 호출 규약이 어긋나, 그 함수를 지나는 렌더러 테스트는 계측과 상관없이 죽을 수 있다.
-- macOS와 Android에는 프리셋이 없다. 그 플랫폼의 프리셋에 `-DLUIL_ENABLE_UBSAN=ON`과 새 빌드 폴더(`-B`)를 준다.
+- macOS와 Android에는 프리셋이 없다. 그 플랫폼의 프리셋에 `-DLUIL_ENABLE_UBSAN=ON`과 새 빌드 폴더(`-B`)를 준다. Android의 ctest는 core 테스트와 글 셰이핑 테스트만 돌린다. JVM 안에서 도는 `luil_net_tests`와 `libsmb2.so`를 여는 `luil_smb_tests`는 공유 라이브러리를 거쳐, 돌리려면 UBSan 런타임 라이브러리를 기기에 따로 올려야 한다. 그래서 짓기만 하고 ctest에 등록하지 않는다.
 - Skia 패키지는 계측하지 않은 것을 그대로 쓴다. Skia 안에서 난 것은 잡지 못한다.
 - `vptr`(잘못된 형으로 부른 가상 함수)와 `function`(다른 서명으로 부른 함수 포인터) 검사는 끈다. 부르는 쪽과 불리는 쪽이 모두 형 정보를 가져야 하는데 Skia 패키지에는 없다.
 
