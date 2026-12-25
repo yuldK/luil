@@ -30,8 +30,7 @@ namespace luil {
         // Android의 글꼴 자원이다. cache·설정·대체 규칙은 core의 registry가 갖고,
         // 여기는 시스템 글꼴 관리자와 언어만 공급한다 (host/font_registry.h).
         //
-        // 관리자는 `/system/etc/fonts.xml`을 읽어 시스템 글꼴을 FreeType으로 연다
-        // (skia-prep의 tools/android_probe.cpp가 기기에서 확인한 조합이다).
+        // 관리자는 `/system/etc/fonts.xml`을 읽어 시스템 글꼴을 FreeType으로 연다.
         class android_font_source final : public font_source
         {
         public:

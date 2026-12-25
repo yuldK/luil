@@ -14,7 +14,7 @@ namespace luil {
     {
         // 왼쪽 클릭, 키보드로 고름(Enter·Space)이다.
         select,
-        // 왼쪽 두 번 클릭이다. 앞에 `select`가 하나 먼저 온다고 알려져 있다 (실측 전).
+        // 왼쪽 두 번 클릭이다. 앞에 `select`가 하나 먼저 올 수 있다.
         double_click,
         // 오른쪽 클릭·Shift+F10·메뉴 키다. `tray_icon::menu`가 있으면 오지 않는다 (라이브러리가 메뉴를 띄운다).
         context,

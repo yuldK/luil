@@ -122,10 +122,10 @@ namespace luil {
         // 접을 때가 되었는지를 묻는 갈고리다. **비어 있으면 묻지 않는다** — 옆에
         // `bool`을 두지 않는 것이 이 저장소의 규칙이다 (없음이 곧 스위치다).
         //
-        // 디코딩은 파일 하나가 초 단위까지 가는 동기 작업이고(장 수에 비례한다),
+        // 디코딩은 파일 하나가 오래 걸릴 수 있는 동기 작업이고(장 수에 비례한다),
         // 그동안 앱이 창을 닫거나 다른 그림을 고르면 남은 일은 전부 버릴 일이다.
         // 갈고리 하나면 그 자리에서 접히므로 200장짜리 gif가 **장 하나를 푸는
-        // 시간 안에** 멈춘다. 갈고리가 없으면 창을 닫는 데 그 초가 그대로 든다.
+        // 시간 안에** 멈춘다. 갈고리가 없으면 창을 닫는 데 그 시간이 그대로 든다.
         //  - **디코딩 thread에서** 불린다. 값을 읽어 답하는 것 이상을 하지 않아야
         //    하고(잠그면 그만큼 디코딩이 선다), 던지지 않아야 한다 — 이 API에는
         //    예외로 실패를 나르는 길이 없다.
@@ -339,7 +339,7 @@ namespace luil {
     //  - **접는 값이 가장 큰 자리가 여기다.** 장마다 한 번씩 갈고리를 물으므로
     //    200장짜리도 장 하나를 푸는 시간 안에 멈춘다.
     // 실패·thread 규칙은 `load_image_file`과 같고, 걸리는 시간은 장 수에 비례해
-    // **초 단위까지 간다** — UI thread에서 부를 자리가 아니다.
+    // **길어진다** — UI thread에서 부를 자리가 아니다.
     [[nodiscard]] ui_animated_image load_animated_image_file(std::u8string_view path, image_decode_error& error);
     [[nodiscard]] ui_animated_image load_animated_image_file(std::u8string_view path, const image_decode_options& options, image_decode_error& error);
 

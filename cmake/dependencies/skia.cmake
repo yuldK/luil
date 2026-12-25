@@ -44,8 +44,7 @@ endfunction()
 #
 # 이것이 계약인 이유는 어긋나도 링크가 성립하기 때문이다. SkRasterPipeline의
 # 벡터 형이 clang·gcc의 확장이라, MSVC로 세운 Skia는 CPU 래스터를 픽셀 하나씩
-# 처리한다 — 4000x7000 cubic 축소가 13.6 ms 대신 799.8 ms다
-# (skia-prep docs/skia-build.md 5.4의 실측).
+# 처리해 크게 느리다 (skia-prep docs/skia-build.md 5.4).
 function(luil_check_skia_toolchain flavor build_directory arguments_text)
     set(toolchain_file "${build_directory}/toolchain.json")
     set(compiler "")
@@ -425,7 +424,7 @@ function(luil_add_skia_interface skia_components)
     target_include_directories(luil_skia SYSTEM INTERFACE "${LUIL_SKIA_ROOT}")
     if(LUIL_SKIA_TARGET MATCHES "^android-")
         # Android 소비자의 링크 계약이다 (skia-prep docs/skia-build.md 8.5).
-        # 157 r1은 rust 아카이브의 중복 Skia 오브젝트를 걷었으므로 중복 정의를
+        # 패키지의 rust 아카이브에는 중복 Skia 오브젝트가 없으므로 중복 정의를
         # 허용하지 않는다. 아카이브끼리 서로 부르는 기호만 한 묶음으로 다시 훑어 푼다.
         string(JOIN "," component_group ${component_targets})
         set(component_link_items "$<LINK_GROUP:RESCAN,${component_group}>")

@@ -6,7 +6,7 @@ include_guard(GLOBAL)
 #  - ABI는 arm64-v8a 하나다. 패키지가 그것만 담는다.
 #  - API 수준은 패키지의 ndk_api 이상이어야 한다. 그보다 낮은 기기에는 Skia가 쓰는
 #    함수가 없다. 하한은 skia.cmake가 패키지의 args.gn과 맞대 본다.
-#  - C++ 런타임은 NDK의 libc++ 정적판이다. skia-prep이 그 조합으로 기기에서 확인했다.
+#  - C++ 런타임은 NDK의 libc++ 정적판이다.
 function(luil_validate_android_platform)
     set(one_value_arguments ABI MINIMUM_API_LEVEL STL)
     cmake_parse_arguments(PARSE_ARGV 0 arguments "" "${one_value_arguments}" "")

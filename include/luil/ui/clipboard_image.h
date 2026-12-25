@@ -14,7 +14,7 @@ namespace luil {
     inline constexpr std::size_t max_clipboard_image_bytes { 256u * 1024u * 1024u };
 
     // 클립보드의 그림 바이트를 `ui_image`로 푼다 (`clipboard_data_paste_request`의 답).
-    // 상한·오류·thread 규칙은 `decode_image_bytes`와 같다. 큰 그림은 수십 ms가 걸리므로 logic thread나 worker에서 부른다.
+    // 상한·오류·thread 규칙은 `decode_image_bytes`와 같다. 큰 그림은 frame 하나를 넘기므로 logic thread나 worker에서 부른다.
     //  - `encoded`는 `decode_image_bytes`에 그대로 넘긴다.
     //  - `dib`는 머리(`BITMAPINFOHEADER`·V4·V5)를 읽어 24·32비트 `BI_RGB`와 32비트 `BI_BITFIELDS`를 코덱 없이 RGBA로 옮긴다.
     //    팔레트·RLE·16비트 같은 나머지는 BMP 파일 머리를 붙여 BMP 코덱에 넘긴다. 머리가 말하는 크기가 블록보다 크면

@@ -144,11 +144,11 @@ namespace luil::win32 {
 
     // accent acrylic(레이어드 창·popup의 배경 효과)을 거는 값이다 (docs/backdrop-design.md).
     // 비공개 `SetWindowCompositionAttribute`의 `ACCENT_POLICY`를 그대로 옮긴 것이라 뜻이 OS 판마다 다를 수 있다.
-    // 기본값이 지금까지의 모습이다. 앱이 실측으로 고른 값을 넣는다.
+    // 기본값은 색 막을 쓰지 않는다. 다른 모습이 필요한 앱이 값을 골라 넣는다.
     struct acrylic_accent_style
     {
         // `AccentFlags`다. 0은 색 막을 쓰지 않고, 2는 색 막(`dark_tint`·`light_tint`)을 쓴다.
-        //  - 2에서 색 막의 알파가 낮으면 판이 어두워진다 (0x10 이하에서 거의 검다 — 실측).
+        //  - 2에서 색 막의 알파가 낮으면 판이 어두워진다 (0x10 이하에서 거의 검다).
         std::uint32_t flags { 0 };
         // 색 막이다 (`GradientColor`, 0xAABBGGRR). 표면 바탕이 어두우면 `dark_tint`, 밝으면 `light_tint`다.
         std::uint32_t dark_tint { 0x40202020u };

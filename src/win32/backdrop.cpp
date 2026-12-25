@@ -65,7 +65,7 @@ namespace luil::win32 {
         backdrop_mechanism mechanism { backdrop_mechanism::none };
         if (environment.layered || environment.activates == false)
         {
-            // 레이어드 창의 시스템 효과는 단색 판이고, 활성화되지 않는 표면의 시스템 효과는 비활성 대체 색이다 (실측).
+            // 레이어드 창의 시스템 효과는 단색 판이고, 활성화되지 않는 표면의 시스템 효과는 비활성 대체 색이다.
             // 그 둘에서 서는 것은 accent acrylic뿐이다. mica는 바탕화면을 깔 길이 없다.
             if (requested != window_backdrop::acrylic)
                 return { backdrop_mechanism::none, backdrop_status::unsupported_presentation };
@@ -134,7 +134,7 @@ namespace luil::win32 {
                 type = DWMSBT_TRANSIENTWINDOW;
             static_cast<void>(DwmSetWindowAttribute(window, DWMWA_SYSTEMBACKDROP_TYPE, &type, sizeof(type)));
             // 시스템 효과를 건 창은 위쪽 캡션 높이만큼을 따로 칠한다 — 캡션이 없는 창(`WM_NCCALCSIZE` 0)인데도
-            // 효과 위에 회색 띠가 선다 (실측). 캡션 색을 "없음"으로 두면 그 띠가 효과와 같아진다.
+            // 효과 위에 회색 띠가 선다. 캡션 색을 "없음"으로 두면 그 띠가 효과와 같아진다.
             const COLORREF caption { type == DWMSBT_NONE ? DWMWA_COLOR_DEFAULT : DWMWA_COLOR_NONE };
             static_cast<void>(DwmSetWindowAttribute(window, DWMWA_CAPTION_COLOR, &caption, sizeof(caption)));
         }
@@ -143,8 +143,8 @@ namespace luil::win32 {
         {
             // 4는 acrylic blur behind, 0은 끔이다. 19는 `WCA_ACCENT_POLICY`다.
             //  - flag와 색 막은 앱이 고른다 (`acrylic_accent_style`). 기본(flag 0)이 표준 창의 시스템 acrylic과 가장
-            //    가까운 밝기다. 플래그 2(색 막을 쓴다)는 알파 0x10 이하에서 거의 검게 되고, 0x40에서도 한 단 어둡다
-            //    (실측). 색 막은 명암에 맞춰 둔다.
+            //    가까운 밝기다. 플래그 2(색 막을 쓴다)는 알파 0x10 이하에서 거의 검게 되고, 0x40에서도 한 단 어둡다.
+            //    색 막은 명암에 맞춰 둔다.
             const DWORD tint { dark ? accent_style.dark_tint : accent_style.light_tint };
             accent_policy policy { mechanism == backdrop_mechanism::accent_acrylic ? 4 : 0, static_cast<int>(accent_style.flags), tint, 0 };
             window_composition_attribute_data data { 19, &policy, sizeof(policy) };

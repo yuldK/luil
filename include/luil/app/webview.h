@@ -201,7 +201,7 @@ namespace luil {
         //    쏟아 같은 일을 한다 — inbox로 가는 길은 하나라 상한도 하나다.
         //  - 창은 첫 사건부터 1초다 (고정 눈금이 아니다). 눈금 경계에 몰아 보내 두 배를
         //    넘기는 길은 막지 않는다 — 목적은 유량 제어가 아니라 inbox를 살리는 것이다.
-        //  - 수치는 보수적으로 잡았고 **측정한 값이 아니다**.
+        //  - 수치는 보수적으로 잡은 어림값이다.
         std::uint32_t maximum_events_per_second { 120 };
 
         [[nodiscard]] bool operator==(const webview_policy&) const noexcept = default;

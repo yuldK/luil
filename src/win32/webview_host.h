@@ -21,7 +21,7 @@
 struct IDCompositionDevice;
 struct IDCompositionVisual;
 // 완료 콜백이 이 둘을 나른다. WebView2.h는 이것을 실제로 부르는 자리에서만 든다
-// (2.9 MB 헤더라 표면 계층 전체가 그것을 다시 파싱할 이유가 없다).
+// (아주 큰 헤더라 표면 계층 전체가 그것을 다시 파싱할 이유가 없다).
 struct ICoreWebView2Environment;
 struct ICoreWebView2CompositionController;
 

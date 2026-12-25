@@ -23,7 +23,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-# 진행 막대는 Invoke-WebRequest를 몇 배 느리게 만든다.
+# 진행 막대는 Invoke-WebRequest를 느리게 만든다.
 $ProgressPreference = 'SilentlyContinue'
 
 . (Join-Path $PSScriptRoot 'fetch_common.ps1')

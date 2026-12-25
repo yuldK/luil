@@ -1348,7 +1348,7 @@ namespace luil::win32 {
         }
         static_cast<void>(target->controller->put_IsVisible(TRUE));
         // **바꾼 것을 커밋해야 화면에 닿는다.** visual을 붙이고 옮기고 잘라 놓아도
-        // 커밋 전에는 아무 일도 일어나지 않는다 (0.5us — 자리가 바뀐 frame에만 든다).
+        // 커밋 전에는 아무 일도 일어나지 않는다 (자리가 바뀐 frame에만 부른다).
         if (composition_ != nullptr)
             static_cast<void>(composition_->Commit());
     }

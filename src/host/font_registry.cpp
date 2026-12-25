@@ -547,7 +547,7 @@ namespace luil {
         state.code_typeface = nullptr;
         // **관리자도 놓는다.** DirectWrite 관리자는 만들 때 얻은 font collection을 그대로
         // 들고 있어, 이것을 남기면 cache를 아무리 비워도 다시 해석한 답이 똑같이 낡아 있다.
-        //  - 다시 만드는 것은 다음 조회 때다. 목록을 새로 읽는 데 수백 ms까지 걸려
+        //  - 다시 만드는 것은 다음 조회 때다. 목록을 새로 읽는 일이 느려
         //    자물쇠를 쥔 이 자리에서 치르면 `WM_FONTCHANGE`가 UI를 멈춰 세운다.
         state.manager = nullptr;
         state.manager_ready = false;

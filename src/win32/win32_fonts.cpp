@@ -44,7 +44,7 @@ namespace luil {
                 {
                     IDWriteFontCollection* collection { nullptr };
                     // `TRUE`가 요점이다 — OS에 글꼴 목록이 바뀌었는지 다시 보라고 시킨다.
-                    //  - 수백 ms까지 걸릴 수 있어 무효화가 아니라 다음 조회에서 게으르게 치른다.
+                    //  - 느린 일이라 무효화가 아니라 다음 조회에서 게으르게 치른다.
                     if (SUCCEEDED(factory->GetSystemFontCollection(&collection, TRUE)) && collection != nullptr)
                     {
                         // 관리자가 factory와 collection을 각각 AddRef하므로 우리 몫은 여기서 놓는다.

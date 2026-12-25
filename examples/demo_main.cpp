@@ -774,7 +774,7 @@ namespace demo {
                     return;
             }
 
-            // 종료 0단계다. 여기서 접어 두면 3단계의 `stop()` 기다림이 수 ms로 줄어든다
+            // 종료 0단계다. 여기서 접어 두면 3단계의 `stop()`이 거의 기다리지 않는다
             // (http_client.h의 `stop` 주석과 짝이다).
             //  - **UI thread에서 불린다.** 그래서 손잡이를 원자적으로 든다 —
             //    소유는 logic thread의 `client_`이고 이쪽은 볼 뿐이다.

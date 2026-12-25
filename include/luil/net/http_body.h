@@ -93,8 +93,8 @@ namespace luil::net {
     //    `nlohmann::json`과 `ui_animated_image`가 든 variant는 어차피 큰 쪽만큼
     //    크므로 아끼는 것도 없다.
     //  - **lazy accessor는 더 나쁘다.** 늦게 풀면 푸는 자리가 *부르는 쪽의 thread*가
-    //    되는데, 이 값을 받아 보는 쪽은 대개 그리기다 — 그림 디코딩이 수십 ms에서
-    //    초 단위인 것(image_decode.h)을 생각하면 창이 그만큼 멎는다. 값은
+    //    되는데, 이 값을 받아 보는 쪽은 대개 그리기다 — 그림 디코딩은 크기에 비례해
+    //    걸리므로(image_decode.h) 창이 그만큼 멎는다. 값은
     //    **채널을 건너기 전에 이미 다 풀려 있어야** 하고, 그것을 강제하는 것이
     //    이 struct다.
     // 무거운 슬롯은 전부 참조 공유라 복사가 싸고, 만들어진 뒤 바뀌지 않는다 —
@@ -165,8 +165,8 @@ namespace luil::net {
     //    함께 건다.
     //  - bytes·empty — 아무것도 풀지 않는다.
     //
-    //  - **걸리는 시간이 몸 크기에 비례한다.** 큰 JSON은 수십 ms이고 장이 많은
-    //    gif는 초 단위까지 간다. UI thread에서 부를 자리가 아니다
+    //  - **걸리는 시간이 몸 크기에 비례한다.** 큰 JSON과 장이 많은
+    //    gif는 frame 하나를 넘긴다. UI thread에서 부를 자리가 아니다
     //    (`decode_animated_image_bytes`와 같은 규칙이고 같은 이유다).
     //    `http_client`는 자기 thread에서 이것을 부르므로, 그 길로 온 몸은 앱이
     //    어느 thread에서 받아도 이미 다 풀려 있다.

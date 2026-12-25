@@ -239,7 +239,7 @@ if(LUIL_PLATFORM STREQUAL "windows")
 elseif(LUIL_PLATFORM STREQUAL "android")
     set(LUIL_SKIA_TARGET "android-arm64")
     # android-arm64 패키지의 정적 아카이브다 (skia-prep docs/skia-build.md 8.4).
-    #  - 157 r1부터 rust 아카이브의 중복 Skia 오브젝트를 패키지에서 걷는다 (8.5).
+    #  - rust 아카이브의 중복 Skia 오브젝트는 패키지에 들어 있지 않다 (8.5).
     #    아카이브끼리 서로 부르는 기호는 skia.cmake의 재검색 묶음으로 푼다.
     #  - 글꼴은 FreeType과 expat으로 읽는다 (SkFontMgr_android).
     set(LUIL_SKIA_COMPONENTS
@@ -280,7 +280,7 @@ elseif(LUIL_PLATFORM STREQUAL "android")
     set(LUIL_SKIA_REQUIRED_TOOLCHAIN "clang")
 
     # 기능별 아카이브다 (skia-prep docs/skia-build.md 6.1·6.2).
-    # 157 r1의 실측 순서대로 rust 아카이브 둘 앞에 끼운다 (아래 기능 옵션).
+    # rust 아카이브 둘 앞에 끼운다 (아래 기능 옵션).
     set(LUIL_SKIA_SVG_COMPONENTS libsvg.a libskshaper.a libskresources.a)
     set(LUIL_SKIA_TEXT_COMPONENTS
         libskparagraph.a libskshaper.a libskunicode_icu.a libskunicode_core.a libharfbuzz.a)
@@ -462,11 +462,11 @@ if(LUIL_ENABLE_TEXT_SHAPING_FALLBACK AND NOT LUIL_ENABLE_TEXT_SHAPING)
 endif()
 
 # 켠 기능의 아카이브를 Skia 링크 목록에 더한다. svg·텍스트·Lottie가 공유하는
-# skshaper·skresources는 한 번만 넣는다. 자리는 rust 아카이브 둘 앞이다 — Android의
-# 실측 순서이고, Windows는 순서를 보지 않는다.
+# skshaper·skresources는 한 번만 넣는다. 자리는 rust 아카이브 둘 앞이다. Windows는
+# 순서를 보지 않는다.
 # 고지 생성기와 설치 config는 `LUIL_SKIA_FEATURES`로 켠 기능을 안다 (이름은 패키지의
-# NOTICE.json이 쓰는 것이다). 기능마다 요구 인자도 더한다 — 기능별 아카이브가 없던
-# 앞 판번(win-x64 r2, android-arm64 r1)을 "파일이 없다"가 아니라 원인으로 잡는다.
+# NOTICE.json이 쓰는 것이다). 기능마다 요구 인자도 더한다 — 기능별 아카이브가 없는
+# 패키지를 "파일이 없다"가 아니라 원인으로 잡는다.
 set(LUIL_SKIA_FEATURES "")
 set(luil_skia_feature_components "")
 if(LUIL_ENABLE_SVG)

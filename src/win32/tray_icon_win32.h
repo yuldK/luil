@@ -65,7 +65,7 @@ namespace luil::win32 {
     //  - `WM_CONTEXTMENU`는 `context`다. 메뉴를 띄울지는 부른 쪽이 그 순간의 frame으로 정한다.
     [[nodiscard]] std::optional<tray_icon_event> tray_event_of(WPARAM word_parameter, LPARAM long_parameter) noexcept;
 
-    // Enter 한 번에 `NIN_KEYSELECT`가 두 번 온다고 알려져 있다 (실측 전). 두 번 누름 시간 안의 두 번째를 버린다.
+    // Enter 한 번에 `NIN_KEYSELECT`가 두 번 올 수 있다. 두 번 누름 시간 안의 두 번째를 버린다.
     class tray_keyselect_gate
     {
     public:

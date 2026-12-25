@@ -38,7 +38,7 @@ namespace luil {
     //  - macOS: 로그인 keychain의 일반 암호 항목(서비스 `service`, 계정 `name`)이다. NUL을 품은 이름은 `failed`다 (keychain이 NUL에서 자른다).
     //  - iOS: keychain의 일반 암호 항목이고 이름 규칙은 macOS와 같다. 기기를 켠 뒤 한 번 잠금을 푼 다음부터 이 기기에서만 열린다.
     //    앱을 지워도 항목은 keychain에 남는다.
-    //  - 동기 호출이다. UI thread에서 부르지 않는다 (Android Keystore는 수십 ms까지 걸린다).
+    //  - 동기 호출이다. UI thread에서 부르지 않는다 (OS 저장소의 답을 기다린다).
 
     // 같은 짝에 다시 쓰면 덮는다. 상한을 넘으면 `failed`다.
     [[nodiscard]] secret_store_result store_secret(std::u8string_view service, std::u8string_view name, std::span<const std::uint8_t> secret);

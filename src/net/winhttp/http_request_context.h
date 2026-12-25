@@ -63,7 +63,7 @@ namespace luil::net {
     // 콜백 thread가 지어 pump thread로 건너가는 완료 하나다.
     //
     // **몸을 푸는 것은 이 값을 받은 pump의 일이다.** 콜백에서 풀면 OS의 thread pool을
-    // 초 단위로 붙잡게 되고 그것이 WinHTTP 계약을 어기는 자리다.
+    // 오래 붙잡게 되고 그것이 WinHTTP 계약을 어기는 자리다.
     struct http_completion
     {
         std::uint64_t id { 0 };

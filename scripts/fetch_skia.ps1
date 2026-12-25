@@ -55,13 +55,13 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-# 진행 막대는 Invoke-WebRequest를 몇 배 느리게 만든다.
+# 진행 막대는 Invoke-WebRequest를 느리게 만든다.
 $ProgressPreference = 'SilentlyContinue'
 
 . (Join-Path $PSScriptRoot 'fetch_common.ps1')
 
 $repository_root = Split-Path -Parent $PSScriptRoot
-# win-x64는 대상 이름이 없는 옛 경로를 그대로 쓴다. CI와 기존 소비자가 그 경로를 본다.
+# win-x64는 대상 이름이 없는 경로를 쓴다. 기존 소비자가 그 경로를 본다.
 if ($Target -eq 'win-x64') {
     $target_suffix = ''
 } else {
@@ -136,7 +136,7 @@ Available: $($pin.assets.PSObject.Properties.Name -join ', ')
 # 다른 쪽이 막는 어긋남이 생기지 않는다.
 #
 # skia commit만으로는 갈리지 않는다. 같은 commit을 다른 도구사슬로 다시
-# 패키징한 것이 따로 있고(clang-cl로 세운 r2), 그것은 성능이 다른 물건이다.
+# 패키징한 것이 따로 있고, 그것은 성능이 다른 물건이다.
 # 패키지 판번과 도구사슬이 그 둘을 가른다.
 function Get-PackageIdentity {
     param($manifest)
@@ -157,17 +157,16 @@ function Get-PackageIdentity {
 # 핀이 말하는 바로 그것이 이미 설치되어 있는지 본다.
 # 판정의 근거는 설치본이 스스로 적어 둔 VERSION.json이다.
 #
-# skia commit과 구성 이름만 보던 자리다. 그것으로는 같은 commit을 다시
-# 패키징한 것을 건너뛴다 — r1(MSVC)이 깔린 기계에서 r2(clang-cl)를 핀에
-# 걸어도 "이미 설치됨"이 되고, 링크는 되는데 래스터가 59배 느린 물건이
-# 그대로 남는다.
+# skia commit과 구성 이름만으로는 같은 commit을 다시 패키징한 것을
+# 건너뛴다. 도구사슬만 다른 패키지(MSVC와 clang-cl)를 핀에 걸어도 "이미
+# 설치됨"이 되고, 링크는 되는데 래스터가 크게 느린 물건이 그대로 남는다.
 #
 # 그래서 셋을 본다.
 #  1. 패키지 식별자다 — commit·판번·코덱·대상·도구사슬 (Get-PackageIdentity).
 #  2. 구성마다, 그 구성을 설치한 아카이브의 SHA-256이 핀의 것과 같은가.
 #     Resolve-Asset이 아카이브를 그 해시로 검사하므로 이것이 곧 내용의 동일성이다.
 #  3. 구성마다, 산출물이 그대로 있는가. args.gn은 구성 계약이라 체크섬까지 보고
-#     라이브러리는 크기까지 본다 — 700 MB를 다시 해싱하지 않고도 잘려 나간
+#     라이브러리는 크기까지 본다 — 전부를 다시 해싱하지 않고도 잘려 나간
 #     설치가 걸린다.
 function Get-BuildName {
     param([string]$name)

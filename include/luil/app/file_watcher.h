@@ -98,7 +98,7 @@ namespace luil {
         //  - 던지면 삼키고 거절로 본다.
         //  - 비어 있으면 묶음을 받은 것으로 보고 버린다 (test의 자리다).
         std::function<bool(file_change_batch)> deliver {};
-        // 마지막 변경 뒤 이만큼 조용하면 묶음을 낸다. 편집기의 저장은 수 ms 안에 끝난다.
+        // 마지막 변경 뒤 이만큼 조용하면 묶음을 낸다. 편집기의 저장 한 번이 낸 여러 이벤트를 한 묶음에 모으려는 값이다.
         std::chrono::milliseconds settle { 100 };
         // 변경이 그치지 않아도 첫 변경 뒤 이만큼이면 낸다. 쉬지 않고 쓰는 로그도 1초마다 보인다.
         std::chrono::milliseconds max_delay { 1000 };

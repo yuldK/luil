@@ -258,8 +258,8 @@ namespace luil::android {
 
                 // 크기는 창의 논리 방향 그대로다. 회전은 컴포지터가 한다 (identity 전변환).
                 //  - 표면의 전변환(`currentTransform`)에 맞추면 컴포지터의 회전이 빠지지만, 그만큼
-                //    캔버스를 돌려 그려야 한다. 처음에는 identity로 맞게 세우고 측정해 정한다
-                //    (docs/android-design.md).
+                //    캔버스를 돌려 그려야 한다. 그래서 identity로 둔다
+                //    (docs/concepts/rendering.md).
                 const VkExtent2D extent {
                     std::clamp(static_cast<std::uint32_t>(width_), capabilities.minImageExtent.width, capabilities.maxImageExtent.width),
                     std::clamp(static_cast<std::uint32_t>(height_), capabilities.minImageExtent.height, capabilities.maxImageExtent.height),

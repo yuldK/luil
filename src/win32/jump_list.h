@@ -69,7 +69,7 @@ namespace luil::win32 {
         // 요청을 마지막으로 낸 것과 견줘 바뀌었으면 셸에 내고 보고를 돌려준다. 할 일이 없으면 빈 값이다.
         [[nodiscard]] std::optional<jump_list_report> apply(const std::optional<taskbar_jump_list>& wanted);
 
-        // 할 일 하나를 셸에 낸다. `apply`가 부르고, 실측 test가 바로 부른다.
+        // 할 일 하나를 셸에 낸다. `apply`가 부르고, 실제 셸에 내는 숨은 test가 바로 부른다.
         [[nodiscard]] jump_list_report run(const jump_list_call& call);
 
     private:
