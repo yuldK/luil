@@ -119,6 +119,18 @@ namespace {
         REQUIRE(SetNamedSecurityInfoW(path.data(), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION | inheritance, nullptr, nullptr, rules, nullptr) == ERROR_SUCCESS);
         LocalFree(descriptor);
     }
+
+    // 폴더와 그 안의 파일을 다시 지울 수 있게 규칙을 되돌린다. `scratch_folder` 뒤에 두어 폴더를 지우기 전에 되돌린다.
+    struct restored_rules
+    {
+        std::filesystem::path folder {};
+        ~restored_rules()
+        {
+            give_rules(folder.wstring(), L"D:P(A;OICI;FA;;;WD)", PROTECTED_DACL_SECURITY_INFORMATION);
+            for (const auto& entry : std::filesystem::directory_iterator { folder })
+                give_rules(entry.path().wstring(), L"D:(A;;FA;;;WD)", PROTECTED_DACL_SECURITY_INFORMATION);
+        }
+    };
 }
 
 TEST_CASE("A failed write flush or rename discards only the temporary file", "[platform][atomic-file]")
@@ -298,16 +310,6 @@ TEST_CASE("A failed write removes the temporary file even when nobody may delete
     REQUIRE(luil::replace_file_atomically(path, bytes_of("original")).ok());
     const std::wstring native { std::filesystem::path { path }.wstring() };
     // 폴더는 자식 지우기(0x40)를, 대상은 지우기(0x10000)를 주지 않는다. 대상의 규칙을 옮긴 임시 파일은 이름으로 지우지 못한다.
-    struct restored_rules
-    {
-        std::filesystem::path folder {};
-        ~restored_rules()
-        {
-            give_rules(folder.wstring(), L"D:P(A;OICI;FA;;;WD)", PROTECTED_DACL_SECURITY_INFORMATION);
-            for (const auto& entry : std::filesystem::directory_iterator { folder })
-                give_rules(entry.path().wstring(), L"D:(A;;FA;;;WD)", PROTECTED_DACL_SECURITY_INFORMATION);
-        }
-    };
     const restored_rules restore { folder.path() };
     give_rules(native, L"D:(A;;0x1e01ff;;;WD)", PROTECTED_DACL_SECURITY_INFORMATION);
     give_rules(folder.path().wstring(), L"D:P(A;OICI;0x1f01bf;;;WD)", PROTECTED_DACL_SECURITY_INFORMATION);
@@ -331,6 +333,38 @@ TEST_CASE("A failed write removes the temporary file even when nobody may delete
     REQUIRE_FALSE(luil::win32::replace_file(path, bytes_of("new contents"), operations).ok());
     REQUIRE(read_text(path) == "original");
     REQUIRE(files_in(folder.path()) == 1u);
+}
+
+TEST_CASE("A save refused by rules that keep the file from deletion leaves no temporary file", "[platform][atomic-file]")
+{
+    const scratch_folder folder {};
+    const auto path { folder.file(L"kept") };
+    REQUIRE(luil::replace_file_atomically(path, bytes_of("original")).ok());
+    const std::wstring native { std::filesystem::path { path }.wstring() };
+    const restored_rules restore { folder.path() };
+    SECTION("deletion is not granted")
+    {
+        give_rules(native, L"D:(A;;0x1e01ff;;;WD)", PROTECTED_DACL_SECURITY_INFORMATION);
+    }
+    SECTION("deletion is denied")
+    {
+        // 거부 규칙은 허용 규칙을 더해도 이긴다.
+        give_rules(native, L"D:(D;;SD;;;WD)(A;;FA;;;WD)", PROTECTED_DACL_SECURITY_INFORMATION);
+    }
+    // 폴더가 자식 지우기(0x40)를 주면 파일의 규칙과 상관없이 지워진다.
+    give_rules(folder.path().wstring(), L"D:P(A;OICI;0x1f01bf;;;WD)", PROTECTED_DACL_SECURITY_INFORMATION);
+    REQUIRE(DeleteFileW(native.c_str()) == FALSE);
+    const std::wstring before { rules_of(native) };
+
+    for (int attempt { 0 }; attempt < 3; ++attempt)
+    {
+        const auto result { luil::replace_file_atomically(path, bytes_of("new contents")) };
+        CHECK(result.status == luil::platform_status::failed);
+        CHECK(result.error.find(u8"80070005") != std::u8string::npos);
+        CHECK(files_in(folder.path()) == 1u);
+    }
+    REQUIRE(read_text(path) == "original");
+    REQUIRE(rules_of(native) == before);
 }
 
 TEST_CASE("A folder whose new files grant no delete still saves", "[platform][atomic-file]")
