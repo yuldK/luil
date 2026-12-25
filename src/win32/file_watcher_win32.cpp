@@ -635,6 +635,8 @@ namespace luil {
 
     // 감시 thread가 실패로 끝난다. 살아 있는 감시마다 끝 묶음 `lost`를 한 번 낸다. 다시 돌 thread가 없어 받지 않아도
     // 다시 내지 않는다.
+    //  - 이미 끝을 알린 감시(`remove`)의 끝 묶음이 거절돼 다시 낼 때를 기다리고 있으면 그 묶음을 낸다. 그때를 지킬 thread가
+    //    없으므로 기다리지 않는다.
     void file_watcher::engine::lose_watches() noexcept
     {
         const clock::time_point now { clock::now() };
@@ -647,7 +649,7 @@ namespace luil {
             {
                 if (target->batch.ending() == false)
                     lose(*target, u8"The file watcher thread failed.", now);
-                offer_file_change_batch(target->batch, target->ticket, config.deliver, now);
+                offer_file_change_batch(target->batch, target->ticket, config.deliver, target->batch.due_at().value_or(now));
             }
             catch (...)
             {

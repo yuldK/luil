@@ -213,6 +213,12 @@ namespace {
             return rejected_.size();
         }
 
+        [[nodiscard]] bool wait_rejected(const std::chrono::milliseconds timeout = 5s)
+        {
+            std::unique_lock lock { mutex_ };
+            return changed_.wait_for(lock, timeout, [this] { return rejected_.empty() == false; });
+        }
+
         void clear()
         {
             const std::lock_guard lock { mutex_ };
@@ -943,6 +949,36 @@ TEST_CASE("A watcher thread that fails answers the waiting add and ends the live
     REQUIRE_FALSE(watcher->add(second.text(), luil::file_watch_scope::folder, error));
     REQUIRE(error.empty() == false);
     watcher->stop();
+}
+
+TEST_CASE("A removed watch whose end was refused still ends when the watcher thread fails", "[file_watch][platform]")
+{
+    const scratch_folder folder {};
+    const auto sink { std::make_shared<recorder>() };
+    luil::file_watcher_config config { test_config(*sink) };
+    // 거절한 끝 묶음을 다시 낼 때가 test 안에 오지 않는다. 온 묶음은 thread가 끝나며 낸 것이다.
+    config.settle = 60s;
+    config.max_delay = 60s;
+    config.add_timeout = 10s;
+    const std::shared_ptr<luil::file_watcher> watcher { make_watcher(std::move(config)) };
+    const luil::file_watch_ticket ticket { add(*watcher, folder.text(), luil::file_watch_scope::folder) };
+    sink->reject_next();
+    watcher->remove(ticket);
+    REQUIRE(sink->wait_rejected());
+
+    luil::win32::set_file_watch_adopt_hook_for_tests([] { throw std::bad_alloc {}; });
+    std::u8string error {};
+    const luil::file_watch_ticket refused { watcher->add(folder.text(), luil::file_watch_scope::folder, error) };
+    luil::win32::set_file_watch_adopt_hook_for_tests({});
+    REQUIRE_FALSE(refused);
+
+    REQUIRE(sink->wait_end(luil::file_watch_end::removed));
+    const std::vector<file_change_batch> batches { sink->batches() };
+    REQUIRE(batches.size() == 1);
+    CHECK(batches.front().ticket == ticket);
+    CHECK(batches.front().retried);
+    watcher->stop();
+    CHECK(sink->calls() == 2);
 }
 
 TEST_CASE("Adding from deliver opens the folder and stop still ends it", "[file_watch][platform]")
