@@ -415,9 +415,15 @@ namespace luil::win32 {
 
         // COM 경계다 — C++ 예외는 지원되는 오류 전달 수단이 아니라 HRESULT로
         // 바꾼다 (`deliver_file_drop`이 WndProc 경계에서 하는 것과 같은 불변식).
-        // 할당·vector·string·SafeArray를 만지는 진입점의 본문이 이 안을 지난다.
+        // 할당·vector·string·SafeArray를 만지는 진입점과 요소를 찾는 진입점의 본문이 이 안을 지난다.
+        //  - 메모리 부족은 답이 말한다. 그 밖은 앱의 코드가 던진 것이라 까닭을 알도록 진단을 남긴다. 글이 상수이고 담을 것이
+        //    없어, 어느 thread에서 불려도 다시 던지지 않는다.
+        //  - 명령(누르기·값 바꾸기·들이기)은 `action_failure`를 넘긴다.
+        constexpr const wchar_t* query_failure { L"The accessibility query threw an exception." };
+        constexpr const wchar_t* action_failure { L"The accessibility action threw an exception." };
+
         template<typename callable_type>
-        [[nodiscard]] HRESULT guarded(callable_type&& body) noexcept
+        [[nodiscard]] HRESULT guarded(const wchar_t* const failure, callable_type&& body) noexcept
         {
             try
             {
@@ -429,8 +435,16 @@ namespace luil::win32 {
             }
             catch (...)
             {
+                OutputDebugStringW(failure);
+                OutputDebugStringW(L"\n");
                 return E_FAIL;
             }
+        }
+
+        template<typename callable_type>
+        [[nodiscard]] HRESULT guarded(callable_type&& body) noexcept
+        {
+            return guarded(query_failure, std::forward<callable_type>(body));
         }
     }
 
@@ -1349,7 +1363,7 @@ namespace luil::win32 {
     {
         // Invoke·Toggle·Select·Expand/Collapse·SetValue가 전부 이 문을 지나므로
         // COM 경계 가드도 여기 하나다.
-        return guarded([&]() -> HRESULT {
+        return guarded(action_failure, [&]() -> HRESULT {
             const ui_tree* tree { nullptr };
             std::unique_ptr<ui_element> probe {};
             const ui_element* const element { resolve_item(&tree, probe) };
@@ -1891,50 +1905,52 @@ namespace luil::win32 {
 
     HRESULT uia_element_provider::get_BoundingRectangle(UiaRect* result)
     {
-        if (result == nullptr)
-            return E_POINTER;
-        *result = {};
-        const ui_tree* tree { nullptr };
-        std::unique_ptr<ui_element> probe {};
-        const ui_element* const element { resolve_item(&tree, probe) };
-        if (element == nullptr)
-            return UIA_E_ELEMENTNOTAVAILABLE;
-        // 지어지지 않은 항목은 자리가 없다 (빈 사각형 — 화면 밖).
-        std::optional<rect_f> bounds {};
-        if (id_.kind == ui_element_kind::table_cell)
-        {
-            const auto cell { grid_at(tree, id_, container_) };
-            if (cell.table == nullptr)
+        return guarded([&]() -> HRESULT {
+            if (result == nullptr)
+                return E_POINTER;
+            *result = {};
+            const ui_tree* tree { nullptr };
+            std::unique_ptr<ui_element> probe {};
+            const ui_element* const element { resolve_item(&tree, probe) };
+            if (element == nullptr)
                 return UIA_E_ELEMENTNOTAVAILABLE;
-            const auto* const row { tree->find(cell.table->body().access_item_id(cell.row)) };
-            if (row != nullptr)
+            // 지어지지 않은 항목은 자리가 없다 (빈 사각형 — 화면 밖).
+            std::optional<rect_f> bounds {};
+            if (id_.kind == ui_element_kind::table_cell)
             {
-                if (const auto visible { tree->visible_bounds(*row) }; visible.has_value())
-                    bounds = cell.table->visible_cell_bounds(*visible, cell.column);
+                const auto cell { grid_at(tree, id_, container_) };
+                if (cell.table == nullptr)
+                    return UIA_E_ELEMENTNOTAVAILABLE;
+                const auto* const row { tree->find(cell.table->body().access_item_id(cell.row)) };
+                if (row != nullptr)
+                {
+                    if (const auto visible { tree->visible_bounds(*row) }; visible.has_value())
+                        bounds = cell.table->visible_cell_bounds(*visible, cell.column);
+                }
             }
-        }
-        else if (probe == nullptr)
-            bounds = tree->visible_bounds(*element);
-        // 조상의 잘라내기를 거친 사각형이다 — 스크롤로 잘린 행이 화면 밖
-        // 사각형을 내면 안 된다 (accessibility-design.md).
-        const uia_surface_host* const host { root_->host() };
-        if (bounds.has_value() && host != nullptr)
-            bounds = host->accessibility_client_bounds(*bounds);
-        if (bounds.has_value() == false)
+            else if (probe == nullptr)
+                bounds = tree->visible_bounds(*element);
+            // 조상의 잘라내기를 거친 사각형이다 — 스크롤로 잘린 행이 화면 밖
+            // 사각형을 내면 안 된다 (accessibility-design.md).
+            const uia_surface_host* const host { root_->host() };
+            if (bounds.has_value() && host != nullptr)
+                bounds = host->accessibility_client_bounds(*bounds);
+            if (bounds.has_value() == false)
+                return S_OK;
+            POINT origin { 0, 0 };
+            if (host != nullptr)
+            {
+                if (const HWND window { host->accessibility_window() }; window != nullptr)
+                    static_cast<void>(ClientToScreen(window, &origin));
+            }
+            // bounds는 이미 물리 client 픽셀이다 — 배율을 곱하면 이중 배율이다
+            // (`text_screen_rect`와 같은 걸음).
+            result->left = static_cast<double>(origin.x) + static_cast<double>(bounds->x);
+            result->top = static_cast<double>(origin.y) + static_cast<double>(bounds->y);
+            result->width = static_cast<double>(bounds->width);
+            result->height = static_cast<double>(bounds->height);
             return S_OK;
-        POINT origin { 0, 0 };
-        if (host != nullptr)
-        {
-            if (const HWND window { host->accessibility_window() }; window != nullptr)
-                static_cast<void>(ClientToScreen(window, &origin));
-        }
-        // bounds는 이미 물리 client 픽셀이다 — 배율을 곱하면 이중 배율이다
-        // (`text_screen_rect`와 같은 걸음).
-        result->left = static_cast<double>(origin.x) + static_cast<double>(bounds->x);
-        result->top = static_cast<double>(origin.y) + static_cast<double>(bounds->y);
-        result->width = static_cast<double>(bounds->width);
-        result->height = static_cast<double>(bounds->height);
-        return S_OK;
+        });
     }
 
     HRESULT uia_element_provider::GetEmbeddedFragmentRoots(SAFEARRAY** result)
@@ -1947,7 +1963,7 @@ namespace luil::win32 {
 
     HRESULT uia_element_provider::SetFocus()
     {
-        return guarded([&]() -> HRESULT {
+        return guarded(action_failure, [&]() -> HRESULT {
             const ui_tree* tree { nullptr };
             const ui_element* const element { resolve(&tree) };
             uia_surface_host* const host { root_->host() };
@@ -1986,7 +2002,7 @@ namespace luil::win32 {
 
     HRESULT uia_element_provider::ScrollIntoView()
     {
-        return guarded([&]() -> HRESULT {
+        return guarded(action_failure, [&]() -> HRESULT {
             const ui_tree* tree { nullptr };
             std::unique_ptr<ui_element> probe {};
             const ui_element* const element { resolve_item(&tree, probe) };
@@ -2018,7 +2034,7 @@ namespace luil::win32 {
 
     HRESULT uia_element_provider::SetValue(const double value)
     {
-        return guarded([&]() -> HRESULT {
+        return guarded(action_failure, [&]() -> HRESULT {
             std::unique_ptr<ui_element> probe {};
             const ui_element* const element { resolve_value(probe) };
             if (element == nullptr)
@@ -2298,7 +2314,7 @@ namespace luil::win32 {
                 multiple = access_multiple_selection(*tree, id_);
             return S_OK;
         };
-        const HRESULT read { guarded(read_multiple) };
+        const HRESULT read { guarded(action_failure, read_multiple) };
         if (FAILED(read))
             return read;
         access_request request { command };
@@ -2591,7 +2607,7 @@ namespace luil::win32 {
 
     HRESULT uia_element_provider::SetValue(const LPCWSTR value)
     {
-        return guarded([&]() -> HRESULT {
+        return guarded(action_failure, [&]() -> HRESULT {
             const ui_tree* tree { nullptr };
             const ui_element* const element { resolve(&tree) };
             uia_surface_host* const host { root_->host() };
@@ -2883,7 +2899,7 @@ namespace luil::win32 {
 
     HRESULT uia_element_provider::Realize()
     {
-        return guarded([&]() -> HRESULT {
+        return guarded(action_failure, [&]() -> HRESULT {
             const ui_tree* tree { nullptr };
             std::unique_ptr<ui_element> probe {};
             uia_surface_host* const host { root_->host() };
@@ -2973,7 +2989,7 @@ namespace luil::win32 {
 
     HRESULT uia_element_provider::Scroll(const ScrollAmount horizontal, const ScrollAmount vertical)
     {
-        return guarded([&]() -> HRESULT {
+        return guarded(action_failure, [&]() -> HRESULT {
             const std::optional<access_scroll_state> state { scroll_state() };
             if (state.has_value() == false)
                 return resolve() == nullptr ? UIA_E_ELEMENTNOTAVAILABLE : UIA_E_INVALIDOPERATION;
@@ -2991,7 +3007,7 @@ namespace luil::win32 {
 
     HRESULT uia_element_provider::SetScrollPercent(const double horizontal, const double vertical)
     {
-        return guarded([&]() -> HRESULT {
+        return guarded(action_failure, [&]() -> HRESULT {
             const std::optional<access_scroll_state> state { scroll_state() };
             if (state.has_value() == false)
                 return resolve() == nullptr ? UIA_E_ELEMENTNOTAVAILABLE : UIA_E_INVALIDOPERATION;
@@ -3645,7 +3661,7 @@ namespace luil::win32 {
 
     HRESULT uia_text_range_provider::Select()
     {
-        return guarded([&]() -> HRESULT {
+        return guarded(action_failure, [&]() -> HRESULT {
             uia_surface_host* const host { root_->host() };
             const ui_element* const element { resolve_text_element(*root_, id_) };
             if (element == nullptr || host == nullptr)
@@ -3697,11 +3713,13 @@ namespace luil::win32 {
     HRESULT uia_text_range_provider::ScrollIntoView(const BOOL align_to_top)
     {
         static_cast<void>(align_to_top);
-        if (resolve_text_element(*root_, id_) == nullptr)
-            return UIA_E_ELEMENTNOTAVAILABLE;
-        // 한 줄 칸은 caret이 선 자리를 편집이 스스로 드러낸다 — 따로 흘릴 것이
-        // 없다.
-        return S_OK;
+        return guarded(action_failure, [&]() -> HRESULT {
+            if (resolve_text_element(*root_, id_) == nullptr)
+                return UIA_E_ELEMENTNOTAVAILABLE;
+            // 한 줄 칸은 caret이 선 자리를 편집이 스스로 드러낸다 — 따로 흘릴 것이
+            // 없다.
+            return S_OK;
+        });
     }
 
     HRESULT uia_text_range_provider::GetChildren(SAFEARRAY** result)

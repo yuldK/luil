@@ -20,7 +20,16 @@ namespace luil::win32 {
             return;
         if (native_delegate_started_ && environment_.delegate != nullptr)
         {
-            environment_.delegate->on_native_frame(*host_, *last_frame_);
+            // 앱의 훅은 noexcept가 아니다. 여기서 거두지 않으면 이 깨우기의 남은 일(웹뷰와 popup의 대조, 다시 그리기)이
+            // 함께 사라진다.
+            try
+            {
+                environment_.delegate->on_native_frame(*host_, *last_frame_);
+            }
+            catch (...)
+            {
+                report_runtime_error(u8"The native frame delegate threw an exception.");
+            }
             if (host_ == nullptr)
                 return;
         }
@@ -33,6 +42,8 @@ namespace luil::win32 {
                 if (host_ != nullptr)
                     host_->post_app_message(std::move(message));
             });
+            // COM 콜백 안에서 부르므로 던지면 안 된다. 글을 미리 지어 두어 그때 담을 것이 없다.
+            webviews_.set_event_failure_reporter([this, error = std::u8string { u8"The webview event handler threw an exception." }] { report_runtime_error(error); });
             // 초점 신호는 **입력**이다. 앱 메시지가 아니라 raw input으로 가야
             // input thread의 초점 상태 기계가 그것을 본다.
             webviews_.set_structure_reporter([this](const std::u8string& anchor, const std::u8string& id) {

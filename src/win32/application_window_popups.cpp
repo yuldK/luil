@@ -224,8 +224,17 @@ namespace luil::win32 {
     {
         if (host_ == nullptr)
             return;
-        if (app_message changed { popup.report_metrics() }; changed.empty() == false)
-            host_->post_app_message(std::move(changed));
+        // 앱의 factory는 noexcept가 아니다. 한 popup의 것이 던져도 뒤의 popup을 마저 맞춘다. 알린 값은 부르기 전에 적히므로
+        // 같은 값으로 다시 부르지 않는다.
+        try
+        {
+            if (app_message changed { popup.report_metrics() }; changed.empty() == false)
+                host_->post_app_message(std::move(changed));
+        }
+        catch (...)
+        {
+            report_runtime_error(u8"The popup metrics factory threw an exception.");
+        }
     }
 
     void application_window::report_popup_placement(popup_surface& popup)
@@ -243,8 +252,16 @@ namespace luil::win32 {
             origin.y += parent->scroll_offset();
         const float scale { dpi_scale(anchor->dpi()) };
         const rect_f actual { origin.x / scale, origin.y / scale, (bounds.right - bounds.left) / scale, (bounds.bottom - bounds.top) / scale };
-        if (app_message changed { popup.report_placement(actual) }; changed.empty() == false)
-            host_->post_app_message(std::move(changed));
+        // `report_popup_metrics`와 같은 까닭으로 여기서 거둔다.
+        try
+        {
+            if (app_message changed { popup.report_placement(actual) }; changed.empty() == false)
+                host_->post_app_message(std::move(changed));
+        }
+        catch (...)
+        {
+            report_runtime_error(u8"The popup placement factory threw an exception.");
+        }
     }
 
     void application_window::create_popup(const popup_placement& placement, const ui_popup& source, const popup_shape& shape)

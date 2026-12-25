@@ -69,7 +69,7 @@ namespace luil::win32 {
         {
             if (source->on_event == nullptr || deliver_ == nullptr)
                 continue;
-            deliver_(source->on_event(std::move(event)));
+            deliver_event(source->on_event, std::move(event));
         }
     }
 

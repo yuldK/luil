@@ -5,6 +5,7 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -14,6 +15,48 @@
 #include <objbase.h>
 
 #include <catch2/catch_test_macros.hpp>
+
+// 만들기를 곧바로 실패시켜 실제 런타임 없이 사건을 낸다. 웹뷰를 끈 구성도 같은 사건을 낸다.
+TEST_CASE("An app event handler that throws loses only that webview event", "[win32][webview][exception-barrier]")
+{
+    luil::win32::webview_host host {};
+    host.set_environment_factory([](const wchar_t*, luil::win32::webview_host::environment_completion) -> HRESULT { return E_ACCESSDENIED; });
+    int delivered { 0 };
+    int reported { 0 };
+    host.set_deliver([&delivered](luil::app_message) { ++delivered; });
+    int expected_reports { 1 };
+    SECTION("a host that reports the failure")
+    {
+        host.set_event_failure_reporter([&reported] { ++reported; });
+    }
+    SECTION("a host without a reporter")
+    {
+        expected_reports = 0;
+    }
+    int asked { 0 };
+    luil::ui_webview view {};
+    view.id = u8"view";
+    view.user_data_folder = u8"profile-a";
+    view.on_event = [&asked](luil::webview_event event) {
+        if (++asked == 1)
+            throw std::runtime_error { "on_event" };
+        return luil::app_message { std::move(event) };
+    };
+    const luil::win32::webview_target target { &view, GetDesktopWindow() };
+
+    REQUIRE_NOTHROW(host.synchronize({ &target, 1 }, nullptr));
+    CHECK(asked == 1);
+    CHECK(delivered == 0);
+    CHECK(reported == expected_reports);
+
+    // 만드는 값을 바꾸면 다시 시도하고 사건도 다시 난다.
+    view.user_data_folder = u8"profile-b";
+    REQUIRE_NOTHROW(host.synchronize({ &target, 1 }, nullptr));
+    CHECK(asked == 2);
+    CHECK(delivered == 1);
+    CHECK(reported == expected_reports);
+    host.shutdown();
+}
 
 // 실제 WebView2 런타임에서 `post_message`가 받을 출처의 문서에만 닿는지 본다 (webview.h의 `post_origin`).
 //  - `luil_tests "[.webview-post-origin]"`로 따로 올린다. 판정 규칙만 보는 시험은 core test에 있다 (webview_origin_tests.cpp).

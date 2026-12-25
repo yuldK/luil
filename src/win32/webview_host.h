@@ -84,6 +84,13 @@ namespace luil::win32 {
         //    앱 메시지이고, 받는 곳은 logic thread다.
         void set_deliver(std::function<void(app_message)> deliver);
 
+        // 앱의 `on_event`가 던져 사건 하나를 버렸을 때 부른다. 이 host에는 진단을 남길 길이 없어 창이 준다.
+        //  - WebView2의 COM 콜백에서도 부르므로 던지지 않아야 한다.
+        void set_event_failure_reporter(std::function<void()> reporter)
+        {
+            event_failure_reporter_ = std::move(reporter);
+        }
+
         // UIA에 노출한 자식 창이 바뀐 자리표만 알린다.
         void set_structure_reporter(std::function<void(const std::u8string&, const std::u8string&)> reporter)
         {
@@ -232,6 +239,21 @@ namespace luil::win32 {
         //  - `bytes`는 web message의 크기다. 다른 사건은 0이다.
         void report(entry& source, webview_event event, std::size_t bytes);
         void report(entry& source, webview_event_kind kind, std::u8string url, std::u8string error);
+        // 앱의 함수를 부르는 단 한 자리다. 던지면 그 사건만 버리고 알린다.
+        //  - 사건은 대개 WebView2의 COM 콜백 안에서 난다. 예외가 그 경계를 넘으면 프로세스가 끝난다.
+        //  - 웹뷰를 끈 구성의 stub도 이 자리를 지난다.
+        void deliver_event(const std::function<app_message(webview_event)>& on_event, webview_event event)
+        {
+            try
+            {
+                deliver_(on_event(std::move(event)));
+            }
+            catch (...)
+            {
+                if (event_failure_reporter_ != nullptr)
+                    event_failure_reporter_();
+            }
+        }
         void signal_focus(const entry& source, webview_focus_signal signal);
         [[nodiscard]] entry* find(const std::u8string& id) noexcept;
         [[nodiscard]] const entry* find(const std::u8string& id) const noexcept;
@@ -265,6 +287,7 @@ namespace luil::win32 {
         // `synchronize`가 매 게시마다 다시 준다.
         IDCompositionDevice* composition_ { nullptr };
         std::function<void(app_message)> deliver_ {};
+        std::function<void()> event_failure_reporter_ {};
         environment_factory environment_factory_ {};
         std::function<void(const std::u8string&, const std::u8string&)> structure_reporter_ {};
         std::function<void(const std::u8string&, const std::u8string&, webview_focus_signal)> focus_reporter_ {};

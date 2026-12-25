@@ -113,6 +113,9 @@ namespace luil::win32 {
         // 프로세스에 남는다.
         //  - 이중 파괴가 되지 않는 근거는 `WM_NCDESTROY`가 `window_`를
         //    비운다는 것 하나다. 정상 종료는 이미 그 길을 지나왔다.
+        //  - 종료 신호는 남기지 않는다. 받을 루프가 없어 이 thread의 큐에 남고, 다시 띄운 창의 루프가 그것을 받아 곧바로
+        //    끝난다. 시작 훅이 던져 `run`을 빠져나온 길도 여기로 온다.
+        quit_on_destroy_ = false;
         if (window_ != nullptr)
             DestroyWindow(window_);
         set_font_fallback(nullptr);
@@ -953,7 +956,8 @@ namespace luil::win32 {
         }
         catch (...)
         {
-            // WndProc 경계를 예외가 넘어가지 않게 한다.
+            // OLE 놓기와 창 프로시저의 경계를 예외가 넘어가지 않게 한다. 남은 경로는 전달하지 않는다.
+            report_runtime_error(u8"The file drop delegate threw an exception.");
         }
     }
 
@@ -1143,7 +1147,15 @@ namespace luil::win32 {
         if (native_delegate_started_ && host_ != nullptr && environment_.delegate != nullptr)
         {
             native_delegate_started_ = false;
-            environment_.delegate->on_native_window_destroying(*host_);
+            // 앱의 정리 훅이 던져도 thread를 멈추고 종료 저장을 마치는 일은 이어진다 (`stop_host`).
+            try
+            {
+                environment_.delegate->on_native_window_destroying(*host_);
+            }
+            catch (...)
+            {
+                report_runtime_error(u8"The native window delegate threw an exception.");
+            }
         }
     }
 

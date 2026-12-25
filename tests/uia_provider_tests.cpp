@@ -2290,7 +2290,136 @@ TEST_CASE("A full UIA sibling traversal of thousands of items stays flat", "[win
     root->Release();
 }
 
-TEST_CASE("A UIA entry point turns exceptions into HRESULTs at the COM boundary", "[win32][uia]")
+namespace {
+    // 디버그 출력에 그 글이 몇 번 나갔는지 센다.
+    class debug_output_counter final
+    {
+    public:
+        explicit debug_output_counter(std::wstring text)
+        {
+            text_ = std::move(text);
+            count_ = 0;
+            handler_ = AddVectoredExceptionHandler(1, &observe);
+        }
+        debug_output_counter(const debug_output_counter&) = delete;
+        debug_output_counter& operator=(const debug_output_counter&) = delete;
+        ~debug_output_counter()
+        {
+            RemoveVectoredExceptionHandler(handler_);
+        }
+
+        [[nodiscard]] int count() const noexcept
+        {
+            return count_;
+        }
+
+    private:
+        static LONG CALLBACK observe(EXCEPTION_POINTERS* const pointers)
+        {
+            const EXCEPTION_RECORD& record { *pointers->ExceptionRecord };
+            if (record.ExceptionCode == DBG_PRINTEXCEPTION_WIDE_C && record.NumberParameters >= 2 && text_ == reinterpret_cast<const wchar_t*>(record.ExceptionInformation[1]))
+                ++count_;
+            return EXCEPTION_CONTINUE_SEARCH;
+        }
+
+        static inline std::wstring text_ {};
+        static inline int count_ { 0 };
+        void* handler_ { nullptr };
+    };
+
+    // 항목을 찾다 던지는 모델 container다.
+    class throwing_item_panel final : public luil::ui_element, public luil::access_item_model
+    {
+    public:
+        bool out_of_memory { true };
+
+        using ui_element::ui_element;
+
+        void arrange(const luil::arrange_context& context) override
+        {
+            set_bounds(context.slot);
+        }
+
+        void draw(luil::draw_context&, const luil::interaction_snapshot&) const override
+        {
+        }
+
+        [[nodiscard]] luil::access_info accessibility() const override
+        {
+            return { .role = luil::access_role::list, .name = u8"items" };
+        }
+
+        [[nodiscard]] const luil::access_item_model* access_items() const noexcept override
+        {
+            return this;
+        }
+
+        [[nodiscard]] std::size_t access_item_count() const noexcept override
+        {
+            return 1;
+        }
+
+        [[nodiscard]] luil::ui_element_id access_item_id(std::size_t) const override
+        {
+            return { kind_item, u8"far" };
+        }
+
+        [[nodiscard]] std::optional<std::size_t> access_item_index(const luil::ui_element_id&) const override
+        {
+            if (out_of_memory)
+                throw std::bad_alloc {};
+            throw std::runtime_error { "item" };
+        }
+
+        [[nodiscard]] std::u8string_view access_item_name(std::size_t) const override
+        {
+            return u8"far";
+        }
+
+        [[nodiscard]] std::vector<std::size_t> access_selected_indices() const override
+        {
+            return {};
+        }
+
+        [[nodiscard]] luil::access_item_position access_item_position_of(std::size_t) const override
+        {
+            return {};
+        }
+
+        [[nodiscard]] std::unique_ptr<luil::ui_element> access_item_probe(std::size_t) const override
+        {
+            return nullptr;
+        }
+
+        [[nodiscard]] std::optional<std::vector<luil::input_action>> access_realize(std::size_t) const override
+        {
+            return std::nullopt;
+        }
+    };
+}
+
+TEST_CASE("Asking where an unbuilt item stands turns exceptions into HRESULTs too", "[win32][uia][exception-barrier]")
+{
+    fake_uia_host host {};
+    auto list { std::make_unique<throwing_item_panel>(luil::ui_element_id { kind_panel, u8"items" }) };
+    throwing_item_panel& model { *list };
+    host.tree = std::make_shared<const luil::ui_tree>(luil::make_arranged_tree(std::move(list), { 0.0f, 0.0f, 200.0f, 100.0f }, 1.0f));
+    auto* const root { new luil::win32::uia_root_provider { host } };
+    luil::win32::uia_element_provider* const far_item { root->make_element_provider({ kind_item, u8"far" }, { kind_panel, u8"items" }) };
+
+    const debug_output_counter diagnostics { L"The accessibility query threw an exception." };
+    UiaRect bounds {};
+    CHECK(far_item->get_BoundingRectangle(&bounds) == E_OUTOFMEMORY);
+    CHECK(diagnostics.count() == 0);
+    model.out_of_memory = false;
+    CHECK(far_item->get_BoundingRectangle(&bounds) == E_FAIL);
+    CHECK(diagnostics.count() == 1);
+
+    far_item->Release();
+    root->Release();
+}
+
+TEST_CASE("A UIA entry point turns exceptions into HRESULTs at the COM boundary", "[win32][uia][exception-barrier]")
 {
     // C++ 예외는 COM ABI를 넘을 수 없다 — 표면 배분이 던져도(주로 할당 실패)
     // provider가 HRESULT로 바꿔 답한다.
@@ -2303,9 +2432,12 @@ TEST_CASE("A UIA entry point turns exceptions into HRESULTs at the COM boundary"
     auto* const root { new luil::win32::uia_root_provider { host } };
     luil::win32::uia_element_provider* const confirm { root->make_element_provider({ kind_item, u8"confirm" }) };
 
+    const debug_output_counter diagnostics { L"The accessibility action threw an exception." };
     REQUIRE(confirm->Invoke() == E_OUTOFMEMORY);
+    CHECK(diagnostics.count() == 0);
     host.out_of_memory = false;
     REQUIRE(confirm->Invoke() == E_FAIL);
+    CHECK(diagnostics.count() == 1);
 
     confirm->Release();
     root->Release();
