@@ -1194,6 +1194,48 @@ TEST_CASE("Svg content whose work outgrows what is written is refused by count",
         REQUIRE(opens(used(shadows, 3600)));
     }
 
+    SECTION("noise weighs by its octaves")
+    {
+        const auto used = [](const std::string& primitives, const int users) {
+            std::string text { "<defs><filter id=\"f\">" + primitives + "</filter></defs>" };
+            for (int index { 0 }; index < users; ++index)
+                text += R"svg(<rect width="4" height="4" filter="url(#f)"/>)svg";
+            return svg_with(text);
+        };
+        const auto noise = [](const std::string_view octaves) {
+            return "<feTurbulence type=\"turbulence\" baseFrequency=\"0.05\" " + std::string { octaves } + "/>";
+        };
+        REQUIRE(opens(used(noise(R"(numOctaves="3")"), 30)));
+        REQUIRE(opens(used(noise(R"(numOctaves="255")"), 100)) == false);
+        REQUIRE(opens(used(noise(R"(numOctaves="255")"), 61)));
+        REQUIRE(opens(used(noise(R"(numOctaves="255")"), 62)) == false);
+        // 흔한 수는 요소가 아주 많아야 닿는다.
+        REQUIRE(opens(used(noise(R"(numOctaves="5")"), 3095)));
+        REQUIRE(opens(used(noise(R"(numOctaves="5")"), 3096)) == false);
+        // 모듈이 255로 읽거나, 거듭 적어 그렇게 읽을 수 있는 것이다. Skia는 255가 넘는 것을 그리지 않는다.
+        for (const std::string_view octaves : { R"(numOctaves=" +255")", R"(numOctaves="255.9")", R"(numOctaves="255 9")", R"(numOctaves="255px")", R"(numOctaves="&#50;55")", R"(style="numOctaves:255")", R"(style="style:numOctaves:255")", R"(numOctaves="1" style="numOctaves:255")", R"(numOctaves="255" style="numOctaves:1")", R"(numOctaves="4000")" })
+        {
+            CAPTURE(octaves);
+            REQUIRE(opens(used(noise(octaves), 61)));
+            REQUIRE(opens(used(noise(octaves), 62)) == false);
+        }
+        // 읽히지 않는 것은 적지 않은 것과 같은 하나다.
+        for (const std::string_view octaves : { "", R"(numOctaves="")", R"(numOctaves="many")", R"(numOctaves="-255")", R"(numOctaves="++255")", R"(numOctaves="99999999999")", R"(numoctaves="255")" })
+        {
+            CAPTURE(octaves);
+            REQUIRE(opens(used(noise(octaves), 10'000)));
+        }
+        // 밀어 다시 받으면 잡음도 다시 셈한다.
+        const auto moved = [](const int count) {
+            std::string text { "<feTurbulence baseFrequency=\"0.05\" numOctaves=\"255\" result=\"r\"/>" };
+            for (int index { 0 }; index < count; ++index)
+                text += "<feOffset in=\"r\" dx=\"1\" result=\"o\"/><feBlend in=\"r\" in2=\"o\" result=\"r\"/>";
+            return text;
+        };
+        REQUIRE(opens(used(moved(5), 1)));
+        REQUIRE(opens(used(moved(6), 1)) == false);
+    }
+
     SECTION("a filter that reads the paint draws its pattern again every time")
     {
         // 도형 `shapes`개짜리 pattern으로 칠한 요소 여럿이 filter 하나를 쓴다.
