@@ -243,7 +243,7 @@ namespace luil::win32 {
             // 앱의 글이 그림자의 바탕에서 글자 경로로 먼저 넣은 글자만 빠진 것인가다.
             //  - 앱의 필터가 그 글자를 버렸다. 조합 중에는 그림자에서 걷어 낼 수 없으므로 조합을 그대로 잇는다. 확정하면 그 글자가
             //    든 바탕으로 편집을 보내고, 초안이 같은 필터로 바탕을 다듬어 견준다 (`apply_text_edit`).
-            [[nodiscard]] bool stands_on_dropped(const shadow_document& committed) const noexcept
+            [[nodiscard]] bool stands_on_dropped(const shadow_document& committed) const
             {
                 return base_ != nullptr && typed_.empty() == false && drops_only_typed(*base_, committed.text, typed_);
             }
