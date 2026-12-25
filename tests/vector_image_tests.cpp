@@ -2101,6 +2101,139 @@ TEST_CASE("Lottie shapes whose work outgrows what is written are refused by coun
         REQUIRE(opens(stacked(own, 10, merge(1, R"(,"hd":false)") + R"({"ty":"mm","mm":2},)")));
     }
 
+    SECTION("outlines that move meet only where their ways overlap")
+    {
+        const auto numbers = [](const double x, const double y) { return "[" + std::to_string(x) + "," + std::to_string(y) + "]"; };
+        // 키프레임 둘 사이를 가는 값이다. `more`는 첫 키프레임에 더 적는 것이다.
+        const auto between = [](const std::string& from, const std::string& to, const std::string& more = R"(,"i":{"x":[0.8],"y":[1]},"o":{"x":[0.2],"y":[0]})") {
+            return R"({"a":1,"k":[{"t":0,"s":)" + from + more + R"(},{"t":9,"s":)" + to + "}]}";
+        };
+        const std::string merge { R"({"ty":"mm","mm":2},)" };
+        const auto circles = [&](const int count, const std::function<std::string(int index)>& place, const std::string& more = "") {
+            std::string text {};
+            for (int index { 0 }; index < count; ++index)
+                text += R"({"ty":"el","s":{"a":0,"k":[8,8]},"p":)" + place(index) + more + "},";
+            return shapes(text + merge + fill);
+        };
+        const auto column = [](const int index) { return index % 10 * 20.0; };
+        const auto row = [](const int index) { return index / 10 * 20.0; };
+        const auto apart = [&](const int index) { return between(numbers(column(index), row(index)), numbers(column(index) + 9.0, row(index) + 9.0)); };
+        REQUIRE(opens(circles(89, apart)));
+        REQUIRE(opens(circles(90, apart)) == false);
+        // 옛 표기는 끝값을 `e`에 적고 마지막 키프레임에는 시각만 적는다.
+        const auto legacy = [&](const int index) { return R"({"a":1,"k":[{"t":0,"s":)" + numbers(column(index), row(index)) + R"(,"e":)" + numbers(column(index) + 9.0, row(index)) + R"(,"ti":[0,0,0],"to":[0,0,0]},{"t":9}]})"; };
+        REQUIRE(opens(circles(60, legacy)));
+
+        // 키프레임의 자리는 저마다 달라도 가는 길에 한자리를 지난다.
+        const auto through = [&](const int index) {
+            const double angle { 3.14159265 * index / 60.0 };
+            return between(numbers(100.0 + 90.0 * std::cos(angle), 100.0 + 90.0 * std::sin(angle)), numbers(100.0 - 90.0 * std::cos(angle), 100.0 - 90.0 * std::sin(angle)));
+        };
+        REQUIRE(opens(circles(31, through)));
+        REQUIRE(opens(circles(32, through)) == false);
+        REQUIRE(opens(circles(60, through)) == false);
+        // 자라면서 겹치는 것도 같다.
+        std::string growing {};
+        for (int index { 0 }; index < 60; ++index)
+            growing += R"({"ty":"rc","p":{"a":0,"k":)" + numbers(column(index), row(index)) + R"(},"s":)" + between("[4,4]", "[400,400]") + R"(,"r":{"a":0,"k":0}},)";
+        REQUIRE(opens(shapes(growing + merge + fill)) == false);
+
+        // 지나는 자리를 키프레임의 값으로 묶을 수 없으면 모두 포개진 것으로 본다.
+        const std::function<std::string(int)> loose[] {
+            // 표현식과 `slots`에서 가져온 값이다.
+            [&](const int index) { return R"({"x":"value",)" + apart(index).substr(1); },
+            [&](const int index) { return R"({"sid":"p",)" + apart(index).substr(1); },
+            // 휘어 가는 길이다.
+            [&](const int index) { return between(numbers(column(index), row(index)), numbers(column(index) + 9.0, row(index)), R"(,"to":[0,300,0],"ti":[0,0,0])"); },
+            [&](const int index) { return between(numbers(column(index), row(index)), numbers(column(index) + 9.0, row(index)), R"(,"to":[0,0,0],"ti":[0,300,0])"); },
+            // 양 끝을 넘어서는 곡선이다.
+            [&](const int index) { return between(numbers(column(index), row(index)), numbers(column(index) + 9.0, row(index)), R"(,"i":{"x":0.5,"y":40},"o":{"x":0.2,"y":0})"); },
+            [&](const int index) { return between(numbers(column(index), row(index)), numbers(column(index) + 9.0, row(index)), R"(,"i":{"x":[0.5],"y":[1]},"o":{"x":[0.2],"y":[-40]})"); },
+            // Skottie가 읽지 못해 모두 0에 놓는 값이다. 시각이 뒤로 가거나, 값이 빠졌거나, 키프레임이 아니다.
+            [&](const int index) { return R"({"a":1,"k":[{"t":9,"s":)" + numbers(column(index), row(index)) + R"(},{"t":0,"s":)" + numbers(column(index), row(index)) + "}]}"; },
+            [&](const int index) { return R"({"a":1,"k":[{"t":0,"s":)" + numbers(column(index), row(index)) + R"(},{"t":5},{"t":9,"s":)" + numbers(column(index), row(index)) + "}]}"; },
+            [&](const int index) { return R"({"a":1,"k":[{"t":0,"s":)" + numbers(column(index), row(index)) + R"(},{"t":9}]})"; },
+            [&](const int index) { return R"({"a":1,"k":[{"s":)" + numbers(column(index), row(index)) + "}]}"; },
+            [&](const int index) { return R"({"a":1,"k":[{"t":0,"s":[)" + std::to_string(column(index)) + "]}]}"; },
+            [&](const int index) { return R"({"a":1,"k":)" + numbers(column(index), row(index)) + "}"; },
+            [](int) { return std::string { R"({"a":1,"k":[]})" }; },
+            // 거듭 적은 값이다.
+            [&](const int index) { return between(numbers(column(index), row(index)), numbers(column(index), row(index)), R"(,"s":[100,100])"); },
+            [&](const int index) { return apart(index) + R"(,"p":{"a":0,"k":[100,100]})"; },
+        };
+        for (std::size_t index { 0 }; index < std::size(loose); ++index)
+        {
+            CAPTURE(index);
+            REQUIRE(opens(circles(30, loose[index])));
+            REQUIRE(opens(circles(60, loose[index])) == false);
+        }
+        // 묶음의 변환이 움직이면 어디를 지나는지 모른다. 움직이지 않으면 그 자리로 옮긴다.
+        const auto grouped = [&](const std::string& transform) {
+            std::string text {};
+            for (int index { 0 }; index < 60; ++index)
+                text += R"({"ty":"gr","it":[{"ty":"el","s":{"a":0,"k":[8,8]},"p":)" + apart(index) + R"(},{"ty":"tr","p":)" + transform + "}]},";
+            return shapes(text + merge + fill);
+        };
+        REQUIRE(opens(grouped(R"({"a":0,"k":[30,40]})")));
+        REQUIRE(opens(grouped(between("[0,0]", "[9,9]"))) == false);
+        // 앞에서 모양을 바꾸면 적힌 자리를 벗어날 수 있다.
+        std::string widened {};
+        for (int index { 0 }; index < 60; ++index)
+            widened += R"({"ty":"el","s":{"a":0,"k":[8,8]},"p":)" + apart(index) + "},";
+        REQUIRE(opens(shapes(widened + merge + fill)));
+        REQUIRE(opens(shapes(widened + R"({"ty":"rd","r":{"a":0,"k":0}},)" + merge + fill)) == false);
+
+        // 움직이는 경로도 같다. 블라인드처럼 열리는 마스크는 옆의 것과 변만 맞닿는다.
+        const auto strip = [](const double left, const double right) {
+            return "[{\"c\":true,\"v\":[[" + std::to_string(left) + ",0],[" + std::to_string(right) + ",0],[" + std::to_string(right) + ",90],[" + std::to_string(left) + ",90]]}]";
+        };
+        const auto masked = [&](const int count, const std::function<std::string(int index)>& path, const std::string& more = R"("mode":"a","o":{"a":0,"k":100})", const std::string& first = "") {
+            std::string masks { first };
+            for (int index { 0 }; index < count; ++index)
+                masks += (index == 0 ? "{" : ",{") + more + ",\"pt\":" + path(index) + "}";
+            return layered_lottie(1, [&masks](int) { return ",\"masksProperties\":[" + masks + "]"; });
+        };
+        const auto blind = [&](const int index) { return between(strip(index * 9.0, index * 9.0 + 1.0), strip(index * 9.0, index * 9.0 + 9.0)); };
+        const auto fallen = [&](int) { return between(strip(0.0, 1.0), strip(0.0, 9.0)); };
+        REQUIRE(opens(masked(80, blind)));
+        REQUIRE(opens(masked(178, blind)));
+        REQUIRE(opens(masked(179, blind)) == false);
+        REQUIRE(opens(masked(41, fallen)));
+        REQUIRE(opens(masked(42, fallen)) == false);
+
+        // 가장자리를 흐리거나 비치는 마스크가 하나라도 있으면 Skottie는 합치지 않고 하나씩 그린다.
+        const std::string solid { R"("mode":"a","o":{"a":0,"k":100})" };
+        for (const std::string& soft : {
+                 std::string { R"("mode":"a","o":{"a":0,"k":100},"f":{"a":0,"k":[0,4]})" },
+                 std::string { R"("mode":"s","o":{"a":0,"k":50})" },
+                 std::string { R"("mode":"i","f":)" + between("[0,0]", "[4,4]") },
+                 std::string { R"("mode":"f","o":)" + between("[100]", "[0]") },
+                 std::string { R"("mode":"a","o":)" + between("100", "50") },
+             })
+        {
+            CAPTURE(soft);
+            REQUIRE(opens(masked(60, fallen, soft)));
+            REQUIRE(opens(masked(60, fallen, solid, "{" + soft + ",\"pt\":" + fallen(0) + "},")));
+        }
+        // 그리지 않는 마스크에 적었거나, 다르지 않은 값이거나, 어떻게 읽힐지 틀림없지 않으면 합치는 것으로 센다.
+        for (const std::string_view hard : {
+                 R"("mode":"n","f":{"a":0,"k":[4,4]})",
+                 R"("mode":"add","f":{"a":0,"k":[4,4]})",
+                 R"("f":{"a":0,"k":[4,4]})",
+                 R"("mode":"a","mode":"n","f":{"a":0,"k":[4,4]})",
+                 R"("mode":"a","\u006dode":"n","f":{"a":0,"k":[4,4]})",
+                 R"("mode":"a","f":{"a":0,"k":[4,4]},"f":{"a":0,"k":[0,0]})",
+                 R"("mode":"a","f":{"a":0,"k":[0,0]})",
+                 R"("mode":"a","f":{"a":0,"k":4})",
+                 R"("mode":"a","f":{"a":1,"k":[{"t":9,"s":[4,4]},{"t":0,"s":[4,4]}]})",
+                 R"("mode":"a","o":{"a":0,"k":100})",
+             })
+        {
+            CAPTURE(hard);
+            REQUIRE(opens(masked(60, fallen, solid, "{" + std::string { hard } + ",\"pt\":" + fallen(0) + "},")) == false);
+        }
+    }
+
     SECTION("what an earlier step crossed is walked again by every later one")
     {
         const auto merge = [](const int mode) { return R"(,{"ty":"mm","mm":)" + std::to_string(mode) + "},"; };

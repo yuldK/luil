@@ -898,7 +898,7 @@ namespace luil {
                 * SkMatrix::Scale(scale.value.x() / 100.0f, scale.value.y() / 100.0f) * SkMatrix::Translate(-anchor.value.x(), -anchor.value.y());
         }
 
-        // 키프레임이 없는 경로에 적힌 점과 조절점이다. 움직이거나 아는 꼴이 아니면 읽지 못한 것이다.
+        // 경로의 값 하나에 적힌 점과 조절점이다.
         struct lottie_vertices
         {
             std::vector<SkPoint> points {};
@@ -917,13 +917,12 @@ namespace luil {
             }
         };
 
-        [[nodiscard]] std::optional<lottie_vertices> read_still_vertices(json_cursor& cursor)
+        [[nodiscard]] bool read_vertices(json_cursor& cursor, lottie_vertices& vertices)
         {
-            lottie_vertices vertices {};
             bool given[3] {};
             bool ends { false };
-            const auto read_path = [&] {
-                return cursor.each_member([&](const std::string_view key) {
+            const bool known {
+                cursor.each_member([&](const std::string_view key) {
                     if (key == "c" && ends == false)
                     {
                         ends = true;
@@ -935,11 +934,16 @@ namespace luil {
                         return false;
                     given[index] = true;
                     return read_json_points(cursor, index == 0 ? vertices.points : index == 1 ? vertices.in : vertices.out);
-                });
+                }),
             };
-            if (read_still_value(cursor, read_path) == false || given[0] == false)
-                return std::nullopt;
-            return vertices;
+            return known && given[0];
+        }
+
+        [[nodiscard]] std::optional<lottie_vertices> read_still_vertices(json_cursor& cursor)
+        {
+            lottie_vertices vertices {};
+            const bool known { read_still_value(cursor, [&cursor, &vertices] { return read_vertices(cursor, vertices); }) };
+            return known ? std::optional<lottie_vertices> { std::move(vertices) } : std::nullopt;
         }
 
         // 움직이지 않는 사각형(`rc`)과 타원(`el`)의 윤곽이다.
@@ -982,6 +986,193 @@ namespace luil {
             if (known == false || kind == false || bounds.isFinite() == false)
                 return std::nullopt;
             return round ? SkPath::Oval(bounds.makeSorted()) : SkPath::RRect(SkRRect::MakeRectXY(bounds, corner.value.x(), corner.value.x()));
+        }
+
+        // 키프레임을 따라 움직이는 값(`{"a":1,"k":[{"t":…,"s":…},…]}`)이다. `read`가 키프레임마다 `s`와 `e`의 값을 읽는다.
+        //
+        // 참이면 값은 언제나 읽은 두 값의 사이에 있다. Skottie가 이 가운데 하나라도 읽지 못하면 값을 통째로 버리고 0으로 두므로,
+        // 틀림없이 읽히는 꼴만 받는다. 표현식, `slots`에서 가져온 값, 휘어 가는 길(`ti`·`to`), 양 끝을 넘어서는 곡선, 뒤로 가는
+        // 시각과 열쇠를 거듭 적은 것은 거짓이다.
+        [[nodiscard]] bool read_moving_value(json_cursor& cursor, const auto& read)
+        {
+            const auto once = [](bool& given) { return std::exchange(given, true) == false; };
+            const auto each_number = [&cursor](const auto& accepts) {
+                const auto take_number = [&cursor, &accepts] {
+                    const std::optional<float> number { cursor.number() };
+                    return number.has_value() && accepts(*number);
+                };
+                return cursor.rest().starts_with('[') ? cursor.each_value(take_number) : take_number();
+            };
+            bool marked { false };
+            bool valued { false };
+            float time { std::numeric_limits<float>::lowest() };
+            // 바로 앞의 키프레임에 `s`와 `e`가 있는가다. 옛 표기는 마지막 키프레임의 값을 앞의 `e`에서 가져온다.
+            bool started { true };
+            bool ended { false };
+            const auto read_keyframe = [&] {
+                if (started == false)
+                    return false;
+                const bool inherited { ended };
+                bool given[7] {};
+                const bool known {
+                    cursor.each_member([&](const std::string_view key) {
+                        if (key == "t")
+                        {
+                            const std::optional<float> next { cursor.number() };
+                            const bool forward { next.has_value() && *next >= time };
+                            time = next.value_or(time);
+                            return once(given[0]) && forward;
+                        }
+                        if (key == "s")
+                            return once(given[1]) && read();
+                        if (key == "e")
+                            return once(given[2]) && read();
+                        if (key == "i" || key == "o")
+                        {
+                            return once(given[key == "i" ? 3 : 4]) && cursor.each_member([&](const std::string_view axis) {
+                                return (axis == "x" || axis == "y") && each_number([axis](const float value) { return axis == "x" || (value >= 0.0f && value <= 1.0f); });
+                            });
+                        }
+                        if (key == "ti" || key == "to")
+                            return once(given[key == "ti" ? 5 : 6]) && each_number([](const float value) { return value == 0.0f; });
+                        return (key == "h" || key == "n") && cursor.skip_value();
+                    }),
+                };
+                started = given[1];
+                ended = given[2];
+                return known && given[0] && (started || inherited);
+            };
+            const bool known {
+                cursor.each_member([&](const std::string_view key) {
+                    if (key == "a")
+                        return once(marked) && cursor.number() == 1.0f;
+                    if (key == "k")
+                        return once(valued) && cursor.rest().starts_with("[]") == false && cursor.each_value(read_keyframe);
+                    return (key == "ix" || key == "l") && cursor.skip_value();
+                }),
+            };
+            return known && marked && valued;
+        }
+
+        // 점들을 감싼 사각형이다. 점이 하나여도 비지 않는다.
+        struct lottie_reach
+        {
+            SkPoint least { std::numeric_limits<float>::max(), std::numeric_limits<float>::max() };
+            SkPoint most { std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest() };
+
+            void add(const SkPoint point) noexcept
+            {
+                least.set(std::min(least.x(), point.x()), std::min(least.y(), point.y()));
+                most.set(std::max(most.x(), point.x()), std::max(most.y(), point.y()));
+            }
+
+            // 움직이거나 움직이지 않는 수 하나나 둘(`pair`)을 읽어 지나는 값을 모두 감싼다.
+            [[nodiscard]] bool read_numbers(json_cursor& cursor, const bool pair)
+            {
+                json_cursor still { cursor };
+                SkPoint value {};
+                if (read_still_numbers(still, pair, value))
+                {
+                    cursor = still;
+                    add(value);
+                    return true;
+                }
+                return read_moving_value(cursor, [this, &cursor, pair] {
+                    float values[2] {};
+                    std::size_t count { 0 };
+                    const auto take_number = [&] {
+                        const std::optional<float> number { cursor.number() };
+                        if (count < std::size(values))
+                            values[count] = number.value_or(0.0f);
+                        ++count;
+                        return number.has_value();
+                    };
+                    // 수 하나는 배열로 싸지 않기도 한다.
+                    const bool read { pair || cursor.rest().starts_with('[') ? cursor.each_value(take_number) : take_number() };
+                    add({ values[0], pair ? values[1] : 0.0f });
+                    return read && count >= (pair ? std::size(values) : 1);
+                });
+            }
+        };
+
+        // 움직이는 윤곽이 지나는 자리를 모두 감싼 사각형이다. 키프레임의 값으로 묶을 수 없으면 빈 값이다.
+        //  - 키프레임 하나의 자리만 보지 않는다. 자리가 저마다 다른 윤곽도 가는 길에 한자리를 지난다.
+        [[nodiscard]] std::optional<SkRect> read_moving_bounds(json_cursor& cursor, const bool box)
+        {
+            lottie_reach reach {};
+            if (box)
+            {
+                lottie_reach size {};
+                bool given[3] {};
+                const bool known {
+                    cursor.each_member([&](const std::string_view key) {
+                        if (key == "p" || key == "s")
+                            return std::exchange(given[key == "p" ? 0 : 1], true) == false && (key == "p" ? reach : size).read_numbers(cursor, true);
+                        if (key == "ty")
+                            return std::exchange(given[2], true) == false && (cursor.take("\"el\"") || cursor.take("\"rc\""));
+                        if (key == "hd")
+                            return cursor.take("false");
+                        // 둥근 모서리는 사각형을 넘지 않는다.
+                        constexpr std::string_view ignored[] { "r", "d", "nm", "mn", "ix", "cix", "bm" };
+                        return std::ranges::find(ignored, key) != std::end(ignored) && cursor.skip_value();
+                    }),
+                };
+                if (known == false || given[0] == false || given[1] == false || given[2] == false)
+                    return std::nullopt;
+                const SkPoint half { std::max(std::abs(size.least.x()), std::abs(size.most.x())) / 2.0f, std::max(std::abs(size.least.y()), std::abs(size.most.y())) / 2.0f };
+                reach.least -= half;
+                reach.most += half;
+            }
+            else
+            {
+                const auto read_path = [&cursor, &reach] {
+                    lottie_vertices vertices {};
+                    if (read_vertices(cursor, vertices) == false)
+                        return false;
+                    for (std::size_t index { 0 }; index < vertices.points.size(); ++index)
+                        for (const SkPoint point : vertices.curve(index))
+                            reach.add(point);
+                    return true;
+                };
+                // 경로의 값은 하나짜리 배열로 싸기도 한다.
+                const auto read_wrapped = [&cursor, &read_path] {
+                    return cursor.take("[") ? read_path() && cursor.take("]") : read_path();
+                };
+                if (read_moving_value(cursor, read_wrapped) == false)
+                    return std::nullopt;
+            }
+            const SkRect bounds { SkRect::MakeLTRB(reach.least.x(), reach.least.y(), reach.most.x(), reach.most.y()) };
+            return bounds.isFinite() && bounds.left() <= bounds.right() ? std::optional<SkRect> { bounds } : std::nullopt;
+        }
+
+        // 가장자리를 흐리거나(`f`) 비치게(`o`) 한 마스크다. 하나라도 있으면 Skottie는 그 레이어의 마스크를 합치지 않고 하나씩
+        // 그린다. 그렇게 읽히는 것이 틀림없을 때만 참이다 — Skottie가 건너뛰는 마스크(`mode`가 `n`이거나 모르는 것)에 적은 값은
+        // 합치는 것을 막지 않는다.
+        [[nodiscard]] bool separates_masks(json_cursor cursor)
+        {
+            // 단정밀도로 읽으며 사라지는 차이는 다르지 않은 것으로 본다.
+            constexpr float visible { 0.01f };
+            bool given[3] {};
+            bool separates { false };
+            const bool known {
+                cursor.each_member([&](const std::string_view key) {
+                    const std::size_t index { std::string_view { "fo" }.find(key) };
+                    if (key.size() == 1 && index != std::string_view::npos)
+                    {
+                        const bool feather { index == 0 };
+                        lottie_reach reach {};
+                        if (std::exchange(given[index], true) || reach.read_numbers(cursor, feather) == false)
+                            return false;
+                        separates = separates || (feather ? std::max({ std::abs(reach.least.x()), std::abs(reach.least.y()), std::abs(reach.most.x()), std::abs(reach.most.y()) }) >= visible : reach.least.x() <= 100.0f - visible);
+                        return true;
+                    }
+                    if (key == "mode")
+                        return std::exchange(given[2], true) == false && (cursor.take("\"a\"") || cursor.take("\"s\"") || cursor.take("\"i\"") || cursor.take("\"f\""));
+                    constexpr std::string_view ignored[] { "pt", "x", "inv", "cl", "nm", "mn", "ix", "hd" };
+                    return std::ranges::find(ignored, key) != std::end(ignored) && cursor.skip_value();
+                }),
+            };
+            return known && given[2] && separates;
         }
 
         // 볼록한가. 합치는 쪽도 가리므로 틀림없는 것만 답하고, 둘 사이는 모르는 것이다.
@@ -1102,6 +1293,30 @@ namespace luil {
             return pairs;
         }
 
+        // 합칠 것 하나가 지나는 자리다. 자리를 모르고 묶을 수도 없으면 어디든 지나는 것이다.
+        constexpr SkRect everywhere { std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest(), std::numeric_limits<float>::max(), std::numeric_limits<float>::max() };
+
+        struct lottie_body
+        {
+            double points { 0.0 };
+            // 자리를 아는가.
+            bool placed { false };
+            SkRect bounds { everywhere };
+        };
+
+        // 자리를 모르는 것이 하나라도 낀 짝 가운데 지나는 자리가 겹치는 것마다 `visit(앞의 번호, 뒤의 번호)`를 부른다. 견주는 상한을
+        // 다 쓰면 거짓이다.
+        [[nodiscard]] bool visit_meetings(lottie_outline_list& list, const std::vector<lottie_body>& bodies, const auto& visit)
+        {
+            std::vector<outline_segment> places {};
+            for (std::size_t index { 0 }; index < bodies.size(); ++index)
+                places.push_back({ .bounds = bodies[index].bounds, .outline = static_cast<std::uint32_t>(index) });
+            return visit_near_segments(places, list.checks, [&bodies, &visit](const outline_segment& one, const outline_segment& other) {
+                if (bodies[one.outline].placed == false || bodies[other.outline].placed == false)
+                    visit(std::min(one.outline, other.outline), std::max(one.outline, other.outline));
+            });
+        }
+
         // 윤곽을 합치는 일이다.
         struct lottie_join
         {
@@ -1117,6 +1332,7 @@ namespace luil {
         //
         // Skottie는 앞에서부터 하나씩 합친다. 그래서 걸음마다 그때까지의 점과, 앞 걸음이 가로지른 자리에서 새로 생긴 점을 다시
         // 거친다. 자리를 아는 윤곽은 실제로 가로지르는 자리를 세고, 모르는 것은 앞의 모든 선과 가로지르는 것으로 본다.
+        //  - 더하기만 할 때 움직이는 것은 키프레임이 묶는 자리(`read_moving_bounds`)가 겹치는 것끼리만 만난다.
         //  - 더하기만 하고 모두 볼록하면 걸음 없이 한꺼번에 합친다. 이때 포개진 변의 짝이 모두 만난다. 하나씩 합치면 포개진
         //    변이 걸음마다 하나로 줄어, 한 윤곽이나 이어 붙인 것 안에서 겹친 짝만 남는다.
         [[nodiscard]] lottie_join joined_work(lottie_outline_list& list, const std::size_t first, const std::size_t last, const std::size_t home, const bool unites, const double growth)
@@ -1136,10 +1352,14 @@ namespace luil {
                 double points { 0.0 };
                 double crossings { 0.0 };
                 double crossed { 0.0 };
+                // 자리를 모르는 것이 낀 짝의 점이다. 앞의 것과 만날 수 있는 점의 짝을 두 번씩 센다.
+                double met { 0.0 };
                 bool placed { false };
                 outline_bend bend { outline_bend::unknown };
             };
             std::vector<step> steps(outlines.size());
+            std::vector<lottie_body> bodies(outlines.size());
+            bool bounded { false };
             std::vector<outline_segment> segments {};
             bool joined { false };
             bool convex { unites };
@@ -1162,13 +1382,45 @@ namespace luil {
                         own.placed = bend.has_value();
                         own.bend = bend.value_or(outline_bend::unknown);
                         readable = list.spend(cursor.position - outline.position);
+                        // 모양을 바꾸는 항목은 윤곽을 적힌 자리 밖으로 넓히기도 한다.
+                        if (unites && outline.reshaped == false && own.placed)
+                        {
+                            bodies[index].bounds = segments.size() > count ? segments[count].bounds : SkRect::MakeEmpty();
+                            for (const outline_segment& segment : std::span { segments }.subspan(count))
+                                bodies[index].bounds.joinPossiblyEmptyRect(segment.bounds);
+                        }
+                        else if (unites && outline.reshaped == false && readable)
+                        {
+                            cursor.position = outline.position;
+                            if (const std::optional<SkRect> bounds { read_moving_bounds(cursor, outline.box) }; bounds.has_value() && transform->mapRect(*bounds).isFinite())
+                            {
+                                const SkRect moved { transform->mapRect(*bounds) };
+                                const SkPoint corners[] { { moved.left(), moved.top() }, { moved.right(), moved.bottom() } };
+                                bodies[index].bounds = outline_bounds(corners);
+                                bounded = true;
+                            }
+                            readable = list.spend(cursor.position - outline.position);
+                        }
                     }
                 }
                 convex = convex && own.bend == outline_bend::convex && outline.reshaped == false && outline.joined == false;
                 own.points = own.placed ? static_cast<double>(segments.size() - count) : outline.points;
                 own.crossings = own.points * (own.placed ? unplaced : before + own.points / 2.0);
+                own.met = own.points * (own.placed ? 2.0 * unplaced : 2.0 * before + own.points);
+                bodies[index].points = own.points;
+                bodies[index].placed = own.placed;
                 unplaced += own.placed ? 0.0 : own.points;
                 before += own.points;
+            }
+            if (bounded)
+            {
+                std::vector<double> met(steps.size());
+                for (std::size_t index { 0 }; index < steps.size(); ++index)
+                    met[index] = steps[index].placed ? 0.0 : steps[index].points * steps[index].points;
+                const auto meet = [&met, &steps](const std::size_t earlier, const std::size_t later) { met[later] += 2.0 * steps[earlier].points * steps[later].points; };
+                bounded = visit_meetings(list, bodies, meet);
+                for (std::size_t index { 0 }; bounded && index < steps.size(); ++index)
+                    steps[index].met = met[index];
             }
 
             const std::vector<std::size_t> united { span_of_each(list.united, first, outlines.size()) };
@@ -1195,29 +1447,49 @@ namespace luil {
             // 견주는 상한을 다 써도 포개진 짝은 센 데까지 쓴다.
             whole = visit_near_segments(segments, list.checks, count_pair) && whole;
 
-            // 자리를 모르는 것은 더하기만 할 때 모두 포개진 것으로 본다.
+            // 자리를 모르는 것은 더하기만 할 때, 지나는 자리가 겹치는 것끼리 모두 포개진 것으로 본다.
             double pairs { folds.pairs() * growth * growth };
             double depth { folds.depth() };
             if (unites && unplaced > 0.0)
             {
+                std::vector<lottie_body> merged {};
                 std::vector<double> all {};
                 std::vector<double> known {};
                 for (std::size_t index { 0 }; index < steps.size();)
                 {
-                    double points { 0.0 };
-                    bool placed { true };
+                    lottie_body body { .placed = true, .bounds = bodies[index].bounds };
                     const std::size_t owner { united[index] };
                     for (; index < steps.size() && united[index] == owner; ++index)
                     {
-                        points += steps[index].points;
-                        placed = placed && steps[index].placed;
+                        body.points += steps[index].points;
+                        body.placed = body.placed && steps[index].placed;
+                        body.bounds.joinPossiblyEmptyRect(bodies[index].bounds);
                     }
-                    all.push_back(points);
-                    if (placed)
-                        known.push_back(points);
+                    all.push_back(body.points);
+                    if (body.placed)
+                        known.push_back(body.points);
+                    merged.push_back(body);
                 }
-                depth += 1.0 + static_cast<double>(all.size() - known.size());
-                pairs += stacked_pairs(std::move(all)) - stacked_pairs(std::move(known));
+                // 하나마다, 만날 수 있는 것 가운데 자리를 모르는 것의 수다. 자기도 센다.
+                std::vector<double> stacked(merged.size());
+                for (std::size_t index { 0 }; index < stacked.size(); ++index)
+                    stacked[index] = merged[index].placed ? 0.0 : 1.0;
+                double met { 0.0 };
+                const auto stack = [&](const std::size_t earlier, const std::size_t later) {
+                    met += std::min(merged[earlier].points, merged[later].points);
+                    stacked[earlier] += merged[later].placed ? 0.0 : 1.0;
+                    stacked[later] += merged[earlier].placed ? 0.0 : 1.0;
+                };
+                if (bounded && visit_meetings(list, merged, stack))
+                {
+                    depth += 1.0 + std::ranges::max(stacked);
+                    pairs += met;
+                }
+                else
+                {
+                    depth += 1.0 + static_cast<double>(all.size() - known.size());
+                    pairs += stacked_pairs(std::move(all)) - stacked_pairs(std::move(known));
+                }
             }
 
             double work { overlaps * overlaps / lottie_overlaps_per_object };
@@ -1227,15 +1499,15 @@ namespace luil {
             // 앞에서 정말로 가로지른 자리다. 모두 볼록해 한꺼번에 합치면 다시 거칠 걸음이 없다. 자리를 모르는 것은 점의
             // 네제곱을 나누는 수가 뜻하는 만큼, 점의 제곱의 16분의 1로 본다.
             double crossed { 0.0 };
-            double placed_points { 0.0 };
+            double loose { 0.0 };
             for (std::size_t index { 0 }; index < steps.size(); ++index)
             {
-                const double knots { crossed + (points * points - placed_points * placed_points) / 16.0 };
+                const double knots { crossed + loose / 16.0 };
                 // 한 번 합친 것을 다시 합칠 때는 하나로 친다.
                 if (convex == false && (index > 1 || (index == 1 && joined)) && united[index] != united[index - 1])
                     folded += knots * knots / outline_points_per_element;
                 crossed += steps[index].crossed;
-                placed_points += steps[index].placed ? steps[index].points : 0.0;
+                loose += steps[index].met;
 
                 points += steps[index].points;
                 // 첫 윤곽은 둘째와 합칠 때 비로소 풀린다. 앞에서 이미 합친 것이 있으면 모두 풀린 것으로 본다.
@@ -1639,6 +1911,8 @@ namespace luil {
                 bool unites { false };
                 bool hidden { false };
                 lottie_shapes shapes {};
+                // `masks`의 마스크를 합치지 않고 하나씩 그리는가.
+                bool separate { false };
             };
 
             std::vector<json_frame> stack {};
@@ -1798,11 +2072,12 @@ namespace luil {
                 else if (frame.role == json_role::mask)
                 {
                     add_item(stack.back().shapes, outlines, { .items = lottie_item_path, .points = frame.points, .path = frame.path_repeated ? no_lottie_position : frame.path });
+                    stack.back().separate = stack.back().separate || separates_masks({ outlines.text, frame.start });
                 }
                 else if (frame.role == json_role::masks)
                 {
                     // 마스크가 여럿이면 merge처럼 합친다. 어떻게 합치는지는 가리지 않고 더하기로 본다.
-                    add_item(frame.shapes, outlines, { .items = lottie_item_merge, .joins = true, .unites = true });
+                    add_item(frame.shapes, outlines, { .items = lottie_item_merge, .joins = frame.separate == false, .unites = true });
                     count_work(frame.shapes.work);
                     outlines.forget(frame.shapes);
                 }
