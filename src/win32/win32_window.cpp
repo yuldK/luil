@@ -375,9 +375,22 @@ namespace luil::win32 {
         {
             const app_call_scope call { *this };
             native_delegate_started_ = true;
-            environment_.delegate->on_native_window_created(*host_, window_);
-            if (host_ != nullptr)
-                environment_.delegate->on_started(*host_);
+            try
+            {
+                environment_.delegate->on_native_window_created(*host_, window_);
+                if (host_ != nullptr)
+                    environment_.delegate->on_started(*host_);
+            }
+            catch (...)
+            {
+                // 훅이 창을 부순 뒤 던졌다. 파괴가 남긴 종료 신호를 받을 루프가 없으므로 거둔다. 남기면 부른 쪽이 이
+                // thread에서 다시 띄운 창을 곧바로 끝낸다.
+                //  - 종료 신호는 thread에 표식 하나뿐이라, 앱이 스스로 낸 `PostQuitMessage`와 가를 수 없다.
+                MSG quit {};
+                if (window_ == nullptr && quit_on_destroy_)
+                    static_cast<void>(PeekMessageW(&quit, nullptr, WM_QUIT, WM_QUIT, PM_REMOVE));
+                throw;
+            }
         }
         // 시작 훅의 모달 중에 창이나 세션이 끝났다. 보일 것이 없고, 창이 낸 종료 신호를 루프가 받는다.
         if (window_ == nullptr || host_ == nullptr)
