@@ -81,7 +81,7 @@ namespace luil::win32 {
             // 소유 popup이 일반 창 뒤로 옮겨지면 Windows가 도킹 창도 함께 내린다.
             // 같은 배치에서 여러 창이 통지를 받으므로, 그 변경이 끝난 뒤 순서를 되돌린다.
             if (needs_topmost())
-                PostMessageW(window_, restore_docked_topmost_message, 0, 0);
+                signal_topmost();
             break;
         case restore_docked_topmost_message:
             if (needs_topmost())
@@ -152,6 +152,18 @@ namespace luil::win32 {
     bool docked_surface::needs_topmost() const noexcept
     {
         return IsWindowVisible(window_) != FALSE && (GetWindowLongPtrW(window_, GWL_EXSTYLE) & WS_EX_TOPMOST) == 0;
+    }
+
+    void docked_surface::signal_topmost() noexcept
+    {
+        topmost_signal_refused_ = PostMessageW(window_, restore_docked_topmost_message, 0, 0) == FALSE;
+    }
+
+    void docked_surface::repost_refused_signals() noexcept
+    {
+        window_surface::repost_refused_signals();
+        if (topmost_signal_refused_ && window_ != nullptr)
+            signal_topmost();
     }
 
     bool docked_surface::adopt(const ui_docked_surface& source)

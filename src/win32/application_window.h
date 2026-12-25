@@ -164,6 +164,9 @@ namespace luil::win32 {
         void run_waiting_app_ui_commands();
         [[nodiscard]] bool request_signal_lost() const noexcept;
         void handle_requests(UINT signal);
+        void signal_snapshot() noexcept;
+        void post_close(UINT message) noexcept;
+        void repost_refused_signals() noexcept;
 
         // --- 실행 중 실패: application_window_failures.cpp ---
         void queue_failure(runtime_failure failure) noexcept;
@@ -404,6 +407,10 @@ namespace luil::win32 {
         // 요청의 신호를 게시하지 못했다는 표시다 (`handle_requests`). host를 만들 때 세운다.
         //  - 다른 thread의 깨우기가 세운다. 그 함수가 함께 들고 있어 창과 host가 사라진 뒤에 불려도 살아 있다.
         std::shared_ptr<std::atomic<bool>> request_signal_lost_ {};
+        // `snapshot_wake_message`를 게시하지 못했다는 표시다 (`repost_refused_signals`). 수명은 위의 것과 같다.
+        std::shared_ptr<std::atomic<bool>> snapshot_signal_lost_ {};
+        // 게시하지 못한 닫기 메시지다. 0이면 없다 (`post_close`).
+        UINT refused_close_ { 0 };
         // 계속할 수 없는 실패를 알렸고 이제 닫는다. 멈춘 worker가 있어도 닫기를 다시 붙들지 않는다.
         bool closing_after_failure_ { false };
         // 멈춘 worker를 이미 쌓았다.

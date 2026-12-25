@@ -281,8 +281,7 @@ namespace luil::win32 {
     {
         const auto wake = [this]() noexcept {
             // modal loop나 delegate가 새 frame의 wake를 이미 읽었을 수 있다.
-            if (window_ != nullptr)
-                PostMessageW(window_, snapshot_wake_message, 0, 0);
+            signal_snapshot();
         };
         const file_dialog_completion completion { file_dialog_gate_, wake };
         if (host_ != nullptr && environment_.delegate != nullptr)

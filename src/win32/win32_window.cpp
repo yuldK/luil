@@ -75,11 +75,13 @@ namespace luil::win32 {
 
         constexpr int direct3d_unavailable_exit_code { 77 };
 
-        // 큐에 요청이 들었다는 신호를 게시한다. 메시지 큐가 가득 차 게시하지 못하면 표시를 남긴다. 어느 thread에서나 부른다.
-        void post_request_signal(const HWND window, const UINT signal, std::atomic<bool>& lost) noexcept
+        // 내용 없는 신호를 게시한다. 메시지 큐가 가득 차 게시하지 못하면 표시를 남기고 거짓이다. 어느 thread에서나 부른다.
+        bool post_signal(const HWND window, const UINT signal, std::atomic<bool>& lost) noexcept
         {
-            if (PostMessageW(window, signal, 0, 0) == FALSE)
-                lost.store(true);
+            if (PostMessageW(window, signal, 0, 0) != FALSE)
+                return true;
+            lost.store(true);
+            return false;
         }
     }
 
@@ -284,13 +286,14 @@ namespace luil::win32 {
             // host는 창을 모르고 이 불투명 함수만 받는다.
             // 내용(명령·요청)은 host의 큐가 나르고 창 메시지는 신호만 싣는다.
             // snapshot은 게시 성공 여부를 돌려준다 — 큐 포화로 실패한
-            // 신호는 slot이 되돌려 다음 게시가 다시 신호한다.
+            // 신호는 slot이 되돌려 다음 게시가 다시 신호한다. 마지막 frame 뒤에는 다음 게시가 없으므로 표시도 남긴다.
             const HWND wake_window { window_ };
-            host_config.wake.snapshot = [wake_window] { return PostMessageW(wake_window, snapshot_wake_message, 0, 0) != FALSE; };
+            snapshot_signal_lost_ = std::make_shared<std::atomic<bool>>(false);
+            host_config.wake.snapshot = [wake_window, lost = snapshot_signal_lost_] { return post_signal(wake_window, snapshot_wake_message, *lost); };
             // 요청의 신호는 실패를 돌려줄 곳이 없다. 표시를 남기면 UI thread가 다음 차례에 본다 (`handle_requests`).
             request_signal_lost_ = std::make_shared<std::atomic<bool>>(false);
             const auto request_signal = [wake_window, lost = request_signal_lost_](const UINT signal) {
-                return [wake_window, lost, signal] { post_request_signal(wake_window, signal, *lost); };
+                return [wake_window, lost, signal] { static_cast<void>(post_signal(wake_window, signal, *lost)); };
             };
             host_config.wake.ui_command = request_signal(ui_command_request_message);
             host_config.wake.app_ui_command = request_signal(app_ui_command_request_message);
@@ -437,6 +440,7 @@ namespace luil::win32 {
             // 방벽을 지나게 한다.
             if (window_ != nullptr && request_signal_lost())
                 SendMessageW(window_, app_ui_command_request_message, 0, 0);
+            repost_refused_signals();
         }
         // -1은 오류다. 이 호출부(hWnd 없음, 유효한 MSG)에서는 문서화된
         // 조건이 성립하지 않는 방어 보강이다 — 그래도 WM_QUIT의 종료
@@ -589,6 +593,7 @@ namespace luil::win32 {
             // 앱이 돌리는 모달의 루프에서는 frame이 유일한 차례일 수 있다. 그리는 도중에 요청을 실행하지 않고 신호만 다시 낸다.
             if (request_signal_lost())
                 PostMessageW(window_, app_ui_command_request_message, 0, 0);
+            repost_refused_signals();
             // 그리지 못하는 주 창은 닫히기를 기다리는 중이다. 앱의 훅이나 상자가 도는 동안 같은 실패를 되풀이하지 않는다.
             if (main_render_failed_)
             {
@@ -761,7 +766,7 @@ namespace luil::win32 {
             // 최소화된 동안 미룬 전체 화면 대조를 창이 되살아난 뒤에 다시 한다. 이 메시지 안에서 바로 하면
             // 되살리는 배치 변경 도중에 창을 또 옮기게 되므로 wake로 넘긴다.
             if (word_parameter != SIZE_MINIMIZED && std::exchange(placement_waits_for_restore_, false))
-                PostMessageW(window_, snapshot_wake_message, 0, 0);
+                signal_snapshot();
             // 레이어드 창의 크기 변경을 미뤄 둔 동안 오는 `WM_SIZE`는 최대화 표식이 바뀐 것을 알릴 뿐 크기는
             // 옛 값이다. 렌더러·metrics는 미룬 배치가 맡는다 (`defer_layered_placement`).
             if (word_parameter != SIZE_MINIMIZED && layered_ && deferred_placements_.empty() == false)
@@ -1044,7 +1049,7 @@ namespace luil::win32 {
             change_fullscreen(main_.fullscreen() == false);
             return;
         case ui_command::window_close:
-            PostMessageW(window_, from_app ? app_close_message : WM_CLOSE, 0, 0);
+            post_close(from_app ? app_close_message : WM_CLOSE);
             return;
         case ui_command::text_edit_menu:
             return;
@@ -1054,7 +1059,7 @@ namespace luil::win32 {
         case ui_command::application_exit:
             // 닫힘 훅을 비켜 간다 — 훅을 단 앱이 정말로 끝내는 길이다.
             exiting_ = true;
-            PostMessageW(window_, WM_CLOSE, 0, 0);
+            post_close(WM_CLOSE);
             return;
         }
     }
@@ -1106,7 +1111,7 @@ namespace luil::win32 {
         if (host_ == nullptr || environment_.delegate == nullptr)
             return;
         deferred_app_ui_commands_.push_back(std::move(command));
-        post_request_signal(window_, app_ui_command_request_message, *request_signal_lost_);
+        static_cast<void>(post_signal(window_, app_ui_command_request_message, *request_signal_lost_));
     }
 
     // 미뤄 둔 명령을 먼저, 이어서 host의 큐를 비운다.
@@ -1134,6 +1139,7 @@ namespace luil::win32 {
     //  - 앞 요청이 돌린 모달 안에서 host가 멈출 수 있어 큐마다 다시 본다.
     void application_window::handle_requests(const UINT signal)
     {
+        repost_refused_signals();
         const bool every_queue { request_signal_lost_ != nullptr && request_signal_lost_->exchange(false) };
         if (host_ != nullptr && (every_queue || signal == ui_command_request_message))
             for (const app_host::ui_command_request& request : host_->take_ui_command_requests())
@@ -1146,6 +1152,44 @@ namespace luil::win32 {
         if (host_ != nullptr && (every_queue || signal == capture_request_message))
             for (capture_command& request : host_->take_capture_requests())
                 std::visit([this](auto&& value) { distribute_action(input_action { std::move(value) }, app_command_turn::now); }, std::move(request));
+    }
+
+    // frame과 미룬 대조를 다시 볼 차례를 청한다.
+    void application_window::signal_snapshot() noexcept
+    {
+        if (window_ != nullptr && snapshot_signal_lost_ != nullptr)
+            static_cast<void>(post_signal(window_, snapshot_wake_message, *snapshot_signal_lost_));
+    }
+
+    // 자기 닫기를 다음 차례로 넘긴다. 게시하지 못하면 다시 낼 때까지 들고 있는다.
+    //  - 앱이 낸 종료와 닫기는 다시 낼 주체가 없다. 종료는 `exiting_`까지 세운 뒤라, 잃으면 창은 남고 나중에 사용자가 닫을 때
+    //    앱의 닫힘 훅만 건너뛴다.
+    //  - 앱이 낸 닫기는 빗장을 비켜 가므로 사용자의 것에 묻히지 않게 한다 (`deferred_close_`와 같다).
+    void application_window::post_close(const UINT message) noexcept
+    {
+        if (window_ != nullptr && PostMessageW(window_, message, 0, 0) == FALSE && refused_close_ != app_close_message)
+            refused_close_ = message;
+    }
+
+    // 메시지 큐가 가득 차 게시하지 못한 신호를 다시 낸다. 요청의 신호는 `handle_requests`의 몫이다.
+    //  - 메시지 고리의 매 바퀴와, 앱이 돌리는 모달의 루프에서도 오는 주 창의 그리기와 신호에서 부른다.
+    //  - 쌓인 일을 여기서 실행하지 않는다. 게시만 하므로 도는 동안 표면의 목록이 바뀌지 않는다.
+    void application_window::repost_refused_signals() noexcept
+    {
+        if (window_ == nullptr)
+            return;
+        if (snapshot_signal_lost_ != nullptr && snapshot_signal_lost_->exchange(false))
+            signal_snapshot();
+        if (const UINT close { std::exchange(refused_close_, 0u) }; close != 0)
+            post_close(close);
+        repost_refused_notification_signal();
+        main_.repost_refused_signals();
+        for (const std::unique_ptr<secondary_surface>& secondary : windows_)
+            secondary->repost_refused_signals();
+        for (const std::unique_ptr<docked_surface>& docked : docks_)
+            docked->repost_refused_signals();
+        for (const std::unique_ptr<popup_surface>& popup : popups_)
+            popup->repost_refused_signals();
     }
 
     void application_window::stop_native_delegate()

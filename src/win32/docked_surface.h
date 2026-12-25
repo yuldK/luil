@@ -44,12 +44,15 @@ namespace luil::win32 {
             return bounds_;
         }
 
+        void repost_refused_signals() noexcept override;
+
         // 창의 실제 client 크기·배율을 앱에 알린다 (생성 직후·크기 변경·배율 변경).
         void post_metrics() const noexcept;
 
     private:
         LRESULT procedure(UINT message, WPARAM word_parameter, LPARAM long_parameter);
         [[nodiscard]] bool needs_topmost() const noexcept;
+        void signal_topmost() noexcept;
 
         // 이 표면의 시간 예고를 update timer에 싣는다 (보조 창과 같다).
         void prepare_frame(frame_state& state) override;
@@ -64,5 +67,8 @@ namespace luil::win32 {
         std::u8string title_ {};
         // 마지막으로 창에 건 자리다. 비어 있으면 숨어 있다.
         std::optional<screen_rect> bounds_ {};
+        // 맨 위로 되돌리는 신호를 게시하지 못했다. 자리가 그대로면 앱의 frame도 순서를 다시 세우지 않아 (`apply_bounds`)
+        // 이 신호를 다시 내야 한다.
+        bool topmost_signal_refused_ { false };
     };
 }
