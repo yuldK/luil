@@ -216,6 +216,94 @@ TEST_CASE("The status and the method say whether a body follows and a redirect c
         CHECK_FALSE(is_redirect_status(status));
 }
 
+TEST_CASE("A redirect step is judged by the method before the count", "[net][message]")
+{
+    using luil::net::decide_redirect;
+    using luil::net::http_method;
+    using luil::net::redirect_action;
+    using luil::net::redirect_step;
+
+    struct verb_case
+    {
+        http_method method;
+        // 301·302, 303, 307·308에서 다음 요청의 동사다. 303의 확장 메서드는 따라가지 않는다.
+        http_method moved;
+        http_method see_other;
+        http_method kept;
+    };
+    const std::vector<verb_case> verbs {
+        { http_method::get, http_method::get, http_method::get, http_method::get },
+        { http_method::head, http_method::head, http_method::head, http_method::head },
+        { http_method::post, http_method::get, http_method::get, http_method::post },
+        { http_method::put, http_method::put, http_method::get, http_method::put },
+        { http_method::patch, http_method::patch, http_method::get, http_method::patch },
+        { http_method::remove, http_method::remove, http_method::get, http_method::remove },
+        { http_method::options, http_method::options, http_method::get, http_method::options },
+        { http_method::extension, http_method::extension, http_method::extension, http_method::extension },
+    };
+    for (const verb_case& verb : verbs)
+        for (const int status : { 301, 302, 303, 307, 308 })
+        {
+            CAPTURE(static_cast<int>(verb.method), status);
+            const redirect_step first { decide_redirect(verb.method, status, 0, 1) };
+            const redirect_step beyond { decide_redirect(verb.method, status, 1, 1) };
+            if (verb.method == http_method::extension && status == 303)
+            {
+                // 따라가지 않는 걸음은 횟수와 무관하게 그 답이 답이다.
+                CHECK(first.action == redirect_action::answer);
+                CHECK(beyond.action == redirect_action::answer);
+                CHECK(decide_redirect(verb.method, status, 0, 0).action == redirect_action::answer);
+                continue;
+            }
+            CHECK(first.action == redirect_action::follow);
+            CHECK(first.method == (status == 303 ? verb.see_other : status <= 302 ? verb.moved : verb.kept));
+            CHECK(beyond.action == redirect_action::too_many);
+            CHECK(decide_redirect(verb.method, status, 0, 0).action == redirect_action::too_many);
+        }
+    CHECK(decide_redirect(http_method::get, 200, 0, 10).action == redirect_action::answer);
+    CHECK(decide_redirect(http_method::get, 304, 0, 0).action == redirect_action::answer);
+}
+
+TEST_CASE("Only a redirect that asks again with GET drops the Content-Type header", "[net][message]")
+{
+    using luil::net::http_method;
+    using luil::net::redirect_drops_content_type;
+
+    for (const http_method method : { http_method::get, http_method::post, http_method::put, http_method::patch, http_method::remove, http_method::options })
+    {
+        CAPTURE(static_cast<int>(method));
+        CHECK(redirect_drops_content_type(method, 303));
+        CHECK(redirect_drops_content_type(method, 301) == (method == http_method::post));
+        CHECK(redirect_drops_content_type(method, 302) == (method == http_method::post));
+        CHECK_FALSE(redirect_drops_content_type(method, 307));
+        CHECK_FALSE(redirect_drops_content_type(method, 308));
+    }
+    for (const int status : { 301, 302, 303, 307, 308 })
+    {
+        CHECK_FALSE(redirect_drops_content_type(http_method::head, status));
+        CHECK_FALSE(redirect_drops_content_type(http_method::extension, status));
+    }
+}
+
+TEST_CASE("The host the platform reads must match the host of the origin", "[net][message]")
+{
+    using luil::net::same_host;
+
+    CHECK(same_host(u8"example.test", u8"example.test"));
+    CHECK(same_host(u8"Example.TEST", u8"example.test"));
+    CHECK(same_host(u8"[::1]", u8"[::1]"));
+    CHECK(same_host(u8"[FE80::1]", u8"fe80::1"));
+    CHECK(same_host(u8"::1", u8"[::1]"));
+    CHECK_FALSE(same_host(u8"example.test", u8"other.test"));
+    CHECK_FALSE(same_host(u8"example.test", u8"example.test."));
+    CHECK_FALSE(same_host(u8"[::1]", u8"[::2]"));
+    // 읽지 못한 호스트는 같다고 하지 않는다. 헤더를 지우는 쪽으로 틀린다.
+    CHECK_FALSE(same_host(u8"example.test", u8""));
+    CHECK_FALSE(same_host(u8"", u8"example.test"));
+    CHECK_FALSE(same_host(u8"", u8""));
+    CHECK_FALSE(same_host(u8"[]", u8"[]"));
+}
+
 TEST_CASE("A Content-Length that cannot be read is an unknown length", "[net][message]")
 {
     using luil::net::content_length_or_zero;

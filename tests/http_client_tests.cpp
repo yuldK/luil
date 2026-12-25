@@ -5,6 +5,7 @@
 #include "luil/net/http_media_type.h"
 #include "luil/net/http_message.h"
 #include "luil/net/websocket_client.h"
+#include "net/http_engine_rules.h"
 #include "net/http_request_rules.h"
 #if defined(_WIN32)
 #include "net/winhttp/http_url.h"
@@ -774,6 +775,42 @@ TEST_CASE("http client changes the method of a followed redirect like a browser"
     CHECK(sink.at(0).status_code == 200);
     const std::lock_guard lock { guard };
     CHECK(arrived == value.expected);
+}
+
+// GET으로 다시 묻는 걸음에는 앱이 단 Content-Type이 실리지 않는다. 다른 헤더는 같은 출처에서 그대로 남는다.
+TEST_CASE("http client drops the Content-Type header when a redirect asks again with GET", "[net][client]")
+{
+    const int status { GENERATE(301, 302, 303, 307, 308) };
+    const http_method method { GENERATE(http_method::get, http_method::head, http_method::post, http_method::put, http_method::remove) };
+    CAPTURE(status, static_cast<int>(method));
+    loopback_http_server server {};
+    REQUIRE(server.port() != 0);
+    server.set_handler([status](const loopback_request& request) {
+        if (request.target != "/start")
+            return canned("text/plain", "arrived");
+        loopback_response response {};
+        response.status = status;
+        response.headers.emplace_back("Location", "/final");
+        return response;
+    });
+
+    collector sink {};
+    const std::unique_ptr<http_client> client { make_client(sink) };
+    http_request request {};
+    request.url = server.url("/start");
+    request.method = method;
+    request.headers.push_back({ u8"Content-Type", u8"text/x-app" });
+    request.headers.push_back({ u8"Content-Language", u8"ko" });
+    std::u8string error {};
+    REQUIRE(static_cast<bool>(client->send(std::move(request), error)));
+    REQUIRE(sink.wait_for(1, 10s));
+    CHECK(sink.at(0).status_code == 200);
+
+    const std::vector<loopback_request> seen { server.requests() };
+    REQUIRE(seen.size() == 2u);
+    CHECK(seen[0].header("content-type") == std::optional<std::string> { "text/x-app" });
+    CHECK(seen[1].header("content-type").has_value() != luil::net::redirect_drops_content_type(method, status));
+    CHECK(seen[1].header("content-language") == std::optional<std::string> { "ko" });
 }
 
 TEST_CASE("http client refuses a streamed body that crosses the limit", "[net][client]")
@@ -2854,6 +2891,43 @@ TEST_CASE("A redirected extension method keeps its name and does not follow 303"
     const std::vector<loopback_request> seen { server.requests() };
     REQUIRE(seen.size() == 2u);
     CHECK(seen[1].header("depth") == std::optional<std::string> { "1" });
+}
+
+// 따라가지 않는 걸음은 횟수에 세지 않는다. 303은 답이고, 따라갈 걸음은 상한을 넘은 것이다.
+TEST_CASE("An extension method at the redirect limit gets its 303 as the answer", "[net][client]")
+{
+    const int status { GENERATE(303, 307) };
+    CAPTURE(status);
+    loopback_http_server server {};
+    REQUIRE(server.port() != 0);
+    server.set_handler([status](const loopback_request&) {
+        loopback_response response {};
+        response.status = status;
+        response.headers.emplace_back("Location", "/dav/final/");
+        return response;
+    });
+
+    collector sink {};
+    const std::unique_ptr<http_client> client { make_client(sink) };
+    http_request request {};
+    request.url = server.url("/dav/start");
+    request.method = http_method::extension;
+    request.method_name = u8"PROPFIND";
+    request.max_redirects = 0;
+    std::u8string error {};
+    REQUIRE(static_cast<bool>(client->send(std::move(request), error)));
+    REQUIRE(sink.wait_for(1, 10s));
+
+    const http_response response { sink.at(0) };
+    CHECK(server.request_count() == 1);
+    if (status == 303)
+    {
+        CHECK(response.error.empty());
+        CHECK(response.status_code == 303);
+        CHECK(response.header(u8"location") == u8"/dav/final/");
+    }
+    else
+        CHECK(response.error.kind == http_error_kind::too_many_redirects);
 }
 
 TEST_CASE("An extension method with a body does not follow a redirect", "[net][client]")

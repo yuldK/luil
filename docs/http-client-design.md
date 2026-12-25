@@ -100,7 +100,7 @@ Android와 macOS·iOS backend는 authority에 `\`가 든 URL을 `invalid_url`로
 
 Upload body가 하나라도 있으면 policy와 관계없이 redirect를 따르지 않는다. WinHTTP가 redirect request에 body를 신뢰성 있게 재전송하지 못하므로 application이 3xx와 `Location`을 확인해 새 request 여부를 결정해야 한다.
 
-따라간 재지정의 동사는 다음과 같다 (`redirected_method`, 두 백엔드가 같다).
+따라간 재지정의 동사는 다음과 같다 (`redirected_method`, 모든 백엔드가 같다).
 
 | 상태 | 표준 동사 | 확장 메서드 (몸 없음) |
 | --- | --- | --- |
@@ -109,6 +109,10 @@ Upload body가 하나라도 있으면 policy와 관계없이 redirect를 따르�
 | 307·308 | 그대로 | 그대로 따라간다 |
 
 303은 다른 자원을 GET으로 다시 물으라는 뜻이라, 따라가면 PROPFIND가 조용히 GET이 되어 207 대신 엉뚱한 200이 온다. 그래서 확장 메서드는 그 걸음을 앱에 돌려준다. 몸 있는 확장 메서드는 위 규칙대로 어떤 3xx도 따라가지 않으므로, 307·308을 받으면 앱이 같은 동사와 몸으로 `Location`에 다시 보낸다 — 라이브러리가 동사를 바꾸거나 몸을 떨어뜨리는 일은 없다. Windows는 WinHTTP의 자동 재지정 알림(`WINHTTP_CALLBACK_STATUS_REDIRECT`)에서 그 303의 상태 줄과 헤더를 답으로 잡고 닫는다.
+
+따라가지 않는 걸음은 `max_redirects`에 세지 않는다. 상한에 닿은 채 확장 메서드가 303을 만나도 `too_many_redirects`가 아니라 그 303이 답이다. 재지정을 직접 따라가는 backend는 이 차례를 [`http_engine_rules.h`](../src/net/http_engine_rules.h)의 `decide_redirect`에 맡긴다.
+
+GET으로 다시 묻는 걸음(HEAD 밖의 303, POST의 301·302)에는 같은 출처라도 앱이 header로 단 `Content-Type`을 싣지 않는다(`redirect_drops_content_type`). Body가 없는 요청에 body의 형을 말하는 header는 뜻이 없고, WinHTTP는 이 걸음에서 그것을 떼며 끌 길이 없다. 그 밖의 header는 같은 출처에서 모두 남는다.
 
 `decompress`는 OS가 지원할 때 WinHTTP gzip과 deflate decoding을 켠다. 자동 decompression 미지원은 request 실패가 아니다.
 
@@ -231,7 +235,7 @@ Android의 `http_client`는 JNI로 `java.net.HttpURLConnection`을 부른다 ([`
 - **JavaVM.** 앱 host가 `run_application` 첫머리, 앱의 `on_started`보다 먼저 프로세스의 JavaVM을 적는다 ([`java_vm.h`](../src/android/java_vm.h)). 없으면 `create`가 실패한다.
 - **취소와 정지.** 결말을 걸쇠에 먼저 적고 `disconnect()`로 막힌 호출을 푼다. 연결이 서기 직전의 `disconnect()`는 아무 일도 하지 않으므로, 걸쇠만 적히고 끝나지 않은 요청은 processing thread가 50 ms마다 다시 끊고 `stop()`도 기다리는 동안 다시 끊는다.
 - **Redirect.** 플랫폼의 자동 재지정을 끄고 직접 따라간다. 규칙(`max_redirects`, body 있는 요청은 따르지 않음, 다른 출처로 갈 때 헤더 지움, https에서 http로 내려가지 않음)은 Windows와 같다.
-- **출처 판정.** 선을 타기 전의 검사와 다른 출처 판정은 [`http_engine_rules.h`](../src/net/http_engine_rules.h) 하나가 한다. authority에 `\`가 든 URL은 거절하고(`invalid_url`), 플랫폼 해석기가 `\`를 남긴 `Location`은 따라가지 않는다. 접속을 정하는 해석기가 `\`에서 호스트를 끝내면 `https://other\@host/`를 여기서는 `host`, 선에서는 `other`로 읽어 앱의 비밀 헤더가 `other`로 나가기 때문이다. Android는 `java.net.URL`이 읽은 호스트가 우리가 가른 것과 달라도 다른 출처로 본다.
+- **출처 판정.** 선을 타기 전의 검사와 다른 출처 판정은 [`http_engine_rules.h`](../src/net/http_engine_rules.h) 하나가 한다. authority에 `\`가 든 URL은 거절하고(`invalid_url`), 플랫폼 해석기가 `\`를 남긴 `Location`은 따라가지 않는다. 접속을 정하는 해석기가 `\`에서 호스트를 끝내면 `https://other\@host/`를 여기서는 `host`, 선에서는 `other`로 읽어 앱의 비밀 헤더가 `other`로 나가기 때문이다. Android는 `java.net.URL`이 읽은 호스트가 우리가 가른 것과 달라도 다른 출처로 본다(`same_host`).
 - **압축.** 압축은 우리가 청하고 우리가 푼다 (WinHTTP가 청하는 것과 같은 두 가지다). `decompress`가 참이면 `Accept-Encoding: gzip, deflate`, 거짓이면 `identity`를 보내며 앱이 `Accept-Encoding`을 직접 적었으면 그것을 둔다. 적지 않고 맡기면 플랫폼이 gzip을 청하고 몰래 푸는데 빈 gzip 몸에서 EOF로 실패하고 deflate는 풀지 않는다. `decompress`가 참일 때 `Content-Encoding`이 gzip(`x-gzip`)·deflate인 답을 풀고 `Content-Encoding`·`Content-Length` 헤더를 지운다. deflate는 zlib 머리가 있으면 그것으로, 없으면 머리 없는 deflate로 푼다.
 - **Timeout.** `connect_timeout`과 `receive_timeout`은 플랫폼의 연결·읽기 시한에 건다. 연결 시한은 주소 하나를 시도하는 시간의 상한이고, 이름 풀이와 TLS 핸드셰이크의 상한은 플랫폼이 정한다. 플랫폼에는 쓰기 시한이 없어 `send_timeout`은 engine이 잰다. 몸을 16 KiB씩 쓰며 플랫폼이 조각을 받을 때마다 시계를 다시 세우고, 그 상한만큼 진척이 없으면 processing thread가 `timed_out`을 걸고 `disconnect()`로 막힌 쓰기를 푼다. 조각이 크면 느린 회선의 정상 upload가 상한에 걸린다.
 - **헤더.** 플랫폼이 지어 붙이는 `X-Android-*` 헤더는 답에서 뺀다.

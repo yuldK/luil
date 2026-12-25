@@ -607,31 +607,32 @@ namespace luil::net {
                     if (next_origin.valid == false || (current_origin.secure && next_origin.secure == false))
                         break;
 
-                    ++redirects;
-                    if (redirects > state_.request.max_redirects)
-                    {
-                        release_connection(true);
-                        return make_http_error(http_error_kind::too_many_redirects, u8"The response redirected more times than max_redirects allows.");
-                    }
-                    // 처음 출처를 벗어나는 첫 걸음에서 앱 헤더를 지운다 (http_redirect_policy::follow). 접속할 곳은
-                    // `java.net.URL`이 읽은 것이라, 그 호스트가 우리가 가른 것과 다르면 같은 출처로 보지 않는다.
-                    if (headers_cleared == false && headers.empty() == false
-                        && (same_origin(state_.origin, next_origin) == false || same_ascii_ci(host_of(next), next_origin.host) == false))
-                    {
-                        std::erase_if(headers, [](const http_header& header) { return http_header_crosses_origins(header.name) == false; });
-                        headers_cleared = true;
-                    }
-
-                    // 303은 GET으로 바꾼다 (RFC 9110 15.4.4). 301·302의 POST도 브라우저·WinHTTP처럼
-                    // GET으로 바꾼다. 확장 메서드는 바꾸지 않고, 303이면 따라가지 않는다 (`redirected_method`).
-                    // 몸 있는 요청은 여기에 닿지 않으므로 바꿀 동사만 남는다.
-                    const std::optional<http_method> next_method { redirected_method(method, status) };
-                    if (next_method.has_value() == false)
+                    // 따라가지 않는 걸음(확장 메서드의 303)은 횟수에 세지 않고 그 답이 답이다. 몸 있는 요청은 여기에 닿지
+                    // 않으므로 바꿀 것은 동사와 헤더뿐이다.
+                    const redirect_step step { decide_redirect(method, status, redirects, state_.request.max_redirects) };
+                    if (step.action == redirect_action::answer)
                     {
                         env_->DeleteLocalRef(next);
                         break;
                     }
-                    method = *next_method;
+                    if (step.action == redirect_action::too_many)
+                    {
+                        release_connection(true);
+                        return make_http_error(http_error_kind::too_many_redirects, u8"The response redirected more times than max_redirects allows.");
+                    }
+                    ++redirects;
+
+                    // 처음 출처를 벗어나는 첫 걸음에서 앱 헤더를 지운다 (http_redirect_policy::follow). 접속할 곳은
+                    // `java.net.URL`이 읽은 것이라, 그 호스트가 우리가 가른 것과 다르면 같은 출처로 보지 않는다.
+                    if (headers_cleared == false && headers.empty() == false
+                        && (same_origin(state_.origin, next_origin) == false || same_host(next_origin.host, host_of(next)) == false))
+                    {
+                        std::erase_if(headers, [](const http_header& header) { return http_header_crosses_origins(header.name) == false; });
+                        headers_cleared = true;
+                    }
+                    if (redirect_drops_content_type(method, status))
+                        std::erase_if(headers, [](const http_header& header) { return same_ascii_ci(header.name, u8"content-type"); });
+                    method = step.method;
 
                     // 걸음마다 지역 참조를 놓는다. 요청 하나의 틀은 끝에서야 비므로, 재지정이 길면
                     // 지역 참조 표가 넘친다.
