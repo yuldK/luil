@@ -942,7 +942,26 @@ TEST_CASE("Svg content whose work outgrows what is written is refused by count",
             REQUIRE(opens(doubled(10, 30)));
             REQUIRE(opens(doubled(10, 31)) == false);
         }
-        // primitive를 한 번씩 그리는 filter는 아무리 여럿이 써도 요소 수만 센다.
+        // 이어받은 흐림은 앞의 것을 넓어진 면에 다시 그린다. 이은 수의 세제곱으로, 쓰는 요소마다 센다.
+        const auto blurred = [](const int length, const int users) {
+            std::string text { filter_svg(length, [](int) { return std::string { R"(<feGaussianBlur stdDeviation="60"/>)" }; }) };
+            for (int index { 1 }; index < users; ++index)
+                text.insert(text.rfind("</svg>"), R"svg(<rect width="4" height="4" filter="url(#f)"/>)svg");
+            return text;
+        };
+        REQUIRE(opens(blurred(1, 3000)));
+        REQUIRE(opens(blurred(1, 4000)) == false);
+        REQUIRE(opens(blurred(3, 100)));
+        REQUIRE(opens(blurred(8, 1)));
+        REQUIRE(opens(blurred(8, 100)) == false);
+        REQUIRE(opens(blurred(16, 1)) == false);
+        REQUIRE(opens(blurred(31, 10)) == false);
+        // 사이에 다른 것이 끼어도 이어진 것이고, 원본에서 갈라진 것은 이어지지 않는다.
+        REQUIRE(opens(filter_svg(30, [](const int index) { return std::string { index % 2 == 0 ? R"(<feGaussianBlur stdDeviation="60"/>)" : R"(<feOffset dx="1"/>)" }; })));
+        REQUIRE(opens(filter_svg(31, [](const int index) { return std::string { index % 2 == 0 ? R"(<feGaussianBlur stdDeviation="60"/>)" : R"(<feOffset dx="1"/>)" }; })) == false);
+        REQUIRE(opens(filter_svg(100, [](int) { return std::string { R"(<feGaussianBlur in="SourceAlpha" stdDeviation="60"/>)" }; })));
+
+        // 그림자를 겹친 filter는 갈래마다 흐림이 하나라, 많은 요소가 써도 열린다.
         const auto shadow = [](const int index) {
             return "<feGaussianBlur in=\"SourceAlpha\" stdDeviation=\"1\" result=\"b\"/><feBlend in2=\"" + (index == 0 ? "SourceGraphic" : "s" + std::to_string(index - 1)) + "\" result=\"s" + std::to_string(index) + "\"/>";
         };
@@ -1241,10 +1260,10 @@ namespace {
         });
     }
 
-    void require_lottie_refused(const std::string& text)
+    void require_lottie_refused(const std::string& text, const luil::image_decode_options& options = {})
     {
         luil::image_decode_error error {};
-        REQUIRE(luil::decode_lottie_bytes(bytes_of(text), error).valid() == false);
+        REQUIRE(luil::decode_lottie_bytes(bytes_of(text), options, error).valid() == false);
         REQUIRE(error.kind == luil::image_decode_error_kind::unsupported_format);
     }
 }
@@ -1262,13 +1281,15 @@ TEST_CASE("A Lottie at the depth limit decodes and draws on the promised stack",
         { styled_lottie(31), styled_lottie(32) },
         { displaced_lottie(28), displaced_lottie(29) },
     };
+    // 이어 건 그림자는 일의 상한에 먼저 걸린다. 깊이만 보도록 요소 상한을 끝까지 올린다.
+    const luil::image_decode_options depth_only { .max_document_elements = std::numeric_limits<std::uint64_t>::max() };
     for (const auto& [deepest, beyond] : documents)
     {
         CAPTURE(deepest.substr(0, 200));
-        require_lottie_refused(beyond);
+        require_lottie_refused(beyond, depth_only);
         if constexpr (stack_is_inflated == false)
         {
-            const opened_document opened { open_on_promised_stack([&text = deepest](luil::image_config& config, luil::image_decode_error& error) { config.lottie = luil::decode_lottie_bytes(bytes_of(text), error); }) };
+            const opened_document opened { open_on_promised_stack([&](luil::image_config& config, luil::image_decode_error& error) { config.lottie = luil::decode_lottie_bytes(bytes_of(deepest), depth_only, error); }) };
             REQUIRE(opened.error.empty());
             REQUIRE(opened.valid);
             REQUIRE(opened.red == 8 * 8);
@@ -1572,6 +1593,77 @@ TEST_CASE("Lottie shapes whose work outgrows what is written are refused by coun
         REQUIRE(opens(masked(3000, 1)));
         REQUIRE(opens(masked(3000, 2)) == false);
     }
+}
+
+TEST_CASE("Blurs and shadows chained on one Lottie layer count by the cube of their number", "[ui][image][lottie]")
+{
+    // 하나마다 앞의 것을 넓어진 면에 다시 그린다. 시간이 아니라 수로 본다.
+    const auto opens = [](const std::string& text, const std::uint64_t limit = 0) {
+        luil::image_decode_error error {};
+        const bool valid { luil::decode_lottie_bytes(bytes_of(text), { .max_document_elements = limit }, error).valid() };
+        REQUIRE(error.kind == (valid ? luil::image_decode_error_kind::none : luil::image_decode_error_kind::unsupported_format));
+        return valid;
+    };
+    const auto listed = [](const std::string_view key, const std::string& item, const int count) {
+        std::string text { ",\"" + std::string { key } + "\":[" };
+        for (int index { 0 }; index < count; ++index)
+            (text += index == 0 ? "" : ",") += item;
+        return text + "]";
+    };
+    const auto chained = [&listed](const std::string_view key, const std::string& item, const int count, const int layers = 1) {
+        return layered_lottie(layers, [&](int) { return listed(key, item, count); });
+    };
+    const auto style = [](const int type) {
+        return R"({"ty":)" + std::to_string(type) + R"(,"c":{"a":0,"k":[0,0,0,1]},"o":{"a":0,"k":50},"a":{"a":0,"k":120},"s":{"a":0,"k":200},"d":{"a":0,"k":1},"ch":{"a":0,"k":0}})";
+    };
+    const std::string blur { R"({"ty":29,"mn":"ADBE Gaussian Blur 2","ef":[{"ty":0,"v":{"a":0,"k":60}},{"ty":7,"v":{"a":0,"k":1}},{"ty":7,"v":{"a":0,"k":0}}]})" };
+
+    // 놓일 자리를 밖으로 넓히는 것마다 같다. 형이나 이름 하나로만 적어도, Skottie가 모르는 이름에 형을 적어도 센다.
+    for (const auto& [key, item] : std::vector<std::pair<std::string_view, std::string>> {
+             { "ef", blur },
+             { "ef", R"({"ty":29,"ef":[]})" },
+             { "ef", R"({"ty":25,"mn":"Shadow","ef":[]})" },
+             { "ef", R"({"ty":5,"mn":"ADBE Drop Shadow","ef":[]})" },
+             { "ef", R"({"ty":5,"mn":"ADBE Motion Blur","ef":[]})" },
+             { "sy", style(1) },
+             { "sy", style(3) },
+         })
+    {
+        CAPTURE(item);
+        REQUIRE(opens(chained(key, item, 1, 2000)));
+        REQUIRE(opens(chained(key, item, 3, 100)));
+        REQUIRE(opens(chained(key, item, 8)));
+        REQUIRE(opens(chained(key, item, 15)));
+        REQUIRE(opens(chained(key, item, 16)) == false);
+        REQUIRE(opens(chained(key, item, 30)) == false);
+        REQUIRE(opens(chained(key, item, 8, 100)) == false);
+        // 앱이 올린 상한만큼 열린다.
+        REQUIRE(opens(chained(key, item, 16), 2'000'000));
+    }
+
+    // 한 레이어의 효과와 스타일은 하나로 이어진다.
+    const auto mixed = [&](const int effects, const int styles) {
+        return layered_lottie(1, [&](int) { return listed("ef", blur, effects) + listed("sy", style(1), styles); });
+    };
+    REQUIRE(opens(mixed(8, 7)));
+    REQUIRE(opens(mixed(8, 8)) == false);
+
+    // 레이어의 모양을 벗어나지 않는 것과 색만 바꾸는 것은 세지 않는다.
+    REQUIRE(opens(chained("sy", style(2), 30)));
+    REQUIRE(opens(chained("sy", style(4), 30)));
+    REQUIRE(opens(chained("ef", R"({"ty":21,"mn":"ADBE Fill","ef":[]})", 30)));
+    REQUIRE(opens(chained("ef", std::string { slider_effect }, 1000)));
+
+    // 부르는 자리마다 다시 그린다.
+    const auto called = [&](const int users) {
+        std::string text { R"({"v":"5.7.0","fr":10,"ip":0,"op":10,"w":8,"h":8,"assets":[{"id":"a","layers":[{"ty":1,"sc":"#ff0000","sw":8,"sh":8,"ind":1,"ip":0,"op":10,"st":0,"ks":{})" };
+        text += listed("ef", blur, 8) + "}]}],\"layers\":[";
+        for (int index { 0 }; index < users; ++index)
+            text += (index == 0 ? "" : ",") + std::string { R"({"ty":0,"refId":"a","w":8,"h":8,"ind":)" } + std::to_string(index + 1) + R"(,"ip":0,"op":10,"st":0,"ks":{}})";
+        return text + "]}";
+    };
+    REQUIRE(opens(called(7)));
+    REQUIRE(opens(called(8)) == false);
 }
 
 TEST_CASE("The app moves the Lottie object limit", "[ui][image][lottie]")
