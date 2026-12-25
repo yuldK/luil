@@ -2,6 +2,10 @@
 
 #include "luil/app/platform_services.h"
 
+#if defined(_WIN32)
+#include <windows.h>
+#endif
+
 #include <algorithm>
 #include <condition_variable>
 #include <deque>
@@ -17,6 +21,25 @@
 #include <utility>
 
 namespace luil::detail {
+    // 문서의 열쇠를 견주는 규칙이다. 앞서면 참이고, 서로 앞서지 않는 두 열쇠는 같은 문서다.
+    //  - Windows의 파일 이름은 대소문자를 가리지 않고, 바꾸기는 디스크의 이름을 저장에 쓴 대소문자로 바꾼다. 가려 견주면 같은
+    //    문서가 저장 앞뒤로 갈리므로 접어서 견준다. 접기는 파일 시스템처럼 서수이고 로캘을 타지 않는다.
+    //  - 접은 글은 견줄 때만 쓴다. 쓰기는 앱이 준 경로 그대로 한다.
+    //  - 폴더별로 대소문자를 가리게 한 Windows 폴더에서는 대소문자만 다른 두 문서가 한 문서로 선다.
+    struct document_key_order
+    {
+        [[nodiscard]] bool operator()(const std::filesystem::path& left, const std::filesystem::path& right) const
+        {
+#if defined(_WIN32)
+            const auto& a { left.native() };
+            const auto& b { right.native() };
+            return CompareStringOrdinal(a.data(), static_cast<int>(a.size()), b.data(), static_cast<int>(b.size()), TRUE) == CSTR_LESS_THAN;
+#else
+            return left < right;
+#endif
+        }
+    };
+
     // 호출자는 자기 쓰기(또는 그 뒤를 이은 자동 저장)가 끝나야 돌아간다.
     // 큐의 맨 앞만 자물쇠를 놓고 디스크에 쓴다. 다른 문서는 서로 기다리지 않는다.
     class document_saves
@@ -134,7 +157,7 @@ namespace luil::detail {
 
         // 문서를 가리는 열쇠다. 경로를 풀지 못하면 비어 있다.
         //  - **쓰기가 바꾸는 파일을 가리키고, 그 파일이 생기기 전과 뒤가 같아야 한다.** 달라지면 그 사이의 저장이 서로
-        //    다른 문서로 갈려 순서와 판본 비교가 끊긴다.
+        //    다른 문서로 갈려 순서와 판본 비교가 끊긴다. 디스크의 이름이 대소문자만 바뀌는 것은 `document_key_order`가 덮는다.
         //  - `weakly_canonical`은 있는 앞부분만 푼다. 앞부분이 하나도 없는 상대 경로(폴더 없이 적은 새 문서)는 상대인 채
         //    남으므로 절대 경로로 만든 뒤에 푼다.
         //  - 끝이 링크면 `weakly_canonical`은 끝의 파일이 있을 때만 따라간다. 링크를 따라가는 쓰기는 끊긴 링크도 가리키는
@@ -187,8 +210,8 @@ namespace luil::detail {
 #endif
         std::mutex mutex_ {};
         std::condition_variable ready_ {};
-        std::map<std::filesystem::path, std::uint64_t> committed_ {};
-        std::map<std::filesystem::path, std::deque<std::shared_ptr<entry>>> queues_ {};
+        std::map<std::filesystem::path, std::uint64_t, document_key_order> committed_ {};
+        std::map<std::filesystem::path, std::deque<std::shared_ptr<entry>>, document_key_order> queues_ {};
     };
 
     inline document_saves& file_writes()
