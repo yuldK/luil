@@ -1293,8 +1293,10 @@ if(LUIL_ENABLE_TEXT_SHAPING)
 endif()
 # 사람의 화면에 창을 띄우는 test는 `[desktop]` 태그를 달고 `desktop` 레이블로 등록한다. Windows의 test preset은 그 레이블을
 # 빼서, 일하는 중에 돌려도 창이 뜨거나 초점을 가져가지 않는다. 창 배치의 회귀는 따로 돌려야 잡힌다 (README의 "테스트").
+#  - `[.uia-client-move-keys]`는 실제 창을 보이는 시험이라 이 레이블로만 돈다. 실행 파일을 통째로 한 프로세스에서 돌릴 때만
+#    뒤 시험에 영향을 주어 숨긴 것이고, ctest는 시험마다 프로세스를 새로 띄운다.
 catch_discover_tests(luil_tests TEST_SPEC "~[desktop]~[.]" PROPERTIES TIMEOUT 120)
-catch_discover_tests(luil_tests TEST_SPEC "[desktop]~[.]" PROPERTIES TIMEOUT 120 LABELS "desktop")
+catch_discover_tests(luil_tests TEST_SPEC "[desktop]~[.],[.uia-client-move-keys]" PROPERTIES TIMEOUT 120 LABELS "desktop")
 
 add_test(NAME luil_assets_checksum
     COMMAND "${CMAKE_COMMAND}"
