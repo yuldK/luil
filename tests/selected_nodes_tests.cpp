@@ -637,6 +637,26 @@ TEST_CASE("dock: moves keep every panel and refuse bad targets without changing 
         REQUIRE(layout.root.ratio == Catch::Approx(0.05f));
         REQUIRE_FALSE(luil::apply_dock_command(layout, { .operation = luil::dock_operation::resize, .target = layout.root.key, .delta = std::numeric_limits<float>::quiet_NaN() }));
     }
+    SECTION("resize_to는 비율을 그 값으로 정하고 같은 범위로 묶는다")
+    {
+        const auto resize_to = [&layout](const std::u8string& target, const float ratio) {
+            return luil::apply_dock_command(layout, { .operation = luil::dock_operation::resize_to, .target = target, .ratio = ratio });
+        };
+        REQUIRE(resize_to(layout.root.key, 0.3f));
+        REQUIRE(layout.root.ratio == 0.3f);
+        REQUIRE(resize_to(layout.root.key, 0.3f));
+        REQUIRE(layout.root.ratio == 0.3f);
+        REQUIRE(resize_to(layout.root.key, 5.0f));
+        REQUIRE(layout.root.ratio == 0.95f);
+        REQUIRE(resize_to(layout.root.key, -5.0f));
+        REQUIRE(layout.root.ratio == 0.05f);
+        // 분할이 아닌 것, 없는 것, 유한하지 않은 값은 거절하고 원본을 지킨다.
+        REQUIRE_FALSE(resize_to(layout.root.key, std::numeric_limits<float>::quiet_NaN()));
+        REQUIRE_FALSE(resize_to(group_of(layout, u8"editor")->key, 0.4f));
+        REQUIRE_FALSE(resize_to(u8"missing", 0.4f));
+        REQUIRE(layout.root.ratio == 0.05f);
+        REQUIRE(panel_count(layout) == 3);
+    }
     SECTION("중복 key·panel은 잘못된 layout이다")
     {
         auto bad { layout };
@@ -773,6 +793,147 @@ TEST_CASE("dock: the split handle resize is a ratio delta of the pane extent at 
         CHECK(left->bounds().width == Catch::Approx((1000.0f - 6.0f) * scale * 0.5f).margin(1.0f));
         CHECK(handle->bounds().width == Catch::Approx(6.0f * scale));
     }
+}
+
+namespace {
+    luil::ui_element_id divider_id(const std::u8string& key)
+    {
+        return { luil::ui_element_kind::dock_drop, u8"d/" + key };
+    }
+
+    // 게시한 tree의 분할 손잡이가 보조 기술에 알리는 범위다.
+    luil::access_range divider_range(const dock_fixture& fixture, const std::u8string& key)
+    {
+        const auto* handle { fixture.tree->find(divider_id(key)) };
+        REQUIRE(handle != nullptr);
+        const auto range { handle->accessibility().range };
+        REQUIRE(range.has_value());
+        return *range;
+    }
+
+    // 지금 tree의 손잡이에 값을 정하고 나온 명령을 돌려준다.
+    std::vector<luil::dock_command> set_divider(const dock_fixture& fixture, const std::u8string& key, const float value)
+    {
+        const auto* handle { fixture.tree->find(divider_id(key)) };
+        REQUIRE(handle != nullptr);
+        const auto actions { luil::plan_access_request(*handle, { .command = luil::access_command::set_value, .value = value }) };
+        REQUIRE(actions.has_value());
+        return messages_of<luil::dock_command>(*actions);
+    }
+}
+
+TEST_CASE("dock: assistive tech reads a split handle as the length of the first pane and sets it", "[selected][dock][accessibility]")
+{
+    for (const float scale : { 1.0f, 1.5f, 2.0f })
+    {
+        INFO("scale " << scale);
+        dock_fixture fixture {};
+        fixture.layout = three_groups();
+        const auto key { fixture.layout.root.key };
+        const luil::ui_element_id left { luil::ui_element_kind::dock_group, u8"d/" + group_of(fixture.layout, u8"editor")->key };
+        fixture.build(scale);
+
+        // 손잡이 6을 뺀 994를 반씩 나눈다. 끝은 칸의 하한 80이다. 모두 논리 픽셀이다.
+        const auto range { divider_range(fixture, key) };
+        CHECK(range.value == Catch::Approx(497.0f));
+        CHECK(range.minimum == Catch::Approx(80.0f));
+        CHECK(range.maximum == Catch::Approx(914.0f));
+
+        const auto commands { set_divider(fixture, key, 300.0f) };
+        REQUIRE(commands.size() == 1);
+        CHECK(commands[0].operation == luil::dock_operation::resize_to);
+        CHECK(commands[0].target == key);
+        // 같은 tree에서 거듭 정하면 마지막 값이 남는다.
+        const auto later { set_divider(fixture, key, 700.0f) };
+        REQUIRE(later.size() == 1);
+        REQUIRE(luil::apply_dock_command(fixture.layout, commands[0]));
+        REQUIRE(luil::apply_dock_command(fixture.layout, later[0]));
+        REQUIRE(luil::apply_dock_command(fixture.layout, later[0]));
+        fixture.build(scale);
+        CHECK(divider_range(fixture, key).value == Catch::Approx(700.0f));
+        CHECK(fixture.tree->find(left)->bounds().width == Catch::Approx(700.0f * scale));
+        // 이미 그 길이면 할 일이 없다. 플랫폼 다리가 읽기 전용인지 이렇게 묻는다.
+        CHECK(set_divider(fixture, key, divider_range(fixture, key).value).empty());
+    }
+}
+
+TEST_CASE("dock: a split handle set to either end reads that end back at any size", "[selected][dock][accessibility]")
+{
+    struct size_case
+    {
+        float width;
+        float minimum;
+        float maximum;
+    };
+    const size_case cases[] {
+        { 1000.0f, 80.0f, 914.0f }
+        // 넓으면 비율의 끝(0.05, 0.95)이 칸의 하한보다 먼저 막는다.
+        , { 4006.0f, 200.0f, 3800.0f }
+        // 두 칸이 하한을 지킬 수 없게 좁으면 반씩이고 움직일 자리가 없다.
+        , { 126.0f, 60.0f, 60.0f }
+    };
+    for (const float scale : { 1.0f, 1.5f, 2.0f })
+        for (const auto& expected : cases)
+        {
+            INFO("scale " << scale << " width " << expected.width);
+            dock_fixture fixture {};
+            fixture.extent.width = expected.width;
+            fixture.layout = three_groups();
+            const auto key { fixture.layout.root.key };
+            fixture.build(scale);
+            const auto range { divider_range(fixture, key) };
+            CHECK(range.minimum == Catch::Approx(expected.minimum));
+            CHECK(range.maximum == Catch::Approx(expected.maximum));
+            for (const float end : { range.minimum, range.maximum })
+            {
+                for (const auto& command : set_divider(fixture, key, end))
+                    REQUIRE(luil::apply_dock_command(fixture.layout, command));
+                fixture.build(scale);
+                CHECK(divider_range(fixture, key).value == Catch::Approx(end));
+                // 값이 끝에 서도 알리는 범위는 그대로다.
+                CHECK(divider_range(fixture, key).minimum == range.minimum);
+                CHECK(divider_range(fixture, key).maximum == range.maximum);
+            }
+        }
+}
+
+TEST_CASE("dock: a split handle reports its range on either axis, inside a floating group, and read-only without a change factory", "[selected][dock][accessibility]")
+{
+    dock_fixture fixture {};
+    fixture.layout.root = { .key = u8"root", .panels = { u8"editor", u8"inspector", u8"console" }, .selected = u8"editor" };
+    REQUIRE(luil::apply_dock_command(fixture.layout, { .panel = u8"console", .target = u8"root", .placement = luil::dock_placement::bottom }));
+    REQUIRE(luil::apply_dock_command(fixture.layout, { .operation = luil::dock_operation::detach, .panel = u8"inspector", .bounds = { 100.0f, 100.0f, 406.0f, 300.0f } }));
+    const auto floating { fixture.layout.floating[0].group.key };
+    fixture.layout.floating[0].group.panels.push_back(u8"notes");
+    REQUIRE(luil::apply_dock_command(fixture.layout, { .panel = u8"notes", .target = floating, .placement = luil::dock_placement::right }));
+    const auto inner { fixture.layout.floating[0].group.key };
+    const auto outer { fixture.layout.root.key };
+    fixture.build();
+
+    // 위아래로 나눈 분할은 높이(600 - 6)를 읽는다.
+    CHECK(divider_range(fixture, outer).value == Catch::Approx(297.0f));
+    CHECK(divider_range(fixture, outer).maximum == Catch::Approx(514.0f));
+    CHECK(divider_range(fixture, inner).value == Catch::Approx(200.0f));
+
+    // 떠 있는 묶음 안의 분할은 비율만 바뀌고 묶음의 크기는 그대로다.
+    const auto commands { set_divider(fixture, inner, 120.0f) };
+    REQUIRE(commands.size() == 1);
+    REQUIRE(luil::apply_dock_command(fixture.layout, commands[0]));
+    CHECK(fixture.layout.floating[0].group.ratio == Catch::Approx(0.3f));
+    CHECK(fixture.layout.floating[0].bounds.width == 406.0f);
+    CHECK(fixture.layout.root.ratio == Catch::Approx(0.5f));
+
+    luil::dock_config fixed {};
+    fixed.owner = u8"d";
+    fixed.layout = fixture.layout;
+    fixture.tree = std::make_shared<luil::ui_tree>(luil::make_arranged_tree(std::make_unique<luil::dock_element>(fixed), { 0.0f, 0.0f, 1000.0f, 600.0f }, 1.0f));
+    const float value { divider_range(fixture, outer).value };
+    CHECK(value == Catch::Approx(297.0f));
+    CHECK_FALSE(luil::plan_access_request(*fixture.tree->find(divider_id(outer)), { .command = luil::access_command::set_value, .value = value }).has_value());
+
+    // 나눌 길이가 없는 dock은 값을 알리지 않는다.
+    fixture.tree = std::make_shared<luil::ui_tree>(luil::make_arranged_tree(std::make_unique<luil::dock_element>(fixed), { 0.0f, 0.0f, 1000.0f, 0.0f }, 1.0f));
+    CHECK_FALSE(fixture.tree->find(divider_id(outer))->accessibility().range.has_value());
 }
 
 TEST_CASE("dock: a real mouse drag through the interaction controller docks a tab to an edge", "[selected][dock][interaction]")

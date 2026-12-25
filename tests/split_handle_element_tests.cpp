@@ -293,6 +293,33 @@ TEST_CASE("A split handle reports and takes a length only when the app gives a r
     REQUIRE(access_set(fixed, 250.0f).has_value() == false);
 }
 
+TEST_CASE("A container can give a split handle its range after building it", "[ui][split][accessibility]")
+{
+    luil::split_handle_config config {};
+    config.resize = make_resize_factory();
+    luil::split_handle_element handle { luil::ui_element_id { kind_handle }, config };
+    REQUIRE_FALSE(handle.accessibility().range.has_value());
+
+    luil::split_handle_range range { .value = 200.0f, .minimum = 120.0f, .maximum = 320.0f };
+    range.change_to = make_resize_factory();
+    handle.set_range(range);
+    const std::optional<luil::access_range> read { handle.accessibility().range };
+    REQUIRE(read.has_value());
+    CHECK(read->value == 200.0f);
+    CHECK(read->minimum == 120.0f);
+    CHECK(read->maximum == 320.0f);
+    const auto set { handle.access_actions({ .command = luil::access_command::set_value, .value = 250.0f }) };
+    REQUIRE(set.has_value());
+    CHECK(set->size() == 1u);
+
+    handle.set_range(std::nullopt);
+    CHECK_FALSE(handle.accessibility().range.has_value());
+    CHECK_FALSE(handle.access_actions({ .command = luil::access_command::set_value, .value = 250.0f }).has_value());
+    // 끌기와 키는 그대로 남는다.
+    CHECK(handle.pointer_drag() != nullptr);
+    CHECK(handle.key_step() != nullptr);
+}
+
 TEST_CASE("A split handle without a resize factory ignores its finish factory", "[ui][split]")
 {
     luil::split_handle_config config {};

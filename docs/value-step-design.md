@@ -100,6 +100,8 @@ Scrollbar는 line step, viewport 길이, 현재 offset과 최대 offset을 사�
 
 손잡이는 길이를 담지 않는다. 앱이 `split_handle_config::range`로 판의 지금 길이와 범위를 줄 때에만 접근 정보에 범위가 서고, 걸음은 키 거리다. 주지 않으면 값도 pattern도 없다. 보조 기술의 값 정하기는 `split_handle_range::change_to`의 절대 메시지를 내고 바로 뒤에 `finish`를 낸다. 변화량(`resize`)으로 옮기면 다시 빌드되기 전의 tree에 두 번 닿은 요청이 두 번 움직이므로 쓰지 않는다. 그래서 `change_to`가 비면 읽기 전용이다. 값은 판의 길이라 `split_grows`가 부호를 바꾸지 않는다. 사이드바는 `sidebar_config::handle_range`가 같은 설정이다.
 
+도킹 패널(`dock_element`)이 만드는 분할 손잡이는 앱이 주지 않아도 스스로 알린다. 칸의 길이는 배치한 뒤에야 알므로 분할이 자기 `arrange`에서 `split_handle_element::set_range`로 넣는다. 값은 앞 칸의 길이(논리 픽셀)이고, 끝은 칸의 하한(`dock_config::minimum_pane`)과 비율의 한도(0.05~0.95) 가운데 좁은 쪽이다. 두 칸이 하한을 지킬 수 없게 좁으면 두 끝이 같다. 비율을 범위로 주지 않는 까닭은 손잡이의 범위와 키 거리가 모두 길이이기 때문이다. 값을 정하면 그 길이를 비율로 바꾼 `dock_operation::resize_to`가 나간다. `dock_config::change`가 없으면 읽기 전용이다.
+
 ## 접근성과의 관계
 
 Keyboard step은 접근성 RangeValue action과 같은 앱 상태를 바꾸지만 호출 경로는 다르다. 접근성 provider는 절대 목표 값을 요청할 수 있고 keyboard는 상대 step을 요청한다. 두 경로는 같은 clamp와 메시지 적용 규칙을 공유해야 한다.

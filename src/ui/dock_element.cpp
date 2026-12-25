@@ -46,7 +46,13 @@ namespace luil {
                     handle.resize = [this, emit = config.change, key = node.key](const float delta) {
                         return emit({ .operation = dock_operation::resize, .target = key, .delta = extent_ > 0.0f ? delta / extent_ : 0.0f });
                     };
+                // 길이와 범위는 배치가 정한다 (`arrange`). 정하기는 절대 비율이라 다시 짓기 전에 거듭 와도 어긋나지 않는다.
+                if (config.change != nullptr)
+                    change_to_ = [this, emit = config.change, key = node.key](const float value) {
+                        return emit({ .operation = dock_operation::resize_to, .target = key, .ratio = extent_ > 0.0f ? value / extent_ : ratio_ });
+                    };
                 auto divider { std::make_unique<split_handle_element>(ui_element_id { ui_element_kind::dock_drop, config.owner + u8"/" + node.key }, std::move(handle)) };
+                divider_ = divider.get();
                 divider->set_access_name(config.divider_name.empty() ? std::u8string { default_text::dock_divider() } : config.divider_name);
                 add_child(std::move(divider));
                 add_child(std::move(second));
@@ -63,6 +69,7 @@ namespace luil {
                 const float minimum { std::clamp(minimum_ * scale, 0.0f, available / 2.0f) };
                 const float first { std::clamp(available * ratio_, minimum, available - minimum) };
                 extent_ = available / scale;
+                divider_->set_range(range_of(first / scale, minimum / scale));
                 float start { horizontal ? context.slot.x : context.slot.y };
                 const float lengths[] { first, handle, available - first };
                 for (std::size_t index { 0 }; index < 3; ++index)
@@ -90,11 +97,26 @@ namespace luil {
             }
 
         private:
+            // 앞 칸의 길이와 손잡이가 닿을 수 있는 범위다 (논리 픽셀). 두 칸에 나눌 길이가 없으면 비어 있다.
+            //  - 비율이 0.05~0.95로 묶이고 배치가 칸마다 하한을 지키므로, 둘 가운데 좁은 쪽이 끝이다. 끝으로 정한 값이 그대로
+            //    되읽힌다.
+            //  - `minimum`은 배치가 쓴 하한이라 나눌 길이의 절반을 넘지 않는다. 좁은 분할에서도 끝이 뒤집히지 않는다.
+            [[nodiscard]] std::optional<split_handle_range> range_of(const float first, const float minimum) const
+            {
+                if (extent_ <= 0.0f)
+                    return std::nullopt;
+                const float lowest { std::max(minimum, extent_ * 0.05f) };
+                const float highest { std::max(lowest, std::min(extent_ - minimum, extent_ * 0.95f)) };
+                return split_handle_range { .value = std::clamp(first, lowest, highest), .minimum = lowest, .maximum = highest, .change_to = change_to_ };
+            }
+
             split_axis axis_ {};
             float ratio_ { 0.5f };
             float width_ { 6.0f };
             float minimum_ { 80.0f };
             float extent_ { 0.0f };
+            split_handle_element* divider_ { nullptr };
+            std::function<input_action(float value)> change_to_ {};
         };
 
         dock_placement placement_at(const rect_f& box, const float x, const float y)

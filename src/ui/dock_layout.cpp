@@ -174,6 +174,12 @@ namespace luil {
                 return false;
             target->ratio = std::clamp(target->ratio + command.delta, 0.05f, 0.95f);
         }
+        else if (command.operation == dock_operation::resize_to)
+        {
+            if (target == nullptr || target->children.size() != 2 || std::isfinite(command.ratio) == false)
+                return false;
+            target->ratio = std::clamp(command.ratio, 0.05f, 0.95f);
+        }
         else if (command.operation == dock_operation::raise || command.operation == dock_operation::reposition || command.operation == dock_operation::resize_floating)
         {
             const auto found { std::ranges::find_if(next.floating, [&](const auto& item) { return item.group.key == command.target; }) };

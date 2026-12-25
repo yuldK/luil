@@ -97,6 +97,11 @@ namespace luil {
         set_key_step_target(std::move(steps));
     }
 
+    void split_handle_element::set_range(std::optional<split_handle_range> range)
+    {
+        config_.range = std::move(range);
+    }
+
     void split_handle_element::arrange(const arrange_context& context)
     {
         set_bounds(context.slot);
@@ -144,7 +149,7 @@ namespace luil {
 
     access_info split_handle_element::accessibility() const
     {
-        // 손잡이는 길이를 담지 않는다. 범위는 앱이 준 때에만 알린다 (value-step-design.md).
+        // 손잡이는 길이를 스스로 재지 않는다. 범위는 앱이나 컨테이너가 준 때에만 알린다 (value-step-design.md).
         return { .role = access_role::handle, .name = access_name(), .range = reported_range() };
     }
 

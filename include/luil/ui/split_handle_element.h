@@ -88,6 +88,7 @@ namespace luil {
         float key_page_step { 0.0f };
         // 지금 길이와 범위다. 비어 있으면 손잡이는 값을 알리지 않는다.
         //  - 주면 접근 정보에 범위가 선다 (UIA RangeValue, iOS Adjustable). 걸음은 키 거리다.
+        //  - 배치한 뒤에야 길이를 아는 컨테이너는 비워 두고 `split_handle_element::set_range`로 넣는다.
         std::optional<split_handle_range> range {};
     };
 
@@ -103,7 +104,7 @@ namespace luil {
     // **끌기와 키는 길이를 보지 않고 변화량만 나른다.**
     //  - 좌표 변화량은 지금 tree의 상태를 읽지 않으므로 tree가 frame마다 다시
     //    지어져도 끌기가 이어진다.
-    //  - 지금 길이는 보조 기술에 알릴 때만 앱에게서 받는다 (`split_handle_config::range`).
+    //  - 지금 길이는 보조 기술에 알릴 때만 받는다. 앱이나 손잡이를 담은 컨테이너가 준다 (`split_handle_config::range`, `set_range`).
     //  - 길이의 하한·상한은 그 길이를 가진 쪽에 남는다. "길이는 담을 때 정한다"와
     //    "배치가 길이를 다시 흥정하지 않는다"가 그대로 성립한다.
     //
@@ -118,6 +119,11 @@ namespace luil {
         //    하고, 이미 자기 kind를 가진 사이드바가 그것을 지킬 수 없다.
         split_handle_element(ui_element_id id, split_handle_config config);
 
+        // 알릴 길이와 범위를 바꾼다 (`split_handle_config::range`와 같은 값). 비우면 값을 알리지 않는다.
+        //  - 배치한 뒤에야 길이를 아는 컨테이너가 자기 `arrange`에서 부른다 (`dock_element`의 분할). 게시한 tree의
+        //    손잡이에는 부르지 않는다.
+        //  - 끌기·키·그리기는 이 값을 보지 않는다.
+        void set_range(std::optional<split_handle_range> range);
         void arrange(const arrange_context& context) override;
         void draw(draw_context& context, const interaction_snapshot& interaction) const override;
         [[nodiscard]] access_info accessibility() const override;
