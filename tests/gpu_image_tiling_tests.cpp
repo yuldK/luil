@@ -232,6 +232,39 @@ TEST_CASE("The same oversized image draws the same colours on the CPU", "[gpu][i
 }
 
 #if LUIL_TESTS_SVG
+TEST_CASE("Text clips an svg until its letters outgrow the element limit", "[ui][image][svg][raster]")
+{
+    // 글자의 윤곽도 하나씩 합친다. 글자 수로만 세므로 경계는 글꼴에 달리지 않는다. 합쳐서 그리는 것까지 보려면 플랫폼의
+    // 글꼴이 있어야 해서 이 실행 파일에 둔다.
+    const auto clipped = [](const int letters) {
+        return R"(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 16"><defs><clipPath id="c"><text x="0" y="14" font-size="16">)" + std::string(static_cast<std::size_t>(letters), 'H')
+            + R"svg(</text></clipPath></defs><rect width="256" height="16" fill="#ff0000" clip-path="url(#c)"/></svg>)svg";
+    };
+    luil::image_decode_error error {};
+    const luil::ui_image image { luil::decode_svg_bytes(bytes_of(clipped(200)), error) };
+    REQUIRE(error.empty());
+    REQUIRE(image.valid());
+
+    constexpr int width { 256 };
+    constexpr int height { 16 };
+    const sk_sp<SkSurface> surface { SkSurfaces::Raster(SkImageInfo::MakeN32Premul(width, height, SkColorSpace::MakeSRGB())) };
+    REQUIRE(surface != nullptr);
+    const std::vector<std::uint8_t> row { draw_and_read(*surface, nullptr, make_picture_tree(image, width, height), width, 11) };
+    int painted { 0 };
+    int bare { 0 };
+    for (std::size_t x { 0 }; x < static_cast<std::size_t>(width); ++x)
+    {
+        painted += row[x * 4u] > 200u ? 1 : 0;
+        bare += row[x * 4u] < 50u ? 1 : 0;
+    }
+    // 획은 칠해지고 글자 사이는 잘려 바탕이 남는다.
+    REQUIRE(painted > 0);
+    REQUIRE(bare > 0);
+
+    REQUIRE(luil::decode_svg_bytes(bytes_of(clipped(250)), error).valid() == false);
+    REQUIRE(error.kind == luil::image_decode_error_kind::unsupported_format);
+}
+
 TEST_CASE("An svg filter at the colour table limit draws on a Direct3D surface", "[gpu][image][svg]")
 {
     // 상한이 통과시키는 가장 무거운 filter다. 그리기 하나에 색 표가 이만큼 모여도 프로세스가 끝나지 않아야 한다.
