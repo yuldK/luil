@@ -174,6 +174,7 @@ namespace luil::win32 {
         //    "x만 정한 창"이라는 불가능한 조합이 생긴다.
         std::optional<luil::window_position> initial_position {};
         // 사용자가 이보다 작게 줄일 수 없는 client 영역 크기다.
+        //  - 저장 배치 없이 처음 열 때 `initial_width`·`initial_height`가 이보다 작으면 이 크기로 연다.
         int minimum_client_width { 480 };
         int minimum_client_height { 320 };
         // 창 가장자리에서 크기 조절로 잡히는 두께다.
