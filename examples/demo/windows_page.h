@@ -185,6 +185,12 @@ namespace demo {
         float scale { 1.0f };
     };
 
+    // 독립 창의 처음 자리와 이동·크기·최대화 변경이다 (`ui_window::placement`).
+    struct taskbar_window_placement_intent
+    {
+        luil::window_placement placement {};
+    };
+
     // 라이브러리가 알린 작업 표시줄 단추의 상태다 (`window_delegate::make_taskbar_message`).
     // 주 창과 독립 창이 같은 메시지로 온다. 어느 단추인지는 `report.surface`다.
     struct taskbar_report_intent
@@ -443,6 +449,8 @@ namespace demo {
         // 독립 창 단추의 진행 상태가 돈 순서의 자리다 (0은 없음).
         int taskbar_window_step_ { 0 };
         taskbar_window_metrics_intent taskbar_window_metrics_ {};
+        // 독립 창이 마지막으로 알린 배치다. 창을 닫아도 남기고, 다시 열 때 `initial_placement`로 되돌린다.
+        std::optional<luil::window_placement> taskbar_window_placement_ {};
         // 마지막으로 받은 보고다. 요청이 기본값이던 단추는 보고가 없다.
         std::optional<luil::taskbar_report> taskbar_report_ {};
         std::optional<luil::taskbar_report> taskbar_window_report_ {};
