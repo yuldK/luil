@@ -5,6 +5,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstddef>
+#include <future>
 #include <mutex>
 #include <thread>
 
@@ -18,6 +19,9 @@ namespace {
         std::mutex mutex {};
         std::condition_variable changed {};
         std::size_t count { 0 };
+        // 닫힘 알림 안에서 다시 부를 손잡이다. 비면 부르지 않는다.
+        winhttp_handle* reentered { nullptr };
+        bool borrowed_while_closing { false };
 
         [[nodiscard]] std::size_t closings()
         {
@@ -38,8 +42,13 @@ namespace {
             return;
 
         auto& log { *reinterpret_cast<closing_log*>(context) };
+        const bool borrowed { log.reentered != nullptr && log.reentered->borrow().get() != nullptr };
+        if (log.reentered != nullptr)
+            log.reentered->close();
+
         const std::scoped_lock lock { log.mutex };
         ++log.count;
+        log.borrowed_while_closing = borrowed;
         log.changed.notify_all();
     }
 
@@ -111,6 +120,84 @@ TEST_CASE("a WinHTTP handle closed from another thread stays open until every us
 
     handle.close();
     CHECK(handle.borrow().get() == nullptr);
+    CHECK(log.closings() == 1);
+}
+
+// `WinHttpCloseHandle`은 부른 thread에서 곧바로 닫힘 알림을 부를 수 있다. 잠금을 쥔 채로 닫으면 이 시험이 막혀 끝나지 않는다.
+TEST_CASE("the closing notification may use the same WinHTTP handle object again", "[net][winhttp]")
+{
+    closing_log log {};
+    const connection_source source {};
+    winhttp_handle handle {};
+    log.reentered = &handle;
+    const HINTERNET opened { source.open(log) };
+    REQUIRE(opened != nullptr);
+
+    SECTION("closed by the request")
+    {
+        static_cast<void>(handle.attach(opened));
+        handle.close();
+    }
+    SECTION("closed by the last user")
+    {
+        const winhttp_handle::use held { handle.attach(opened) };
+        handle.close();
+    }
+    REQUIRE(log.wait_closing());
+    CHECK(log.closings() == 1);
+    const std::scoped_lock lock { log.mutex };
+    CHECK_FALSE(log.borrowed_while_closing);
+}
+
+// 닫는 호출이 아니라 닫힘 알림을 센다. 이미 닫힌 값을 다시 닫는 호출은 알림을 내지 않으므로, 같은 값을 두 번 닫는 잘못은
+// 여기서 드러나지 않는다.
+TEST_CASE("a borrowed WinHTTP handle asked to close more than once closes once", "[net][winhttp]")
+{
+    closing_log log {};
+    const connection_source source {};
+    winhttp_handle handle {};
+    const HINTERNET opened { source.open(log) };
+    REQUIRE(opened != nullptr);
+    {
+        const winhttp_handle::use held { handle.attach(opened) };
+        handle.close();
+        std::thread { [&handle] { handle.close(); } }.join();
+        CHECK(log.closings() == 0);
+        CHECK(usable(held.get()));
+    }
+    REQUIRE(log.wait_closing());
+    handle.close();
+    CHECK(log.closings() == 1);
+}
+
+TEST_CASE("a WinHTTP handle closes when its last user gives it back on another thread", "[net][winhttp]")
+{
+    closing_log log {};
+    const connection_source source {};
+    winhttp_handle handle {};
+    const HINTERNET opened { source.open(log) };
+    REQUIRE(opened != nullptr);
+    static_cast<void>(handle.attach(opened));
+
+    std::promise<HINTERNET> borrowed {};
+    std::promise<void> release {};
+    const auto borrow_until_released = [&handle, &borrowed, &release] {
+        const winhttp_handle::use held { handle.borrow() };
+        borrowed.set_value(held.get());
+        release.get_future().wait();
+    };
+    std::thread user { borrow_until_released };
+    const HINTERNET lent { borrowed.get_future().get() };
+    handle.close();
+    const std::size_t early { log.closings() };
+    const bool open { usable(opened) };
+    release.set_value();
+    user.join();
+
+    CHECK(lent == opened);
+    CHECK(early == 0);
+    CHECK(open);
+    CHECK(log.wait_closing());
     CHECK(log.closings() == 1);
 }
 
