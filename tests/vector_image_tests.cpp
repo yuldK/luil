@@ -1249,6 +1249,45 @@ TEST_CASE("Svg content whose work outgrows what is written is refused by count",
         REQUIRE(opens(logo(58, 38, "turn(0) ")) == false);
     }
 
+    SECTION("a clip walks again over what it crossed before")
+    {
+        // 톱니 둘이 엇갈린 뒤에 떨어진 작은 사각형들이 온다.
+        const auto teeth = [](const int count, const bool upright) {
+            std::string data {};
+            for (int index { 0 }; index < count; ++index)
+            {
+                const double start { 280.0 * index / count };
+                const double end { start + 126.0 / count };
+                for (const auto& [along, across] : { std::pair { -2.0, start }, std::pair { 280.0, start }, std::pair { 280.0, end }, std::pair { -2.0, end } })
+                    data += (data.empty() ? "M" : "L") + std::to_string(upright ? across : along) + " " + std::to_string(upright ? along : across);
+            }
+            return data + (upright ? "L280 -4L0 -4Z" : "L-4 280L-4 0Z");
+        };
+        const auto crossed = [&clipped, &teeth](const int count, const int boxes, const std::string_view group = "") {
+            std::string content { "<path d=\"" + teeth(count, false) + "\"/><path d=\"" + teeth(count, true) + "\"/>" };
+            if (group.empty() == false)
+                content = "<g " + std::string { group } + ">" + content + "</g>";
+            for (int index { 0 }; index < boxes; ++index)
+                content += "<rect x=\"" + std::to_string(600 + index * 10) + "\" width=\"5\" height=\"5\"/>";
+            return clipped(content);
+        };
+        REQUIRE(opens(crossed(60, 0)));
+        REQUIRE(opens(crossed(60, 50)) == false);
+        REQUIRE(opens(crossed(60, 50, "transform=\"rotate(3)\"")) == false);
+        REQUIRE(opens(crossed(20, 20)));
+
+        // 한 경로가 같은 윤곽을 거듭 지나면 변마다 모두 만난다. 저마다 한 요소면 하나씩 합쳐 줄어든다.
+        const auto rounds = [](const int count) {
+            std::string data {};
+            for (int index { 0 }; index < count; ++index)
+                data += "M1 1L4 2L3 4L0 3Z";
+            return "<path d=\"" + data + "\"/>";
+        };
+        REQUIRE(opens(clipped(rounds(10))));
+        REQUIRE(opens(clipped(rounds(60))) == false);
+        REQUIRE(opens(clipped(rounds(1), 60)));
+    }
+
     SECTION("ordinary clips open")
     {
         REQUIRE(opens(clipped(R"(<rect width="4" height="4"/>)", 10000)));
@@ -1718,6 +1757,34 @@ TEST_CASE("Lottie shapes whose work outgrows what is written are refused by coun
         return R"({"c":true,"v":[)" + vertices + R"(],"i":[)" + tangents + R"(],"o":[)" + tangents + "]}";
     };
     const auto path = [&outline](const int points) { return R"({"ty":"sh","ks":{"a":0,"k":)" + outline(points) + "}}"; };
+    // 자리를 알 수 없는 경로다.
+    const auto moving_path = [&outline](const int points) { return R"({"ty":"sh","ks":{"a":1,"k":[{"t":0,"s":[)" + outline(points) + R"(]},{"t":9,"s":[)" + outline(points) + "]}]}}"; };
+    // 꼭짓점을 곧은 선으로 이은, 움직이지 않는 경로다.
+    const auto polygon = [](const std::vector<std::pair<double, double>>& points) {
+        std::string vertices {};
+        for (const auto& [x, y] : points)
+            vertices += (vertices.empty() ? "[" : ",[") + std::to_string(x) + "," + std::to_string(y) + "]";
+        return R"({"ty":"sh","ks":{"a":0,"k":{"c":true,"v":[)" + vertices + "]}}}";
+    };
+    const auto square = [&polygon](const double x, const double y, const double size) {
+        return polygon({ { x, y }, { x + size, y }, { x + size, y + size }, { x, y + size } });
+    };
+    // 가로나 세로로 난 톱니다.
+    const auto comb_path = [&polygon](const int teeth, const bool upright) {
+        std::vector<std::pair<double, double>> points {};
+        const auto add = [&points, upright](const double along, const double across) { points.push_back(upright ? std::pair { across, along } : std::pair { along, across }); };
+        for (int index { 0 }; index < teeth; ++index)
+        {
+            const double tooth { 280.0 * index / teeth };
+            add(-2.0, tooth);
+            add(280.0, tooth);
+            add(280.0, tooth + 126.0 / teeth);
+            add(-2.0, tooth + 126.0 / teeth);
+        }
+        add(-4.0, 280.0);
+        add(-4.0, 0.0);
+        return polygon(points);
+    };
     const std::string rectangle { R"({"ty":"rc","p":{"a":0,"k":[2,2]},"s":{"a":0,"k":[4,4]},"r":{"a":0,"k":0}})" };
     const std::string fill { R"({"ty":"fl","c":{"a":0,"k":[1,0,0,1]},"o":{"a":0,"k":100}})" };
 
@@ -1752,16 +1819,16 @@ TEST_CASE("Lottie shapes whose work outgrows what is written are refused by coun
     SECTION("an offset joins each outline with its own edge")
     {
         const std::string offset { R"({"ty":"op","a":{"a":0,"k":0.1},"lj":1,"ml":{"a":0,"k":4}})" };
-        REQUIRE(opens(shapes(path(225) + "," + offset + "," + fill), 10000));
-        REQUIRE(opens(shapes(path(226) + "," + offset + "," + fill), 10000) == false);
-        REQUIRE(opens(shapes(path(3000) + "," + offset + "," + fill)) == false);
-        REQUIRE(opens(shapes(path(3000) + "," + fill)));
+        REQUIRE(opens(shapes(moving_path(225) + "," + offset + "," + fill), 10000));
+        REQUIRE(opens(shapes(moving_path(226) + "," + offset + "," + fill), 10000) == false);
+        REQUIRE(opens(shapes(moving_path(3000) + "," + offset + "," + fill)) == false);
+        REQUIRE(opens(shapes(moving_path(3000) + "," + fill)));
         // 앞에 적은 칠마다 따로 걸리고, 바깥 묶음의 항목은 안쪽 칠에도 걸린다.
-        REQUIRE(opens(shapes(path(100) + "," + offset + "," + repeated(fill, 40)), 10000));
-        REQUIRE(opens(shapes(path(100) + "," + repeated(fill, 40) + "," + offset), 10000) == false);
-        REQUIRE(opens(shapes(R"({"ty":"gr","it":[)" + path(100) + "," + repeated(fill, 40) + "]}," + offset), 10000) == false);
+        REQUIRE(opens(shapes(moving_path(100) + "," + offset + "," + repeated(fill, 40)), 10000));
+        REQUIRE(opens(shapes(moving_path(100) + "," + repeated(fill, 40) + "," + offset), 10000) == false);
+        REQUIRE(opens(shapes(R"({"ty":"gr","it":[)" + moving_path(100) + "," + repeated(fill, 40) + "]}," + offset), 10000) == false);
         // 한 객체에 같은 키를 거듭 적어도 숨지 않는다.
-        const std::string heavy { path(1000) + "," + offset + "," + fill };
+        const std::string heavy { moving_path(1000) + "," + offset + "," + fill };
         REQUIRE(opens(shapes(R"({"ty":"gr","it":[)" + heavy + R"(],"it":[]})")) == false);
         REQUIRE(opens(shapes(R"({"ty":"gr","it":[],"it":[)" + heavy + "]}")) == false);
         // 별은 꼭짓점의 수로, 다른 자리에서 가져온 경로는 문서가 담을 수 있는 만큼으로 센다.
@@ -1770,11 +1837,54 @@ TEST_CASE("Lottie shapes whose work outgrows what is written are refused by coun
         REQUIRE(opens(shapes(star + "," + offset + "," + fill)) == false);
     }
 
+    SECTION("an offset counts the edge it really draws when the outline stands still")
+    {
+        const auto offset = [](const std::string& amount) { return R"({"ty":"op","a":)" + amount + R"(,"lj":1,"ml":{"a":0,"k":4}},)"; };
+        const auto by = [&offset](const int amount) { return offset(R"({"a":0,"k":)" + std::to_string(amount) + "}"); };
+        const auto widened = [&](const std::string& path, const std::string& modifier) { return shapes(path + "," + modifier + fill); };
+        // 손으로 그은 듯한 고리는 점이 많아도 제 가장자리와 거의 얽히지 않는다.
+        std::vector<std::pair<double, double>> points {};
+        for (int index { 0 }; index < 730; ++index)
+        {
+            const double angle { 6.283185307 * index / 730 };
+            const double radius { 120.0 * (1.0 + 0.02 * std::sin(index * 1.7)) };
+            points.emplace_back(150.0 + radius * std::cos(angle), 150.0 + radius * std::sin(angle));
+        }
+        const std::string ring { polygon(points) };
+        REQUIRE(opens(widened(ring, by(5))));
+        // 톱니의 틈보다 넓게 두르면 두른 변들이 한 직선에 포개진다. 점은 고리보다 적다.
+        const std::string teeth { comb_path(100, false) };
+        REQUIRE(opens(widened(teeth, by(30))) == false);
+        REQUIRE(opens(widened(teeth, by(-30))) == false);
+        REQUIRE(opens(widened(comb_path(20, false), by(30))));
+        // 크기가 움직이면 가장 큰 것으로 센다. 앞에서 모양을 바꾸거나 칠에 먼저 걸려도 숨지 않는다.
+        REQUIRE(opens(widened(teeth, offset(R"({"a":1,"k":[{"t":0,"s":[0]},{"t":5,"s":[30]},{"t":9,"s":[0]}]})"))) == false);
+        REQUIRE(opens(widened(teeth, R"({"ty":"rd","r":{"a":0,"k":0}},)" + by(30))) == false);
+        REQUIRE(opens(shapes(comb_path(50, false) + "," + fill + "," + fill + "," + fill + "," + by(30) + fill)) == false);
+        REQUIRE(opens(shapes(R"({"ty":"gr","it":[)" + teeth + R"(,{"ty":"tr","p":{"a":0,"k":[9,9]}}]},)" + by(30) + fill)) == false);
+        // 같은 선을 오가는 경로는 점이 몇 개 안 되어도 두른 변이 모두 포개진다.
+        const auto retraced = [&polygon](const int count) {
+            std::vector<std::pair<double, double>> ends {};
+            for (int index { 0 }; index < count; ++index)
+                ends.emplace_back(index % 2 == 0 ? 10.0 : 200.0, index % 2 == 0 ? 10.0 : 117.0);
+            return polygon(ends);
+        };
+        REQUIRE(opens(widened(retraced(40), by(3))) == false);
+        REQUIRE(opens(widened(retraced(8), by(3))));
+        // 이어 붙인 것은 한 경로로 두른다.
+        const std::string glue { R"({"ty":"mm","mm":1},)" };
+        REQUIRE(opens(widened(repeated(square(10, 10, 100), 60), glue + by(3))) == false);
+        REQUIRE(opens(widened(repeated(square(10, 10, 100), 60), by(3))));
+    }
+
     SECTION("a merge joins every outline at once")
     {
         const auto merge = [](const int mode) { return R"({"ty":"mm","mm":)" + std::to_string(mode) + "}"; };
-        REQUIRE(opens(shapes(repeated(rectangle, 28) + "," + merge(2) + "," + fill), 10000));
-        REQUIRE(opens(shapes(repeated(rectangle, 29) + "," + merge(2) + "," + fill), 10000) == false);
+        // 똑같은 사각형을 더하면 한꺼번에 합쳐 변마다 모두 만난다. 다른 방식은 하나씩 합쳐 그만큼 무겁지 않다.
+        REQUIRE(opens(shapes(repeated(rectangle, 17) + "," + merge(2) + "," + fill), 10000));
+        REQUIRE(opens(shapes(repeated(rectangle, 18) + "," + merge(2) + "," + fill), 10000) == false);
+        REQUIRE(opens(shapes(repeated(rectangle, 28) + "," + merge(5) + "," + fill), 10000));
+        REQUIRE(opens(shapes(repeated(rectangle, 29) + "," + merge(5) + "," + fill), 10000) == false);
         for (const int mode : { 0, 2, 3, 4, 5, 9 })
         {
             CAPTURE(mode);
@@ -1783,6 +1893,74 @@ TEST_CASE("Lottie shapes whose work outgrows what is written are refused by coun
         // 이어 붙이기만 하는 것과 합칠 것이 하나뿐인 것은 센 만큼이다.
         REQUIRE(opens(shapes(repeated(rectangle, 1000) + "," + merge(1) + "," + fill)));
         REQUIRE(opens(shapes(path(3000) + "," + fill + "," + fill + "," + merge(2) + "," + fill)));
+    }
+
+    SECTION("edges stacked on one line cost more than their points say")
+    {
+        const auto merge = [](const int mode, const std::string& more = "") { return R"(,{"ty":"mm","mm":)" + std::to_string(mode) + more + "},"; };
+        const auto stacked = [&](const std::string& item, const int count, const std::string& modifier) { return shapes(repeated(item, count) + modifier + fill); };
+        const std::string own { square(10, 10, 100) };
+        const std::string round { R"({"ty":"rc","p":{"a":0,"k":[60,60]},"s":{"a":0,"k":[100,100]},"r":{"a":0,"k":10}})" };
+        const std::string circle { R"({"ty":"el","p":{"a":0,"k":[60,60]},"s":{"a":0,"k":[100,100]}})" };
+        for (const std::string& item : { own, rectangle, round, circle, moving_path(4), std::string { R"({"ty":"rc","p":{"a":1,"k":[{"t":0,"s":[2,2]},{"t":9,"s":[3,3]}]},"s":{"a":0,"k":[4,4]},"r":{"a":0,"k":0}})" } })
+        {
+            CAPTURE(item);
+            REQUIRE(opens(stacked(item, 10, merge(2))));
+            REQUIRE(opens(stacked(item, 60, merge(2))) == false);
+        }
+        // 한 변만 포개져도 같다. 떨어져 놓이거나 변을 나눠 가진 것은 열린다.
+        std::string slid {};
+        std::string apart {};
+        std::string grid {};
+        std::string boxes {};
+        std::string nudged {};
+        for (int index { 0 }; index < 100; ++index)
+        {
+            const std::string comma { index == 0 ? "" : "," };
+            slid += comma + square(10.0 + index * 0.3, 10.0, 100.0);
+            nudged += comma + square(10.0 + index * 0.00002, 10.0 + index * 0.00002, 100.0);
+            apart += comma + square(index % 20 * 9.0, index / 20 * 9.0, 5.0);
+            grid += comma + square(index % 20 * 5.0, index / 20 * 5.0, 5.0);
+            boxes += comma + R"({"ty":"rc","p":{"a":0,"k":[)" + std::to_string(index % 20 * 9) + "," + std::to_string(index / 20 * 9) + R"(]},"s":{"a":0,"k":[5,5]},"r":{"a":0,"k":1}})";
+        }
+        REQUIRE(opens(shapes(slid + merge(2) + fill)) == false);
+        REQUIRE(opens(shapes(nudged + merge(2) + fill)) == false);
+        REQUIRE(opens(shapes(apart + merge(2) + fill)));
+        REQUIRE(opens(shapes(grid + merge(2) + fill)));
+        REQUIRE(opens(shapes(boxes + merge(2) + fill)));
+        // 하나씩 합치면 포개진 변이 걸음마다 하나로 준다. 볼록하지 않은 것끼리 겹쳐도 하나씩 합친다.
+        REQUIRE(opens(stacked(own, 60, merge(5))));
+        const std::string arrow { polygon({ { 0, 0 }, { 9, 3 }, { 0, 6 }, { 3, 3 } }) };
+        REQUIRE(opens(stacked(arrow, 60, merge(2))));
+        // 먼저 이어 붙이면 한 경로 안에 포개져 어떻게 합쳐도 무겁다.
+        REQUIRE(opens(stacked(own, 60, merge(1) + square(300, 10, 5) + merge(5))) == false);
+        // 앞에서 이미 합친 것끼리는 포개진 변이 없다.
+        REQUIRE(opens(stacked(own, 12, merge(2) + square(300, 10, 5) + merge(2))));
+
+        // 숨긴 merge는 합치지 않는다. 뒤의 진짜 merge가 처음으로 합친다.
+        REQUIRE(opens(stacked(own, 60, merge(2, R"(,"hd":true)") + R"({"ty":"mm","mm":2},)")) == false);
+        REQUIRE(opens(stacked(own, 60, merge(1, R"(,"hd":true)") + R"({"ty":"mm","mm":2},)")) == false);
+        REQUIRE(opens(stacked(own, 10, merge(1, R"(,"hd":false)") + R"({"ty":"mm","mm":2},)")));
+    }
+
+    SECTION("what an earlier step crossed is walked again by every later one")
+    {
+        const auto merge = [](const int mode) { return R"(,{"ty":"mm","mm":)" + std::to_string(mode) + "},"; };
+        const auto after = [&](const std::string& one, const std::string& other, const int count, const int mode) {
+            std::string text { one + "," + other };
+            for (int index { 0 }; index < count; ++index)
+                text += "," + square(600.0 + index * 10.0, 10.0, 5.0);
+            return shapes(text + merge(mode) + fill);
+        };
+        for (const int mode : { 2, 3, 5 })
+        {
+            CAPTURE(mode);
+            REQUIRE(opens(after(comb_path(60, false), comb_path(60, true), 50, mode)) == false);
+            REQUIRE(opens(after(comb_path(20, false), comb_path(20, true), 10, mode)));
+            // 얽히지 않은 둘 뒤에는 얼마든지 온다.
+            REQUIRE(opens(after(comb_path(60, false), square(400, 10, 5), 50, mode)));
+        }
+        REQUIRE(opens(after(moving_path(240), moving_path(240), 50, 2)) == false);
     }
 
     SECTION("masks on one layer are joined the same way")
