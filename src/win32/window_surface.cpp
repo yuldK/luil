@@ -2000,23 +2000,44 @@ namespace luil::win32 {
         //    되찾을 계기는 사용자가 우리 쪽을 누르는 것뿐이다.
         if (surface_ != nullptr && surface_->webview_has_focus())
             return std::nullopt;
-        return context_->policy()->text_target_of(context_->host()->acquire_interaction().focused_input.kind);
+        // TSF가 창 메시지 밖에서도 부른다. 앱의 함수가 던진 것은 이 창구의 함수마다 여기서 거둔다. 예외가 TSF의 COM을
+        // 거슬러 가면 TSF가 잠금의 끝을 보지 못해 뒤의 입력이 앱에 닿지 않는다.
+        try
+        {
+            return context_->policy()->text_target_of(context_->host()->acquire_interaction().focused_input.kind);
+        }
+        catch (...)
+        {
+            report_app_failure(*context_, u8"The text target policy threw an exception.");
+            return std::nullopt;
+        }
     }
 
     shadow_document surface_tsf_host::committed_document() const
     {
-        const window_surface* const surface { text_surface() };
-        const ui_element* const element { surface != nullptr ? focused_element(*surface) : nullptr };
-        if (element == nullptr)
-            return {};
-        const std::optional<text_input_snapshot> value { element->text_input() };
-        if (value.has_value() == false)
-            return {};
-        shadow_document document { std::u8string { value->text }, value->caret, value->anchor, value->applied_sequence };
-        document.secret = value->secret;
-        document.multiline = value->multiline;
-        document.read_only = value->read_only;
-        return document;
+        try
+        {
+            const window_surface* const surface { text_surface() };
+            const ui_element* const element { surface != nullptr ? focused_element(*surface) : nullptr };
+            if (element == nullptr)
+                return {};
+            const std::optional<text_input_snapshot> value { element->text_input() };
+            if (value.has_value() == false)
+                return {};
+            shadow_document document { std::u8string { value->text }, value->caret, value->anchor, value->applied_sequence };
+            document.secret = value->secret;
+            document.multiline = value->multiline;
+            document.read_only = value->read_only;
+            return document;
+        }
+        catch (...)
+        {
+            report_app_failure(*context_, u8"The focused text element threw an exception.");
+            // 무엇이 든 칸인지 모른다. 쓸 수 있는 빈 글로 답하면 다음 확정이 그 위에 서고, 암호 칸일 때 입력기에 문서를 넘긴다.
+            shadow_document unknown {};
+            unknown.read_only = true;
+            return unknown;
+        }
     }
 
     // 그림자 문서의 byte 구간이 그 element가 사는 표면에서 차지하는 자리다.
@@ -2025,17 +2046,25 @@ namespace luil::win32 {
     // element가 값을 바꿀 때 후보 창 자리만 조용히 틀어진다.
     std::optional<rect_f> surface_tsf_host::text_rect(const shadow_document& document, const std::size_t begin, const std::size_t end) const
     {
-        const window_surface* const surface { text_surface() };
-        const ui_element* const element { surface != nullptr ? focused_element(*surface) : nullptr };
-        if (element == nullptr)
-            return std::nullopt;
+        try
+        {
+            const window_surface* const surface { text_surface() };
+            const ui_element* const element { surface != nullptr ? focused_element(*surface) : nullptr };
+            if (element == nullptr)
+                return std::nullopt;
 
-        text_measurer measure {};
-        measure = [](const std::u8string_view text, const float pixel_size) {
-            const SkFont font { configured_ui_typeface(), pixel_size };
-            return measure_text(text, font);
-        };
-        return element->text_span_bounds(text_span_query { document.text, document.caret, begin, end }, measure);
+            text_measurer measure {};
+            measure = [](const std::u8string_view text, const float pixel_size) {
+                const SkFont font { configured_ui_typeface(), pixel_size };
+                return measure_text(text, font);
+            };
+            return element->text_span_bounds(text_span_query { document.text, document.caret, begin, end }, measure);
+        }
+        catch (...)
+        {
+            report_app_failure(*context_, u8"The focused text element threw an exception.");
+            return std::nullopt;
+        }
     }
 
     // 화면으로 옮기는 창은 **그 element가 사는 표면**의 창이다.
@@ -2043,35 +2072,60 @@ namespace luil::win32 {
     // 옮기면 후보 창이 popup 자리만큼 어긋난다 (popup-ime-design.md).
     std::optional<RECT> surface_tsf_host::text_screen_rect(const shadow_document& document, const std::size_t begin, const std::size_t end) const
     {
-        const window_surface* const surface { text_surface() };
-        std::optional<rect_f> span { text_rect(document, begin, end) };
-        if (surface == nullptr || span.has_value() == false)
-            return std::nullopt;
-        span = static_cast<const uia_surface_host&>(*surface).accessibility_client_bounds(*span);
-        if (span.has_value() == false)
-            return std::nullopt;
+        try
+        {
+            const window_surface* const surface { text_surface() };
+            std::optional<rect_f> span { text_rect(document, begin, end) };
+            if (surface == nullptr || span.has_value() == false)
+                return std::nullopt;
+            span = static_cast<const uia_surface_host&>(*surface).accessibility_client_bounds(*span);
+            if (span.has_value() == false)
+                return std::nullopt;
 
-        POINT top_left { static_cast<LONG>(span->x), static_cast<LONG>(span->y) };
-        POINT bottom_right { static_cast<LONG>(span->x + span->width), static_cast<LONG>(span->y + span->height) };
-        if (bottom_right.x < top_left.x)
-            bottom_right.x = top_left.x;
-        if (ClientToScreen(surface->window(), &top_left) == FALSE || ClientToScreen(surface->window(), &bottom_right) == FALSE)
+            POINT top_left { static_cast<LONG>(span->x), static_cast<LONG>(span->y) };
+            POINT bottom_right { static_cast<LONG>(span->x + span->width), static_cast<LONG>(span->y + span->height) };
+            if (bottom_right.x < top_left.x)
+                bottom_right.x = top_left.x;
+            if (ClientToScreen(surface->window(), &top_left) == FALSE || ClientToScreen(surface->window(), &bottom_right) == FALSE)
+                return std::nullopt;
+            return RECT { top_left.x, top_left.y, bottom_right.x, bottom_right.y };
+        }
+        catch (...)
+        {
+            report_app_failure(*context_, u8"The focused text element threw an exception.");
             return std::nullopt;
-        return RECT { top_left.x, top_left.y, bottom_right.x, bottom_right.y };
+        }
     }
 
     void surface_tsf_host::post_composition(text_composition_event event)
     {
-        if (context_->policy() != nullptr)
-            context_->dispatch_action(context_->policy()->make_text_composition_action(std::move(event)));
+        // 배분하는 동안 앱이 이 표면을 없앨 수 있다. 문맥은 창이 들고 있어 이 창구보다 오래 산다.
+        surface_context& context { *context_ };
+        try
+        {
+            if (context.policy() != nullptr)
+                context.dispatch_action(context.policy()->make_text_composition_action(std::move(event)));
+        }
+        catch (...)
+        {
+            report_app_failure(context, u8"The text composition policy threw an exception.");
+        }
     }
 
     void surface_tsf_host::post_edit(text_edit_request request)
     {
-        if (focused_text_target() == request.target && committed_document().read_only)
-            return;
-        if (context_->policy() != nullptr)
-            context_->dispatch_action(context_->policy()->make_text_edit_action(std::move(request)));
+        surface_context& context { *context_ };
+        try
+        {
+            if (focused_text_target() == request.target && committed_document().read_only)
+                return;
+            if (context.policy() != nullptr)
+                context.dispatch_action(context.policy()->make_text_edit_action(std::move(request)));
+        }
+        catch (...)
+        {
+            report_app_failure(context, u8"The text edit policy threw an exception.");
+        }
     }
 
     std::uint64_t surface_tsf_host::posted_ticket() const
