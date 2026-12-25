@@ -279,10 +279,8 @@ namespace luil::net {
                     return;
                 }
                 const bool bodiless { response_has_body(current.request.method, current.status_code) == false };
-                // 압축되지 않은 답의 길이가 상한을 넘으면 한 바이트도 읽지 않는다.
-                // 압축된 답에서는 헤더의 길이와 우리가 받을 몸의 길이가 다르다.
                 const bool decoded { body_is_decoded(current) };
-                if (bodiless == false && decoded == false && current.content_length_hint > current.request.max_body_bytes)
+                if (declared_body_exceeds(current.request.method, current.status_code, current.headers, decoded, current.request.max_body_bytes))
                 {
                     finish_and_close(current, make_http_error(http_error_kind::body_too_large, u8"The response Content-Length exceeds max_body_bytes.", 0));
                     return;
