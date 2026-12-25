@@ -260,6 +260,15 @@ TEST_CASE("Every wait for an unanswered input ends", "[host][ime][unanswered-key
         REQUIRE(overlay.deadline().has_value() == false);
         REQUIRE(overlay.follow(document(u8"앱", 3), 9, 9, late, &shown) == step::discard);
     }
+    SECTION("the app changes its text while the report is lost")
+    {
+        // 알림이 없으면 키의 답과 앱이 스스로 바꾼 글이 갈리지 않는다. 한도 뒤의 첫 글까지는 답으로 읽는다.
+        const auto after { late + composition_overlay::answer_wait };
+        overlay.note_input(1, start);
+        REQUIRE(overlay.follow(document(u8"앱", 3), 9, 9, after, &shown) == step::redraw);
+        REQUIRE(overlay.place(shown)->document.text == u8"앱나");
+        REQUIRE(overlay.follow(document(u8"글", 3), 10, 10, after, &shown) == step::discard);
+    }
     SECTION("a paste sent before the report is covered by the report")
     {
         overlay.note_input(1, start);
