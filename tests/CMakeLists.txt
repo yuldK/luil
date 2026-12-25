@@ -1,4 +1,5 @@
 # 시험은 옛 이름(`luil::win32`의 별칭)이 그대로 빌드되는 것도 본다. 지울 판 표시를 여기서는 끈다 (luil/win32/app_host.h).
+#  - 표시가 켜진 모습은 window_new_names_tests.cpp와 설치본 소비자(package_consumer)가 본다.
 add_compile_definitions(LUIL_KEEP_OLD_NAMES)
 
 include(Catch)
@@ -42,6 +43,7 @@ add_executable(luil_core_tests
     progress_segment_tests.cpp
     caption_subtitle_tests.cpp
     window_namespace_tests.cpp
+    window_new_names_tests.cpp
     scale_override_tests.cpp
     back_forward_click_tests.cpp
     tooltip_fields_tests.cpp

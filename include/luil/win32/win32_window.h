@@ -20,8 +20,10 @@
 #include <vector>
 
 namespace luil::win32 {
-    // 데스크톱 창의 값·보고·훅은 `luil/app/window_delegate.h`로 옮겼다. 아래는 옛 이름이며 한 판 동안 별칭으로 남는다.
+    // 데스크톱 창의 값·보고·훅은 `luil/app/window_delegate.h`로 옮겼다. 아래는 옛 이름의 별칭이며 luil 0.2.0에서 지운다.
     // 별칭의 뜻과 한계는 `luil/win32/app_host.h`와 같다. 새 코드는 `luil::` 이름을 쓴다.
+    //  - 이 헤더의 선언은 `luil::`로 한정한다. 한정하지 않으면 별칭으로 먼저 풀려, 새 이름만 쓰는 소비자도 여기서 경고를 받는다.
+#if defined(LUIL_KEEP_OLD_NAMES)
     using luil::backdrop_report;
     using luil::backdrop_status;
     using luil::hotkey_report;
@@ -35,6 +37,21 @@ namespace luil::win32 {
     using luil::window_delegate;
     using luil::window_position;
     using luil::window_presentation;
+#else
+    using backdrop_report [[deprecated("Removed in luil 0.2.0. Use luil::backdrop_report.")]] = luil::backdrop_report;
+    using backdrop_status [[deprecated("Removed in luil 0.2.0. Use luil::backdrop_status.")]] = luil::backdrop_status;
+    using hotkey_report [[deprecated("Removed in luil 0.2.0. Use luil::hotkey_report.")]] = luil::hotkey_report;
+    using hotkey_status [[deprecated("Removed in luil 0.2.0. Use luil::hotkey_status.")]] = luil::hotkey_status;
+    using jump_list_report [[deprecated("Removed in luil 0.2.0. Use luil::jump_list_report.")]] = luil::jump_list_report;
+    using jump_list_status [[deprecated("Removed in luil 0.2.0. Use luil::jump_list_status.")]] = luil::jump_list_status;
+    using taskbar_report [[deprecated("Removed in luil 0.2.0. Use luil::taskbar_report.")]] = luil::taskbar_report;
+    using taskbar_status [[deprecated("Removed in luil 0.2.0. Use luil::taskbar_status.")]] = luil::taskbar_status;
+    using tray_report [[deprecated("Removed in luil 0.2.0. Use luil::tray_report.")]] = luil::tray_report;
+    using tray_status [[deprecated("Removed in luil 0.2.0. Use luil::tray_status.")]] = luil::tray_status;
+    using window_delegate [[deprecated("Removed in luil 0.2.0. Use luil::window_delegate.")]] = luil::window_delegate;
+    using window_position [[deprecated("Removed in luil 0.2.0. Use luil::window_position.")]] = luil::window_position;
+    using window_presentation [[deprecated("Removed in luil 0.2.0. Use luil::window_presentation.")]] = luil::window_presentation;
+#endif
 
     // platform 커서의 불투명 핸들이다.
     // 값은 Win32 HCURSOR지만 공개 API는 그 타입을 드러내지 않는다.
@@ -77,12 +94,12 @@ namespace luil::win32 {
     // 숫자가 아니거나 쉼표가 없으면 빈 값이다.
     //  - 예제 셋이 `--position=` 인자를 같은 방식으로 읽으므로 식이 세 벌이 되지
     //    않게 여기 둔다 (`parse_renderer_mode`와 같은 자리).
-    [[nodiscard]] std::optional<window_position> parse_window_position(std::u8string_view text) noexcept;
+    [[nodiscard]] std::optional<luil::window_position> parse_window_position(std::u8string_view text) noexcept;
 
     // 배치의 좌표에 크기를 더한 끝(오른쪽·아래)이 32-bit 화면 좌표 범위 안인가다.
     // `window_placement::valid()`는 크기가 양수인 것만 보므로, 손상된 저장값이
     // 화면 사각형의 int 덧셈에서 넘치는 것은 적용하는 쪽이 이것으로 먼저 거른다.
-    [[nodiscard]] bool placement_in_screen_range(const window_placement& placement) noexcept;
+    [[nodiscard]] bool placement_in_screen_range(const luil::window_placement& placement) noexcept;
 
     // 시작에 실패했을 때(리소스 검증·창 생성) 사용자에게 내는 메시지 상자다.
     // 창도 delegate도 서기 전이라 값으로 받는다.
@@ -155,7 +172,7 @@ namespace luil::win32 {
         // 비어 있으면 OS가 자리를 정한다 (`CW_USEDEFAULT`) — 지금까지의 동작이다.
         //  - 없음을 말하는 법은 이 `optional` 하나다. x·y를 따로 optional로 두면
         //    "x만 정한 창"이라는 불가능한 조합이 생긴다.
-        std::optional<window_position> initial_position {};
+        std::optional<luil::window_position> initial_position {};
         // 사용자가 이보다 작게 줄일 수 없는 client 영역 크기다.
         int minimum_client_width { 480 };
         int minimum_client_height { 320 };
@@ -169,7 +186,7 @@ namespace luil::win32 {
         int icon_resource { 0 };
         renderer_mode renderer { renderer_mode::automatic };
         // 주 창의 표시 방식이다. 기본값은 지금까지의 방식이다.
-        window_presentation presentation { window_presentation::standard };
+        luil::window_presentation presentation { luil::window_presentation::standard };
         // 레이어드 창에서 알파 0인 픽셀이 마우스를 뒤 창으로 통과시키게 둔다 (`layered` 전용).
         //  - 레이어드 창은 알파 0인 픽셀을 마우스 판정에서 투명하게 본다. 이 값이 거짓(기본값)이면 그린 바탕이
         //    알파 0인 frame에서 알파 0 픽셀을 1로 올려 낸다 — 창 안의 빈 자리 클릭이 창에 온다.
@@ -222,7 +239,7 @@ namespace luil::win32 {
         // 대상 모니터의 DPI로 최소 크기를 검사하며, 잘못된 값·화면 밖 배치는 전체를 무시한다.
         // 비어 있거나 무시된 배치는 기존 initial_position·initial_width·initial_height를 따른다.
         // STARTUPINFO의 비활성·최소화·숨김 실행 정책은 유지한다.
-        std::optional<window_placement> initial_placement {};
+        std::optional<luil::window_placement> initial_placement {};
         // 앱 식별이다. 비어 있으면 지금처럼 세우지 않고, OS 알림은 `unsupported`다.
         //  - smoke test(`smoke_test`)는 id를 검사만 하고 적용하지 않는다.
         app_identity identity {};
@@ -245,9 +262,9 @@ namespace luil::win32 {
     //  - CTest의 SKIP_RETURN_CODE와 짝이다.
     struct window_environment
     {
-        logic_driver* driver { nullptr };
+        luil::logic_driver* driver { nullptr };
         interaction_policy* policy { nullptr };
-        window_delegate* delegate { nullptr };
+        luil::window_delegate* delegate { nullptr };
         // 이 프로세스의 단일 인스턴스다. 첫째(`primary()`)이면 주 창이 같은 이름의 둘째가 보낸 인자를 받는다
         // (`window_delegate::on_instance_arguments`). 창보다 오래 살아야 한다.
         //  - 비었거나 둘째이거나 host가 없는 smoke 모드이거나 delegate가 없으면 받지 않는다. 보내는 쪽은 `not_found`를 본다.
