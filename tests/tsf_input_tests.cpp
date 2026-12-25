@@ -1428,7 +1428,6 @@ TEST_CASE("A draft the app assigns anew replaces the text the IME sent", "[win32
     REQUIRE(app.draft.text == u8"다");
 }
 
-// 암호 칸에 초점이 있는 동안 창의 IME 문맥을 떼어 한글 모드의 IME 조합 창이 뜨지 않게 한다.
 // 새 초안도 그 전에 보낸 편집을 뒤늦게 처리해 번호를 돌려준다. 그 번호는 또 다른 초안의 것이 아니다.
 TEST_CASE("A late answer from before a new draft does not end the syllables typed on it", "[win32][tsf]")
 {
@@ -1463,6 +1462,7 @@ TEST_CASE("A late answer from before a new draft does not end the syllables type
     REQUIRE(app.draft.text == u8"다라");
 }
 
+// 암호 칸에 초점이 있는 동안 창의 IME 문맥을 떼어 한글 모드의 IME 조합 창이 뜨지 않게 한다.
 TEST_CASE("A password box detaches the window's IME context while it has focus", "[win32][tsf][secret]")
 {
     const com_scope com {};

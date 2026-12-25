@@ -306,7 +306,6 @@ namespace luil::win32 {
                 return waits;
             }
 
-            // 답을 기다리는 것이 글자 경로의 글자뿐인가다.
             // 시간으로 끝나는 기다림의 끝이다.
             [[nodiscard]] std::optional<std::chrono::steady_clock::time_point> wait_deadline() const noexcept
             {
@@ -315,6 +314,7 @@ namespace luil::win32 {
                 return pending_.empty() ? std::nullopt : wait_end_;
             }
 
+            // 답을 기다리는 것이 글자 경로의 글자뿐인가다.
             [[nodiscard]] bool awaiting_only_characters() const noexcept
             {
                 return pending_.empty() == false && std::ranges::all_of(pending_, [](const pending_input& input) { return input.sequence == 0; });
