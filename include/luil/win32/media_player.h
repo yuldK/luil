@@ -27,7 +27,8 @@ namespace luil::win32 {
         std::function<void(media_event)> deliver {};
     };
 
-    // Windows Media Foundation(MFPlay)이다. 모든 공개 메서드와 소멸은 COM을 초기화한 같은 UI thread에서 부른다.
+    // Windows Media Foundation(MFPlay)이다. 모든 공개 메서드와 소멸은 COM을 초기화한 같은 UI thread에서 부른다
+    // (Debug 빌드는 assert한다).
     // macOS는 AVPlayer이고 같은 메서드를 메인 thread에서 부른다. 사건의 차례와 뜻은 두 플랫폼이 같다.
     // 파일 경로·URL을 열고 OS 코덱으로 재생한다. DRM·자막·녹화는 이 API의 범위 밖이다.
     //
@@ -38,7 +39,8 @@ namespace luil::win32 {
     //  - 생성: 표면과 OS 재생기를 만드는 일이 실패할 수 있어 `create`가 null을 돌려주고 까닭을 `error`에 담는다.
     //  - 원본: UTF-8의 파일 경로나 URL이다.
     //  - 오류: 부른 자리에서 거절하면 `false`와 `error`다. `open`의 `true`는 요청을 받았다는 뜻이며, 그 뒤의 실패는
-    //    `deliver`의 `failed` 사건(`error`·`native_error`)으로 온다. `snapshot()`은 `failed` 상태만 담고 까닭은 담지 않는다.
+    //    `deliver`의 `failed` 사건(`error`·`native_error`)으로 온다. 상태가 `failed`인 동안 `snapshot()`도 같은 까닭을 담는다.
+    //    다시 `open`하면 지워진다.
     //  - 닫기: `stop()`이나 소멸이다. UI thread에서 한다.
     class media_player final
     {
@@ -61,7 +63,7 @@ namespace luil::win32 {
         [[nodiscard]] media_event snapshot() const;
         // 재생기를 닫는다. 이후의 `open`·`play` 같은 조작은 `false`다. 처음으로 되감아 다시 쓰려면 `rewind`를 부른다
         // (`video_frame_player::stop`에 맞는 조작이다).
-        // MF callback의 배달이 끝나기를 기다린다. 돌아온 뒤에는 deliver가 없다. 멱등이다.
+        // 진행 중인 배달(Windows는 MF callback, macOS는 재생기의 직렬 queue)이 끝나기를 기다린다. 돌아온 뒤에는 deliver가 없다. 멱등이다.
         void stop() noexcept;
 
     private:

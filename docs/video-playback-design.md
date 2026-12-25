@@ -4,7 +4,7 @@
 
 ## 라이브러리 API와 동영상 전용 데모
 
-Windows 앱은 `luil::luil`을 링크하고 논리 스레드에 `luil::win32::video_frame_player` 하나를 둔다. 로컬 파일을 `open(path)`한 뒤 `needs_tick()`인 동안 `update()`를 호출한다. `state()`가 `ready`가 되면 `play()`할 수 있고, `stop()`은 처음으로 되감는다. `ended`에서 다시 재생하거나 같은 인스턴스에 다른 파일을 열 수 있다. 오류가 나면 `state()`는 `failed`, `error()`는 실패한 작업과 오류 코드를 준다. 객체를 연 MTA 스레드에서 조작과 소멸까지 수행한다. 현재 불변 프레임은 원본 종횡비를 유지하며 긴 변을 최대 1,920픽셀로 복사한다. [공개 헤더](../include/luil/win32/video_frame_player.h)
+Windows 앱은 `luil::luil`을 링크하고 논리 스레드에 `luil::win32::video_frame_player` 하나를 둔다. 로컬 파일을 `open(path)`한 뒤 `needs_tick()`인 동안 `update()`를 호출한다. `state()`가 `ready`가 되면 `play()`할 수 있고, `stop()`은 처음으로 되감는다. `ended`에서 다시 재생하거나 같은 인스턴스에 다른 파일을 열 수 있다. 오류가 나면 `state()`는 `failed`, `error()`는 실패한 작업과 오류 코드를 준다. 객체를 연 MTA 스레드에서 조작하고, 다 쓰면 그 스레드에서 `close()`한다. 현재 불변 프레임은 원본 종횡비를 유지하며 긴 변을 최대 1,920픽셀로 복사한다. [공개 헤더](../include/luil/win32/video_frame_player.h)
 
 트리를 구성할 때는 `video_config::frame`에 `player.image()`를 넣고, `video_element` 생성자의 세 번째 인자로 자막과 버튼을 담은 `layer_element`를 넘긴다. 창 크기와 DPI가 바뀌면 영상과 오버레이 모두 같은 비율로 맞춘 영상 영역에 배치된다. SRT는 파일을 열 때 `luil::read_srt(path)`로 한 번 읽고, `luil::subtitle_at(cues, player.position())`로 현재 한글 자막을 고른다. 종료 시각과 다음 자막의 시작 시각이 같으면 다음 자막만 표시된다. [영상 요소](../include/luil/ui/video_element.h) · [SRT API](../include/luil/text/srt.h)
 
@@ -25,11 +25,13 @@ Windows 앱은 `luil::luil`을 링크하고 논리 스레드에 `luil::win32::vi
 | 생성 | `create`. 실패하면 null과 `error` | 생성자. OS 자원은 `open`이 만든다 |
 | 원본 | UTF-8의 파일 경로·URL | 로컬 파일의 `std::filesystem::path` |
 | 조작의 실패 | `false`와 `error` | `state()`의 `failed`와 `error()` |
-| 비동기 실패 | `deliver`의 `failed` 사건 | `update`가 알아내 `failed`로 둔다 |
+| 비동기 실패 | `deliver`의 `failed` 사건. `snapshot()`도 `failed`인 동안 같은 `error`·`native_error`를 담는다 | `update`가 알아내 `failed`로 둔다 |
 | 되감기 | `rewind` | `stop` |
-| 닫기 | `stop`이나 소멸 | 소멸 |
+| 닫기 | `stop`이나 소멸. 다시 열지 못한다 | `close`나 소멸. `close`한 재생기는 다시 연다 |
 
-`video_frame_player`를 `logic_driver`의 멤버로 두면 driver의 소멸은 논리 스레드에서 일어나지 않는다. 닫는 메시지를 처리할 때 재생기를 없앤다.
+`video_frame_player`를 `logic_driver`의 멤버로 두면 driver의 소멸은 논리 스레드에서 일어나지 않는다. 닫는 메시지를 처리할 때 `close()`한다. Windows의 `open`이 한 COM 초기화는 연 스레드에서 되돌려야 하기 때문이다. 닫은 재생기는 쥔 것이 없어 어느 스레드에서 없애도 된다.
+
+두 재생기 모두 조작과 닫기를 부른 스레드가 계약과 맞는지 Debug 빌드가 assert한다.
 
 ### 실행 방법
 
@@ -62,7 +64,7 @@ $player = '.\build\vs2026-examples-release\examples\Release\luil_video.exe'
 
 ## macOS
 
-같은 공개 헤더(`luil::win32` 이름 공간의 `media_player`·`video_frame_player`)를 macOS에서 AVFoundation으로 세운다. 앱 코드와 예제의 화면·driver는 고치지 않는다. 몸은 [`media_player_macos.mm`](../src/macos/media_player_macos.mm)·[`video_frame_player_macos.mm`](../src/macos/video_frame_player_macos.mm)이고, 상태 짝·시각 변환·장 크기·URL 판별은 AppKit을 모르는 [`media_rules`](../src/macos/media_rules.h)다.
+같은 공개 헤더(`luil::win32` 이름 공간의 `media_player`·`video_frame_player`)를 macOS에서 AVFoundation으로 세운다. 장 재생기 `video_frame_player`는 iOS에서도 macOS와 같은 몸으로 짓고, 표면 재생기 `media_player`는 iOS와 Android에 없다. 앱 코드와 예제의 화면·driver는 고치지 않는다. 몸은 [`media_player_macos.mm`](../src/macos/media_player_macos.mm)·[`video_frame_player_macos.mm`](../src/macos/video_frame_player_macos.mm)이고, 상태 짝·시각 변환·장 크기·URL 판별은 AppKit을 모르는 [`media_rules`](../src/macos/media_rules.h)다.
 
 | 경계 | Windows | macOS |
 | --- | --- | --- |
