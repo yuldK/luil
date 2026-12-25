@@ -23,7 +23,7 @@ static_cast<void>(luil::erase_secret(u8"my-app", u8"server/admin"));
   - `failed`(입력이 잘못됐거나 OS가 거절했다. 진단 글이 이유를 담는다);
   - `already_exists`(Windows 이전에서 새 항목이 이미 있다).
 - 지울 항목이 없으면 `not_found`다. 앱이 "이미 없다"를 실패와 가를 수 있다.
-- 동기 호출이다. Android에서는 Keystore 호출이 수십 ms까지 걸리므로 UI thread에서 부르지 않는다.
+- 동기 호출이다. OS 저장소의 답을 기다리므로 UI thread에서 부르지 않는다.
 - 값은 이 기기·이 사용자에게만 열린다. 백업·동기화로 다른 기기에 옮겨 가는 것을 바라는 값은 이 저장소에 두지 않는다.
 
 ## Windows

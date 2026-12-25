@@ -105,7 +105,7 @@ inline constexpr std::size_t max_clipboard_image_bytes { 256u * 1024u * 1024u };
 
 **알파(읽기).** 알파 마스크가 있으면 곱하지 않은 값으로 읽는다. 32비트 `BI_RGB`는 넷째 바이트를 알파로 보되, 모든 픽셀이 0이면 불투명으로 본다. 그 바이트를 비워 두는 앱이 흔해 그대로 읽으면 그림이 사라진다. 알파 마스크가 있는 `BI_BITFIELDS`도 모든 알파가 0이면 같은 규칙을 따른다(결정 11). 곱한 값을 넣는 앱을 가려내는 규칙은 두지 않는다.
 
-**thread와 비용.** 넣기와 읽기는 UI thread에서 돈다. 넣기는 픽셀 복사와 BGRA 옮기기라 큰 그림(수천만 화소)은 수십 ms다. 읽기는 블록 복사뿐이고 풀기는 앱이 logic thread에서 한다. PNG 인코딩도 앱이 logic thread에서 한다(결정 2).
+**thread와 비용.** 넣기와 읽기는 UI thread에서 돈다. 넣기는 픽셀 복사와 BGRA 옮기기라 큰 그림(수천만 화소)은 frame 하나를 넘긴다. 읽기는 블록 복사뿐이고 풀기는 앱이 logic thread에서 한다. PNG 인코딩도 앱이 logic thread에서 한다(결정 2).
 
 **변화 알림.** Win32 `post_clipboard_change`(application_window_requests.cpp)가 `has_image`를 채운다. 등록 형식 "PNG"나 `CF_DIB`가 있으면 참이다. `CF_BITMAP`만 넣은 앱도 OS가 `CF_DIB`를 지어 주므로 잡힌다. Android는 지금처럼 알림이 없다. `OnPrimaryClipChangedListener`는 인터페이스라 Java 구현이 든다.
 

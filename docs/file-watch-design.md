@@ -172,7 +172,7 @@ namespace luil {
 
 **3. 범위와 기본값.** `add`가 `folder`·`subtree`·`file` 가운데 하나를 받고 기본값은 없다. 앱이 고르는 비용을 의식하게 하기 위해서다. Android의 `subtree`는 폴더마다 watch를 걸어 `max_user_watches`에 묶인다.
 
-**4. 디바운스 값.** `settle` 100 ms, `max_delay` 1000 ms, `max_changes` 4096이 기본이다. 편집기 저장은 수 ms 안에 끝나고, 쉬지 않고 쓰는 로그도 1초마다 보인다. 백신·색인기가 그 뒤에 건드리면 묶음이 하나 더 온다.
+**4. 디바운스 값.** `settle` 100 ms, `max_delay` 1000 ms, `max_changes` 4096이 기본이다. `settle`은 편집기의 저장 한 번이 낸 여러 이벤트를 한 묶음에 모으려는 값이고, 쉬지 않고 쓰는 로그도 1초마다 보인다. 백신·색인기가 그 뒤에 건드리면 묶음이 하나 더 온다.
 
 **5. Android 범위.** 앱 전용 저장소만 보장한다. 앱이 쓰는 설정과 자원이 거기에 있다. 공유 저장소는 받되 보장하지 않으므로 다른 앱의 변경을 놓칠 수 있다.
 
@@ -223,7 +223,7 @@ namespace luil {
   - 지금 있는 이름: 바로 앞이 같은 파일 번호의 옛 이름이면 새 이름(`moved_to`)이다. FSEvents는 옛 이름·새 이름을 이어 준다. 아니면 이 감시가 이미 본 이름은 modified(지우고 다시 만들었거나 덮어쓴 이름 바꿈도 순 변화는 고침이다), 처음 보는 이름은 `ItemCreated`나 `ItemRenamed`가 있으면 created, 없으면 modified다.
   - 본 이름은 감시마다 65536개까지 쥔다. 넘으면 잊고, 잊은 이름의 다음 고침은 created로 올 수 있다. 감시를 걸기 직전에 만든 파일도 표지가 남아 첫 고침이 created로 올 수 있다. 둘 다 "다시 읽어라"라 앱의 일은 같다.
   - 아주 짧게 생겼다 사라진 이름은 한 이벤트(`Created | Removed`)로 와 removed로 낸다. 감시 전부터 있던 파일의 지움을 놓치지 않으려고 이쪽을 고른다. 앱이 본 적 없는 이름의 removed가 올 수 있다.
-- 이벤트는 fseventsd를 거쳐 와 바쁠 때 수백 ms 늦는다. `remove`는 끝 묶음을 짓기 전에 `FSEventStreamFlushSync`로 그때까지의 이벤트를 받아 처리한다. 끝 묶음에 `remove` 앞의 변경이 실린다.
+- 이벤트는 fseventsd를 거쳐 와 바쁠 때 늦게 온다. `remove`는 끝 묶음을 짓기 전에 `FSEventStreamFlushSync`로 그때까지의 이벤트를 받아 처리한다. 끝 묶음에 `remove` 앞의 변경이 실린다.
 - 같은 늦음 때문에 `kFSEventStreamEventIdSinceNow`여도 `add` 앞에 만든 것의 만듦이 `add` 뒤에 온다(여러 test가 함께 돌 때, 이벤트 번호도 시작 뒤의 것이다). 남으면 뒤의 이름 바꿈이 합치기 표대로 created로 바뀐다. `add`는 `FSEventStreamStart` 뒤 `FSEventStreamFlushSync`로 쌓인 것을 받아 버린다. 그래도 fseventsd의 밀린 몫은 더 늦게 올 수 있어, 지금 없는 이름의 만듦뿐인 이벤트와, 처음 보는 이름인데 ctime이 감시 직전보다 앞선 것도 버린다. ctime은 만듦·고침·이름 바꿈·복사가 새로 하고 앱이 되돌릴 수 없어, Finder 복사처럼 만든 때·고친 때를 옮겨 온 파일도 감시 뒤의 것으로 본다. 나노초가 0인 거친 시각(HFS+·FAT)은 2초를 두고 견준다.
 - 뿌리가 지워지거나 옮겨지면(`RootChanged`, 뿌리 볼륨의 `Unmount`) `lost`다. `MustScanSubDirs`·`UserDropped`·`KernelDropped`는 그 감시의 rescan이다.
 - `stop`은 thread를 join한 뒤 stream을 queue에서 멈추고(`Stop`·`Invalidate`·`Release`) queue가 그 일을 마치기를 `stop_budget` 안에서 기다린다. 콜백이 닿는 몫은 stream의 `info`가 함께 쥐어, 넘겨도 늦은 콜백이 부서진 감시자를 만지지 않는다.
