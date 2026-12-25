@@ -213,6 +213,46 @@ TEST_CASE("The workbench assembles without duplicate or unarranged elements", "[
     REQUIRE(changes(tree).body().model().size() == 45u);
 }
 
+TEST_CASE("A window too low for the workbench scrolls the page instead of stacking its parts on each other", "[demo][workbench][scroll]")
+{
+    demo::workbench_page page {};
+    const auto bottom_of = [](const luil::ui_tree& tree, std::u8string owner) {
+        const luil::ui_element* const found { tree.find(workbench(std::move(owner))) };
+        REQUIRE(found != nullptr);
+        return found->bounds().y + found->bounds().height;
+    };
+    const auto page_area = [](const luil::ui_tree& tree) {
+        return dynamic_cast<const luil::scroll_area_element*>(tree.find({ luil::ui_element_kind::scroll_area, u8"workbench-page" }));
+    };
+    // 페이지가 높이를 셀 때와 같은 기본 측정기로 놓는다.
+    const auto window_of = [&page](const float height) {
+        return luil::make_arranged_tree(page.build(1000.0f, height, 1.0f), { 0.0f, 0.0f, 1000.0f, height }, 1.0f);
+    };
+    // 다 드는 창에서는 흘리는 영역이 없다.
+    REQUIRE(page_area(window_of(700.0f)) == nullptr);
+
+    const luil::ui_tree low { window_of(400.0f) };
+    const luil::scroll_area_element* const area { page_area(low) };
+    REQUIRE(area != nullptr);
+    REQUIRE(area->access_name() == u8"변경 작업대");
+    REQUIRE(area->metrics().overflowing());
+    REQUIRE(low.duplicate_ids().empty());
+    const luil::ui_element* const form { low.find(workbench(u8"form")) };
+    REQUIRE(form != nullptr);
+    REQUIRE(bottom_of(low, u8"diff-panel") <= form->bounds().y);
+    REQUIRE(bottom_of(low, u8"tree-panel") <= form->bounds().y);
+    // 양식 아래의 여백까지가 내용이다.
+    REQUIRE(bottom_of(low, u8"form") + demo::page_padding.bottom == area->metrics().content_height);
+
+    // 끝까지 흘리면 양식이 창 안에 선다.
+    const float form_top { form->bounds().y };
+    const float distance { area->metrics().maximum_scroll };
+    REQUIRE(page.handle(luil::app_message { demo::workbench_page_scroll_intent { distance } }));
+    const luil::ui_tree scrolled { window_of(400.0f) };
+    REQUIRE(scrolled.find(workbench(u8"form"))->bounds().y == form_top - distance);
+    REQUIRE(bottom_of(scrolled, u8"form") <= 400.0f);
+}
+
 TEST_CASE("The changes table names its header and horizontal bar and keeps the end band off the vertical bar", "[demo][workbench]")
 {
     demo::workbench_page page {};

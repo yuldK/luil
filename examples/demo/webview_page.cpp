@@ -348,7 +348,7 @@ namespace demo {
         config.padding = page_padding;
         auto column { std::make_unique<luil::stack_element>(luil::ui_element_id { kind_layout, u8"webview" }, config) };
         add_page_header(*column, page_webview, u8"webview-hint", u8"탭마다 그리는 쪽이 다르다 — HTML은 웹뷰가, 글과 그림은 앱이 그린다.");
-        column->add(std::make_unique<luil::tab_bar_element>(std::move(bar)), 34.0f);
+        column->add(std::make_unique<luil::tab_bar_element>(std::move(bar)), text_row_height(app_metrics().body_font_size, 34.0f));
         column->add_gap(6.0f);
 
         // 정책 스위치 하나다. 확인란은 스스로 바뀌지 않는다 — **바뀐 뒤의 상태**를

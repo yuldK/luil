@@ -71,6 +71,12 @@ namespace demo {
         std::u8string key {};
     };
 
+    // 창에 다 들지 않는 작업대를 흘린다.
+    struct workbench_page_scroll_intent
+    {
+        float delta { 0.0f };
+    };
+
     struct workbench_tree_scroll_intent
     {
         float delta { 0.0f };
@@ -403,12 +409,17 @@ namespace demo {
         void query_authors(std::chrono::steady_clock::time_point now);
         void set_author(std::u8string text);
 
+        // 이 폭에 세운 페이지의 줄들이다. 흘리는 영역에 담기 전의 모습이다.
+        [[nodiscard]] std::unique_ptr<luil::ui_element> make_content(float width, float scale);
         [[nodiscard]] std::unique_ptr<luil::ui_element> make_header(float width, float scale);
         [[nodiscard]] std::unique_ptr<luil::ui_element> make_history_bar();
         [[nodiscard]] std::unique_ptr<luil::ui_element> make_tree_panel();
         [[nodiscard]] std::unique_ptr<luil::ui_element> make_changes_table();
         [[nodiscard]] std::unique_ptr<luil::ui_element> make_diff_panel();
         [[nodiscard]] std::unique_ptr<luil::ui_element> make_form();
+
+        // 페이지가 창에 다 들지 않을 때 흘린 거리다 (논리 픽셀).
+        float page_scroll_ { 0.0f };
 
         // 저장소 계층의 앱 상태다.
         std::vector<luil::tree_node> repository_ {};

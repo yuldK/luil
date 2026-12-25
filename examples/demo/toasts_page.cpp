@@ -406,7 +406,7 @@ namespace demo {
             if (bars_open_[bar_index(severity)] == false)
                 continue;
             luil::info_bar_config bar { make_info_bar(severity) };
-            const float bar_height { luil::info_bar_element::measure(bar, luil::measure_context { .scale = scale }, bar_width).height };
+            const float bar_height { luil::info_bar_element::measure(bar, luil::measure_context { .scale = scale, .style = app_style() }, bar_width).height };
             page.add(std::make_unique<luil::info_bar_element>(std::move(bar)), luil::stack_item { .length = bar_height, .fit = true });
             page.gap(8.0f);
         }
