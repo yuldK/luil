@@ -20,6 +20,20 @@ namespace luil::net {
     //    적힌 사유가 이기는 것은 부르는 쪽의 일이다 (`finish_and_close`가 그 걸쇠다).
     [[nodiscard]] http_error make_winhttp_error(unsigned long code, unsigned long secure_flags);
 
+    // WebSocket 전송이 실패한 때다. 시한을 넘겼을 때의 글이 이것으로 갈린다.
+    enum class websocket_phase
+    {
+        // 연결과 upgrade를 하는 중이다.
+        opening,
+        // 열린 뒤의 받기·보내기·닫기다.
+        opened,
+    };
+
+    // WebSocket 전송이 받은 코드 하나를 오류 값으로 옮긴다. HTTP의 표보다 성기다.
+    //  - 시한을 넘긴 것만 `timed_out`이다. 앱이 다시 시도할지를 이것으로 가르고, 글도 다른 플랫폼의 전송과 같다.
+    //  - 그 밖은 TLS 실패도 `system_error`다. 네 플랫폼의 전송이 그렇게 답한다. 까닭은 `native_error`의 코드가 말한다.
+    [[nodiscard]] http_error make_winhttp_websocket_error(unsigned long code, websocket_phase phase);
+
     // 보안 실패 깃발을 사람이 읽을 목록으로 푼다 (빈 깃발이면 빈 글이다).
     [[nodiscard]] std::u8string describe_secure_failure(unsigned long secure_flags);
 }
