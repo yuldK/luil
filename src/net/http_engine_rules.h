@@ -229,6 +229,47 @@ namespace luil::net {
         return status == 301 || status == 302 || status == 303 || status == 307 || status == 308;
     }
 
+    enum class redirect_action
+    {
+        // 다음 요청을 보낸다.
+        follow,
+        // 따라가지 않는다. 이 답이 그대로 답이다.
+        answer,
+        // 따라갈 걸음이지만 `max_redirects`를 넘었다.
+        too_many,
+    };
+
+    struct redirect_step
+    {
+        redirect_action action { redirect_action::answer };
+        // 다음 요청의 동사다. `follow`일 때만 뜻이 있다.
+        http_method method { http_method::get };
+    };
+
+    // 재지정을 스스로 따라가는 백엔드의 한 걸음 판정이다. `followed`는 지금까지 따라간 횟수다.
+    //  - **동사를 횟수보다 먼저 본다.** 따라가지 않는 걸음(확장 메서드의 303)은 횟수에 세지 않으므로, 상한에 닿은 채
+    //    만나도 그 303이 답이다.
+    //  - 정책(`http_redirect_policy`), 몸 있는 요청, 갈 수 없는 주소는 부르는 쪽이 먼저 거른다.
+    [[nodiscard]] inline redirect_step decide_redirect(const http_method method, const int status, const int followed, const int max_redirects) noexcept
+    {
+        if (is_redirect_status(status) == false)
+            return { redirect_action::answer, method };
+        const std::optional<http_method> next { redirected_method(method, status) };
+        if (next.has_value() == false)
+            return { redirect_action::answer, method };
+        return { followed >= max_redirects ? redirect_action::too_many : redirect_action::follow, *next };
+    }
+
+    // 이 걸음이 GET으로 다시 묻는 것이라 앱이 단 `Content-Type`을 떼는가. HEAD 밖의 303(GET이 만난 303도 든다)과
+    // POST의 301·302다. 몸 없는 요청에 몸의 형을 말하는 헤더는 뜻이 없고, WinHTTP가 이 걸음에서 떼며 끌 길이 없어
+    // 다른 백엔드가 맞춘다. 다른 헤더는 건드리지 않는다.
+    [[nodiscard]] inline bool redirect_drops_content_type(const http_method method, const int status) noexcept
+    {
+        if (status == 303)
+            return method != http_method::head && method != http_method::extension;
+        return (status == 301 || status == 302) && method == http_method::post;
+    }
+
     // 몸이 오는 답인가. HEAD와 1xx·204·304의 답에는 몸이 없다 — 그 `Content-Length`는 오지 않을 몸의 크기라 상한과
     // 견주지 않는다.
     [[nodiscard]] inline bool response_has_body(const http_method method, const int status) noexcept
@@ -384,5 +425,17 @@ namespace luil::net {
     [[nodiscard]] inline bool same_origin(const url_origin& left, const url_origin& right) noexcept
     {
         return left.valid && right.valid && left.secure == right.secure && left.port == right.port && same_ascii_ci(left.host, right.host);
+    }
+
+    // 우리가 가른 호스트와 플랫폼의 해석기가 읽은 호스트가 같은가. 접속할 곳은 플랫폼이 정하므로, 다르면 부르는 쪽은 다른
+    // 출처로 보고 앱의 헤더를 지운다.
+    //  - IPv6의 대괄호는 해석기에 따라 붙기도 빠지기도 해 양쪽에서 뗀다. 대소문자는 접는다.
+    //  - 어느 쪽이든 비었으면 다르다. 읽지 못한 것을 같다고 하면 비밀이 새는 쪽으로 틀린다.
+    [[nodiscard]] inline bool same_host(std::u8string_view parsed, std::u8string_view platform) noexcept
+    {
+        for (std::u8string_view* const host : { &parsed, &platform })
+            if (host->size() >= 2u && host->front() == u8'[' && host->back() == u8']')
+                *host = host->substr(1u, host->size() - 2u);
+        return parsed.empty() == false && same_ascii_ci(parsed, platform);
     }
 }
