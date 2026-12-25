@@ -4,6 +4,7 @@
 #include "win32/window_messages.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/reporters/catch_reporter_event_listener.hpp>
 #include <catch2/reporters/catch_reporter_registrars.hpp>
 
@@ -119,6 +120,8 @@ namespace {
         std::function<void(luil::app_host&)> on_start {};
         // 시작 훅이 던진다. `run`을 부른 쪽까지 나가야 하므로 `guarded`로 붙들지 않는다.
         bool start_throws { false };
+        // 시작 훅이 주 창을 부순다. `start_throws`와 함께면 부순 뒤에 던진다.
+        bool start_destroys { false };
         std::function<void(luil::app_host&, const luil::app_ui_command&)> on_command {};
         // 통지마다 부른다. 답이 `on_runtime_failure`의 답이다.
         std::function<bool(luil::app_host&, const luil::runtime_failure&)> on_failure {};
@@ -141,6 +144,8 @@ namespace {
 
         void on_started(luil::app_host& host) override
         {
+            if (start_destroys)
+                DestroyWindow(window);
             if (start_throws)
                 throw std::runtime_error { "start" };
             if (on_start != nullptr)
@@ -686,8 +691,12 @@ TEST_CASE("A start hook that throws reaches the caller of the run and leaves not
         return SUCCEEDED(answer) && qualifier != APTTYPEQUALIFIER_IMPLICIT_MTA;
     };
     const bool before { apartment() };
+    // 던지기 전에 훅이 창을 부쉈어도 같다. 창의 파괴가 종료 신호를 남긴다.
+    const bool destroys { GENERATE(false, true) };
+    CAPTURE(destroys);
     failure_probe probe {};
     probe.start_throws = true;
+    probe.start_destroys = destroys;
     probe.exercise = [](luil::app_host& host) { host.post_ui_command(luil::ui_command::application_exit); };
 
     std::string caught {};
@@ -703,7 +712,7 @@ TEST_CASE("A start hook that throws reaches the caller of the run and leaves not
     CHECK(IsWindow(probe.window) == FALSE);
     CHECK(probe.order == std::vector<std::string> { "destroying" });
     CHECK(apartment() == before);
-    // 남은 종료 신호는 이 thread에서 다시 띄운 창을 곧바로 끝낸다.
+    // 남은 종료 신호는 이 thread에서 다시 띄운 창을 곧바로 끝낸다. `run`이 던지면 probe의 청소를 지나지 않는다.
     MSG message {};
     CHECK(PeekMessageW(&message, nullptr, WM_QUIT, WM_QUIT, PM_REMOVE) == FALSE);
 
