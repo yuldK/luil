@@ -1,4 +1,5 @@
 #include "net/winhttp/winhttp_handle.h"
+#include "net/winhttp/winhttp_session.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -9,6 +10,7 @@
 #include <future>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <thread>
 #include <utility>
 
@@ -306,4 +308,49 @@ TEST_CASE("a WinHTTP handle nobody uses closes at once, and one attached after t
         }
         CHECK(log.wait_closing());
     }
+}
+
+namespace {
+    // 요청 손잡이에 적힌 proxy 접근 방식이다. 읽지 못하면 빈 값이다.
+    [[nodiscard]] std::optional<DWORD> proxy_access(const HINTERNET request)
+    {
+        WINHTTP_PROXY_INFO info {};
+        DWORD size { sizeof(info) };
+        if (WinHttpQueryOption(request, WINHTTP_OPTION_PROXY, &info, &size) == FALSE)
+            return std::nullopt;
+        if (info.lpszProxy != nullptr)
+            GlobalFree(info.lpszProxy);
+        if (info.lpszProxyBypass != nullptr)
+            GlobalFree(info.lpszProxyBypass);
+        return info.dwAccessType;
+    }
+}
+
+// 요청에 적은 직접 연결은 proxy 해석을 건너뛰게 해 보낸 직후의 닫기를 지킨다. 되돌이 서버에는 이것 없이도 이어져 왕복으로는
+// 드러나지 않으므로 손잡이의 값을 본다. 자동 proxy 세션의 요청은 부르기 전에도 같은 값으로 읽혀 갈리지 않으므로 proxy를 적은 세션을 연다.
+// 함수만 잠근다: HTTP와 WebSocket의 요청이 이것을 부르는지는 요청 손잡이를 볼 길이 없어 보지 못한다.
+TEST_CASE("a WinHTTP request connected directly overrides the proxy setting of its session", "[net][winhttp]")
+{
+    struct closer
+    {
+        void operator()(void* const handle) const noexcept
+        {
+            static_cast<void>(WinHttpCloseHandle(handle));
+        }
+    };
+    using owned_handle = std::unique_ptr<void, closer>;
+
+    // 요청을 보내지 않으므로 이 주소로는 아무것도 나가지 않는다.
+    const owned_handle session {
+        WinHttpOpen(L"luil test", WINHTTP_ACCESS_TYPE_NAMED_PROXY, L"127.0.0.1:9", WINHTTP_NO_PROXY_BYPASS, WINHTTP_FLAG_ASYNC),
+    };
+    REQUIRE(session != nullptr);
+    const owned_handle connection { WinHttpConnect(session.get(), L"127.0.0.1", 80, 0) };
+    REQUIRE(connection != nullptr);
+    const owned_handle request { WinHttpOpenRequest(connection.get(), L"GET", L"/", nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, 0) };
+    REQUIRE(request != nullptr);
+    REQUIRE(proxy_access(request.get()).value_or(0) == WINHTTP_ACCESS_TYPE_NAMED_PROXY);
+
+    luil::net::connect_winhttp_request_directly(request.get());
+    CHECK(proxy_access(request.get()).value_or(0) == WINHTTP_ACCESS_TYPE_NO_PROXY);
 }
