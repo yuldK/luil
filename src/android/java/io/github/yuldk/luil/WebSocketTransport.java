@@ -32,6 +32,8 @@ import javax.net.ssl.SSLSocketFactory;
 public final class WebSocketTransport {
     // 이만큼 받는 것이 없으면 ping을 보내고, 다시 이만큼 기다려도 아무것도 없으면 끊긴 연결로 본다.
     private static final long KEEPALIVE = TimeUnit.SECONDS.toNanos(30);
+    // 메시지가 한도를 넘었다고 `receive`가 알리는 첫 바이트다. opcode는 4비트라 겹치지 않는다. native도 같은 값을 쓴다.
+    private static final byte TOO_LARGE = 16;
 
     private final Object sendLock = new Object();
     private final SecureRandom random = new SecureRandom();
@@ -326,7 +328,8 @@ public final class WebSocketTransport {
     }
 
     // Leading byte is the completed message opcode (1/2/8). Control frames never escape this class.
-    // keepalive에 답이 없어 끊었으면 예외 대신 null을 돌려준다.
+    // keepalive에 답이 없어 끊었으면 예외 대신 null을, 메시지가 한도를 넘으면 `TOO_LARGE` 한 바이트를 돌려준다. 한도를 넘긴
+    // 뒤에는 읽다 만 frame이 남아 다시 부를 수 없다.
     public byte[] receive() throws Exception {
         try {
             return message();
@@ -358,8 +361,13 @@ public final class WebSocketTransport {
                 if (length < 65536) throw new IOException("Noncanonical frame length");
             }
             boolean control = opcode >= 8;
-            if (control && (!fin || length > 125)) throw new IOException("Invalid control frame");
-            if (!control && length > limit - message.size()) throw new IOException("WebSocket message exceeds its limit");
+            if (control && (opcode > 10 || !fin || length > 125)) throw new IOException("Invalid control frame");
+            // 틀을 어긴 frame을 한도 초과로 알리지 않게 길이보다 먼저 본다.
+            if (opcode == 1 || opcode == 2) {
+                if (kind != 0) throw new IOException("Unexpected new message during fragmentation");
+                kind = opcode;
+            } else if (!control && (opcode != 0 || kind == 0)) throw new IOException("Invalid continuation frame");
+            if (!control && length > limit - message.size()) return new byte[] { TOO_LARGE };
             byte[] payload = read((int) length);
             if (opcode == 9) { frame(payload, 10); continue; }
             if (opcode == 10) continue;
@@ -377,10 +385,6 @@ public final class WebSocketTransport {
                 System.arraycopy(payload, 0, result, 1, payload.length);
                 return result;
             }
-            if (opcode == 1 || opcode == 2) {
-                if (kind != 0) throw new IOException("Unexpected new message during fragmentation");
-                kind = opcode;
-            } else if (opcode != 0 || kind == 0) throw new IOException("Invalid continuation frame");
             message.write(payload);
             if (fin) {
                 byte[] bytes = message.toByteArray();

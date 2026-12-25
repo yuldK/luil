@@ -160,6 +160,7 @@ auto client = luil::net::websocket_client::create(
 
 `opened` 뒤부터 `send_text`·`send_binary`를 받는다. `false`면 큐 상한·연결 상태 때문에 받아들이지 않은 것이다.
 기본 메시지와 대기 바이트 상한은 각각 8 MiB, 대기 개수는 64다. 메시지 상한의 허용 최댓값은 64 MiB다.
+상한을 넘는 메시지를 받으면 배달하지 않고 연결을 끊는다. 네 플랫폼 모두 `closed`의 `error.kind`가 `body_too_large`다.
 UTF-8, close code/길이, Android frame 길이·mask·continuation·control 규칙을 확인한다.
 Windows는 WinHTTP가 framing과 ping/pong을 맡고 Android는 Java 전송부가 맡는다. macOS·iOS는 `NSURLSessionWebSocketTask`가 조각 재조립과 ping/pong을 맡는다.
 Windows의 TLS 하한, proxy 대체, cookie·통합 인증 규칙은 HTTP client와 같다 ([HTTP client](http-client-design.md#tls와-trust-boundary)).

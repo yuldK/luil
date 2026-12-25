@@ -157,6 +157,9 @@ namespace luil::net {
                 env->GetByteArrayRegion(data, 0, 1, &kind);
                 if (raised(*env))
                     return fail(*env, error);
+                // 전송부는 메시지가 한도를 넘으면 예외 대신 이 표지를 돌려준다.
+                if (kind == message_too_large)
+                    return too_large(error);
                 // 종료 코드는 두 바이트다. 데이터가 한도까지 찼어도 종료 프레임은 별도로 받는다.
                 const auto size { static_cast<std::size_t>(length - 1) };
                 if (kind == 8)
@@ -164,8 +167,10 @@ namespace luil::net {
                     if (size == 1 || size > 125)
                         return fail(error);
                 }
-                else if ((kind != 1 && kind != 2) || size > limit)
+                else if (kind != 1 && kind != 2)
                     return fail(error);
+                else if (size > limit)
+                    return too_large(error);
                 packet.bytes.resize(size);
                 if (size != 0)
                 {
@@ -316,6 +321,15 @@ namespace luil::net {
                 return false;
             }
 
+            // 메시지가 한도를 넘었다. 다른 플랫폼과 같은 종류와 글로 알린다.
+            static bool too_large(http_error& error)
+            {
+                error = { .kind = http_error_kind::body_too_large, .message = u8"WebSocket message exceeds its limit." };
+                return false;
+            }
+
+            // Java `WebSocketTransport.TOO_LARGE`와 같은 값이다.
+            static constexpr jbyte message_too_large { 16 };
             static constexpr std::u8string_view operation_failed { u8"Android WebSocket operation failed." };
 
             // Java를 부르지 못했거나 Java의 답이 틀을 어긴 실패다. 걸린 예외가 없을 때 쓴다.
