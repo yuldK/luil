@@ -366,8 +366,41 @@ $web_address_prefix_pattern = [regex]::new(
     '(?<![A-Za-z0-9+.-])(?i:https?|wss?)://[^/\\\s"''<>,;=()\[\]{}|]+(?:/[^\s"''<>,;=()\[\]{}|]*)?\z')
 $token_breaks = [char[]]@(' ', "`t", "`r", "`n", '"', "'", '<', '>')
 
+# 저장소 안의 상대 경로(`../demo/home/guide`)에 든 마디도 홈 폴더가 아니다.
+#  - 앞에 이어 쓴 글자가 경로 마디뿐일 때만 그렇게 본다. `/`로 시작하거나 `:`, `$`, `~`가 들면 절대 경로다.
+#  - `-I/home/…`처럼 옵션에 붙여 쓴 경로와 드라이브 문자 마디(`mnt/c/Users/…`)는 이 기기의 경로다.
+#  - 글자는 ASCII만 받는다. 한글 문장에 빈칸 없이 붙여 쓴 경로를 상대 경로로 읽지 않는다.
+$relative_prefix_pattern = [regex]::new(
+    '^(?!(?:.*/)?[A-Za-z]\z)(?:\.{1,2}|[A-Za-z0-9_.][A-Za-z0-9_.-]*)(?:/[A-Za-z0-9_.-]+)*\z')
+$path_breaks = [char[]]($token_breaks + [char[]]@('`', '(', ')', '[', ']', '{', '}', ',', ';', '=', '|'))
+
+# 그 상대 경로가 저장소를 벗어나면(`../../../home/…`) 이 기기의 홈 폴더를 가리킬 수 있어 상대 경로로 치지 않는다.
+function Test-RepositoryRelativePrefix {
+    param(
+        [Parameter(Mandatory)]
+        [string]$root,
+
+        [Parameter(Mandatory)]
+        [string]$path,
+
+        [Parameter(Mandatory)]
+        [AllowEmptyString()]
+        [string]$prefix
+    )
+
+    if (-not $relative_prefix_pattern.IsMatch($prefix)) {
+        return $false
+    }
+    $target = [System.IO.Path]::GetFullPath($prefix, [System.IO.Path]::GetDirectoryName($path))
+    $relative = Get-RelativeKey -root $root -path $target
+    return -not ($relative -eq '..' -or $relative.StartsWith('../') -or [System.IO.Path]::IsPathRooted($relative))
+}
+
 function Add-HomePathErrors {
     param(
+        [Parameter(Mandatory)]
+        [string]$root,
+
         [Parameter(Mandatory)]
         [string]$path,
 
@@ -387,11 +420,16 @@ function Add-HomePathErrors {
     $text = [System.Text.Encoding]::UTF8.GetString($bytes)
     foreach ($match in $home_path_pattern.Matches($text)) {
         $account = $match.Groups[1].Value
-        if ($made_up_accounts -contains $account) {
+        if ($made_up_accounts -ccontains $account) {
             continue
         }
         $token_start = if ($match.Index -gt 0) { $text.LastIndexOfAny($token_breaks, $match.Index - 1) + 1 } else { 0 }
         if ($web_address_prefix_pattern.IsMatch($text.Substring($token_start, $match.Index - $token_start))) {
+            continue
+        }
+        $path_start = if ($match.Index -gt 0) { $text.LastIndexOfAny($path_breaks, $match.Index - 1) + 1 } else { 0 }
+        if ($match.Value.StartsWith('/') -and
+            (Test-RepositoryRelativePrefix -root $root -path $path -prefix $text.Substring($path_start, $match.Index - $path_start))) {
             continue
         }
         $line_number = 1 + ([regex]::Matches($text.Substring(0, $match.Index), "`n")).Count
@@ -484,7 +522,7 @@ foreach ($key in $repository_keys) {
     $path = Join-Path $resolved_root $key
     # 서브모듈의 자리와, 지웠지만 아직 커밋하지 않은 파일은 읽을 것이 없다.
     if (Test-Path -LiteralPath $path -PathType Leaf) {
-        Add-HomePathErrors -path $path -relative $key -errors $errors
+        Add-HomePathErrors -root $resolved_root -path $path -relative $key -errors $errors
     }
 }
 
