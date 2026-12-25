@@ -128,7 +128,6 @@ namespace luil {
         //    번호로 부른 레이어(displacement map)와 매트로 쓴 레이어는 부른 쪽 안에서 지어진다.
         constexpr std::size_t maximum_lottie_depth { 256 };
         // 효과와 레이어 스타일 하나를 몇 단으로 세는가. 그리는 도중에 그 레이어를 안에서 다시 그리는 효과가 있다.
-        // 그림자처럼 놓일 자리를 넓히는 것은 앞의 것을 넓어진 면에 다시 그려, 이은 수의 세제곱으로 일이 는다.
         constexpr std::size_t lottie_effect_depth { 8 };
         // GPU에 바로 그리는 장면에서 그리기 하나에 모일 수 있는 색 표의 상한이다. 넘으면 CPU 표면에 그린다.
         //
@@ -154,6 +153,9 @@ namespace luil {
         constexpr double maximum_lottie_copies { 1024.0 };
         constexpr double maximum_lottie_star_points { 100000.0 };
         constexpr double lottie_box_points { 8.0 };
+        // 한 레이어에 이어 건 흐림과 그림자다. 하나마다 앞의 것을 더 넓어진 면에 다시 그려, 일이 이은 수의 세제곱으로
+        // 는다. 그 세제곱에 이 값을 곱한 만큼을 객체 수에 더한다. SVG의 `svg_blur_elements`와 같은 값이다.
+        constexpr double lottie_spread_objects { 256.0 };
         // 훑는 동안 접었는지를 묻는 간격이다.
         constexpr std::size_t lottie_scan_cancel_bytes { 1u << 20 };
 
@@ -670,6 +672,9 @@ namespace luil {
                 bool control_type { false };
                 bool control_name { false };
                 bool drawn_effect { false };
+                // `effect`와 `style`이 놓일 자리를 밖으로 넓히는가와, `layer`에 건 그런 것의 수다.
+                bool spreads { false };
+                std::size_t spread_count { 0 };
                 // `effect`가 더하는 색 표, 셰이더가 읽는 그림과 레이어의 수, 그리고 그 효과의 이름이다.
                 std::size_t tables { 0 };
                 std::size_t shader_children { 0 };
@@ -778,6 +783,8 @@ namespace luil {
                     frame.link.unit = current;
                     frame.link.wraps = frame.wraps;
                     unit.tables = frame.tables;
+                    const double spreads { static_cast<double>(frame.spread_count) };
+                    count_work(spreads * spreads * spreads * lottie_spread_objects);
                     layers.push_back(std::move(frame.link));
                     stack.back().tangled = stack.back().tangled || frame.tangled;
                 }
@@ -795,6 +802,7 @@ namespace luil {
                     json_frame& layer { stack[stack.size() - 2] };
                     layer.wraps += lottie_effect_depth;
                     layer.tables += frame.tables;
+                    layer.spread_count += frame.spreads ? 1 : 0;
                     if (frame.displacement && frame.displaced.value.has_value())
                         layer.link.displacements.push_back(*frame.displaced.value);
                     // 다른 효과의 첫 값은 번호가 아니라 흔히 실수다.
@@ -803,7 +811,9 @@ namespace luil {
                 }
                 else if (frame.role == json_role::style)
                 {
-                    stack[stack.size() - 2].wraps += lottie_effect_depth;
+                    json_frame& layer { stack[stack.size() - 2] };
+                    layer.wraps += lottie_effect_depth;
+                    layer.spread_count += frame.spreads ? 1 : 0;
                 }
                 else if (frame.role == json_role::shape)
                 {
@@ -894,6 +904,7 @@ namespace luil {
                         json_frame& effect { stack.back() };
                         (effect_control(value) ? effect.control_name : effect.drawn_effect) = true;
                         effect.tables = std::max(effect.tables, effect_tables(value));
+                        effect.spreads = effect.spreads || value == "ADBE Gaussian Blur 2" || value == "ADBE Motion Blur" || value == "ADBE Drop Shadow";
                         effect.shader = effect.shader || value == "SkSL Shader";
                         effect.displacement = effect.displacement || value == "ADBE Displacement Map";
                     }
@@ -974,6 +985,14 @@ namespace luil {
                         // 이름 없이 번호만 적은 tritone이다.
                         if (type == 23)
                             frame.tables = std::max<std::size_t>(frame.tables, 1);
+                        // 그림자와 흐림이다. 이름이 있어도 Skottie가 모르는 이름이면 번호로 고른다.
+                        frame.spreads = frame.spreads || type == 25 || type == 29;
+                    }
+                    else if (character == ':' && frame.role == json_role::style && frame.key == "ty")
+                    {
+                        // 그림자와 바깥 빛이다. 안쪽 그림자와 안쪽 빛은 레이어의 모양으로 잘려 자리가 넓어지지 않는다.
+                        const std::optional<int> type { read_integer(position) };
+                        frame.spreads = frame.spreads || type == 1 || type == 3;
                     }
                     else if (character == ':' && (frame.role == json_role::property || frame.role == json_role::first_property) && frame.key == "ty")
                     {

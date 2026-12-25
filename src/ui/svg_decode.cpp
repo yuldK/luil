@@ -127,6 +127,9 @@ namespace luil {
         // filter primitive의 결과를 여럿이 받으면 받는 만큼 다시 그린다. 앞의 것을 두 번씩 받는 사슬은 단마다 두
         // 배다. primitive마다 한 번씩 그리는 것은 적은 양 그대로라 넘는 만큼만 센다.
         constexpr double svg_filter_evaluation_elements { 32.0 };
+        // 한 filter에서 이어받은 흐림이다. 하나마다 앞의 것을 더 넓어진 면에 다시 그려, 일이 이은 수의 세제곱으로 는다.
+        // 그 세제곱에 이 값을 곱한 만큼을 filter를 쓰는 요소마다 더한다. Lottie의 `lottie_spread_objects`와 같은 값이다.
+        constexpr double svg_blur_elements { 256.0 };
         // `clipPath`는 자식의 윤곽을 하나씩 합친다. 합치는 일은 모인 점의 제곱이고, 선들이 서로 가로지르면 그
         // 자리의 수의 제곱이 더 크다.
         constexpr double svg_outline_points_per_element { 1024.0 };
@@ -162,8 +165,9 @@ namespace luil {
             mask,
             text,
             filter,
-            // 입력이 하나인 primitive, 그 가운데 색 표를 쓰는 것, 둘인 primitive다.
+            // 입력이 하나인 primitive, 그 가운데 흐림과 색 표를 쓰는 것, 입력이 둘인 primitive다.
             primitive,
+            blur,
             transfer,
             primitive_of_two,
             merge,
@@ -278,11 +282,12 @@ namespace luil {
                 return svg_element_kind::merge;
             if (name == "feMergeNode")
                 return svg_element_kind::merge_node;
+            if (name == "feGaussianBlur")
+                return svg_element_kind::blur;
             constexpr std::string_view primitives[] {
                 "feColorMatrix",
                 "feDiffuseLighting",
                 "feFlood",
-                "feGaussianBlur",
                 "feImage",
                 "feMorphology",
                 "feOffset",
@@ -820,6 +825,8 @@ namespace luil {
             std::uint32_t depth { 0 };
             // 이 결과를 읽는 그리기에 드는 텍스처다. 그림 하나에 뒤로 미룬 색 표를 더한다.
             std::uint32_t textures { 1 };
+            // 이어받은 흐림의 수다.
+            std::uint32_t blurs { 0 };
             // 이 결과를 한 번 얻으며 primitive를 그리는 수다. 같은 결과를 두 번 받으면 두 번 센다.
             double evaluations { 0.0 };
             // filter 전체의 값이다. primitive마다 한 번씩 그리는 것을 넘어 다시 그리는 수다.
@@ -838,6 +845,7 @@ namespace luil {
             const auto widen = [](svg_filter_cost& cost, const svg_filter_cost& other) {
                 cost.depth = std::max(cost.depth, other.depth);
                 cost.textures = std::max(cost.textures, other.textures);
+                cost.blurs = std::max(cost.blurs, other.blurs);
                 cost.evaluations = std::max(cost.evaluations, other.evaluations);
             };
             std::unordered_map<std::uint32_t, svg_filter_cost> results {};
@@ -892,6 +900,7 @@ namespace luil {
 
                 previous.depth = std::min(before.depth, maximum_svg_depth) + svg_filter_primitive_depth;
                 previous.textures = std::min(before.textures, maximum_filter_textures) + (primitive.kind == svg_element_kind::transfer ? 1 : 0);
+                previous.blurs = std::min(before.blurs, maximum_svg_depth) + (primitive.kind == svg_element_kind::blur ? 1 : 0);
                 previous.evaluations = evaluations;
                 primitives += 1.0;
                 widen(largest, previous);
@@ -1371,7 +1380,8 @@ namespace luil {
                     if (cost.textures > maximum_filter_textures)
                         return false;
                     depth += cost.depth;
-                    own.called = capped_work(cost.repeated * svg_filter_evaluation_elements);
+                    const double blurs { static_cast<double>(cost.blurs) };
+                    own.called = capped_work(cost.repeated * svg_filter_evaluation_elements + blurs * blurs * blurs * svg_blur_elements);
                 }
                 else if (own_kind == svg_element_kind::clip)
                 {
