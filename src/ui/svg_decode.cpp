@@ -220,6 +220,17 @@ namespace luil {
             std::vector<std::vector<std::uint32_t>> definitions {};
             // `style`을 모듈과 똑같이 읽을 수 없는가 (`visit_style`).
             bool unreadable_style { false };
+            // 방금 훑은 요소의 `style`에 이름이나 값이 빈 선언이 있는가.
+            bool empty_declaration { false };
+        };
+
+        enum class svg_style_reading
+        {
+            complete,
+            // 모듈과 똑같이 읽을 수 없다.
+            unreadable,
+            // 이름이나 값의 길이가 0인 선언이 있다.
+            empty_part,
         };
 
         [[nodiscard]] bool xml_space(const char character) noexcept
@@ -293,6 +304,37 @@ namespace luil {
                 "feTurbulence",
             };
             return std::ranges::find(primitives, name) != std::end(primitives) ? svg_element_kind::primitive : svg_element_kind::other;
+        }
+
+        // 모듈이 세우는 요소인가. 모르는 요소는 속성도 안의 것도 읽히지 않는다.
+        [[nodiscard]] bool built_element(const std::string_view name) noexcept
+        {
+            constexpr std::string_view others[] {
+                "a",
+                "circle",
+                "defs",
+                "ellipse",
+                "feDistantLight",
+                "feFuncA",
+                "feFuncB",
+                "feFuncG",
+                "feFuncR",
+                "fePointLight",
+                "feSpotLight",
+                "g",
+                "image",
+                "line",
+                "linearGradient",
+                "path",
+                "polygon",
+                "polyline",
+                "radialGradient",
+                "rect",
+                "stop",
+                "svg",
+                "use",
+            };
+            return element_kind(name) != svg_element_kind::other || std::ranges::find(others, name) != std::end(others);
         }
 
         [[nodiscard]] svg_outline_kind outline_kind(const std::string_view name) noexcept
@@ -517,11 +559,14 @@ namespace luil {
         }
 
         // `style`의 선언을 `visit(이름, 값)`으로 하나씩 넘긴다. 선언의 이름이 다시 `style`이면 벗겨 안의 것을
-        // 넘긴다. 모듈과 똑같이 읽을 수 없으면 거짓이다.
-        //  - 모듈은 이름 없는 선언에서 멈춘다. 그 뒤의 것을 읽으면 앞에 적은 값을 덮은 것으로 잘못 본다.
+        // 넘긴다.
+        //  - 모듈은 이름 없는 선언에서 멈춘다. 그 뒤의 것을 읽으면 앞에 적은 값을 덮은 것으로 잘못 본다. 안쪽 `style`이 멈춘
+        //    것은 안쪽에 그치고 바깥의 다음 선언은 읽는다.
+        //  - 모듈의 Debug 판은 다듬기 전의 길이가 0인 이름이나 값에서 프로세스를 끝낸다. 안쪽 `style`은 바깥에서 다듬은 값을
+        //    받으므로 단마다 그 단이 받은 글로 본다.
         //  - 모듈은 이름과 값의 양 끝에서 빈칸보다 작은 `char`를 떼어 낸다. ASCII가 아닌 바이트가 거기 드는지는 `char`의
         //    부호, 곧 플랫폼에 달렸다. 글꼴의 이름에는 흔하고, 글꼴은 여기서 읽지 않는다.
-        [[nodiscard]] bool visit_style(std::string_view style, const auto& visit)
+        [[nodiscard]] svg_style_reading visit_style(std::string_view style, const auto& visit)
         {
             const auto plain_ends = [](const std::string_view text) {
                 return text.empty() || ((static_cast<unsigned char>(text.front()) | static_cast<unsigned char>(text.back())) & 0x80u) == 0u;
@@ -533,24 +578,28 @@ namespace luil {
                 for (int nesting { 0 };; ++nesting)
                 {
                     const std::size_t colon { declaration.find(':') };
+                    if (colon == 0 || (colon != std::string_view::npos && colon + 1 == declaration.size()))
+                        return svg_style_reading::empty_part;
                     const std::string_view name { colon == std::string_view::npos ? std::string_view {} : trimmed(declaration.substr(0, colon)) };
+                    if (name.empty() && nesting == 0)
+                        return svg_style_reading::complete;
                     if (name.empty())
-                        return true;
-                    declaration.remove_prefix(colon + 1);
-                    const std::string_view value { trimmed(declaration) };
+                        break;
+                    const std::string_view value { trimmed(declaration.substr(colon + 1)) };
                     if (plain_ends(name) == false || (plain_ends(value) == false && name.find("font") == std::string_view::npos))
-                        return false;
+                        return svg_style_reading::unreadable;
                     if (name != "style")
                     {
                         visit(name, value);
                         break;
                     }
                     if (nesting >= maximum_style_nesting)
-                        return false;
+                        return svg_style_reading::unreadable;
+                    declaration = value;
                 }
                 style = semicolon == std::string_view::npos ? std::string_view {} : style.substr(semicolon + 1);
             }
-            return true;
+            return svg_style_reading::complete;
         }
 
         // 속성 하나나 `style`의 선언 하나에서 참조를 모은다. 모듈은 `style`의 선언을 이름이 같은 속성과 똑같이 읽는다.
@@ -599,13 +648,14 @@ namespace luil {
                 // filter의 입력과 결과의 이름은 CSS에 없는 선언이다. 속성과 겹쳐 적으면 어느 쪽이 남는지가 차례와 값에 달려 있어
                 // 가려 읽지 않고 거절한다.
                 bool names_result { false };
-                const bool readable {
+                const svg_style_reading reading {
                     visit_style(value, [&](const std::string_view property, const std::string_view declared) {
                         names_result = names_result || property == "in" || property == "in2" || property == "result";
                         add_property(structure, element, element_name, property, declared);
                     }),
                 };
-                structure.unreadable_style = structure.unreadable_style || readable == false || (names_result && structure.elements[element].kind >= svg_element_kind::primitive);
+                structure.empty_declaration = structure.empty_declaration || reading == svg_style_reading::empty_part;
+                structure.unreadable_style = structure.unreadable_style || reading == svg_style_reading::unreadable || (names_result && structure.elements[element].kind >= svg_element_kind::primitive);
             }
             else
             {
@@ -736,6 +786,7 @@ namespace luil {
             {
                 std::uint32_t index { 0 };
                 std::uint32_t last_child { no_svg_index };
+                std::string_view name {};
             };
 
             structure.text = text;
@@ -808,8 +859,10 @@ namespace luil {
                     };
                     if (structure.references.size() > structure.element_limit || structure.unreadable_style)
                         return false;
+                    if (std::exchange(structure.empty_declaration, false) && built_element(element_name) && std::ranges::all_of(open, built_element, &open_element::name))
+                        return false;
                     if (has_content)
-                        open.push_back({ index, no_svg_index });
+                        open.push_back({ index, no_svg_index, element_name });
                     position = std::min(end + 1, text.size());
                 }
             }

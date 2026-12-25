@@ -863,6 +863,34 @@ TEST_CASE("An svg that Skia would read differently from the check is refused", "
         CHECK(opens_text(clipped(";d:M0 0")) == false);
         CHECK(opens_text(clipped("d:none")) == false);
     }
+
+    SECTION("a style declaration without a name or a value is refused")
+    {
+        // 모듈의 Debug 판은 길이가 0인 이름이나 값에서 프로세스를 끝낸다.
+        const auto styled = [](const std::string_view style) { return svg_with("<rect width=\"4\" height=\"4\" style=\"" + std::string { style } + "\"/>"); };
+        for (const std::string_view style : { "fill:;", "fill:", ":x", " :", "opacity:1;fill:;", "style:fill: ;", "style:;", "style::x", "style:fill;fill:;" })
+        {
+            CAPTURE(style);
+            CHECK(opens_text(styled(style)) == false);
+        }
+        CHECK(opens_text("<?xml version=\"1.0\"?><svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 4 4\" style=\"fill:;\"/>") == false);
+        // 빈칸만 있는 값은 길이가 0이 아니고, 이름 없는 선언의 뒤는 읽히지 않는다.
+        for (const std::string_view style : { "", ";", "fill: ;", "fill;fill:;", ";fill:;", " :x;fill:;", "style: ;", "style:fill;opacity:1" })
+        {
+            CAPTURE(style);
+            CHECK(opens_text(styled(style)));
+        }
+        // 모듈이 세우지 않는 요소와 그 안의 것은 `style`도 읽히지 않는다.
+        CHECK(opens_text(svg_with(R"(<foreignObject><div style="color:;"/><g style="fill:;"/></foreignObject><x:note style="fill:;"/><rect width="4" height="4"/>)")));
+        CHECK(opens_text(svg_with(R"(<g><a><text style="fill:;"/></a></g>)")) == false);
+        // 안쪽 `style`이 비어 멈춰도 바깥의 다음 선언은 읽힌다.
+        for (const std::string_view inner : { "style: ;", "style:fill;" })
+        {
+            CAPTURE(inner);
+            const std::string text { filter_svg(40, [](int) { return std::string { R"(<feOffset dx="0"/>)" }; }) };
+            CHECK(opens_text(replaced(text, "filter=\"url(#f)\"", "style=\"" + std::string { inner } + "filter:url(#f)\"")) == false);
+        }
+    }
 }
 
 TEST_CASE("The app moves the svg element limit", "[ui][image][svg]")
