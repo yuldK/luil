@@ -146,9 +146,21 @@ namespace luil::win32 {
             application_window& self_;
         };
 
+        // 액션에 든 앱 UI 명령을 언제 실행하는가다.
+        enum class app_command_turn
+        {
+            // 이 자리에서 실행한다. 주 창 자신의 차례에만 쓴다.
+            now,
+            // 지금 메시지가 끝난 뒤 주 창의 차례에 실행한다 (`defer_app_ui_command`).
+            next,
+        };
+
+        void distribute_action(input_action action, app_command_turn turn);
         void execute_ui_command(ui_command command, bool from_app = false);
         [[nodiscard]] bool request_main_close(bool from_app);
         void run_app_ui_command(const app_ui_command& command);
+        void defer_app_ui_command(app_ui_command command);
+        void run_waiting_app_ui_commands();
 
         // --- 실행 중 실패: application_window_failures.cpp ---
         void queue_failure(runtime_failure failure) noexcept;
@@ -282,7 +294,7 @@ namespace luil::win32 {
         void post_hotkey_reports(const std::vector<hotkey_report>& reports);
 
         // --- 클립보드, 화면 남기기, 파일 대화상자: application_window_requests.cpp ---
-        void execute_clipboard_request(const clipboard_request& request) noexcept;
+        void execute_clipboard_request(const clipboard_request& request, app_command_turn turn) noexcept;
         // 표면마다 하나인 입력기 연결을 모두 본다 (popup은 자기 것이 없다).
         void for_each_text_input(const std::function<void(tsf_input_session&)>& visit);
         void post_clipboard_change() noexcept;
@@ -384,6 +396,8 @@ namespace luil::win32 {
         UINT deferred_close_ { 0 };
         // 자기 메시지 루프를 돌릴 수 있는 호출의 깊이다 (`app_call_scope`).
         int app_calls_ { 0 };
+        // 표면과 popup 닫힘이 내어 주 창의 다음 차례를 기다리는 앱 UI 명령이다. UI thread만 만진다.
+        std::vector<app_ui_command> deferred_app_ui_commands_ {};
         // 계속할 수 없는 실패를 알렸고 이제 닫는다. 멈춘 worker가 있어도 닫기를 다시 붙들지 않는다.
         bool closing_after_failure_ { false };
         // 멈춘 worker를 이미 쌓았다.

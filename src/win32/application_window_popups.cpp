@@ -326,12 +326,14 @@ namespace luil::win32 {
     // 창 하나가 움직였다.
     // 어느 창을 움직이든 popup 밖 상호작용이라 닫힘 계기는 전부에게 가고,
     // 닫히지 않는 popup 중 **그 표면에 붙은 것**만 따라 옮긴다.
+    //  - 받은 id는 표면의 멤버다. 닫힘을 받는 앱의 함수가 도는 동안 표면이 어떻게 되든 읽을 수 있게 베껴 둔다.
     void application_window::surface_moved(const std::u8string& anchor)
     {
         if (popups_.empty())
             return;
+        const std::u8string moved { anchor };
         static_cast<void>(dismiss_popups(popup_dismiss_reason::surface_moved));
-        surface_scrolled(anchor);
+        surface_scrolled(moved);
     }
 
     void application_window::surface_scrolled(const std::u8string& anchor)
@@ -393,10 +395,10 @@ namespace luil::win32 {
         }
     }
 
-    // 모아 둔 닫힘 동작을 차례로 배분한다. 하나라도 냈으면 참이다.
-    //  - **`popups_`를 도는 중에는 부르지 않는다.** 동작이 app_ui_command면 delegate가 바로 불리고, 그것이 모달을
-    //    돌리면 중첩 메시지 루프가 새 frame을 대조해 popup을 만들고 없앤다. 돌던 반복자와 popup 참조가 낡는다.
-    //  - 그래서 부른 뒤에는 `popups_`, `window_`, `host_`가 달라졌을 수 있다.
+    // 모아 둔 닫힘 동작을 차례로 배분한다. 하나라도 받았으면 참이다 — 그 자리에서 처리했든 미뤄 두었든 같다.
+    //  - **`popups_`를 도는 중에는 부르지 않는다.** 동작은 창의 상태를 바꾼다.
+    //  - 동작이 앱 UI 명령이면 여기서 실행하지 않는다 (`dispatch_action`). 닫힘은 표면이 자기 메시지를 처리하거나 새 창이
+    //    서는 도중에 나므로, 그 안에서 앱이 모달을 돌리면 도는 중인 표면이 사라지거나 같은 창이 둘 선다.
     bool application_window::dispatch_popup_dismissals(std::vector<input_action> dismissals)
     {
         bool dispatched { false };

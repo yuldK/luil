@@ -28,7 +28,8 @@ namespace luil::win32 {
     // 클립보드 요청을 실행한다.
     // 클립보드는 Win32 자원이라 UI thread 전용이다.
     // 붙여넣기는 읽은 글을 그 텍스트 박스의 insert 편집으로 바꿔 logic에 보낸다.
-    void application_window::execute_clipboard_request(const clipboard_request& request) noexcept
+    //  - `turn`은 정책이 지은 편집 액션이 앱 UI 명령일 때의 차례다. 표면이 낸 요청이면 그 표면이 아직 도는 중이다.
+    void application_window::execute_clipboard_request(const clipboard_request& request, const app_command_turn turn) noexcept
     {
         if (const auto* const copy { std::get_if<clipboard_copy_request>(&request) }; copy != nullptr)
         {
@@ -42,7 +43,7 @@ namespace luil::win32 {
             {
                 if (const auto edit { complete_text_copy(*copy, true) }; edit && environment_.policy != nullptr)
                 {
-                    dispatch_action(environment_.policy->make_text_edit_action(*edit));
+                    distribute_action(environment_.policy->make_text_edit_action(*edit), turn);
                     for_each_text_input([](tsf_input_session& session) { session.note_posted_edit(); });
                 }
             }
@@ -141,7 +142,7 @@ namespace luil::win32 {
         // policy는 noexcept가 아니다 (`post_window_placement`와 같은 이유).
         try
         {
-            dispatch_action(environment_.policy->make_text_edit_action(edit));
+            distribute_action(environment_.policy->make_text_edit_action(edit), turn);
             for_each_text_input([](tsf_input_session& session) { session.note_posted_edit(); });
         }
         catch (...)

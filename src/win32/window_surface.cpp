@@ -589,8 +589,8 @@ namespace luil::win32 {
             context.native_drop_data = data;
             auto actions { over->drop()->on_drop(payload, context) };
             file_drag_left();
-            // 액션이 모달 상자를 열면 그 메시지 루프 안에서 이 표면이 사라질 수 있다 (popup, 보조 창). 여기부터는 `this`를
-            // 읽지 않는다. 배분하는 문맥은 창이 들고 있어 표면보다 오래 산다.
+            // 표면의 수명은 배분하는 쪽의 것이다. 액션을 받은 쪽이 이 표면을 없애도 되게 여기부터는 `this`를 읽지 않는다.
+            // 배분하는 문맥은 창이 들고 있어 표면보다 오래 산다.
             surface_context& owner { context_ };
             for (input_action& action : actions)
                 owner.dispatch_action(std::move(action));
@@ -974,7 +974,7 @@ namespace luil::win32 {
             // 계획은 이미 끝났다. 여기서는 통상 규칙대로 배분만 한다.
             std::vector<input_action> pending {};
             pending.swap(pending_access_actions_);
-            // 액션이 여는 모달 상자의 메시지 루프 안에서 이 표면이 사라질 수 있다 (`file_drag_dropped`). `this`를 읽지 않는다.
+            // 액션을 받은 쪽이 이 표면을 없애도 되게 `this`를 읽지 않는다 (`file_drag_dropped`).
             surface_context& owner { context_ };
             for (input_action& action : pending)
                 owner.dispatch_action(std::move(action));
