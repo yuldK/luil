@@ -414,6 +414,24 @@ TEST_CASE("A body that ends before its declared length is short", "[net][message
     CHECK_FALSE(response_body_is_short(http_method::get, 200, twice, false, 5u));
 }
 
+TEST_CASE("A declared length above the limit is refused unless the body is decoded", "[net][client]")
+{
+    using luil::net::declared_body_exceeds;
+    using luil::net::http_header;
+    using luil::net::http_method;
+
+    const std::vector<http_header> declared { { u8"Content-Encoding", u8"identity" }, { u8"Content-Length", u8"4096" } };
+    CHECK(declared_body_exceeds(http_method::get, 200, declared, false, 4095u));
+    CHECK(declared_body_exceeds(http_method::get, 404, declared, false, 0u));
+    CHECK_FALSE(declared_body_exceeds(http_method::get, 200, declared, false, 4096u));
+    // 푼 몸의 길이는 선언한 길이로 알 수 없다.
+    CHECK_FALSE(declared_body_exceeds(http_method::get, 200, declared, true, 16u));
+    // 몸이 오지 않는 답과 길이를 모르는 답이다.
+    CHECK_FALSE(declared_body_exceeds(http_method::head, 200, declared, false, 16u));
+    CHECK_FALSE(declared_body_exceeds(http_method::get, 304, declared, false, 16u));
+    CHECK_FALSE(declared_body_exceeds(http_method::get, 200, {}, false, 0u));
+}
+
 TEST_CASE("A heartbeat ends at its last round or at a failure that cannot change", "[net][client]")
 {
     using luil::net::heartbeat_round_is_last;

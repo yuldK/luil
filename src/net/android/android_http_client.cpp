@@ -914,23 +914,37 @@ namespace luil::net {
                 return true;
             }
 
+            // 우리가 푸는 부호화다. 그 밖의 것은 선의 바이트 그대로 앱에 간다.
+            enum class body_encoding
+            {
+                none,
+                gzip,
+                deflate,
+            };
+
+            [[nodiscard]] body_encoding encoding_to_decode() const noexcept
+            {
+                const std::u8string_view encoding { find_header(result_.headers, u8"content-encoding") };
+                if (same_ascii_ci(encoding, u8"gzip") || same_ascii_ci(encoding, u8"x-gzip"))
+                    return body_encoding::gzip;
+                return same_ascii_ci(encoding, u8"deflate") ? body_encoding::deflate : body_encoding::none;
+            }
+
             [[nodiscard]] bool read_body(http_error& failure)
             {
                 const int status { result_.status_code };
                 if (response_has_body(state_.request.method, status) == false)
                     return true;
 
-                // 압축되지 않은 답의 길이가 상한을 넘으면 한 바이트도 읽지 않는다. 압축된 답의 길이는
-                // 푼 크기가 아니라 여기서 견주지 않고, 읽는 동안 푼 바이트로 잰다.
-                const bool content_encoded { state_.request.decompress && find_header(result_.headers, u8"content-encoding").empty() == false };
-                const std::size_t content_length { content_length_or_zero(find_header(result_.headers, u8"content-length")) };
-                if (content_encoded == false && content_length > state_.request.max_body_bytes)
+                const body_encoding encoding { state_.request.decompress ? encoding_to_decode() : body_encoding::none };
+                const bool decoded { encoding != body_encoding::none };
+                if (declared_body_exceeds(state_.request.method, status, result_.headers, decoded, state_.request.max_body_bytes))
                 {
                     failure = make_http_error(http_error_kind::body_too_large, u8"The response Content-Length exceeds max_body_bytes.");
                     return false;
                 }
-                if (content_encoded == false)
-                    result_.body.reserve(std::min(content_length, body_reserve_limit_bytes));
+                if (decoded == false)
+                    result_.body.reserve(std::min(content_length_or_zero(find_header(result_.headers, u8"content-length")), body_reserve_limit_bytes));
 
                 // 4xx·5xx의 몸은 오류 흐름에 있다. 몸이 없으면 nullptr이다.
                 jobject input { status >= 400 ? env_->CallObjectMethod(connection_, api_.get_error_stream) : env_->CallObjectMethod(connection_, api_.get_input_stream) };
@@ -941,7 +955,7 @@ namespace luil::net {
 
                 // Accept-Encoding을 늘 직접 주므로 플랫폼의 자동 gzip 해제는 꺼져 있다. 여기서 푼다.
                 jobject inflater { nullptr };
-                if (state_.request.decompress && wrap_decoder(input, inflater, failure) == false)
+                if (decoded && wrap_decoder(encoding, input, inflater, failure) == false)
                     return false;
 
                 const jbyteArray block { new_block(read_chunk_bytes, failure, false) };
@@ -979,18 +993,12 @@ namespace luil::net {
                 return true;
             }
 
-            // 답이 아직 압축된 채로 왔으면(gzip·deflate) 푸는 스트림으로 감싼다.
+            // 압축된 채로 온 답을 푸는 스트림으로 감싼다.
             //  - 앞의 두 바이트를 엿본다. 몸이 비었으면 GZIPInputStream이 머리를 읽다 EOF로
             //    던지므로 감싸지 않는다. deflate는 RFC 9110대로 zlib 머리가 있으면 그것으로, 없으면
             //    머리 없는 deflate로 푼다 (머리 없이 보내는 서버가 흔하다).
-            [[nodiscard]] bool wrap_decoder(jobject& input, jobject& inflater, http_error& failure)
+            [[nodiscard]] bool wrap_decoder(const body_encoding encoding, jobject& input, jobject& inflater, http_error& failure)
             {
-                const std::u8string_view encoding { find_header(result_.headers, u8"content-encoding") };
-                const bool gzip { same_ascii_ci(encoding, u8"gzip") || same_ascii_ci(encoding, u8"x-gzip") };
-                const bool deflate { same_ascii_ci(encoding, u8"deflate") };
-                if (gzip == false && deflate == false)
-                    return true;
-
                 const jobject peekable { env_->NewObject(api_.pushback_stream, api_.pushback_new, input, jint { 2 }) };
                 if (check_call(failure, false) == false || peekable == nullptr)
                     return false;
@@ -1013,7 +1021,7 @@ namespace luil::net {
                 if (first >= 0)
                 {
                     jobject decoder { nullptr };
-                    if (gzip)
+                    if (encoding == body_encoding::gzip)
                         decoder = env_->NewObject(api_.gzip_stream, api_.gzip_new, input);
                     else
                     {

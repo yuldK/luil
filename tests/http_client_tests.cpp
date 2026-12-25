@@ -598,6 +598,34 @@ TEST_CASE("http client refuses a response longer than the body limit", "[net][cl
 }
 
 #if !defined(__APPLE__)
+// 풀지 않는 부호화의 길이는 앱이 받을 몸의 길이다. 상한까지 받아 본 뒤에 끊지 않는다.
+//  - NSURLSession이 어떤 부호화를 푸는지는 시스템이 정해 macOS·iOS에서는 묻지 않는다.
+TEST_CASE("http client refuses an oversized Content-Length whose encoding it does not decode", "[net][client]")
+{
+    const std::string encoding { GENERATE("identity", "br") };
+    CAPTURE(encoding);
+    loopback_http_server server {};
+    REQUIRE(server.port() != 0);
+    server.set_handler([&encoding](const loopback_request&) {
+        loopback_response response {};
+        response.headers.emplace_back("Content-Encoding", encoding);
+        response.body.assign(4096, std::uint8_t { 'a' });
+        return response;
+    });
+
+    collector sink {};
+    const std::unique_ptr<http_client> client { make_client(sink) };
+    http_request request {};
+    request.url = server.url("/encoded");
+    request.max_body_bytes = 1024;
+    std::u8string error {};
+    REQUIRE(static_cast<bool>(client->send(std::move(request), error)));
+    REQUIRE(sink.wait_for(1, 10s));
+    CHECK(sink.at(0).error.kind == http_error_kind::body_too_large);
+    // 받는 동안 끊은 것과는 글로 갈린다.
+    CHECK(sink.at(0).error.message == u8"The response Content-Length exceeds max_body_bytes.");
+}
+
 // 덩어리로 오는 답의 끝은 덩어리가 정하므로 읽을 수 없는 길이는 답을 거절할 까닭이 아니다. 읽히는 길이는 그래도 상한과 견준다.
 //  - NSURLSession이 이런 답을 스스로 거절하는지는 정해진 것이 없어 macOS·iOS에서는 묻지 않는다.
 TEST_CASE("http client takes a chunked response whose Content-Length cannot be read", "[net][client]")

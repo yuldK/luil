@@ -299,6 +299,14 @@ namespace luil::net {
         return received < content_length_or_zero(find_header(headers, u8"content-length"));
     }
 
+    // 선언한 길이만으로 몸이 상한을 넘는가. 넘으면 한 바이트도 읽지 않고 `body_too_large`로 끝낸다.
+    //  - `decoded`는 백엔드가 압축을 풀어 건네는 답인가다. 그때의 길이는 푼 크기가 아니라 견주지 않고, 받는 동안 푼
+    //    바이트로 잰다. 풀지 않는 부호화(`identity`, `br`)는 선의 바이트가 곧 몸이라 견준다.
+    [[nodiscard]] inline bool declared_body_exceeds(const http_method method, const int status, const std::span<const http_header> headers, const bool decoded, const std::size_t limit) noexcept
+    {
+        return response_has_body(method, status) && decoded == false && content_length_or_zero(find_header(headers, u8"content-length")) > limit;
+    }
+
     // 방금 끝난 회차가 되풀이의 마지막인가. `rounds`는 그 회차까지 띄운 수다. 정한 횟수를 채웠거나 되풀이해도 같은
     // 실패면 마지막이다.
     [[nodiscard]] inline bool heartbeat_round_is_last(const http_heartbeat& schedule, const std::uint64_t rounds, const http_error_kind failure) noexcept
