@@ -75,6 +75,7 @@ namespace luil {
         sent_ = std::move(sent);
         seen_sequence_ = app.applied_sequence;
         released_ = 0;
+        late_until_.reset();
     }
 
     void composition_overlay::end() noexcept
@@ -82,6 +83,7 @@ namespace luil {
         active_ = false;
         awaiting_ = false;
         sent_.clear();
+        late_until_.reset();
     }
 
     void composition_overlay::note_input(const std::uint64_t ticket, const clock::time_point now) noexcept
@@ -138,7 +140,7 @@ namespace luil {
         input_ticket_ = posted;
     }
 
-    std::size_t composition_overlay::answered(const text_input_document& committed, const std::uint64_t handled, const bool guessing, const clock::time_point now, bool& late)
+    std::size_t composition_overlay::answered(const text_input_document& committed, const std::uint64_t handled, const bool guessing, const bool idle, const clock::time_point now, bool& late)
     {
         std::size_t known { 0 };
         bool renumbered { std::exchange(seen_sequence_, committed.applied_sequence) != committed.applied_sequence };
@@ -148,6 +150,17 @@ namespace luil {
             {
                 known = static_cast<std::size_t>(found - sent_.begin()) + 1;
                 renumbered = false;
+                // 처리하고도 답하지 않던 앞의 편집을 앱이 버렸다. 뒤의 편집만 든 글이면 앱이 바꾼 글이 아니라 그 답이다.
+                text_input_document kept { app_ };
+                bool dropped { false };
+                for (std::size_t index { 0 }; index < known; ++index)
+                {
+                    if (sent_[index].handled_at.has_value())
+                        dropped = true;
+                    else
+                        apply(kept, sent_[index]);
+                }
+                late = dropped && kept.text == committed.text;
             }
             else if (committed.applied_sequence <= released_)
                 late = true;
@@ -172,8 +185,14 @@ namespace luil {
             {
                 if (next.handled_at.has_value() == false)
                     next.handled_at = now;
-                if (now < *next.handled_at + answer_wait)
-                    break;
+                if (const clock::time_point limit { *next.handled_at + answer_wait }; now < limit)
+                {
+                    //  - 번호가 0이면 초안을 새로 지은 것일 수 있다. 기다리면 그 사이에 시작한 조합이 앱에 없는 글 위에 선다.
+                    //  - 이미 선 조합은 그 편집 위에 있다. 놓으면 버려야 하므로 한도까지 둔다.
+                    if (idle == false || committed.applied_sequence != 0)
+                        break;
+                    late_until_ = limit;
+                }
             }
             released_ = next.sequence;
         }
@@ -237,8 +256,10 @@ namespace luil {
         if (awaiting_ && handled >= input_ticket_)
             awaiting_ = false;
 
+        if (late_until_.has_value() && now >= *late_until_)
+            late_until_.reset();
         bool late { false };
-        const std::size_t known { answered(committed, handled, guessing, now, late) };
+        const std::size_t known { answered(committed, handled, guessing, shown == nullptr, now, late) };
         const std::size_t done { landed(committed, handled, known) };
         text_input_document before { std::exchange(app_, committed) };
         for (std::size_t index { 0 }; index < done; ++index)
@@ -265,7 +286,7 @@ namespace luil {
         }
         if (awaiting_)
             return step::keep;
-        if (sent_.empty())
+        if (sent_.empty() && late_until_.has_value() == false)
         {
             end();
             return step::load;
@@ -418,6 +439,8 @@ namespace luil {
             result = report_deadline_;
         if (active_)
         {
+            if (late_until_.has_value() && (result.has_value() == false || *late_until_ < *result))
+                result = late_until_;
             for (const change& waiting : sent_)
             {
                 if (waiting.handled_at.has_value() && (result.has_value() == false || *waiting.handled_at + answer_wait < *result))

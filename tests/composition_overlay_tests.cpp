@@ -1,6 +1,7 @@
 #include "host/composition_overlay.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <chrono>
 #include <cstddef>
@@ -271,19 +272,68 @@ TEST_CASE("Every wait for an unanswered input ends", "[host][ime][unanswered-key
     SECTION("the app handles a commit without returning its number")
     {
         // 처리한 표가 왔는데 번호도 글도 그대로다. 편집을 미뤄 두고 나중에 적용하는 앱일 수 있어 한도까지 기다린다.
+        const luil::text_input_document answered { document(u8"가", 3, 5) };
         overlay.note_posted(1);
-        REQUIRE(overlay.follow(rest, 1, 1, start, nullptr) == step::load);
-        overlay.begin(rest, rest, {});
+        REQUIRE(overlay.follow(answered, 1, 1, start, nullptr) == step::load);
+        overlay.begin(answered, answered, {});
         REQUIRE(overlay.commit(shown, 9).has_value());
         overlay.note_sent(2);
         // 처리하지 않은 동안에는 한도가 없다.
-        REQUIRE(overlay.follow(rest, 1, 2, start, nullptr) == step::keep);
+        REQUIRE(overlay.follow(answered, 1, 2, start, nullptr) == step::keep);
         REQUIRE(overlay.deadline().has_value() == false);
-        REQUIRE(overlay.follow(rest, 2, 2, start, nullptr) == step::keep);
+        REQUIRE(overlay.follow(answered, 2, 2, start, nullptr) == step::keep);
         REQUIRE(overlay.deadline() == late);
-        REQUIRE(overlay.follow(rest, 2, 2, late, nullptr) == step::load);
+        REQUIRE(overlay.follow(answered, 2, 2, late, nullptr) == step::load);
         REQUIRE(overlay.active() == false);
         REQUIRE(overlay.ground().text == u8"가");
+    }
+    SECTION("the app handles a commit into a draft without a number")
+    {
+        // 새로 지은 초안도 번호가 0이다. 앱의 글을 곧바로 싣고, 한도까지는 뒤늦은 번호를 그 편집의 답으로 받는다.
+        REQUIRE(overlay.commit(shown, 9).has_value());
+        overlay.note_sent(2);
+        REQUIRE(overlay.follow(rest, 1, 2, start, nullptr) == step::keep);
+        REQUIRE(overlay.follow(rest, 2, 2, start, nullptr) == step::load);
+        REQUIRE(overlay.active());
+        REQUIRE(overlay.ground().text == u8"가");
+        overlay.loaded();
+        REQUIRE(overlay.deadline() == late);
+        REQUIRE(overlay.follow(rest, 2, 2, start, nullptr) == step::keep);
+        const luil::text_input_document next { document(u8"가다", 6) };
+
+        SECTION("the number comes late")
+        {
+            REQUIRE(overlay.follow(document(u8"가나", 6, 9), 3, 3, start, &next) == step::redraw);
+            REQUIRE(overlay.place(next)->document.text == u8"가나다");
+        }
+        SECTION("the app changes its text")
+        {
+            REQUIRE(overlay.follow(document(u8"앱", 3), 3, 3, start, &next) == step::discard);
+        }
+        SECTION("nothing comes")
+        {
+            REQUIRE(overlay.follow(rest, 2, 2, late, nullptr) == step::load);
+            REQUIRE(overlay.active() == false);
+        }
+    }
+    SECTION("the app drops a commit and answers the next one")
+    {
+        // 조합이 있으면 그 밑의 편집을 한도까지 둔다. 뒤의 편집만 든 글이 그 번호와 함께 오면 앱이 바꾼 글이 아니라 답이다.
+        const bool changed { GENERATE(false, true) };
+        const luil::text_input_document second { document(u8"가나다", 9) };
+        const luil::text_input_document third { document(u8"가나다라", 12) };
+        REQUIRE(overlay.commit(shown, 9).has_value());
+        overlay.note_sent(2);
+        REQUIRE(overlay.follow(rest, 2, 2, start, &second) == step::keep);
+        REQUIRE(overlay.commit(second, 10).has_value());
+        overlay.note_sent(3);
+        if (changed)
+            REQUIRE(overlay.follow(document(u8"앱다", 6, 10), 3, 3, start, &third) == step::discard);
+        else
+        {
+            REQUIRE(overlay.follow(document(u8"가다", 6, 10), 3, 3, start, &third) == step::redraw);
+            REQUIRE(overlay.place(third)->document.text == u8"가다라");
+        }
     }
 }
 

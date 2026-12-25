@@ -332,13 +332,15 @@ namespace luil::android {
         //  - 돌아온 글이 IME의 것과 같으면 넘길 것이 없다. 다르면 앱이 따로 바꾼 것이다
         //    (하드웨어 키, 붙여넣기, 앱의 입력 거르기).
         const text_input_document committed { host_->committed_document() };
+        const bool sent_edits { pending_edits_.empty() == false };
+        // 답을 기다리다 IME의 글을 갈라 두기로 할 수도 있다.
+        const bool waiting { overlay_.active() || awaiting_answer(committed, now) };
         if (overlay_.active())
         {
             follow_overlay(committed, now);
             return;
         }
-        const bool sent_edits { pending_edits_.empty() == false };
-        if (awaiting_answer(committed, now))
+        if (waiting)
             return;
         if (composing_)
         {
@@ -421,6 +423,15 @@ namespace luil::android {
         {
             answer_deadline_ = now + answer_wait;
             return true;
+        }
+        // 앱이 처리하고도 번호가 0 그대로다. 초안을 새로 지었거나 편집을 버렸거나 나중에 적용한다. 바탕을 실은 확정은 앞의 둘에서
+        // 거절되므로, 조합과 확정을 앱의 글 위에 지으며 답을 기다린다.
+        if (untouched && committed.applied_sequence == 0 && pending_edits_.back().ticket != 0)
+        {
+            for (const composition_overlay::change& edit : pending_edits_)
+                released_.add(edit.sequence);
+            if (begin_overlay())
+                return true;
         }
         // 마지막으로 본 글과 번호 그대로면 앱이 아직 처리하지 않은 것이다. 앱이 오래 멈춰도 이어 친 글을 지킨다.
         //  - 번호가 0이면 처리하고 새로 지은 초안도 똑같이 보인다. 새 초안이면 지금 조합은 이미 보낸 글 위에 서 있어 확정해도

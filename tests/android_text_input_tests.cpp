@@ -631,8 +631,12 @@ TEST_CASE("A late answer from before a new draft does not end the syllables type
     app.handle();
     app.frame();
     session.accept({ u8"가나", { 2, 2 }, {} });
+    // 새 초안이 올 때 다음 음절을 조합하고 있었어도 같다. 그 조합은 비운 글 위에 서 있던 것이라 버린다.
+    if (GENERATE(false, true))
+        session.accept({ u8"가나버", { 3, 3 }, { 2, 3 } });
     app.draft = {};
     app.frame();
+    REQUIRE(session.composing() == false);
     REQUIRE(platform.sent.back().text.empty());
     session.accept({ u8"다", { 1, 1 }, {} });
     session.accept({ u8"다라", { 2, 2 }, { 1, 2 } });
@@ -1979,6 +1983,82 @@ TEST_CASE("Mobile syllables typed after a key the app drops all land", "[android
     app.settle();
     REQUIRE(app.draft.text == u8"가나다라");
     REQUIRE(ime.restarted == 0);
+}
+
+// 번호가 0인 초안을 새로 지으면 번호가 그대로다. 앱이 편집을 처리한 것을 표로 알므로 한도를 기다리지 않고 앱의 글로 돌아간다.
+TEST_CASE("Mobile syllables typed after a zero draft was assigned anew all land", "[android][ime][unanswered-key]")
+{
+    ticketed_app app {};
+    soft_ime ime { app };
+    app.frame();
+    ime.compose(u8"네");
+    ime.commit();
+
+    SECTION("the app clears the draft as it takes the text")
+    {
+        app.handle();
+        app.draft = {};
+        app.frame(std::chrono::milliseconds { 30 });
+        REQUIRE(ime.text().empty());
+        ime.compose(u8"가");
+        app.frame(std::chrono::milliseconds { 200 });
+        ime.commit();
+        ime.compose(u8"나");
+        app.settle(std::chrono::milliseconds { 400 });
+        REQUIRE(ime.session.composing());
+        ime.commit();
+        app.settle(std::chrono::milliseconds { 600 });
+        REQUIRE(app.draft.text == u8"가나");
+        REQUIRE(ime.restarted == 0);
+    }
+    SECTION("the next syllable had started")
+    {
+        // 그 조합은 보낸 글 위에 서 있다. 이어 치는 동안에는 남고, 확정은 비운 글에 들어간다.
+        ime.compose(u8"가");
+        app.handle();
+        app.draft = {};
+        app.frame(std::chrono::milliseconds { 30 });
+        REQUIRE(ime.session.composing());
+        ime.commit();
+        ime.compose(u8"나");
+        app.settle(std::chrono::milliseconds { 200 });
+        REQUIRE(ime.session.composing());
+        REQUIRE(app.shown->text == u8"가나");
+        ime.commit();
+        app.settle(std::chrono::milliseconds { 400 });
+        REQUIRE(app.draft.text == u8"가나");
+        REQUIRE(ime.restarted == 0);
+    }
+    SECTION("the app applies the text later")
+    {
+        // 받아 두고 나중에 적용하는 앱도 처음에는 똑같이 보인다. 뒤늦은 번호는 그 편집의 답이다.
+        app.handle();
+        const luil::text::text_edit_state applied { std::exchange(app.draft, {}) };
+        app.frame(std::chrono::milliseconds { 30 });
+        ime.compose(u8"가");
+        app.settle(std::chrono::milliseconds { 200 });
+        app.draft = applied;
+        app.frame(std::chrono::milliseconds { 300 });
+        REQUIRE(ime.session.composing());
+        REQUIRE(app.shown->text == u8"네가");
+        ime.commit();
+        app.settle(std::chrono::milliseconds { 400 });
+        REQUIRE(app.draft.text == u8"네가");
+    }
+    SECTION("the app changes its text after the clear")
+    {
+        app.handle();
+        app.draft = {};
+        app.frame(std::chrono::milliseconds { 30 });
+        ime.compose(u8"가");
+        luil::text::text_edit_set_text(app.draft, u8"앱의 글", true);
+        app.settle(std::chrono::milliseconds { 100 });
+        REQUIRE(ime.session.composing() == false);
+        REQUIRE(app.draft.text == u8"앱의 글");
+    }
+    app.settle(2 * past_the_wait);
+    REQUIRE(ime.session.focus_wait_deadline().has_value() == false);
+    REQUIRE(ime.text() == app.draft.text);
 }
 
 // 키, 붙여넣기, 조합, 앱의 처리를 뒤섞는다. 앱의 글은 앱에 닿은 차례대로 넣은 글과 같아야 한다. 씨를 고정한다.

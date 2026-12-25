@@ -70,6 +70,7 @@ namespace luil::win32 {
         // 번호를 옮기지 않거나 편집을 버리는 앱에서도 옛 그림자가 남지 않는다.
         //  - 번호를 돌려준 초안의 글과 번호가 편집을 보낼 때 그대로면 한도를 넘겨도 기다린다 (`synchronize`).
         //  - host가 표를 알면(`text_input_host::handled_ticket`) 앱이 편집을 처리한 때부터 센다. 처리하기 전에는 한도가 없다.
+        //    처리하고도 번호가 0 그대로면, 조합이 없을 때는 기다리지 않고 앱의 글을 싣는다 (`composition_overlay`).
         static constexpr std::chrono::milliseconds acknowledge_wait { 500 };
 
         // 초점과 글이 바뀌었을 수 있다.

@@ -1567,9 +1567,15 @@ TEST_CASE("A late answer from before a new draft does not end the syllables type
     app.handle();
     app.frame();
     REQUIRE(tip.compose(L"나"));
-    REQUIRE(tip.commit());
+    // 새 초안이 올 때 다음 음절을 조합하고 있었어도 같다. 그 조합은 비운 글 위에 서 있던 것이라 버린다.
+    const bool started { GENERATE(false, true) };
+    if (started)
+        REQUIRE(tip.commit_then_compose(L"버"));
+    else
+        REQUIRE(tip.commit());
     app.draft = {};
     app.frame();
+    REQUIRE(session->composing() == false);
     REQUIRE(tip.compose(L"다"));
     REQUIRE(tip.commit_then_compose(L"라"));
     app.handle(1);
@@ -2361,6 +2367,93 @@ TEST_CASE("Syllables land in an unnumbered draft while the app stalls", "[win32]
         REQUIRE(session->composing() == false);
         REQUIRE(app.draft.text.empty());
     }
+}
+
+// 번호가 0인 초안을 새로 지으면 번호가 그대로다. 앱이 편집을 처리한 것을 표로 알므로 한도를 기다리지 않고 앱의 글로 돌아간다.
+TEST_CASE("Syllables typed after a zero draft was assigned anew all land", "[win32][tsf][unanswered-key]")
+{
+    const com_scope com {};
+    if (com.ready() == false)
+        SKIP("COM apartment initialization failed.");
+    ticketed_app app {};
+    const std::unique_ptr<luil::win32::tsf_input_session> session { luil::win32::tsf_input_session::create(nullptr, app) };
+    if (session == nullptr)
+        SKIP("Text Services Framework is not available on this machine.");
+    app.session = session.get();
+    app.frame();
+    fake_tip tip {};
+    REQUIRE(tip.compose(L"네"));
+
+    SECTION("the app clears the draft as it takes the text")
+    {
+        REQUIRE(tip.commit());
+        app.handle();
+        app.draft = {};
+        app.frame(std::chrono::milliseconds { 30 });
+        REQUIRE(tip.compose(L"가"));
+        REQUIRE(app.shown->text == u8"가");
+        app.frame(std::chrono::milliseconds { 200 });
+        REQUIRE(tip.commit_then_compose(L"나"));
+        app.settle(std::chrono::milliseconds { 400 });
+        REQUIRE(session->composing());
+        REQUIRE(app.shown->text == u8"가나");
+        REQUIRE(tip.commit());
+        app.settle(std::chrono::milliseconds { 600 });
+        REQUIRE(app.draft.text == u8"가나");
+        REQUIRE(tip.terminated == 0);
+    }
+    SECTION("the next syllable had started")
+    {
+        // 그 조합은 보낸 글 위에 서 있다. 이어 치는 동안에는 남고, 확정은 비운 글에 들어간다.
+        REQUIRE(tip.commit_then_compose(L"가"));
+        app.handle();
+        app.draft = {};
+        app.frame(std::chrono::milliseconds { 30 });
+        REQUIRE(session->composing());
+        REQUIRE(tip.commit_then_compose(L"나"));
+        app.settle(std::chrono::milliseconds { 200 });
+        REQUIRE(session->composing());
+        REQUIRE(app.shown->text == u8"가나");
+        REQUIRE(tip.commit());
+        app.settle(std::chrono::milliseconds { 400 });
+        REQUIRE(app.draft.text == u8"가나");
+        REQUIRE(tip.terminated == 0);
+    }
+    SECTION("the app applies the text later")
+    {
+        // 받아 두고 나중에 적용하는 앱도 처음에는 똑같이 보인다. 뒤늦은 번호는 그 편집의 답이다.
+        REQUIRE(tip.commit());
+        app.handle();
+        const luil::text::text_edit_state applied { std::exchange(app.draft, {}) };
+        app.frame(std::chrono::milliseconds { 30 });
+        REQUIRE(tip.compose(L"가"));
+        app.settle(std::chrono::milliseconds { 200 });
+        app.draft = applied;
+        app.frame(std::chrono::milliseconds { 300 });
+        REQUIRE(session->composing());
+        REQUIRE(app.shown->text == u8"네가");
+        REQUIRE(tip.commit());
+        app.settle(std::chrono::milliseconds { 400 });
+        REQUIRE(app.draft.text == u8"네가");
+    }
+    SECTION("the app changes its text after the clear")
+    {
+        // 편집의 답이 아니라 앱이 바꾼 글이다. 조합을 버린다.
+        REQUIRE(tip.commit());
+        app.handle();
+        app.draft = {};
+        app.frame(std::chrono::milliseconds { 30 });
+        REQUIRE(tip.compose(L"가"));
+        luil::text::text_edit_set_text(app.draft, u8"앱의 글", true);
+        app.settle(std::chrono::milliseconds { 100 });
+        REQUIRE(session->composing() == false);
+        REQUIRE(app.draft.text == u8"앱의 글");
+    }
+    app.settle(2 * stalled_frame);
+    REQUIRE(session->wait_deadline().has_value() == false);
+    const std::u8string settled { app.draft.text };
+    REQUIRE(tip.compose(L"끝"));
+    REQUIRE(app.shown->text == settled + u8"끝");
 }
 
 // 글자의 답도 표로 안다. 앱이 답하는 데 걸린 시간보다 늦어도 다음 음절이 그 글자를 잃지 않는다.
