@@ -592,10 +592,12 @@ namespace luil {
         //    그 접촉을 취소하고 남은 이벤트를 삼킨다. 다시 켜도 아직 닿아 있는
         //    손가락이 새 접촉이 되지 않는다.
         //  - 손잡이 조작에서 길게 누르기를 끄면 조작은 이어가고 메뉴 후보만 거둔다.
+        //  - 거둔 접촉이 쪽을 넘기던 중이면 그 끝(`scroll_source::settle`)은 다음 `process`나 `advance`가 다른 액션보다 앞서
+        //    낸다. 그때까지 `next_deadline`은 이미 지난 시각을 답한다.
         //  - 스크롤·관성을 끄면 진행 중 관성을 멈춘다. 관성만 끄면 직접 스크롤은 이어간다.
         bool set_touch_config(const touch_gesture_config& config) noexcept;
         // 이벤트 없이 시간이 흘러야 일어날 다음 판정의 시각이다 (터치 길게 누르기·관성 스크롤·끄는 동안의
-        // 가장자리 자동 스크롤).
+        // 가장자리 자동 스크롤, 설정 변경이 거둔 접촉의 끝 알림).
         // 없으면 기다릴 것이 없다.
         //  - controller는 시계를 조회하지 않는다. 입력 pump가 이 시각까지만 기다렸다가
         //    `advance`로 지금 시각을 알린다 — test는 시각을 손으로 정한다.
@@ -800,6 +802,8 @@ namespace luil {
         };
 
         [[nodiscard]] std::vector<input_action> advance_inertia(std::chrono::steady_clock::time_point now);
+        // 이벤트 하나의 판정이다 (`process`의 몸).
+        [[nodiscard]] std::vector<input_action> process_event(const raw_input_event& event);
         // 터치 길게 누르기·관성의 다음 판정 시각이다 (자동 스크롤을 뺀 `next_deadline`).
         [[nodiscard]] std::optional<std::chrono::steady_clock::time_point> gesture_deadline() const noexcept;
         // 자동 스크롤의 다음 흐름 시각이다. 흘릴 창이 없으면 없다.
@@ -833,6 +837,8 @@ namespace luil {
         // 끌기를 쥔 터치 접촉이 끝난다 (뗌·취소·유실·새 누름의 인계). 넘겨받은 컨테이너의 `release`, 손잡이의 `on_release`다.
         //  - `velocity`는 놓은 순간의 속도다. 뗌이 아니면 0을 넘긴다.
         [[nodiscard]] std::vector<input_action> end_touch_drag(const touch_contact& contact, float x, float y, drag_velocity velocity, float final_delta = 0.0f);
+        // `set_touch_config`가 거두고 아직 알리지 않은 접촉의 끝을 꺼낸다. 없으면 비어 있다.
+        [[nodiscard]] std::vector<input_action> take_ended_touch();
         // 마우스·펜이 쥔 손잡이 끌기가 끝난다 (뗌·취소·입력 큐 유실·새 누름의 인계). 손잡이의 `on_release`다. 끝 상태를
         // 지우기 전에 부른다 — 누른 표면으로 손잡이를 찾는다.
         [[nodiscard]] std::vector<input_action> end_pointer_drag(float x, float y, drag_velocity velocity, modifier_keys modifiers) const;
@@ -1210,6 +1216,8 @@ namespace luil {
         wheel_steps wheel_steps_ {};
 
         std::optional<touch_contact> touch_ {};
+        // `set_touch_config`가 거둔 스크롤 접촉이다. 끝을 알릴 때까지만 든다 (`take_ended_touch`).
+        std::optional<touch_contact> ended_touch_ {};
         std::optional<inertial_pan> inertia_ {};
         // 끄는 동안의 가장자리 자동 스크롤이다.
         //  - 흘릴 창은 매 흐름마다 최신 tree에서 다시 찾는다 (관성과 같은 규칙 — 콜백을 쥐지 않는다).
