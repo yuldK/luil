@@ -1,6 +1,8 @@
 #include "luil/win32/media_player.h"
 #include "luil/win32/video_frame_player.h"
 
+#include "text_languages_guard.h"
+
 #include <catch2/catch_test_macros.hpp>
 
 #import <AVFoundation/AVFoundation.h>
@@ -498,6 +500,13 @@ TEST_CASE("media: a missing or non-media file reports failed with a native error
         const auto events { log.snapshot() };
         CHECK(events.back().native_error != 0);
         CHECK(events.back().error.empty() == false);
+        // 조회도 `failed`인 동안 사건과 같은 까닭을 담고, 다시 열면 지운다.
+        const auto failed { player->snapshot() };
+        CHECK(failed.state == media_state::failed);
+        CHECK(failed.error == events.back().error);
+        CHECK(failed.native_error == events.back().native_error);
+        REQUIRE(player->open(text(path), error));
+        CHECK((player->snapshot().state == media_state::failed || player->snapshot().error.empty()));
         player->stop();
     }
     media_log log {};
@@ -509,6 +518,43 @@ TEST_CASE("media: a missing or non-media file reports failed with a native error
     const std::string invalid { "\xff\xfe" };
     CHECK_FALSE(player->open(std::u8string { invalid.begin(), invalid.end() }, error));
     CHECK_FALSE(player->play(error));
+}
+
+TEST_CASE("media: refusals and failures are told in the library strings and name what was wrong", "[macos][media]")
+{
+    using luil::win32::media_state;
+    const luil_test::text_languages_guard language {};
+    language.use(u8"en");
+    const scratch_folder folder {};
+    media_log log {};
+    std::u8string error {};
+    auto player { luil::win32::media_player::create(log.config(), error) };
+    REQUIRE(player != nullptr);
+    CHECK_FALSE(player->play(error));
+    CHECK(error == u8"No media is open.");
+    CHECK_FALSE(player->open(u8"", error));
+    CHECK(error == u8"The media source is not valid.");
+    CHECK_FALSE(player->seek(std::chrono::milliseconds { -1 }, error));
+    CHECK(error == u8"The playback position or volume is out of range.");
+    error.clear();
+    CHECK_FALSE(player->volume(1.5f, false, error));
+    CHECK(error == u8"The playback position or volume is out of range.");
+
+    // OS가 낸 실패의 글에는 그 코드가 든다.
+    REQUIRE(player->open(text(folder.path() / "missing.mp4"), error));
+    REQUIRE(pump_until([&] { return log.saw(media_state::failed); }));
+    const luil::win32::media_event failed { log.snapshot().back() };
+    CHECK(failed.error.starts_with(u8"Could not read the media ("));
+    const std::string code { std::to_string(failed.native_error) };
+    CHECK(failed.error.find(std::u8string { code.begin(), code.end() }) != std::u8string::npos);
+
+    // 언어를 바꾸면 그 언어의 문구다.
+    language.use(u8"ko");
+    CHECK_FALSE(player->open(u8"", error));
+    CHECK(error == u8"올바르지 않은 미디어 원본");
+    player->stop();
+    CHECK_FALSE(player->play(error));
+    CHECK(error == u8"멈춘 재생기");
 }
 
 TEST_CASE("media: opening twice keeps only the latest source", "[macos][media]")

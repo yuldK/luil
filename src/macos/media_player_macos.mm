@@ -1,6 +1,8 @@
 #include "luil/win32/media_player.h"
 
+#include "macos/macos_text.h"
 #include "macos/media_rules.h"
+#include "text/library_text.h"
 
 #import <AVFoundation/AVFoundation.h>
 #import <AppKit/AppKit.h>
@@ -9,6 +11,7 @@
 #include <dispatch/dispatch.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cassert>
 #include <cmath>
@@ -16,6 +19,7 @@
 #include <limits>
 #include <memory>
 #include <mutex>
+#include <string>
 #include <utility>
 
 // `media_player`의 macOS 몸이다 (video-playback-design.md의 "macOS"). AVPlayer와 AVPlayerLayer다.
@@ -40,7 +44,21 @@ namespace luil::win32 {
 
 namespace luil::win32 {
     namespace {
-        constexpr char8_t stopped_error[] { u8"The AVFoundation player is stopped." };
+        using library_text::key;
+
+        // OS가 낸 실패의 까닭이다. `message`는 `{code}` 자리가 있는 문구다.
+        [[nodiscard]] std::u8string failure_text(const key message, NSError* const error)
+        {
+            const std::u8string code { error != nil ? macos::from_ns_string([NSString stringWithFormat:@"%@ %ld", error.domain, static_cast<long>(error.code)]) : std::u8string { u8"unknown" } };
+            return library_text::format(library_strings(), message, std::array { string_argument { u8"code", code } });
+        }
+
+        // OS를 부르기 전에 거절한 까닭이다. 코드가 없다. 늘 거짓이다.
+        bool refuse(const key message, std::u8string& error)
+        {
+            error = library_text::text(library_strings(), message);
+            return false;
+        }
 
         media_event read_snapshot(AVPlayer* const player, const media_state state)
         {
@@ -73,10 +91,25 @@ namespace luil::win32 {
         // 지금 연 원본의 번호다. 이전 원본의 늦은 알림을 버린다.
         std::atomic<std::uint64_t> generation { 0 };
         media_state state { media_state::empty };
+        // `failed`의 까닭이다. 잠금이 상태와 함께 지키고, 다음 `open`이 지운다.
+        std::u8string error {};
+        long native_error { 0 };
         bool stopped { false };
     };
 
     namespace {
+        // `channel.gate`를 쥐고 부른다. `failed`인 동안은 사건과 조회가 같은 까닭을 담는다.
+        media_event read_channel(const media_channel& channel)
+        {
+            media_event event { read_snapshot(channel.player, channel.state) };
+            if (channel.state == media_state::failed)
+            {
+                event.error = channel.error;
+                event.native_error = channel.native_error;
+            }
+            return event;
+        }
+
         void handle(media_channel& channel, const std::uint64_t generation, const macos::media_signal signal, NSError* const error)
         {
             const std::scoped_lock lock { channel.gate };
@@ -89,14 +122,16 @@ namespace luil::win32 {
             if (next.has_value() == false)
                 return;
             channel.state = *next;
+            if (channel.state == media_state::failed)
+            {
+                channel.native_error = error != nil && error.code != 0 ? static_cast<long>(error.code) : -1;
+                channel.error.clear();
+            }
             try
             {
-                media_event event { read_snapshot(channel.player, channel.state) };
                 if (channel.state == media_state::failed)
-                {
-                    event.native_error = error != nil && error.code != 0 ? static_cast<long>(error.code) : -1;
-                    event.error = u8"AVFoundation could not load or play the source.";
-                }
+                    channel.error = failure_text(key::video_error_read_media, error);
+                media_event event { read_channel(channel) };
                 if (channel.deliver != nullptr)
                     channel.deliver(std::move(event));
             }
@@ -237,7 +272,7 @@ namespace luil::win32 {
         engine->player = [AVPlayer new];
         if (engine->player == nil)
         {
-            error = u8"Could not create the AVFoundation player.";
+            error = failure_text(key::video_error_create_player, nil);
             return nullptr;
         }
         engine->player.actionAtItemEnd = AVPlayerActionAtItemEndPause;
@@ -247,7 +282,7 @@ namespace luil::win32 {
             NSView* const content { window.contentView };
             if (content == nil)
             {
-                error = u8"The parent window has no content view for the video surface.";
+                error = failure_text(key::video_error_window_surface, nil);
                 return nullptr;
             }
             engine->view = [[LuilMediaSurfaceView alloc] initWithFrame:NSZeroRect];
@@ -264,23 +299,16 @@ namespace luil::win32 {
 
     bool media_player::open(const std::u8string_view source, std::u8string& error)
     {
-        if (source.empty() || source.find(char8_t {}) != std::u8string_view::npos || engine_->player == nil)
-        {
-            error = u8"Invalid media source or stopped player.";
-            return false;
-        }
+        if (engine_->player == nil)
+            return refuse(key::video_error_player_stopped, error);
+        if (source.empty() || source.find(char8_t {}) != std::u8string_view::npos)
+            return refuse(key::video_error_source, error);
         NSString* const text { [[NSString alloc] initWithBytes:source.data() length:source.size() encoding:NSUTF8StringEncoding] };
         if (text == nil)
-        {
-            error = u8"Media source is not valid UTF-8.";
-            return false;
-        }
+            return refuse(key::video_error_source, error);
         NSURL* const url { macos::media_source_is_url(source) ? [NSURL URLWithString:text] : [NSURL fileURLWithPath:text] };
         if (url == nil)
-        {
-            error = u8"Media source is not a valid URL.";
-            return false;
-        }
+            return refuse(key::video_error_url, error);
         // AVPlayer는 항목을 바꿔도 재생 의도(rate)를 이어 간다. MFPlay처럼 새 원본은 앱이 `play`를 부를 때까지 ready에 둔다.
         //  - 관찰자는 재생 중일 때만 신호를 내므로 이 멈춤은 사건을 만들지 않는다.
         [engine_->player pause];
@@ -289,6 +317,8 @@ namespace luil::win32 {
         {
             const std::scoped_lock lock { engine_->channel->gate };
             engine_->channel->state = media_state::opening;
+            engine_->channel->error.clear();
+            engine_->channel->native_error = 0;
         }
         engine_->item = [AVPlayerItem playerItemWithURL:url];
         engine_->item_observer = [[LuilMediaObserver alloc] initWithChannel:engine_->channel generation:generation];
@@ -302,11 +332,10 @@ namespace luil::win32 {
 
     bool media_player::play(std::u8string& error)
     {
-        if (engine_->player == nil || engine_->item == nil)
-        {
-            error = engine_->player == nil ? stopped_error : u8"No media source is open.";
-            return false;
-        }
+        if (engine_->player == nil)
+            return refuse(key::video_error_player_stopped, error);
+        if (engine_->item == nil)
+            return refuse(key::video_error_no_source, error);
         // AVPlayer는 끝에 선 채로는 다시 재생하지 않는다. MFPlay처럼 처음부터 다시 간다.
         if (engine_->state() == media_state::ended)
             [engine_->player seekToTime:kCMTimeZero toleranceBefore:kCMTimeZero toleranceAfter:kCMTimeZero];
@@ -317,10 +346,7 @@ namespace luil::win32 {
     bool media_player::pause(std::u8string& error)
     {
         if (engine_->player == nil)
-        {
-            error = stopped_error;
-            return false;
-        }
+            return refuse(key::video_error_player_stopped, error);
         [engine_->player pause];
         post(engine_->channel, engine_->channel->generation.load(), macos::media_signal::paused);
         return true;
@@ -329,10 +355,7 @@ namespace luil::win32 {
     bool media_player::rewind(std::u8string& error)
     {
         if (engine_->player == nil)
-        {
-            error = stopped_error;
-            return false;
-        }
+            return refuse(key::video_error_player_stopped, error);
         [engine_->player pause];
         post(engine_->channel, engine_->channel->generation.load(), macos::media_signal::stopped);
         return seek(std::chrono::milliseconds { 0 }, error);
@@ -340,22 +363,20 @@ namespace luil::win32 {
 
     bool media_player::seek(const std::chrono::milliseconds position, std::u8string& error)
     {
-        if (position.count() < 0 || position.count() > std::numeric_limits<std::int64_t>::max() / 10000 || engine_->player == nil)
-        {
-            error = u8"Invalid media seek position or stopped player.";
-            return false;
-        }
+        if (engine_->player == nil)
+            return refuse(key::video_error_player_stopped, error);
+        if (position.count() < 0 || position.count() > std::numeric_limits<std::int64_t>::max() / 10000)
+            return refuse(key::video_error_value, error);
         [engine_->player seekToTime:CMTimeMake(position.count(), 1000) toleranceBefore:kCMTimeZero toleranceAfter:kCMTimeZero];
         return true;
     }
 
     bool media_player::volume(const float value, const bool muted, std::u8string& error)
     {
-        if (std::isfinite(value) == false || value < 0.0f || value > 1.0f || engine_->player == nil)
-        {
-            error = u8"Invalid media volume or stopped player.";
-            return false;
-        }
+        if (engine_->player == nil)
+            return refuse(key::video_error_player_stopped, error);
+        if (std::isfinite(value) == false || value < 0.0f || value > 1.0f)
+            return refuse(key::video_error_value, error);
         engine_->player.volume = value;
         engine_->player.muted = muted;
         return true;
@@ -395,7 +416,7 @@ namespace luil::win32 {
     media_event media_player::snapshot() const
     {
         const std::scoped_lock lock { engine_->channel->gate };
-        return engine_->channel->player != nil ? read_snapshot(engine_->channel->player, engine_->channel->state) : media_event {};
+        return engine_->channel->player != nil ? read_channel(*engine_->channel) : media_event {};
     }
 
     void media_player::stop() noexcept
