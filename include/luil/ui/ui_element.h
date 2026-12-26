@@ -1214,6 +1214,7 @@ namespace luil {
     // 빌드 중에만 mutable이고 tree로 게시된 뒤에는 불변으로
     // 취급하므로 여러 스레드가 동시에 읽어도 안전하다.
     // "재설정"은 다음 snapshot의 tree 빌드에서 다른 값을 등록하는 것으로 달성한다.
+    // 가상 함수는 던지지 않아야 한다. 던지면 플랫폼에 따라 앱이 끝난다 (docs/concepts/threading-model.md의 "앱의 함수가 UI thread에서 던질 때").
     class ui_element
     {
     public:
