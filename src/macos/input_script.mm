@@ -165,16 +165,17 @@ namespace {
     // 두벌식 배열이 그 자리에서 내는 낱자다. 메뉴 단축키를 보는 세 글자 밖은 모두 ㅇ이다.
     [[nodiscard]] NSString* hangul_of_key(const unsigned short code)
     {
+        // 낱자를 코드 값으로 적는다. 화면에 내는 문구가 아니라 흉내 내는 키가 내는 글자여서 문자열 표에 두지 않는다.
         switch (code)
         {
         case 0x04:
-            return @"ㅗ";
+            return @"\u3157"; // ㅗ
         case 0x0C:
-            return @"ㅂ";
+            return @"\u3142"; // ㅂ
         case 0x2E:
-            return @"ㅡ";
+            return @"\u3161"; // ㅡ
         default:
-            return @"ㅇ";
+            return @"\u3147"; // ㅇ
         }
     }
 
