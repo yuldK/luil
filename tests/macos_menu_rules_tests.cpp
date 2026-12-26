@@ -66,7 +66,8 @@ TEST_CASE("Only the exact standard shortcuts stay with the macOS menu", "[macos]
             INFO("key " << expected.code << " modifiers " << modifiers);
             const menu_shortcut wanted { modifiers == command ? expected.with_command
                     : modifiers == (command | option)         ? expected.with_option_command
-                                                              : menu_shortcut::none };
+                                                              : menu_shortcut::none
+            };
             CHECK(luil::macos::menu_shortcut_of(key(expected.code, expected.base, modifiers), true) == wanted);
         }
 }

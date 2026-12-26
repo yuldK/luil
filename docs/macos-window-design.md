@@ -164,7 +164,7 @@ worker 예외, 그리기 실패, 화면 남기기 실패는 [실행 중 실패](
   | `luil_macos_window_titlebar` | 8. 제목 막대의 앱 단추(글리프·tooltip·이름·누름) |
   | `luil_macos_window_tray_popup` | 상태 항목에 붙은 판(`--tray`): 항목 아래 끝 맞춤, 마우스·키보드 누름, Esc·바깥 누름·항목 사라짐, 숨은 주 창·비활성 앱, 항목 이동, 화면보다 긴 판의 metrics ([설명](popup-system-anchor-design.md)) |
   | `luil_macos_window_popup_metrics` | popup의 실제 크기·배율 통지: 처음 한 번, 같은 값은 생략, 열린 채 배율 변경(대본 `scale`로 흉내), 다른 배율에서 다시 열기 ([설명](popup-metrics-design.md)) |
-  | `luil_macos_window_menu_borderless`, `_titled`, `_accessory` | 9. 메뉴 글(영어·한국어), ⌘H·⌘M·⌘Q와 앱에 가는 이웃 조합, 되살아난 창의 키 입력 |
+  | `luil_macos_window_menu_` 뒤에 `borderless`·`titled`·`accessory` | 9. 메뉴 글(영어·한국어), ⌘H·⌘M·⌘Q와 앱에 가는 이웃 조합, 되살아난 창의 키 입력 |
   | `luil_macos_window_menu_fields`, `_kept_popup` | 9. 글 칸의 한글 조합 중, 키 잡기 칸, 열린 popup에서의 ⌘H·⌘M |
   | `luil_macos_window_menu_windows` | 9. 소유된 보조 창(꺼진 최소화)과 독립 보조 창, 내려간 창이 가리기 뒤에도 내려가 있음 |
   | `luil_macos_window_menu_tray` | 9. 앱이 숨긴 주 창과 상태 항목 판에서의 ⌘H |
