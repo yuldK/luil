@@ -521,6 +521,9 @@ namespace luil::macos {
         {
             if (start() == false)
                 return 1;
+            // 시작 훅의 모달 중에 앱이 끝났다. 거둔 창을 다시 보이지 않는다.
+            if (stopped_)
+                return exit_code_;
             if (config_.smoke_test)
             {
                 // 첫 frame이 게시될 때까지 기다렸다가 한 번 그리고 끝낸다.
@@ -1778,8 +1781,9 @@ namespace luil::macos {
             {
                 try
                 {
+                    // 앞 경로를 받은 훅의 모달 중에 앱이 끝났으면 나머지를 알리지 않는다.
                     for (const std::u8string& path : payload.files)
-                        if (window_delegate_->on_file_dropped(*host_, path))
+                        if (stopped_ || window_delegate_->on_file_dropped(*host_, path))
                             break;
                 }
                 catch (...)
@@ -1964,8 +1968,11 @@ namespace luil::macos {
             // 주 창의 네이티브 표면을 앱에 건넨다 (`NSWindow*`). on_started 앞에 한 번이다.
             if (window_delegate_ != nullptr)
                 window_delegate_->on_native_window_created(*host_, (__bridge void*)main_.window);
-            if (environment_.delegate != nullptr)
+            if (environment_.delegate != nullptr && stopped_ == false)
                 environment_.delegate->on_started(*host_);
+            // 시작 훅의 모달 중에 앱이 끝났다. 거둔 것을 다시 세우지 않는다.
+            if (stopped_)
+                return true;
             // 둘째 인스턴스의 인자를 받는다. on_started 뒤, 창을 보이기 전에 단다.
             if (environment_.instance != nullptr && environment_.instance->primary())
             {
@@ -3066,7 +3073,11 @@ namespace luil::macos {
             if (host_ == nullptr)
                 return;
             for (const app_host::ui_command_request& request : host_->take_ui_command_requests())
+            {
+                if (stopped_)
+                    return;
                 execute_command(request.command, request.from_app);
+            }
             run_waiting_app_commands();
             // 앞 명령의 모달 중에 앱이 끝났으면 남은 요청을 버린다.
             if (stopped_)
