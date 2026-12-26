@@ -611,20 +611,21 @@ namespace luil::macos {
         [[nodiscard]] bool request_terminate()
         {
             const bool session { session_ending() };
+            switch (terminate_step_for(quitting_, session))
+            {
             // 거두었는데 run이 아직 돈다. 다시 끝낸다. 거두는 도중에 다시 들어왔으면(앱 훅의 modal 창) 아직 끝내지 못한다.
-            if (quitting_)
-            {
+            case terminate_step::end_run:
                 end_run();
-                return session && closed_;
-            }
-            if (session)
-            {
+                break;
+            case terminate_step::quit_now:
                 exiting_ = true;
                 quit();
-                return closed_;
+                break;
+            case terminate_step::ask_app:
+                request_close(false);
+                break;
             }
-            request_close(false);
-            return false;
+            return terminate_allowed(session, closed_);
         }
 
         // 보조 창의 닫기 단추다. 창을 없애는 것은 앱이 목록에서 빼는 것이다 (`ui_window::close`). 게시된 frame당 한 번만 낸다.
