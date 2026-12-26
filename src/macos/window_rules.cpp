@@ -127,6 +127,18 @@ namespace luil::macos {
         return std::nullopt;
     }
 
+    terminate_step terminate_step_for(const bool quitting, const bool session_ending) noexcept
+    {
+        if (quitting)
+            return terminate_step::end_run;
+        return session_ending ? terminate_step::quit_now : terminate_step::ask_app;
+    }
+
+    bool terminate_allowed(const bool session_ending, const bool closed) noexcept
+    {
+        return session_ending && closed;
+    }
+
     popup_screen_frame place_popup_on_screen(
         const screen_point origin, const int offset_x, const int offset_y, const int width, const int height, const screen_area& work, const bool anchor_is_popup) noexcept
     {

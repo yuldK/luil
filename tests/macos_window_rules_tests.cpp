@@ -228,6 +228,28 @@ TEST_CASE("only a change of visibility is reported as a lifecycle", "[macos][win
     CHECK(lifecycle_change(app_lifecycle::background, true) == app_lifecycle::foreground);
 }
 
+TEST_CASE("an ordinary quit asks the app and never ends the process directly", "[macos][window]")
+{
+    CHECK(luil::macos::terminate_step_for(false, false) == luil::macos::terminate_step::ask_app);
+    CHECK_FALSE(luil::macos::terminate_allowed(false, false));
+    // 앱이 그 자리에서 끝내 정리를 마쳤어도 `run_application`이 돌아오게 둔다.
+    CHECK_FALSE(luil::macos::terminate_allowed(false, true));
+}
+
+TEST_CASE("a session end quits without asking and ends the process once closed", "[macos][window]")
+{
+    CHECK(luil::macos::terminate_step_for(false, true) == luil::macos::terminate_step::quit_now);
+    CHECK(luil::macos::terminate_allowed(true, true));
+    // 정리가 끝나지 않았으면 종료 저장을 잃으므로 끝내지 않는다.
+    CHECK_FALSE(luil::macos::terminate_allowed(true, false));
+}
+
+TEST_CASE("a quit request during or after the teardown only ends the run loop again", "[macos][window]")
+{
+    CHECK(luil::macos::terminate_step_for(true, false) == luil::macos::terminate_step::end_run);
+    CHECK(luil::macos::terminate_step_for(true, true) == luil::macos::terminate_step::end_run);
+}
+
 TEST_CASE("a popup stands on the screen at its anchor offset", "[macos][popup]")
 {
     const luil::screen_area work { 0, 50, 2560, 1600 };
