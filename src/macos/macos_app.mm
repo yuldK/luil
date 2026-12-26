@@ -30,6 +30,7 @@
 #include "macos/dock_macos.h"
 #include "macos/drag_format_rules.h"
 #include "macos/file_dialog_macos.h"
+#include "macos/focused_text.h"
 #include "macos/frame_capture.h"
 #include "macos/hotkey_macos.h"
 #include "macos/ime_document.h"
@@ -484,10 +485,10 @@ namespace luil::macos {
         [[nodiscard]] text_input_document committed_document() const override
         {
             const text_location location { focused_text_location() };
-            const std::optional<text_input_snapshot> value { location.element != nullptr ? location.element->text_input() : std::nullopt };
-            if (value.has_value() == false)
-                return {};
-            return { std::u8string { value->text }, value->caret, value->anchor, value->applied_sequence, value->secret, value->multiline, value->read_only };
+            if (location.element == nullptr)
+                return focused_text_.none();
+            const auto ask = [&location] { return location.element->text_input(); };
+            return focused_text_.read(focused_field(), ask, [] { log_error(u8"The focused text element threw an exception."); });
         }
 
         [[nodiscard]] std::optional<rect_f> text_rect(const text_input_document& document, const std::size_t begin, const std::size_t end) const override
@@ -495,7 +496,8 @@ namespace luil::macos {
             const text_location location { focused_text_location() };
             if (location.element == nullptr)
                 return std::nullopt;
-            std::optional<rect_f> span { location.element->text_span_bounds(text_span_query { document.text, document.caret, begin, end }, default_text_measurer()) };
+            const auto ask = [&] { return location.element->text_span_bounds(text_span_query { document.text, document.caret, begin, end }, default_text_measurer()); };
+            std::optional<rect_f> span { call_app(u8"The focused text element threw an exception.", ask) };
             if (span.has_value())
                 span->y += location.origin_y;
             return span;
@@ -1205,7 +1207,7 @@ namespace luil::macos {
             // 읽기 전용 칸의 키는 입력기에 넘기지 않는다. 넘기면 입력기가 칸에 서지 않는 조합을 쥐고 있다가 다음 칸에서 이어 간다.
             // 암호 칸의 키도 넘기지 않는다 (secret_keyboard.h).
             const text_input_document document { committed_document() };
-            const bool direct { document.read_only || document.secret };
+            const bool direct { document.secret || (document.read_only && focused_text_.interrupted() == false) };
             if (direct)
                 commit_composition();
             current_key_ = input;
@@ -1370,12 +1372,14 @@ namespace luil::macos {
             }
             // 읽기 전용 칸과 암호 칸에는 조합을 세우지 않는다. 키를 거치지 않는 입력(받아쓰기, 문자 보기)도 이 길로 온다.
             text_input_document document { input_document() };
-            if (document.read_only || document.secret)
+            const text_field field { focused_field() };
+            // 칸이 글을 답하다 던졌으면 서 있던 조합만 이어 간다. 바탕은 조합이 들고 있다.
+            const bool continuing { focused_text_.interrupted() && composition_.has_value() && continues_composition(composition_->target, composition_->field, *target, field) };
+            if (document.secret || (document.read_only && continuing == false))
             {
                 commit_composition();
                 return;
             }
-            const text_field field { focused_field() };
             // 조합 중에 앱이 초점을 다른 칸으로 옮겼으면 앞 칸의 조합은 버리고 새로 세운다.
             if (composition_.has_value() && continues_composition(composition_->target, composition_->field, *target, field) == false)
                 composition_.reset();
@@ -1482,23 +1486,27 @@ namespace luil::macos {
         {
             if ([[[NSApp keyWindow] firstResponder] isKindOfClass:[LuilView class]] == NO)
                 return false;
-            const text_location location { focused_text_location() };
-            const std::optional<text_input_snapshot> value { location.element != nullptr ? location.element->text_input() : std::nullopt };
-            return value.has_value() && value->secret;
+            return committed_document().secret;
         }
 
         // 새 tree와 초점에 입력기 쪽을 맞춘다. 조합하던 칸이 읽기 전용이 되면 조합을 끝낸다 — 그 글은 `post_edit`가 버린다.
         //  - 조합하던 칸의 글을 앱이 바꿨으면 조합 글을 버린다. 확정하면 앱이 바꾼 글 위에 들어간다. caret만 옮긴 것은 이어 간다.
         //  - 암호 칸이 키보드를 받는 동안만 보안 입력을 켠다. 초점·키 창·앱 활성이 바뀌면 `pump`가 다시 부른다.
+        //  - 칸이 글을 답하다 던졌으면 조합을 그대로 둔다. 다시 답할 때 맞춘다.
         void synchronize_text_input()
         {
             secret_keyboard_.protect(secret_field_active());
-            if (composition_.has_value() && focused_text_target() == composition_->target && committed_document().read_only)
+            if (composition_.has_value() == false)
+                return;
+            const text_input_document committed { committed_document() };
+            if (focused_text_.interrupted())
+                return;
+            if (focused_text_target() == composition_->target && committed.read_only)
                 commit_composition();
             // tree의 글이 아니라 그림자와 견준다. 보낸 입력이 돌아오는 중의 글은 앱이 바꾼 것이 아니다.
             //  - 칸이 tree에서 사라진 것은 글을 바꾼 것이 아니다. 그 조합은 초점이 떠날 때의 길로 끝난다.
             if (composition_.has_value() && composition_->field == focused_field() && focused_text_location().element != nullptr
-                && input_document().text != composition_->base.text)
+                && input_document(committed).text != composition_->base.text)
                 discard_composition();
         }
 
@@ -4559,11 +4567,16 @@ namespace luil::macos {
         // 입력기에 보일 초점 칸의 글이다. 방금 확정해 아직 tree에 실리지 않은 글까지 든다.
         [[nodiscard]] text_input_document input_document() const
         {
+            return input_document(committed_document());
+        }
+
+        [[nodiscard]] text_input_document input_document(text_input_document committed) const
+        {
             const text_field field { focused_field() };
             std::optional<std::u8string_view> base {};
             if (composition_.has_value() && composition_->field == field)
                 base = composition_->base.text;
-            return shadow_.resolve(field, committed_document(), now(), base);
+            return shadow_.resolve(field, std::move(committed), now(), base);
         }
 
         // 확정 편집을 그림자에 적고 편집에 달 번호를 받는다. 편집을 보내기 전에 부른다. `base`는 편집이 딛고 선 글이다.
@@ -5109,6 +5122,8 @@ namespace luil::macos {
         system_appearance_observer appearance_observer_ {};
         std::optional<composition_state> composition_ {};
         committed_shadow shadow_ {};
+        // 초점 칸의 글을 묻는 자리다. 칸이 던졌을 때의 답을 정한다.
+        mutable focused_text focused_text_ {};
         // `interpretKeyEvents:`가 도는 동안의 키와 그 창이다. 입력기가 먹었는지(`key_handled_`)를 함께 본다.
         std::optional<key_input> current_key_ {};
         native_surface* key_surface_ { nullptr };
