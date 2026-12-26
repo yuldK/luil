@@ -127,7 +127,7 @@ HTTP 4xx와 5xx는 transport error가 아니라 유효한 response다. `error.em
 
 Status 0은 status line을 받지 못했다는 뜻이다. Transport error는 invalid URL, unsupported scheme, invalid header, name resolution, connection, truncated connection, TLS, timeout, cancellation, redirect limit, body limit, stop, 기타 system error로 분류한다. 가능한 경우 `native_error`에 platform code를 보존한다.
 
-Transport 실패 시 partial body는 공개하지 않는다. 일부 byte를 정상적인 짧은 response와 구분할 수 없으므로 폐기한다. 상대가 선언한 `Content-Length`보다 적게 보내고 연결을 곱게 닫아도 `connection_lost`다. WinHTTP는 그때 오류 없이 body의 끝만 알리므로 engine이 받은 byte를 길이와 견준다(`response_body_is_short`). `Transfer-Encoding`이 있거나, 길이를 읽을 수 없거나, WinHTTP가 압축을 푼 response는 견주지 않는다. 덩어리나 압축이 중간에 끊긴 것은 WinHTTP가 스스로 오류로 끝낸다.
+Transport 실패 시 partial body는 공개하지 않는다. 일부 byte를 정상적인 짧은 response와 구분할 수 없으므로 폐기한다. 상대가 선언한 `Content-Length`보다 적게 보내고 연결을 곱게 닫아도 `connection_lost`다. WinHTTP는 그때 오류 없이 body의 끝만 알리므로 engine이 받은 byte를 길이와 견준다(`response_body_is_short`). `Transfer-Encoding`이 있거나, 길이를 읽을 수 없거나, WinHTTP가 압축을 푼 response는 견주지 않는다. 덩어리나 압축이 중간에 끊긴 것은 WinHTTP가 스스로 오류로 끝낸다. macOS·iOS의 NSURLSession은 모자란 200 response는 스스로 오류로 끝내지만 따라가지 않은 3xx는 성공으로 끝내므로 engine이 같은 함수로 견준다. 거기서는 `identity`가 아닌 `Content-Encoding`이 남은 response도 견주지 않는다. 시스템이 푼 body일 수 있다.
 
 ## Body 제한과 parsing
 

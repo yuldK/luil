@@ -1202,6 +1202,71 @@ TEST_CASE("http client reports a body shorter than its Content-Length as a lost 
     CHECK(response.body.data().empty());
 }
 
+#if defined(__APPLE__)
+// NSURLSession은 길이가 모자란 200 답은 스스로 끊긴 연결로 끝내지만 따라가지 않은 3xx는 오류 없이 끝낸다. 그 답도 잘린
+// 답이고, 온전한 3xx의 몸은 그대로 온다. 압축을 푼 몸의 크기와 덩어리 답의 길이 줄은 견주지 않는다.
+TEST_CASE("Apple reports a short body of a redirect it does not follow as a lost connection", "[net][client]")
+{
+    struct body_case
+    {
+        std::string name;
+        http_error_kind expected;
+        std::string text;
+    };
+    const body_case value {
+        GENERATE(body_case { "redirects none", http_error_kind::connection_lost, "" }, body_case { "extension method", http_error_kind::connection_lost, "" },
+            body_case { "whole body", http_error_kind::none, "hello" }, body_case { "decoded body", http_error_kind::none, "ok" },
+            body_case { "chunked", http_error_kind::none, "hello" }),
+    };
+    CAPTURE(value.name);
+    loopback_http_server server {};
+    REQUIRE(server.port() != 0);
+    server.set_handler([&value](const loopback_request&) {
+        loopback_response response { canned("text/plain", "hello") };
+        response.status = 303;
+        response.headers.emplace_back("Location", "/final");
+        if (value.name == "decoded body")
+        {
+            // 푼 "ok"는 선의 바이트 수보다 짧다.
+            response.headers.emplace_back("Content-Encoding", "gzip");
+            response.body.assign(gzip_ok.begin(), gzip_ok.end());
+        }
+        else if (value.name == "chunked")
+        {
+            response.headers.emplace_back("Content-Length", "9");
+            response.framing = loopback_framing::chunked;
+        }
+        else if (value.name != "whole body")
+        {
+            response.headers.emplace_back("Content-Length", "4096");
+            response.framing = loopback_framing::close_delimited;
+        }
+        return response;
+    });
+
+    collector sink {};
+    const std::unique_ptr<http_client> client { make_client(sink) };
+    http_request request {};
+    request.url = server.url("/start");
+    if (value.name == "extension method")
+    {
+        request.method = http_method::extension;
+        request.method_name = u8"PROPFIND";
+    }
+    else
+        request.redirects = http_redirect_policy::none;
+    std::u8string error {};
+    REQUIRE(static_cast<bool>(client->send(std::move(request), error)));
+    REQUIRE(sink.wait_for(1, 10s));
+
+    const http_response response { sink.at(0) };
+    CHECK(response.status_code == 303);
+    CHECK(response.error.kind == value.expected);
+    CHECK(std::string { response.body.data().begin(), response.body.data().end() } == value.text);
+    CHECK(server.request_count() == 1);
+}
+#endif
+
 #if !defined(__APPLE__)
 // 덩어리로 오는 답의 길이 줄은 뜻이 없다. 받은 것과 달라도 잘린 답이 아니다.
 //  - NSURLSession은 길이 줄이 덩어리와 어긋난 답을 스스로 끊긴 연결로 끝내 macOS·iOS에서는 묻지 않는다.
