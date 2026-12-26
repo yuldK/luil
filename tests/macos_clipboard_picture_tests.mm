@@ -4,6 +4,8 @@
 
 #import <AppKit/AppKit.h>
 
+#include <cstring>
+
 // 붙여넣기 그림의 크기를 헤더로만 보는 규칙과, PNG로 옮길 때의 방향이다. 시스템 클립보드는 건드리지 않는다.
 TEST_CASE("Apple clipboard pictures are measured from their headers", "[macos][clipboard-picture]")
 {
@@ -28,6 +30,30 @@ TEST_CASE("Apple clipboard pictures are measured from their headers", "[macos][c
     REQUIRE(luil::macos::extent_of_picture(text) == luil::macos::picture_extent::unreadable);
 }
 
+// 방향 태그가 없는 그림은 크기가 그대로다.
+TEST_CASE("Apple clipboard pictures without an orientation keep their size as PNG", "[macos][clipboard-picture]")
+{
+    NSBitmapImageRep* const representation { [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:nullptr
+                                                                                     pixelsWide:640
+                                                                                     pixelsHigh:400
+                                                                                  bitsPerSample:8
+                                                                                samplesPerPixel:4
+                                                                                       hasAlpha:YES
+                                                                                       isPlanar:NO
+                                                                                 colorSpaceName:NSDeviceRGBColorSpace
+                                                                                    bytesPerRow:0
+                                                                                   bitsPerPixel:0]
+    };
+    NSData* const tiff { representation.TIFFRepresentation };
+    REQUIRE(tiff != nil);
+
+    NSData* const png { luil::macos::upright_png_of_picture(tiff) };
+    REQUIRE(png != nil);
+    NSBitmapImageRep* const moved { [NSBitmapImageRep imageRepWithData:png] };
+    REQUIRE(moved.pixelsWide == 640);
+    REQUIRE(moved.pixelsHigh == 400);
+}
+
 // 방향 태그 6은 저장된 픽셀을 시계 방향으로 90도 돌려 보이라는 뜻이다. 옮긴 PNG에는 태그가 없으므로 가로·세로가 바뀌어야 한다.
 TEST_CASE("Apple clipboard pictures are turned upright when moved to PNG", "[macos][clipboard-picture]")
 {
@@ -42,6 +68,9 @@ TEST_CASE("Apple clipboard pictures are turned upright when moved to PNG", "[mac
                                                                                     bytesPerRow:0
                                                                                    bitsPerPixel:0]
     };
+    // 저장된 왼쪽 위 픽셀 하나만 불투명한 빨강이고 나머지는 투명하다.
+    std::memset(representation.bitmapData, 0, static_cast<std::size_t>(representation.bytesPerRow * representation.pixelsHigh));
+    [representation setColor:[NSColor colorWithDeviceRed:1.0 green:0.0 blue:0.0 alpha:1.0] atX:0 y:0];
     CGImageRef const picture { representation.CGImage };
     REQUIRE(picture != nullptr);
 
@@ -58,6 +87,14 @@ TEST_CASE("Apple clipboard pictures are turned upright when moved to PNG", "[mac
     NSBitmapImageRep* const turned { [NSBitmapImageRep imageRepWithData:png] };
     REQUIRE(turned.pixelsWide == 4);
     REQUIRE(turned.pixelsHigh == 8);
+    // 시계 방향으로 돌면 왼쪽 위 픽셀은 오른쪽 위로 간다. 반대로 돌면 왼쪽 아래로 간다.
+    NSColor* const corner { [[turned colorAtX:3 y:0] colorUsingColorSpace:NSColorSpace.sRGBColorSpace] };
+    REQUIRE((corner != nil));
+    CHECK(corner.alphaComponent > 0.9);
+    CHECK(corner.redComponent > 0.8);
+    CHECK(corner.greenComponent < 0.3);
+    CHECK(corner.blueComponent < 0.3);
+    CHECK([turned colorAtX:0 y:7].alphaComponent < 0.1);
 
     NSData* const text { [@"not a picture" dataUsingEncoding:NSUTF8StringEncoding] };
     REQUIRE(luil::macos::upright_png_of_picture(text) == nil);
