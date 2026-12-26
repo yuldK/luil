@@ -1496,8 +1496,6 @@ TEST_CASE("a redirect to a scheme that is not followed is the answer", "[net][cl
 }
 
 // 갈 곳이 없는 재지정은 따라가지 않는 걸음이라 횟수에 세지 않고 그 3xx가 답이다.
-//  - NSURLSession이 이런 3xx를 어떻게 건네는지는 정해진 것이 없어 macOS·iOS에서는 묻지 않는다.
-#if !defined(__APPLE__)
 TEST_CASE("A redirect without a Location is the answer", "[net][client]")
 {
     const int status { GENERATE(301, 302, 303, 307, 308) };
@@ -1573,7 +1571,6 @@ TEST_CASE("A redirect whose Location cannot be read is an invalid URL", "[net][c
     CHECK(sink.at(2).status_code == 303);
     CHECK(server.request_count() == 3);
 }
-#endif
 
 #if defined(_WIN32)
 // WinHTTP가 재지정 실패로 끝낸 걸음 가운데 받은 3xx를 답으로 돌려줄 것을 가르는 자리다.
