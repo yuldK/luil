@@ -1,6 +1,7 @@
 #pragma once
 
 #include "host/text_input_host.h"
+#include "luil/text/text_edit.h"
 #include "luil/ui/ui_element_id.h"
 #include "luil/ui/ui_interaction.h"
 
@@ -80,9 +81,12 @@ namespace luil::macos {
     class committed_shadow
     {
     public:
-        // 편집 번호가 돌아오기를 기다리는 한도다. 번호를 옮기지 않거나 편집을 버리는 앱에서도 옛 그림자가 남지 않는다.
-        //  - tree의 글과 번호가 편집을 보낼 때 그대로면 앱이 아직 처리하지 않은 것이라 한도를 넘겨도 기다린다. 번호가 0이면 새로
-        //    지은 초안과 구별되지 않아 한도를 지킨다.
+        // 편집의 답이 돌아오기를 기다리는 한도다.
+        //  - 표를 아는 편집은 앱이 처리했는데 답이 없으면 한도를 기다리지 않고 놓는다 (`settle`). 번호를 옮기지 않거나 편집을
+        //    버리는 앱에서도 옛 그림자가 남지 않는다. 처리하기 전에는 tree의 글이 그대로인 동안 한도를 넘겨도 기다린다. 놓은
+        //    편집의 답을 뒤늦게 받는 한도도 이만큼이다.
+        //  - 표를 모르면 번호와 글로만 가린다. tree의 글과 번호가 보낼 때 그대로면 아직 처리하지 않은 것이라 한도를 넘겨도
+        //    기다린다. 번호가 0이면 새로 지은 초안과 구별되지 않아 한도를 지킨다.
         static constexpr std::chrono::milliseconds acknowledge_wait { 500 };
         // 번호 없는 글자(`note_typed`)만 남았을 때의 한도다. 앱이 버린 글자에는 답이 없어 짧게 둔다. 그 글자 위에 선 조합이 있으면
         // 글이 바뀔 때까지 기다린다.
@@ -110,6 +114,8 @@ namespace luil::macos {
         // 새 tree를 봤다. 조합을 어떻게 할지 답한다. `handled`는 `committed`를 실은 tree가 처리한 앱 메시지의 표다.
         //  - `base`는 그 칸에서 조합 중이면 조합의 바탕이다. 조합이 없어도 부른다. 키의 답이 온 것을 여기서 안다.
         //  - 글이 바탕과 다르면 앱이 바꾼 것이라 버린다. 다만 앞서 누른 키의 답이 아직이면 그 답으로 보고 따라간다.
+        //  - 앱이 처리하고도 답하지 않은 편집은 여기서 놓는다 (`draft = {}`로 비운 칸, 편집을 버렸거나 받아 두고 나중에 적용하는 앱).
+        //    그 편집 위에 선 조합은 앱의 글을 따라간다. 뒤늦게 온 답도 따라간다.
         //  - `follow`를 받은 host는 조합 표시를 다시 보낸다. 바뀐 것이 없는 `follow`도 있다 (표를 한 번 더 받으려는 것이다).
         //  - caret만 옮겨졌으면 따라간다. 확정 글은 앱의 caret에 들어가므로, 옛 자리에 두면 그림자가 앱의 글과 어긋난다.
         [[nodiscard]] composition_change settle(const text_field& field, const text_input_document* base, const text_input_document& committed, std::uint64_t handled, std::chrono::steady_clock::time_point now);
@@ -120,6 +126,12 @@ namespace luil::macos {
         [[nodiscard]] text_input_document resolve(const text_field& field, text_input_document committed, std::chrono::steady_clock::time_point now, std::optional<std::u8string_view> base = std::nullopt) const;
 
     private:
+        // 앱의 글 위에 다시 얹을 수 있는 변경이다 (`insert`, `backspace`, `delete_word_left`).
+        struct change
+        {
+            text::text_edit_command command { text::text_edit_command::insert };
+            std::u8string text {};
+        };
         struct sent_input
         {
             // 번호 없는 글자는 0이다.
@@ -128,6 +140,8 @@ namespace luil::macos {
             std::u8string text {};
             // 그 편집을 실은 앱 메시지의 표다. 모르면 0이다.
             std::uint64_t ticket { 0 };
+            // 그 입력이 한 일이다. 정한 구간을 바꾼 편집은 그 글에서만 듣고 다른 글에 얹을 수 없어 비운다.
+            std::optional<change> edit {};
         };
         // 결과를 미리 알 수 없는 입력의 답을 기다리는 칸이다. 여럿이 겹치면 마지막 것만 든다.
         struct unanswered_key
@@ -152,8 +166,26 @@ namespace luil::macos {
             // `inputs`를 보내기 전에 본 tree의 글과 번호다.
             std::u8string seen_text {};
             std::uint64_t seen_sequence { 0 };
+            // 앞선 편집을 놓은 뒤에 답할 입력이다. 놓은 편집은 뒤늦게 적용될 수도, 영영 안 될 수도 있다. 답으로 온 글에 놓은 편집이
+            // 들었을 수 있다 (`explains`).
+            bool uneven { false };
             std::chrono::steady_clock::time_point deadline {};
             std::chrono::steady_clock::time_point typed_deadline {};
+        };
+        // 답을 더 기다리지 않기로 하고 놓은 편집들이다.
+        //  - 온 답은 덜어 낸다. 같은 번호를 단 채 또 바뀐 글은 앱이 바꾼 것이다.
+        struct released_wait
+        {
+            text_field field {};
+            // 번호는 커지기만 하므로 처음과 끝만 든다.
+            std::uint64_t first { 0 };
+            std::uint64_t last { 0 };
+            // 이 편집들이 실리지 않은 앱의 글이다. 새 tree마다 바꾼다.
+            text_input_document ground {};
+            // 번호를 돌려주지 않는 앱의 뒤늦은 답은 글로 안다 (`take_late_answer`). 확정마다 비우는 칸에서 끝없이 쌓지 않게 오래된
+            // 것부터 버린다.
+            std::vector<sent_input> inputs {};
+            std::chrono::steady_clock::time_point deadline {};
         };
         struct progress
         {
@@ -167,9 +199,28 @@ namespace luil::macos {
         // 그 칸의 기다림을 잇거나 새로 연다.
         [[nodiscard]] pending_input& open(const text_field& field, const text_input_document& committed, std::chrono::steady_clock::time_point now, std::optional<std::u8string_view> base);
         [[nodiscard]] bool awaiting_key(const text_field& field) const;
+        // `edit`을 `document`에 얹는다. 앱이 하는 것과 같은 함수로 고친다.
+        static void apply(text_input_document& document, const change& edit);
+        // `before`를 본 입력기가 `base`를 `document`로 바꾼 것이 caret(선택)에 글을 넣은 것이면 그 변경이다.
+        [[nodiscard]] static std::optional<change> inserted(const text_input_document& before, std::u8string_view base, const text_input_document& document);
+        // 새 tree로 기다림을 옮긴다. 글이 조합의 바탕과 달라진 까닭이 앱의 변경이 아니면 참이다. 한 tree에 여러 번 불러도 된다.
+        [[nodiscard]] bool advance(const text_field& field, const text_input_document& committed, std::chrono::steady_clock::time_point now, std::optional<std::u8string_view> base);
+        // 놓은 편집의 답이 한도 안에 뒤늦게 왔으면 덜어 내고 참이다.
+        [[nodiscard]] bool take_late_answer(const text_field& field, const text_input_document& committed, std::chrono::steady_clock::time_point now);
+        // 답이 온 기다림을 비우고, 답이 오지 않을 편집을 놓는다.
+        [[nodiscard]] bool advance_pending(const text_field& field, const text_input_document& committed, std::chrono::steady_clock::time_point now, std::optional<std::u8string_view> base, bool late);
+        // `inputs`의 앞 `answered`개의 답으로 온 글이 그 입력과 놓은 편집만으로 설명되는가다.
+        [[nodiscard]] bool explains(const text_input_document& committed, std::size_t answered) const;
+        // `inputs`의 [first, last)를 놓은 것으로 적는다.
+        void release(std::size_t first, std::size_t last, const text_input_document& committed, std::chrono::steady_clock::time_point now);
+        // `inputs`의 앞 `done`개를 덜어 내고 나머지를 `committed` 위에 다시 얹는다.
+        void rebase(std::size_t done, const text_input_document& committed);
+        // 놓은 편집의 답을 아직 받는가다.
+        [[nodiscard]] bool accepts_late_answer(const text_field& field, std::chrono::steady_clock::time_point now) const;
 
         std::optional<pending_input> pending_ {};
         std::optional<unanswered_key> key_ {};
+        std::optional<released_wait> released_ {};
         // 마지막으로 본 tree가 처리한 앱 메시지의 표다.
         std::uint64_t handled_ { 0 };
         std::uint64_t sequence_ { 0 };
