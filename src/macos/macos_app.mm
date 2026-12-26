@@ -3952,7 +3952,6 @@ namespace luil::macos {
             return best;
         }
 
-
         void destroy_window(native_surface& surface)
         {
             // 웹뷰 사건과 접근성 질문이 사라지는 창으로 가지 않게 먼저 거둔다.
@@ -5060,9 +5059,9 @@ namespace luil::macos {
         std::optional<std::chrono::steady_clock::time_point> timer_deadline_ {};
         std::shared_ptr<const ui_frame> reconciled_frame_ {};
         file_dialog_gate file_dialog_gate_ {};
-        // 지금 들어와 있는 OS 끌기의 내용이다 (들어올 때 한 번 읽는다).
         // 표면이 낸 앱 UI 명령이다. 다음 깨우기 때 실행한다 (`defer_app_command`).
         std::vector<app_ui_command> deferred_app_commands_ {};
+        // 지금 들어와 있는 OS 끌기의 내용이다 (들어올 때 한 번 읽는다).
         drag_payload drag_payload_ {};
         // 지금의 끌기를 input thread가 아는가다. 앱의 판정이 던지면 내려 다음 끌기까지 묻지 않는다.
         bool drag_active_ { false };
