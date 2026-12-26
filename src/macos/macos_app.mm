@@ -1345,6 +1345,18 @@ namespace luil::macos {
                 finish_composition(text);
                 return;
             }
+            // 키를 거치지 않은 글이다 (받아쓰기, 문자 보기, 다른 입력 도구). 확정처럼 편집 하나로 보낸다. 글자로 나누면 줄 바꿈이
+            // 사라져 줄들이 이어 붙는다. 칸이 글을 답하다 던졌으면 여러 줄 칸인지 몰라 글자로 보낸다.
+            if (current_key_.has_value() == false && target.has_value() && std::ranges::none_of(decode_utf8(text), function_key_character))
+            {
+                const text_input_document document { input_document() };
+                if (focused_text_.interrupted() == false)
+                {
+                    if (document.read_only == false)
+                        post_insert(*target, focused_field(), document, { std::min(document.caret, document.anchor), std::max(document.caret, document.anchor) }, text);
+                    return;
+                }
+            }
             if (current_key_.has_value() && key_handled_)
                 return;
             const auto time { now() };
@@ -4740,20 +4752,28 @@ namespace luil::macos {
             const composition_state state { std::move(*composition_) };
             composition_.reset();
             post_composition(text_composition_event { state.target, {}, 0, 0, 0, false });
-            const std::u8string text { fitting_text(state.base, committed) };
-            if (text.empty())
-                return;
-            text_input_document document { replace_text(state.base, state.begin, state.end, text) };
-            if (state.replaces)
+            if (state.replaces == false)
             {
-                post_replacement(state.target, state.field, state.base, document);
+                post_insert(state.target, state.field, state.base, { state.begin, state.end }, committed);
                 return;
             }
+            if (const std::u8string_view text { fitting_text(state.base, committed) }; text.empty() == false)
+                post_replacement(state.target, state.field, state.base, replace_text(state.base, state.begin, state.end, text));
+        }
+
+        // 글을 앱의 선택에 넣는다. `base`는 입력기가 본 글이고 `span`은 넣은 글이 대신할 그 안의 구간이다.
+        //  - 한 줄 칸에는 첫 줄만 넣는다 (`fitting_text`).
+        //  - 암호 칸의 글은 그림자에 들지 않는다. 입력기가 그 칸에 서지 않는다.
+        void post_insert(const text_input_target target, const text_field& field, const text_input_document& base, const text_span span, const std::u8string& text)
+        {
             text_edit_request request {};
-            request.target = state.target;
+            request.target = target;
             request.command = text::text_edit_command::insert;
-            request.text = text;
-            request.sequence = record_edit(state.field, state.base, std::move(document));
+            request.text = fitting_text(base, text);
+            if (request.text.empty())
+                return;
+            if (base.secret == false)
+                request.sequence = record_edit(field, base, replace_text(base, span.begin, span.end, request.text));
             post_edit(std::move(request));
         }
 

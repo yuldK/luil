@@ -505,6 +505,7 @@ namespace {
         bool input_thread_stalled { false };
         // 편집의 번호를 초안으로 옮기지 않는 앱이다.
         bool numberless { false };
+        bool multiline { false };
         // 앱의 처리 함수가 받고도 넣지 않는 글자다. 초안은 버린 것을 모른다 (필터와 다르다).
         std::u8string refused {};
         // 앱이 확정 편집을 처리하는 차례에 이어서 하는 일이다.
@@ -537,6 +538,13 @@ namespace {
         {
             synchronize();
             finish(committed);
+        }
+
+        // 키도 조합도 없이 온 글이다 (받아쓰기, 문자 보기). 칸에 맞춘 글을 확정과 같은 길로 보낸다.
+        void insert(const std::u8string& text)
+        {
+            stand(input_document());
+            finish(std::u8string { luil::macos::fitting_text(composing->base, text) });
         }
 
         // tree로 가는 키다 (Enter, 화살표, Command 조합). 조합은 그 앞에서 끝나 있다.
@@ -629,6 +637,7 @@ namespace {
         void publish()
         {
             tree = committed_of(draft);
+            tree.multiline = multiline;
             tree_ticket = handled;
             synchronize();
         }
@@ -2431,4 +2440,23 @@ TEST_CASE("macOS IME keeps the later commit when the app drops the earlier one i
     // 번호가 돌아왔는데 글이 다르면 앱이 바꾼 것과 갈리지 않는다. 그 위에 선 조합은 버린다.
     CHECK(host.discarded == (host.numberless ? 0 : 1));
     CHECK(host.shown() == (host.numberless ? u8"말나다" : u8"말나"));
+}
+
+// 받아쓰기처럼 키도 조합도 없이 여러 줄이 한 번에 온다. 한 줄 칸은 첫 줄만, 여러 줄 칸은 줄 바꿈까지 받는다.
+TEST_CASE("macOS IME puts text that came without a key into the field at once", "[macos][ime][keyless]")
+{
+    typing_host host {};
+    host.multiline = GENERATE(false, true);
+    CAPTURE(host.multiline);
+    settle(host, u8"앞");
+    host.insert(u8"둘\n셋");
+    const std::u8string expected { host.multiline ? u8"앞둘\n셋" : u8"앞둘" };
+    CHECK(host.inbox.size() == 2);
+    // 답이 오기 전에 시작한 음절이 넣은 글 뒤에 선다.
+    host.compose(u8"가");
+    CHECK(host.shown() == expected + u8"가");
+    host.commit(u8"가");
+    host.handle();
+    CHECK(host.draft.text == expected + u8"가");
+    CHECK(host.discarded == 0);
 }
