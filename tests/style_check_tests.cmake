@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 4.2)
 
 # 소스 형식 검사 스크립트를 작은 폴더에 돌려 본다 (scripts/check_source_style.ps1).
-#  - 저장소가 깨끗할 때는 그 검사가 `.mm`의 위반을 잡는지, 보지 않는 규칙을 말하는지 알 수 없다.
+#  - 저장소가 깨끗할 때는 그 검사가 `.mm`의 위반을 잡는지 알 수 없다.
 set(root "${BINARY_DIR}/source-style-check")
 file(REMOVE_RECURSE "${root}")
 file(MAKE_DIRECTORY "${root}")
@@ -43,17 +43,14 @@ expect_check("A clean folder" pass)
 # 파일이 걸러져 아무것도 보지 않으면 아래 사례가 모두 헛통과한다.
 expect_output("A clean folder" "passed: 1 file(s)")
 
-# 여러 줄 중괄호를 식 끝에서 닫는 자리는 `.cpp`에서는 위반이고 `.mm`에서는 보지 않는다. 보지 않는다고 말한다.
+# 여러 줄 중괄호를 식 끝에서 닫는 자리는 `.cpp`와 `.mm` 모두에서 위반이다.
 set(closing_brace "const int value { first\n    + second };\n")
-write_source("brace.mm" "${closing_brace}")
-expect_check("A closing brace in an Objective-C++ file" pass)
-expect_output("A closing brace in an Objective-C++ file" "passed: 2 file(s)")
-# 보지 않는 규칙을 말한다.
-expect_output("A closing brace in an Objective-C++ file" "Not checked in 1 .mm file(s)")
-write_source("brace.cpp" "${closing_brace}")
-expect_check("A closing brace in a C++ file" fail)
-expect_output("A closing brace in a C++ file" "brace.cpp:2")
-file(REMOVE "${root}/brace.mm" "${root}/brace.cpp")
+foreach(name IN ITEMS "brace.cpp" "brace.mm")
+    write_source("${name}" "${closing_brace}")
+    expect_check("A closing brace in ${name}" fail)
+    expect_output("A closing brace in ${name}" "${name}:2")
+    file(REMOVE "${root}/${name}")
+endforeach()
 
 # 숫자의 자리 구분은 문자 리터럴을 열지 않는다. 연다고 읽으면 그 뒤에서 코드와 글이 뒤집혀 위반을 놓친다.
 #  - 구분이 짝수 개면 우연히 제자리로 돌아오므로 홀수 개인 숫자로 본다.
