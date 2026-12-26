@@ -856,11 +856,13 @@ namespace luil::ios {
         //    다시 앞으로 옴) 뜨지 않게 입력 view를 비운다. 다시 띄우는 `show_keyboard`가 푼다.
         //  - 첫 응답자를 지닌 채 숨은 것(하드웨어 키보드를 붙임, 떠 있는 키보드로 바꿈)은 입력 view를 그대로 둔다. 비우면 떠 있는
         //    키보드까지 사라진다.
+        //  - 위에 다른 화면이 떴으면(파일 선택기) 첫 응답자는 UIKit이 거둔 것이다. 닫히면 되찾고 키보드도 다시 선다.
         void on_keyboard_hidden()
         {
             if (ime_ != nullptr)
                 ime_->set_keyboard_visible(false);
-            if (view_ != nil && view_.isFirstResponder == NO && view_.luilKeyboardEnabled)
+            const bool covered { controller_ != nil && controller_.presentedViewController != nil };
+            if (view_ != nil && view_.isFirstResponder == NO && view_.luilKeyboardEnabled && covered == false)
                 view_.luilKeyboardDismissed = YES;
             reveal_pending_ = false;
             follow_ime_focus_ = false;
