@@ -908,6 +908,18 @@ namespace luil::net {
                     failure.kind = http_error_kind::system_error;
                 }
             }
+            // NSURLSession은 모자란 200 답은 스스로 오류로 끝내지만 따라가지 않은 3xx는 몸이 선언한 길이보다 짧아도 성공으로 끝낸다.
+            else if (ended_short(*state))
+            {
+                try
+                {
+                    failure = make_http_error(http_error_kind::connection_lost, u8"The response body ended before its Content-Length.");
+                }
+                catch (...)
+                {
+                    failure.kind = http_error_kind::connection_lost;
+                }
+            }
             {
                 // 걸쇠에 먼저 적힌 사유가 이긴다 — 우리가 접은 task는 "취소됐다"로 돌아오지만 답은 접은
                 // 이유(취소·마감·정지·몸 상한)여야 한다.
@@ -928,6 +940,15 @@ namespace luil::net {
         }
 
     private:
+        // 오류 없이 끝난 답의 몸이 선언한 길이보다 짧은가 (`response_body_is_short`). 시스템이 푸는 답은 `on_response`가 길이 줄을
+        // 지웠다. 남아 있는 부호화도 시스템이 풀었을 수 있어, `identity`가 아니면 견주지 않는다.
+        [[nodiscard]] static bool ended_short(const request_state& state) noexcept
+        {
+            const std::u8string_view encoding { find_header(state.result.headers, u8"content-encoding") };
+            const bool decoded { encoding.empty() == false && same_ascii_ci(encoding, u8"identity") == false };
+            return response_body_is_short(state.method, state.result.status_code, state.result.headers, decoded, state.result.body.size());
+        }
+
         // 답의 상태와 헤더를 옮긴다.
         static void store_head(completion& result, NSHTTPURLResponse* const response)
         {
