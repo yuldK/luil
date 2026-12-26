@@ -744,13 +744,7 @@ namespace luil::net {
             {
                 NSHTTPURLResponse* const http { static_cast<NSHTTPURLResponse*>(response) };
                 completion& result { state->result };
-                result.status_code = static_cast<int>(http.statusCode);
-                result.headers.clear();
-                [http.allHeaderFields enumerateKeysAndObjectsUsingBlock:^(id key, id value, BOOL* stop) {
-                    static_cast<void>(stop);
-                    if ([key isKindOfClass:[NSString class]] && [value isKindOfClass:[NSString class]])
-                        result.headers.push_back(http_header { macos::from_ns_string(key), macos::from_ns_string(value) });
-                }];
+                store_head(result, http);
 
                 if (response_has_body(state->method, result.status_code) == false)
                     return NSURLSessionResponseAllow;
@@ -822,11 +816,30 @@ namespace luil::net {
             const std::shared_ptr<request_state> state { find_task(task) };
             if (state == nullptr || is_latched(*state))
                 return nil;
-            if (state->request.redirects != http_redirect_policy::follow || state->request.body.empty() == false || proposed.URL == nil)
+            if (state->request.redirects != http_redirect_policy::follow || state->request.body.empty() == false)
                 return nil;
 
             try
             {
+                const int status { static_cast<int>(response.statusCode) };
+                // 따라갈 걸음인데 `Location`을 읽을 수 없으면 오류다. 시스템은 호스트가 빈 주소를 `localhost`로 읽어 건네므로
+                // 고쳐 읽은 주소가 아니라 서버가 적은 것을 본다.
+                if (redirected_method(state->method, status).has_value())
+                {
+                    completion head {};
+                    store_head(head, response);
+                    if (redirect_location_is_unreadable(state->result.final_url, find_header(head.headers, u8"location")))
+                    {
+                        state->result.status_code = head.status_code;
+                        state->result.headers = std::move(head.headers);
+                        static_cast<void>(latch(*state, make_http_error(http_error_kind::invalid_url, u8"The redirect Location could not be read.")));
+                        cancel_if_latched(*state);
+                        return nil;
+                    }
+                }
+                if (proposed.URL == nil)
+                    return nil;
+
                 std::u8string next_url { macos::from_ns_string(proposed.URL.absoluteString) };
                 http_error ignored {};
                 const url_origin next_origin { parse_origin(next_url, ignored) };
@@ -836,7 +849,6 @@ namespace luil::net {
 
                 // 303은 GET으로 바꾼다 (RFC 9110 15.4.4). 301·302의 POST도 브라우저처럼 GET으로 바꾼다. 따라가지 않는 걸음
                 // (확장 메서드의 303)은 횟수에 세지 않고 그 답이 답이다 (`decide_redirect`).
-                const int status { static_cast<int>(response.statusCode) };
                 const redirect_step step { decide_redirect(state->method, status, state->redirects, state->request.max_redirects) };
                 if (step.action == redirect_action::answer)
                     return nil;
@@ -914,6 +926,19 @@ namespace luil::net {
         }
 
     private:
+        // 답의 상태와 헤더를 옮긴다.
+        static void store_head(completion& result, NSHTTPURLResponse* const response)
+        {
+            result.status_code = static_cast<int>(response.statusCode);
+            result.headers.clear();
+            std::vector<http_header>& headers { result.headers };
+            [response.allHeaderFields enumerateKeysAndObjectsUsingBlock:^(id key, id value, BOOL* stop) {
+                static_cast<void>(stop);
+                if ([key isKindOfClass:[NSString class]] && [value isKindOfClass:[NSString class]])
+                    headers.push_back(http_header { macos::from_ns_string(key), macos::from_ns_string(value) });
+            }];
+        }
+
         [[nodiscard]] static http_error cancelled_error()
         {
             return make_http_error(http_error_kind::cancelled, u8"The request was cancelled.");
