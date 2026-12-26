@@ -1478,7 +1478,7 @@ namespace {
         {
             auto frame { std::make_shared<luil::ui_frame>() };
             if (popup_)
-                frame->popups.push_back(luil::ui_popup { .id = u8"tool", .tree = tree });
+                frame->popups.push_back(luil::ui_popup { .id = u8"tool", .width = 200.0f, .height = 300.0f, .tree = tree });
             else
                 frame->windows.push_back(luil::ui_window { .id = u8"tool", .tree = tree });
             return frame;

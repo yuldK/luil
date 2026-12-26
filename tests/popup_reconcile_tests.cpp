@@ -464,6 +464,33 @@ TEST_CASE("Popup chains are ordered before their children and reject broken topo
     REQUIRE(luil::order_popup_placements(wanted, roots) == std::vector<std::size_t> { 1, 2, 0 });
 }
 
+TEST_CASE("Popup input follows frame order and the available roots on each platform", "[host][popup]")
+{
+    const auto tree { std::make_shared<const luil::ui_tree>(nullptr) };
+    luil::ui_frame frame {};
+    frame.windows.push_back({ .id = u8"tool", .width = 120.0f, .height = 80.0f });
+    frame.docked_surfaces.push_back({ .id = u8"dock" });
+    frame.popups = {
+        { .id = u8"child", .anchor = u8"parent", .width = 20.0f, .height = 20.0f, .tree = tree },
+        { .id = u8"tools", .anchor = u8"tool", .width = 20.0f, .height = 20.0f, .tree = tree },
+        { .id = u8"parent", .width = 20.0f, .height = 20.0f, .tree = tree },
+        { .id = u8"docked", .anchor = u8"dock", .width = 20.0f, .height = 20.0f, .tree = tree },
+    };
+    CHECK(luil::input_popup_mask(frame, {}) == std::vector<bool> { true, true, true, true });
+    CHECK(luil::input_popup_mask(frame, { .form_factor = luil::ui_form_factor::mobile }) == std::vector<bool> { true, false, true, false });
+    frame.windows.front().height = 0.0f;
+    CHECK(luil::input_popup_mask(frame, {}) == std::vector<bool> { true, false, true, true });
+
+    frame.popups[2].system_anchor = luil::popup_system_anchor {};
+    frame.popups[2].anchor = u8"ignored";
+    luil::ui_platform supported {};
+    supported.capabilities.system_item_popups = true;
+    CHECK(luil::input_popup_mask(frame, supported) == std::vector<bool> { false, false, false, true });
+    frame.tray.emplace();
+    CHECK(luil::input_popup_mask(frame, supported) == std::vector<bool> { true, false, true, true });
+    CHECK(luil::input_popup_mask(frame, {}) == std::vector<bool> { false, false, false, true });
+}
+
 TEST_CASE("Reparenting a popup recreates all of its owned descendants", "[host][popup]")
 {
     std::vector<luil::popup_placement> before {

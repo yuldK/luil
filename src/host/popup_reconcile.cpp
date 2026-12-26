@@ -18,35 +18,79 @@ namespace luil {
         {
             return placement.width > 0 && placement.height > 0;
         }
+
+        struct popup_order
+        {
+            std::vector<std::size_t> indices {};
+            std::vector<bool> placed {};
+        };
+
+        [[nodiscard]] popup_order resolve_popup_order(const std::span<const popup_placement> wanted, const std::span<const std::u8string> roots)
+        {
+            popup_order result {};
+            result.placed.resize(wanted.size());
+            for (std::size_t pass { 0 }; pass < wanted.size(); ++pass)
+            {
+                bool changed { false };
+                for (std::size_t index { 0 }; index < wanted.size(); ++index)
+                {
+                    const auto& item { wanted[index] };
+                    if (result.placed[index] || item.id.empty() || visible(item) == false
+                        || std::count_if(wanted.begin(), wanted.end(), [&item](const auto& other) { return other.id == item.id; }) != 1
+                        || std::find(roots.begin(), roots.end(), item.id) != roots.end())
+                        continue;
+                    const bool root { std::find(roots.begin(), roots.end(), item.anchor) != roots.end() };
+                    const bool parent { std::any_of(result.indices.begin(), result.indices.end(), [&](const auto previous) { return wanted[previous].id == item.anchor; }) };
+                    if (root || parent)
+                    {
+                        result.placed[index] = true;
+                        result.indices.push_back(index);
+                        changed = true;
+                    }
+                }
+                if (changed == false)
+                    break;
+            }
+            return result;
+        }
     }
 
     std::vector<std::size_t> order_popup_placements(const std::span<const popup_placement> wanted, const std::span<const std::u8string> roots)
     {
-        std::vector<std::size_t> result {};
-        std::vector<bool> added(wanted.size());
-        for (std::size_t pass { 0 }; pass < wanted.size(); ++pass)
+        return resolve_popup_order(wanted, roots).indices;
+    }
+
+    std::vector<bool> input_popup_mask(const ui_frame& frame, const ui_platform& platform)
+    {
+        if (frame.popups.empty())
+            return {};
+
+        // 모바일의 overlay는 주 표면에서 끝나는 사슬에만 선다. 데스크톱도 크기가 없는 보조 창에는 붙지 못한다.
+        std::vector<std::u8string> roots { u8"" };
+        if (platform.form_factor == ui_form_factor::desktop)
         {
-            bool changed { false };
-            for (std::size_t index { 0 }; index < wanted.size(); ++index)
+            for (const ui_window& window : frame.windows)
             {
-                const auto& item { wanted[index] };
-                if (added[index] || item.id.empty() || visible(item) == false
-                    || std::count_if(wanted.begin(), wanted.end(), [&item](const auto& other) { return other.id == item.id; }) != 1
-                    || std::find(roots.begin(), roots.end(), item.id) != roots.end())
-                    continue;
-                const bool root { std::find(roots.begin(), roots.end(), item.anchor) != roots.end() };
-                const bool parent { std::any_of(result.begin(), result.end(), [&](const auto previous) { return wanted[previous].id == item.anchor; }) };
-                if (root || parent)
-                {
-                    added[index] = true;
-                    result.push_back(index);
-                    changed = true;
-                }
+                if (window.width > 0.0f && window.height > 0.0f)
+                    roots.push_back(window.id);
             }
-            if (changed == false)
-                break;
+            for (const ui_docked_surface& docked : frame.docked_surfaces)
+                roots.push_back(docked.id);
         }
-        return result;
+
+        std::vector<popup_placement> logical {};
+        logical.reserve(frame.popups.size());
+        for (const ui_popup& popup : frame.popups)
+        {
+            // 시스템 항목은 보통 앵커를 무시한다. 지원하더라도 트레이가 없는 frame에는 사슬이 서지 않는다.
+            const bool system { popup.system_anchor.has_value() };
+            const bool anchored { system == false || (platform.capabilities.system_item_popups && frame.tray.has_value()) };
+            const bool drawable { popup.tree != nullptr || platform.form_factor == ui_form_factor::desktop };
+            logical.push_back({ popup.id, 0, 0, anchored && drawable && popup.width > 0.0f ? 1 : 0, popup.height > 0.0f ? 1 : 0
+                , system ? std::u8string {} : popup.anchor
+            });
+        }
+        return resolve_popup_order(logical, roots).placed;
     }
 
     popup_corner resolve_popup_corner(const popup_corner requested, const bool rounded_supported) noexcept

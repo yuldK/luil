@@ -3,6 +3,7 @@
 #include "host/fail_fast.h"
 #include "host/font_registry.h"
 #include "host/frame_state.h"
+#include "host/popup_reconcile.h"
 #include "host/system_popup.h"
 #include "host/tick_wait.h"
 #include "host/ui_request_queue.h"
@@ -849,9 +850,23 @@ namespace luil {
     {
         // 이 플랫폼이 붙이지 못하는 시스템 항목 popup은 어느 소비자(UI thread·입력 표면 목록)에도 닿기 전에 뺀다.
         // 주 tree가 든 스타일은 frame에도 실려야 frame에서 스타일을 읽는 자리(창 테두리·popup 모서리 등)가 따른다.
-        const std::shared_ptr<const ui_frame> frame { with_tree_style(drop_unsupported_system_popups(driver_.make_frame(), current_ui_platform().capabilities)) };
+        const ui_platform platform { current_ui_platform() };
+        const std::shared_ptr<const ui_frame> frame { with_tree_style(drop_unsupported_system_popups(driver_.make_frame(), platform.capabilities)) };
         if (frame == nullptr)
             return;
+        // 키 입력은 창을 거치지 않고 이 목록에서 메뉴를 찾는다. 배치될 수 있는 popup만 앱이 실은 차례대로 보낸다.
+        const std::vector<bool> eligible { input_popup_mask(*frame, platform) };
+        surface_tree_list surfaces {};
+        surfaces.reserve(frame->popups.size() + frame->windows.size() + frame->docked_surfaces.size());
+        for (std::size_t index { 0 }; index < frame->popups.size(); ++index)
+        {
+            if (eligible[index])
+                surfaces.emplace_back(frame->popups[index].id, frame->popups[index].tree);
+        }
+        for (const ui_window& window : frame->windows)
+            surfaces.emplace_back(window.id, window.tree);
+        for (const ui_docked_surface& docked : frame->docked_surfaces)
+            surfaces.emplace_back(docked.id, docked.tree);
         // wake 신호는 frame 게시에 붙어 있고 tree slot에는 신호가 없다.
         // tree를 먼저 게시해야 깨어난 UI 스레드가 새 tree를 읽는다.
         {
@@ -859,16 +874,6 @@ namespace luil {
             static_cast<void>(assembly_->tree_slot.publish(frame->tree));
             assembly_->published_tree_ticket = assembly_->handled_ticket;
         }
-        // popup·보조 창·도킹 표면의 tree가 한 표면 목록으로 input thread에 간다.
-        // controller에는 표면만 있고 셋의 구분이 없다.
-        surface_tree_list surfaces {};
-        surfaces.reserve(frame->popups.size() + frame->windows.size() + frame->docked_surfaces.size());
-        for (const ui_popup& popup : frame->popups)
-            surfaces.emplace_back(popup.id, popup.tree);
-        for (const ui_window& window : frame->windows)
-            surfaces.emplace_back(window.id, window.tree);
-        for (const ui_docked_surface& docked : frame->docked_surfaces)
-            surfaces.emplace_back(docked.id, docked.tree);
         static_cast<void>(assembly_->surface_tree_slot.publish(std::move(surfaces)));
         static_cast<void>(assembly_->frame_slot.publish({ frame, assembly_->handled_ticket }));
     }

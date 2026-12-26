@@ -12,6 +12,7 @@
 
 namespace luil {
     struct ui_frame;
+    struct ui_platform;
     struct ui_popup;
 
     // popup 하나의 자리다 (물리 픽셀, 앵커 표면 client 기준).
@@ -68,6 +69,9 @@ namespace luil {
 
     // 부모가 먼저인 유효 popup 순서다. 없는 앵커·순환·중복 id는 내보내지 않는다.
     [[nodiscard]] std::vector<std::size_t> order_popup_placements(std::span<const popup_placement> wanted, std::span<const std::u8string> roots);
+
+    // frame의 각 popup이 키 입력을 받을 수 있는가다. 배치와 같은 사슬 규칙을 쓰되 순서는 frame의 선언 순서다.
+    [[nodiscard]] std::vector<bool> input_popup_mask(const ui_frame& frame, const ui_platform& platform);
 
     // 파일 대화의 소유 표면이다. 요청이 popup을 소유자로 적었으면 그 사슬의 뿌리(주 창·보조 창)로 올린다.
     //  - popup은 소유 창으로 쓰지 않는다. 대화상자가 활성·초점을 가져가면 popup은 그 변화로 닫히므로, popup을 소유자로

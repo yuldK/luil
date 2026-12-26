@@ -45,6 +45,8 @@ UI thread는 앵커 표면을 찾아 다음 값을 사용한다.
 
 앵커 보조 창과 popup이 같은 frame에 처음 나타나도 UI thread는 표면을 먼저 reconcile한 뒤 popup을 만들 수 있다. 앵커를 찾지 못한 frame에서는 popup을 건너뛰고 다음 frame에서 다시 평가한다.
 
+키 입력은 창이 생기기 전에도 메뉴 tree를 찾을 수 있다. 그래서 host는 입력 표면을 게시할 때도 같은 사슬 규칙을 적용한다. 크기가 없는 popup이나 앵커가 빠진 popup과 그 자식은 방향키와 Enter를 받지 않는다. 다음 frame에서 다시 배치할 수 있게 되면 입력 대상에도 돌아온다. 이 판정은 frame의 선언을 기준으로 하며 OS의 창 생성 성공 여부를 기다리지 않는다.
+
 ## Reconcile 규칙
 
 UI thread는 현재 popup surface와 frame의 `ui_popup` 목록을 id로 비교한다.

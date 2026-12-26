@@ -4,6 +4,7 @@
 #include "host/tick_wait.h"
 #include "host/ui_request_queue.h"
 
+#include "luil/app/menu_popup.h"
 #include "luil/ui/app_message.h"
 #include "luil/ui/ui_interaction.h"
 
@@ -36,7 +37,7 @@ namespace {
     };
 
     // 처리 횟수를 세고 그 수를 frame에 싣는 최소 driver다.
-    // 창 없는 조립 test라 tree는 싣지 않는다.
+    // 기본은 tree 없는 frame이고, 입력을 볼 때만 표면을 채운다.
     class counting_driver final : public luil::win32::logic_driver
     {
     public:
@@ -65,6 +66,8 @@ namespace {
             first_frame_pings.compare_exchange_strong(unset, pings.load());
             auto frame { std::make_shared<luil::win32::ui_frame>() };
             frame->window_placement_revision = static_cast<std::uint64_t>(pings.load());
+            if (fill_frame)
+                fill_frame(*frame);
             return frame;
         }
 
@@ -85,6 +88,7 @@ namespace {
                 on_stop_workers();
         }
 
+        std::function<void(luil::ui_frame&)> fill_frame {};
         // host를 세우기 전에 넣는다. `stop_workers` 안에서 돈다.
         std::function<void()> on_stop_workers {};
         std::atomic<std::thread::id> handled_on {};
@@ -189,6 +193,68 @@ TEST_CASE("Initial app messages are handled before the first frame", "[win32][ho
         REQUIRE(driver.first_frame_pings.load() == 2);
     }
     REQUIRE(driver.closed.load());
+}
+
+TEST_CASE("Only placeable popup menus receive keys and a restored anchor enables its children again", "[host][popup][menu]")
+{
+    class menu_policy final : public luil::interaction_policy
+    {
+    public:
+        [[nodiscard]] std::optional<luil::menu_kinds> menu() const override
+        {
+            return luil::menu_kinds { luil::ui_element_kind::menu, luil::ui_element_kind::menu_item };
+        }
+
+        [[nodiscard]] std::vector<luil::input_action> on_key(const luil::ui_tree*, const luil::key_pressed_event& event, const luil::interaction_snapshot&) override
+        {
+            if (event.key == luil::key_code::enter)
+                return { luil::app_message { ping_intent { u8"app" } } };
+            return {};
+        }
+    };
+
+    std::atomic<int> selected {};
+    luil::menu_config menu {};
+    menu.depth = 1;
+    menu.parent_surface = u8"panel";
+    menu.items.push_back({ .key = u8"run", .label = u8"Run" });
+    menu.default_key = u8"run";
+    menu.select = [&](const std::u8string&) {
+        ++selected;
+        return luil::input_action { luil::app_message { ping_intent { u8"menu" } } };
+    };
+    const luil::ui_popup child { luil::make_menu_popup(std::move(menu), { .id = u8"child", .anchor = u8"panel", .width = 160.0f }) };
+    const luil::ui_popup parent { .id = u8"panel", .width = 100.0f, .height = 100.0f, .tree = std::make_shared<const luil::ui_tree>(nullptr) };
+    auto hidden { child };
+    hidden.width = 0.0f;
+    auto system { parent };
+    system.system_anchor = luil::popup_system_anchor {};
+    auto empty { parent };
+    empty.height = 0.0f;
+
+    // Enter가 앱이나 메뉴에서 처리될 때마다 다음 frame이 선다. 부모는 자식보다 뒤에 선언한다.
+    const std::vector<std::vector<luil::ui_popup>> frames {
+        { child }, { child, parent }, { hidden, parent }, { child, system }, { child, empty }, { child, parent },
+    };
+    counting_driver driver {};
+    driver.fill_frame = [&](luil::ui_frame& frame) {
+        if (frame.window_placement_revision < frames.size())
+            frame.popups = frames[frame.window_placement_revision];
+    };
+    menu_policy policy {};
+    luil::app_host host { {}, driver, &policy };
+    REQUIRE(wait_until([&] { return host.acquire_frame() != nullptr; }));
+    std::size_t step { 0 };
+    for (const int expected : { 0, 1, 1, 1, 1, 2 })
+    {
+        CAPTURE(step);
+        if (step % 2 == 1)
+            host.post_raw_input(luil::key_pressed_event { luil::key_code::arrow_down });
+        host.post_raw_input(luil::key_pressed_event { luil::key_code::enter });
+        ++step;
+        REQUIRE(wait_until([&] { return host.acquire_frame()->window_placement_revision == step; }));
+        CHECK(selected.load() == expected);
+    }
 }
 
 TEST_CASE("The app host runs the driver on the logic thread and publishes frames", "[win32][host]")
