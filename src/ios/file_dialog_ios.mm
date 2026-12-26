@@ -42,6 +42,25 @@ namespace luil::ios {
             answer(finish, std::move(result));
         }
 
+        // 띄우기를 청한 선택기가 서는지 0.1초마다 본다. 서면 그만 본다. 그 뒤의 답은 delegate가 낸다.
+        //  - UIKit은 선택기를 다른 프로세스에서 불러온 뒤에야 올린다. 청한 뒤 몇 초 동안 띄운 화면이 없는 것으로 보일 수 있다.
+        //  - UIKit은 띄우기를 거절해도 알리지 않는다. `attempts`번 보도록 서지 않으면 실패로 답한다.
+        //  - block이 선택기를 그때까지 쥔다. 거절된 선택기가 먼저 사라지면 `dealloc`이 그만둠으로 답한다.
+        void watch_picker(UIDocumentPickerViewController* const picker, const std::shared_ptr<finish_function>& finish, const std::uint64_t identifier, const int attempts)
+        {
+            if (*finish == nullptr || picker.presentingViewController != nil)
+                return;
+            if (attempts <= 0)
+            {
+                answer_failed(finish, identifier, u8"The document picker could not be presented.");
+                return;
+            }
+            const std::shared_ptr<finish_function> held { finish };
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 100 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+              watch_picker(picker, held, identifier, attempts - 1);
+            });
+        }
+
         // 선택기를 맨 위의 화면에서 띄운다. 이미 무언가를 띄웠으면(다른 선택기, 공유 시트) 그것에서 띄운다.
         //  - 올라오거나 닫히는 중인 화면 위에는 UIKit이 띄우지 않는다. 0.1초마다 다시 본다.
         //  - 끝내 띄우지 못하면 `failed`로 답한다. 답이 없으면 대화 상자 gate가 잠긴 채 남는다.
@@ -70,12 +89,8 @@ namespace luil::ios {
                 return;
             }
             [target presentViewController:picker animated:YES completion:nil];
-            // UIKit은 띄우기를 거절해도 알리지 않는다. 1초 뒤에도 서지 않았고 답도 없으면 실패다.
-            //  - block이 선택기를 그때까지 쥔다. 거절된 선택기가 먼저 사라지면 `dealloc`이 그만둠으로 답한다.
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
-              if (picker.presentingViewController == nil)
-                  answer_failed(held, identifier, u8"The document picker could not be presented.");
-            });
+            // 10초까지 기다린다.
+            watch_picker(picker, held, identifier, 100);
         }
 
         class folder_access
