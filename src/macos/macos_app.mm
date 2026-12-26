@@ -514,9 +514,8 @@ namespace luil::macos {
         // 읽기 전용 칸에 가는 편집은 버린다 (Win32 `surface_tsf_host::post_edit`과 같다). `apply_text_edit`은 읽기 전용을 모른다.
         void post_edit(text_edit_request request) override
         {
-            if (focused_text_target() == request.target && committed_document().read_only)
-                return;
-            shadow_.note_sent(request.sequence, dispatch_ticketed(make_edit_action(request)));
+            if (drops_edit(request.target) == false)
+                send_edit(request);
         }
 
         // --- 시작과 끝 ---
@@ -4733,8 +4732,23 @@ namespace luil::macos {
         //  - `base`는 바꾸기 전에 입력기가 본 글이다. 그 사이 앱이 글을 바꿨으면 앱의 글이 남는다.
         void post_replacement(const text_input_target target, const text_field& field, const text_input_document& base, const text_input_document& document)
         {
+            if (drops_edit(target))
+                return;
             const std::uint64_t sequence { record_edit(field, base, document) };
-            post_edit(replacement_request(target, base, document, sequence));
+            send_edit(replacement_request(target, base, document, sequence));
+        }
+
+        // 그 칸으로 가는 편집을 버리는가다. 칸이 글을 답하다 던졌으면 읽기 전용인지 몰라 버린다.
+        //  - 버릴 편집은 그림자에 적기 전에 가린다. 적으면 보내지 않은 글을 앱의 답이 올 글로 기다린다.
+        [[nodiscard]] bool drops_edit(const text_input_target target) const
+        {
+            return focused_text_target() == target && committed_document().read_only;
+        }
+
+        // 버릴 편집이 아닌 것을 앱에 보내고 표를 그림자에 알린다.
+        void send_edit(const text_edit_request& request)
+        {
+            shadow_.note_sent(request.sequence, dispatch_ticketed(make_edit_action(request)));
         }
 
         // 앱이 글을 바꿔 조합을 버린다. 조합 글은 어디에도 넣지 않는다.
@@ -4797,11 +4811,11 @@ namespace luil::macos {
             request.target = target;
             request.command = text::text_edit_command::insert;
             request.text = fitting_text(base, text);
-            if (request.text.empty())
+            if (request.text.empty() || drops_edit(target))
                 return;
             if (base.secret == false)
                 request.sequence = record_edit(field, base, replace_text(base, span.begin, span.end, request.text));
-            post_edit(std::move(request));
+            send_edit(request);
         }
 
         // 요소 종류가 받는 편집의 대상이다. 앱의 policy가 던지면 텍스트 칸이 아닌 것으로 본다.
