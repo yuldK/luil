@@ -121,8 +121,16 @@ namespace luil::macos {
 
             void release_gpu_resources() noexcept override
             {
+                // 낸 그림을 GPU가 끝내기를 기다린 뒤 놓는다. 쓰는 중인 자원은 그때까지 놓이지 않는다.
                 if (context_ != nullptr && context_->abandoned() == false)
+                {
+                    static_cast<void>(context_->flushAndSubmit(GrSyncCpu::kYes));
                     context_->freeGpuResources();
+                }
+                // 표시 명령은 Skia를 거치지 않고 따로 낸다. 시스템이 그것까지 받은 뒤에 돌아간다. 뒤로 간 iOS 앱에는 GPU 일이
+                // 허락되지 않으므로, 앱이 뒤로 가는 콜백 안에서 낸 일이 모두 넘어가 있어야 한다.
+                [last_present_ waitUntilScheduled];
+                last_present_ = nil;
             }
 
             [[nodiscard]] bool resize(const int width, const int height, std::u8string& error) override
@@ -193,6 +201,7 @@ namespace luil::macos {
                 id<MTLCommandBuffer> const present { [queue_ commandBuffer] };
                 [present presentDrawable:drawable];
                 [present commit];
+                last_present_ = present;
                 return true;
             }
 
@@ -200,6 +209,8 @@ namespace luil::macos {
             CALayer* parent_ { nil };
             CAMetalLayer* layer_ { nil };
             id<MTLCommandQueue> queue_ { nil };
+            // 마지막으로 낸 표시 명령이다.
+            id<MTLCommandBuffer> last_present_ { nil };
             sk_sp<GrDirectContext> context_ {};
             sk_sp<SkTypeface> codicon_typeface_ {};
             int width_ { 0 };
