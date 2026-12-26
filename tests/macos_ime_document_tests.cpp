@@ -2286,3 +2286,149 @@ TEST_CASE("macOS IME waits for a character typed after an unanswered paste", "[m
         CHECK(shadow.settle(name_field, &base, pasted, 1, start + committed_shadow::acknowledge_wait).step == composition_step::discard);
     }
 }
+
+// 글자는 input thread를 거치고 확정은 곧바로 간다. 앱이 글자를 처리하기 전에 그 뒤의 확정에 먼저 답한다.
+TEST_CASE("macOS IME keeps a syllable when a commit is answered before the character it follows", "[macos][ime][keys]")
+{
+    typing_host host {};
+    host.numberless = GENERATE(false, true);
+    // 앱이 앞선 확정을 받아 두었으면 뒤늦은 답을 받는 한도도 함께 돈다.
+    host.holding = GENERATE(false, true);
+    CAPTURE(host.numberless, host.holding);
+    settle(host, u8"말");
+    host.wait(std::chrono::milliseconds { 50 });
+    host.holding = false;
+    if (host.held.empty() == false)
+        host.apply_held();
+    host.input_thread_stalled = true;
+    host.type(U' ');
+    host.compose(u8"가");
+    host.commit_then_compose(u8"가", u8"나");
+    host.commit_then_compose(u8"나", u8"다");
+    host.handle();
+    CHECK(host.shown() == u8"말가나다");
+    host.input_thread_stalled = false;
+    host.run_input_thread();
+    host.handle();
+    CHECK(host.shown() == u8"말가나 다");
+    CHECK(host.discarded == 0);
+
+    host.handle();
+    luil::text::text_edit_set_text(host.draft, u8"앱", true);
+    host.publish();
+    CHECK(host.discarded == 1);
+}
+
+// 앱이 확정을 이어서 버린다. 처리한 tree마다 놓으므로 기다림이 확정마다 늘어나지 않는다.
+TEST_CASE("macOS IME does not add up the waits of commits the app drops", "[macos][ime][late-commit]")
+{
+    constexpr std::chrono::milliseconds typing_time { 200 };
+    using luil::macos::committed_shadow;
+
+    typing_host host {};
+    host.numberless = GENERATE(false, true);
+    CAPTURE(host.numberless);
+    settle(host, u8"말");
+    host.holding = true;
+    host.compose(u8"가");
+    host.commit_then_compose(u8"가", u8"나");
+    host.handle();
+    CHECK(host.shown() == u8"말나");
+    host.wait(typing_time);
+    host.commit_then_compose(u8"나", u8"다");
+    host.handle();
+    CHECK(host.shown() == u8"말다");
+    host.wait(typing_time);
+    host.commit(u8"다");
+    host.handle();
+    CHECK(host.shown() == u8"말");
+    host.compose(u8"라");
+    CHECK(host.shown() == u8"말라");
+
+    SECTION("the app changes its text at once")
+    {
+        luil::text::text_edit_set_text(host.draft, u8"앱", true);
+        host.publish();
+        CHECK(host.discarded == 1);
+    }
+    SECTION("the late answers end with the wait of the last one")
+    {
+        host.wait(committed_shadow::acknowledge_wait);
+        host.apply_held(GENERATE(1, 3));
+        CHECK(host.discarded == 1);
+    }
+    SECTION("an earlier commit is taken until the wait of the last one")
+    {
+        // 앞의 확정을 처리한 때부터는 한도가 지났다. 뒤의 확정까지 이어서 놓였으면 앞의 것도 함께 받는다.
+        host.wait(committed_shadow::acknowledge_wait - std::chrono::milliseconds { 1 });
+        host.apply_held();
+        CHECK(host.discarded == 0);
+        CHECK(host.shown() == u8"말가라");
+    }
+}
+
+// 같은 칸에 다른 초안이 섰는데 그 번호가 마지막으로 본 번호와 막 보낸 번호 사이다. 번호만으로는 앞선 편집에 답한 것과 갈리지 않는다.
+TEST_CASE("macOS IME waits on another draft whose number is between the seen and the sent one", "[macos][ime]")
+{
+    using luil::macos::committed_shadow;
+
+    committed_shadow shadow {};
+    const std::uint64_t seen { shadow.record(name_field, { u8"말", 3, 3 }, start) };
+    const luil::text_input_document before { u8"말", 3, 3, seen };
+    // 다른 칸에 보낸 편집이 번호를 쓴다.
+    static_cast<void>(shadow.record(note_field, { u8"메", 3, 3 }, start));
+    const std::uint64_t between { shadow.record(note_field, { u8"메모", 6, 6 }, start) };
+    const std::uint64_t sent { shadow.record(name_field, { u8"말가", 6, 6 }, start, before, before.text) };
+    REQUIRE(seen < between);
+    REQUIRE(between < sent);
+    const luil::text_input_document other { u8"다른 글", 10, 10, between };
+    const clock::time_point last { start + committed_shadow::acknowledge_wait - std::chrono::milliseconds { 1 } };
+
+    SECTION("the app has not handled the edit")
+    {
+        shadow.note_sent(sent, 7);
+        static_cast<void>(shadow.settle(name_field, nullptr, other, 6, start));
+        // 같은 tree를 여러 번 물어도 답이 같다.
+        CHECK(shadow.resolve(name_field, other, last).text == u8"말가");
+        CHECK(shadow.resolve(name_field, other, last).text == u8"말가");
+        CHECK(shadow.resolve(name_field, other, start + committed_shadow::acknowledge_wait).text == other.text);
+    }
+    SECTION("the app has handled the edit")
+    {
+        shadow.note_sent(sent, 7);
+        static_cast<void>(shadow.settle(name_field, nullptr, other, 7, start));
+        CHECK(shadow.resolve(name_field, other, start).text == other.text);
+    }
+    SECTION("the ticket is unknown")
+    {
+        static_cast<void>(shadow.settle(name_field, nullptr, other, 0, start));
+        CHECK(shadow.resolve(name_field, other, last).text == u8"말가");
+        CHECK(shadow.resolve(name_field, other, start + committed_shadow::acknowledge_wait).text == other.text);
+    }
+    SECTION("the number is smaller than the seen one")
+    {
+        const luil::text_input_document anew { u8"다른 글", 10, 10, 0 };
+        CHECK(shadow.resolve(name_field, anew, start).text == anew.text);
+    }
+}
+
+// 확정 둘을 tree 하나에서 처리하며 앞의 것만 버린다. 뒤의 확정은 바탕 없는 `insert`라 앱의 글에 남는다.
+TEST_CASE("macOS IME keeps the later commit when the app drops the earlier one in the same tree", "[macos][ime][late-commit]")
+{
+    typing_host host {};
+    host.numberless = GENERATE(false, true);
+    CAPTURE(host.numberless);
+    settle(host, u8"말");
+    host.holding = true;
+    host.compose(u8"가");
+    host.commit_then_compose(u8"가", u8"나");
+    while (host.held.empty())
+        host.take_message();
+    host.holding = false;
+    host.commit_then_compose(u8"나", u8"다");
+    host.handle();
+    CHECK(host.draft.text == u8"말나");
+    // 번호가 돌아왔는데 글이 다르면 앱이 바꾼 것과 갈리지 않는다. 그 위에 선 조합은 버린다.
+    CHECK(host.discarded == (host.numberless ? 0 : 1));
+    CHECK(host.shown() == (host.numberless ? u8"말나다" : u8"말나"));
+}
