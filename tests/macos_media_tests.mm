@@ -351,6 +351,8 @@ TEST_CASE("video frames: the example samples decode", "[macos][media][.samples]"
 
 TEST_CASE("video frames: missing and non-media files fail with a message", "[macos][media]")
 {
+    const luil_test::text_languages_guard language {};
+    language.use(u8"en");
     const scratch_folder folder {};
     const std::filesystem::path note { folder.path() / "note.mp4" };
     std::ofstream { note } << "not a movie";
@@ -366,12 +368,15 @@ TEST_CASE("video frames: missing and non-media files fail with a message", "[mac
         }
         INFO("path " << path.string());
         CHECK(player.state() == luil::win32::media_state::failed);
-        CHECK(player.error().empty() == false);
+        // 글은 `media_player`와 같은 문구 표의 것이고 OS의 코드가 든다.
+        CHECK(player.error().starts_with(u8"Could not read the media ("));
         CHECK(player.image().valid() == false);
     }
     luil::win32::video_frame_player empty {};
+    language.use(u8"ko");
     empty.open({});
     CHECK(empty.state() == luil::win32::media_state::failed);
+    CHECK(empty.error().starts_with(u8"파일 경로"));
 }
 
 TEST_CASE("video frames: a closed frame player is empty, repeats harmlessly, and opens and plays again", "[macos][media]")
