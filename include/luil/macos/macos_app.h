@@ -4,6 +4,7 @@
 #include "luil/app/app_host.h"
 #include "luil/app/platform_services.h"
 #include "luil/app/renderer_policy.h"
+#include "luil/app/window_delegate.h"
 #include "luil/ui/ui_cursor.h"
 #include "luil/ui/ui_interaction.h"
 #include "luil/win32/win32_window.h"
@@ -35,9 +36,9 @@ namespace luil::macos {
         int initial_height { 720 };
         // 창 바깥 사각형의 왼쪽 위 자리다 (화면 픽셀, `run_application`의 화면 좌표 약속). 비어 있으면 주 화면 가운데다.
         //  - Windows `window_config::initial_position`과 같은 자리다. 그 화면의 보이는 영역(메뉴 막대·Dock을 뺀 곳) 안으로 민다.
-        std::optional<win32::window_position> initial_position {};
+        std::optional<window_position> initial_position {};
         // 저장해 둔 배치로 주 창을 연다. 있으면 `initial_position`과 처음 크기보다 앞선다 (Windows `window_config::initial_placement`).
-        //  - 값의 규약은 `win32::window_delegate::make_window_placement_message`로 받은 그대로다: x·y는 창 내용의 왼쪽 위, 크기는
+        //  - 값의 규약은 `window_delegate::make_window_placement_message`로 받은 그대로다: x·y는 창 내용의 왼쪽 위, 크기는
         //    내용의 픽셀이다. 최대화(`maximized`)·전체 화면(`fullscreen`)이면 x·y·크기는 돌아갈 자리이고, 창은 처음부터 그 상태로 선다.
         //  - 크기가 0 이하이거나, 끝이 32-bit 화면 좌표를 넘거나(`win32::placement_in_screen_range`), 최소 크기보다 작거나, 어느
         //    화면에도 걸치지 않으면 통째로 무시하고 `initial_position`·처음 크기를 따른다 (Windows와 같은 규칙).
@@ -57,7 +58,7 @@ namespace luil::macos {
         //  - `layered`면 창이 불투명하지 않다. 바탕을 알파 0으로 비우고 tree가 그린 알파대로 뒤의 창과 바탕화면이 비친다. 창 그림자는
         //    그린 모양을 따른다. Windows와 달리 Metal로도 그린다.
         //  - 보조 창·popup·도킹 표면은 그대로다 (Windows와 같다).
-        win32::window_presentation presentation { win32::window_presentation::standard };
+        window_presentation presentation { window_presentation::standard };
         // `layered` 주 창에서 알파 0인 픽셀의 누름이 뒤의 창으로 간다 (Windows `window_config::layered_click_through`).
         //  - 거짓(기본)이면 창 사각형 안의 누름이 모두 이 창에 온다.
         bool layered_click_through { false };
@@ -91,7 +92,7 @@ namespace luil::macos {
         bool smoke_test { false };
         // 주 창·보조 창·도킹 표면이 OS 파일 끌기를 받는다 (Finder에서 끌어 온 파일, 다른 앱의 주소·글·그림). popup은 받지 않는다.
         // 놓인 자리의 drop 대상 element가 받고(`ui_action_context::native_drop_data`는 끌기의 `NSPasteboard*`다), 없으면
-        // delegate가 `win32::window_delegate`를 구현했을 때 그 `on_file_dropped`가 본다 (os-dragdrop-design.md).
+        // delegate가 `window_delegate`를 구현했을 때 그 `on_file_dropped`가 본다 (os-dragdrop-design.md).
         bool accept_file_drop { false };
         // `ui_cursor`를 실제 커서로 옮긴다. 돌려주는 값은 `NSCursor*`다 (ARC가 쥐지 않은 맨 포인터, 앱이 살려 둔다).
         // 비어 있거나 nullptr를 돌려주면 라이브러리의 기본 매핑(시스템 커서)이다. 앱이 정의한 모양(`application_cursor`)을
@@ -108,7 +109,7 @@ namespace luil::macos {
 
     // 앱이 꽂는 조각이다. driver·policy·delegate와 선택인 instance가 있고, 비어 있지 않은 것은 모두 `run_application`이
     // 돌아올 때까지 살아 있어야 한다 (세션 종료에서는 프로세스가 끝날 때까지다).
-    //  - delegate는 `app_delegate`로 불린다. `win32::window_delegate`도 구현했으면 Windows와 같은 훅(창 이동·배치·배경 효과
+    //  - delegate는 `app_delegate`로 불린다. `window_delegate`도 구현했으면 Windows와 같은 훅(창 이동·배치·배경 효과
     //    보고·파일 놓기·둘째 인스턴스 인자·네이티브 창)도 부른다. Windows용 앱 delegate를 그대로 넘기면 된다.
     struct application_environment
     {
@@ -116,7 +117,7 @@ namespace luil::macos {
         interaction_policy* policy { nullptr };
         app_delegate* delegate { nullptr };
         // 첫째 인스턴스면 같은 이름의 둘째가 보낸 인자를 받는다 (`single_instance::send_to_primary`). 비어 있으면 받지 않는다.
-        //  - 받은 인자는 delegate가 `win32::window_delegate`를 구현했을 때 그 `on_instance_arguments`로 간다 (Windows와 같다).
+        //  - 받은 인자는 delegate가 `window_delegate`를 구현했을 때 그 `on_instance_arguments`로 간다 (Windows와 같다).
         //  - 둘째가 앞으로 세워 달라고 했으면 보이는 주 창을 앞으로 세운다. 숨은 주 창은 보이게 하지 않는다.
         const single_instance* instance { nullptr };
     };
@@ -151,7 +152,7 @@ namespace luil::macos {
     //  - 마우스·트랙패드·키보드 입력을 옮긴다. Command가 주 단축키(`key_chord::control`의 자리), Option이 낱말 이동이다.
     //    텍스트 칸에 초점이 서면 입력기(한글 조합 등)가 붙는다.
     //  - 클립보드는 일반 붙여넣기 판(NSPasteboard)의 글·HTML·그림·파일이다. 파일 대화 상자는 sheet, OS 끌어 놓기는 창 view가 받는다.
-    //  - delegate가 `win32::window_delegate`도 구현했으면 Windows와 같은 훅을 부른다: 주 창 배치·배경 효과·작업 표시줄(Dock)·
+    //  - delegate가 `window_delegate`도 구현했으면 Windows와 같은 훅을 부른다: 주 창 배치·배경 효과·작업 표시줄(Dock)·
     //    점프 목록(Dock 메뉴)·트레이(메뉴 막대 상태 항목)·전역 단축키의 보고, 파일 놓기의 물러섬, 둘째 인스턴스의 인자,
     //    네이티브 창(`NSWindow*`)의 생성·frame·소멸.
     //  - 시스템의 밝은·어두운 모양과 강조색, 대비·움직임·투명도 줄이기 설정을 따른다.
