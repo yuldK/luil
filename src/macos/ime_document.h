@@ -132,6 +132,8 @@ namespace luil::macos {
         {
             text::text_edit_command command { text::text_edit_command::insert };
             std::u8string text {};
+            // 한도를 넘어 하나로 합친 글자의 수다 (`note_typed`).
+            std::size_t count { 1 };
         };
         struct sent_input
         {

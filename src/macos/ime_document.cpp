@@ -63,7 +63,7 @@ namespace luil::macos {
 
     void committed_shadow::note_typed(const text_field& field, const char32_t character, const text_input_document& committed, const std::chrono::steady_clock::time_point now)
     {
-        // 답하지 않은 글자마다 글의 사본을 든다. 멈춘 앱에 키를 눌러 두어도 끝없이 쌓지 않는다.
+        // 답하지 않은 글자마다 글의 사본을 든다. 멈춘 앱에 키를 눌러 두어도 끝없이 쌓지 않는다. 넘친 글자는 앞의 것과 합친다.
         constexpr std::size_t pending_limit { 32 };
         if (committed.read_only || committed.secret)
             return;
@@ -87,9 +87,15 @@ namespace luil::macos {
             return;
 
         pending_input& pending { open(field, committed, now, std::nullopt) };
-        if (pending.inputs.size() >= pending_limit)
-            return;
-        pending.inputs.push_back({ 0, document.text, 0, std::move(edit) });
+        sent_input* const last { pending.inputs.size() >= pending_limit ? &pending.inputs.back() : nullptr };
+        if (last != nullptr && last->sequence == 0 && last->edit->command == edit.command)
+        {
+            last->text = document.text;
+            last->edit->text += edit.text;
+            ++last->edit->count;
+        }
+        else
+            pending.inputs.push_back({ 0, document.text, 0, std::move(edit) });
         pending.document = std::move(document);
         pending.typed_deadline = now + typed_wait;
     }
@@ -205,12 +211,16 @@ namespace luil::macos {
         draft.text = std::move(document.text);
         draft.caret = document.caret;
         draft.anchor = document.anchor;
-        if (edit.command == text::text_edit_command::backspace)
-            text::text_edit_backspace(draft);
-        else if (edit.command == text::text_edit_command::delete_word_left)
-            text::text_edit_delete_word_left(draft);
-        else
+        if (edit.command == text::text_edit_command::insert)
             text::text_edit_insert(draft, edit.text);
+        else
+            for (std::size_t index { 0 }; index < edit.count; ++index)
+            {
+                if (edit.command == text::text_edit_command::backspace)
+                    text::text_edit_backspace(draft);
+                else
+                    text::text_edit_delete_word_left(draft);
+            }
         document.text = std::move(draft.text);
         document.caret = draft.caret;
         document.anchor = draft.anchor;
