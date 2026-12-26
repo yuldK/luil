@@ -517,6 +517,13 @@ namespace luil::net {
                     packet.bytes.resize(reason == nil ? 0u : static_cast<std::size_t>(reason.length));
                     if (packet.bytes.empty() == false)
                         [reason getBytes:packet.bytes.data() length:packet.bytes.size()];
+                    // 시스템은 제가 모르는 코드(1012~1014 따위)를 1005로 적고 코드 두 바이트를 이유 앞에 남긴다. 이유가 없는
+                    // 1005는 코드 없는 Close다.
+                    if (packet.code == 1005u && packet.bytes.size() >= 2u)
+                    {
+                        packet.code = static_cast<std::uint16_t>((static_cast<unsigned>(packet.bytes[0]) << 8u) | packet.bytes[1]);
+                        packet.bytes.erase(packet.bytes.begin(), packet.bytes.begin() + 2);
+                    }
                     return true;
                 }
                 if ([failure.domain isEqualToString:NSPOSIXErrorDomain] && failure.code == EMSGSIZE)
