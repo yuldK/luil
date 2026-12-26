@@ -708,6 +708,7 @@ if(LUIL_PLATFORM STREQUAL "macos")
     # 원자적 파일 교체가 권한·확장 속성·심볼릭 링크를 지키는지 임시 폴더에서 본다 (macos_atomic_file_tests.cpp).
     # 붙여넣기 그림의 크기를 헤더로 보는 규칙은 시스템 클립보드 없이 본다 (macos_clipboard_picture_tests.mm).
     #  - 플랫폼 층(luil)을 링크하므로 core test와 따로 선다 (Windows의 luil_tests 자리다).
+    # 창의 그릇이 modal 뒤의 웹뷰를 화면 읽기에서 빼는지는 띄우지 않은 창으로 본다 (macos_content_container_tests.mm).
     # 접근성 다리의 요소 객체, Dock 타일과 메뉴, 전역 단축키의 등록도 실제 OS 객체로 본다.
     add_executable(luil_macos_platform_tests
         file_watcher_tests.cpp
@@ -715,6 +716,7 @@ if(LUIL_PLATFORM STREQUAL "macos")
         macos_app_menu_tests.mm
         macos_atomic_file_tests.cpp
         macos_clipboard_picture_tests.mm
+        macos_content_container_tests.mm
         macos_dock_host_tests.mm
         macos_drop_data_tests.mm
         macos_hotkey_host_tests.cpp

@@ -1105,6 +1105,8 @@ if(LUIL_PLATFORM STREQUAL "macos")
         macos/runtime_failures.h
         macos/cpu_skia_renderer.h
         macos/cpu_skia_renderer.mm
+        macos/content_container.h
+        macos/content_container.mm
         macos/dock_macos.h
         macos/dock_macos.mm
         macos/dock_plan.cpp

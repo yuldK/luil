@@ -26,6 +26,7 @@
 #include "macos/accessibility_macos.h"
 #include "macos/accessibility_mapping.h"
 #include "macos/app_menu_macos.h"
+#include "macos/content_container.h"
 #include "macos/cpu_skia_renderer.h"
 #include "macos/dock_macos.h"
 #include "macos/drag_format_rules.h"
@@ -114,10 +115,6 @@ namespace luil::macos {
 @property(nonatomic, assign) luil::macos::application* owner;
 @property(nonatomic, assign) luil::macos::native_surface* surface;
 - (void)press:(NSButton*)sender;
-@end
-
-// 창 내용의 그릇이다. Skia view와 웹뷰가 형제로 선다. 자식의 자리를 왼쪽 위 원점(물리 픽셀을 배율로 나눈 점)으로 적도록 뒤집는다.
-@interface LuilContainerView : NSView
 @end
 
 // 창의 닫기·크기·배율·초점 알림을 C++ 앱으로 넘긴다.
@@ -5081,13 +5078,15 @@ namespace luil::macos {
                 };
                 // 다른 배율로 배치된 tree(화면을 옮긴 직후)의 자리는 주지 않는다. 새 배율의 tree가 오면 크기와 배율을 함께 준다.
                 const bool arranged_for_surface { std::abs(tree_scale - surface.scale) < 0.001f };
+                // 넷째 값은 자리표가 접근 tree에 섰는가다. modal 뒤의 페이지를 화면 읽기에서 감춘다. 자리표가 없는 웹뷰는 읽힌다.
                 if (arranged_for_surface || placeholder == nullptr)
-                    surface.webviews->apply_layout(want.id, layout, surface.scale);
+                    surface.webviews->apply_layout(want.id, layout, surface.scale, placeholder == nullptr || tree->access_contains(placeholder_id));
                 if (surface.last_webview_focus != placeholder_id && focused == placeholder_id)
                     static_cast<void>(surface.webviews->move_focus_in(want.id));
                 if (layout.punch_hole() && surface.webviews->opens_hole(want.id))
                     surface.webview_holes.push_back(pixel_rect { layout.x, layout.y, layout.width, layout.height });
             }
+            [surface.container luilHideFromAccessibility:surface.webviews->inaccessible_views()];
             surface.last_webview_focus = focused;
             return surface.webview_holes;
         }
@@ -5472,15 +5471,6 @@ static BOOL luil_perform_menu_key(NSWindow* window, NSEvent* event)
 {
     if (self.owner != nullptr && self.surface != nullptr && sender.identifier != nil)
         self.owner->titlebar_pressed(*self.surface, luil::macos::from_ns_string(sender.identifier));
-}
-
-@end
-
-@implementation LuilContainerView
-
-- (BOOL)isFlipped
-{
-    return YES;
 }
 
 @end
