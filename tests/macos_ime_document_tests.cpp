@@ -2599,3 +2599,27 @@ TEST_CASE("macOS IME does not count commits as landed together past the wait", "
     CHECK(host.shown() == u8"말가나나다");
     CHECK(host.discarded == 0);
 }
+
+// 앞선 확정은 번호로 답이 왔고 그 뒤의 글자만 앱이 거절했다. 답이 온 확정까지 놓은 것으로 적으면 다음에 지운 글자를 앱의 글에서 한 번
+// 더 지워 보인다.
+TEST_CASE("macOS IME does not put aside a commit whose number came back", "[macos][ime][late-commit]")
+{
+    typing_host host {};
+    settle(host, u8"말");
+    host.refused = u8" ";
+    host.compose(u8"가");
+    host.commit(u8"가");
+    host.type(U' ');
+    host.handle();
+    REQUIRE(host.draft.text == u8"말가");
+    host.wait(luil::macos::committed_shadow::typed_wait);
+    host.compose(u8"나");
+    host.commit(u8"나");
+    host.synchronize();
+    luil::text::text_edit_set_text(host.draft, u8"말가앱", true);
+    host.publish();
+    host.type(U'\b');
+    host.handle();
+    REQUIRE(host.draft.text == u8"말가앱");
+    CHECK(host.shown() == u8"말가앱");
+}
