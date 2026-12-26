@@ -13,7 +13,8 @@
 
 namespace luil::macos {
     namespace {
-        // 확장자들을 형식으로 옮긴다. 순서를 지킨다 — 저장 패널은 확장자 없이 쓴 이름에 첫 형식의 확장자를 붙인다.
+        // 확장자들을 형식으로 옮긴다. 순서를 지킨다 — 저장 패널은 확장자 없이 쓴 이름에 첫 형식의 대표
+        // 확장자(`preferredFilenameExtension`)를 붙인다. 형식으로 옮기면 거르개에 적은 글이 남지 않아 `jpg`가 `jpeg`가 된다.
         [[nodiscard]] NSArray<UTType*>* content_types(const std::vector<std::u8string>& extensions)
         {
             NSMutableArray<UTType*>* const types { [NSMutableArray array] };
