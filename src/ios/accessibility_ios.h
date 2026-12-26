@@ -110,8 +110,6 @@ namespace luil::ios {
 
         // view의 접근 요소다 — 주 tree의 최상위 접근 요소 뒤에 popup마다 그 최상위 접근 요소가 선다.
         [[nodiscard]] NSArray* elements();
-        // 알릴 초점의 요소다 (메뉴의 강조나 popup의 초점이면 그 가지의 요소, 잎 안쪽이면 그 잎). 없으면 nil이다.
-        [[nodiscard]] id focused_element();
 
         // 다리의 안쪽 상태다 (요소 객체가 되묻는다).
         struct state;
