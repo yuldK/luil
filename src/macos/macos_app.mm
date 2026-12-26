@@ -1037,6 +1037,8 @@ namespace luil::macos {
                 catch (...)
                 {
                     log_error(u8"The window moving delegate threw an exception.");
+                    // 던지기 전에 고치다 만 자리는 버린다.
+                    adjusted = bounds;
                 }
                 bounds = moving_bounds_kept_size(bounds, adjusted);
             }
