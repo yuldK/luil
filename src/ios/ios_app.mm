@@ -569,7 +569,6 @@ namespace luil::ios {
             host_config.interaction.double_click_time = std::chrono::milliseconds { 350 };
             host_config.interaction.touch = config_.touch;
             host_config.interaction.text_edit_menu = true;
-            router_.set_touch_config(config_.touch);
             // 햅틱은 아무 thread에서 오므로 메인으로 넘긴다. 진동 장치가 없는 기기(iPad)에서는 조용하다 (capability도 거짓이다).
             host_config.haptic = [](const haptic_feedback feedback) {
                 dispatch_async(dispatch_get_main_queue(), ^{
@@ -2168,6 +2167,8 @@ namespace luil::ios {
         {
             if (host_ == nullptr || input_ended_)
                 return;
+            // 앱은 새 frame 없이도 터치 설정을 바꾼다. popup의 흘리기가 옛 설정으로 서지 않게 보내기 전에 맞춘다.
+            router_.follow_touch_config(host_->touch_config_in_effect());
             for (raw_input_event& event : events)
             {
                 routed_input routed { router_.route(std::move(event)) };
