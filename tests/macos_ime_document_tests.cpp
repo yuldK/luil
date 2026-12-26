@@ -2259,3 +2259,30 @@ TEST_CASE("macOS IME reads merged characters without tickets by their whole text
     static_cast<void>(waiting.record(name_field, { committed, committed.size(), committed.size() }, start, numbered, whole));
     CHECK(waiting.resolve(name_field, { whole, whole.size(), whole.size(), sequence }, start + stalled).text == committed);
 }
+
+// 붙여넣기의 답을 기다리는 동안 글자를 친다. 조합 표시의 표를 모르면 글자를 친 때부터 `acknowledge_wait`까지 답을 기다린다.
+TEST_CASE("macOS IME waits for a character typed after an unanswered paste", "[macos][ime][keys]")
+{
+    using luil::macos::composition_step;
+    using luil::macos::committed_shadow;
+
+    committed_shadow shadow {};
+    const luil::text_input_document before { u8"말", 3, 3 };
+    const luil::text_input_document pasted { u8"말붙임 ", 10, 10 };
+    shadow.note_unnumbered(name_field, 1);
+    shadow.note_typed(name_field, U' ', before, start);
+    const luil::text_input_document base { shadow.resolve(name_field, before, start) };
+    REQUIRE(base.text == u8"말 ");
+    REQUIRE(shadow.settle(name_field, &base, before, 0, start).step == composition_step::keep);
+
+    SECTION("the answer comes within the wait")
+    {
+        const luil::macos::composition_change change { shadow.settle(name_field, &base, pasted, 1, start + committed_shadow::acknowledge_wait - std::chrono::milliseconds { 1 }) };
+        CHECK(change.step == composition_step::follow);
+        CHECK(change.document.text == pasted.text);
+    }
+    SECTION("the answer comes past the wait")
+    {
+        CHECK(shadow.settle(name_field, &base, pasted, 1, start + committed_shadow::acknowledge_wait).step == composition_step::discard);
+    }
+}

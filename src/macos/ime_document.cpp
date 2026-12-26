@@ -70,6 +70,9 @@ namespace luil::macos {
         // 글자도 앱이 거르거나 다르게 쓸 수 있어 결과를 확실히는 모른다. 앞선 키가 있으면 그 답과 함께 새로 기다린다.
         if (awaiting_key(field) == false)
             key_ = unanswered_key { field, 0, 0, now + acknowledge_wait };
+        // 처리한 키는 표를 새로 받는 때부터 한도를 센다. 처리하지 않은 키의 한도는 늘리지 않는다.
+        else if (key_->key == 0)
+            key_->deadline = now + acknowledge_wait;
         key_->message = 0;
         key_->typed = true;
 
