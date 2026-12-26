@@ -37,9 +37,9 @@ TEST_CASE("macOS Dock tile shows progress and overlay only while they are reques
     if (tile == nil)
         SKIP("No Dock tile in this session.");
 
-    std::vector<luil::win32::taskbar_report> reports {};
+    std::vector<luil::taskbar_report> reports {};
     luil::macos::dock_host host {};
-    host.set_report([&reports](const luil::win32::taskbar_report& report) { reports.push_back(report); });
+    host.set_report([&reports](const luil::taskbar_report& report) { reports.push_back(report); });
 
     // 기본 요청은 타일을 건드리지 않고 알리지도 않는다.
     luil::taskbar_request request {};
@@ -50,7 +50,7 @@ TEST_CASE("macOS Dock tile shows progress and overlay only while they are reques
     request.progress = { .state = luil::taskbar_progress_state::normal, .value = 0.5f };
     host.update(request);
     REQUIRE(reports.size() == 1);
-    CHECK(reports.back().status == luil::win32::taskbar_status::applied);
+    CHECK(reports.back().status == luil::taskbar_status::applied);
     NSView* const view { tile.contentView };
     REQUIRE((view != nil));
 
@@ -66,7 +66,7 @@ TEST_CASE("macOS Dock tile shows progress and overlay only while they are reques
     host.update({});
     CHECK((tile.contentView == nil));
     REQUIRE(reports.size() == 2);
-    CHECK(reports.back().status == luil::win32::taskbar_status::off);
+    CHECK(reports.back().status == luil::taskbar_status::off);
 }
 
 TEST_CASE("macOS Dock tile is restored when its host goes away", "[macos][dock]")
@@ -88,9 +88,9 @@ TEST_CASE("macOS Dock tile is restored when its host goes away", "[macos][dock]"
 TEST_CASE("macOS Dock menu carries the jump list tasks", "[macos][dock]")
 {
     [NSApplication sharedApplication];
-    std::vector<luil::win32::jump_list_report> reports {};
+    std::vector<luil::jump_list_report> reports {};
     luil::macos::dock_host host {};
-    host.set_jump_list_report([&reports](const luil::win32::jump_list_report& report) { reports.push_back(report); });
+    host.set_jump_list_report([&reports](const luil::jump_list_report& report) { reports.push_back(report); });
 
     luil::taskbar_request request {};
     host.update(request);
@@ -100,7 +100,7 @@ TEST_CASE("macOS Dock menu carries the jump list tasks", "[macos][dock]")
     request.jump_list = make_list();
     host.update(request);
     REQUIRE(reports.size() == 1);
-    CHECK(reports.back().status == luil::win32::jump_list_status::applied);
+    CHECK(reports.back().status == luil::jump_list_status::applied);
     CHECK(reports.back().tasks == 2);
     NSMenu* const menu { host.dock_menu() };
     REQUIRE((menu != nil));
@@ -128,7 +128,7 @@ TEST_CASE("macOS Dock menu carries the jump list tasks", "[macos][dock]")
     request.jump_list = broken;
     host.update(request);
     REQUIRE(reports.size() == 2);
-    CHECK(reports.back().status == luil::win32::jump_list_status::failed);
+    CHECK(reports.back().status == luil::jump_list_status::failed);
     CHECK(reports.back().error.empty() == false);
     CHECK((host.dock_menu() == menu));
 
@@ -136,6 +136,6 @@ TEST_CASE("macOS Dock menu carries the jump list tasks", "[macos][dock]")
     request.jump_list = luil::taskbar_jump_list {};
     host.update(request);
     REQUIRE(reports.size() == 3);
-    CHECK(reports.back().status == luil::win32::jump_list_status::removed);
+    CHECK(reports.back().status == luil::jump_list_status::removed);
     CHECK((host.dock_menu() == nil));
 }

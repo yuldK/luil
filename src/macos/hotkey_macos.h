@@ -40,7 +40,7 @@ namespace luil::macos {
         void set_pressed(std::function<void(const std::u8string& id)> pressed);
 
         // 결과 보고다. 항목마다 결과가 바뀔 때 한 번이다 (`hotkey_sync`가 고른다). `update` 안에서 곧바로 부른다.
-        void set_report(std::function<void(const win32::hotkey_report& report)> report);
+        void set_report(std::function<void(const hotkey_report& report)> report);
 
         // 바라는 목록을 OS에 맞춘다. frame마다 불러도 된다 (같으면 아무것도 하지 않는다).
         //  - `key_capture`가 참인 동안 건 것을 모두 풀고(알리지 않는다) 거짓이 되면 다시 건다.
@@ -68,6 +68,6 @@ namespace luil::macos {
         // `EventHotKeyID::signature`다. 객체마다 달라 번호가 같아도 다른 객체의 눌림을 가른다.
         std::uint32_t signature_ { 0 };
         std::function<void(const std::u8string&)> pressed_ {};
-        std::function<void(const win32::hotkey_report&)> report_ {};
+        std::function<void(const hotkey_report&)> report_ {};
     };
 }

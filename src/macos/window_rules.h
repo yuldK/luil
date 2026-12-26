@@ -55,7 +55,7 @@ namespace luil::macos {
 
     // caption 끌기 한 걸음의 창 자리다. 끌기를 시작한 창 사각형을 포인터가 움직인 만큼 옮긴다.
     [[nodiscard]] screen_rect dragged_window_bounds(const screen_rect& start, screen_point pressed, screen_point pointer) noexcept;
-    // 앱이 고친 자리(`win32::window_delegate::on_window_moving`)를 창 크기 그대로 받는다. 왼쪽 위만 쓴다.
+    // 앱이 고친 자리(`window_delegate::on_window_moving`)를 창 크기 그대로 받는다. 왼쪽 위만 쓴다.
     [[nodiscard]] screen_rect moving_bounds_kept_size(const screen_rect& proposed, const screen_rect& adjusted) noexcept;
 
     // 창 하나가 지금 사용자에게 보이는가를 가르는 값이다 (`NSWindow`의 `isVisible`·`isMiniaturized`·`occlusionState`).

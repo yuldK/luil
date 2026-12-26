@@ -180,10 +180,10 @@ namespace luil::macos {
     {
         taskbar_sync sync {};
         jump_list_sync jump_lists {};
-        std::function<void(const win32::taskbar_report&)> taskbar_reporter {};
-        std::function<void(const win32::jump_list_report&)> jump_list_reporter {};
+        std::function<void(const taskbar_report&)> taskbar_reporter {};
+        std::function<void(const jump_list_report&)> jump_list_reporter {};
         // 마지막으로 알린 보고다. 처음은 `off`라 기본 요청은 알리지 않는다 (Win32와 같다).
-        win32::taskbar_report reported {};
+        taskbar_report reported {};
         // 마지막 호출 묶음이 실패했다. 다음 변화에서 다시 본다.
         bool failed { false };
         std::u8string error {};
@@ -257,14 +257,14 @@ namespace luil::macos {
 
         void report_taskbar()
         {
-            win32::taskbar_report report {};
+            taskbar_report report {};
             if (failed)
             {
-                report.status = win32::taskbar_status::failed;
+                report.status = taskbar_status::failed;
                 report.error = error;
             }
             else
-                report.status = sync.state() == taskbar_sync_state::off ? win32::taskbar_status::off : win32::taskbar_status::applied;
+                report.status = sync.state() == taskbar_sync_state::off ? taskbar_status::off : taskbar_status::applied;
             if (report == reported)
                 return;
             reported = report;
@@ -272,26 +272,26 @@ namespace luil::macos {
                 taskbar_reporter(report);
         }
 
-        [[nodiscard]] win32::jump_list_report run(const jump_list_call& call)
+        [[nodiscard]] jump_list_report run(const jump_list_call& call)
         {
             // 규칙 밖의 목록은 메뉴를 바꾸지 않는다. 앞서 지은 메뉴는 그대로 남는다 (Win32와 같다).
             if (call.kind == jump_list_call_kind::remove)
             {
                 menu = nil;
-                return win32::jump_list_report { .status = win32::jump_list_status::removed };
+                return jump_list_report { .status = jump_list_status::removed };
             }
             if (const std::optional<std::u8string> problem { dock_menu_problem(call.list) }; problem.has_value())
-                return win32::jump_list_report { .status = win32::jump_list_status::failed, .error = *problem };
+                return jump_list_report { .status = jump_list_status::failed, .error = *problem };
             NSMenu* const built { [[NSMenu alloc] initWithTitle:@""] };
             for (std::size_t index = 0; index < call.list.tasks.size(); ++index)
             {
                 NSMenuItem* const item { make_item(call.list.tasks[index], target) };
                 if (item == nil)
-                    return win32::jump_list_report { .status = win32::jump_list_status::failed, .error = jump_task_error(index, u8"has text that is not valid UTF-8.") };
+                    return jump_list_report { .status = jump_list_status::failed, .error = jump_task_error(index, u8"has text that is not valid UTF-8.") };
                 [built addItem:item];
             }
             menu = built;
-            return win32::jump_list_report { .status = win32::jump_list_status::applied, .tasks = call.list.tasks.size() };
+            return jump_list_report { .status = jump_list_status::applied, .tasks = call.list.tasks.size() };
         }
     };
 
@@ -312,12 +312,12 @@ namespace luil::macos {
         }
     }
 
-    void dock_host::set_report(std::function<void(const win32::taskbar_report&)> report)
+    void dock_host::set_report(std::function<void(const taskbar_report&)> report)
     {
         state_->taskbar_reporter = std::move(report);
     }
 
-    void dock_host::set_jump_list_report(std::function<void(const win32::jump_list_report&)> report)
+    void dock_host::set_jump_list_report(std::function<void(const jump_list_report&)> report)
     {
         state_->jump_list_reporter = std::move(report);
     }
@@ -339,7 +339,7 @@ namespace luil::macos {
 
             if (const std::optional<jump_list_call> call { state_->jump_lists.update(wanted.jump_list) }; call.has_value())
             {
-                const win32::jump_list_report report { state_->run(*call) };
+                const jump_list_report report { state_->run(*call) };
                 if (state_->jump_list_reporter)
                     state_->jump_list_reporter(report);
             }
