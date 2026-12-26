@@ -142,6 +142,8 @@ Windows host에서는 항해가 실패하면 주 문서의 주소가 가려던 �
 
 보내지 않은 글은 `post_message_dropped`로 알린다. `url`이 그때의 주 문서이고 `error`가 까닭(`no target origin`, `invalid target origin`, `navigation in progress`, `origin mismatch`, `invalid JSON`)이다. 출처의 까닭이 `invalid JSON`보다 먼저다. 버려도 그 revision은 쓴 것이다. 남겨 두면 다시 게시되는 frame마다 같은 알림이 난다.
 
+알리는 것은 host가 보내지 않기로 한 때다. 보낸 뒤에 받을 것이 없던 때는 알리지 않는다. Windows에서는 문서에 듣는 쪽이 없는 때이고, macOS와 iOS에서는 문서에 다리가 서지 않았거나(HTML이 아닌 문서) script 평가가 실패한 때도 든다. 다리 함수가 값을 돌려주지 않아, 글이 전해진 때와 이런 때의 답을 가릴 수 없기 때문이다. 브라우저(웹 콘텐츠) 프로세스가 사라져 보내지 못한 글은 그 실패의 알림으로만 안다.
+
 Page-to-host message는 `window.chrome.webview.postMessage`에서 JSON으로 온다. `web_message_received`는 serialize된 JSON과 source document URL을 포함한다. Trusted state를 바꾸기 전에 application이 message shape와 origin을 모두 검사해야 한다.
 
 `on_event`는 `webview_event`를 `app_message`로 바꿔 logic thread에 post한다. Event는 platform decision 뒤의 알림이다. Navigation, permission, new-window 판단은 WebView2 callback 안에서 동기적으로 해야 하므로 application policy를 미리 publish한다.

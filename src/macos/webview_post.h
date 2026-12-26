@@ -13,5 +13,7 @@ namespace luil::macos {
     //    바뀌지 않는다. `file://`이면 출처 대신 `location.protocol`이 `file:`인지 본다 (`webview_targets_local_files`).
     //  - 값으로 넘기는 길(`callAsyncJavaScript`의 arguments)도 있지만, 검사와 적기를 WebKit 없이 시험하려고 script로 돌린다.
     //    받은 글을 식으로 끼워 넣으면 JSON이 아닌 글이 페이지에서 실행되므로, ASCII 문자열 리터럴로 적어 `JSON.parse`에 넘긴다.
+    //  - **문서의 출처(또는 `file:`)가 맞지 않으면 script는 거짓으로 끝난다.** host가 그 답을 보고 `origin mismatch`로 알리므로
+    //    조건을 고칠 때도 거짓을 지킨다. 글을 건넨 때, 문서에 다리가 없는 때, 평가가 실패한 때의 답은 거짓이 아니라 알림이 없다.
     [[nodiscard]] std::optional<std::u8string> webview_post_script(std::u8string_view json, std::u8string_view post_origin = {});
 }

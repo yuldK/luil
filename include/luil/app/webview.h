@@ -279,6 +279,9 @@ namespace luil {
         //    함께 올려도 글은 버려진다(조각만 바꾸는 주소도 같다) — `navigation_completed`를 받거나 페이지의 web
         //    message를 받은 뒤에 올린다.
         //  - 보내지 않으면 `post_message_dropped`로 알린다. 그 revision은 쓴 것이라, 다시 보내려면 `post_revision`을 바꾼다.
+        //  - 알리는 것은 host가 보내지 않기로 한 때다. 보낸 뒤에 받을 것이 없던 때(문서에 듣는 쪽이 없다, macOS·iOS에서 문서에
+        //    다리가 서지 않았거나 script 평가가 실패했다)는 알리지 않는다. 브라우저(웹 콘텐츠) 프로세스가 사라져 보내지 못한
+        //    글은 그 실패의 알림(`browser_process_failed`, `render_process_failed`)으로만 안다.
         std::u8string post_origin {};
 
         // 웹뷰가 낸 일을 앱 메시지로 옮긴다.
