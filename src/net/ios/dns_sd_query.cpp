@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <memory>
 #include <string_view>
+#include <utility>
 
 namespace luil::net {
     namespace {
@@ -18,6 +19,10 @@ namespace luil::net {
         constexpr int poll_slice_ms { 100 };
         constexpr char smb_service_type[] { "_smb._tcp" };
         constexpr char local_domain[] { "local." };
+
+        // 찾기 한 번이 여는 이름의 수다. 이름마다 풀기나 주소 묻기로 소켓이 하나씩, 푸는 순간에는 둘이 열린다. 앱의 파일 서술자는
+        // 소켓과 파일이 함께 쓰는 적은 수라, 패킷만 읽는 직접 mDNS의 상한(`smb_server_limit`)보다 작다.
+        constexpr std::size_t open_instance_limit { 64 };
 
         // 질의 하나를 쥐고 끝에 거둔다.
         class service_ref
@@ -29,8 +34,14 @@ namespace luil::net {
 
             ~service_ref()
             {
+                reset();
+            }
+
+            // 질의를 끝내고 소켓을 닫는다. 그 질의의 콜백 안에서는 부르지 않는다.
+            void reset() noexcept
+            {
                 if (ref_ != nullptr)
-                    DNSServiceRefDeallocate(ref_);
+                    DNSServiceRefDeallocate(std::exchange(ref_, nullptr));
             }
 
             [[nodiscard]] DNSServiceRef* out() noexcept
@@ -229,7 +240,7 @@ namespace luil::net {
                 return;
             // 이름마다 질의를 새로 열므로 여는 수를 묶는다. 직접 mDNS와 달리 끝내 풀리지 않은 이름도 자리를 차지한다 — 풀릴지는
             // 질의를 열어야 안다. 넘친 서버는 직접 mDNS처럼 말없이 빠진다.
-            if (state.instances.size() >= smb_server_limit)
+            if (state.instances.size() >= open_instance_limit)
                 return;
             // 같은 서버가 인터페이스마다(유선·무선) 한 번씩 온다. 첫 것만 푼다.
             if (std::ranges::any_of(state.instances, [name](const std::unique_ptr<instance>& item) { return item->name == name; }))
@@ -275,9 +286,14 @@ namespace luil::net {
         const auto refs = [&state, &browse] {
             std::vector<DNSServiceRef> current { browse.get() };
             for (const auto& item : state.instances)
+            {
+                // 답을 받은 풀기는 끝낸다 (`dns_sd.h`의 약속이다). 여기는 콜백 밖이고 기다릴 목록을 짓기 전이다.
+                if (item->resolved)
+                    item->resolve.reset();
                 for (const DNSServiceRef ref : { item->resolve.get(), item->addresses.get() })
                     if (ref != nullptr)
                         current.push_back(ref);
+            }
             return current;
         };
         pump(refs, deadline, stop, [] { return false; }, state.failure);
