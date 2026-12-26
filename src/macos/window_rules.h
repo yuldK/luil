@@ -13,7 +13,7 @@
 //  - 좌표는 macOS host의 화면 좌표 약속을 따른다: 주 화면 왼쪽 위 원점, 아래로 늘고, 점 × 주 화면 배율의 픽셀이다.
 namespace luil::macos {
     // 저장해 둔 주 창 배치(`application_config::initial_placement`)를 받아도 되는가다 (Windows `resolve_initial_placement`와 같은 규칙).
-    //  - 크기가 0 이하, 끝이 32-bit 화면 좌표를 넘는 값(`win32::placement_in_screen_range`), 최소 크기(픽셀)보다 작은 값, 어느 화면의
+    //  - 크기가 0 이하, 끝이 32-bit 화면 좌표를 넘는 값(`placement_in_screen_range`), 최소 크기(픽셀)보다 작은 값, 어느 화면의
     //    사각형(`display_info::bounds`)에도 걸치지 않는 값은 거절한다. 받으면 그대로 돌려준다.
     [[nodiscard]] std::optional<window_placement> accepted_initial_placement(
         const window_placement& placement, int minimum_width, int minimum_height, std::span<const display_info> displays) noexcept;
