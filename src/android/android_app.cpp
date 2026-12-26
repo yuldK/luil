@@ -27,6 +27,7 @@
 #include "host/skia_renderer.h"
 #include "host/system_appearance_observer.h"
 #include "host/text_edit_menu.h"
+#include "host/window_metrics_report.h"
 #include "luil/theme/ui_theme.h"
 #include "luil/ui/dialog_elements.h"
 #include "luil/ui/draw_primitives.h"
@@ -985,6 +986,7 @@ namespace luil::android {
                     // 애니메이션 배율도 구성 변경으로 오지 않는다 (`Configuration`에는 글자 배율만 있다).
                     refresh_reduce_motion();
                     post_appearance();
+                    metrics_report_.ask_again();
                     post_metrics();
                     restore_system_bars();
                     // 설정 앱에서 권한을 바꾸고 돌아왔을 수 있다. 묻는 중이었으면 답은 초점을 되찾을 때 알린다.
@@ -1140,6 +1142,8 @@ namespace luil::android {
                     settle_gpu_state();
                 }
                 dirty_ = true;
+                // 창·구성 알림이 오는 길이다. 앱이 던져 알리지 못한 값이 있으면 같은 값이어도 다시 묻는다.
+                metrics_report_.ask_again();
                 post_metrics();
             }
 
@@ -1162,19 +1166,13 @@ namespace luil::android {
                 const float height { static_cast<float>(content_height()) };
                 // 안전 영역 밖의 거리다. 크기가 같아도 이것이 바뀌면 다시 알린다 (막대를 숨김, 돌림).
                 const luil::edge_insets outside { static_cast<float>(insets_.left), static_cast<float>(insets_.top), static_cast<float>(insets_.right), static_cast<float>(insets_.bottom) };
-                if (width == reported_width_ && height == reported_height_ && scale_ == reported_scale_ && outside == reported_outside_ && system_.reduce_motion == reported_reduce_motion_)
-                    return;
-                reported_width_ = width;
-                reported_height_ = height;
-                reported_scale_ = scale_;
-                reported_outside_ = outside;
-                reported_reduce_motion_ = system_.reduce_motion;
                 window_metrics metrics { make_window_metrics(width, height, scale_) };
                 metrics.outside = outside;
                 metrics.text_scale = scaled_font_size(12.0f) / 12.0f;
                 metrics.reduce_motion = system_.reduce_motion;
-                const auto make = [&] { return environment_.delegate->make_metrics_message(metrics); };
-                if (app_message message { call_app(u8"The window metrics delegate threw an exception.", make) }; message.empty() == false)
+                const auto make = [this](const window_metrics& value) { return environment_.delegate->make_metrics_message(value); };
+                const auto report = [] { log_error(u8"The window metrics delegate threw an exception."); };
+                if (app_message message { metrics_report_.take(metrics, make, report) }; message.empty() == false)
                     host_->post_app_message(std::move(message));
             }
 
@@ -1187,7 +1185,7 @@ namespace luil::android {
                 {
                     system_font_sizes_ = std::move(*sizes);
                     static_cast<void>(set_system_font_sizes(system_font_sizes_));
-                    reported_width_ = -1.0f;
+                    metrics_report_.forget();
                     dirty_ = true;
                 }
                 if (const auto settings { read_system_input_settings(*jni_, context, scale_) }; settings.has_value())
@@ -2607,11 +2605,7 @@ namespace luil::android {
             int target_sdk_ { 0 };
             std::optional<std::chrono::steady_clock::time_point> update_deadline_ {};
             // 마지막으로 앱에 알린 크기와 배율이다.
-            float reported_width_ { -1.0f };
-            float reported_height_ { -1.0f };
-            float reported_scale_ { -1.0f };
-            luil::edge_insets reported_outside_ {};
-            bool reported_reduce_motion_ { false };
+            window_metrics_report metrics_report_ {};
         };
     }
 
