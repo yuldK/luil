@@ -62,7 +62,7 @@ namespace luil {
         none,
         // 앱이 `remove`했다.
         removed,
-        // 대상이 사라졌거나 OS가 감시를 끊었다. `error`가 이유다.
+        // 대상이 사라졌거나 OS가 감시를 끊었거나 감시 thread가 실패로 끝났다. `error`가 이유다.
         lost,
     };
 
