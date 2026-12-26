@@ -3117,6 +3117,7 @@ namespace luil::macos {
                 paint(*surface);
             for (std::unique_ptr<native_surface>& popup : popups_)
                 paint(*popup);
+            notify_text_geometry();
             report_lifecycle();
             arm_timer();
         }
@@ -4741,7 +4742,30 @@ namespace luil::macos {
             const text_input_target target { composition_->target };
             composition_.reset();
             post_composition(text_composition_event { target, {}, 0, 0, 0, false });
-            [[NSTextInputContext currentInputContext] discardMarkedText];
+            NSTextInputContext* const context { [NSTextInputContext currentInputContext] };
+            [context discardMarkedText];
+            // 입력기가 물어 둔 글과 자리도 낡았다. 키 이벤트가 없어 AppKit이 스스로 알지 못한다.
+            [context invalidateCharacterCoordinates];
+        }
+
+        // 조합 글의 자리나 선택이 바뀌었으면 입력기에 알린다. 후보 창이 자리를 다시 물을 수 있다.
+        //  - 키는 `handleEvent:`가 알림을 겸한다. 늦게 온 답으로 조합을 옮긴 때와 칸이 스크롤된 때에는 키가 없다.
+        //  - 조합 글의 자리는 새 배치에서 잰다. 그래서 그린 뒤에 부른다 (`pump`).
+        void notify_text_geometry()
+        {
+            if (composition_.has_value() == false)
+            {
+                notified_geometry_.reset();
+                return;
+            }
+            const text_geometry geometry { NSMakeRange(marked_begin_utf16(), marked_length_utf16()), selected_range(), candidate_rect() };
+            // 방금 선 조합은 그 키가 알렸다. 견줄 자리만 적는다.
+            const std::optional<text_geometry> before { std::exchange(notified_geometry_, geometry) };
+            if (before.has_value() == false)
+                return;
+            const bool ranges_kept { NSEqualRanges(before->marked, geometry.marked) == YES && NSEqualRanges(before->selected, geometry.selected) == YES };
+            if (ranges_kept == false || NSEqualRects(before->candidate, geometry.candidate) == NO)
+                [[NSTextInputContext currentInputContext] invalidateCharacterCoordinates];
         }
 
         // 조합을 끝내고 확정 글을 칸에 넣는다. 조합이 대신하던 구간(시작할 때의 선택)을 확정 글로 바꾼다.
@@ -5260,6 +5284,14 @@ namespace luil::macos {
         secret_keyboard secret_keyboard_ {};
         // 앱에 마지막으로 알린 수명 주기다 (`report_lifecycle`).
         std::optional<app_lifecycle> lifecycle_ {};
+        // 입력기에 마지막으로 알린 조합 글의 자리다 (`notify_text_geometry`). 구간은 UTF-16, 사각형은 화면 좌표다.
+        struct text_geometry
+        {
+            NSRange marked {};
+            NSRange selected {};
+            NSRect candidate {};
+        };
+        std::optional<text_geometry> notified_geometry_ {};
         // 답을 기다리는 Command·Control 조합과 되넘기는 중인 키다 (`key_equivalent`).
         std::map<std::uint64_t, NSEvent*> held_keys_ {};
         std::uint64_t last_key_ticket_ { 0 };
