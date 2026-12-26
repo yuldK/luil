@@ -18,10 +18,12 @@
 #include "host/webview_layout.h"
 #include "ios/accessibility_ios.h"
 #include "ios/app_call_guard.h"
+#include "ios/character_at_point.h"
 #include "ios/file_dialog_ios.h"
 #include "ios/ios_clipboard.h"
 #include "ios/ios_input.h"
 #include "ios/webview_host_ios.h"
+#include "luil/text/grapheme.h"
 #include "luil/text/utf8_text.h"
 #include "text/library_text.h"
 #include "luil/theme/ui_theme.h"
@@ -1241,6 +1243,28 @@ namespace luil::ios {
             if (offset.has_value() == false)
                 return std::nullopt;
             return static_cast<NSUInteger>(android::utf16_offset_from_utf8(drawn, *offset));
+        }
+
+        // view의 점이 든 글자의 구간이다 (view 문서의 UTF-16). `nearest`는 그 점에 가장 가까운 글 자리다. 점을 품는 글자가 없으면 값이 없다.
+        [[nodiscard]] std::optional<NSRange> text_character_at(const CGPoint point, const NSUInteger nearest)
+        {
+            if (view_ == nil)
+                return std::nullopt;
+            const NSRange selection { [view_ luilSelection] };
+            text_input_document document {};
+            document.text = macos::from_ns_string([view_ luilText]);
+            document.caret = android::utf8_offset_from_utf16(document.text, static_cast<std::int32_t>(NSMaxRange(selection)));
+            document.anchor = android::utf8_offset_from_utf16(document.text, static_cast<std::int32_t>(selection.location));
+            const std::vector<std::size_t> boundaries { text::grapheme_boundaries(document.text) };
+            const auto found { character_at_point(boundaries, android::utf8_offset_from_utf16(document.text, static_cast<std::int32_t>(nearest))
+                , static_cast<float>(point.x) * scale_, static_cast<float>(point.y) * scale_
+                , [&](const std::size_t begin, const std::size_t end) { return text_rect(document, begin, end); }
+            )
+            };
+            if (found.has_value() == false)
+                return std::nullopt;
+            const NSUInteger begin { static_cast<NSUInteger>(android::utf16_offset_from_utf8(document.text, found->first)) };
+            return NSMakeRange(begin, static_cast<NSUInteger>(android::utf16_offset_from_utf8(document.text, found->second)) - begin);
         }
 
         // --- 깨우기 ---
@@ -4008,12 +4032,10 @@ namespace luil::ios {
 {
     const NSUInteger index { [self luilIndexAtPoint:point] };
     // 가장 가까운 경계가 글자의 뒤쪽이면(글자의 뒤쪽 절반, 접은 줄의 끝) 점은 그 앞 글자 안이다. 쓰는 방향과 상관없이 자리로 가린다.
-    if (index > 0 && self.owner != nullptr)
-    {
-        const NSRange previous { [_text rangeOfComposedCharacterSequenceAtIndex:index - 1] };
-        if (CGRectContainsPoint(self.owner->text_range_rect(previous), point))
-            return [LuilTextRange rangeWithRange:previous];
-    }
+    if (self.owner != nullptr)
+        if (const std::optional<NSRange> found { self.owner->text_character_at(point, index) }; found.has_value())
+            return [LuilTextRange rangeWithRange:[self luilClamp:*found]];
+    // 글 밖의 점이다. 가장 가까운 경계에서 시작하는 글자로 답한다.
     if (index >= _text.length)
         return [LuilTextRange rangeWithRange:NSMakeRange(_text.length, 0)];
     return [LuilTextRange rangeWithRange:[_text rangeOfComposedCharacterSequenceAtIndex:index]];
