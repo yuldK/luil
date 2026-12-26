@@ -43,6 +43,7 @@
 #include "macos/metal_skia_renderer.h"
 #include "macos/notification_center.h"
 #include "macos/paste_text.h"
+#include "macos/reentry_gate.h"
 #include "macos/runtime_failures.h"
 #include "macos/secret_keyboard.h"
 #include "macos/single_instance_receiver.h"
@@ -3512,17 +3513,36 @@ namespace luil::macos {
         // frame이 바뀌면 창·popup·웹뷰를 거기에 맞춘다. 같은 frame이면 전역 단축키만 맞춘다.
         //  - 키 잡기 칸의 초점 변화는 interaction 발행만 바꾸고 새 frame을 내지 않는다. 그 wake에서도 건 조합을 풀거나 다시 건다
         //    (Win32 `synchronize_hotkeys`와 같다). 바뀐 것이 없으면 `hotkey_host::update`는 아무 호출도 내지 않는다.
+        //  - 창을 세우고 옮기고 내리는 동안 AppKit의 알림이 이 함수를 다시 부른다. 그 부름은 미루고 다 맞춘 뒤 한 번 더 돈다
+        //    (`reentry_gate`). 앱의 훅과 popup 닫힘 액션은 문 밖에서 부른다. 앱이 그 안에서 모달을 돌려도 새 frame을 계속 맞춘다.
         void reconcile_frame()
         {
-            const std::shared_ptr<const ui_frame> frame { host_->acquire_frame() };
+            do
+            {
+                std::shared_ptr<const ui_frame> frame {};
+                std::optional<std::vector<input_action>> dismissals {};
+                const auto align = [&] {
+                    frame = host_->acquire_frame();
+                    dismissals = align_surfaces(frame);
+                };
+                if (reconcile_gate_.run(align) == false)
+                    return;
+                if (dismissals.has_value())
+                    finish_frame(frame, std::move(*dismissals));
+            } while (reconcile_gate_.take_missed() && stopped_ == false);
+        }
+
+        // 창·popup·웹뷰를 frame에 맞추고 popup 닫힘 액션을 돌려준다. 이미 맞춘 frame이면 빈 값이다.
+        [[nodiscard]] std::optional<std::vector<input_action>> align_surfaces(const std::shared_ptr<const ui_frame>& frame)
+        {
             const std::uint64_t frame_ticket { host_->acquired_frame_ticket() };
             if (frame == reconciled_frame_ && frame != nullptr)
             {
-                // 맞추는 도중에 다시 들어왔으면 popup과 보조 창이 아직 옛 tree를 쥐고 있다.
+                // 앞서 맞추다 던졌으면 popup과 보조 창이 아직 옛 tree를 쥐고 있을 수 있다.
                 if (ticketed_frame_ == frame)
                     frame_ticket_ = frame_ticket;
                 apply_hotkeys(frame.get());
-                return;
+                return std::nullopt;
             }
             reconciled_frame_ = frame;
             // 앱이 언어를 바꿨으면 막대에 늘 보이는 메뉴 제목도 함께 바꾼다. 항목의 글은 열 때도 다시 맞춘다.
@@ -3547,6 +3567,12 @@ namespace luil::macos {
             update_titlebars();
             apply_backdrops(frame.get());
             report_displays(frame.get(), false);
+            return dismissals;
+        }
+
+        // 창이 선 뒤의 일이다. 앱의 훅을 부르고, frame이 청한 자리와 전체 화면을 따르고, popup 닫힘 액션을 낸다.
+        void finish_frame(const std::shared_ptr<const ui_frame>& frame, std::vector<input_action> dismissals)
+        {
             if (frame != nullptr && window_delegate_ != nullptr)
             {
                 try
@@ -3558,12 +3584,11 @@ namespace luil::macos {
                     log_error(u8"The native frame delegate threw an exception.");
                 }
             }
-            if (frame != nullptr)
-            {
+            // 훅이나 창 알림 안에서 새 frame을 이미 맞췄으면 옛 frame의 청으로 되돌리지 않는다.
+            if (frame != nullptr && reconciled_frame_ == frame)
                 apply_placement_request(*frame);
-                if (frame->fullscreen.has_value())
-                    set_fullscreen(*frame->fullscreen);
-            }
+            if (frame != nullptr && reconciled_frame_ == frame && frame->fullscreen.has_value())
+                set_fullscreen(*frame->fullscreen);
             mark_all_dirty();
             for (input_action& action : dismissals)
                 dispatch(std::move(action));
@@ -5258,6 +5283,7 @@ namespace luil::macos {
         NSTimer* timer_ { nil };
         std::optional<std::chrono::steady_clock::time_point> timer_deadline_ {};
         std::shared_ptr<const ui_frame> reconciled_frame_ {};
+        reentry_gate reconcile_gate_ {};
         // 창과 popup이 tree까지 쥔 frame과, 그 frame을 짓기 전에 처리한 앱 메시지의 표다 (`handled_ticket`).
         std::shared_ptr<const ui_frame> ticketed_frame_ {};
         std::uint64_t frame_ticket_ { 0 };

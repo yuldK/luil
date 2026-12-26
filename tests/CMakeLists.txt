@@ -214,7 +214,8 @@ target_sources(luil_core_tests PRIVATE
     android_text_input_tests.cpp
     device_request_tests.cpp)
 # macOS·iOS host의 순수 층도 AppKit·UIKit 헤더를 쓰지 않아 Windows에서도 회귀를 실행할 수 있다.
-#  - macOS 키 변환, OS 알림의 규칙, Dock 타일·메뉴의 계산, 상태 항목 누름 풀이(macos_tray_tests는 헤더만 쓴다), 창·popup의 값 규칙이다.
+#  - macOS 키 변환, OS 알림의 규칙, Dock 타일·메뉴의 계산, 상태 항목 누름 풀이(macos_tray_tests는 헤더만 쓴다), 창·popup의 값 규칙,
+#    창을 맞추는 도중에 다시 불린 일을 미루는 문(macos_reentry_gate_tests는 헤더만 쓴다)이다.
 #  - 실행 중 실패를 앱에 알리는 차례(macos_runtime_failures_tests는 헤더만 쓴다)도 두 host가 함께 쓰는 값 규칙이다.
 #  - 둘째 인스턴스가 보내는 글의 운반 형식, 동영상 재생기의 상태 짝과 시각 변환도 OS 호출이 없는 순수 변환이다.
 #  - VoiceOver 다리의 역할 표·값·실행 번역·좌표·UTF-16 offset·알림 대조도 같다.
@@ -252,6 +253,7 @@ if(NOT LUIL_PLATFORM STREQUAL "android")
             macos_menu_rules_tests.cpp
             macos_notification_tests.cpp
             macos_paste_text_tests.cpp
+            macos_reentry_gate_tests.cpp
             macos_runtime_failures_tests.cpp
             macos_surface_capture_tests.cpp
             macos_tray_tests.cpp
