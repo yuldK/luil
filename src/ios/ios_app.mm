@@ -31,6 +31,7 @@
 #include "luil/ui/ui_platform.h"
 #include "luil/ui/webview_element.h"
 #include "macos/cpu_skia_renderer.h"
+#include "macos/focused_text.h"
 #include "macos/macos_input.h"
 #include "macos/macos_text.h"
 #include "macos/metal_skia_renderer.h"
@@ -418,16 +419,17 @@ namespace luil::ios {
         [[nodiscard]] text_input_document committed_document() const override
         {
             const text_location location { focused_text_location() };
-            const std::optional<text_input_snapshot> value { location.element != nullptr ? location.element->text_input() : std::nullopt };
-            if (value.has_value() == false)
-                return {};
-            return { std::u8string { value->text }, value->caret, value->anchor, value->applied_sequence, value->secret, value->multiline, value->read_only };
+            if (location.element == nullptr)
+                return focused_text_.none();
+            const interaction_snapshot interaction { host_->acquire_interaction() };
+            const auto ask = [&location] { return location.element->text_input(); };
+            return focused_text_.read({ interaction.focused_surface, interaction.focused_input }, ask, [] { log_error(u8"The focused text element threw an exception."); });
         }
 
         [[nodiscard]] text_input_options input_options() const override
         {
             const text_location location { focused_text_location() };
-            const auto value { location.element != nullptr ? location.element->text_input() : std::nullopt };
+            const auto value { text_input_of(location.element) };
             return value.has_value() ? value->options : text_input_options {};
         }
 
@@ -436,7 +438,8 @@ namespace luil::ios {
             const text_location location { focused_text_location() };
             if (location.element == nullptr)
                 return std::nullopt;
-            std::optional<rect_f> span { location.element->text_span_bounds(text_span_query { document.text, document.caret, begin, end }, field_measurer()) };
+            const auto ask = [&] { return location.element->text_span_bounds(text_span_query { document.text, document.caret, begin, end }, field_measurer()); };
+            std::optional<rect_f> span { call_app(u8"The focused text element threw an exception.", ask) };
             // 칸이 사는 tree의 원점(안전 영역이나 popup 자리)만큼 옮겨 표면 좌표로 낸다.
             if (span.has_value())
             {
@@ -473,7 +476,7 @@ namespace luil::ios {
                 tree = overlay->tree;
             }
             const auto* const input { tree != nullptr ? tree->find(ime_input_) : nullptr };
-            const auto value { input != nullptr ? input->text_input() : std::nullopt };
+            const auto value { text_input_of(input) };
             if (value.has_value() == false)
                 return std::nullopt;
             return value->read_only;
@@ -1183,7 +1186,7 @@ namespace luil::ios {
             if (view_ == nil)
                 return std::nullopt;
             const text_location location { focused_text_location() };
-            const std::optional<text_input_snapshot> value { location.element != nullptr ? location.element->text_input() : std::nullopt };
+            const std::optional<text_input_snapshot> value { text_input_of(location.element) };
             if (value.has_value() == false)
                 return std::nullopt;
             const std::u8string_view drawn { value->composing ? value->composition_text : value->text };
@@ -1855,8 +1858,13 @@ namespace luil::ios {
             // IME 연결은 표면이 있는 동안만 칸에 붙인다.
             if (ime_ != nullptr && view_ != nil)
             {
-                ime_->synchronize();
-                drop_idle_keyboard();
+                // 글을 답하던 칸이 던졌으면 조합과 키보드를 그대로 두고, 다시 답할 때 맞춘다.
+                static_cast<void>(committed_document());
+                if (focused_text_.interrupted() == false)
+                {
+                    ime_->synchronize();
+                    drop_idle_keyboard();
+                }
             }
             // 전체 선택이 앱에 닿아 선택이 섰으면 편집 메뉴를 다시 띄운다. 초점이 떠났으면 그만둔다.
             if (reopen_edit_menu_)
@@ -2007,6 +2015,14 @@ namespace luil::ios {
             if (done == false)
                 queue_failure(macos::make_runtime_failure(runtime_failure_kind::capture_failed, std::move(error), request.surface, std::move(path)));
             dirty_ = true;
+        }
+
+        // 텍스트 칸이 답하는 글과 설정이다. 요소가 던지면 텍스트 칸이 아닌 것으로 본다.
+        [[nodiscard]] static std::optional<text_input_snapshot> text_input_of(const ui_element* const element)
+        {
+            if (element == nullptr)
+                return std::nullopt;
+            return call_app(u8"The focused text element threw an exception.", [element] { return element->text_input(); });
         }
 
         // 요소 종류가 받는 편집의 대상이다. 앱의 policy가 던지면 텍스트 칸이 아닌 것으로 본다.
@@ -2602,7 +2618,7 @@ namespace luil::ios {
             if (ime_ == nullptr || ime_->target().has_value() == false)
                 return false;
             const text_location location { focused_text_location() };
-            const auto value { location.element != nullptr ? location.element->text_input() : std::nullopt };
+            const auto value { text_input_of(location.element) };
             if (value.has_value() == false)
                 return false;
             const bool selected { value->caret != value->anchor && value->composing == false };
@@ -2654,7 +2670,7 @@ namespace luil::ios {
         {
             const auto target { focused_text_target() };
             const text_location location { focused_text_location() };
-            const auto value { location.element != nullptr ? location.element->text_input() : std::nullopt };
+            const auto value { text_input_of(location.element) };
             if (target.has_value() == false || value.has_value() == false || environment_.policy == nullptr)
                 return;
             if (value->composing && ime_ != nullptr)
@@ -3202,6 +3218,8 @@ namespace luil::ios {
         std::u8string ime_surface_ {};
         ui_element_id ime_input_ {};
         std::unique_ptr<android::ime_session> ime_ {};
+        // 초점 칸의 글을 묻는 자리다. 칸이 던졌을 때의 답을 정한다.
+        mutable macos::focused_text focused_text_ {};
         // 키보드가 올라와 줄어든 frame이 오면 초점 칸을 드러내 달라고 보낸다.
         bool reveal_pending_ { false };
         // 키보드가 보이는 동안 내부 스크롤이 뒤늦게 옮긴 초점 칸도 따라간다.

@@ -221,6 +221,7 @@ target_sources(luil_core_tests PRIVATE
 #  - 화면 남기기와 녹화는 core의 그리기를 파일로 옮길 뿐이라 AppKit이 없다.
 #  - iOS 하드웨어 키보드의 HID 자리 변환은 키 이름을 macOS 변환에 그대로 넘긴다.
 #  - iOS host가 앱의 delegate를 부를 때의 예외 방벽(ios_app_call_guard_tests는 헤더만 쓴다)이다.
+#  - 글을 묻다 던지는 칸을 다루는 규칙(macos_focused_text_tests는 헤더만 쓴다)은 macOS와 iOS host가 함께 쓴다.
 # Android 기기 test에는 넣지 않는다. NDK로 컴파일해 본 적이 없고 기기에서 돌릴 까닭도 없다.
 if(NOT LUIL_PLATFORM STREQUAL "android")
     target_sources(luil_core_tests
@@ -243,6 +244,7 @@ if(NOT LUIL_PLATFORM STREQUAL "android")
             macos_accessibility_tests.cpp
             macos_drag_format_rules_tests.cpp
             macos_file_dialog_filters_tests.cpp
+            macos_focused_text_tests.cpp
             macos_ime_document_tests.cpp
             macos_input_tests.cpp
             macos_instance_message_tests.cpp

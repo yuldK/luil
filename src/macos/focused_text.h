@@ -1,0 +1,73 @@
+#pragma once
+
+#include "host/text_input_host.h"
+#include "luil/ui/ui_element.h"
+#include "macos/ime_document.h"
+
+#include <optional>
+#include <string>
+#include <utility>
+
+// 초점 칸의 확정 글을 앱의 요소에 묻는 자리다. macOS와 iOS host가 함께 쓰고, AppKit·UIKit을 몰라 core test로 돈다.
+namespace luil::macos {
+    // 요소가 던지면 무엇이 든 칸인지 모른다 (Windows `surface_tsf_host::committed_document`와 같은 규칙).
+    //  - 읽기 전용인 빈 글로 답한다. 쓸 수 있는 빈 글로 답하면 다음 확정이 그 위에 선다.
+    //  - 암호 칸인가는 그 칸의 마지막 답을 따르고, 답한 적이 없으면 암호 칸으로 본다. 암호 칸이 아니라고 답하면 암호가 입력기에
+    //    넘어가고, 언제나 암호 칸이라고 답하면 한 번 던진 보통 칸의 조합이 끊긴다.
+    class focused_text
+    {
+    public:
+        // `ask`가 요소의 `text_input`을 부른다. 던지면 `report`를 한 번 부른다.
+        template<typename ask_type, typename report_type>
+        [[nodiscard]] text_input_document read(const text_field& field, ask_type&& ask, report_type&& report)
+        {
+            const bool answered_here { answered_.has_value() && answered_->field == field };
+            try
+            {
+                const std::optional<text_input_snapshot> value { ask() };
+                interrupted_ = false;
+                if (value.has_value() == false)
+                    return {};
+                if (answered_here)
+                    answered_->secret = value->secret;
+                else
+                    answered_ = answer { field, value->secret };
+                return { std::u8string { value->text }, value->caret, value->anchor, value->applied_sequence, value->secret, value->multiline, value->read_only };
+            }
+            catch (...)
+            {
+                report();
+            }
+            interrupted_ = answered_here;
+            text_input_document unknown {};
+            unknown.read_only = true;
+            unknown.secret = answered_here == false || answered_->secret;
+            return unknown;
+        }
+
+        // 초점이 선 텍스트 칸이 없다.
+        [[nodiscard]] text_input_document none() noexcept
+        {
+            interrupted_ = false;
+            return {};
+        }
+
+        // 마지막 답이 앞서 글을 답한 적이 있는 칸의 예외다. 그 답의 읽기 전용은 앱이 정한 것이 아니다.
+        //  - host는 서 있는 조합과 키보드를 그대로 두고, 다시 답할 때 맞춘다.
+        [[nodiscard]] bool interrupted() const noexcept
+        {
+            return interrupted_;
+        }
+
+    private:
+        struct answer
+        {
+            text_field field {};
+            bool secret { false };
+        };
+
+        // 글을 답한 마지막 칸이다.
+        std::optional<answer> answered_ {};
+        bool interrupted_ { false };
+    };
+}

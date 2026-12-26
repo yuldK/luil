@@ -1090,6 +1090,7 @@ if(LUIL_PLATFORM STREQUAL "macos")
         macos/app_menu_macos.mm
         macos/ime_document.cpp
         macos/ime_document.h
+        macos/focused_text.h
         macos/secret_keyboard.h
         macos/secret_keyboard.mm
         macos/clipboard_picture.h
@@ -1250,6 +1251,8 @@ if(LUIL_PLATFORM STREQUAL "ios")
         macos/macos_input.cpp
         macos/macos_input.h
         macos/macos_text.h
+        macos/focused_text.h
+        macos/ime_document.h
         macos/paste_text.h
         macos/runtime_failures.h
         macos/surface_capture.h
