@@ -448,8 +448,8 @@ namespace luil::net {
                         keepalive.heard(state_->ponged);
                         sending = state_->sending;
                     }
-                    // task에는 잠금 밖에서 묻는다. 큰 메시지는 다 모일 때까지 받기가 끝나지 않고 그 사이의 pong도 뒤에 서므로,
-                    // 받은 바이트가 늘었으면 산 연결로 본다.
+                    // task에는 잠금 밖에서 묻는다. 받은 바이트가 늘었으면 산 연결로 본다. 지금의 WebSocket task는 메시지가 다 모여도
+                    // 이 수를 늘리지 않아(0이다), 큰 메시지가 들어오는 동안의 침묵은 조각 사이에 끼어 온 pong만 깬다.
                     const auto now { std::chrono::steady_clock::now() };
                     if (const std::int64_t total { task.countOfBytesReceived }; total != received)
                     {
