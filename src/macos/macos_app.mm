@@ -1361,12 +1361,16 @@ namespace luil::macos {
                 commit_composition();
                 return;
             }
-            if (composition_.has_value() == false || composition_->target != *target)
+            const text_field field { focused_field() };
+            // 조합 중에 앱이 초점을 다른 칸으로 옮겼으면 앞 칸의 조합은 버리고 새로 세운다.
+            if (composition_.has_value() && continues_composition(composition_->target, composition_->field, *target, field) == false)
+                composition_.reset();
+            if (composition_.has_value() == false)
             {
                 const std::optional<text_span> span { replacement_span(replacement) };
                 composition_state state {};
                 state.target = *target;
-                state.field = focused_field();
+                state.field = field;
                 state.base = std::move(document);
                 state.begin = std::min({ state.base.caret, state.base.anchor, state.base.text.size() });
                 state.end = std::min(std::max(state.base.caret, state.base.anchor), state.base.text.size());
