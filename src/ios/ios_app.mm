@@ -423,11 +423,14 @@ namespace luil::ios {
         [[nodiscard]] text_input_document committed_document() const override
         {
             const text_location location { focused_text_location() };
-            if (location.element == nullptr)
+            if (location.element == nullptr && focused_text_target().has_value() == false)
                 return focused_text_.none();
             const interaction_snapshot interaction { host_->acquire_interaction() };
+            const macos::text_field field { interaction.focused_surface, interaction.focused_input };
+            if (location.element == nullptr)
+                return focused_text_.missing(field);
             const auto ask = [&location] { return location.element->text_input(); };
-            return focused_text_.read({ interaction.focused_surface, interaction.focused_input }, ask, [] { log_error(u8"The focused text element threw an exception."); });
+            return focused_text_.read(field, ask, [] { log_error(u8"The focused text element threw an exception."); });
         }
 
         [[nodiscard]] text_input_options input_options() const override

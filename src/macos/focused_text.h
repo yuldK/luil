@@ -28,10 +28,7 @@ namespace luil::macos {
                 interrupted_ = false;
                 if (value.has_value() == false)
                     return {};
-                if (answered_here)
-                    answered_->secret = value->secret;
-                else
-                    answered_ = answer { field, value->secret };
+                answered_ = answer { field, value->secret, value->multiline };
                 return { std::u8string { value->text }, value->caret, value->anchor, value->applied_sequence, value->secret, value->multiline, value->read_only };
             }
             catch (...)
@@ -52,6 +49,15 @@ namespace luil::macos {
             return {};
         }
 
+        // 초점은 텍스트 칸에 섰는데 tree에 그 요소가 없다. 글은 비었고, 여러 줄 칸인가는 그 칸의 마지막 답을 따른다.
+        //  - 한 줄 칸이라고 답하면 확정을 기다리는 동안 키 없이 온 여러 줄 글이 첫 줄만 남는다. 답한 적이 없으면 한 줄 칸으로 본다.
+        [[nodiscard]] text_input_document missing(const text_field& field) noexcept
+        {
+            text_input_document document { none() };
+            document.multiline = answered_.has_value() && answered_->field == field && answered_->multiline;
+            return document;
+        }
+
         // 마지막 답이 앞서 글을 답한 적이 있는 칸의 예외다. 그 답의 읽기 전용은 앱이 정한 것이 아니다.
         //  - host는 서 있는 조합과 키보드를 그대로 두고, 다시 답할 때 맞춘다.
         [[nodiscard]] bool interrupted() const noexcept
@@ -64,6 +70,7 @@ namespace luil::macos {
         {
             text_field field {};
             bool secret { false };
+            bool multiline { false };
         };
 
         // 글을 답한 마지막 칸이다.

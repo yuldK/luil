@@ -3,6 +3,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <chrono>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -129,6 +130,34 @@ TEST_CASE("a field that throws for its text is neither writable nor exposed", "[
         CHECK_FALSE(text.interrupted());
     }
 
+}
+
+TEST_CASE("a field missing from the tree keeps whether it takes several lines", "[macos][ios][ime]")
+{
+    luil::macos::focused_text text {};
+    const auto report = [] {};
+    const auto lines = []() -> answer { return luil::text_input_snapshot { .text = u8"main", .caret = 4, .anchor = 4, .multiline = true }; };
+    const auto line = []() -> answer { return luil::text_input_snapshot { .text = u8"main" }; };
+    CHECK_FALSE(text.missing(note_field).multiline);
+    REQUIRE(text.read(note_field, lines, report).multiline);
+    const luil::text_input_document missing { text.missing(note_field) };
+    CHECK(missing == luil::text_input_document {});
+    CHECK(missing.multiline);
+    CHECK_FALSE(text.interrupted());
+    // 다른 칸은 그 답을 물려받지 않고, 같은 칸이 한 줄로 바뀌면 그것을 따른다.
+    CHECK_FALSE(text.missing(name_field).multiline);
+    REQUIRE_FALSE(text.read(note_field, line, report).multiline);
+    CHECK_FALSE(text.missing(note_field).multiline);
+
+    // 확정을 기다리는 그림자 위에서 키 없이 온 글을 넣는 길이다. 줄 바꿈까지 들어간다.
+    REQUIRE(text.read(note_field, lines, report).multiline);
+    luil::macos::committed_shadow shadow {};
+    const auto time { std::chrono::steady_clock::now() };
+    const luil::text_input_document base { text.read(note_field, lines, report) };
+    static_cast<void>(shadow.record(note_field, luil::macos::replace_text(base, 4, 4, u8"가"), time, base, base.text));
+    const luil::text_input_document document { shadow.resolve(note_field, text.missing(note_field), time, std::nullopt) };
+    CHECK(document.text == u8"main가");
+    CHECK(luil::macos::fitting_text(document, u8"나\n다") == u8"나\n다");
 }
 
 TEST_CASE("a composition is committed only while its field answers", "[macos][ios][ime]")

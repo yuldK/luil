@@ -486,7 +486,7 @@ namespace luil::macos {
         {
             const text_location location { focused_text_location() };
             if (location.element == nullptr)
-                return focused_text_.none();
+                return focused_text_target().has_value() ? focused_text_.missing(focused_field()) : focused_text_.none();
             const auto ask = [&location] { return location.element->text_input(); };
             return focused_text_.read(focused_field(), ask, [] { log_error(u8"The focused text element threw an exception."); });
         }
