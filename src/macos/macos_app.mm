@@ -1,5 +1,6 @@
 #include "luil/macos/macos_app.h"
 
+#include "host/app_call_guard.h"
 #include "host/file_dialog_gate.h"
 #include "host/focus_request_tracker.h"
 #include "host/font_registry.h"
@@ -140,6 +141,14 @@ namespace luil::macos {
         void log_error(const std::u8string& message)
         {
             std::fprintf(stderr, "luil: %.*s\n", static_cast<int>(message.size()), reinterpret_cast<const char*>(message.data()));
+        }
+
+        // 앱의 함수를 부른다. 던지면 `failure`를 진단으로 남기고 빈 값을 준다 (host/app_call_guard.h).
+        //  - 요소의 가상 함수(그리기, hit test 등)는 감싸지 않는다. 던지지 않아야 하는 함수다.
+        template<typename call_type>
+        auto call_app(const char8_t* const failure, call_type&& call) noexcept
+        {
+            return guard_app_call(call, [failure] { log_error(failure); });
         }
 
         // AppleEvent의 네 글자 코드다. 사유 상수(`AERegistry.h`·`CarbonEvents.h`)의 헤더에 기대지 않으려고 글자로 적는다.
@@ -4561,6 +4570,7 @@ namespace luil::macos {
 
         // 클립보드 요청이다 (macos/macos_clipboard.h). 텍스트 칸의 붙여넣기는 그 칸의 insert 편집으로 보낸다.
         //  - 넣은 뒤의 번호를 기억한다. 번호가 그대로면 클립보드의 임자가 이 앱이다 (`clipboard_change::owned`).
+        //  - 앱에 줄 답은 앱의 inbox가 가득 차도 잃지 않는 길로 보낸다.
         void execute_clipboard(const clipboard_request& request)
         {
             if (const auto* const files { std::get_if<clipboard_files_copy_request>(&request) }; files != nullptr)
@@ -4573,16 +4583,18 @@ namespace luil::macos {
             {
                 if (environment_.delegate == nullptr || host_ == nullptr)
                     return;
-                if (app_message message { environment_.delegate->make_file_clipboard_message(read_clipboard_files(read->tag)) }; message.empty() == false)
-                    host_->post_app_message(std::move(message));
+                const auto make = [&] { return environment_.delegate->make_file_clipboard_message(read_clipboard_files(read->tag)); };
+                if (app_message message { call_app(u8"The file clipboard delegate threw an exception.", make) }; message.empty() == false)
+                    host_->post_app_message_holding(std::move(message), {});
                 return;
             }
             if (const auto* const read { std::get_if<clipboard_data_paste_request>(&request) }; read != nullptr)
             {
                 if (environment_.delegate == nullptr || host_ == nullptr)
                     return;
-                if (app_message message { environment_.delegate->make_clipboard_data_message(read_clipboard_data(read->tag, read->max_units)) }; message.empty() == false)
-                    host_->post_app_message(std::move(message));
+                const auto make = [&] { return environment_.delegate->make_clipboard_data_message(read_clipboard_data(read->tag, read->max_units)); };
+                if (app_message message { call_app(u8"The clipboard data delegate threw an exception.", make) }; message.empty() == false)
+                    host_->post_app_message_holding(std::move(message), {});
                 return;
             }
             if (const auto* const copy { std::get_if<clipboard_copy_request>(&request) }; copy != nullptr)
@@ -4657,7 +4669,7 @@ namespace luil::macos {
             try
             {
                 if (app_message message { environment_.delegate->make_paste_rejected_message(rejection) }; message.empty() == false)
-                    host_->post_app_message(std::move(message));
+                    host_->post_app_message_holding(std::move(message), {});
             }
             catch (...)
             {
