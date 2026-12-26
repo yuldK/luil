@@ -508,7 +508,7 @@ namespace luil::macos {
         void post_composition(text_composition_event event) override
         {
             if (environment_.policy != nullptr)
-                dispatch(call_app(u8"The text composition policy threw an exception.", [&] { return environment_.policy->make_text_composition_action(event); }));
+                shadow_.note_message(dispatch_ticketed(call_app(u8"The text composition policy threw an exception.", [&] { return environment_.policy->make_text_composition_action(event); })));
         }
 
         // 읽기 전용 칸에 가는 편집은 버린다 (Win32 `surface_tsf_host::post_edit`과 같다). `apply_text_edit`은 읽기 전용을 모른다.
@@ -516,7 +516,7 @@ namespace luil::macos {
         {
             if (focused_text_target() == request.target && committed_document().read_only)
                 return;
-            dispatch(make_edit_action(request));
+            shadow_.note_sent(request.sequence, dispatch_ticketed(make_edit_action(request)));
         }
 
         // --- 시작과 끝 ---
@@ -1201,7 +1201,11 @@ namespace luil::macos {
             {
                 commit_composition();
                 if (auto key { key_event_for(input, key_capture) }; key.has_value())
+                {
+                    if (key_capture == false)
+                        track_key(*key);
                     post_events(surface, { raw_input_event { std::move(*key) } });
+                }
                 pump();
                 return;
             }
@@ -1256,6 +1260,7 @@ namespace luil::macos {
             {
                 key->report_ticket = ++last_key_ticket_;
                 held_keys_.emplace(key->report_ticket, event);
+                track_key(*key);
             }
             post_events(surface, { raw_input_event { std::move(*key) } });
             pump();
@@ -1265,6 +1270,9 @@ namespace luil::macos {
         // input thread가 표를 단 키를 처리했다. 아무도 갖지 않은 조합은 AppKit의 길(메뉴의 키 등가물, 시스템 단축키)에 다시 태운다.
         void on_key_report(const std::uint64_t ticket, const bool handled)
         {
+            // 조합이 키의 처리보다 먼저 섰다. 표시를 다시 보내 그 표로 키의 답이 온 때를 안다.
+            if (shadow_.note_key_report(ticket) && composition_.has_value())
+                post_marked_text();
             const auto found { held_keys_.find(ticket) };
             if (found == held_keys_.end())
                 return;
@@ -1303,7 +1311,12 @@ namespace luil::macos {
             const key_input input { *current_key_ };
             std::vector<raw_input_event> events {};
             if (auto key { key_event_for(input, false) }; key.has_value())
+            {
+                // Backspace는 글자가 글을 지우고 그 결과를 그림자가 안다.
+                if (backspace_key(input.key_code) == false)
+                    track_key(*key);
                 events.push_back(raw_input_event { std::move(*key) });
+            }
             // Backspace는 누름이면서 글자다 (Win32의 WM_KEYDOWN 뒤 WM_CHAR U+0008).
             if (backspace_key(input.key_code))
             {
@@ -1358,7 +1371,10 @@ namespace luil::macos {
             // 기능 키(F5 등)는 사설 글자로 온다. 글자가 아니라 키다.
             if (function_key && current_key_.has_value())
                 if (auto key { key_event_for(*current_key_, false) }; key.has_value())
+                {
+                    track_key(*key);
                     events.push_back(raw_input_event { std::move(*key) });
+                }
             post_events(surface, std::move(events));
         }
 
@@ -1392,9 +1408,7 @@ namespace luil::macos {
                 composition_state state {};
                 state.target = *target;
                 state.field = field;
-                state.base = std::move(document);
-                state.begin = std::min({ state.base.caret, state.base.anchor, state.base.text.size() });
-                state.end = std::min(std::max(state.base.caret, state.base.anchor), state.base.text.size());
+                stand_on(state, std::move(document));
                 if (span.has_value())
                 {
                     state.begin = span->begin;
@@ -1412,6 +1426,21 @@ namespace luil::macos {
             }
             composition_->marked = marked;
             composition_->selected = { std::min(selected.begin, marked.size()), std::min(selected.end, marked.size()) };
+            post_marked_text();
+        }
+
+        // 조합의 바탕을 세운다. 조합 글은 그 글의 선택을 대신한다.
+        static void stand_on(composition_state& state, text_input_document document)
+        {
+            state.base = std::move(document);
+            state.begin = std::min({ state.base.caret, state.base.anchor, state.base.text.size() });
+            state.end = std::min(std::max(state.base.caret, state.base.anchor), state.base.text.size());
+        }
+
+        // 지금 조합 글을 바탕에 넣어 화면에 보인다. 조합 중에만 부른다.
+        void post_marked_text()
+        {
+            const std::u8string& marked { composition_->marked };
             const std::u8string& text { composition_->base.text };
             std::u8string shown { text.substr(0, composition_->begin) };
             shown += marked;
@@ -1494,23 +1523,63 @@ namespace luil::macos {
 
         // 새 tree와 초점에 입력기 쪽을 맞춘다. 조합하던 칸이 읽기 전용이 되면 조합을 끝낸다 — 그 글은 `post_edit`가 버린다.
         //  - 조합하던 칸의 글을 앱이 바꿨으면 조합 글을 버린다. 확정하면 앱이 바꾼 글 위에 들어간다. caret만 옮긴 것은 이어 간다.
+        //  - 조합 전에 누른 키(Enter, 화살표, 붙여넣기)의 답으로 바뀐 글이면 버리지 않고 그 글 위로 조합을 옮긴다. 입력기가 옛 자리를
+        //    쥐고 있어도 조합 중에는 넘겨받은 구간을 보지 않아 (`replacement_span`) 다른 글을 바꾸지 않는다.
         //  - 암호 칸이 키보드를 받는 동안만 보안 입력을 켠다. 초점·키 창·앱 활성이 바뀌면 `pump`가 다시 부른다.
         //  - 칸이 글을 답하다 던졌으면 조합을 그대로 둔다. 다시 답할 때 맞춘다.
         void synchronize_text_input()
         {
             secret_keyboard_.protect(secret_field_active());
-            if (composition_.has_value() == false)
-                return;
+            // 표를 글보다 먼저 읽는다. 그 사이 새 tree가 오면 글이 표보다 새것일 뿐이다.
+            const std::uint64_t handled { handled_ticket() };
             const text_input_document committed { committed_document() };
             if (focused_text_.interrupted())
                 return;
-            if (focused_text_target() == composition_->target && committed.read_only)
+            if (composition_.has_value() && focused_text_target() == composition_->target && committed.read_only)
                 commit_composition();
             // tree의 글이 아니라 그림자와 견준다. 보낸 입력이 돌아오는 중의 글은 앱이 바꾼 것이 아니다.
             //  - 칸이 tree에서 사라진 것은 글을 바꾼 것이 아니다. 그 조합은 초점이 떠날 때의 길로 끝난다.
-            if (composition_.has_value() && composition_->field == focused_field() && focused_text_location().element != nullptr
-                && input_document(committed).text != composition_->base.text)
+            //  - 조합이 없어도 그림자에 알린다. 먼저 누른 키의 답이 온 것을 여기서 안다.
+            if (focused_text_location().element == nullptr)
+                return;
+            const text_field field { focused_field() };
+            const bool composing { composition_.has_value() && composition_->field == field };
+            composition_change change { shadow_.settle(field, composing ? &composition_->base : nullptr, committed, handled, now()) };
+            if (change.step == composition_step::keep)
+                return;
+            // 입력기가 정한 구간을 바꾸는 조합은 옮길 자리가 없다. 글이 그대로면 그 구간도 그대로다.
+            if (composition_->replaces && change.step == composition_step::follow)
+                change.step = change.document.text == composition_->base.text ? composition_step::keep : composition_step::discard;
+            if (change.step == composition_step::discard)
                 discard_composition();
+            else if (change.step == composition_step::follow)
+            {
+                stand_on(*composition_, std::move(change.document));
+                post_marked_text();
+            }
+        }
+
+        // 초점 칸의 글을 실은 tree가 처리한 앱 메시지의 표다.
+        //  - popup과 보조 창의 tree는 맞춘 frame의 것이라 그 frame의 표를 답한다 (`reconcile_frame`).
+        [[nodiscard]] std::uint64_t handled_ticket() const override
+        {
+            if (host_ == nullptr)
+                return 0;
+            if (host_->acquire_interaction().focused_surface.empty() == false)
+                return frame_ticket_;
+            static_cast<void>(host_->acquire_ui_tree());
+            return host_->acquired_tree_ticket();
+        }
+
+        // 텍스트 칸에 초점이 있는 동안 tree로 보내는 키에 표를 달고 그림자에 알린다. 키를 보내기 전에 부른다.
+        //  - 되넘길 키가 아니면 표의 답은 그림자만 본다 (`on_key_report`).
+        void track_key(key_pressed_event& key)
+        {
+            if (focused_text_target().has_value() == false)
+                return;
+            if (key.report_ticket == 0)
+                key.report_ticket = ++last_key_ticket_;
+            shadow_.note_key(focused_field(), key.report_ticket, now());
         }
 
         // 후보 창이 설 자리다 (화면 좌표, 점). 초점 칸이 사는 창의 좌표로 옮긴다.
@@ -3437,8 +3506,10 @@ namespace luil::macos {
         void reconcile_frame()
         {
             const std::shared_ptr<const ui_frame> frame { host_->acquire_frame() };
+            const std::uint64_t frame_ticket { host_->acquired_frame_ticket() };
             if (frame == reconciled_frame_ && frame != nullptr)
             {
+                frame_ticket_ = frame_ticket;
                 apply_hotkeys(frame.get());
                 return;
             }
@@ -3459,6 +3530,8 @@ namespace luil::macos {
             // 알림 영역 아이콘을 먼저 맞춘다. 그것에 붙은 popup이 이 frame의 항목을 앵커로 읽는다.
             apply_shell(frame.get());
             std::vector<input_action> dismissals { update_popups(frame.get()) };
+            // 창과 popup이 이 frame의 tree를 쥔 뒤에 적는다. 앞서 적으면 옛 글을 새 표로 읽는다.
+            frame_ticket_ = frame_ticket;
             update_titlebars();
             apply_backdrops(frame.get());
             report_displays(frame.get(), false);
@@ -4744,6 +4817,15 @@ namespace luil::macos {
                 execute_record(*record);
         }
 
+        // `dispatch`와 같고, 앱 메시지면 그 표를 돌려준다. 앱 메시지가 아니거나 inbox가 받지 않았으면 0이다.
+        [[nodiscard]] std::uint64_t dispatch_ticketed(input_action action, const command_turn turn = command_turn::next)
+        {
+            if (auto* const message { std::get_if<app_message>(&action) }; host_ != nullptr && message != nullptr && message->empty() == false)
+                return host_->post_app_message_ticketed(std::move(*message));
+            dispatch(std::move(action), turn);
+            return 0;
+        }
+
         // 명령마다 거둔다. 새면 함께 꺼낸 나머지 명령을 잃는다.
         //  - 앞 명령의 모달 중에 앱이 끝났으면 부르지 않는다.
         void run_app_command(const app_ui_command& command)
@@ -4810,7 +4892,7 @@ namespace luil::macos {
                 {
                     note_clipboard_written();
                     if (const auto edit { complete_text_copy(*copy, true) }; edit)
-                        dispatch(make_edit_action(*edit, u8"The cut policy threw an exception."), turn);
+                        post_clipboard_edit(edit->target, make_edit_action(*edit, u8"The cut policy threw an exception."), turn);
                 }
             }
                 return;
@@ -4862,7 +4944,15 @@ namespace luil::macos {
             edit.target = paste->target;
             edit.command = text::text_edit_command::insert;
             edit.text = std::move(text);
-            dispatch(make_edit_action(edit), turn);
+            post_clipboard_edit(edit.target, make_edit_action(edit), turn);
+        }
+
+        // 클립보드 요청으로 지은 번호 없는 편집을 보낸다. 그 답을 앱의 변경으로 읽지 않게 그림자에 알린다.
+        void post_clipboard_edit(const text_input_target target, input_action action, const command_turn turn)
+        {
+            const std::uint64_t ticket { dispatch_ticketed(std::move(action), turn) };
+            if (focused_text_target() == target)
+                shadow_.note_unnumbered(focused_field(), ticket);
         }
 
         // 상한을 넘은 붙여넣기다. 일부만 넣지 않는다. 넣지 않은 까닭은 앱이 알린다.
@@ -5108,6 +5198,8 @@ namespace luil::macos {
         NSTimer* timer_ { nil };
         std::optional<std::chrono::steady_clock::time_point> timer_deadline_ {};
         std::shared_ptr<const ui_frame> reconciled_frame_ {};
+        // 그 frame을 짓기 전에 처리한 앱 메시지의 표다 (`handled_ticket`).
+        std::uint64_t frame_ticket_ { 0 };
         file_dialog_gate file_dialog_gate_ {};
         // 표면이 낸 앱 UI 명령이다. 다음 깨우기 때 실행한다 (`defer_app_command`).
         std::vector<app_ui_command> deferred_app_commands_ {};

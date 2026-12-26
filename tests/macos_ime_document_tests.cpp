@@ -4,9 +4,11 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <optional>
 #include <string>
@@ -456,4 +458,795 @@ TEST_CASE("macOS IME keeps line breaks out of a single-line field", "[macos][ime
     CHECK(luil::macos::fitting_text(document, u8"둘") == u8"둘");
     document.multiline = true;
     CHECK(luil::macos::fitting_text(document, u8"둘\n셋\t") == u8"둘\n셋\t");
+}
+
+namespace {
+    // host의 입력기 쪽 배선을 그대로 옮긴 것이다 (src/macos/macos_app.mm). `.mm`은 여기서 돌지 않으므로 판단의 식을 옮겨 적었다.
+    //  - 조합과 확정 편집은 UI thread가 앱 inbox에 바로 넣는다. 키는 input thread를 지나 같은 inbox에 들어간다.
+    //  - 앱은 시험이 시킬 때만 처리하고, 처리한 만큼 실은 tree를 낸다. 메시지마다 표가 커지고 tree는 처리한 표를 든다.
+    struct typing_host
+    {
+        using change = std::function<void(luil::text::text_edit_state&)>;
+
+        // `composition_state`다.
+        struct composition
+        {
+            luil::text_input_document base {};
+            std::size_t begin { 0 };
+            std::size_t end { 0 };
+            std::u8string marked {};
+        };
+
+        struct app_message
+        {
+            // 비어 있으면 조합 표시라 초안을 바꾸지 않는다.
+            change effect {};
+            std::uint64_t ticket { 0 };
+        };
+
+        struct key_event
+        {
+            change effect {};
+            // 글자 이벤트에는 표가 없다.
+            std::uint64_t ticket { 0 };
+        };
+
+        luil::text::text_edit_state draft {};
+        luil::text_input_document tree {};
+        luil::macos::committed_shadow shadow {};
+        std::vector<app_message> inbox {};
+        // input thread가 아직 처리하지 않은 키다.
+        std::vector<key_event> keys {};
+        std::uint64_t posted { 0 };
+        std::uint64_t handled { 0 };
+        std::uint64_t tree_ticket { 0 };
+        std::uint64_t last_key { 0 };
+        bool input_thread_stalled { false };
+        // 편집의 번호를 초안으로 옮기지 않는 앱이다.
+        bool numberless { false };
+        std::optional<composition> composing {};
+        clock::time_point now { start };
+        int discarded { 0 };
+
+        // --- 입력기와 키 ---
+
+        // `key_down`이 키마다 입력기보다 먼저 `synchronize_text_input`을 부른다.
+        void compose(const std::u8string& marked)
+        {
+            synchronize();
+            mark(marked);
+        }
+
+        // 한글 입력기가 음절을 넘길 때의 차례다. 한 키에 `insertText:`와 `setMarkedText:`가 이어서 온다.
+        void commit_then_compose(const std::u8string& committed, const std::u8string& marked)
+        {
+            synchronize();
+            finish(committed);
+            mark(marked);
+        }
+
+        void commit(const std::u8string& committed)
+        {
+            synchronize();
+            finish(committed);
+        }
+
+        // tree로 가는 키다 (Enter, 화살표, Command 조합). 조합은 그 앞에서 끝나 있다.
+        void key(change effect)
+        {
+            synchronize();
+            shadow.note_key(name_field, ++last_key, now);
+            keys.push_back({ std::move(effect), last_key });
+            run_input_thread();
+        }
+
+        // 조합 없이 글자 경로로 가는 글자다.
+        void type(const char32_t character, const luil::text_insert_filter& filter = {})
+        {
+            synchronize();
+            shadow.note_typed(name_field, character, tree, now);
+            luil::text_edit_request request { insert_request(luil::text::text_edit_encode_utf8(character), 0) };
+            if (character == U'\b')
+                request.command = luil::text::text_edit_command::backspace;
+            keys.push_back({ [request, filter](luil::text::text_edit_state& state) { luil::apply_text_edit(state, request, filter); }, 0 });
+            run_input_thread();
+        }
+
+        // UI thread의 `execute_clipboard`다. 번호 없는 insert를 보낸다.
+        void paste(const std::u8string& text)
+        {
+            shadow.note_unnumbered(name_field, post([text](luil::text::text_edit_state& state) { luil::apply_text_edit(state, insert_request(text, 0), {}); }));
+        }
+
+        void run_input_thread()
+        {
+            if (input_thread_stalled)
+                return;
+            for (key_event& event : keys)
+            {
+                static_cast<void>(post(std::move(event.effect)));
+                // `on_key_report`다.
+                if (event.ticket != 0 && shadow.note_key_report(event.ticket) && composing.has_value())
+                    shadow.note_message(post({}));
+            }
+            keys.clear();
+        }
+
+        // --- 앱 ---
+
+        // 앱이 앞에서부터 초안을 바꾸는 메시지 `count`개를 처리하고 tree를 낸다.
+        void handle(std::size_t count = std::numeric_limits<std::size_t>::max())
+        {
+            while (inbox.empty() == false && count != 0)
+            {
+                if (inbox.front().effect != nullptr)
+                {
+                    inbox.front().effect(draft);
+                    if (numberless)
+                        draft.applied_sequence = 0;
+                    --count;
+                }
+                handled = inbox.front().ticket;
+                inbox.erase(inbox.begin());
+            }
+            publish();
+        }
+
+        void publish()
+        {
+            tree = committed_of(draft);
+            tree_ticket = handled;
+            synchronize();
+        }
+
+        void wait(const clock::duration time)
+        {
+            now += time;
+            synchronize();
+        }
+
+        // --- host의 함수 ---
+
+        [[nodiscard]] luil::text_input_document input_document() const
+        {
+            std::optional<std::u8string_view> base {};
+            if (composing.has_value())
+                base = composing->base.text;
+            return shadow.resolve(name_field, tree, now, base);
+        }
+
+        [[nodiscard]] std::u8string shown() const
+        {
+            const luil::text_input_document document { input_document() };
+            return composing.has_value() ? luil::macos::replace_text(composing->base, composing->begin, composing->end, composing->marked).text : document.text;
+        }
+
+        // `synchronize_text_input`이다.
+        void synchronize()
+        {
+            const luil::macos::composition_change change { shadow.settle(name_field, composing.has_value() ? &composing->base : nullptr, tree, tree_ticket, now) };
+            if (change.step == luil::macos::composition_step::discard)
+            {
+                composing.reset();
+                ++discarded;
+                shadow.note_message(post({}));
+            }
+            else if (change.step == luil::macos::composition_step::follow)
+            {
+                const std::u8string marked { composing->marked };
+                composing.reset();
+                stand(change.document);
+                mark(marked);
+            }
+        }
+
+        // `set_marked_text`다.
+        void mark(const std::u8string& marked)
+        {
+            if (composing.has_value() == false)
+                stand(input_document());
+            composing->marked = marked;
+            shadow.note_message(post({}));
+        }
+
+        // `composition_state`를 세우는 식이다.
+        void stand(const luil::text_input_document& document)
+        {
+            composing = composition { document, std::min(document.caret, document.anchor), std::max(document.caret, document.anchor), {} };
+        }
+
+        // `finish_composition`이다. 버려진 조합의 확정은 host에 조합이 없어 글자 경로로 간다. 여기서는 부르지 않는다.
+        void finish(const std::u8string& committed)
+        {
+            if (composing.has_value() == false)
+                return;
+            const composition state { std::move(*composing) };
+            composing.reset();
+            shadow.note_message(post({}));
+            const luil::text_input_document document { luil::macos::replace_text(state.base, state.begin, state.end, committed) };
+            const std::uint64_t sequence { shadow.record(name_field, document, now, tree, state.base.text) };
+            shadow.note_sent(sequence, post([committed, sequence](luil::text::text_edit_state& edited) { luil::apply_text_edit(edited, insert_request(committed, sequence), {}); }));
+        }
+
+        // 앱 메시지의 표를 돌려준다 (`app_host::post_app_message_ticketed`).
+        std::uint64_t post(change effect)
+        {
+            inbox.push_back({ std::move(effect), ++posted });
+            return posted;
+        }
+    };
+
+    void insert_line_break(luil::text::text_edit_state& state)
+    {
+        luil::apply_text_edit(state, insert_request(u8"\n", 0), {});
+    }
+
+    void move_left(luil::text::text_edit_state& state)
+    {
+        luil::text::text_edit_move(state, luil::text::text_edit_motion::left, false);
+    }
+
+    void send_and_clear(luil::text::text_edit_state& state)
+    {
+        luil::text::text_edit_set_text(state, {}, false);
+    }
+
+    // 앱이 앞의 확정까지 답한 칸이다.
+    void settle(typing_host& host, const std::u8string& text)
+    {
+        host.compose(text);
+        host.commit(text);
+        host.handle();
+    }
+
+    constexpr clock::duration stalled { luil::macos::committed_shadow::acknowledge_wait + std::chrono::milliseconds { 100 } };
+}
+
+// 키의 답이 돌아오기 전에 시작한 음절이다. 앱의 글이 바뀐 것은 사용자가 그 앞에 누른 키의 답이라 조합을 버릴 까닭이 없다.
+TEST_CASE("macOS IME keeps a syllable started before a line break comes back", "[macos][ime][keys]")
+{
+    typing_host host {};
+    settle(host, u8"가");
+    host.key(insert_line_break);
+    host.compose(u8"ㄴ");
+
+    SECTION("the app answers in the next frame")
+    {
+        host.handle();
+        CHECK(host.shown() == u8"가\nㄴ");
+        host.compose(u8"나");
+        host.commit_then_compose(u8"나", u8"ㄷ");
+        host.handle();
+        host.commit(u8"다");
+    }
+    SECTION("the app answers the line break alone")
+    {
+        host.handle(1);
+        host.commit_then_compose(u8"나", u8"ㄷ");
+        host.handle();
+        host.commit(u8"다");
+    }
+    SECTION("the app stalls while more syllables are typed")
+    {
+        host.commit_then_compose(u8"나", u8"ㄷ");
+        host.wait(stalled);
+        host.handle();
+        host.commit(u8"다");
+    }
+    SECTION("the backlog comes back one edit at a time with stalls in between")
+    {
+        host.commit_then_compose(u8"나", u8"ㄷ");
+        host.wait(stalled);
+        host.handle(1);
+        host.wait(stalled);
+        host.handle(1);
+        host.commit(u8"다");
+    }
+    host.handle();
+    CHECK(host.draft.text == u8"가\n나다");
+    CHECK(host.discarded == 0);
+}
+
+TEST_CASE("macOS IME keeps a syllable started before a sent message is cleared", "[macos][ime][keys]")
+{
+    typing_host host {};
+
+    SECTION("the draft is emptied")
+    {
+        settle(host, u8"가");
+        host.key(send_and_clear);
+        host.compose(u8"ㄴ");
+        host.handle();
+        CHECK(host.shown() == u8"ㄴ");
+        host.commit(u8"나");
+    }
+    SECTION("the draft is assigned anew before its number was ever seen")
+    {
+        host.compose(u8"가");
+        host.commit(u8"가");
+        host.key([](luil::text::text_edit_state& state) { state = {}; });
+        host.compose(u8"ㄴ");
+        host.handle();
+        CHECK(host.shown() == u8"ㄴ");
+        host.wait(stalled);
+        host.commit(u8"나");
+    }
+    host.handle();
+    CHECK(host.draft.text == u8"나");
+    CHECK(host.discarded == 0);
+}
+
+TEST_CASE("macOS IME keeps a syllable started before a paste comes back", "[macos][ime][keys]")
+{
+    typing_host host {};
+    settle(host, u8"가");
+
+    // Command+V는 input thread를 지나 UI thread의 클립보드 요청으로 돌아온다. 키 자체는 초안을 바꾸지 않는다.
+    host.key([](luil::text::text_edit_state&) {});
+
+    SECTION("the clipboard is read before the syllable starts")
+    {
+        host.paste(u8"붙임");
+        host.compose(u8"ㄴ");
+    }
+    SECTION("the clipboard is read after the syllable starts")
+    {
+        host.compose(u8"ㄴ");
+        host.handle();
+        host.paste(u8"붙임");
+    }
+    host.handle();
+    CHECK(host.shown() == u8"가붙임ㄴ");
+    host.commit(u8"나");
+    host.handle();
+    CHECK(host.draft.text == u8"가붙임나");
+    CHECK(host.discarded == 0);
+}
+
+// 화살표는 글을 바꾸지 않지만, 조합이 옛 caret에 서면 확정한 글을 그림자가 틀린 자리에 넣는다. 그 위에 선 다음 음절이 버려진다.
+TEST_CASE("macOS IME keeps the syllables started before an arrow key comes back", "[macos][ime][keys]")
+{
+    typing_host host {};
+    settle(host, u8"가");
+    host.key(move_left);
+    host.compose(u8"ㄴ");
+
+    SECTION("the app answers before the syllable is committed")
+    {
+        host.handle();
+        CHECK(host.shown() == u8"ㄴ가");
+        host.commit_then_compose(u8"나", u8"ㄷ");
+        CHECK(host.shown() == u8"나ㄷ가");
+    }
+    SECTION("the app answers after the syllable is committed")
+    {
+        host.commit_then_compose(u8"나", u8"ㄷ");
+        host.handle(1);
+    }
+    host.handle();
+    CHECK(host.shown() == u8"나ㄷ가");
+    host.commit(u8"다");
+    host.handle();
+    CHECK(host.draft.text == u8"나다가");
+    CHECK(host.discarded == 0);
+}
+
+// 처리 번호가 0인 초안에서는 앱이 멈춘 것과 새로 지은 초안이 번호로 갈리지 않는다.
+TEST_CASE("macOS IME keeps the first syllables of a draft while the app stalls", "[macos][ime][keys]")
+{
+    typing_host host {};
+    host.compose(u8"가");
+    host.commit_then_compose(u8"가", u8"ㄴ");
+    host.wait(stalled);
+    CHECK(host.shown() == u8"가ㄴ");
+    host.commit_then_compose(u8"나", u8"ㄷ");
+    host.wait(stalled);
+
+    SECTION("the backlog is handled at once")
+    {
+        host.handle();
+    }
+    SECTION("the backlog is handled one edit at a time")
+    {
+        host.handle(1);
+        host.wait(stalled);
+        host.handle(1);
+    }
+    host.commit(u8"다");
+    host.handle();
+    CHECK(host.draft.text == u8"가나다");
+    CHECK(host.discarded == 0);
+}
+
+// 키의 답을 기다린다고 앱의 변경까지 봐주지 않는다. 답이 온 뒤에 바뀐 글은 앱이 바꾼 것이다.
+TEST_CASE("macOS IME still gives way to the app once the key has come back", "[macos][ime][keys]")
+{
+    typing_host host {};
+    settle(host, u8"가");
+    host.key(insert_line_break);
+    host.compose(u8"ㄴ");
+    host.handle();
+    REQUIRE(host.discarded == 0);
+    REQUIRE(host.shown() == u8"가\nㄴ");
+
+    luil::text::text_edit_set_text(host.draft, u8"비움", true);
+    host.publish();
+    CHECK(host.discarded == 1);
+    CHECK(host.shown() == u8"비움");
+}
+
+// 앱이 받지 않은 키, 칸이 버린 키, 입력 inbox가 버린 키에는 글의 답이 없다.
+TEST_CASE("macOS IME stops waiting for a key that changes nothing", "[macos][ime][keys]")
+{
+    typing_host host {};
+    settle(host, u8"가");
+
+    SECTION("the app handled the key before the composition")
+    {
+        host.key([](luil::text::text_edit_state&) {});
+        host.handle();
+        host.compose(u8"ㄴ");
+        host.handle();
+    }
+    SECTION("the key was answered without a change while composing")
+    {
+        host.key([](luil::text::text_edit_state&) {});
+        host.compose(u8"ㄴ");
+        host.handle();
+    }
+    SECTION("the input thread never handled the key")
+    {
+        host.input_thread_stalled = true;
+        host.key(insert_line_break);
+        host.keys.clear();
+        host.wait(stalled);
+        host.compose(u8"ㄴ");
+        host.handle();
+    }
+    SECTION("the input thread never handled the key and the composition was already there")
+    {
+        host.input_thread_stalled = true;
+        host.key(insert_line_break);
+        host.compose(u8"ㄴ");
+        host.keys.clear();
+        host.handle();
+        host.wait(stalled);
+    }
+    SECTION("the key was handled after the composition started")
+    {
+        host.input_thread_stalled = true;
+        host.key([](luil::text::text_edit_state&) {});
+        host.compose(u8"ㄴ");
+        host.input_thread_stalled = false;
+        host.run_input_thread();
+        host.handle();
+    }
+    CHECK(host.shown() == u8"가ㄴ");
+    CHECK(host.discarded == 0);
+    luil::text::text_edit_set_text(host.draft, u8"비움", true);
+    host.publish();
+    CHECK(host.discarded == 1);
+}
+
+// input thread는 클립보드 요청을 낸 뒤에 키를 처리했다고 알린다. 붙여넣기가 그 알림보다 먼저 나갈 수 있다.
+TEST_CASE("macOS IME keeps a syllable around a paste sent before its key is reported", "[macos][ime][keys]")
+{
+    typing_host host {};
+    settle(host, u8"가");
+    host.input_thread_stalled = true;
+    host.key([](luil::text::text_edit_state&) {});
+
+    SECTION("the syllable starts after the paste")
+    {
+        host.paste(u8"붙임");
+        host.compose(u8"ㄴ");
+    }
+    SECTION("the syllable starts before the paste")
+    {
+        host.compose(u8"ㄴ");
+        host.paste(u8"붙임");
+    }
+    host.input_thread_stalled = false;
+    host.run_input_thread();
+    host.handle();
+    CHECK(host.shown() == u8"가붙임ㄴ");
+    CHECK(host.discarded == 0);
+    luil::text::text_edit_set_text(host.draft, u8"비움", true);
+    host.publish();
+    CHECK(host.discarded == 1);
+}
+
+// 조합 표시는 input thread를 거치지 않아 먼저 누른 키를 앞지를 수 있다.
+TEST_CASE("macOS IME waits for a key the input thread has not handled yet", "[macos][ime][keys]")
+{
+    typing_host host {};
+    settle(host, u8"가");
+    host.input_thread_stalled = true;
+    host.key(insert_line_break);
+    host.compose(u8"ㄴ");
+    host.handle();
+    CHECK(host.shown() == u8"가ㄴ");
+
+    host.input_thread_stalled = false;
+    host.run_input_thread();
+    host.handle();
+    CHECK(host.shown() == u8"가\nㄴ");
+    host.commit(u8"나");
+    host.handle();
+    CHECK(host.draft.text == u8"가\n나");
+    CHECK(host.discarded == 0);
+}
+
+TEST_CASE("macOS IME keeps a character typed between a key and a syllable", "[macos][ime][keys]")
+{
+    typing_host host {};
+    settle(host, u8"가");
+    host.key(insert_line_break);
+    host.type(U' ');
+    host.compose(u8"ㄴ");
+
+    SECTION("answered at once")
+    {
+        host.handle();
+    }
+    SECTION("answered one by one")
+    {
+        host.handle(1);
+        CHECK(host.shown() == u8"가\nㄴ");
+        host.handle(1);
+    }
+    CHECK(host.shown() == u8"가\n ㄴ");
+    host.commit(u8"나");
+    host.handle();
+    CHECK(host.draft.text == u8"가\n 나");
+    CHECK(host.discarded == 0);
+}
+
+// 앱이 처리한 편집인데 번호가 0 그대로면 초안을 새로 지은 것이다. 표가 있다고 끝없이 기다리지 않는다.
+TEST_CASE("macOS IME lets go of an edit the app handled without a number", "[macos][ime][keys]")
+{
+    typing_host host {};
+    host.compose(u8"가");
+    host.commit_then_compose(u8"가", u8"ㄴ");
+    host.handle();
+    CHECK(host.discarded == 0);
+    host.draft = {};
+    host.publish();
+    host.wait(stalled);
+    CHECK(host.discarded == 1);
+    CHECK(host.shown().empty());
+}
+
+TEST_CASE("macOS IME composition follows a caret the app moved", "[macos][ime][keys]")
+{
+    typing_host host {};
+    settle(host, u8"가");
+    host.compose(u8"ㄴ");
+    luil::text::text_edit_place_caret(host.draft, 0, false);
+    host.publish();
+    CHECK(host.shown() == u8"ㄴ가");
+    host.commit_then_compose(u8"나", u8"ㄷ");
+    host.handle();
+    host.commit(u8"다");
+    host.handle();
+    CHECK(host.draft.text == u8"나다가");
+    CHECK(host.discarded == 0);
+}
+
+// 조합 중에 누른 Enter다. 입력기는 한 키에 확정(`insertText:`)과 명령(`insertNewline:`)을 이어서 보낸다.
+TEST_CASE("macOS IME keeps the next syllable after a line break that ended a composition", "[macos][ime][keys]")
+{
+    typing_host host {};
+    host.compose(u8"가");
+    host.commit(u8"가");
+
+    SECTION("the key is handled before the next syllable")
+    {
+        host.key(insert_line_break);
+        host.compose(u8"ㄴ");
+    }
+    SECTION("the key is handled after the next syllable starts")
+    {
+        host.input_thread_stalled = true;
+        host.key(insert_line_break);
+        host.compose(u8"ㄴ");
+        host.input_thread_stalled = false;
+        host.run_input_thread();
+    }
+    host.handle();
+    CHECK(host.shown() == u8"가\nㄴ");
+    host.commit_then_compose(u8"나", u8"ㄷ");
+    host.handle();
+    host.commit(u8"다");
+    host.handle();
+    CHECK(host.draft.text == u8"가\n나다");
+    CHECK(host.discarded == 0);
+}
+
+// 키 뒤에 친 글자가 글을 처음과 같게 되돌린다. 글만 보면 앱이 아직 아무것도 처리하지 않은 것과 같다.
+TEST_CASE("macOS IME sees an answer that restores the text it started from", "[macos][ime][keys]")
+{
+    typing_host host {};
+    settle(host, u8"ab");
+    host.key(insert_line_break);
+    host.type(U'\b');
+    host.compose(u8"ㄴ");
+
+    SECTION("answered at once")
+    {
+        host.handle();
+    }
+    SECTION("answered one by one")
+    {
+        host.handle(1);
+        host.handle(1);
+    }
+    host.handle();
+    CHECK(host.shown() == u8"abㄴ");
+    host.commit_then_compose(u8"나", u8"ㄷ");
+    host.handle();
+    host.commit(u8"다");
+    host.handle();
+    CHECK(host.draft.text == u8"ab나다");
+    CHECK(host.discarded == 0);
+}
+
+// 글자에는 처리했다는 알림이 없다. 조합 표시가 글자보다 먼저 앱에 닿을 수 있다.
+TEST_CASE("macOS IME waits for a character the composition overtook", "[macos][ime][keys]")
+{
+    typing_host host {};
+    settle(host, u8"가");
+    std::u8string expected { u8"가 " };
+
+    SECTION("after a key that changes the text")
+    {
+        host.key(insert_line_break);
+        expected = u8"가\n ";
+    }
+    SECTION("after a key that changes nothing")
+    {
+        host.key([](luil::text::text_edit_state&) {});
+    }
+    SECTION("without a key")
+    {
+    }
+    host.input_thread_stalled = true;
+    host.type(U' ');
+    host.compose(u8"ㄴ");
+    host.handle();
+    host.input_thread_stalled = false;
+    host.run_input_thread();
+    host.handle();
+    CHECK(host.shown() == expected + u8"ㄴ");
+    CHECK(host.discarded == 0);
+
+    // 글자의 답까지 온 뒤에 바뀐 글은 앱이 바꾼 것이다.
+    host.handle();
+    luil::text::text_edit_set_text(host.draft, u8"비움", true);
+    host.publish();
+    CHECK(host.discarded == 1);
+    CHECK(host.shown() == u8"비움");
+}
+
+TEST_CASE("macOS IME keeps a syllable started before a typed character comes back", "[macos][ime][keys]")
+{
+    typing_host host {};
+    settle(host, u8"가");
+
+    SECTION("the app answers after the character's own wait")
+    {
+        host.type(U' ');
+        host.wait(luil::macos::committed_shadow::typed_wait);
+        host.compose(u8"ㄴ");
+        CHECK(host.shown() == u8"가ㄴ");
+        host.handle();
+        CHECK(host.shown() == u8"가 ㄴ");
+        host.commit(u8"나");
+        host.handle();
+        CHECK(host.draft.text == u8"가 나");
+    }
+    SECTION("the app's filter drops the character")
+    {
+        host.type(U' ', [](std::u8string_view) { return std::u8string {}; });
+        host.compose(u8"ㄴ");
+        host.handle();
+        host.handle();
+        CHECK(host.shown() == u8"가ㄴ");
+        host.commit_then_compose(u8"나", u8"ㄷ");
+        host.handle();
+        host.commit(u8"다");
+        host.handle();
+        CHECK(host.draft.text == u8"가나다");
+    }
+    CHECK(host.discarded == 0);
+}
+
+// 알림이 오지 않은 키는 `acknowledge_wait`까지만 기다린다.
+TEST_CASE("macOS IME gives up on an unreported key exactly at its deadline", "[macos][ime][keys]")
+{
+    using luil::macos::committed_shadow;
+
+    typing_host host {};
+    settle(host, u8"가");
+    host.input_thread_stalled = true;
+    host.key(insert_line_break);
+    host.compose(u8"ㄴ");
+
+    SECTION("reported just before the deadline")
+    {
+        host.wait(committed_shadow::acknowledge_wait - std::chrono::milliseconds { 1 });
+        host.input_thread_stalled = false;
+        host.run_input_thread();
+        host.wait(stalled);
+        host.handle();
+        CHECK(host.discarded == 0);
+        CHECK(host.shown() == u8"가\nㄴ");
+    }
+    SECTION("reported at the deadline")
+    {
+        host.wait(committed_shadow::acknowledge_wait);
+        host.input_thread_stalled = false;
+        host.run_input_thread();
+        host.handle();
+        CHECK(host.discarded == 1);
+        CHECK(host.shown() == u8"가\n");
+    }
+}
+
+// 번호를 옮기지 않는 앱이다. 처리한 편집의 글이 그대로 왔으면 그 편집의 답이다.
+TEST_CASE("macOS IME follows a backlog answered without numbers", "[macos][ime][keys]")
+{
+    typing_host host {};
+    host.numberless = true;
+    host.compose(u8"가");
+    host.commit_then_compose(u8"가", u8"ㄴ");
+    host.commit_then_compose(u8"나", u8"ㄷ");
+    for (int count { 0 }; count < 2; ++count)
+    {
+        host.wait(stalled);
+        host.handle(1);
+        CHECK(host.shown() == u8"가나ㄷ");
+    }
+    CHECK(host.discarded == 0);
+
+    luil::text::text_edit_set_text(host.draft, u8"비움", true);
+    host.publish();
+    host.wait(stalled);
+    CHECK(host.discarded == 1);
+    CHECK(host.shown() == u8"비움");
+}
+
+// 조합 중에 읽기 전용이 되면 host는 조합을 끝내고 그 편집을 보내지 않는다. 답이 없을 그림자가 남지 않는다.
+TEST_CASE("macOS IME forgets what it could not send to a read-only field", "[macos][ime][keys]")
+{
+    typing_host host {};
+    settle(host, u8"가");
+    host.compose(u8"ㄴ");
+    const luil::text_input_document base { host.composing->base };
+    host.composing.reset();
+    host.tree.read_only = true;
+    static_cast<void>(host.shadow.record(name_field, luil::macos::replace_text(base, base.caret, base.caret, u8"ㄴ"), host.now, host.tree, base.text));
+    host.synchronize();
+    CHECK(host.shown() == u8"가");
+
+    host.publish();
+    CHECK(host.shown() == u8"가");
+}
+
+// 한 칸에서 누른 키가 다른 칸의 변경을 봐주지 않는다.
+TEST_CASE("macOS IME key wait stays with its field", "[macos][ime][keys]")
+{
+    using luil::macos::composition_step;
+
+    typing_host host {};
+    settle(host, u8"가");
+    host.key(insert_line_break);
+    host.compose(u8"나");
+    host.commit(u8"나");
+
+    const luil::text_input_document note { u8"메모", 6, 6 };
+    CHECK(host.shadow.settle(note_field, nullptr, note, host.tree_ticket, host.now).step == composition_step::keep);
+    CHECK(host.shadow.settle(note_field, &note, { u8"앱", 3, 3 }, host.tree_ticket, host.now).step == composition_step::discard);
+    host.handle();
+    CHECK(host.shown() == u8"가\n나");
 }
