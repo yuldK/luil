@@ -224,6 +224,9 @@ namespace luil::net {
                     settings.URLCredentialStorage = nil;
                     settings.waitsForConnectivity = NO;
                     settings.timeoutIntervalForResource = unlimited_seconds;
+                    // 빈 사전은 "proxy 없음"이다. nil(기본값)이면 시스템 설정을 따른다.
+                    if (request.use_system_proxy == false)
+                        settings.connectionProxyDictionary = @{};
                     NSOperationQueue* const queue { [[NSOperationQueue alloc] init] };
                     queue.maxConcurrentOperationCount = 1;
                     queue.name = @"luil-websocket-delegate";

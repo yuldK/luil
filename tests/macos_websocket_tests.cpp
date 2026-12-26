@@ -4,6 +4,7 @@
 #include "websocket_test_server.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <atomic>
@@ -18,6 +19,9 @@
 #include <string_view>
 #include <thread>
 #include <vector>
+
+#include <objc/message.h>
+#include <objc/runtime.h>
 
 // macOS의 WebSocket 전송(NSURLSessionWebSocketTask)을 실제 되돌이 서버와 주고받으며 본다.
 // 서버는 Windows의 같은 축(selected_nodes_tests.cpp)과 함께 쓰는 websocket_test_server.h다.
@@ -102,6 +106,59 @@ namespace {
     {
         return has_kind(events, websocket_event_kind::closed);
     }
+
+    // 세션을 여는 자리를 가로채 그때 넘긴 proxy 사전을 본다. 시스템의 proxy 설정을 바꾸지 않고는 선에서 볼 수 없다.
+    class session_proxy_watch
+    {
+    public:
+        session_proxy_watch()
+            : method_ { class_getClassMethod(objc_getClass("NSURLSession"), sel_registerName("sessionWithConfiguration:delegate:delegateQueue:")) }
+        {
+            seen() = 0;
+            original() = reinterpret_cast<open_session>(method_setImplementation(method_, reinterpret_cast<IMP>(&watched)));
+        }
+
+        session_proxy_watch(const session_proxy_watch&) = delete;
+        session_proxy_watch& operator=(const session_proxy_watch&) = delete;
+
+        ~session_proxy_watch()
+        {
+            method_setImplementation(method_, reinterpret_cast<IMP>(original()));
+        }
+
+        // 연 세션이 없으면 0, 사전이 없으면(시스템 설정을 따른다) 1, 빈 사전이면(proxy 없음) 2, 그 밖은 3이다.
+        [[nodiscard]] static int last()
+        {
+            return seen();
+        }
+
+    private:
+        using open_session = id (*)(id, SEL, id, id, id);
+
+        static id watched(const id self, const SEL selector, const id configuration, const id delegate, const id queue)
+        {
+            const id proxies { reinterpret_cast<id (*)(id, SEL)>(&objc_msgSend)(configuration, sel_registerName("connectionProxyDictionary")) };
+            if (proxies == nullptr)
+                seen() = 1;
+            else
+                seen() = reinterpret_cast<unsigned long (*)(id, SEL)>(&objc_msgSend)(proxies, sel_registerName("count")) == 0u ? 2 : 3;
+            return original()(self, selector, configuration, delegate, queue);
+        }
+
+        [[nodiscard]] static std::atomic<int>& seen()
+        {
+            static std::atomic<int> value { 0 };
+            return value;
+        }
+
+        [[nodiscard]] static open_session& original()
+        {
+            static open_session value { nullptr };
+            return value;
+        }
+
+        Method method_ {};
+    };
 }
 
 TEST_CASE("macOS WebSocket echoes text, binary, empty, Korean, and large messages and closes cleanly", "[macos][net][websocket]")
@@ -147,6 +204,23 @@ TEST_CASE("macOS WebSocket echoes text, binary, empty, Korean, and large message
     CHECK(last.error.empty());
     client->stop();
     client->stop();
+}
+
+TEST_CASE("macOS WebSocket connects without the system proxy when asked", "[macos][net][websocket]")
+{
+    websocket_test_server server {};
+    REQUIRE(server.port() != 0);
+    const bool use_system_proxy { GENERATE(true, false) };
+    CAPTURE(use_system_proxy);
+    const session_proxy_watch watch {};
+    event_log log {};
+    std::u8string error {};
+    auto client { websocket_client::create({ .url = server.url("/echo"), .connect_timeout = 3000ms, .use_system_proxy = use_system_proxy }, { .deliver = [&log](websocket_event event) { log.push(std::move(event)); } }, error) };
+    REQUIRE(client != nullptr);
+    REQUIRE(log.wait(opened_or_closed));
+    client->stop();
+    CHECK(has_kind(log.snapshot(), websocket_event_kind::opened));
+    CHECK(watch.last() == (use_system_proxy ? 1 : 2));
 }
 
 TEST_CASE("macOS WebSocket reports the peer's close code and reason", "[macos][net][websocket]")
