@@ -9,7 +9,9 @@
 #include "luil/ui/app_message.h"
 
 #include <cstddef>
+#include <optional>
 #include <string>
+#include <string_view>
 
 namespace luil {
     // 창이 처음 뜰 화면 자리다.
@@ -27,6 +29,19 @@ namespace luil {
         int x { 0 };
         int y { 0 };
     };
+
+    // "x,y"를 창 자리로 읽는다 (십진 정수 둘, 음수 가능).
+    // 숫자가 아니거나 쉼표가 없으면 빈 값이다.
+    //  - 예제 셋이 `--position=` 인자를 같은 방식으로 읽으므로 식이 세 벌이 되지
+    //    않게 여기 둔다 (`parse_renderer_mode`와 같은 자리).
+    //  - 아래 `placement_in_screen_range`와 함께 Windows·macOS·iOS에 몸이 있다. 값만 다루는 함수라 창 배치가 없는 iOS에서도
+    //    답은 같다. Android에는 몸이 없어 부르면 링크되지 않는다.
+    [[nodiscard]] std::optional<window_position> parse_window_position(std::u8string_view text) noexcept;
+
+    // 배치의 좌표에 크기를 더한 끝(오른쪽·아래)이 32-bit 화면 좌표 범위 안인가다.
+    // `window_placement::valid()`는 크기가 양수인 것만 보므로, 손상된 저장값이
+    // 화면 사각형의 int 덧셈에서 넘치는 것은 적용하는 쪽이 이것으로 먼저 거른다.
+    [[nodiscard]] bool placement_in_screen_range(const window_placement& placement) noexcept;
 
     // 주 창의 그림을 화면에 내는 방식이다 (docs/layered-presentation-design.md).
     enum class window_presentation

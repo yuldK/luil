@@ -24,9 +24,9 @@ host API(`app_host`, `logic_driver`, `ui_frame`, `ui_popup`, `ui_window`, `windo
 | [`device_request.h`](../../include/luil/app/device_request.h) | 기기 요청, 권한 값 |
 | [`background_work.h`](../../include/luil/app/background_work.h) | 배경 작업 시간 |
 
-데스크톱 창의 값·보고·훅(`window_delegate`, `window_position`, `window_presentation`, 배경 효과·작업 표시줄·점프 목록·알림 영역 아이콘·전역 단축키의 상태와 보고)은 Windows와 macOS host가 함께 쓰므로 [`luil/app/window_delegate.h`](../../include/luil/app/window_delegate.h)에 있고 네임스페이스는 `luil`이다. 옛 이름 `luil::win32::window_delegate` 등도 같은 별칭으로 남는다.
+데스크톱 창의 값·보고·훅(`window_delegate`, `window_position`, `window_presentation`, 배경 효과·작업 표시줄·점프 목록·알림 영역 아이콘·전역 단축키의 상태와 보고)은 Windows와 macOS host가 함께 쓰므로 [`luil/app/window_delegate.h`](../../include/luil/app/window_delegate.h)에 있고 네임스페이스는 `luil`이다. 옛 이름 `luil::win32::window_delegate` 등도 같은 별칭으로 남는다. 창 자리 도우미 `parse_window_position`·`placement_in_screen_range`도 이 헤더의 것이고 Windows·macOS·iOS에 구현이 있다.
 
-`luil::win32`에 남은 것 가운데 일부는 이름과 달리 Windows 밖에서도 선다. 창 자리 도우미 `parse_window_position`·`placement_in_screen_range`는 Windows·macOS·iOS, 끌기 데이터 도우미([`drop_data.h`](../../include/luil/win32/drop_data.h))는 Windows와 macOS에 구현이 있다. [`media_player`](../../include/luil/win32/media_player.h)는 Windows와 macOS, [`video_frame_player`](../../include/luil/win32/video_frame_player.h)는 Windows·macOS·iOS에 구현이 있다. 구현이 없는 플랫폼에서는 선언은 컴파일되고 부르면 링크가 실패한다.
+`luil::win32`에 남은 것 가운데 일부는 이름과 달리 Windows 밖에서도 선다. 끌기 데이터 도우미([`drop_data.h`](../../include/luil/win32/drop_data.h))는 Windows와 macOS에 구현이 있다. [`media_player`](../../include/luil/win32/media_player.h)는 Windows와 macOS, [`video_frame_player`](../../include/luil/win32/video_frame_player.h)는 Windows·macOS·iOS에 구현이 있다. 구현이 없는 플랫폼에서는 선언은 컴파일되고 부르면 링크가 실패한다.
 
 앱별 element kind는 `application_element_kind(index)`로 정의한다. 액션은 `make_message_action(intent)` 또는 `make_app_action(intent)`로 앱 메시지를 반환한다. input controller가 클릭을 확정하면 `logic_driver::handle(app_message)`가 상태를 바꾸고 `make_frame()`이 새 frame을 만든다. logic이 게시한 frame을 UI가 받아 다시 그린다.
 
@@ -34,7 +34,7 @@ host API(`app_host`, `logic_driver`, `ui_frame`, `ui_popup`, `ui_window`, `windo
 
 `luil::win32`의 옛 이름은 새 타입 자체를 가리키는 별칭이고 **0.2.0에서 지운다**. 옛 이름과 새 이름의 코드는 섞여도 맞는다. 옛 이름을 쓰면 컴파일러가 지우는 판과 새 이름을 `deprecated` 경고로 알린다.
 
-- **대상.** `luil/win32/app_host.h`의 `app_host`, `logic_driver`, `popup_dismiss_reason`, `ui_frame`, `ui_popup`, `ui_window`, `window_placement`, `luil/win32/webview.h`의 웹뷰 값 여섯, `luil/win32/win32_window.h`의 `window_delegate`, `window_position`, `window_presentation`과 상태·보고 타입 열이다. `window_config`, `run_application_window`처럼 `luil::win32`에 남은 이름은 그대로다.
+- **대상.** `luil/win32/app_host.h`의 `app_host`, `logic_driver`, `popup_dismiss_reason`, `ui_frame`, `ui_popup`, `ui_window`, `window_placement`, `luil/win32/webview.h`의 웹뷰 값 여섯, `luil/win32/win32_window.h`의 `window_delegate`, `window_position`, `window_presentation`과 상태·보고 타입 열, 함수 `parse_window_position`·`placement_in_screen_range`다. 두 함수의 옛 이름은 표시를 달 수 없어 경고 없이 남았다가 함께 없어진다. `window_config`, `run_application_window`처럼 `luil::win32`에 남은 이름은 그대로다.
 - **경고를 오류로 보는 앱**(`/WX`, `/sdl`, `-Werror`)은 옛 이름을 쓴 자리에서 빌드가 멈춘다. `/sdl`은 `/WX` 없이도 이 경고를 오류로 올린다.
 - **푸는 법.** `luil::win32::`를 `luil::`로 바꾼다. 곧바로 바꿀 수 없으면 앱의 target에 `LUIL_KEEP_OLD_NAMES`를 정의해 경고를 끈다. 이 정의도 옛 이름과 함께 0.2.0에서 없어진다. `luil/win32/app_host.h`, `luil/win32/webview.h`, `luil/win32/renderer_policy.h`의 include도 `luil/app/`의 같은 이름으로 바꾼다. 이 세 헤더도 0.2.0에서 없어지고, include에는 경고가 나지 않는다.
 - **딸려 들어오던 include.** [`luil/macos/macos_app.h`](../../include/luil/macos/macos_app.h)는 `luil/win32/win32_window.h`도 함께 들인다. 이 include도 옛 이름과 함께 0.2.0에서 없어진다. 그 헤더의 이름을 쓰는 앱은 스스로 들인다.

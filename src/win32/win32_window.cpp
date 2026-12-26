@@ -44,7 +44,7 @@
 #include <utility>
 #include <variant>
 
-namespace luil::win32 {
+namespace luil {
     std::optional<window_position> parse_window_position(const std::u8string_view text) noexcept
     {
         const std::optional<std::pair<int, int>> position { parse_screen_position(text) };
@@ -59,7 +59,9 @@ namespace luil::win32 {
         static_assert(sizeof(LONG) == sizeof(std::int32_t));
         return placement_end_in_range(placement);
     }
+}
 
+namespace luil::win32 {
     namespace {
         // 환경 변수 `LUIL_SCALE`의 글이다. 없거나 너무 길면 빈 글이다. 값은 숫자와 `.`·`%`라 ASCII로 옮긴다.
         [[nodiscard]] std::string scale_override_environment()

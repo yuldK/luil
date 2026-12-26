@@ -67,3 +67,18 @@ TEST_CASE("A placement overflowing the screen coordinate range is rejected", "[w
     REQUIRE(luil::win32::placement_in_screen_range({ 100, 100, maximum, 600 }) == false);
     REQUIRE(luil::win32::placement_in_screen_range({ 100, 100, 800, maximum }) == false);
 }
+
+TEST_CASE("The window position helpers answer to the luil names, and the old names are the same functions", "[window][names]")
+{
+    const auto position { luil::parse_window_position(u8"-2500,+690") };
+    REQUIRE(position.has_value());
+    REQUIRE(position->x == -2500);
+    REQUIRE(position->y == 690);
+    REQUIRE(luil::parse_window_position(u8"120").has_value() == false);
+    REQUIRE(luil::placement_in_screen_range({ 120, 40, 800, 600 }));
+    REQUIRE(luil::placement_in_screen_range({ std::numeric_limits<int>::max(), 0, 800, 600 }) == false);
+
+    // 옛 이름은 같은 함수를 가리키는 using이다. 감싸는 함수가 아니라 주소까지 같다.
+    REQUIRE((&luil::win32::parse_window_position == &luil::parse_window_position));
+    REQUIRE((&luil::win32::placement_in_screen_range == &luil::placement_in_screen_range));
+}
