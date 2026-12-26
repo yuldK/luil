@@ -2937,6 +2937,7 @@ TEST_CASE("Writing a value routes through the shared edit pipeline", "[win32][ui
     REQUIRE(host.edits.size() == 1u);
     REQUIRE(host.edits.front().command == luil::text::text_edit_command::replace_all);
     REQUIRE(host.edits.front().target == *host.text_target);
+    REQUIRE(host.edits.front().whole_value);
     REQUIRE(host.edits.front().text == u8"바꾼 글");
     REQUIRE(host.edits.front().offset == host.edits.front().text.size());
 

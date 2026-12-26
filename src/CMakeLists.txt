@@ -130,6 +130,7 @@ luil_add_source_filter(luil_core_files "text"
     "${public_headers}/text/line_break.h"
     text/skia_setup.cpp
     text/skia_setup.h
+    text/selection_change.h
     text/text_change.cpp
     "${public_headers}/text/text_change.h"
     text/text_edit.cpp

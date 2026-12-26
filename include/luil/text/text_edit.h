@@ -68,6 +68,9 @@ namespace luil::text {
         std::u8string sent {};
         std::u8string draft {};
         std::vector<text_edit_filtered_piece> pieces {};
+        // 필터가 글자 수를 바꾸면 입력기의 선택도 초안과 다른 자리에 선다. 이어진 전체 교체는 받은 글의 자리로 견준다.
+        std::size_t sent_caret { 0 };
+        std::size_t sent_anchor { 0 };
     };
 
     struct text_edit_state

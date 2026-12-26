@@ -67,7 +67,8 @@ namespace luil {
     //    전각 글자는 ASCII로 바꾼다.
     //  - 둘 이상이 한 번에 들어온 조각(붙여넣기, IME 확정)은 그대로 넣는다. 글자를 버리면 "3,5"가 35가 되어 값이
     //    조용히 바뀐다. 못 읽는 글은 `check_number_input`이 잡으므로 앱이 그 결과를 칸의 `error`로 보인다.
-    //  - 전체 교체(`replace_all`)에서는 새로 들어온 구간만 본다 (`text_selection_filter::inserted_only`).
+    //  - 전체 교체(`replace_all`)에서는 새로 들어온 구간만 본다 (`text_selection_filter::inserted_only`). 값을 지정할 때는
+    //    `text_edit_request::whole_value`를 켜야 이전 값과 겹치는 글자까지 한 조각으로 본다.
     [[nodiscard]] text_insert_filter number_input_filter(const number_input_range& range);
     // 같은 거르기를 선택 끝점까지 옮기는 꼴로 준다. 다른 필터와 합쳐 `apply_text_edit`의 `text_selection_filter` 꼴에 넘길 때 쓴다.
     [[nodiscard]] text_selection_filter number_selection_filter(const number_input_range& range);

@@ -7,6 +7,7 @@
 #include "luil/ui/menu_bar_element.h"
 #include "luil/ui/toast_element.h"
 #include "luil/ui/zoom_view_element.h"
+#include "text/selection_change.h"
 #include "ui/access_key.h"
 #include "ui/lateral_focus.h"
 
@@ -1407,7 +1408,9 @@ namespace luil {
             const auto last { std::exchange(state.filtered_replacement, nullptr) };
             const bool on_sent { request.base != nullptr && last != nullptr && state.text != *request.base };
             const std::vector<text::text_edit_filtered_piece> earlier { on_sent ? last->pieces : std::vector<text::text_edit_filtered_piece> {} };
-            const text::text_change change { text::text_change_between(on_sent ? last->sent : state.text, request.text) };
+            const std::u8string_view before { on_sent ? last->sent : state.text };
+            const auto selected { text::selection_change(before, on_sent ? last->sent_caret : state.caret, on_sent ? last->sent_anchor : state.anchor, request.text, request.offset) };
+            const text::text_change change { selected.has_value() ? *selected : text::text_change_between(before, request.text) };
 
             // 바탕에서 바뀐 구간 [begin, end)다. 앞서 거른 조각의 가운데를 바꿨으면 초안에 대응하는 자리가 없으므로
             // 그 조각을 통째로 다시 거른다.
@@ -1434,18 +1437,28 @@ namespace luil {
                 kept = filter.transform(piece, within(request.offset), within(anchor));
             }
 
-            const std::size_t draft_begin { draft_offset(earlier, begin) };
+            std::size_t draft_begin { draft_offset(earlier, begin) };
             const std::size_t draft_end { draft_offset(earlier, end) };
-            std::u8string text { state.text };
-            text.replace(draft_begin, draft_end - draft_begin, kept.text);
 
             // 새 글의 조각들이다. 바뀐 구간 뒤의 조각은 길이 차이만큼 밀린다.
             std::vector<text::text_edit_filtered_piece> pieces {};
             for (const text::text_edit_filtered_piece& value : earlier)
                 if (value.offset + value.sent <= begin)
                     pieces.push_back(value);
+            // 방금 버린 글자 대신 초안에 남겨 둔 선택이 있다. 입력기는 선택이 풀린 줄 알고 그 뒤에 이어 치므로,
+            // 다음 글자가 그 선택을 바꾸고 앞의 조각에는 초안의 글이 남지 않는다.
+            const auto [first, limit] { std::minmax(state.caret, state.anchor) };
+            if (first != limit && inserted != 0 && begin == end && draft_end == limit && pieces.empty() == false
+                && last->sent_caret == begin && last->sent_anchor == begin
+                && pieces.back().offset + pieces.back().sent == begin && pieces.back().kept == limit - first)
+            {
+                draft_begin = first;
+                pieces.back().kept = 0;
+            }
+            // 고른 글 위에 친 글자를 버렸으면 단순 삽입처럼 선택을 그대로 둔다. 직접 지운 편집은 그대로 받는다.
+            const bool rejected { inserted != 0 && kept.text.empty() && first != limit && draft_begin == first && draft_end == limit };
             if (kept.text != piece)
-                pieces.push_back({ begin, inserted, kept.text.size() });
+                pieces.push_back({ begin, inserted, rejected ? draft_end - draft_begin : kept.text.size() });
             for (const text::text_edit_filtered_piece& value : earlier)
                 if (value.offset >= end)
                     pieces.push_back({ value.offset - end + inserted_end, value.sent, value.kept });
@@ -1454,11 +1467,16 @@ namespace luil {
             const auto moved = [&](const std::size_t offset, const std::size_t inside) {
                 return offset > begin && offset < inserted_end ? draft_begin + inside : draft_offset(pieces, offset);
             };
-            text::text_edit_replace_all(state, text, moved(request.offset, kept.caret));
-            state.anchor = text::text_edit_clamp_offset(state.text, moved(anchor, kept.anchor));
+            if (rejected == false)
+            {
+                std::u8string text { state.text };
+                text.replace(draft_begin, draft_end - draft_begin, kept.text);
+                text::text_edit_replace_all(state, text, moved(request.offset, kept.caret));
+                state.anchor = text::text_edit_clamp_offset(state.text, moved(anchor, kept.anchor));
+            }
             // 바탕을 싣지 않는 쪽(앱, 보조 기술)은 이어 치지 않는다.
             if (request.base != nullptr && pieces.empty() == false)
-                state.filtered_replacement = std::make_shared<const text::text_edit_filtered_replacement>(text::text_edit_filtered_replacement { request.text, state.text, std::move(pieces) });
+                state.filtered_replacement = std::make_shared<const text::text_edit_filtered_replacement>(text::text_edit_filtered_replacement { request.text, state.text, std::move(pieces), request.offset, anchor });
         }
     }
 
@@ -1544,7 +1562,7 @@ namespace luil {
         case text::text_edit_command::replace_all:
             if (const auto* const mapping { filter.target<text_selection_filter>() }; mapping != nullptr && mapping->transform != nullptr)
             {
-                if (mapping->inserted_only)
+                if (mapping->inserted_only && request.whole_value == false)
                 {
                     replace_filtering_inserted(state, request, *mapping);
                     return;

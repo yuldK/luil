@@ -2633,6 +2633,7 @@ namespace luil::win32 {
             text_edit_request request {};
             request.target = *target;
             request.command = text::text_edit_command::replace_all;
+            request.whole_value = true;
             request.offset = converted.value->size();
             request.text = std::move(*converted.value);
             host->accessibility_text_edit(std::move(request));

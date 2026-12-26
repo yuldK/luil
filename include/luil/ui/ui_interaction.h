@@ -43,6 +43,9 @@ namespace luil {
         //  - 앞 전체 교체를 필터가 다듬었으면 IME는 답을 받기 전까지 다듬기 전의 글을 싣는다. 그 글도 바탕으로 받는다.
         //  - 비어 있으면 견주지 않는다. 앱이나 보조 기술이 지은 전체 교체는 글이 무엇이었든 바꾸려는 것이다.
         std::shared_ptr<const std::u8string> base {};
+        // replace_all에서 값 전체를 한 번에 지정했다 (보조 기술의 값 설정 등). 새 구간만 거르는 필터도 글 전체를 한 조각으로 받는다.
+        //  - 입력기는 글자 하나를 넣어도 글 전체를 보내므로 이 값은 거짓이다.
+        bool whole_value { false };
     };
 
     [[nodiscard]] clipboard_copy_request copy_text_selection(text_input_target target, const text_input_snapshot& value, bool erase);
@@ -82,8 +85,7 @@ namespace luil {
     {
         std::function<filtered_text(std::u8string_view, std::size_t, std::size_t)> transform;
         // 참이면 전체 교체(`replace_all`)에서도 새로 들어온 구간만 `transform`에 준다. 거짓이면 글 전체를 준다.
-        //  - 새 구간은 바탕으로 삼은 글(없으면 지금 초안)과 견주어 찾고 그 앞뒤의 글은 그대로 둔다. IME와 보조 기술은 글 전체를 보내므로,
-        //    "방금 들어온 조각"에 거는 규칙(`number_selection_filter`)은 이 값이 참이어야 한다.
+        //  - 입력기의 새 구간은 바탕으로 삼은 글(없으면 지금 초안)과 선택으로 찾는다. 값을 통째로 지정하면(`whole_value`) 글 전체가 새 구간이다.
         //  - 그런 필터를 감싸 합칠 때는 이 값도 함께 옮긴다.
         bool inserted_only { false };
 

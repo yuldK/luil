@@ -634,6 +634,7 @@ namespace luil::macos {
         luil::text_edit_request request {};
         request.target = *target;
         request.command = luil::text::text_edit_command::replace_all;
+        request.whole_value = true;
         request.text = luil::macos::from_ns_string(value);
         request.offset = request.text.size();
         _state->edit(std::move(request));

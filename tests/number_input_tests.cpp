@@ -286,6 +286,74 @@ TEST_CASE("A number filter inserts a pasted or committed piece as it is and the 
     REQUIRE(luil::check_number_input(pasted(u8"３０", integers), integers) == luil::number_input_check { number_input_problem::none, 30.0 });
 }
 
+TEST_CASE("A number replacement keeps the whole inserted piece even when the old value overlaps it", "[number][input]")
+{
+    const auto range { seconds_range() };
+    const auto filter { luil::number_input_filter(range) };
+    luil::text::text_edit_state state {};
+    luil::text::text_edit_set_text(state, u8"1207", true);
+    luil::text_edit_request edit { .target = number_target, .command = luil::text::text_edit_command::replace_all, .offset = 4, .text = u8"12.7" };
+
+    SECTION("setting a value without a selection")
+    {
+        edit.whole_value = true;
+        luil::apply_text_edit(state, edit, filter);
+        REQUIRE(state.text == u8"12.7");
+        CHECK(state.caret == 4u);
+        CHECK(luil::check_number_input(state.text, range).problem == number_input_problem::too_precise);
+
+        edit.text = u8"３";
+        edit.offset = edit.text.size();
+        luil::apply_text_edit(state, edit, filter);
+        CHECK(state.text == u8"3");
+        CHECK(state.caret == 1u);
+    }
+    SECTION("replacing a selection from the keyboard")
+    {
+        luil::text::text_edit_select_all(state);
+        edit.base = std::make_shared<const std::u8string>(state.text);
+        luil::apply_text_edit(state, edit, filter);
+        REQUIRE(state.text == u8"12.7");
+        CHECK(luil::check_number_input(state.text, range).problem == number_input_problem::too_precise);
+        REQUIRE(luil::text::text_edit_undo(state));
+        CHECK(state.text == u8"1207");
+    }
+    SECTION("replacing a backwards selection inside the value")
+    {
+        luil::text::text_edit_set_text(state, u8"13057", true);
+        state.caret = 1;
+        state.anchor = 4;
+        edit.text = u8"13,57";
+        edit.base = std::make_shared<const std::u8string>(state.text);
+        luil::apply_text_edit(state, edit, filter);
+        REQUIRE(state.text == u8"13,57");
+        CHECK(state.caret == 4u);
+        CHECK(luil::check_number_input(state.text, range).problem == number_input_problem::not_a_number);
+    }
+    SECTION("a rejected character leaves the selected digit in place")
+    {
+        state.caret = 3;
+        state.anchor = 2;
+        edit.offset = 3;
+        luil::apply_text_edit(state, edit, filter);
+        CHECK(state.text == u8"1207");
+        CHECK(state.caret == 3u);
+        CHECK(state.anchor == 2u);
+        CHECK(state.undo.empty());
+    }
+    SECTION("collapsing a selection does not refilter the text")
+    {
+        luil::text::text_edit_set_text(state, u8"12.7", true);
+        state.caret = 3;
+        state.anchor = 2;
+        edit.offset = 3;
+        luil::apply_text_edit(state, edit, filter);
+        CHECK(state.text == u8"12.7");
+        CHECK(state.anchor == 3u);
+        CHECK(state.caret == 3u);
+    }
+}
+
 TEST_CASE("A full replacement filters only the piece that is new to the draft", "[number][input]")
 {
     // IME와 소프트 키보드는 친 글자 하나도 글 전체로 보낸다.
@@ -437,6 +505,35 @@ TEST_CASE("Characters typed before the app answers follow the ones the number fi
         send(u8"1.3,5a", 6);
         send(u8"1.3,5a7", 7);
         require_draft(u8"13,57", 5);
+    }
+
+    SECTION("the next digit replaces the selection that a rejected character left intact")
+    {
+        start(u8"1207");
+        send(u8"1207", 2, 3);
+        send(u8"12.7", 3);
+        REQUIRE(state.text == u8"1207");
+        REQUIRE(state.caret == 2u);
+        REQUIRE(state.anchor == 3u);
+        send(u8"12.a7", 4);
+        REQUIRE(state.text == u8"1207");
+        send(u8"12.a77", 5);
+        require_draft(u8"1277", 3);
+        send(u8"12.a757", 6);
+        require_draft(u8"12757", 4);
+    }
+
+    SECTION("a selection made before a dropped character is acknowledged")
+    {
+        start(u8"127");
+        send(u8"12a7", 3);
+        require_draft(u8"127", 2);
+        // 입력기의 선택은 4바이트, 초안의 선택은 3바이트다.
+        send(u8"12a7", 4, 0);
+        REQUIRE(state.caret == 3u);
+        REQUIRE(state.anchor == 0u);
+        send(u8"12.7", 4);
+        require_draft(u8"12.7", 4);
     }
 
     SECTION("the app's answer becomes the next base")
