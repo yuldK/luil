@@ -1706,6 +1706,49 @@ TEST_CASE("Android and macOS keep app headers away from a backslash redirect tar
 }
 #endif
 
+#if defined(__APPLE__)
+// 접속할 곳은 NSURL이 읽은 호스트다. 우리가 가른 호스트와 다르면 글이 같은 출처라도 앱의 헤더를 지운다 (`same_host`).
+//  - IPv6의 대괄호는 NSURL이 떼고 주므로 다른 것으로 보지 않는다. `::ffff:127.0.0.1`은 되돌이 서버에 닿는다.
+//  - 퍼센트로 적은 호스트는 NSURL이 풀어 읽어 우리가 가른 글과 다르다.
+TEST_CASE("Apple compares the redirect target's host with the one NSURL reads", "[net][client]")
+{
+    struct host_case
+    {
+        std::string host;
+        bool kept;
+    };
+    const host_case value { GENERATE(host_case { "127.0.0.1", true }, host_case { "[::ffff:127.0.0.1]", true }, host_case { "%31%32%37.0.0.1", false }) };
+    CAPTURE(value.host);
+    loopback_http_server server {};
+    REQUIRE(server.port() != 0);
+    server.set_handler([](const loopback_request& request) {
+        if (request.target != "/start")
+            return canned("text/plain", "arrived");
+        loopback_response response {};
+        response.status = 302;
+        response.headers.emplace_back("Location", "/final");
+        return response;
+    });
+
+    collector sink {};
+    const std::unique_ptr<http_client> client { make_client(sink) };
+    const std::string url { "http://" + value.host + ":" + std::to_string(server.port()) + "/start" };
+    http_request request {};
+    request.url = std::u8string { url.begin(), url.end() };
+    request.headers.push_back({ u8"Authorization", u8"Bearer secret" });
+    std::u8string error {};
+    REQUIRE(static_cast<bool>(client->send(std::move(request), error)));
+    REQUIRE(sink.wait_for(1, 10s));
+    CHECK(sink.at(0).error.empty());
+    CHECK(sink.at(0).status_code == 200);
+
+    const std::vector<loopback_request> seen { server.requests() };
+    REQUIRE(seen.size() == 2u);
+    CHECK(seen[0].header("authorization") == std::optional<std::string> { "Bearer secret" });
+    CHECK(seen[1].header("authorization").has_value() == value.kept);
+}
+#endif
+
 TEST_CASE("http client does not carry cookies from one request to the next", "[net][client]")
 {
     loopback_http_server server {};

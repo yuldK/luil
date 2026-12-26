@@ -860,8 +860,10 @@ namespace luil::net {
                 }
                 ++state->redirects;
 
-                // 처음 출처를 벗어나는 첫 걸음에서 앱 헤더를 지운다 (http_redirect_policy::follow).
-                if (state->headers_cleared == false && state->headers.empty() == false && same_origin(state->origin, next_origin) == false)
+                // 처음 출처를 벗어나는 첫 걸음에서 앱 헤더를 지운다 (http_redirect_policy::follow). 접속할 곳은 `NSURL`이 읽은
+                // 것이라, 그 호스트가 우리가 가른 것과 다르면 같은 출처로 보지 않는다.
+                if (state->headers_cleared == false && state->headers.empty() == false
+                    && (same_origin(state->origin, next_origin) == false || same_host(next_origin.host, macos::from_ns_string(proposed.URL.host)) == false))
                 {
                     std::erase_if(state->headers, [](const http_header& header) { return http_header_crosses_origins(header.name) == false; });
                     state->headers_cleared = true;
