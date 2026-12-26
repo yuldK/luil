@@ -91,7 +91,7 @@ namespace luil::macos {
         int simulate_gpu_loss_after_frames { 0 };
         // 한 frame만 그리고 끝낸다 (renderer smoke test). 창은 보이지 않는다.
         bool smoke_test { false };
-        // 주 창·보조 창·도킹 표면이 OS 파일 끌기를 받는다 (Finder에서 끌어 온 파일, 다른 앱의 주소·글·그림). popup은 받지 않는다.
+        // 주 창·보조 창·도킹 표면이 OS 파일 끌기를 받는다 (Finder에서 끌어 온 파일, 다른 앱의 주소·글·HTML·그림). popup은 받지 않는다.
         // 놓인 자리의 drop 대상 element가 받고(`ui_action_context::native_drop_data`는 끌기의 `NSPasteboard*`다), 없으면
         // delegate가 `window_delegate`를 구현했을 때 그 `on_file_dropped`가 본다 (os-dragdrop-design.md).
         bool accept_file_drop { false };
@@ -164,6 +164,8 @@ namespace luil::macos {
     //  - 로그아웃·재시작·시스템 종료는 훅을 거치지 않고 끝낸다. `app_host::shutdown`까지 마친 뒤 AppKit이 프로세스를 끝내므로 이
     //    함수는 **돌아오지 않고**, `main`의 남은 코드와 지역 객체의 소멸자도 돌지 않는다. 저장은 종료 메시지
     //    (`logic_driver::make_close_message`)에서 한다. 이 함수가 돌아온 뒤에 하던 저장은 세션 종료에서 일어나지 않는다.
+    //    45초 안에 끝나지 않으면 macOS가 세션 종료를 그만둔다. 배경 프로세스는 기다려 주지 않으므로, Dock에 서지 않는
+    //    앱(`activation_policy::accessory`)은 바뀔 때마다 저장해 두는 쪽이 안전하다.
     //  - 실행 중 실패는 `app_delegate::on_runtime_failure`로 알린다. 앱이 받지 않은 치명적인 실패는 알림 창(NSAlert)으로 보인 뒤
     //    닫힘 훅 없이 끝낸다. 창 크기를 끌거나 메뉴·modal 창이 떠 있는 동안은 그것이 끝난 뒤에 알린다 (macos-window-design.md).
     // 반환값은 0이면 정상 종료, 1이면 시작에 실패했거나 치명적인 실행 중 실패로 끝난 것이다.

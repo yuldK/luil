@@ -138,7 +138,7 @@ worker 예외, 그리기 실패, 화면 남기기 실패는 [실행 중 실패](
 
 - **때.** 통지는 run loop의 기본 모드에서만 울리는 시계가 낸다. 창 크기 끌기, 메뉴, modal 창(`runModal`)은 다른 모드로 돌므로 그것이 끝난 뒤에 알린다. 그 루프 안에서 앱을 끝내면 루프를 부른 쪽이 거둔 앱으로 돌아온다. 파일 패널은 sheet라 도는 루프가 없어 떠 있어도 기다리지 않는다.
 - **닫기.** 훅과 알림 창이 도는 동안의 닫기·Command+Q·`application_exit`는 미뤘다가 다시 낸다. worker가 멈춘 뒤의 닫기는 앱에 먼저 알리고 끝낸다. 로그아웃·재시작·시스템 종료는 미루지 않는다.
-- **세션 종료.** 로그아웃·재시작·시스템 종료는 닫힘 훅을 거치지 않는다. `app_host::shutdown`이 종료 저장과 thread 정리를 마친 뒤 `applicationShouldTerminate:`에 `NSTerminateNow`로 답하고, AppKit이 프로세스를 끝낸다. 취소로 답하고 스스로 끝나면 loginwindow가 세션 종료 전체를 그만둔다. 그래서 이 길에서는 `run_application`이 돌아오지 않고 `main`의 남은 코드, 도는 중이던 앱 훅의 나머지, 지역 객체의 소멸자도 돌지 않는다. 저장은 종료 메시지(`logic_driver::make_close_message`)에서 한다. 보통의 종료(닫기 단추, Command+Q, Dock)는 언제나 취소로 답하고 `[NSApp stop:]`으로 끝나 `run_application`이 돌아온다. 요청이 세션 종료인가는 종료 AppleEvent에 실린 사유로 가른다.
+- **세션 종료.** 로그아웃·재시작·시스템 종료는 닫힘 훅을 거치지 않는다. `app_host::shutdown`이 종료 저장과 thread 정리를 마친 뒤 `applicationShouldTerminate:`에 `NSTerminateNow`로 답하고, AppKit이 프로세스를 끝낸다. 취소로 답하고 스스로 끝나면 loginwindow가 세션 종료 전체를 그만둔다. 그래서 이 길에서는 `run_application`이 돌아오지 않고 `main`의 남은 코드, 도는 중이던 앱 훅의 나머지, 지역 객체의 소멸자도 돌지 않는다. 저장은 종료 메시지(`logic_driver::make_close_message`)에서 한다. 45초 안에 끝나지 않으면 macOS가 세션 종료를 그만둔다. 배경 프로세스는 기다려 주지 않으므로, Dock에 서지 않는 앱(`activation_policy::accessory`)은 바뀔 때마다 저장해 두는 쪽이 안전하다. 보통의 종료(닫기 단추, Command+Q, Dock)는 언제나 취소로 답하고 `[NSApp stop:]`으로 끝나 `run_application`이 돌아온다. 요청이 세션 종료인가는 종료 AppleEvent에 실린 사유로 가른다.
 - **끝내기.** 치명적인 실패는 앱이 받지 않았으면 알림 창(`NSAlert`)을 보인 뒤, 받았으면 바로 끝낸다. 끝내는 길은 보통의 종료와 같다. `run_application`은 1을 돌려준다.
 - **smoke 구동**은 알리지 않고 진단과 종료 코드만 낸다. 사람이 누를 창이 뜨면 시험이 멈춘다.
 
