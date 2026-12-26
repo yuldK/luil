@@ -22,6 +22,11 @@ namespace luil::detail {
     // 파일 이름을 가리는 법은 파일 시스템마다 달라 플랫폼의 몸이 넘긴다. 비교마다 불리므로 상태가 없는 함수로 받는다.
     using document_key_less = bool (*)(const std::filesystem::path&, const std::filesystem::path&);
 
+    // 푼 경로를 같은 문서가 함께 쓰는 꼴로 바꾸는 규칙이다. 열쇠를 지을 때 한 번 불린다.
+    //  - 같은지가 파일이 놓이는 볼륨에 달린 플랫폼은 견주는 규칙 대신 이것을 쓴다. 볼륨이 붙고 떨어지면 답이 달라지므로
+    //    담아 둔 열쇠를 견줄 때마다 물으면 차례가 흐트러진다. 답을 열쇠에 굳혀 둔다.
+    using document_key_fold = std::filesystem::path (*)(const std::filesystem::path&);
+
     // 규칙이 없으면 경로의 글을 그대로 견준다.
     struct document_key_order
     {
@@ -52,8 +57,9 @@ namespace luil::detail {
         // 따라가 끝의 파일을 바꾼다 (platform-services-design.md).
         document_saves() = default;
         // 같은 문서를 가리는 규칙을 받는다. 비어 있으면 경로의 글이 같아야 같은 문서다.
-        explicit document_saves(const document_key_less less)
-            : committed_(document_key_order { less })
+        explicit document_saves(const document_key_less less, const document_key_fold fold = nullptr)
+            : fold_ { fold }
+            , committed_(document_key_order { less })
             , queues_(document_key_order { less })
         {
         }
@@ -69,6 +75,11 @@ namespace luil::detail {
         [[nodiscard]] document_key_less key_less() const
         {
             return committed_.key_comp().less;
+        }
+
+        [[nodiscard]] document_key_fold key_fold() const
+        {
+            return fold_;
         }
 
         bool reset(const std::u8string_view path)
@@ -161,9 +172,14 @@ namespace luil::detail {
             return destination;
         }
 
+        [[nodiscard]] std::filesystem::path folded(std::filesystem::path key) const
+        {
+            return fold_ != nullptr ? fold_(key) : key;
+        }
+
         // 문서를 가리는 열쇠다. 경로를 풀지 못하면 비어 있다.
         //  - **쓰기가 바꾸는 파일을 가리키고, 그 파일이 생기기 전과 뒤가 같아야 한다.** 달라지면 그 사이의 저장이 서로
-        //    다른 문서로 갈려 순서와 판본 비교가 끊긴다. 쓰기가 디스크의 이름을 달리 적는 플랫폼은 견주는 규칙으로 덮는다.
+        //    다른 문서로 갈려 순서와 판본 비교가 끊긴다. 쓰기가 디스크의 이름을 달리 적는 플랫폼은 견주는 규칙이나 접는 규칙으로 덮는다.
         //  - `weakly_canonical`은 있는 앞부분만 푼다. 앞부분이 하나도 없는 상대 경로(폴더 없이 적은 새 문서)는 상대인 채
         //    남으므로 절대 경로로 만든 뒤에 푼다.
         //  - 끝이 링크면 `weakly_canonical`은 끝의 파일이 있을 때만 따라간다. 링크를 따라가는 쓰기는 끊긴 링크도 가리키는
@@ -186,7 +202,7 @@ namespace luil::detail {
                     const auto folder { std::filesystem::weakly_canonical(target.parent_path(), error) };
                     if (error)
                         return std::nullopt;
-                    return folder / target.filename();
+                    return folded(folder / target.filename());
                 }
                 // 고리는 끝이 없다. 쓰기도 실패하는 경로다.
                 for (int hop { 0 }; destination.has_value(); ++hop)
@@ -200,7 +216,7 @@ namespace luil::detail {
                 auto key { std::filesystem::weakly_canonical(target, error) };
                 if (error)
                     return std::nullopt;
-                return key;
+                return folded(std::move(key));
             }
             catch (const std::exception&)
             {
@@ -214,6 +230,7 @@ namespace luil::detail {
 #else
         bool follows_links_ { true };
 #endif
+        document_key_fold fold_ { nullptr };
         std::mutex mutex_ {};
         std::condition_variable ready_ {};
         std::map<std::filesystem::path, std::uint64_t, document_key_order> committed_ {};
@@ -221,10 +238,10 @@ namespace luil::detail {
     };
 
     // 프로세스에 하나인 줄이다. 처음 부를 때의 규칙으로 지어지므로 한 플랫폼의 몸은 늘 같은 규칙으로 부른다.
-    inline document_saves& file_writes(const document_key_less less = nullptr)
+    inline document_saves& file_writes(const document_key_less less = nullptr, const document_key_fold fold = nullptr)
     {
-        static document_saves saves { less };
-        assert(saves.key_less() == less);
+        static document_saves saves { less, fold };
+        assert(saves.key_less() == less && saves.key_fold() == fold);
         return saves;
     }
 }

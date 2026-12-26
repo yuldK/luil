@@ -95,9 +95,37 @@ TEST_CASE("Names the key rule holds equal are one document before the file exist
     REQUIRE_FALSE(same_name_saved);
     REQUIRE_FALSE(other_case_saved);
     REQUIRE_FALSE(save(saves, u8"document.TXT", 3, true));
-    // 기록을 지우는 이름도 같은 규칙으로 찾는다.
+    // 기록을 지우는 이름도 같은 규칙으로 찾는다. 대소문자가 다른 파일을 만들지 못하는 시뮬레이터가 있어 디스크의 이름으로 쓴다.
     REQUIRE(saves.reset(u8"DOCUMENT.txt"));
-    REQUIRE(save(saves, u8"document.TXT", 3, true));
+    REQUIRE(save(saves, u8"Document.txt", 3, true));
+}
+
+TEST_CASE("Names the key fold makes equal are one document before the file exists", "[document-saves]")
+{
+    const document_folder folder {};
+    const auto fold = [](const std::filesystem::path& path) {
+        auto name { path.filename().u8string() };
+        for (char8_t& character : name)
+        {
+            if (character >= u8'A' && character <= u8'Z')
+                character = static_cast<char8_t>(character - u8'A' + u8'a');
+        }
+        return path.parent_path() / name;
+    };
+    luil::detail::document_saves saves { nullptr, fold };
+    bool other_case_saved { true };
+    const auto overlapped = [&](const std::u8string_view path, const std::span<const std::uint8_t> bytes) {
+        other_case_saved = save(saves, u8"document.TXT", 3, true);
+        return create_document(path, bytes);
+    };
+    const std::uint8_t revision { 5 };
+    REQUIRE(saves.save(u8"Document.txt", { &revision, 1 }, { revision, false }, overlapped).ok());
+    REQUIRE_FALSE(other_case_saved);
+    REQUIRE_FALSE(save(saves, u8"document.TXT", 3, true));
+    // 접은 이름은 열쇠에만 쓴다. 쓰기는 부른 쪽이 적은 이름을 받는다.
+    REQUIRE(std::filesystem::directory_iterator { std::filesystem::current_path() }->path().filename() == "Document.txt");
+    REQUIRE(saves.reset(u8"DOCUMENT.txt"));
+    REQUIRE(save(saves, u8"Document.txt", 3, true));
 }
 
 TEST_CASE("Names that differ only in case are separate documents without a key rule", "[document-saves]")
