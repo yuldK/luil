@@ -350,6 +350,8 @@ TEST_CASE("macOS WebSocket refuses a message over the limit and takes one at the
         const std::vector<websocket_event> events { log.snapshot() };
         CHECK(count_kind(events, websocket_event_kind::binary) == 0u);
         CHECK(events.back().error.kind == http_error_kind::body_too_large);
+        CHECK(events.back().error.message == u8"WebSocket message exceeds its limit.");
+        CHECK(events.back().close_code == 1006);
     }
     SECTION("at the limit")
     {
