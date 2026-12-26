@@ -2145,3 +2145,117 @@ TEST_CASE("macOS IME takes a commit the app applies after dropping the one befor
     CHECK(host.shown() == before + u8"나다");
     CHECK(host.discarded == 0);
 }
+
+// 멈춘 앱에 글자를 오래 친다. 한도를 넘은 글자도 그림자에 있어야 이어 시작한 조합이 그 뒤에 선다.
+TEST_CASE("macOS IME keeps every character typed while the app stalls", "[macos][ime][many-characters]")
+{
+    constexpr std::size_t count { 40 };
+    typing_host host {};
+    std::u8string begin {};
+    std::u8string end(count, u8'a');
+    char32_t character { U'a' };
+    const std::size_t landed { GENERATE_COPY(std::size_t { 5 }, std::size_t { 35 }, count) };
+    SECTION("characters")
+    {
+    }
+    SECTION("backspaces")
+    {
+        begin = std::u8string(count, u8'a');
+        end = {};
+        character = U'\b';
+    }
+    CAPTURE(landed, begin.size());
+    luil::text::text_edit_set_text(host.draft, begin, true);
+    host.publish();
+    for (std::size_t index { 0 }; index < count; ++index)
+        host.type(character);
+    CHECK(host.shown() == end);
+    host.compose(u8"가");
+    host.wait(stalled);
+    CHECK(host.shown() == end + u8"가");
+
+    host.handle(landed);
+    CHECK(host.composing.has_value());
+    host.commit_then_compose(u8"가", u8"나");
+    host.handle();
+    host.handle();
+    CHECK(host.shown() == end + u8"가나");
+    CHECK(host.discarded == 0);
+
+    // 모두 답이 온 뒤에 바뀐 글은 앱이 바꾼 것이다.
+    luil::text::text_edit_set_text(host.draft, u8"앱", true);
+    host.publish();
+    CHECK(host.discarded == 1);
+    CHECK(host.shown() == u8"앱");
+}
+
+// 앱이 받아 둔 확정을 적용하면 아직 오지 않은 글자를 그 글 위에 다시 얹는다. 합친 글자도 저마다의 수만큼 얹는다.
+TEST_CASE("macOS IME puts merged characters back on a late answer", "[macos][ime][many-characters]")
+{
+    typing_host host {};
+    host.numberless = GENERATE(false, true);
+    CAPTURE(host.numberless);
+    luil::text::text_edit_set_text(host.draft, std::u8string(50, u8'b'), true);
+    host.publish();
+    host.holding = true;
+    host.compose(u8"네");
+    host.commit(u8"네");
+    host.handle();
+    host.holding = false;
+    std::u8string end(50, u8'b');
+    SECTION("characters")
+    {
+        for (int index { 0 }; index < 40; ++index)
+            host.type(U'a');
+        end += u8"네" + std::u8string(40, u8'a');
+    }
+    SECTION("backspaces")
+    {
+        for (int index { 0 }; index < 40; ++index)
+            host.type(U'\b');
+        // 늦게 온 음절부터 지운다.
+        end = std::u8string(11, u8'b');
+    }
+    SECTION("characters and then backspaces")
+    {
+        for (int index { 0 }; index < 36; ++index)
+            host.type(U'a');
+        for (int index { 0 }; index < 4; ++index)
+            host.type(U'\b');
+        end += u8"네" + std::u8string(32, u8'a');
+    }
+    host.compose(u8"가");
+    host.commit_then_compose(u8"가", u8"나");
+    host.apply_held();
+    CHECK(host.shown() == end + u8"가나");
+    host.handle();
+    host.commit(u8"나");
+    host.handle();
+    CHECK(host.draft.text == end + u8"가나");
+    CHECK(host.discarded == 0);
+}
+
+// 표를 모르는 host에서는 글로만 가린다. 합친 글자가 모두 든 글이 답이다.
+TEST_CASE("macOS IME reads merged characters without tickets by their whole text", "[macos][ime][many-characters]")
+{
+    luil::macos::committed_shadow shadow {};
+    const luil::text_input_document empty {};
+    for (int index { 0 }; index < 40; ++index)
+        shadow.note_typed(name_field, U'a', empty, start);
+    const std::u8string whole(40, u8'a');
+    CHECK(shadow.resolve(name_field, empty, start).text == whole);
+    const std::u8string part(35, u8'a');
+    CHECK(shadow.resolve(name_field, { part, part.size(), part.size() }, start).text == part);
+    CHECK(shadow.resolve(name_field, { whole, whole.size(), whole.size() }, start).text == whole);
+    CHECK(shadow.resolve(name_field, { u8"앱", 3, 3 }, start).text == u8"앱");
+
+    // 글자가 모두 온 글에서 그 뒤의 확정을 계속 기다린다.
+    luil::macos::committed_shadow waiting {};
+    const std::uint64_t sequence { waiting.record(name_field, empty, start) };
+    const luil::text_input_document numbered { u8"", 0, 0, sequence };
+    for (int index { 0 }; index < 40; ++index)
+        waiting.note_typed(name_field, U'a', numbered, start);
+    const std::u8string committed { whole + u8"가" };
+    static_cast<void>(waiting.record(name_field, { committed, committed.size(), committed.size() }, start, numbered, whole));
+    CHECK(waiting.resolve(name_field, { whole, whole.size(), whole.size(), sequence }, start + stalled).text == committed);
+}
