@@ -631,7 +631,8 @@ TEST_CASE("http client refuses an oversized Content-Length whose encoding it doe
 
 #if !defined(__APPLE__)
 // 덩어리로 오는 답의 끝은 덩어리가 정하므로 읽을 수 없는 길이는 답을 거절할 까닭이 아니다. 읽히는 길이는 그래도 상한과 견준다.
-//  - NSURLSession이 이런 답을 스스로 거절하는지는 정해진 것이 없어 macOS·iOS에서는 묻지 않는다.
+//  - NSURLSession은 길이 줄을 덩어리와 견줘, `abc`·아주 큰 수·실제보다 큰 수(`1000000`)인 답을 헤더도 건네지 않고
+//    `connection_lost`로 끝낸다. 그래서 macOS·iOS에서는 묻지 않는다.
 TEST_CASE("http client takes a chunked response whose Content-Length cannot be read", "[net][client]")
 {
     struct length_case
