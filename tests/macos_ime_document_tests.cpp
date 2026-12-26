@@ -2569,3 +2569,33 @@ TEST_CASE("macOS IME does not measure the commits of a field it left against ano
     const luil::text_input_document changed { u8"메모가", 9, 9 };
     CHECK(shadow.settle(name_field, &back, changed, 2, start).step == composition_step::discard);
 }
+
+// 놓은 확정의 한도가 지났으면, 앱의 글이 놓은 확정과 새 확정을 얹은 글과 같아도 새 확정까지 온 것으로 세지 않는다. 앱이 그 글을
+// 스스로 썼고 새 확정은 나중에 적용한다.
+TEST_CASE("macOS IME does not count commits as landed together past the wait", "[macos][ime][late-commit]")
+{
+    using luil::macos::committed_shadow;
+
+    typing_host host {};
+    host.numberless = true;
+    settle(host, u8"말");
+    host.holding = true;
+    host.compose(u8"가");
+    host.commit(u8"가");
+    host.handle();
+    REQUIRE(host.shown() == u8"말");
+    host.wait(committed_shadow::acknowledge_wait - std::chrono::milliseconds { 1 });
+    host.compose(u8"나");
+    host.commit_then_compose(u8"나", u8"다");
+    host.wait(std::chrono::milliseconds { 1 });
+
+    host.held.clear();
+    while (host.held.empty())
+        host.take_message();
+    luil::text::text_edit_set_text(host.draft, u8"말가나", true);
+    host.publish();
+    CHECK(host.shown() == u8"말가나다");
+    host.apply_held();
+    CHECK(host.shown() == u8"말가나나다");
+    CHECK(host.discarded == 0);
+}
