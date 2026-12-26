@@ -2438,7 +2438,8 @@ namespace luil::ios {
             const text_location location { focused_text_location() };
             if (const auto* const element { dynamic_cast<const text_input_element*>(location.element) }; element != nullptr && element->config().submit)
             {
-                for (input_action& action : element->config().submit(ui_action_context { element->id() }))
+                const auto submit = [element] { return element->config().submit(ui_action_context { element->id() }); };
+                for (input_action& action : call_app(u8"The submit handler threw an exception.", submit))
                     dispatch(std::move(action));
                 return;
             }
@@ -2653,7 +2654,7 @@ namespace luil::ios {
             {
                 if (value->link.empty() || value->activate_link == nullptr || *value->activate_link == nullptr)
                     return;
-                dispatch((*value->activate_link)(value->link));
+                dispatch(call_app(u8"The link handler threw an exception.", [&value] { return (*value->activate_link)(value->link); }));
             }
             close_edit_menu();
         }
@@ -2714,8 +2715,11 @@ namespace luil::ios {
                 host_->post_raw_input(access_focus_event { step.fulfil->target, step.fulfil->surface, time });
             if (frame != nullptr && frame->focus_report != nullptr)
                 for (const focus_request_tracker::report& report : step.reports)
-                    if (app_message message { frame->focus_report(report.id, report.outcome) }; message.empty() == false)
+                {
+                    const auto make = [&] { return frame->focus_report(report.id, report.outcome); };
+                    if (app_message message { call_app(u8"The focus report factory threw an exception.", make) }; message.empty() == false)
                         host_->post_app_message(std::move(message));
+                }
         }
 
         // --- popup ---
@@ -2771,7 +2775,7 @@ namespace luil::ios {
             }
             for (auto& old : previous)
                 if (old.anchor.empty() == false && std::none_of(overlays_.begin(), overlays_.end(), [&old](const auto& entry) { return entry.id == old.anchor; }))
-                    if (auto action { take_popup_dismiss_action(old.dismiss, old.requested, popup_dismiss_reason::anchor_closed) }; action.has_value())
+                    if (auto action { take_dismiss_action(old, popup_dismiss_reason::anchor_closed) }; action.has_value())
                         dispatch(std::move(*action));
             place_overlays();
             if (webviews_ != nullptr)
@@ -2808,13 +2812,17 @@ namespace luil::ios {
                     if (entry.reported_bounds != bounds)
                     {
                         entry.reported_bounds = bounds;
-                        if (app_message message { entry.placed(bounds) }; message.empty() == false)
+                        const auto make = [&] { return entry.placed(bounds); };
+                        if (app_message message { call_app(u8"The popup placement factory threw an exception.", make) }; message.empty() == false)
                             host_->post_app_message(std::move(message));
                     }
                 }
                 if (host_ != nullptr)
-                    if (app_message message { entry.metrics.take(entry.measured) }; message.empty() == false)
+                {
+                    const auto make = [&] { return entry.metrics.take(entry.measured); };
+                    if (app_message message { call_app(u8"The popup metrics factory threw an exception.", make) }; message.empty() == false)
                         host_->post_app_message(std::move(message));
+                }
             }
             router_.set_areas(std::move(areas));
         }
@@ -2872,6 +2880,12 @@ namespace luil::ios {
             return found != overlays_.end() ? &*found : nullptr;
         }
 
+        // 그 popup에 닫을지 묻는다. 던지면 닫지 않는 답으로 보고 나머지 popup에 이어 묻는다.
+        [[nodiscard]] static std::optional<input_action> take_dismiss_action(overlay_entry& entry, const popup_dismiss_reason reason)
+        {
+            return call_app(u8"The popup dismiss factory threw an exception.", [&] { return take_popup_dismiss_action(entry.dismiss, entry.requested, reason); });
+        }
+
         // 닫힘 계기 하나를 popup들에 묻는다. 하나라도 닫자는 메시지를 냈으면 참이다.
         bool dismiss_popups(const popup_dismiss_reason reason)
         {
@@ -2886,7 +2900,7 @@ namespace luil::ios {
                 for (auto position { overlays_.rbegin() }; position != overlays_.rend(); ++position)
                     if (position->anchor.empty() == false)
                     {
-                        if (auto action { take_popup_dismiss_action(position->dismiss, position->requested, reason) }; action.has_value())
+                        if (auto action { take_dismiss_action(*position, reason) }; action.has_value())
                         {
                             dispatch(std::move(*action));
                             return true;
@@ -2894,7 +2908,7 @@ namespace luil::ios {
                         return false;
                     }
             for (overlay_entry& entry : overlays_)
-                if (std::optional<input_action> action { take_popup_dismiss_action(entry.dismiss, entry.requested, reason) }; action.has_value())
+                if (std::optional<input_action> action { take_dismiss_action(entry, reason) }; action.has_value())
                 {
                     dispatch(std::move(*action));
                     dismissed = true;
