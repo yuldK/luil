@@ -1,10 +1,13 @@
 #include "macos/clipboard_picture.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #import <AppKit/AppKit.h>
 
 #include <cstring>
+#include <string>
+#include <utility>
 
 // 붙여넣기 그림의 크기를 헤더로만 보는 규칙과, PNG로 옮길 때의 방향이다. 시스템 클립보드는 건드리지 않는다.
 TEST_CASE("Apple clipboard pictures are measured from their headers", "[macos][clipboard-picture]")
@@ -98,4 +101,43 @@ TEST_CASE("Apple clipboard pictures are turned upright when moved to PNG", "[mac
 
     NSData* const text { [@"not a picture" dataUsingEncoding:NSUTF8StringEncoding] };
     REQUIRE(luil::macos::upright_png_of_picture(text) == nil);
+}
+
+// ImageIO의 방향 변환은 해상도 비까지 픽셀에 적용한다. 가로·세로 해상도가 다른 그림도 저장된 픽셀 수 그대로 옮겨야 한다.
+TEST_CASE("Apple clipboard pictures keep their pixel count when the two resolutions differ", "[macos][clipboard-picture]")
+{
+    NSString* const type { GENERATE(0, 1) == 0 ? @"public.tiff" : @"public.jpeg" };
+    const int orientation { GENERATE(1, 6) };
+    const auto [horizontal, vertical] { GENERATE(std::pair { 72, 144 }, std::pair { 300, 72 }) };
+    CAPTURE(std::string { type.UTF8String }, orientation, horizontal, vertical);
+    NSBitmapImageRep* const representation { [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:nullptr
+                                                                                     pixelsWide:80
+                                                                                     pixelsHigh:40
+                                                                                  bitsPerSample:8
+                                                                                samplesPerPixel:4
+                                                                                       hasAlpha:YES
+                                                                                       isPlanar:NO
+                                                                                 colorSpaceName:NSDeviceRGBColorSpace
+                                                                                    bytesPerRow:0
+                                                                                   bitsPerPixel:0]
+    };
+    NSMutableData* const encoded { [NSMutableData data] };
+    CGImageDestinationRef const destination { CGImageDestinationCreateWithData((__bridge CFMutableDataRef)encoded, (__bridge CFStringRef)type, 1, nullptr) };
+    REQUIRE(destination != nullptr);
+    NSDictionary* const properties {
+        @{
+            (__bridge NSString*)kCGImagePropertyDPIWidth : @(horizontal),
+            (__bridge NSString*)kCGImagePropertyDPIHeight : @(vertical),
+            (__bridge NSString*)kCGImagePropertyOrientation : @(orientation),
+        }
+    };
+    CGImageDestinationAddImage(destination, representation.CGImage, (__bridge CFDictionaryRef)properties);
+    REQUIRE(CGImageDestinationFinalize(destination));
+    CFRelease(destination);
+
+    NSData* const png { luil::macos::upright_png_of_picture(encoded) };
+    REQUIRE(png != nil);
+    NSBitmapImageRep* const moved { [NSBitmapImageRep imageRepWithData:png] };
+    CHECK(moved.pixelsWide == (orientation == 6 ? 40 : 80));
+    CHECK(moved.pixelsHigh == (orientation == 6 ? 80 : 40));
 }
