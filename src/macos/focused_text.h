@@ -70,4 +70,17 @@ namespace luil::macos {
         std::optional<answer> answered_ {};
         bool interrupted_ { false };
     };
+
+    // 누름·하드웨어 키·활성 상실·편집 메뉴에 앞서 서 있는 조합을 확정한다. iOS host가 `android::ime_session`으로 부른다.
+    //  - 칸이 글을 답하다 던지면 조합을 그대로 둔다. 그때의 읽기 전용 답 위에서 확정하면 편집은 앱에 가지 않는데 입력기의
+    //    문서에는 그 글이 남고, 칸이 다시 답해도 어긋난 채 이어진다. 다시 답할 때 맞추고, 초점이 떠나면 그 길로 확정한다.
+    template<typename session_type>
+    void commit_answered_composition(session_type& session, const text_input_host& host, const focused_text& text)
+    {
+        if (session.composing() == false)
+            return;
+        static_cast<void>(host.committed_document());
+        if (text.interrupted() == false)
+            session.commit_composition();
+    }
 }

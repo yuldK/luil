@@ -1,3 +1,4 @@
+#include "android/android_text_input.h"
 #include "macos/focused_text.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -5,6 +6,8 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <utility>
+#include <vector>
 
 // 글을 묻다 던지는 칸을 다루는 규칙이다 (src/macos/focused_text.h). macOS와 iOS host가 함께 쓴다.
 namespace {
@@ -17,6 +20,44 @@ namespace {
     {
         throw std::runtime_error { "text" };
     }
+
+    // 글을 묻는 칸이 때로 던지는 host다. iOS host처럼 `focused_text`로 묻는다.
+    class throwing_field_host final : public luil::text_input_host
+    {
+    public:
+        std::optional<luil::text_input_target> focused_text_target() const override
+        {
+            return luil::text_input_target { 1 };
+        }
+
+        luil::text_input_document committed_document() const override
+        {
+            const auto ask = [this]() -> answer { return throwing ? throwing_answer() : answer { luil::text_input_snapshot { .text = text, .caret = text.size(), .anchor = text.size(), .applied_sequence = applied } }; };
+            return field.read(name_field, ask, [] {});
+        }
+
+        std::optional<luil::rect_f> text_rect(const luil::text_input_document&, std::size_t, std::size_t) const override
+        {
+            return std::nullopt;
+        }
+
+        void post_composition(luil::text_composition_event event) override
+        {
+            composing = event.composing;
+        }
+
+        void post_edit(luil::text_edit_request request) override
+        {
+            edits.push_back(std::move(request));
+        }
+
+        mutable luil::macos::focused_text field {};
+        std::u8string text { u8"가" };
+        std::uint64_t applied { 0 };
+        bool throwing { false };
+        bool composing { false };
+        std::vector<luil::text_edit_request> edits {};
+    };
 }
 
 TEST_CASE("the focused text is read from its element", "[macos][ios][ime]")
@@ -88,4 +129,35 @@ TEST_CASE("a field that throws for its text is neither writable nor exposed", "[
         CHECK_FALSE(text.interrupted());
     }
 
+}
+
+TEST_CASE("a composition is committed only while its field answers", "[macos][ios][ime]")
+{
+    throwing_field_host host {};
+    std::u8string shown {};
+    luil::android::ime_session session { host, { .set_state = [&shown](const luil::android::ime_state& state) { shown = state.text; } } };
+    session.synchronize();
+    session.accept({ u8"가나", { 6, 6 }, { 3, 6 } });
+    REQUIRE(session.composing());
+
+    // 칸이 던지는 동안의 누름이다. 확정을 버리지 않고 조합을 둔다.
+    host.throwing = true;
+    luil::macos::commit_answered_composition(session, host, host.field);
+    CHECK(session.composing());
+    CHECK(host.composing);
+    CHECK(host.edits.empty());
+
+    // 다시 답하면 조합이 이어지고, 다음 확정은 앱에 닿는다.
+    host.throwing = false;
+    session.synchronize();
+    CHECK(session.composing());
+    luil::macos::commit_answered_composition(session, host, host.field);
+    CHECK_FALSE(session.composing());
+    CHECK_FALSE(host.composing);
+    REQUIRE(host.edits.size() == 1);
+    CHECK(host.edits.front().text == u8"가나");
+    host.text = u8"가나";
+    host.applied = host.edits.front().sequence;
+    session.synchronize();
+    CHECK(shown == u8"가나");
 }
