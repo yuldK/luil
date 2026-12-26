@@ -477,6 +477,7 @@ luil_add_source_filter(luil_core_files "app"
     "${public_headers}/app/date_picker_popup.h"
     "${public_headers}/app/notification.h"
     "${public_headers}/app/file_dialog.h"
+    host/app_call_guard.h
     host/file_dialog_gate.h
     "${public_headers}/app/file_watcher.h"
     "${public_headers}/app/app_host.h"
@@ -987,6 +988,7 @@ if(LUIL_PLATFORM STREQUAL "android")
         android/android_text_input.h
         android/android_window_control.cpp
         android/android_window_control.h
+        android/popup_dismiss_answer.h
         "${public_headers}/app/secret_store.h"
         android/secret_store_android.cpp
         android/secret_name_rules.h

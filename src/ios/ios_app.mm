@@ -150,7 +150,7 @@ namespace luil::ios {
             return std::chrono::steady_clock::now();
         }
 
-        // 앱의 delegate를 부른다. 던지면 `failure`를 진단으로 남기고 빈 값을 준다 (ios/app_call_guard.h).
+        // 앱의 함수를 부른다. 던지면 `failure`를 진단으로 남기고 빈 값을 준다 (host/app_call_guard.h).
         template<typename call_type>
         auto call_app(const char8_t* const failure, call_type&& call) noexcept
         {
