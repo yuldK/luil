@@ -88,11 +88,13 @@ namespace {
         return event.data == nullptr ? std::string {} : std::string { event.data->begin(), event.data->end() };
     }
 
-    [[nodiscard]] std::unique_ptr<websocket_client> connect(event_log& log, const std::u8string& url, websocket_client_config config = {}, const std::chrono::milliseconds connect_timeout = 3000ms)
+    // 되돌이 서버에 잇는 시험이라 시스템 proxy를 찾지 않는다. 기본값으로 잇는 것은 열고 주고받고 닫는 시험 하나가 본다.
+    [[nodiscard]] std::unique_ptr<websocket_client> connect(event_log& log, const std::u8string& url, websocket_client_config config = {}, const std::chrono::milliseconds connect_timeout = 3000ms,
+        const bool use_system_proxy = false)
     {
         config.deliver = [&log](websocket_event event) { log.push(std::move(event)); };
         std::u8string error {};
-        auto client { websocket_client::create({ .url = url, .connect_timeout = connect_timeout }, std::move(config), error) };
+        auto client { websocket_client::create({ .url = url, .connect_timeout = connect_timeout, .use_system_proxy = use_system_proxy }, std::move(config), error) };
         REQUIRE(client != nullptr);
         return client;
     }
@@ -166,7 +168,7 @@ TEST_CASE("macOS WebSocket echoes text, binary, empty, Korean, and large message
     websocket_test_server server {};
     REQUIRE(server.port() != 0);
     event_log log {};
-    auto client { connect(log, server.url("/echo")) };
+    auto client { connect(log, server.url("/echo"), {}, 3000ms, true) };
     REQUIRE(log.wait(opened_or_closed));
     REQUIRE(has_kind(log.snapshot(), websocket_event_kind::opened));
 
