@@ -26,6 +26,40 @@ namespace luil::macos {
         return placement;
     }
 
+    screen_rect first_window_bounds(
+        const screen_rect& requested, const int minimum_width, const int minimum_height, const std::span<const display_info> displays) noexcept
+    {
+        // 두 구간이 겹친 길이다. 떨어져 있으면 그 거리의 음수다.
+        const auto overlap = [](const int first, const int last, const int from, const int to) {
+            return static_cast<std::int64_t>(std::min(last, to)) - std::max(first, from);
+        };
+        const display_info* chosen { nullptr };
+        std::int64_t chosen_area { 0 };
+        std::int64_t chosen_distance { 0 };
+        for (const display_info& display : displays)
+        {
+            const std::int64_t across { overlap(requested.left, requested.right, display.bounds.left, display.bounds.right) };
+            const std::int64_t down { overlap(requested.top, requested.bottom, display.bounds.top, display.bounds.bottom) };
+            const std::int64_t area { std::max<std::int64_t>(across, 0) * std::max<std::int64_t>(down, 0) };
+            const std::int64_t distance { std::max<std::int64_t>(-across, 0) + std::max<std::int64_t>(-down, 0) };
+            if (chosen == nullptr || area > chosen_area || (area == chosen_area && distance < chosen_distance))
+            {
+                chosen = &display;
+                chosen_area = area;
+                chosen_distance = distance;
+            }
+        }
+        int width { requested.right - requested.left };
+        int height { requested.bottom - requested.top };
+        if (chosen == nullptr)
+            return { requested.left, requested.top, requested.left + std::max(width, minimum_width), requested.top + std::max(height, minimum_height) };
+        const screen_rect& work { chosen->work_area };
+        width = std::max(std::min(width, work.right - work.left), minimum_width);
+        height = std::max(std::min(height, work.bottom - work.top), minimum_height);
+        const auto [x, y] { clamp_popup_position(requested.left, requested.top, width, height, { work.left, work.top, work.right, work.bottom }) };
+        return { x, y, x + width, y + height };
+    }
+
     window_placement placement_to_return(zoom_memory& memory, const window_placement& current) noexcept
     {
         if (current.maximized)

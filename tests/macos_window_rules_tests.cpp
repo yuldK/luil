@@ -78,6 +78,27 @@ TEST_CASE("a saved main window placement is accepted only on a screen", "[macos]
     CHECK_FALSE(luil::macos::accepted_initial_placement(saved, 480, 320, {}).has_value());
 }
 
+TEST_CASE("a window without a saved place opens inside the work area", "[macos][window]")
+{
+    using luil::screen_rect;
+    using luil::macos::first_window_bounds;
+    const std::vector<luil::display_info> displays { two_displays() };
+    // 들어가는 창은 청한 그대로다.
+    CHECK(first_window_bounds({ 200, 300, 1160, 940 }, 480, 320, displays) == screen_rect { 200, 300, 1160, 940 });
+    // 밖으로 나간 만큼 안으로 민다. 메뉴 막대 아래에서 멈춘다.
+    CHECK(first_window_bounds({ -100, 0, 860, 640 }, 480, 320, displays) == screen_rect { 0, 50, 960, 690 });
+    // 작업 영역보다 크면 줄인다. 많이 걸친 화면의 작업 영역이다.
+    CHECK(first_window_bounds({ 100, 100, 3100, 2100 }, 480, 320, displays) == screen_rect { 0, 50, 2560, 1600 });
+    CHECK(first_window_bounds({ 2700, 100, 5700, 900 }, 480, 320, displays) == screen_rect { 2560, 100, 4480, 900 });
+    // 최소 크기보다 작으면 늘린 뒤 자리를 정한다.
+    CHECK(first_window_bounds({ 2300, 1500, 2400, 1550 }, 480, 320, displays) == screen_rect { 2080, 1280, 2560, 1600 });
+    // 최소 크기가 작업 영역보다 크면 넘치되 왼쪽 위가 맞는다.
+    CHECK(first_window_bounds({ 100, 100, 900, 700 }, 2800, 1700, displays) == screen_rect { 0, 50, 2800, 1750 });
+    // 어느 화면에도 걸치지 않으면 가까운 화면이다.
+    CHECK(first_window_bounds({ 5000, 100, 5900, 700 }, 480, 320, displays) == screen_rect { 3580, 100, 4480, 700 });
+    CHECK(first_window_bounds({ 10, 20, 110, 420 }, 480, 320, {}) == screen_rect { 10, 20, 490, 420 });
+}
+
 TEST_CASE("a zoomed window reports the place it returns to", "[macos][window]")
 {
     const luil::window_placement normal { 200, 300, 960, 640 };
