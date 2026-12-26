@@ -1,5 +1,6 @@
 #include "macos/webview_host.h"
 
+#include "host/app_call_guard.h"
 #include "host/webview_message_gate.h"
 #include "host/webview_origin.h"
 #include "host/webview_rules.h"
@@ -13,6 +14,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdio>
 #include <cstring>
 #include <optional>
 #include <string>
@@ -162,7 +164,9 @@ namespace {
             }
         }
         event.id = target->want.id;
-        luil::app_message message { target->want.on_event(std::move(event)) };
+        // 앱의 함수가 던지면 그 사건만 버린다. 예외가 WebKit의 콜백 밖으로 나가면 앱이 끝난다.
+        const auto make_message = [&] { return target->want.on_event(std::move(event)); };
+        luil::app_message message { luil::guard_app_call(make_message, [] { std::fputs("luil: The webview event handler threw an exception.\n", stderr); }) };
         if (message.empty() == false)
             (**deliver)(std::move(message));
     }

@@ -1830,7 +1830,8 @@ namespace luil::macos {
         {
             if (host_ == nullptr || environment_.delegate == nullptr || stopped_)
                 return;
-            if (app_message message { environment_.delegate->make_permission_message(permission, state) }; message.empty() == false)
+            const auto make = [&] { return environment_.delegate->make_permission_message(permission, state); };
+            if (app_message message { call_app(u8"The permission delegate threw an exception.", make) }; message.empty() == false)
                 host_->post_app_message(std::move(message));
         }
 
@@ -1838,8 +1839,9 @@ namespace luil::macos {
         void complete_file_dialog(const file_dialog_result& result)
         {
             const file_dialog_completion completion { file_dialog_gate_, []() noexcept {} };
+            const auto make = [&] { return environment_.delegate->make_file_dialog_message(result); };
             if (host_ != nullptr && environment_.delegate != nullptr && stopped_ == false)
-                host_->post_file_dialog_message(environment_.delegate->make_file_dialog_message(result));
+                host_->post_file_dialog_message(call_app(u8"The file dialog delegate threw an exception.", make));
         }
 
         void on_timer()
@@ -2498,14 +2500,14 @@ namespace luil::macos {
                 surface.reported_reduce_motion = system_.reduce_motion;
                 window_metrics metrics { make_window_metrics(width, height, surface.scale) };
                 metrics.reduce_motion = system_.reduce_motion;
-                return environment_.delegate->make_metrics_message(metrics);
+                return call_app(u8"The window metrics delegate threw an exception.", [&] { return environment_.delegate->make_metrics_message(metrics); });
             }
             if (surface.want.metrics == nullptr)
                 return {};
             surface.reported_width = width;
             surface.reported_height = height;
             surface.reported_scale = surface.scale;
-            return surface.want.metrics(width, height, surface.scale);
+            return call_app(u8"The window metrics factory threw an exception.", [&] { return surface.want.metrics(width, height, surface.scale); });
         }
 
         void post_metrics(native_surface& surface)
@@ -2557,7 +2559,8 @@ namespace luil::macos {
                 if (surface.reported_placement == placement)
                     return;
                 surface.reported_placement = placement;
-                if (app_message message { window_delegate_->make_window_placement_message(placement) }; message.empty() == false)
+                const auto make = [&] { return window_delegate_->make_window_placement_message(placement); };
+                if (app_message message { call_app(u8"The window placement delegate threw an exception.", make) }; message.empty() == false)
                     host_->post_app_message(std::move(message));
                 return;
             }
@@ -2578,7 +2581,8 @@ namespace luil::macos {
             if (surface.want.placement == nullptr || surface.reported_placement == placement)
                 return;
             surface.reported_placement = placement;
-            if (app_message message { surface.want.placement(placement) }; message.empty() == false)
+            const auto make = [&] { return surface.want.placement(placement); };
+            if (app_message message { call_app(u8"The window placement factory threw an exception.", make) }; message.empty() == false)
                 host_->post_app_message(std::move(message));
         }
 
@@ -2805,7 +2809,8 @@ namespace luil::macos {
         {
             if (environment_.delegate == nullptr || host_ == nullptr)
                 return;
-            if (app_message message { environment_.delegate->make_lifecycle_message(lifecycle) }; message.empty() == false)
+            const auto make = [&] { return environment_.delegate->make_lifecycle_message(lifecycle); };
+            if (app_message message { call_app(u8"The lifecycle delegate threw an exception.", make) }; message.empty() == false)
                 host_->post_app_message(std::move(message));
         }
 
@@ -3057,8 +3062,7 @@ namespace luil::macos {
             for (const app_host::ui_command_request& request : host_->take_ui_command_requests())
                 execute_command(request.command, request.from_app);
             for (const app_ui_command& command : host_->take_app_ui_commands())
-                if (environment_.delegate != nullptr)
-                    environment_.delegate->execute_app_ui_command(*host_, command);
+                run_app_command(command);
             for (const clipboard_request& request : host_->take_clipboard_requests())
                 execute_clipboard(request);
             for (capture_command& request : host_->take_capture_requests())
@@ -3289,7 +3293,7 @@ namespace luil::macos {
             surface.cursor_hidden = false;
             NSCursor* resolved { nil };
             if (config_.resolve_cursor != nullptr)
-                resolved = (__bridge NSCursor*)config_.resolve_cursor(cursor);
+                resolved = (__bridge NSCursor*)call_app(u8"The cursor resolver threw an exception.", [&] { return config_.resolve_cursor(cursor); });
             [(resolved != nil ? resolved : cursor_for(cursor)) set];
         }
 
@@ -3366,8 +3370,11 @@ namespace luil::macos {
             }
             if (frame != nullptr && frame->focus_report != nullptr)
                 for (const focus_request_tracker::report& report : step.reports)
-                    if (app_message message { frame->focus_report(report.id, report.outcome) }; message.empty() == false)
+                {
+                    const auto make = [&] { return frame->focus_report(report.id, report.outcome); };
+                    if (app_message message { call_app(u8"The focus report factory threw an exception.", make) }; message.empty() == false)
                         host_->post_app_message(std::move(message));
+                }
         }
 
         // frame이 바뀌면 창·popup·웹뷰를 거기에 맞춘다. 같은 frame이면 전역 단축키만 맞춘다.
@@ -3655,7 +3662,8 @@ namespace luil::macos {
             if (surface.main() == false && surface.reported_backdrop.has_value() == false && requested == window_backdrop::none)
                 return;
             surface.reported_backdrop = report;
-            if (app_message message { window_delegate_->make_backdrop_message(report) }; message.empty() == false)
+            const auto make = [&] { return window_delegate_->make_backdrop_message(report); };
+            if (app_message message { call_app(u8"The backdrop delegate threw an exception.", make) }; message.empty() == false)
                 host_->post_app_message(std::move(message));
         }
 
@@ -3777,7 +3785,8 @@ namespace luil::macos {
             if (frame == nullptr || frame->displays == nullptr || host_ == nullptr || (displays_reported_ && changed == false))
                 return;
             displays_reported_ = true;
-            if (app_message message { frame->displays(current_displays()) }; message.empty() == false)
+            const auto make = [&] { return frame->displays(current_displays()); };
+            if (app_message message { call_app(u8"The display report factory threw an exception.", make) }; message.empty() == false)
                 host_->post_app_message(std::move(message));
         }
 
@@ -4102,7 +4111,7 @@ namespace luil::macos {
                 const bool anchor_gone { state.system.has_value() ? system_anchor_button(*state.system) == nil
                                                                   : state.anchor.empty() == false && find_any_surface(state.anchor) == nullptr };
                 if (anchor_gone)
-                    if (auto action { take_popup_dismiss_action(state.dismiss, state.requested, popup_dismiss_reason::anchor_closed) }; action.has_value())
+                    if (auto action { take_dismiss_action(state, popup_dismiss_reason::anchor_closed) }; action.has_value())
                         dispatch(std::move(*action));
             }
             // 자식 판부터 거둔다.
@@ -4314,8 +4323,11 @@ namespace luil::macos {
 
             // 실제 크기·배율을 알린다 (`ui_popup::metrics`). 같은 값이면 알리지 않는다 — 항목이 옮겨 자리만 바뀐 것은 알릴 일이 아니다.
             if (host_ != nullptr)
-                if (app_message message { state.metrics.take(measured) }; message.empty() == false)
+            {
+                const auto make = [&] { return state.metrics.take(measured); };
+                if (app_message message { call_app(u8"The popup metrics factory threw an exception.", make) }; message.empty() == false)
                     host_->post_app_message(std::move(message));
+            }
             // 작업 영역에 맞춘 최종 자리를 앵커 기준 논리 픽셀로 알린다 (`ui_popup::placed`).
             if (state.placed != nullptr && host_ != nullptr)
             {
@@ -4324,7 +4336,8 @@ namespace luil::macos {
                 if (state.reported_bounds != bounds)
                 {
                     state.reported_bounds = bounds;
-                    if (app_message message { state.placed(bounds) }; message.empty() == false)
+                    const auto make = [&] { return state.placed(bounds); };
+                    if (app_message message { call_app(u8"The popup placement factory threw an exception.", make) }; message.empty() == false)
                         host_->post_app_message(std::move(message));
                 }
             }
@@ -4375,6 +4388,12 @@ namespace luil::macos {
             return find_popup(id);
         }
 
+        // 그 판에 닫을지 묻는다. 던지면 닫지 않는 답으로 보고 나머지 판에 이어 묻는다.
+        [[nodiscard]] static std::optional<input_action> take_dismiss_action(popup_state& state, const popup_dismiss_reason reason)
+        {
+            return call_app(u8"The popup dismiss factory threw an exception.", [&] { return take_popup_dismiss_action(state.dismiss, state.requested, reason); });
+        }
+
         // 닫힘 계기 하나를 popup들에 묻는다. 하나라도 닫자는 메시지를 냈으면 참이다.
         //  - Esc는 맨 위의 자식 popup 하나만 닫는다 (Android·Win32와 같다).
         //  - `system`이 거짓이면 시스템 항목 판과 그 사슬에는 묻지 않는다 (앱이 주 창을 숨긴 키 상실).
@@ -4386,7 +4405,7 @@ namespace luil::macos {
                     popup_state& state { *(*position)->popup };
                     if (state.anchor.empty() || find_surface(state.anchor) != nullptr)
                         continue;
-                    if (auto action { take_popup_dismiss_action(state.dismiss, state.requested, reason) }; action.has_value())
+                    if (auto action { take_dismiss_action(state, reason) }; action.has_value())
                     {
                         dispatch(std::move(*action));
                         return true;
@@ -4397,7 +4416,7 @@ namespace luil::macos {
             for (std::unique_ptr<native_surface>& popup : popups_)
                 if (system == false && system_rooted(*popup))
                     continue;
-                else if (std::optional<input_action> action { take_popup_dismiss_action(popup->popup->dismiss, popup->popup->requested, reason) }; action.has_value())
+                else if (std::optional<input_action> action { take_dismiss_action(*popup->popup, reason) }; action.has_value())
                 {
                     dispatch(std::move(*action));
                     dismissed = true;
@@ -4605,8 +4624,8 @@ namespace luil::macos {
                 host_->post_app_message(std::move(*message));
             else if (const auto* const command { std::get_if<ui_command>(&action) }; command != nullptr)
                 execute_command(*command);
-            else if (const auto* const command { std::get_if<app_ui_command>(&action) }; command != nullptr && environment_.delegate != nullptr)
-                environment_.delegate->execute_app_ui_command(*host_, *command);
+            else if (const auto* const command { std::get_if<app_ui_command>(&action) }; command != nullptr)
+                run_app_command(*command);
             else if (const auto* const copy { std::get_if<clipboard_copy_request>(&action) }; copy != nullptr)
                 execute_clipboard(*copy);
             else if (const auto* const paste { std::get_if<clipboard_paste_request>(&action) }; paste != nullptr)
@@ -4621,6 +4640,14 @@ namespace luil::macos {
                 execute_capture(*shot);
             else if (const auto* const record { std::get_if<record_request>(&action) }; record != nullptr)
                 execute_record(*record);
+        }
+
+        // 명령마다 거둔다. 새면 함께 꺼낸 나머지 명령을 잃는다.
+        void run_app_command(const app_ui_command& command)
+        {
+            if (host_ == nullptr || environment_.delegate == nullptr)
+                return;
+            call_app(u8"The app UI command delegate threw an exception.", [&] { environment_.delegate->execute_app_ui_command(*host_, command); });
         }
 
         // 클립보드 요청이다 (macos/macos_clipboard.h). 텍스트 칸의 붙여넣기는 그 칸의 insert 편집으로 보낸다.
@@ -4751,7 +4778,8 @@ namespace luil::macos {
                 return;
             reported_clipboard_sequence_ = sequence;
             const clipboard_change change { owned_clipboard_sequence_ == sequence, sequence, clipboard_has_files(), clipboard_has_image() };
-            if (app_message message { environment_.delegate->make_clipboard_changed_message(change) }; message.empty() == false)
+            const auto make = [&] { return environment_.delegate->make_clipboard_changed_message(change); };
+            if (app_message message { call_app(u8"The clipboard change delegate threw an exception.", make) }; message.empty() == false)
                 host_->post_app_message(std::move(message));
         }
 
