@@ -871,7 +871,7 @@ namespace luil::ios {
             const webview_post_verdict verdict { judge_webview_post(target.want.post_origin, from_ns_string(document.absoluteString), loading) };
             if (verdict != webview_post_verdict::send)
                 report_simple(&target, &deliver_, webview_event_kind::post_message_dropped, url_text(document), std::u8string { webview_post_drop_reason(verdict) }, false, {});
-            // 다리가 그 값을 `message` 사건의 `data`로 낸다. JSON이 아닌 글은 보내지 않는다 (macos/webview_post.h).
+            // 다리가 그 값을 `message` 사건의 `data`로 낸다. JSON이 아닌 글은 보내지 않고 알린다 (macos/webview_post.h).
             else if (const std::optional<std::u8string> script { macos::webview_post_script(target.want.post_message, target.want.post_origin) }; script.has_value())
             {
                 // `loadRequest:` 뒤 delegate가 시작을 알리기 전에는 `URL`만 보고 갈 곳의 출처로 읽는다. 그때는 script가 앞 문서에서
@@ -887,6 +887,8 @@ namespace luil::ios {
                                     std::u8string { webview_post_drop_reason(webview_post_verdict::origin_mismatch) }, false, {});
                               }];
             }
+            else
+                report_simple(&target, &deliver_, webview_event_kind::post_message_dropped, url_text(document), std::u8string { webview_post_drop_reason(webview_post_verdict::invalid_message) }, false, {});
         }
     }
 
