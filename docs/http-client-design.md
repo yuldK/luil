@@ -226,7 +226,7 @@ Windows의 HTTP client와 [WebSocket](selected-nodes.md#websocket-연결) 전송
 - **Cookie.** WinHTTP의 cookie 저장을 request handle마다 끈다. 받은 `Set-Cookie`는 response header에 남고, 다음 요청에도 redirect에도 다시 실리지 않는다. Cookie가 필요한 앱은 header를 읽어 `Cookie`를 직접 적는다. macOS 구현도 cookie 저장소를 두지 않는다.
 - **통합 인증.** `use_integrated_authentication`이 거짓(기본)이면 request handle의 자동 로그온 등급을 가장 높게 걸고 자동 인증 기능도 끈다. 서버나 proxy의 NTLM·Negotiate 요구에 답하지 않아 401·407이 그대로 response가 된다. 등급만으로는 모자란다 — 가장 높은 등급은 `localhost`나 IP 주소로 적은 서버에는 듣지 않는다.
 - **켠 client**는 WinHTTP의 기본 등급(중간)을 따른다. 로컬 인트라넷으로 판정한 곳에만 답하는 등급이지만 그 판정은 WinHTTP의 것(proxy 우회 대상)이고 redirect를 따라간 서버에도 적용되므로, 믿는 서버만 부르는 client에서 켠다. WebSocket은 `websocket_request::use_integrated_authentication`이 같은 일을 한다.
-- **다른 플랫폼.** macOS·iOS도 `use_integrated_authentication`을 읽는다. 저장소를 꺼도 `NSURLSession`은 Kerberos 티켓 같은 로그인 신원으로 Negotiate·NTLM 요구에 답할 수 있어, 거짓이면 delegate가 그 두 요구를 거절하고 참이면 기본 처리에 맡긴다. Android의 `HttpURLConnection`은 앱이 `java.net.Authenticator`를 설치하지 않으면 인증 요구에 스스로 답하지 않아 칸을 읽지 않는다. WebSocket의 칸(`websocket_request::use_integrated_authentication`)도 같다.
+- **다른 플랫폼.** macOS·iOS도 `use_integrated_authentication`을 읽는다. 저장소를 꺼도 `NSURLSession`은 Kerberos 티켓 같은 로그인 신원으로 Negotiate·NTLM 요구에 답할 수 있어, 거짓이면 delegate가 그 두 요구를 거절하고 참이면 기본 처리에 맡긴다. 다만 `NSURLSession`은 요구를 거절해도 요청을 다시 보내, macOS·iOS에서는 서버의 NTLM·Negotiate 요구(자격 없이 답하는 Basic·Digest 요구도)에 401을 돌려주기까지 같은 요청이 본문까지 두 번 이상 서버에 갈 수 있다. Android의 `HttpURLConnection`은 앱이 `java.net.Authenticator`를 설치하지 않으면 인증 요구에 스스로 답하지 않아 칸을 읽지 않는다. WebSocket의 칸(`websocket_request::use_integrated_authentication`)도 같다.
 
 request handle에 이 설정을 걸지 못하면 요청을 보내지 않고 `system_error`로 답한다.
 
