@@ -27,6 +27,11 @@ namespace luil::macos {
         return replaced;
     }
 
+    bool continues_composition(const text_input_target target, const text_field& field, const text_input_target focused_target, const text_field& focused_field) noexcept
+    {
+        return target == focused_target && field == focused_field;
+    }
+
     std::u8string_view fitting_text(const text_input_document& document, const std::u8string_view text) noexcept
     {
         return document.multiline ? text : single_line_paste_text(text);

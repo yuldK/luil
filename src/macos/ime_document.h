@@ -39,6 +39,10 @@ namespace luil::macos {
     // `[begin, end)`를 `text`로 바꾼 문서다 (UTF-8 byte). caret은 넣은 글의 끝에 서고 선택은 없다. 글을 넘는 자리는 끝으로 자른다.
     [[nodiscard]] text_input_document replace_text(const text_input_document& document, std::size_t begin, std::size_t end, std::u8string_view text);
 
+    // 서 있는 조합을 지금 초점 칸에서 이어 가는가. 거짓이면 그 칸의 글 위에 새로 세운다.
+    //  - 대상이 같아도 요소가 다르면 다른 칸이다. 그대로 이으면 앞 칸의 글이 새 칸에 보인다.
+    [[nodiscard]] bool continues_composition(text_input_target target, const text_field& field, text_input_target focused_target, const text_field& focused_field) noexcept;
+
     // 입력기가 준 글에서 그 칸에 넣을 부분이다. 한 줄 칸은 붙여넣기와 같은 규칙이다 (`single_line_paste_text`).
     [[nodiscard]] std::u8string_view fitting_text(const text_input_document& document, std::u8string_view text) noexcept;
 

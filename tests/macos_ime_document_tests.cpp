@@ -435,6 +435,18 @@ TEST_CASE("macOS IME range replacement leaves text the app changed meanwhile", "
     CHECK(draft.applied_sequence == 7);
 }
 
+TEST_CASE("macOS IME starts a new composition when the focus moves to another field", "[macos][ime]")
+{
+    const luil::text_input_target target { static_cast<luil::text_input_target>(1) };
+    const luil::text_input_target other { static_cast<luil::text_input_target>(2) };
+    CHECK(luil::macos::continues_composition(target, name_field, target, name_field));
+    // 같은 대상을 쓰는 다른 칸이다.
+    CHECK_FALSE(luil::macos::continues_composition(target, name_field, target, note_field));
+    CHECK_FALSE(luil::macos::continues_composition(target, name_field, other, name_field));
+    // 같은 요소라도 다른 표면의 것이면 다른 칸이다.
+    CHECK_FALSE(luil::macos::continues_composition(target, name_field, target, { u8"popup", name_field.element }));
+}
+
 TEST_CASE("macOS IME keeps line breaks out of a single-line field", "[macos][ime]")
 {
     luil::text_input_document document { u8"원문", 6, 6 };
