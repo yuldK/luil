@@ -52,6 +52,9 @@ namespace luil::win32 {
     using window_position [[deprecated("Removed in luil 0.2.0. Use luil::window_position.")]] = luil::window_position;
     using window_presentation [[deprecated("Removed in luil 0.2.0. Use luil::window_presentation.")]] = luil::window_presentation;
 #endif
+    // 창 자리 도우미 둘도 옮겼고 luil 0.2.0에서 함께 지운다. 함수의 using에는 표시를 달 수 없어 경고가 나지 않는다.
+    using luil::parse_window_position;
+    using luil::placement_in_screen_range;
 
     // platform 커서의 불투명 핸들이다.
     // 값은 Win32 HCURSOR지만 공개 API는 그 타입을 드러내지 않는다.
@@ -89,17 +92,6 @@ namespace luil::win32 {
     // 실행 파일 resource의 커서를 읽는다.
     // 실패하면 빈 핸들이다.
     [[nodiscard]] cursor_handle load_cursor_resource(int resource_id) noexcept;
-
-    // "x,y"를 창 자리로 읽는다 (십진 정수 둘, 음수 가능).
-    // 숫자가 아니거나 쉼표가 없으면 빈 값이다.
-    //  - 예제 셋이 `--position=` 인자를 같은 방식으로 읽으므로 식이 세 벌이 되지
-    //    않게 여기 둔다 (`parse_renderer_mode`와 같은 자리).
-    [[nodiscard]] std::optional<luil::window_position> parse_window_position(std::u8string_view text) noexcept;
-
-    // 배치의 좌표에 크기를 더한 끝(오른쪽·아래)이 32-bit 화면 좌표 범위 안인가다.
-    // `window_placement::valid()`는 크기가 양수인 것만 보므로, 손상된 저장값이
-    // 화면 사각형의 int 덧셈에서 넘치는 것은 적용하는 쪽이 이것으로 먼저 거른다.
-    [[nodiscard]] bool placement_in_screen_range(const luil::window_placement& placement) noexcept;
 
     // 시작에 실패했을 때(리소스 검증·창 생성) 사용자에게 내는 메시지 상자다.
     // 창도 delegate도 서기 전이라 값으로 받는다.
