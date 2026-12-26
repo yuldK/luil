@@ -81,6 +81,24 @@ namespace luil::macos {
     //  - `reported`는 마지막으로 알린 값이다. 한 번도 foreground를 알리지 않았으면 background를 내지 않는다.
     [[nodiscard]] std::optional<app_lifecycle> lifecycle_change(std::optional<app_lifecycle> reported, bool shown) noexcept;
 
+    // 앱 종료 요청(`applicationShouldTerminate:`)에 할 일이다.
+    enum class terminate_step
+    {
+        // 닫힘 훅에 묻는다. 끝낼지는 앱이 정한다.
+        ask_app,
+        // 훅을 거치지 않고 지금 거둔다. 세션 종료다.
+        quit_now,
+        // 이미 거두었거나 거두는 중이다. run loop만 다시 끝낸다.
+        end_run,
+    };
+
+    // `quitting`은 이미 거두기 시작했는가, `session_ending`은 로그아웃·재시작·시스템 종료인가다.
+    [[nodiscard]] terminate_step terminate_step_for(bool quitting, bool session_ending) noexcept;
+
+    // 할 일을 마친 뒤 AppKit이 지금 프로세스를 끝내도 되는가다. `closed`는 종료 저장까지 정리를 마쳤는가이고, 일을 마친 뒤에 읽는다.
+    //  - 보통의 종료는 언제나 거짓이다. `run_application`이 돌아오며 끝난다.
+    [[nodiscard]] bool terminate_allowed(bool session_ending, bool closed) noexcept;
+
     // popup 하나가 화면에 서는 자리다 (화면 픽셀).
     struct popup_screen_frame
     {
