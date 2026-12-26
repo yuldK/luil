@@ -49,12 +49,18 @@ namespace luil::macos {
             return {};
         }
 
-        // 초점은 텍스트 칸에 섰는데 tree에 그 요소가 없다. 글은 비었고, 여러 줄 칸인가는 그 칸의 마지막 답을 따른다.
-        //  - 한 줄 칸이라고 답하면 확정을 기다리는 동안 키 없이 온 여러 줄 글이 첫 줄만 남는다. 답한 적이 없으면 한 줄 칸으로 본다.
+        // 초점은 텍스트 칸에 섰는데 tree에 그 요소가 없다. 글은 비었고, 여러 줄 칸인가와 암호 칸인가는 그 칸의 마지막 답을 따른다.
+        //  - 한 줄 칸이라고 답하면 확정을 기다리는 동안 키 없이 온 여러 줄 글이 첫 줄만 남는다.
+        //  - 암호 칸이 아니라고 답하면 그동안 친 암호가 입력기로 가고 보안 입력이 꺼진다.
+        //  - 답한 적이 없으면 암호 칸이 아닌 한 줄 칸으로 본다.
         [[nodiscard]] text_input_document missing(const text_field& field) noexcept
         {
             text_input_document document { none() };
-            document.multiline = answered_.has_value() && answered_->field == field && answered_->multiline;
+            if (answered_.has_value() && answered_->field == field)
+            {
+                document.secret = answered_->secret;
+                document.multiline = answered_->multiline;
+            }
             return document;
         }
 

@@ -160,6 +160,25 @@ TEST_CASE("a field missing from the tree keeps whether it takes several lines", 
     CHECK(luil::macos::fitting_text(document, u8"나\n다") == u8"나\n다");
 }
 
+TEST_CASE("a field missing from the tree keeps whether it is secret", "[macos][ios][ime]")
+{
+    luil::macos::focused_text text {};
+    const auto report = [] {};
+    const auto secret = []() -> answer { return luil::text_input_snapshot { .text = u8"main", .secret = true }; };
+    const auto plain = []() -> answer { return luil::text_input_snapshot { .text = u8"main" }; };
+    CHECK_FALSE(text.missing(name_field).secret);
+    REQUIRE(text.read(name_field, secret, report).secret);
+    const luil::text_input_document missing { text.missing(name_field) };
+    CHECK(missing == luil::text_input_document {});
+    CHECK(missing.secret);
+    CHECK_FALSE(text.interrupted());
+    // 다른 칸과 초점이 없는 때는 그 답을 물려받지 않고, 같은 칸이 보통 칸이 되면 그것을 따른다.
+    CHECK_FALSE(text.missing(note_field).secret);
+    CHECK_FALSE(text.none().secret);
+    REQUIRE_FALSE(text.read(name_field, plain, report).secret);
+    CHECK_FALSE(text.missing(name_field).secret);
+}
+
 TEST_CASE("a composition is committed only while its field answers", "[macos][ios][ime]")
 {
     throwing_field_host host {};
