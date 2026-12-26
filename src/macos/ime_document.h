@@ -50,11 +50,33 @@ namespace luil::macos {
     // (`text_edit_request::base`).
     [[nodiscard]] text_edit_request replacement_request(text_input_target target, const text_input_document& base, const text_input_document& document, std::uint64_t sequence);
 
+    // 새 tree를 본 host가 조합에 할 일이다 (`committed_shadow::settle`).
+    enum class composition_step
+    {
+        keep,
+        // 조합 글은 그대로 두고 앱의 글과 caret 위로 옮긴다. 앱의 글이 남고 조합 글은 그 caret에 선다.
+        follow,
+        // 앱이 글을 바꿨다. 조합 글을 버린다.
+        discard,
+    };
+
+    struct composition_change
+    {
+        composition_step step { composition_step::keep };
+        // `follow`면 조합의 새 바탕이다.
+        text_input_document document {};
+    };
+
     // 확정했지만 아직 tree에 실려 돌아오지 않은 글이다.
     //  - 확정 편집은 logic thread를 거쳐 돌아온다. 입력기는 앞 음절의 확정과 다음 음절의 조합을 한 키에 이어서 보내므로, 그 사이의
     //    확정 글(tree)에는 방금 친 음절이 없다. 그 글 위에 조합을 세우면 앞 음절이 화면에서 사라진다.
     //  - host는 조합의 바탕이 이 글과 달라지면 앱이 글을 바꾼 것으로 보고 조합을 버린다. 그래서 늦게 돌아온 자기 입력을 앱의
     //    변경으로 답하지 않아야 한다. 답을 읽는 규칙은 Windows의 입력기 연결과 같다 (docs/concepts/text-input.md).
+    //  - Enter, 화살표, 붙여넣기처럼 결과를 미리 알 수 없는 입력은 그림자에 넣지 않고 그 답이 어느 tree까지에 실리는지만 안다.
+    //    답이 오기 전에 시작한 조합은 버리지 않고 답을 따라 옮긴다 (`settle`). 글자는 그림자에 넣고, 앱이 늦거나 거를 때를
+    //    위해 답도 같은 길로 기다린다.
+    //  - 앱이 어디까지 처리했는지는 앱 메시지의 표로 안다 (`app_host::post_app_message_ticketed`, `acquired_tree_ticket`). 앱의
+    //    협조가 필요 없다. 0은 표가 없다는 뜻이고, 그때는 번호와 시간만으로 가린다.
     class committed_shadow
     {
     public:
@@ -73,6 +95,24 @@ namespace luil::macos {
         // 조합을 거치지 않고 글자 경로로 보내는 글자다 (조합을 끝낸 Space, 영문, Backspace). `committed`는 보내기 전에 본 tree의 글이다.
         //  - 그 글자도 늦게 돌아온다. 그림자에 먼저 넣지 않으면 그 사이에 시작한 조합이 글자가 없는 글 위에 선다.
         void note_typed(const text_field& field, char32_t character, const text_input_document& committed, std::chrono::steady_clock::time_point now);
+        // `record`가 번호를 준 편집을 앱 메시지로 보냈다. `ticket`은 그 메시지의 표다.
+        void note_sent(std::uint64_t sequence, std::uint64_t ticket);
+        // 글자가 아닌 키를 tree로 보낸다 (Enter, 화살표, 단축키). 보내기 전에 부른다. `key`는 키에 단 표다 (`key_pressed_event::report_ticket`).
+        void note_key(const text_field& field, std::uint64_t key, std::chrono::steady_clock::time_point now);
+        // input thread가 그 키를 처리했다. 키가 낸 앱 메시지는 이미 앱의 inbox에 있다.
+        //  - 참이면 답이 어디까지 실리는지 알 표가 아직 없다. 조합이 이미 서 있으면 host는 조합 표시를 다시 보내 그 표를 준다
+        //    (`note_message`). 보내지 않으면 다음 조합 표시까지 앱의 변경을 키의 답으로 읽는다.
+        [[nodiscard]] bool note_key_report(std::uint64_t key) noexcept;
+        // host가 그 칸에 번호 없는 편집을 직접 보냈다 (붙여넣기, 잘라내기). 표가 0이면 보내지 못한 것이라 기다리지 않는다.
+        void note_unnumbered(const text_field& field, std::uint64_t ticket);
+        // host가 조합 표시를 앱 메시지로 보냈다. 앞서 처리된 키의 메시지는 모두 이 표보다 앞이다.
+        void note_message(std::uint64_t ticket) noexcept;
+        // 새 tree를 봤다. 조합을 어떻게 할지 답한다. `handled`는 `committed`를 실은 tree가 처리한 앱 메시지의 표다.
+        //  - `base`는 그 칸에서 조합 중이면 조합의 바탕이다. 조합이 없어도 부른다. 키의 답이 온 것을 여기서 안다.
+        //  - 글이 바탕과 다르면 앱이 바꾼 것이라 버린다. 다만 앞서 누른 키의 답이 아직이면 그 답으로 보고 따라간다.
+        //  - `follow`를 받은 host는 조합 표시를 다시 보낸다. 바뀐 것이 없는 `follow`도 있다 (표를 한 번 더 받으려는 것이다).
+        //  - caret만 옮겨졌으면 따라간다. 확정 글은 앱의 caret에 들어가므로, 옛 자리에 두면 그림자가 앱의 글과 어긋난다.
+        [[nodiscard]] composition_change settle(const text_field& field, const text_input_document* base, const text_input_document& committed, std::uint64_t handled, std::chrono::steady_clock::time_point now);
         // 입력기가 볼 글이다. 그 칸으로 보낸 입력이 돌아오지 않았으면 그림자, 아니면 `committed`(tree의 글)다.
         //  - 읽기 전용 칸은 늘 `committed`다. 그 칸으로 가는 편집은 버려진다.
         //  - `base`는 그 칸에서 조합 중이면 조합의 바탕이다. 앱이 글을 바꾸지 않은 동안은 바탕과 같은 글을 답한다. 기한이 지난 글자를
@@ -86,6 +126,22 @@ namespace luil::macos {
             std::uint64_t sequence { 0 };
             // 그 입력까지 적용한 글이다.
             std::u8string text {};
+            // 그 편집을 실은 앱 메시지의 표다. 모르면 0이다.
+            std::uint64_t ticket { 0 };
+        };
+        // 결과를 미리 알 수 없는 입력의 답을 기다리는 칸이다. 여럿이 겹치면 마지막 것만 든다.
+        struct unanswered_key
+        {
+            text_field field {};
+            // input thread의 처리를 기다리는 키다. 지났으면 0이다.
+            std::uint64_t key { 0 };
+            // 이 표까지 처리한 tree에는 답이 실려 있다. 아직 모르면 0이다.
+            std::uint64_t message { 0 };
+            // 알림이나 표를 기다리는 한도다. 입력 inbox가 버린 키에는 알림이 없고, 조합 표시를 앱 메시지로 옮기지 않는 정책에서는
+            // 표가 오지 않는다. 표를 받은 뒤에는 보지 않는다 — 그 표는 앱이 처리하면 반드시 돌아온다.
+            std::chrono::steady_clock::time_point deadline {};
+            // 글자도 쳤다. 글자에는 알림이 없어 조합 표시가 앱 inbox에 먼저 들 수 있다. 답이 온 뒤 표를 한 번 더 받는다.
+            bool typed { false };
         };
         struct pending_input
         {
@@ -110,8 +166,12 @@ namespace luil::macos {
         [[nodiscard]] progress progress_of(const text_field& field, const text_input_document& committed, std::chrono::steady_clock::time_point now, std::optional<std::u8string_view> base) const;
         // 그 칸의 기다림을 잇거나 새로 연다.
         [[nodiscard]] pending_input& open(const text_field& field, const text_input_document& committed, std::chrono::steady_clock::time_point now, std::optional<std::u8string_view> base);
+        [[nodiscard]] bool awaiting_key(const text_field& field) const;
 
         std::optional<pending_input> pending_ {};
+        std::optional<unanswered_key> key_ {};
+        // 마지막으로 본 tree가 처리한 앱 메시지의 표다.
+        std::uint64_t handled_ { 0 };
         std::uint64_t sequence_ { 0 };
     };
 }
