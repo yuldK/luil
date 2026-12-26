@@ -5023,8 +5023,12 @@ namespace luil::macos {
 
         [[nodiscard]] bool render(native_surface& surface)
         {
+            // 그림의 시각과 다음 기한은 그리기를 시작한 때에서 잰다. 그린 뒤에 재면 연속 애니메이션의 간격에 그리는 시간이 더해진다.
+            // 그리기가 간격보다 길면 기한이 이미 지나 있어 시계가 곧바로 울린다.
+            const std::chrono::steady_clock::time_point started { now() };
             prepared_frame prepared {};
             prepare(surface, prepared, true);
+            prepared.state.now = started;
             update_accessibility(surface, prepared.tree);
             const frame_state& state { prepared.state };
             const std::shared_ptr<const ui_tree>& tree { prepared.tree };
@@ -5054,11 +5058,10 @@ namespace luil::macos {
             surface.dirty = false;
 
             // 시간이 흘러야 바뀌는 그림(애니메이션·tooltip 지연·caret 깜빡임)의 다음 시각이다.
-            const auto time { now() };
-            const update_context update { .now = time, .reduce_motion = system_.reduce_motion };
+            const update_context update { .now = started, .reduce_motion = system_.reduce_motion };
             surface.update_deadline = tree != nullptr ? tree->next_update(update, state.interaction) : std::nullopt;
-            if (surface.update_deadline.has_value() && *surface.update_deadline <= time)
-                surface.update_deadline = time + continuous_repaint_interval;
+            if (surface.update_deadline.has_value() && *surface.update_deadline <= started)
+                surface.update_deadline = started + continuous_repaint_interval;
             return drawn;
         }
 
