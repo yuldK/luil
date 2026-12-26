@@ -71,12 +71,30 @@ namespace luil::win32 {
 
         ~engine()
         {
+            close();
+        }
+
+        // 자원을 놓고 처음 상태로 돌린다. 다시 열 수 있게 값까지 모두 비운다.
+        void close() noexcept
+        {
             if (end_observer != nil)
                 [NSNotificationCenter.defaultCenter removeObserver:end_observer];
             [player pause];
             if (item != nil && output != nil)
                 [item removeOutput:output];
             [player replaceCurrentItemWithPlayerItem:nil];
+            end_observer = nil;
+            player = nil;
+            item = nil;
+            output = nil;
+            ended->store(false);
+            timestamp_100ns = 0;
+            first_timestamp_100ns = 0;
+            frame = {};
+            first_frame = {};
+            error.clear();
+            state = media_state::empty;
+            prerolled.reset();
         }
 
         bool check(const bool succeeded, const key message, NSError* const failure = nil)
@@ -153,9 +171,10 @@ namespace luil::win32 {
 
     void video_frame_player::open(const std::filesystem::path& path)
     {
-        engine_.reset();
-        engine_ = std::make_unique<engine>();
         auto& e { *engine_ };
+        e.close();
+        // 앞 원본의 끝 알림이 도는 중이어도 새 원본에 닿지 않게 표지를 새로 세운다.
+        e.ended = std::make_shared<std::atomic<bool>>(false);
         e.state = media_state::opening;
         std::error_code path_error {};
         const auto absolute { std::filesystem::absolute(path, path_error) };
@@ -182,6 +201,11 @@ namespace luil::win32 {
                                                                      usingBlock:^(NSNotification*) {
                                                                          ended->store(true);
                                                                      }];
+    }
+
+    void video_frame_player::close() noexcept
+    {
+        engine_->close();
     }
 
     void video_frame_player::play()

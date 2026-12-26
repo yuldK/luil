@@ -369,6 +369,58 @@ TEST_CASE("video frames: missing and non-media files fail with a message", "[mac
     CHECK(empty.state() == luil::win32::media_state::failed);
 }
 
+TEST_CASE("video frames: a closed frame player is empty, repeats harmlessly, and opens and plays again", "[macos][media]")
+{
+    using luil::win32::media_state;
+    const scratch_folder folder {};
+    const std::filesystem::path clip { folder.path() / "clip.mp4" };
+    REQUIRE(write_video(clip, 12));
+    luil::win32::video_frame_player player {};
+    const auto run_until = [&](const std::function<bool()>& done) {
+        const auto deadline { std::chrono::steady_clock::now() + 3s };
+        while (done() == false && std::chrono::steady_clock::now() < deadline)
+        {
+            player.update();
+            static_cast<void>(CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.004, true));
+        }
+    };
+    const auto check_empty = [&player] {
+        CHECK(player.state() == media_state::empty);
+        CHECK_FALSE(player.image().valid());
+        CHECK(player.error().empty());
+        CHECK_FALSE(player.needs_tick());
+        CHECK(player.position().count() == 0);
+        CHECK(player.frame_timestamp_100ns() == 0);
+    };
+    const auto open_and_play = [&] {
+        player.open(clip);
+        run_until([&] { return player.needs_tick() == false; });
+        REQUIRE(player.state() == media_state::ready);
+        CHECK(player.image().valid());
+        player.play();
+        CHECK(player.state() == media_state::playing);
+    };
+
+    player.close();
+    check_empty();
+    open_and_play();
+    player.close();
+    check_empty();
+    player.close();
+    player.play();
+    player.stop();
+    player.update();
+    check_empty();
+    open_and_play();
+    player.close();
+
+    player.open(folder.path() / "missing.mp4");
+    run_until([&] { return player.needs_tick() == false; });
+    REQUIRE(player.state() == media_state::failed);
+    player.close();
+    check_empty();
+}
+
 TEST_CASE("media: open, muted play, pause, seek, end, rewind, and stop without later callbacks", "[macos][media]")
 {
     using luil::win32::media_state;
