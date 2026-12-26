@@ -516,7 +516,8 @@ TEST_CASE("Changes after a create or a rename come as modified despite the flags
     const scratch_folder folder {};
     recorder sink {};
     const auto watcher { make_watcher(test_config(sink)) };
-    static_cast<void>(add(*watcher, folder.text(), luil::file_watch_scope::folder));
+    const luil::file_watch_ticket ticket { add(*watcher, folder.text(), luil::file_watch_scope::folder) };
+    watch_marker marker { *watcher, sink };
 
     write_file(folder.file(u8"a.txt"), "one");
     REQUIRE(sink.wait_change(change(file_change_kind::created, u8"a.txt")));
@@ -535,8 +536,8 @@ TEST_CASE("Changes after a create or a rename come as modified despite the flags
     std::filesystem::remove(folder.file(u8"b.txt"));
     write_file(folder.file(u8"b.txt"), "four");
     REQUIRE(sink.wait([](const std::vector<file_change_batch>& batches) { return batches.empty() == false; }));
-    std::this_thread::sleep_for(200ms);
-    const std::vector<file_change> seen { sink.changes() };
+    REQUIRE(marker.arrive());
+    const std::vector<file_change> seen { sink.changes_of(ticket) };
     REQUIRE(seen.size() == 1);
     REQUIRE(seen.front() == change(file_change_kind::modified, u8"b.txt"));
 }
