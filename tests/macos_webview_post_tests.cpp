@@ -55,6 +55,19 @@ TEST_CASE("text that is not one JSON value is not turned into a script", "[macos
     CHECK_FALSE(luil::macos::webview_post_script(broken, target_origin).has_value());
 }
 
+TEST_CASE("text with a NUL is not one JSON value even when the part before it is", "[macos][webview]")
+{
+    using namespace std::string_view_literals;
+    // JSON 문법 검사는 NUL을 글의 끝으로 읽는다. 셋째는 NUL 뒤가 UTF-8이 아니라 script로 적을 수도 없다.
+    const std::u8string broken_tail { u8'9', u8'1', char8_t {}, static_cast<char8_t>(0xff) };
+    for (const std::u8string_view text : { u8"91\0{}"sv, u8"[1]\0"sv, std::u8string_view { broken_tail }, u8"\0"sv, u8"\"a\0b\""sv })
+    {
+        std::optional<std::u8string> script {};
+        CHECK_NOTHROW(script = luil::macos::webview_post_script(text, target_origin));
+        CHECK_FALSE(script.has_value());
+    }
+}
+
 TEST_CASE("a script is made only for a named target origin and checks it inside the document", "[macos][webview]")
 {
     CHECK_FALSE(luil::macos::webview_post_script(u8"1").has_value());

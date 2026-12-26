@@ -25,6 +25,9 @@ namespace luil::macos {
         const std::optional<std::u8string> condition { document_condition(post_origin) };
         if (condition.has_value() == false)
             return std::nullopt;
+        // JSON에는 NUL이 그대로 들지 않는다. 문법 검사는 NUL을 글의 끝으로 읽어 그 앞만 보므로 먼저 거른다.
+        if (json.find(char8_t {}) != std::u8string_view::npos)
+            return std::nullopt;
         const std::string text { json.begin(), json.end() };
         if (nlohmann::json::accept(text) == false)
             return std::nullopt;
