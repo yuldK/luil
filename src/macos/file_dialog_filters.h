@@ -11,7 +11,8 @@ namespace luil::macos {
     // 패널에 거는 거르개다. AppKit을 모르는 값 규칙이라 다른 플랫폼에서도 시험한다.
     struct panel_filter
     {
-        // 점과 별표를 뗀 확장자들이다. 비었으면 거르지 않는다. 저장 패널은 확장자 없이 쓴 이름에 첫 항목을 붙인다.
+        // 점과 별표를 뗀 확장자들이다. 비었으면 거르지 않는다. 저장 패널은 확장자 없이 쓴 이름에 첫 항목이
+        // 가리키는 형식의 대표 확장자를 붙인다 (`jpg`를 주면 `jpeg`가 붙을 수 있다).
         std::vector<std::u8string> extensions {};
         // 목록에 없는 확장자도 받는다. 시스템이 아는 확장자면 저장 패널이 쓴 그대로 둘지 먼저 묻는다.
         bool other_extensions_allowed { false };
