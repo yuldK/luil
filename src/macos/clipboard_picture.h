@@ -39,15 +39,41 @@ namespace luil::macos {
         return columns > max_pixels / rows ? picture_extent::over_limit : picture_extent::within_limit;
     }
 
-    // 원본의 방향 태그를 픽셀에 적용해 PNG로 옮긴다. 못 옮기면 nil이다.
+    // ImageIO의 방향 변환(`kCGImageSourceCreateThumbnailWithTransform`)은 가로·세로 해상도의 비까지 픽셀에 적용해, 두 해상도가
+    // 다른 TIFF·JPEG의 픽셀 수가 바뀐다. 그런 그림은 두 해상도를 같게 적은 사본을 지어 답한다. 그 밖에는 원본 그대로다.
+    //  - 받은 `source`는 이 함수가 놓거나 그대로 돌려준다. 답은 받은 쪽이 놓는다.
+    [[nodiscard]] inline CGImageSourceRef without_pixel_aspect(CGImageSourceRef const source)
+    {
+        NSDictionary* const properties { CFBridgingRelease(CGImageSourceCopyPropertiesAtIndex(source, 0, nullptr)) };
+        NSNumber* const horizontal { properties[(__bridge NSString*)kCGImagePropertyDPIWidth] };
+        NSNumber* const vertical { properties[(__bridge NSString*)kCGImagePropertyDPIHeight] };
+        if (horizontal == nil || vertical == nil || [horizontal isEqualToNumber:vertical])
+            return source;
+        NSMutableData* const copy { [NSMutableData data] };
+        CGImageDestinationRef const destination { CGImageDestinationCreateWithData((__bridge CFMutableDataRef)copy, CFSTR("public.tiff"), 1, nullptr) };
+        if (destination == nullptr)
+            return source;
+        NSDictionary* const square { @{ (__bridge NSString*)kCGImagePropertyDPIWidth : @72, (__bridge NSString*)kCGImagePropertyDPIHeight : @72 } };
+        CGImageDestinationAddImageFromSource(destination, source, 0, (__bridge CFDictionaryRef)square);
+        const bool written { CGImageDestinationFinalize(destination) };
+        CFRelease(destination);
+        CGImageSourceRef const evened { written ? CGImageSourceCreateWithData((__bridge CFDataRef)copy, nullptr) : nullptr };
+        if (evened == nullptr)
+            return source;
+        CFRelease(source);
+        return evened;
+    }
+
+    // 원본의 방향 태그를 픽셀에 적용해 PNG로 옮긴다. 못 옮기면 nil이다. 픽셀 수는 원본 그대로다.
     //  - 새 PNG에는 방향 정보를 싣지 않아, 저장된 대로 펴면 방향 태그가 있는 그림이 눕는다. `CGImageSourceCreateImageAtIndex`는
     //    방향을 적용하지 않으므로 thumbnail 길을 쓴다. 최대 크기를 주지 않으면 원본 크기 그대로다.
     //  - 픽셀을 모두 펴므로 `extent_of_picture`로 상한을 먼저 본다.
     [[nodiscard]] inline NSData* upright_png_of_picture(NSData* const encoded)
     {
-        CGImageSourceRef const source { CGImageSourceCreateWithData((__bridge CFDataRef)encoded, nullptr) };
-        if (source == nullptr)
+        CGImageSourceRef const original { CGImageSourceCreateWithData((__bridge CFDataRef)encoded, nullptr) };
+        if (original == nullptr)
             return nil;
+        CGImageSourceRef const source { without_pixel_aspect(original) };
         NSDictionary* const options { @{ (__bridge NSString*)kCGImageSourceCreateThumbnailFromImageAlways : @YES, (__bridge NSString*)kCGImageSourceCreateThumbnailWithTransform : @YES } };
         CGImageRef const picture { CGImageSourceCreateThumbnailAtIndex(source, 0, (__bridge CFDictionaryRef)options) };
         CFRelease(source);
