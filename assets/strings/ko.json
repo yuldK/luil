@@ -149,6 +149,7 @@
         "app_menu_quit": "{title} 종료",
         "app_menu_edit": "편집",
         "app_menu_window": "윈도우",
+        "app_menu_close": "닫기",
         "app_menu_minimize": "최소화",
         "app_menu_zoom": "확대/축소",
         "accessibility_mixed": "일부 선택",

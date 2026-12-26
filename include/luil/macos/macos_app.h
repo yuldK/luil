@@ -76,6 +76,8 @@ namespace luil::macos {
         // 가리기·최소화 같은 표준 메뉴 항목과 그 단축키(Command+H, Option+Command+H, Command+M)를 host가 세운다.
         //  - 그 단축키는 메뉴가 먼저 받아 앱의 키로 오지 않는다. macOS에서 Ctrl+H·Ctrl+Alt+H·Ctrl+M은 Command 조합이므로
         //    그 조합의 명령은 불리지 않는다. 수정자가 더 있는 조합(Shift+Command+H 등)은 그대로 앱에 온다.
+        //  - 닫기(Command+W)는 앱이 먼저다. 앱과 tree가 갖지 않은 때에만 키 창을 닫기 단추처럼 닫는다. 키보드가 웹뷰에 있으면
+        //    앱이 키를 보지 못하므로 앱의 Command+W 명령 대신 창이 닫힌다.
         //  - 거짓이면 종료와 편집 메뉴만 세우고 그 단축키는 앱의 키로 온다. `ui_platform::standard_menu_shortcuts`가 이 값이다.
         //  - `notices_menu_title`을 주었으면 고지 항목은 어느 쪽이든 선다.
         bool standard_menu_items { true };
@@ -135,8 +137,9 @@ namespace luil::macos {
     //    보조 창 제목은 `ui_window::caption.title`이다.
     //    `caption_element`의 앱 단추(`caption_config::app_buttons`)는 그 창 제목 막대의 오른쪽 끝에 같은 글리프·tooltip·접근성
     //    이름·동작·켬 상태의 단추로 선다 (`NSTitlebarAccessoryViewController`). `borderless`면 앱이 caption 전체를 그린다.
-    //  - 메뉴 막대는 host가 세운다: 앱(가리기·기타 가리기·모두 보기·종료), 편집, 윈도우(최소화·확대/축소와 시스템의 창 목록)다.
-    //    최소화와 확대/축소는 키 창의 것이고, 할 수 없는 창(소유된 보조 창의 최소화, 전체 화면 창)이면 꺼진다. 글은
+    //  - 메뉴 막대는 host가 세운다: 앱(가리기·기타 가리기·모두 보기·종료), 편집, 윈도우(닫기·최소화·확대/축소와 시스템의 창 목록)다.
+    //    닫기와 최소화, 확대/축소는 키 창의 것이고, 할 수 없는 창(닫기를 주지 않은 보조 창의 닫기, 소유된 보조 창의 최소화,
+    //    전체 화면 창의 최소화와 확대/축소)이면 꺼진다. 닫기는 닫기 단추와 같아 주 창의 닫힘 훅을 거친다. 글은
     //    `set_text_languages`의 언어를 따르고 정하지 않았으면 OS 언어다. 가리기와 최소화는 닫힘 훅을 부르지 않는다.
     //    `application_config::standard_menu_items`가 거짓이면 종료와 편집 메뉴만 세운다. 메뉴의 단축키가 아닌
     //    Command·Control 조합은 앱과 tree가 먼저 받고, 아무도 갖지 않으면 메뉴와 시스템에 간다.

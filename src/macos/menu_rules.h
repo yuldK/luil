@@ -8,7 +8,7 @@
 
 // macOS 메뉴 막대의 값 규칙이다. AppKit을 모르는 층이라 core test로 돈다 (app_menu_macos.mm과 macos_app.mm이 쓴다).
 namespace luil::macos {
-    // 앱보다 메뉴가 먼저 받는 단축키다.
+    // 앱보다 메뉴가 먼저 받는 단축키다. 닫기(Command+W)는 여기에 없다. 앱이 갖지 않은 때에만 메뉴에 간다.
     enum class menu_shortcut
     {
         // 메뉴의 것이 아니다. 앱의 키로 간다.
@@ -38,7 +38,10 @@ namespace luil::macos {
         bool miniaturizable { false };
         // 전체 화면이거나 드나드는 중이다.
         bool fullscreen { false };
+        // 닫기를 받는가다. 주 창은 늘 받고, 보조 창은 앱이 닫기(`ui_window::close`)를 준 것만 받는다.
+        bool closable { false };
     };
+    [[nodiscard]] bool menu_can_close(const menu_window_state& state) noexcept;
     [[nodiscard]] bool menu_can_minimize(const menu_window_state& state) noexcept;
     [[nodiscard]] bool menu_can_zoom(const menu_window_state& state) noexcept;
 
@@ -57,6 +60,7 @@ namespace luil::macos {
         std::u8string paste {};
         std::u8string select_all {};
         std::u8string window {};
+        std::u8string close {};
         std::u8string minimize {};
         std::u8string zoom {};
 

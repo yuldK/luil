@@ -217,7 +217,7 @@ test는 빌드한 기계에서 그대로 돈다. Windows 프리셋은 Windows �
 | 배율 | 창이 놓인 화면의 `backingScaleFactor`(레티나 2) |
 | 글꼴 | `SkFontMgr_New_CoreText`, 기본 UI 서체는 시스템 서체(`.AppleSystemUIFont`). codicon은 라이브러리에 싣는다 |
 | 입력 | 마우스·트랙패드·키보드. Command가 주 단축키(`key_chord::control`의 자리, 단축키 글은 ⌥⇧⌘ 꼴 — `ui_platform::command_key_shortcuts`), Option이 낱말 이동이고 Command+화살표는 줄·글의 처음과 끝이다. Control+클릭은 오른쪽 클릭이다. 앱 정의 커서는 `application_config::resolve_cursor`가 `NSCursor`로 옮긴다. 포인터 이동·hover는 앱이 뒤에 있어도 보이는 창이면 온다(`inactive_hover`, `NSTrackingActiveAlways`) |
-| 메뉴 막대 | host가 앱·편집·윈도우 메뉴를 세운다. 가리기(⌘H)·기타 가리기(⌥⌘H)·종료(⌘Q)·최소화(⌘M)는 창의 view보다 메뉴가 먼저 받아 앱에 키로 가지 않는다. `application_config::standard_menu_items`를 끄면 종료와 편집 메뉴만 서고 그 키들은 앱에 간다. 글은 `set_text_languages`, 없으면 OS 언어를 따른다 ([macOS 창 정책](../macos-window-design.md#9-메뉴-막대)) |
+| 메뉴 막대 | host가 앱·편집·윈도우 메뉴를 세운다. 가리기(⌘H)·기타 가리기(⌥⌘H)·종료(⌘Q)·최소화(⌘M)는 창의 view보다 메뉴가 먼저 받아 앱에 키로 가지 않는다. 닫기(⌘W)는 앱이 먼저이고, 앱이 갖지 않은 때에만 키 창을 닫는다. `application_config::standard_menu_items`를 끄면 종료와 편집 메뉴만 서고 그 키들은 앱에 간다. 글은 `set_text_languages`, 없으면 OS 언어를 따른다 ([macOS 창 정책](../macos-window-design.md#9-메뉴-막대)) |
 | 텍스트 입력 | `NSTextInputClient`. 조합 글은 `post_composition`으로 보이고 확정은 insert 편집이다. 읽기 전용 칸과 암호 칸은 입력기를 거치지 않는다 ([macOS 입력기](text-input.md#macos-입력기)) |
 | popup | popup마다 테두리 없는 비활성화 판(`NSPanel`)이다. 앵커 창의 자식 창으로 앵커 기준 자리에 그대로 서고 창 밖으로 나간다. 작업 영역 안으로만 민다. 앱을 활성화하거나 키 창을 빼앗지 않는다 ([macOS 창 정책](../macos-window-design.md#1-popup-판)) |
 | 웹뷰 | WKWebView. 그 창(주 창·보조 창·도킹 표면) Skia view의 형제 NSView로 위층·아래층에 선다 ([웹뷰 합성](../webview-composition-design.md#macos-wkwebview)) |
