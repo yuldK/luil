@@ -57,6 +57,10 @@ namespace luil::testing {
         // `transient`가 참이다.
         [[nodiscard]] std::uintptr_t accept(std::uintptr_t socket, bool& transient) noexcept;
         void set_receive_timeout(std::uintptr_t socket, std::chrono::milliseconds limit) noexcept;
+#if defined(__ANDROID__)
+        // 받는 쪽 소켓 버퍼의 크기를 못 박는다. 듣는 소켓에 걸면 그 뒤에 받아들인 연결이 물려받는다.
+        void set_receive_buffer(std::uintptr_t socket, int bytes) noexcept;
+#endif
 
         [[nodiscard]] receive_result receive(std::uintptr_t socket, void* data, std::size_t size) noexcept;
         // 보낸 바이트 수다. 0 이하면 실패다. 상대가 사라진 소켓에 보내도 프로세스가

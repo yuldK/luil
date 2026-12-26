@@ -165,6 +165,13 @@ namespace luil::testing::loopback_socket {
         setsockopt(native(socket), SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
     }
 
+#if defined(__ANDROID__)
+    void set_receive_buffer(const std::uintptr_t socket, const int bytes) noexcept
+    {
+        setsockopt(native(socket), SOL_SOCKET, SO_RCVBUF, &bytes, sizeof(bytes));
+    }
+#endif
+
     receive_result receive(const std::uintptr_t socket, void* data, const std::size_t size) noexcept
     {
         const ssize_t received { recv(native(socket), data, size, 0) };

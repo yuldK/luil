@@ -247,6 +247,11 @@ namespace luil::testing {
     {
         throttle_pause_.store(pause.count(), std::memory_order_release);
         throttle_bytes_.store(bytes, std::memory_order_release);
+#if defined(__ANDROID__)
+        // 기기의 소켓 버퍼가 몸을 MiB 단위로 앞서 삼키면 보내기는 서버가 읽는 속도와 무관하게 끝난다. 받는 쪽을 작게
+        // 묶어 보내는 쪽이 서버의 속도를 따르게 한다.
+        loopback_socket::set_receive_buffer(listen_socket_, 128 * 1024);
+#endif
     }
 
     void loopback_http_server::answer_before_request_bodies(loopback_response response, const loopback_after_early_answer after)

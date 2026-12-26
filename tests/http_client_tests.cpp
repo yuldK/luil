@@ -960,9 +960,9 @@ TEST_CASE("http client keeps a slow upload alive while it progresses", "[net][cl
     collector sink {};
     const std::unique_ptr<http_client> client { make_client(sink) };
 
-    // NSURLSession은 몸을 MiB 단위로 앞서 가져가, 다 가져간 뒤에도 서버가 남은 것을 읽는 몇 초 동안 받기 시한이 흐른다.
-    // 그 몇 초보다 긴 받기 시한을 쓰고, 그 시한보다 오래 걸리게 몸을 키운다.
-#if defined(__APPLE__)
+    // NSURLSession과 Android의 소켓은 몸을 MiB 단위로 앞서 가져가, 다 가져간 뒤에도 서버가 남은 것을 읽는 몇 초 동안
+    // 받기 시한이 흐른다. 그 몇 초보다 긴 받기 시한을 쓰고, 그 시한보다 오래 걸리게 몸을 키운다.
+#if defined(__APPLE__) || defined(__ANDROID__)
     constexpr std::size_t body_bytes { 16u * 1024u * 1024u };
     constexpr std::chrono::seconds receive_limit { 4 };
 #else
