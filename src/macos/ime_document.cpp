@@ -384,13 +384,37 @@ namespace luil::macos {
         return false;
     }
 
+    std::size_t committed_shadow::landed_with_released(const text_input_document& committed, const std::chrono::steady_clock::time_point now) const
+    {
+        const auto fixed = [](const sent_input& input) {
+            return input.edit.has_value() == false;
+        };
+        if (committed.applied_sequence != 0 || accepts_late_answer(pending_->field, now) == false || committed.text == released_->ground.text
+            || std::ranges::any_of(released_->inputs, fixed))
+            return 0;
+        text_input_document document { released_->ground };
+        for (const sent_input& released : released_->inputs)
+            apply(document, *released.edit);
+        const std::vector<sent_input>& inputs { pending_->inputs };
+        for (std::size_t index { 0 }; index < inputs.size() && fixed(inputs[index]) == false && inputs[index].ticket <= handled_; ++index)
+        {
+            apply(document, *inputs[index].edit);
+            if (document.text == committed.text)
+                return index + 1;
+        }
+        return 0;
+    }
+
     bool committed_shadow::advance_pending(const text_field& field, const text_input_document& committed, const std::chrono::steady_clock::time_point now, const std::optional<std::u8string_view> base, const bool late)
     {
         if (pending_.has_value() == false || pending_->field != field)
             return false;
         const std::vector<sent_input>& inputs { pending_->inputs };
-        const std::size_t answered { progress_of(field, committed, now, base).answered };
-        const bool explained { pending_->uneven && (awaiting_key(field) || explains(committed, answered)) };
+        const std::size_t together { landed_with_released(committed, now) };
+        if (together != 0)
+            released_.reset();
+        const std::size_t answered { std::max(together, progress_of(field, committed, now, base).answered) };
+        const bool explained { together != 0 || (pending_->uneven && (awaiting_key(field) || explains(committed, answered))) };
         // 답이 모두 왔다. 남겨 두면 그 뒤에 앱이 초안을 새로 지어 번호가 0으로 돌아간 것을 답이 아직인 0으로 읽는다.
         if (answered == inputs.size())
         {
