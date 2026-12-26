@@ -843,8 +843,7 @@ namespace luil::ios {
             }
             else
             {
-                if (ime_ != nullptr && ime_->composing())
-                    ime_->commit_composition();
+                commit_composition();
                 cancel_key_repeat();
                 static_cast<void>(dismiss_popups(popup_dismiss_reason::activation_changed));
                 webview_focus_at_resign_ = last_webview_focus_;
@@ -1153,8 +1152,7 @@ namespace luil::ios {
             // 글을 입력하는 중의 글자 키는 글 입력 체계가 맡는다. Command·Control 조합과 키 잡기는 앱의 키다.
             if (editing && key_capture == false && input.command == false && input.control == false && text_system_key(static_cast<std::uint32_t>(key.keyCode)))
                 return false;
-            if (ime_ != nullptr && ime_->composing())
-                ime_->commit_composition();
+            commit_composition();
             post_key(key, input, key_capture);
             start_key_repeat(press, input, key_capture);
             pump();
@@ -1753,8 +1751,7 @@ namespace luil::ios {
         // 뒤로 가거나 장면이 떨어질 때다. 조합을 확정하고 진행 중인 접촉·키 반복을 거둔다.
         void commit_and_cancel_input()
         {
-            if (ime_ != nullptr && ime_->composing())
-                ime_->commit_composition();
+            commit_composition();
             cancel_key_repeat();
             close_edit_menu();
             for (const auto& [key, value] : contacts_)
@@ -2281,8 +2278,8 @@ namespace luil::ios {
                     if (auto* const pressed { std::get_if<pointer_pressed_event>(&value) }; pressed != nullptr)
                         pressed->closed_popup = closed_popup;
                     // 조합 중의 누름은 조합을 먼저 확정한다. 확정 글이 먼저 들어가야 누름이 낸 caret 이동이 그 위에 선다.
-                    if (std::holds_alternative<pointer_pressed_event>(value) && ime_ != nullptr && ime_->composing())
-                        ime_->commit_composition();
+                    if (std::holds_alternative<pointer_pressed_event>(value))
+                        commit_composition();
                     // 키보드를 내린 뒤 초점을 가진 텍스트 칸을 다시 누르면 키보드를 다시 띄운다. 마우스·트랙패드의 누름도 같다 —
                     // 내린 키보드는 첫 응답자를 되찾는 것만으로 서지 않는다 (`on_keyboard_hidden`).
                     if (const auto* const released { std::get_if<pointer_released_event>(&value) }; released != nullptr)
@@ -2304,6 +2301,13 @@ namespace luil::ios {
             host_->post_raw_input(std::move(event));
             if (ime_ != nullptr)
                 ime_->note_key(ticket);
+        }
+
+        // 서 있는 조합을 확정한다. 칸이 글을 답하다 던지는 동안에는 두었다가 다시 답할 때 맞춘다.
+        void commit_composition()
+        {
+            if (ime_ != nullptr)
+                macos::commit_answered_composition(*ime_, *this, focused_text_);
         }
 
         // 글을 바꾸는 메시지를 앱에 곧바로 보낸 뒤다.
@@ -2682,7 +2686,10 @@ namespace luil::ios {
             // 조합 중이면 먼저 확정한다. 그 뒤 전체 선택을 같은 앱 inbox에 넣는다 (Android와 같다).
             if (ime_->composing())
             {
-                ime_->commit_composition();
+                commit_composition();
+                // 칸이 글을 답하지 못해 조합을 그대로 두었다. 고를 글도 알 수 없어 메뉴를 열지 않는다.
+                if (ime_->composing())
+                    return;
                 dispatch(make_edit_action(text_edit_request { .target = *target, .command = text::text_edit_command::select_all }));
                 note_posted_edit();
             }
@@ -2779,8 +2786,8 @@ namespace luil::ios {
             const auto value { text_input_of(location.element) };
             if (target.has_value() == false || value.has_value() == false || environment_.policy == nullptr)
                 return;
-            if (value->composing && ime_ != nullptr)
-                ime_->commit_composition();
+            if (value->composing)
+                commit_composition();
             if (key == u8"copy" || key == u8"cut")
             {
                 if (value->secret || value->caret == value->anchor)
