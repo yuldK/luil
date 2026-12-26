@@ -178,7 +178,7 @@ namespace luil::macos {
 
         const std::optional<std::u8string_view> base_text { base != nullptr ? std::optional<std::u8string_view> { base->text } : std::nullopt };
         const bool own { advance(field, committed, now, base_text) };
-        const bool waiting { progress_of(field, committed, now, base_text).waiting };
+        const progress current { progress_of(field, committed, now, base_text) };
         composition_change change {};
         if (base != nullptr)
         {
@@ -191,8 +191,11 @@ namespace luil::macos {
         }
 
         // 앱의 글로 돌아간 기다림을 남기지 않는다. 키의 답이 온 뒤에는 처리한 편집을 다시 기다리는 것으로 읽힌다.
-        if (waiting == false && change.step == composition_step::follow)
+        if (current.waiting == false && change.step == composition_step::follow && pending_.has_value())
+        {
+            release_unanswered(current.answered, committed, now);
             pending_.reset();
+        }
         if (settled)
             key_.reset();
         return change;
@@ -458,7 +461,10 @@ namespace luil::macos {
             return true;
         }
         if (released || (pending_->uneven && late) || (explained && answered != 0))
+        {
+            release_unanswered(answered, committed, now);
             rebase(done, committed);
+        }
         return released || explained;
     }
 
@@ -508,6 +514,8 @@ namespace luil::macos {
         const progress current { progress_of(field, committed, now, base) };
         if (current.waiting == false)
         {
+            if (pending_.has_value() && pending_->field == field)
+                release_unanswered(current.answered, committed, now);
             pending_ = pending_input {};
             pending_->field = field;
             pending_->seen_text = committed.text;
