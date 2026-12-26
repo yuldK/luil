@@ -412,7 +412,7 @@ namespace luil::ios {
             // 주 표면이거나 겹쳐 그린 popup의 초점이다. 그 밖의 표면(보조 창)은 없다.
             if (interaction.focused_surface.empty() == false && find_overlay(interaction.focused_surface) == nullptr)
                 return std::nullopt;
-            return environment_.policy->text_target_of(interaction.focused_input.kind);
+            return text_target_of(interaction.focused_input.kind);
         }
 
         [[nodiscard]] text_input_document committed_document() const override
@@ -449,7 +449,7 @@ namespace luil::ios {
         void post_composition(text_composition_event event) override
         {
             if (environment_.policy != nullptr)
-                dispatch(environment_.policy->make_text_composition_action(event));
+                dispatch(call_app(u8"The text composition policy threw an exception.", [&] { return environment_.policy->make_text_composition_action(event); }));
         }
 
         void retain_ime_target() override
@@ -489,11 +489,12 @@ namespace luil::ios {
             return retained_input_locked() == true;
         }
 
+        // policy가 던지면 낼 것이 없는 답(0)이다. 거절로 답하면 다음 맞춤마다 다시 불러 초점 이동이 끝나지 않는다.
         [[nodiscard]] std::optional<std::uint64_t> post_focus_commit(text_edit_request request) override
         {
             if (host_ == nullptr || environment_.policy == nullptr)
                 return 0;
-            auto action { environment_.policy->make_text_edit_action(request) };
+            input_action action { make_edit_action(request) };
             if (auto* message { std::get_if<app_message>(&action) })
             {
                 const auto ticket { host_->post_app_message_ticketed(std::move(*message)) };
@@ -512,8 +513,7 @@ namespace luil::ios {
 
         void post_edit(text_edit_request request) override
         {
-            if (environment_.policy != nullptr)
-                dispatch(environment_.policy->make_text_edit_action(request));
+            dispatch(make_edit_action(request));
         }
 
         // --- 시작과 끝 ---
@@ -1398,7 +1398,7 @@ namespace luil::ios {
             callbacks.text_target = [state](const ui_element_kind kind) -> std::optional<text_input_target> {
                 if (state->target == nullptr || state->target->environment_.policy == nullptr)
                     return std::nullopt;
-                return state->target->environment_.policy->text_target_of(kind);
+                return state->target->text_target_of(kind);
             };
             callbacks.text_edit = [state](text_edit_request request) {
                 if (state->target != nullptr && state->target->input_ended_ == false)
@@ -1993,6 +1993,20 @@ namespace luil::ios {
             dirty_ = true;
         }
 
+        // 요소 종류가 받는 편집의 대상이다. 앱의 policy가 던지면 텍스트 칸이 아닌 것으로 본다.
+        [[nodiscard]] std::optional<text_input_target> text_target_of(const ui_element_kind kind) const
+        {
+            return call_app(u8"The text target policy threw an exception.", [&] { return environment_.policy->text_target_of(kind); });
+        }
+
+        // 편집을 옮긴 앱의 동작이다. policy가 던지면 그 편집은 버려진다 (`interaction_policy::make_text_edit_action`의 약속).
+        [[nodiscard]] input_action make_edit_action(const text_edit_request& request) const
+        {
+            if (environment_.policy == nullptr)
+                return {};
+            return call_app(u8"The text edit policy threw an exception.", [&] { return environment_.policy->make_text_edit_action(request); });
+        }
+
         void dispatch(input_action action)
         {
             if (host_ == nullptr)
@@ -2058,8 +2072,8 @@ namespace luil::ios {
                 if (write_clipboard_text(copy->text) == false)
                     return;
                 note_clipboard_written();
-                if (const auto edit { complete_text_copy(*copy, true) }; edit && environment_.policy != nullptr)
-                    dispatch(environment_.policy->make_text_edit_action(*edit));
+                if (const auto edit { complete_text_copy(*copy, true) }; edit)
+                    dispatch(make_edit_action(*edit));
                 return;
             }
             if (const auto* const data { std::get_if<clipboard_data_copy_request>(&request) }; data != nullptr)
@@ -2098,7 +2112,7 @@ namespace luil::ios {
             edit.target = paste->target;
             edit.command = text::text_edit_command::insert;
             edit.text = std::move(text);
-            dispatch(environment_.policy->make_text_edit_action(edit));
+            dispatch(make_edit_action(edit));
         }
 
         // 상한을 넘은 붙여넣기다. 일부만 넣지 않는다. 넣지 않은 까닭은 앱이 알린다.
@@ -2505,14 +2519,17 @@ namespace luil::ios {
 
         void open_edit_menu()
         {
-            if (view_ == nil || input_ended_ || focused_text_target().has_value() == false)
+            if (view_ == nil || input_ended_)
+                return;
+            // 대상은 한 번만 묻는다. 앱의 policy가 던지면 둘째 답은 비어 있을 수 있다.
+            const std::optional<text_input_target> target { focused_text_target() };
+            if (target.has_value() == false)
                 return;
             // 조합 중이면 먼저 확정한다. 그 뒤 전체 선택을 같은 앱 inbox에 넣는다 (Android와 같다).
             if (ime_->composing())
             {
                 ime_->commit_composition();
-                if (environment_.policy != nullptr)
-                    dispatch(environment_.policy->make_text_edit_action(text_edit_request { .target = *focused_text_target(), .command = text::text_edit_command::select_all }));
+                dispatch(make_edit_action(text_edit_request { .target = *target, .command = text::text_edit_command::select_all }));
             }
             const text_location location { focused_text_location() };
             if (location.element == nullptr || scale_ <= 0.0f)
@@ -2619,7 +2636,7 @@ namespace luil::ios {
                 execute_clipboard(clipboard_paste_request { *target, value->multiline });
             else if (key == u8"all")
             {
-                dispatch(environment_.policy->make_text_edit_action(text_edit_request { .target = *target, .command = text::text_edit_command::select_all }));
+                dispatch(make_edit_action(text_edit_request { .target = *target, .command = text::text_edit_command::select_all }));
                 // 시스템 메뉴는 누르면 닫힌다. 앱이 선택을 넓힌 frame이 오면 복사할 수 있게 다시 띄운다 (`pump`).
                 edit_menu_open_ = false;
                 reopen_edit_menu_ = true;
