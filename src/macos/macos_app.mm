@@ -1723,7 +1723,12 @@ namespace luil::macos {
             return true;
         }
 
-        // 윈도우 메뉴의 두 항목이 켜지는가와 그 실행이다. 키 창을 겨눈다.
+        // 윈도우 메뉴의 세 항목이 켜지는가와 그 실행이다. 키 창을 겨눈다.
+        [[nodiscard]] bool can_close_key_window()
+        {
+            return menu_can_close(menu_state(menu_surface()));
+        }
+
         [[nodiscard]] bool can_minimize_key_window()
         {
             return menu_can_minimize(menu_state(menu_surface()));
@@ -1732,6 +1737,18 @@ namespace luil::macos {
         [[nodiscard]] bool can_zoom_key_window()
         {
             return menu_can_zoom(menu_state(menu_surface()));
+        }
+
+        // 닫기 단추와 같은 길이다. 주 창은 닫힘 훅(`ui_frame::close`)을 거친다.
+        //  - 누르고 있어 되풀이된 Command+W는 듣지 않는다. 창 하나를 닫은 뒤 키 창이 된 다음 창까지 닫지 않는다.
+        void close_key_window()
+        {
+            if (can_close_key_window() == false)
+                return;
+            NSEvent* const event { replayed_key_ != nil ? replayed_key_ : [NSApp currentEvent] };
+            if (event != nil && event.type == NSEventTypeKeyDown && event.isARepeat)
+                return;
+            request_window_close(*menu_surface());
         }
 
         void minimize_key_window()
@@ -2179,7 +2196,12 @@ namespace luil::macos {
         {
             if (surface == nullptr)
                 return {};
-            return { true, (surface->window.styleMask & NSWindowStyleMaskMiniaturizable) != 0, in_fullscreen(*surface) };
+            return {
+                .window = true,
+                .miniaturizable = (surface->window.styleMask & NSWindowStyleMaskMiniaturizable) != 0,
+                .fullscreen = in_fullscreen(*surface),
+                .closable = surface->main() || surface->want.close != nullptr,
+            };
         }
 
         // 창 하나와 그 view를 세운다 (자리는 부르는 쪽이 정한다).
@@ -6092,6 +6114,13 @@ static luil::pointer_button luil_other_mouse_button(NSEvent* event) noexcept
         self.owner->on_unhidden();
 }
 
+- (void)luilCloseKeyWindow:(id)sender
+{
+    static_cast<void>(sender);
+    if (self.owner != nullptr)
+        self.owner->close_key_window();
+}
+
 - (void)luilMinimizeKeyWindow:(id)sender
 {
     static_cast<void>(sender);
@@ -6108,6 +6137,8 @@ static luil::pointer_button luil_other_mouse_button(NSEvent* event) noexcept
 
 - (BOOL)validateMenuItem:(NSMenuItem*)item
 {
+    if (item.action == @selector(luilCloseKeyWindow:))
+        return self.owner != nullptr && self.owner->can_close_key_window();
     if (item.action == @selector(luilMinimizeKeyWindow:))
         return self.owner != nullptr && self.owner->can_minimize_key_window();
     if (item.action == @selector(luilZoomKeyWindow:))

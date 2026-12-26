@@ -980,6 +980,7 @@ if(LUIL_PLATFORM STREQUAL "macos")
             "\"모두 보기\" key= "
             "\"luil tool 종료\" key=cmd\\+q enabled=1"
             "menu \\[편집\\] \"실행 취소\""
+            "menu \\[윈도우\\] \"닫기\" key=cmd\\+w enabled=1"
             "menu \\[윈도우\\] \"최소화\" key=cmd\\+m enabled=1"
             "menu \\[윈도우\\] \"확대/축소\" key= enabled=1"
             "max=1"
@@ -999,6 +1000,7 @@ if(LUIL_PLATFORM STREQUAL "macos")
                     "\"Hide Others\" key=option\\+cmd\\+h enabled=1 action=hideOtherApplications:"
                     "\"Show All\" key= "
                     "\"Quit luil tool\" key=cmd\\+q enabled=1 action=terminate:"
+                    "menu \\[Window\\] \"Close\" key=cmd\\+w enabled=1"
                     "menu \\[Window\\] \"Minimize\" key=cmd\\+m enabled=1"
                     "menu \\[Window\\] \"Zoom\" key= enabled=1"
                     ${menu_keys}

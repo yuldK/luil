@@ -15,11 +15,18 @@
 
 @interface LuilTestMenuTarget : NSObject <LuilWindowMenuTarget>
 @property(nonatomic, assign) BOOL allowed;
+@property(nonatomic, assign) int closed;
 @property(nonatomic, assign) int minimized;
 @property(nonatomic, assign) int zoomed;
 @end
 
 @implementation LuilTestMenuTarget
+
+- (void)luilCloseKeyWindow:(id)sender
+{
+    static_cast<void>(sender);
+    ++self.closed;
+}
 
 - (void)luilMinimizeKeyWindow:(id)sender
 {
@@ -101,7 +108,7 @@ TEST_CASE("The macOS menu bar holds the application, edit and window menus", "[m
     REQUIRE(menu.bar().numberOfItems == 3);
     CHECK(titles_of(submenu(menu, 0)) == texts { u8"견본 가리기", u8"기타 가리기", u8"모두 보기", u8"-", u8"견본 종료" });
     CHECK(titles_of(submenu(menu, 1)) == texts { u8"실행 취소", u8"다시 실행", u8"-", u8"잘라내기", u8"복사", u8"붙여넣기", u8"전체 선택" });
-    CHECK(titles_of(submenu(menu, 2)) == texts { u8"최소화", u8"확대/축소" });
+    CHECK(titles_of(submenu(menu, 2)) == texts { u8"닫기", u8"최소화", u8"확대/축소" });
     CHECK([submenu(menu, 1).title isEqualToString:@"편집"]);
     CHECK([submenu(menu, 2).title isEqualToString:@"윈도우"]);
 
@@ -109,7 +116,8 @@ TEST_CASE("The macOS menu bar holds the application, edit and window menus", "[m
     NSMenuItem* const others { [submenu(menu, 0) itemAtIndex:1] };
     NSMenuItem* const show { [submenu(menu, 0) itemAtIndex:2] };
     NSMenuItem* const quit { [submenu(menu, 0) itemAtIndex:4] };
-    NSMenuItem* const minimize { [submenu(menu, 2) itemAtIndex:0] };
+    NSMenuItem* const close { [submenu(menu, 2) itemAtIndex:0] };
+    NSMenuItem* const minimize { [submenu(menu, 2) itemAtIndex:1] };
     CHECK(hide.action == @selector(hide:));
     CHECK([hide.keyEquivalent isEqualToString:@"h"]);
     CHECK(hide.keyEquivalentModifierMask == NSEventModifierFlagCommand);
@@ -120,9 +128,11 @@ TEST_CASE("The macOS menu bar holds the application, edit and window menus", "[m
     CHECK(show.keyEquivalent.length == 0);
     CHECK(quit.action == @selector(terminate:));
     CHECK([quit.keyEquivalent isEqualToString:@"q"]);
+    CHECK([close.keyEquivalent isEqualToString:@"w"]);
+    CHECK(close.keyEquivalentModifierMask == NSEventModifierFlagCommand);
     CHECK([minimize.keyEquivalent isEqualToString:@"m"]);
     CHECK(minimize.keyEquivalentModifierMask == NSEventModifierFlagCommand);
-    CHECK([submenu(menu, 2) itemAtIndex:1].keyEquivalent.length == 0);
+    CHECK([submenu(menu, 2) itemAtIndex:2].keyEquivalent.length == 0);
 
     menu.install();
     CHECK(NSApp.mainMenu == menu.bar());
@@ -148,15 +158,33 @@ TEST_CASE("The macOS menu texts follow a language change when a menu opens", "[m
     LuilTestMenuTarget* const target { [LuilTestMenuTarget new] };
     const luil::macos::app_menu menu { u8"Sample", true, target };
     NSMenu* const window { submenu(menu, 2) };
-    CHECK(titles_of(window) == texts { u8"최소화", u8"확대/축소" });
+    CHECK(titles_of(window) == texts { u8"닫기", u8"최소화", u8"확대/축소" });
 
     languages.use(u8"en");
     // 메뉴가 열리기 직전에 AppKit이 부르는 자리다.
     [window.delegate menuNeedsUpdate:window];
-    CHECK(titles_of(window) == texts { u8"Minimize", u8"Zoom" });
+    CHECK(titles_of(window) == texts { u8"Close", u8"Minimize", u8"Zoom" });
     CHECK([window.title isEqualToString:@"Window"]);
     CHECK(titles_of(submenu(menu, 0)) == texts { u8"Hide Sample", u8"Hide Others", u8"Show All", u8"-", u8"Quit Sample" });
     CHECK([submenu(menu, 1).title isEqualToString:@"Edit"]);
+}
+
+TEST_CASE("Command+W given back by the app reaches the macOS close item", "[macos][menu]")
+{
+    const main_menu_guard restore {};
+    LuilTestMenuTarget* const target { [LuilTestMenuTarget new] };
+    target.allowed = YES;
+    luil::macos::app_menu menu { u8"Sample", true, target };
+    menu.install();
+    constexpr unsigned short vk_w { 0x0D };
+
+    CHECK([NSApp.mainMenu performKeyEquivalent:key_event(@"w", @"w", NSEventModifierFlagCommand, vk_w)]);
+    CHECK(target.closed == 1);
+    // 꺼진 항목은 실행하지 않는다.
+    target.allowed = NO;
+    static_cast<void>([NSApp.mainMenu performKeyEquivalent:key_event(@"w", @"w", NSEventModifierFlagCommand, vk_w)]);
+    CHECK(target.closed == 1);
+    CHECK(target.minimized == 0);
 }
 
 TEST_CASE("Command+M reaches the macOS minimize item once from any input source", "[macos][menu]")

@@ -95,11 +95,12 @@ namespace luil::macos {
         paste_ = add_item(edit_menu_, @selector(paste:), @"v", nil);
         select_all_ = add_item(edit_menu_, @selector(selectAll:), @"a", nil);
 
-        // 시스템의 `performMiniaturize:`·`performZoom:`은 제목 막대의 단추를 누르는 것이라 테두리 없는 창에서는 소리만 낸다.
+        // 시스템의 `performClose:`·`performMiniaturize:`·`performZoom:`은 제목 막대의 단추를 누르는 것이라 테두리 없는 창에서는 소리만 낸다.
         // caption의 창 단추와 같은 host의 길을 쓴다.
         if (standard_items)
         {
             window_menu_ = add_menu();
+            close_ = add_item(window_menu_, @selector(luilCloseKeyWindow:), @"w", window_target);
             minimize_ = add_item(window_menu_, @selector(luilMinimizeKeyWindow:), @"m", window_target);
             zoom_ = add_item(window_menu_, @selector(luilZoomKeyWindow:), @"", window_target);
         }
@@ -138,6 +139,7 @@ namespace luil::macos {
         set_title(paste_, labels_.paste);
         set_title(select_all_, labels_.select_all);
         set_title(bar_, window_menu_, labels_.window);
+        set_title(close_, labels_.close);
         set_title(minimize_, labels_.minimize);
         set_title(zoom_, labels_.zoom);
     }

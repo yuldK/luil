@@ -14,6 +14,7 @@ namespace {
     constexpr std::uint16_t vk_h { 0x04 };
     constexpr std::uint16_t vk_q { 0x0C };
     constexpr std::uint16_t vk_m { 0x2E };
+    constexpr std::uint16_t vk_w { 0x0D };
     constexpr std::uint16_t vk_tab { 0x30 };
 
     // 수정자의 bit다. 조합 열여섯을 모두 돈다.
@@ -59,6 +60,8 @@ TEST_CASE("Only the exact standard shortcuts stay with the macOS menu", "[macos]
         { vk_h, U'h', menu_shortcut::hide, menu_shortcut::hide_others },
         { vk_m, U'm', menu_shortcut::minimize, menu_shortcut::none },
         { vk_tab, U'\t', menu_shortcut::none, menu_shortcut::none },
+        // 닫기는 앱이 갖지 않은 때에만 메뉴에 간다. 먼저 가져가는 단축키가 아니다.
+        { vk_w, U'w', menu_shortcut::none, menu_shortcut::none },
     };
     for (const expectation& expected : expectations)
         for (unsigned modifiers { 0 }; modifiers < 16; ++modifiers)
@@ -101,9 +104,11 @@ TEST_CASE("The macOS menu shortcuts work with Caps Lock and other input sources"
 
 TEST_CASE("The macOS window items follow the key window", "[macos][menu]")
 {
+    using luil::macos::menu_can_close;
     using luil::macos::menu_can_minimize;
     using luil::macos::menu_can_zoom;
     // 키 창이 없거나 host의 창이 아니다.
+    CHECK(menu_can_close({}) == false);
     CHECK(menu_can_minimize({}) == false);
     CHECK(menu_can_zoom({}) == false);
     // 주 창·독립 보조 창이다.
@@ -115,6 +120,11 @@ TEST_CASE("The macOS window items follow the key window", "[macos][menu]")
     // 전체 화면이다.
     CHECK(menu_can_minimize({ true, true, true }) == false);
     CHECK(menu_can_zoom({ true, true, true }) == false);
+    // 닫기는 닫기 단추가 듣는 창이면 최소화를 받지 않거나 전체 화면이어도 켜진다. 앱이 닫기를 받지 않는 보조 창은 꺼진다.
+    CHECK(menu_can_close({ .window = true, .closable = true }));
+    CHECK(menu_can_close({ .window = true, .fullscreen = true, .closable = true }));
+    CHECK(menu_can_close({ .window = true, .miniaturizable = true }) == false);
+    CHECK(menu_can_close({ .closable = true }) == false);
 }
 
 TEST_CASE("The macOS menu texts come from the library strings", "[macos][menu][i18n]")
@@ -132,6 +142,7 @@ TEST_CASE("The macOS menu texts come from the library strings", "[macos][menu][i
     CHECK(korean.paste == u8"붙여넣기");
     CHECK(korean.select_all == u8"전체 선택");
     CHECK(korean.window == u8"윈도우");
+    CHECK(korean.close == u8"닫기");
     CHECK(korean.minimize == u8"최소화");
     CHECK(korean.zoom == u8"확대/축소");
 
@@ -144,6 +155,7 @@ TEST_CASE("The macOS menu texts come from the library strings", "[macos][menu][i
     CHECK(english.undo == u8"Undo");
     CHECK(english.redo == u8"Redo");
     CHECK(english.window == u8"Window");
+    CHECK(english.close == u8"Close");
     CHECK(english.minimize == u8"Minimize");
     CHECK(english.zoom == u8"Zoom");
 }

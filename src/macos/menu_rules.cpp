@@ -21,6 +21,11 @@ namespace luil::macos {
         return menu_shortcut::none;
     }
 
+    bool menu_can_close(const menu_window_state& state) noexcept
+    {
+        return state.window && state.closable;
+    }
+
     bool menu_can_minimize(const menu_window_state& state) noexcept
     {
         return state.window && state.miniaturizable && state.fullscreen == false;
@@ -49,6 +54,7 @@ namespace luil::macos {
         labels.paste = text(key::text_edit_menu_paste);
         labels.select_all = text(key::text_edit_menu_select_all);
         labels.window = text(key::app_menu_window);
+        labels.close = text(key::app_menu_close);
         labels.minimize = text(key::app_menu_minimize);
         labels.zoom = text(key::app_menu_zoom);
         return labels;

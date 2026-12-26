@@ -112,12 +112,14 @@ Skia view의 포인터 추적(`NSTrackingArea`)은 `inactive_hover`(기본 참)�
 | 앱 | 모두 보기 | 없음 | `unhideAllApplications:` |
 | 앱 | <제목> 종료 | ⌘Q | `terminate:`. 닫힘 훅(`ui_frame::close`)을 거친다 |
 | 편집 | 실행 취소 … 전체 선택 | ⌘Z·⇧⌘Z·⌘X·⌘C·⌘V·⌘A | 표준 selector로 first responder에 간다. luil view가 첫 응답자면 view가 조합을 먼저 받는다 |
+| 윈도우 | 닫기 | ⌘W | 키 창을 닫기 단추와 같은 길로 닫는다. 주 창은 닫힘 훅(`ui_frame::close`)을, 보조 창은 `ui_window::close`를 거친다. ⌘W는 앱이 먼저다 |
 | 윈도우 | 최소화 | ⌘M | 키 창을 `miniaturize:`로 내린다 |
 | 윈도우 | 확대/축소 | 없음 | 키 창을 확대한다 ([7](#7-확대-보고)과 같은 길) |
 
 - **키 전달.** AppKit은 Command 조합을 메뉴보다 키 창에 먼저 준다. 그래서 창 class(`performKeyEquivalent:`)가 view와 웹뷰보다 앞에서 ⌘Q·⌘H·⌥⌘H·⌘M을 골라 메뉴에 준다. 초점이 글 칸, 키 잡기 칸, 열린 popup, 웹뷰 어디에 있어도 같다. 앱에는 키 이벤트로 가지 않는다.
 - **조합 판정**은 AppKit을 모르는 순수 함수 [`menu_shortcut_of`](../src/macos/menu_rules.h)다. 수정자가 정확히 맞아야 한다. ⇧⌘H, ⇧⌘M, ⌃H, ⌥⌘M은 앱에 간다. 키 이름은 앱 단축키와 같은 변환(`named_key`)을 쓴다. 한글 입력 소스와 Caps Lock에서도 듣는다. `charactersIgnoringModifiers`를 `q`와 견주면 한글 입력 소스가 `ㅂ`을 실을 때 놓친다.
 - **꺼진 항목의 키도 삼킨다.** 최소화는 키 창이 없거나, 소유된 보조 창(`NSPanel`)이거나, 전체 화면이면 꺼진다. 그때의 ⌘M은 앱 단축키나 글자 입력으로 새지 않는다. 키를 누르고 있어 되풀이되는 ⌘H·⌘M은 한 번만 듣는다.
+- **닫기(⌘W)는 앱이 먼저다.** 탭이나 문서를 닫는 데 쓰는 앱이 많아 메뉴가 앞서 가져가지 않는다. 앱과 tree가 갖지 않은 때에만 되넘긴 이벤트로 메뉴에 닿는다. 키보드가 웹뷰에 있으면 앱은 키를 보지 못하고, 페이지가 쓰지 않은 ⌘W가 바로 메뉴에 간다. 앱이 닫기를 주지 않은 보조 창, popup 판, 도킹 표면, 파일 패널이 키 창이면 꺼진다. 누르고 있어 되풀이된 키는 다음 창을 닫지 않는다.
 - **`performMiniaturize:`를 쓰지 않는다.** 제목 막대의 단추를 누르는 것이라 `borderless` 창에서는 소리만 난다. `miniaturize:`는 그런 창도 내린다.
 - **accessory 앱.** `NSApp`은 Dock에 없는 앱의 `hide:` 항목을 꺼진 것으로 답한다. 가리기 자체는 그 앱에서도 된다. 그래서 항목의 대상을 host의 객체로 두고 `[NSApp hide:]`로 넘긴다.
 - **되살아날 때.** 앱이 숨긴 주 창(`ui_frame::main_hidden`)은 가렸다 다시 보여도 나타나지 않고, 가리기 전에 내려간 창은 내려간 채다. 닫히지 않고 남은 popup은 앵커 창과 함께 숨었다가 함께 돌아온다. 가리기와 최소화는 닫힘 훅을 부르지 않는다.
@@ -145,14 +147,14 @@ worker 예외, 그리기 실패, 화면 남기기 실패는 [실행 중 실패](
 
 ## 아직 없는 것
 
-- "<제목>에 관하여", 설정(⌘,), 서비스, 모두 최소화(⌥⌘M), 모두 앞으로 가져오기는 메뉴에 없다. ⌘W는 앱이 정한다.
+- "<제목>에 관하여", 설정(⌘,), 서비스, 모두 최소화(⌥⌘M), 모두 앞으로 가져오기는 메뉴에 없다.
 - popup 판의 위·아래 화살표 칸(Win32 `scroll_up_strip`)은 없다. 작업 영역보다 긴 판은 휠로만 흘린다.
 - 판이 실제로 그려졌는가는 대본으로 보지 못한다 (`snapshot`은 다시 그려 찍는다). 화면을 읽으려면 화면 기록 권한이 필요하다.
 
 ## 검증
 
 - core test [`macos_window_rules_tests.cpp`](../tests/macos_window_rules_tests.cpp): 저장 배치 거르기, 확대된 창이 돌아갈 자리, caption 판정(창 단추·앱 단추·끌기 띠·caption이 아래에 선 tree·caption 없는 tree), 두 번 누르기 설정, 끌기 걸음과 앱이 고친 자리, popup의 화면 자리(창 밖·화면 끝 밀기·하위 메뉴 뒤집기·긴 판).
-- core test [`macos_menu_rules_tests.cpp`](../tests/macos_menu_rules_tests.cpp): 메뉴가 받는 조합과 앱에 가는 조합(`standard_menu_items`가 거짓인 경우 포함), 최소화·확대를 켜는 조건, 한국어·영어 메뉴 글. 플랫폼 test [`macos_app_menu_tests.mm`](../tests/macos_app_menu_tests.mm): 창 없이 세운 실제 `NSMenu`의 차례·단축키·언어 전환과 ⌘M 실행.
+- core test [`macos_menu_rules_tests.cpp`](../tests/macos_menu_rules_tests.cpp): 메뉴가 받는 조합과 앱에 가는 조합(`standard_menu_items`가 거짓인 경우 포함), 닫기·최소화·확대를 켜는 조건, 한국어·영어 메뉴 글. 플랫폼 test [`macos_app_menu_tests.mm`](../tests/macos_app_menu_tests.mm): 창 없이 세운 실제 `NSMenu`의 차례·단축키·언어 전환과 ⌘M·⌘W 실행.
 - core test [`macos_runtime_failures_tests.cpp`](../tests/macos_runtime_failures_tests.cpp): 치명적인 실패의 판정, 하나씩 난 차례대로 내기, 도는 동안 난 실패와 닫기의 미룸, 치명적인 실패 뒤와 끝난 앱의 버림.
 - 창 test(CTest 표지 `window`, `LUIL_ENABLE_APPLE_DEVELOPMENT_HOOKS`를 켠 구성): 예제 `luil_tool_window`를 띄워 [입력 대본](../tests/macos)을 돌린다. [`run_window_script.cmake`](../tests/macos/run_window_script.cmake)가 앱의 `luil tool:`·`luil script:` 줄을 차례대로 본다.
 

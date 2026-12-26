@@ -9,8 +9,9 @@
 
 @class LuilAppMenuDelegate;
 
-// 윈도우 메뉴의 항목이 부르는 길이다. 키 창을 최소화하고 확대한다. 항목을 켤지는 대상의 `validateMenuItem:`이 정한다.
+// 윈도우 메뉴의 항목이 부르는 길이다. 키 창을 닫고 최소화하고 확대한다. 항목을 켤지는 대상의 `validateMenuItem:`이 정한다.
 @protocol LuilWindowMenuTarget <NSMenuItemValidation>
+- (void)luilCloseKeyWindow:(id)sender;
 - (void)luilMinimizeKeyWindow:(id)sender;
 - (void)luilZoomKeyWindow:(id)sender;
 @end
@@ -62,6 +63,7 @@ namespace luil::macos {
         NSMenuItem* copy_ { nil };
         NSMenuItem* paste_ { nil };
         NSMenuItem* select_all_ { nil };
+        NSMenuItem* close_ { nil };
         NSMenuItem* minimize_ { nil };
         NSMenuItem* zoom_ { nil };
     };
