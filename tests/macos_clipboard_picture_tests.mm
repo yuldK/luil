@@ -16,7 +16,8 @@ TEST_CASE("Apple clipboard pictures are measured from their headers", "[macos][c
                                                                                        isPlanar:NO
                                                                                  colorSpaceName:NSDeviceRGBColorSpace
                                                                                     bytesPerRow:0
-                                                                                   bitsPerPixel:0] };
+                                                                                   bitsPerPixel:0]
+    };
     NSData* const tiff { representation.TIFFRepresentation };
     REQUIRE(tiff != nil);
 
@@ -39,7 +40,8 @@ TEST_CASE("Apple clipboard pictures are turned upright when moved to PNG", "[mac
                                                                                        isPlanar:NO
                                                                                  colorSpaceName:NSDeviceRGBColorSpace
                                                                                     bytesPerRow:0
-                                                                                   bitsPerPixel:0] };
+                                                                                   bitsPerPixel:0]
+    };
     CGImageRef const picture { representation.CGImage };
     REQUIRE(picture != nullptr);
 

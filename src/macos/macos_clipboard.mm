@@ -56,7 +56,8 @@ namespace luil::macos {
             CGDataProviderRef const provider { CGDataProviderCreateWithCFData((__bridge CFDataRef)bytes) };
             CGColorSpaceRef const space { CGColorSpaceCreateWithName(kCGColorSpaceSRGB) };
             CGImageRef const picture { CGImageCreate(static_cast<std::size_t>(width), static_cast<std::size_t>(height), 8, 32, stride, space,
-                kCGBitmapByteOrderDefault | static_cast<CGBitmapInfo>(kCGImageAlphaLast), provider, nullptr, false, kCGRenderingIntentDefault) };
+                kCGBitmapByteOrderDefault | static_cast<CGBitmapInfo>(kCGImageAlphaLast), provider, nullptr, false, kCGRenderingIntentDefault)
+            };
             CGColorSpaceRelease(space);
             CGDataProviderRelease(provider);
             if (picture == nullptr)

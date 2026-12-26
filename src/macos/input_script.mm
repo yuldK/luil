@@ -60,7 +60,8 @@ namespace {
                                                    context:nil
                                                eventNumber:0
                                                 clickCount:clicks
-                                                  pressure:type == NSEventTypeLeftMouseUp || type == NSEventTypeRightMouseUp ? 0.0f : 1.0f] };
+                                                  pressure:type == NSEventTypeLeftMouseUp || type == NSEventTypeRightMouseUp ? 0.0f : 1.0f]
+        };
         [NSApp postEvent:event atStart:NO];
     }
 
@@ -79,7 +80,8 @@ namespace {
                                                   characters:characters
                                  charactersIgnoringModifiers:base
                                                    isARepeat:NO
-                                                     keyCode:code] };
+                                                     keyCode:code]
+            };
             [NSApp postEvent:event atStart:NO];
         }
     }
@@ -416,7 +418,8 @@ namespace {
                 const bool row { [role isEqualToString:NSAccessibilityRowRole] };
                 NSString* const extra { row ? [NSString stringWithFormat:@" [row %ld%s]", static_cast<long>([element accessibilityIndex]),
                                                    [element isAccessibilitySelected] ? " selected" : ""]
-                                            : @"" };
+                                            : @""
+                };
                 std::fprintf(stderr, "luil ax %*s%s \"%s\" %s%s\n", depth * 2, "", role.UTF8String ?: "", label.UTF8String ?: "",
                     value != nil ? [[value description] UTF8String] : "", extra.UTF8String);
                 if ([element respondsToSelector:@selector(accessibilityChildren)])
@@ -515,7 +518,8 @@ namespace {
         {
             const char* const policy { NSApp.activationPolicy == NSApplicationActivationPolicyRegular ? "regular"
                     : NSApp.activationPolicy == NSApplicationActivationPolicyAccessory                ? "accessory"
-                                                                                                     : "prohibited" };
+                                                                                                     : "prohibited"
+            };
             const NSWindowCollectionBehavior behavior { window.collectionBehavior };
             std::fprintf(stderr, "luil script: frame %s key=%d main=%d level=%ld all_spaces=%d opaque=%d titled=%d visible=%d active=%d policy=%s miniaturized=%d hidden=%d\n",
                 screen_rect_text(window.frame).c_str(), window.keyWindow ? 1 : 0, window.mainWindow ? 1 : 0, static_cast<long>(window.level),

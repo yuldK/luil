@@ -159,7 +159,8 @@ namespace {
             luil::macos::accessibility_callbacks {
                 .post_input = [this](luil::raw_input_event event) { events.push_back(std::move(event)); },
                 .dispatch = [this](std::vector<luil::input_action> actions) { dispatched.push_back(message_of(actions)); },
-            } };
+            }
+        };
 
         void show(std::shared_ptr<const luil::ui_tree> tree, std::vector<luil::macos::accessibility_overlay> overlays = {}, luil::interaction_snapshot interaction = {})
         {

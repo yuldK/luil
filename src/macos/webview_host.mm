@@ -43,7 +43,8 @@ namespace {
                                      "Object.defineProperty(window,'__luilWebViewDeliver',{value:function(data){"
                                      "listeners.slice().forEach(function(listener){try{listener({data:data});}catch(error){console.error(error);}});"
                                      "},configurable:false});"
-                                     "})();" };
+                                     "})();"
+    };
 
     [[nodiscard]] std::u8string lowercase(std::u8string text)
     {

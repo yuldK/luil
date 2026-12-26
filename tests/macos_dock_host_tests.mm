@@ -26,7 +26,8 @@ namespace {
         return { .tasks = {
                      luil::taskbar_jump_task { .title = u8"새 창", .arguments = { u8"--new-window" }, .description = u8"빈 창을 연다" },
                      luil::taskbar_jump_task { .title = u8"Open", .arguments = { u8"--open", u8"a b.txt" } },
-                 } };
+                 }
+        };
     }
 }
 

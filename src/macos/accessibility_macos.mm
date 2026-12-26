@@ -348,7 +348,8 @@ namespace luil::macos {
         {
             const NSAccessibilityPriorityLevel level { priority == ax_priority::high ? NSAccessibilityPriorityHigh
                     : priority == ax_priority::low                                   ? NSAccessibilityPriorityLow
-                                                                                     : NSAccessibilityPriorityMedium };
+                                                                                     : NSAccessibilityPriorityMedium
+            };
             NSDictionary* const info { @{ NSAccessibilityAnnouncementKey : ns_string(text), NSAccessibilityPriorityKey : @(level) } };
             // 앱 요소에 쏘라는 것이 AppKit의 약속이다. 앱이 없으면(test) view에 쏜다.
             id const target { NSApp != nil ? static_cast<id>(NSApp) : root() };
