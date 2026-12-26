@@ -542,12 +542,13 @@ function(luil_style_texts output_variable parent_json path key array_name)
 endfunction()
 
 # 강조색 id를 읽는다. `system`은 실행 시점 항목의 예약 id다.
-function(luil_style_accent_id output_variable path)
-    string(JSON value_type ERROR_VARIABLE absent TYPE ${ARGN})
+# 이름에 세미콜론이나 괄호가 있어도 JSON은 한 인자로 넘긴다. ARGN에는 정해진 키와 배열 첨자만 둔다.
+function(luil_style_accent_id output_variable path object_json)
+    string(JSON value_type ERROR_VARIABLE absent TYPE "${object_json}" ${ARGN})
     if(absent OR NOT value_type STREQUAL "STRING")
         luil_style_fail("${path} must be an accent id")
     endif()
-    string(JSON value GET ${ARGN})
+    string(JSON value GET "${object_json}" ${ARGN})
     if(NOT value MATCHES "^[a-z0-9-]+$" OR value STREQUAL "system")
         luil_style_fail("Invalid accent id at ${path}: ${value}")
     endif()
@@ -555,8 +556,8 @@ function(luil_style_accent_id output_variable path)
 endfunction()
 
 # 강조색의 색이다. 알파를 받지 않는다 (accent 카탈로그와 같다).
-function(luil_style_accent_color output_variable path)
-    string(JSON color_text ERROR_VARIABLE absent GET ${ARGN})
+function(luil_style_accent_color output_variable path object_json key)
+    string(JSON color_text ERROR_VARIABLE absent GET "${object_json}" "${key}")
     if(absent OR NOT color_text MATCHES "^#[0-9a-fA-F]+$")
         luil_style_fail("Invalid color at ${path}: ${color_text} (expected #rrggbb)")
     endif()

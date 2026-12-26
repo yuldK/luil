@@ -461,6 +461,18 @@ foreach(needle "u8\"우리 기본\"" "default_style_accent_list { &default_style
     endif()
 endforeach()
 
+# JSON 본문은 인자 하나다. 이름 속 목록 구분자나 짝 없는 괄호가 같은 객체의 id, 색, 배열 경로를 바꾸면 안 된다.
+foreach(label "Sky; blue" "Blue [dark")
+    string(JSON custom SET "${full}" accents items 0 label en "\"${label}\"")
+    file(WRITE "${presets}/custom.json" "${custom}")
+    luil_expect_presets("punctuation in an accent label" ".default_id = u8\"brand\"" "u8\"blue\"" ".key = 0xFF1F6FEBu")
+    string(FIND "${header}" "u8\"${label}\"" position)
+    if(position EQUAL -1)
+        message(FATAL_ERROR "The generated accent label changed: ${label}")
+    endif()
+endforeach()
+file(REMOVE "${presets}/custom.json")
+
 # 어긋난 프리셋은 막는다.
 luil_expect_broken_preset("default.json" "${style}" "the reserved id")
 luil_expect_broken_preset("Upper.json" "${style}" "an upper case id")
