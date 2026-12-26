@@ -2261,15 +2261,18 @@ namespace luil::macos {
                     return;
                 }
             }
+            NSRect frame { window.frame };
             if (config_.initial_position.has_value())
             {
-                NSRect frame { window.frame };
                 const NSPoint top_left { from_screen_pixels(config_.initial_position->x, config_.initial_position->y) };
                 frame.origin = NSMakePoint(top_left.x, top_left.y - frame.size.height);
-                [window setFrame:frame_within_visible_screen(frame) display:NO];
+                [window setFrame:first_window_frame(window, frame) display:NO];
                 return;
             }
+            // 크기를 먼저 다듬고 가운데 놓는다. 가운데 놓은 자리도 작업 영역 안이어야 한다.
+            [window setFrame:first_window_frame(window, frame) display:NO];
             [window center];
+            [window setFrame:first_window_frame(window, window.frame) display:NO];
         }
 
         // --- 시스템 제목 막대의 caption 앱 단추 (`caption_config::app_buttons`) ---
@@ -3870,11 +3873,15 @@ namespace luil::macos {
             NSSize content { want.width, want.height };
             const CGFloat scale { primary_scale() };
             std::optional<NSPoint> top_left {};
-            if (want.initial_placement.has_value() && want.initial_placement->valid())
+            // 주 창과 같은 규칙으로 거른다. 받지 않은 배치는 최대화까지 통째로 무시한다.
+            std::optional<window_placement> saved {};
+            if (want.initial_placement.has_value())
+                saved = accepted_initial_placement(*want.initial_placement, static_cast<int>(std::lround(want.minimum_width * scale)),
+                    static_cast<int>(std::lround(want.minimum_height * scale)), current_displays());
+            if (saved.has_value())
             {
-                const window_placement& placement { *want.initial_placement };
-                content = NSMakeSize(placement.width / scale, placement.height / scale);
-                top_left = from_screen_pixels(placement.x, placement.y);
+                content = NSMakeSize(saved->width / scale, saved->height / scale);
+                top_left = from_screen_pixels(saved->x, saved->y);
             }
             else if (want.screen_anchor.has_value())
             {
@@ -3891,10 +3898,12 @@ namespace luil::macos {
             if (top_left.has_value())
             {
                 const NSRect content_rect { NSMakeRect(top_left->x, top_left->y - content.height, content.width, content.height) };
-                [surface.window setFrame:frame_within_visible_screen([surface.window frameRectForContentRect:content_rect]) display:NO];
+                const NSRect frame { [surface.window frameRectForContentRect:content_rect] };
+                // 저장 배치는 사용자가 둔 자리라 다듬지 않는다.
+                [surface.window setFrame:saved.has_value() ? frame : first_window_frame(surface.window, frame) display:NO];
             }
             // `zoom:`을 직접 부르지 않는다. 제목 막대가 없는 창의 확대는 host가 드는 값이라 `set_zoomed`를 거쳐야 선다.
-            if (want.initial_placement.has_value() && want.initial_placement->maximized)
+            if (saved.has_value() && saved->maximized)
             {
                 // 저장 배치의 사각형이 돌아갈 자리다. 그 사각형이 이미 화면을 채워 확대가 새로 일어나지 않아도 쥔다.
                 surface.zoom_return.normal = content_placement_of(surface.window.frame, surface.window);
@@ -3907,6 +3916,23 @@ namespace luil::macos {
                 [surface.window makeKeyAndOrderFront:nil];
             post_metrics(surface);
             report_placement(surface);
+        }
+
+        // 저장 배치 없이 처음 여는 창의 바깥 사각형이다. 청한 사각형을 작업 영역 안에 다듬는다 (`first_window_bounds`).
+        //  - 창의 최소 크기(`contentMinSize`)를 쓰므로 창을 만든 뒤에 부른다.
+        [[nodiscard]] static NSRect first_window_frame(NSWindow* const window, const NSRect requested)
+        {
+            const CGFloat scale { primary_scale() };
+            const NSSize content { window.contentMinSize };
+            const NSSize minimum { [window frameRectForContentRect:NSMakeRect(0, 0, content.width, content.height)].size };
+            const screen_rect wanted { window_bounds(requested) };
+            const screen_rect bounds { first_window_bounds(
+                wanted, static_cast<int>(std::lround(minimum.width * scale)), static_cast<int>(std::lround(minimum.height * scale)), current_displays()) };
+            // 다듬을 것이 없으면 픽셀로 반올림하지 않은 사각형 그대로다.
+            if (bounds == wanted)
+                return requested;
+            const NSPoint bottom_left { from_screen_pixels(bounds.left, bounds.bottom) };
+            return NSMakeRect(bottom_left.x, bottom_left.y, bounds.width() / scale, bounds.height() / scale);
         }
 
         // 그 사각형이 가장 많이 걸친 화면이다. 없으면 주 화면이다.
@@ -3926,17 +3952,6 @@ namespace luil::macos {
             return best;
         }
 
-        // 처음 자리가 화면 밖으로 나가지 않게 그 화면의 보이는 자리 안으로 민다 (주 창의 `initial_position`과 보조 창이 같은 규칙이다).
-        [[nodiscard]] static NSRect frame_within_visible_screen(NSRect frame)
-        {
-            if (NSScreen* const screen { screen_for(frame) }; screen != nil)
-            {
-                const NSRect visible { screen.visibleFrame };
-                frame.origin.x = std::clamp(frame.origin.x, NSMinX(visible), std::max(NSMinX(visible), NSMaxX(visible) - frame.size.width));
-                frame.origin.y = std::clamp(frame.origin.y, NSMinY(visible), std::max(NSMinY(visible), NSMaxY(visible) - frame.size.height));
-            }
-            return frame;
-        }
 
         void destroy_window(native_surface& surface)
         {

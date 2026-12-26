@@ -18,6 +18,13 @@ namespace luil::macos {
     [[nodiscard]] std::optional<window_placement> accepted_initial_placement(
         const window_placement& placement, int minimum_width, int minimum_height, std::span<const display_info> displays) noexcept;
 
+    // 저장 배치 없이 처음 여는 창의 바깥 사각형이다 (Windows `first_window_area`와 같은 규칙, 주 창과 보조 창이 함께 쓴다).
+    //  - 청한 사각형이 가장 많이 걸친 화면의 작업 영역(메뉴 막대·Dock을 뺀 곳) 안에 연다. 걸친 화면이 없으면 가장 가까운 화면이다.
+    //  - 최소 크기보다 작으면 최소 크기로 늘리고, 작업 영역보다 크면 작업 영역으로 줄인다. 최소 크기 아래로는 줄이지 않는다.
+    //  - 그 크기로 작업 영역 안으로 민다. 최소 크기가 작업 영역보다 크면 왼쪽 위를 맞춰 제목 막대가 화면에 남는다.
+    //  - 최소 크기도 바깥 사각형의 크기다. 화면이 하나도 없으면 최소 크기까지 늘리기만 한다.
+    [[nodiscard]] screen_rect first_window_bounds(const screen_rect& requested, int minimum_width, int minimum_height, std::span<const display_info> displays) noexcept;
+
     // 확대(zoom)하는 창이 쥔 돌아갈 자리다.
     struct zoom_memory
     {
