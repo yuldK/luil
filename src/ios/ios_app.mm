@@ -558,19 +558,7 @@ namespace luil::ios {
 
             wake_->target = this;
             const std::shared_ptr<wake_state> wake { wake_ };
-            const auto signal = [wake]() noexcept {
-                if (wake->scheduled.exchange(true))
-                    return true;
-                const std::shared_ptr<wake_state> held { wake };
-                CFRunLoopRef const loop { CFRunLoopGetMain() };
-                CFRunLoopPerformBlock(loop, kCFRunLoopCommonModes, ^{
-                  held->scheduled.store(false);
-                  if (held->target != nullptr)
-                      held->target->on_wake();
-                });
-                CFRunLoopWakeUp(loop);
-                return true;
-            };
+            const auto signal = [wake]() noexcept { return request_wake(wake); };
             app_host::config host_config {};
             host_config.wake.snapshot = signal;
             host_config.wake.ui_command = [signal] { static_cast<void>(signal()); };
@@ -667,12 +655,31 @@ namespace luil::ios {
             return true;
         }
 
+        // run loop의 다음 차례에 `on_wake`를 청한다. 이미 청했으면 하나로 합친다. 아무 thread에서나 부른다.
+        [[nodiscard]] static bool request_wake(const std::shared_ptr<wake_state>& wake) noexcept
+        {
+            if (wake->scheduled.exchange(true))
+                return true;
+            // 블록이 shared_ptr를 값으로 잡게 지역 사본을 둔다 (참조로 받은 인자는 참조로 잡힌다).
+            const std::shared_ptr<wake_state> held { wake };
+            CFRunLoopRef const loop { CFRunLoopGetMain() };
+            CFRunLoopPerformBlock(loop, kCFRunLoopCommonModes, ^{
+              held->scheduled.store(false);
+              if (held->target != nullptr)
+                  held->target->on_wake();
+            });
+            CFRunLoopWakeUp(loop);
+            return true;
+        }
+
         // 시스템이 앱을 끝낸다 (`applicationWillTerminate:`). 종료 신호와 종료 저장을 돌린다.
         void stop()
         {
             if (stopped_ || host_ == nullptr)
                 return;
             stopped_ = true;
+            // 끝나는 앱에는 다음 차례가 없다.
+            deferred_app_commands_.clear();
             failures_.finish();
             if (failure_timer_ != nil)
             {
@@ -1911,8 +1918,14 @@ namespace luil::ios {
                 return;
             for (const ui_command command : host_->take_ui_commands())
                 execute_command(command);
+            // 미뤄 둔 명령을 먼저, 이어서 host의 큐를 비운다. 명령 안의 run loop가 다시 들어올 수 있어 목록을 옮겨 놓고 돈다.
+            for (const app_ui_command& command : std::exchange(deferred_app_commands_, {}))
+                execute_app_command(command);
             for (const app_ui_command& command : host_->take_app_ui_commands())
                 execute_app_command(command);
+            // 명령이 도는 사이에 앱이 끝났으면 남은 요청을 버린다.
+            if (stopped_)
+                return;
             for (const clipboard_request& request : host_->take_clipboard_requests())
                 execute_clipboard(request);
             for (capture_command& request : host_->take_capture_requests())
@@ -2007,6 +2020,9 @@ namespace luil::ios {
             return call_app(u8"The text edit policy threw an exception.", [&] { return environment_.policy->make_text_edit_action(request); });
         }
 
+        // 액션을 배분한다. 앱 UI 명령은 그 자리에서 실행하지 않고 run loop의 다음 차례로 미룬다 (`defer_app_command`).
+        //  - 앱은 명령 안에서 화면을 띄우거나 run loop를 돌려도 된다 (`execute_app_ui_command`의 약속). 그러면 키보드·배치 알림이나 그
+        //    run loop가 새 frame을 맞춰, 부른 쪽이 돌고 있는 popup 목록과 처리하던 입력의 차례가 바뀐다.
         void dispatch(input_action action)
         {
             if (host_ == nullptr)
@@ -2015,8 +2031,8 @@ namespace luil::ios {
                 host_->post_app_message(std::move(*message));
             else if (const auto* const command { std::get_if<ui_command>(&action) }; command != nullptr)
                 execute_command(*command);
-            else if (const auto* const command { std::get_if<app_ui_command>(&action) }; command != nullptr)
-                execute_app_command(*command);
+            else if (auto* const command { std::get_if<app_ui_command>(&action) }; command != nullptr)
+                defer_app_command(std::move(*command));
             else if (const auto* const copy { std::get_if<clipboard_copy_request>(&action) }; copy != nullptr)
                 execute_clipboard(*copy);
             else if (const auto* const paste { std::get_if<clipboard_paste_request>(&action) }; paste != nullptr)
@@ -2033,10 +2049,20 @@ namespace luil::ios {
                 execute_record(*record);
         }
 
+        // 앞 명령이 도는 사이에 앱이 끝났으면 부르지 않는다.
         void execute_app_command(const app_ui_command& command)
         {
-            if (environment_.delegate != nullptr)
+            if (environment_.delegate != nullptr && stopped_ == false)
                 call_app(u8"The app UI command delegate threw an exception.", [&] { environment_.delegate->execute_app_ui_command(*host_, command); });
+        }
+
+        // host의 큐에 넣지 않는다. popup 닫힘은 한 번 낸 뒤 다시 묻지 않으므로, 상한에 걸려 버려지면 popup이 닫히지 않는다.
+        void defer_app_command(app_ui_command command)
+        {
+            if (environment_.delegate == nullptr || stopped_)
+                return;
+            deferred_app_commands_.push_back(std::move(command));
+            static_cast<void>(request_wake(wake_));
         }
 
         // 클립보드 요청이다 (ios/ios_clipboard.h). 텍스트 칸의 붙여넣기는 그 칸의 insert 편집으로 보낸다.
@@ -2773,15 +2799,19 @@ namespace luil::ios {
                     log_error(u8"Docked surfaces (ui_frame::docked_surfaces) are not supported on iOS and are ignored.");
                 }
             }
+            // 닫힘 동작은 frame을 다 맞춘 뒤에 배분한다.
+            std::vector<input_action> dismissals {};
             for (auto& old : previous)
                 if (old.anchor.empty() == false && std::none_of(overlays_.begin(), overlays_.end(), [&old](const auto& entry) { return entry.id == old.anchor; }))
                     if (auto action { take_dismiss_action(old, popup_dismiss_reason::anchor_closed) }; action.has_value())
-                        dispatch(std::move(*action));
+                        dismissals.push_back(std::move(*action));
             place_overlays();
             if (webviews_ != nullptr)
                 webviews_->synchronize(frame != nullptr ? std::span<const ui_webview> { frame->webviews } : std::span<const ui_webview> {});
             apply_device_request(frame != nullptr ? frame->device : device_request {});
             dirty_ = true;
+            for (input_action& action : dismissals)
+                dispatch(std::move(action));
         }
 
         void place_overlays()
@@ -2887,6 +2917,7 @@ namespace luil::ios {
         }
 
         // 닫힘 계기 하나를 popup들에 묻는다. 하나라도 닫자는 메시지를 냈으면 참이다.
+        //  - 동작은 모아 두고 목록을 다 돈 뒤에 배분한다. 동작이 키보드를 움직이면 그 알림이 popup 목록을 다시 세운다.
         bool dismiss_popups(const popup_dismiss_reason reason)
         {
             bool dismissed { edit_menu_open_ };
@@ -2907,13 +2938,13 @@ namespace luil::ios {
                         }
                         return false;
                     }
+            std::vector<input_action> dismissals {};
             for (overlay_entry& entry : overlays_)
                 if (std::optional<input_action> action { take_dismiss_action(entry, reason) }; action.has_value())
-                {
-                    dispatch(std::move(*action));
-                    dismissed = true;
-                }
-            return dismissed;
+                    dismissals.push_back(std::move(*action));
+            for (input_action& action : dismissals)
+                dispatch(std::move(action));
+            return dismissed || dismissals.empty() == false;
         }
 
         // --- 기기 요청 ---
@@ -3168,6 +3199,8 @@ namespace luil::ios {
         UIPress* repeat_press_ { nil };
         std::optional<repeat_state> repeat_key_ {};
         NSTimer* repeat_timer_ { nil };
+        // 입력과 popup 닫힘이 낸 앱 UI 명령이다. 다음 깨우기 때 실행한다 (`defer_app_command`).
+        std::vector<app_ui_command> deferred_app_commands_ {};
         file_dialog_gate file_dialog_gate_ {};
         // 선택기가 열려 답을 기다리는 요청의 id다.
         std::optional<std::uint64_t> open_file_dialog_ {};
