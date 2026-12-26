@@ -752,8 +752,7 @@ namespace luil::net {
                 // 압축되지 않은 답의 길이가 상한을 넘으면 한 바이트도 받지 않는다. 시스템이 푸는 답의 길이는 푼
                 // 크기가 아니라 여기서 견주지 않고, 받는 동안 푼 바이트로 잰다.
                 const bool decoded { system_decoded(find_header(result.headers, u8"content-encoding")) };
-                const std::size_t content_length { content_length_or_zero(find_header(result.headers, u8"content-length")) };
-                if (decoded == false && content_length > state->request.max_body_bytes)
+                if (declared_body_exceeds(state->method, result.status_code, result.headers, decoded, state->request.max_body_bytes))
                 {
                     static_cast<void>(latch(*state, make_http_error(http_error_kind::body_too_large, u8"The response Content-Length exceeds max_body_bytes.")));
                     return NSURLSessionResponseCancel;
@@ -765,7 +764,7 @@ namespace luil::net {
                 }
                 else
                 {
-                    result.body.reserve(std::min(content_length, body_reserve_limit_bytes));
+                    result.body.reserve(std::min(content_length_or_zero(find_header(result.headers, u8"content-length")), body_reserve_limit_bytes));
                 }
             }
             catch (...)
