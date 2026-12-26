@@ -173,7 +173,7 @@ TEST_CASE("WebSocket upgrade sends a header whose value is empty", "[net][websoc
     CHECK(header_values(requests[0], "x-after") == std::vector<std::string> { "2" });
 }
 
-#if defined(_WIN32)
+#if defined(_WIN32) || defined(__APPLE__)
 // WinHTTP는 `User-Agent`를 스스로 채우고 빈 값을 "지워라"로 읽는다. 기본값이 다시 끼어들지 않는지 본다.
 TEST_CASE("WebSocket upgrade replaces the default User-Agent with an empty one", "[net][websocket]")
 {
@@ -196,7 +196,9 @@ TEST_CASE("WebSocket upgrade replaces the default User-Agent with an empty one",
     REQUIRE(sent.size() == 1u);
     CHECK(sent[0].find_first_not_of(" \t") == std::string::npos);
 }
+#endif
 
+#if defined(_WIN32)
 TEST_CASE("Only a WinHTTP timeout becomes a WebSocket timeout and every code is kept", "[net][websocket]")
 {
     using luil::net::http_error;
@@ -235,7 +237,9 @@ TEST_CASE("Only a WinHTTP timeout becomes a WebSocket timeout and every code is 
         }
     }
 }
+#endif
 
+#if defined(_WIN32) || defined(__APPLE__)
 TEST_CASE("WebSocket reports a server that never answers the upgrade as timed out", "[net][websocket]")
 {
     websocket_test_server server {};
@@ -246,7 +250,9 @@ TEST_CASE("WebSocket reports a server that never answers the upgrade as timed ou
     CHECK(event.close_code == 1006);
     CHECK(event.error.kind == http_error_kind::timed_out);
     CHECK((event.error.message == u8"The WebSocket connection timed out."));
+#if defined(_WIN32)
     CHECK(event.error.native_error == ERROR_WINHTTP_TIMEOUT);
+#endif
     CHECK(server.upgrades() == 1);
 }
 #endif
