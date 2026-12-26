@@ -26,7 +26,7 @@ namespace luil::macos {
 
     // 알림 권한의 지금 상태다 (`app_host::config::permission`의 `app_permission::notifications`). 어느 thread에서나 부른다.
     //  - 허락(조용한 허락 포함)이면 `granted`, 아직 묻지 않았거나 거절했으면 `denied`, 앱 번들이 아니면 `not_required`다.
-    //  - 알림 센터에 묻고 답을 기다린다 (몇 ms). 답이 오지 않으면 `denied`다.
+    //  - 알림 센터에 묻고 답을 기다린다 (상한 5초, `notification_macos.mm`의 `answer_timeout_ns`). 답이 오지 않으면 `denied`다.
     [[nodiscard]] permission_state notification_permission();
 
     // 사용자에게 알림 권한을 묻는다 (`app_host::config::request_permission`). 어느 thread에서나 부른다.

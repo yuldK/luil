@@ -43,7 +43,7 @@ namespace luil::ios {
         }
 
         // 띄우기를 청한 선택기가 서는지 0.1초마다 본다. 서면 그만 본다. 그 뒤의 답은 delegate가 낸다.
-        //  - UIKit은 선택기를 다른 프로세스에서 불러온 뒤에야 올린다. 청한 뒤 몇 초 동안 띄운 화면이 없는 것으로 보일 수 있다.
+        //  - UIKit은 선택기를 다른 프로세스에서 불러온 뒤에야 올린다. 청한 뒤 한동안 띄운 화면이 없는 것으로 보일 수 있다.
         //  - UIKit은 띄우기를 거절해도 알리지 않는다. `attempts`번 보도록 서지 않으면 실패로 답한다.
         //  - block이 선택기를 그때까지 쥔다. 거절된 선택기가 먼저 사라지면 `dealloc`이 그만둠으로 답한다.
         void watch_picker(UIDocumentPickerViewController* const picker, const std::shared_ptr<finish_function>& finish, const std::uint64_t identifier, const int attempts)
@@ -289,7 +289,7 @@ namespace luil::ios {
         LuilDocumentPickerDelegate* const delegate { [[LuilDocumentPickerDelegate alloc] initWithFinish:finish id:request.id kind:request.kind name:std::move(name)] };
         picker.delegate = delegate;
         objc_setAssociatedObject(picker, &picker_delegate_key, delegate, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        // 화면 전환은 1초 안에 끝난다. 넉넉히 5초까지 기다린다.
+        // 화면 전환이 끝나기를 5초까지 기다린다.
         present_picker(presenter, picker, finish, request.id, 50);
     }
 }

@@ -23,7 +23,7 @@ namespace luil::macos {
     //    Command가 macOS의 주 단축키 수정자라 앱 안 단축키(`primary_shortcut`)와 같은 짝이다.
     //  - 걸러내는 조합은 `classify_hotkey_chord`의 것 그대로다. Carbon 가상 키가 없는 키(`carbon_key_of`)는 `invalid_key`다.
     //    macOS가 따로 쥔 조합은 미리 거르지 않는다. Command+Tab·Command+Space는 Carbon이 `eventHotKeyExistsErr`로 답해
-    //    `conflict`다 (실측). Command+Shift+3 같은 화면 찍기 조합은 걸린다.
+    //    `conflict`다. Command+Shift+3 같은 화면 찍기 조합은 걸린다.
     //  - 충돌은 같은 프로세스의 등록과 `kEventHotKeyExclusive`로 건 다른 프로세스만 보인다 (`eventHotKeyExistsErr`).
     //    배타 없이 건 앱과 겹쳐도 `registered`다.
     class hotkey_host

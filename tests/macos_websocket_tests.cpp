@@ -378,7 +378,7 @@ TEST_CASE("macOS WebSocket keeps an idle connection open past connect_timeout", 
     client->stop();
 }
 
-// 1분 넘게 걸려 평소에는 돌지 않는다. `luil_net_tests "[.websocket-keepalive-live]"`로 올린다.
+// 오래 걸려 평소에는 돌지 않는다. `luil_net_tests "[.websocket-keepalive-live]"`로 올린다.
 //  - `/noread`는 upgrade에만 답하고 읽지 않으므로 ping에도 답하지 않는다. `/patient`는 답한다.
 //  - 언제 묻고 언제 끊는지의 셈은 macos_websocket_keepalive_tests.cpp가 본다.
 TEST_CASE("Live: macOS WebSocket gives up on a peer that answers no ping and keeps one that does", "[.websocket-keepalive-live]")

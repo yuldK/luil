@@ -40,7 +40,7 @@ namespace {
     using luil::platform_status;
     namespace macos = luil::macos;
 
-    // 알림 센터의 답을 기다리는 상한이다. 보통 몇 ms 안에 온다.
+    // 알림 센터의 답을 기다리는 상한이다.
     constexpr std::int64_t answer_timeout_ns { 5 * static_cast<std::int64_t>(NSEC_PER_SEC) };
     // 붙이는 그림의 첨부 id다.
     NSString* const image_attachment { @"image" };
