@@ -94,6 +94,7 @@ namespace luil::macos {
         width_ = 0;
         height_ = 0;
         dropped_ = 0;
+        threw_ = false;
         recording_ = true;
         return true;
     }
@@ -113,9 +114,18 @@ namespace luil::macos {
             return;
         }
         recorded_frame frame {};
-        if (std::u8string error {}; draw_to_bitmap(state, frame.image, error) == false)
+        try
+        {
+            if (std::u8string error {}; draw_to_bitmap(state, frame.image, error) == false)
+            {
+                ++dropped_;
+                return;
+            }
+        }
+        catch (...)
         {
             ++dropped_;
+            threw_ = true;
             return;
         }
         frame.time = std::chrono::steady_clock::now();
@@ -133,9 +143,10 @@ namespace luil::macos {
         const std::u8string path { std::exchange(path_, {}) };
         std::vector<recorded_frame> frames { std::exchange(frames_, {}) };
         const std::size_t dropped { std::exchange(dropped_, 0) };
+        const bool threw { std::exchange(threw_, false) };
         if (frames.empty())
         {
-            error = u8"The recording has no frames.";
+            error = threw ? u8"The recording has no frames because drawing them threw an exception." : u8"The recording has no frames.";
             return false;
         }
         std::vector<SkEncoder::Frame> encoded {};
@@ -159,7 +170,8 @@ namespace luil::macos {
             return false;
         if (dropped > 0)
         {
-            error = u8"The recording was written, but frames were dropped because the window size changed.";
+            error = threw ? u8"The recording was written, but frames were dropped because drawing them threw an exception."
+                          : u8"The recording was written, but frames were dropped because the window size changed.";
             return false;
         }
         return true;

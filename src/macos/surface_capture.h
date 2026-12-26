@@ -23,6 +23,7 @@ namespace luil::macos {
     // 한 표면의 녹화다. 그릴 때마다 `collect`로 한 장씩 모으고 `stop`에서 한 번에 인코드한다.
     //  - 상한이 없다. 언제 멈출지는 부르는 쪽이 안다.
     //  - 첫 장의 크기가 캔버스다. 크기가 다른 장은 담지 못하고 세었다가 멈출 때 알린다.
+    //  - 그리다 던진 장도 담지 못한 것으로 센다. 녹화는 이어지고 부른 쪽의 그리기도 잇는다.
     class frame_recorder
     {
     public:
@@ -48,5 +49,7 @@ namespace luil::macos {
         int width_ { 0 };
         int height_ { 0 };
         std::size_t dropped_ { 0 };
+        // 담지 못한 장 가운데 그리다 던진 것이 있다.
+        bool threw_ { false };
     };
 }

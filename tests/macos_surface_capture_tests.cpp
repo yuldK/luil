@@ -16,8 +16,11 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <memory>
+#include <stdexcept>
 #include <string>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 // macOS의 화면 남기기와 녹화다 (src/macos/surface_capture.cpp). AppKit을 쓰지 않아 Windows에서도 돈다.
@@ -83,6 +86,26 @@ namespace {
         state.theme = theme;
         return state;
     }
+
+    // 그리다 던지는 앱의 요소다.
+    class throwing_element final : public luil::ui_element
+    {
+    public:
+        throwing_element()
+            : ui_element { luil::ui_element_id { luil::application_element_kind(0), u8"throwing" } }
+        {
+        }
+
+        void arrange(const luil::arrange_context& context) override
+        {
+            set_bounds(context.slot);
+        }
+
+        void draw(luil::draw_context&, const luil::interaction_snapshot&) const override
+        {
+            throw std::runtime_error { "draw" };
+        }
+    };
 }
 
 TEST_CASE("A macOS capture writes the drawn pixels without loss", "[macos][capture]")
@@ -142,6 +165,40 @@ TEST_CASE("A macOS recording starts and stops once", "[macos][capture]")
     REQUIRE(error == u8"The recording has no frames.");
     REQUIRE(recorder.recording() == false);
     REQUIRE(file.exists() == false);
+}
+
+TEST_CASE("A macOS recording outlives a frame whose drawing throws", "[macos][capture]")
+{
+    auto root { std::make_unique<throwing_element>() };
+    root->arrange({ { 0.0f, 0.0f, 24.0f, 16.0f }, 1.0f });
+    const luil::ui_tree tree { std::move(root) };
+    luil::frame_state failing { blank_frame(24, 16) };
+    failing.tree = &tree;
+    const output_file file {};
+    luil::macos::frame_recorder recorder {};
+    std::u8string error {};
+    REQUIRE(recorder.start(file.name(), error));
+
+    SECTION("the other frames are written and the loss is reported")
+    {
+        recorder.collect(blank_frame(24, 16));
+        REQUIRE_NOTHROW(recorder.collect(failing));
+        recorder.collect(blank_frame(24, 16, luil::color_theme::light));
+        REQUIRE(recorder.recording());
+        REQUIRE(recorder.stop(error) == false);
+        REQUIRE(error == u8"The recording was written, but frames were dropped because drawing them threw an exception.");
+        luil::image_decode_error decode_error {};
+        REQUIRE(luil::decode_animated_image_bytes(file.bytes(), decode_error).frame_count() == 2);
+        REQUIRE(decode_error.empty());
+    }
+
+    SECTION("a recording without any frame says why")
+    {
+        REQUIRE_NOTHROW(recorder.collect(failing));
+        REQUIRE(recorder.stop(error) == false);
+        REQUIRE(error == u8"The recording has no frames because drawing them threw an exception.");
+        REQUIRE(file.exists() == false);
+    }
 }
 
 TEST_CASE("A macOS recording keeps every frame of its first size", "[macos][capture]")
