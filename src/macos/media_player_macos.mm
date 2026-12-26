@@ -416,6 +416,7 @@ namespace luil::win32 {
 
     void media_player::repaint() noexcept
     {
+        assert(NSThread.isMainThread);
         // AVPlayerLayer가 제 장을 스스로 그린다. MFPlay의 `UpdateVideo` 자리라 할 일이 없다.
     }
 
