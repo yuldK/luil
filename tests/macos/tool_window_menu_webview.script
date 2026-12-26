@@ -1,0 +1,21 @@
+# 9. 키보드가 웹뷰에 있을 때의 닫기다 (--webview). 앱에 먼저 묻고, 앱이 쓰지 않으면 창이 닫힌다.
+wait 400
+settle active 5000
+wait 3000
+# 페이지를 눌러 키보드를 넘긴다.
+click 100 120
+wait 500
+key 28
+wait 500
+# 앱이 쓴다. 창은 남고 페이지는 키보드를 그대로 쥔다.
+key 0D cmd
+wait 700
+key 28
+wait 500
+frame
+# 앱이 쓰지 않는다. 한글 입력 소스에서도 창이 닫힌다.
+key 0D cmd hangul
+wait 3000
+# 창이 닫혔으면 여기 오지 않는다.
+menu
+quit

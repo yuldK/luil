@@ -102,6 +102,23 @@ TEST_CASE("The macOS menu shortcuts work with Caps Lock and other input sources"
     CHECK(luil::macos::menu_shortcut_of(key(vk_h, U'd', command), true) == menu_shortcut::none);
 }
 
+TEST_CASE("Only the exact Command+W asks the app before a macOS web page", "[macos][menu]")
+{
+    using luil::macos::close_shortcut;
+    for (unsigned modifiers { 0 }; modifiers < 16; ++modifiers)
+    {
+        INFO("modifiers " << modifiers);
+        CHECK(close_shortcut(key(vk_w, U'w', modifiers)) == (modifiers == command));
+        CHECK(close_shortcut(key(vk_q, U'q', modifiers)) == false);
+        CHECK(close_shortcut(key(vk_m, U'm', modifiers)) == false);
+    }
+    // Caps Lock, 두벌식의 같은 자리(ㅈ), 드보락의 W 자리와 미국 배열의 W 자리에 선 다른 글자다.
+    CHECK(close_shortcut(key(vk_w, U'W', command)));
+    CHECK(close_shortcut(key(vk_w, U'\u3148', command)));
+    CHECK(close_shortcut(key(0x2B, U'w', command)));
+    CHECK(close_shortcut(key(vk_w, U',', command)) == false);
+}
+
 TEST_CASE("The macOS window items follow the key window", "[macos][menu]")
 {
     using luil::macos::menu_can_close;

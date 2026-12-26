@@ -29,6 +29,11 @@ namespace luil::macos {
     //  - `standard_items`가 거짓이면 Command+Q만 메뉴의 것이다 (`application_config::standard_menu_items`).
     [[nodiscard]] menu_shortcut menu_shortcut_of(const key_input& input, bool standard_items) noexcept;
 
+    // 키 누름 하나가 닫기(Command+W)인가다. 수정자가 정확히 맞아야 하고, 배열이 W가 아닌 ASCII 글자를 내면 아니다.
+    // 한글 입력 소스처럼 ASCII 글자를 내지 않으면 자리로 고른다.
+    //  - 메뉴가 앞서 가져가는 단축키가 아니다. 키보드가 웹뷰에 있을 때 페이지보다 앱에 먼저 물을 키를 가른다.
+    [[nodiscard]] bool close_shortcut(const key_input& input) noexcept;
+
     // 윈도우 메뉴의 항목이 겨누는 창(키 창)의 상태다.
     struct menu_window_state
     {

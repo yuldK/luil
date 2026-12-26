@@ -1070,6 +1070,22 @@ if(LUIL_PLATFORM STREQUAL "macos")
                 "key M cmd=1 option=0 shift=0 control=0"
                 "frame [^\n]* visible=1 [^\n]* miniaturized=0 hidden=0"
             ABSENT "menu \\[Window\\]" "Hide luil tool")
+        # 키보드가 웹뷰에 있어도 닫기(Command+W)는 앱이 먼저다. 처음 것은 앱이 써 창이 남고, 다음 것은 아무도 쓰지 않아 창이 닫힌다.
+        #  - 페이지는 그 키를 받지 않는다. 창이 닫히지 않으면 대본이 메뉴를 적어 실패한다.
+        luil_add_window_script_test(luil_macos_window_menu_webview tool_window_menu_webview.script
+            SKIP "luil script: settle active timed out"
+            ARGUMENTS --webview
+            EXPECT
+                "page \"pressed\""
+                "page \"key k\""
+                "key W cmd=1 option=0 shift=0 control=0"
+                "tab closed"
+                "page \"key k\""
+                "frame [^\n]* key=1 [^\n]* visible=1"
+                "key W cmd=1 option=0 shift=0 control=0"
+                "close hook"
+            ONCE "tab closed" "close hook"
+            ABSENT "page \"key [^k]" "menu end")
     endif()
     # 장 재생기 예제는 견본을 열고 첫 frame을 그린 뒤 끝난다.
     if(TARGET luil_video)

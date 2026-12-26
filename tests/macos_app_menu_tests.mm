@@ -187,6 +187,36 @@ TEST_CASE("Command+W given back by the app reaches the macOS close item", "[maco
     CHECK(target.minimized == 0);
 }
 
+TEST_CASE("Command+W the app leaves in a web page runs the macOS close item directly", "[macos][menu]")
+{
+    const main_menu_guard restore {};
+    LuilTestMenuTarget* const target { [LuilTestMenuTarget new] };
+    target.allowed = YES;
+    constexpr unsigned short vk_w { 0x0D };
+    {
+        luil::macos::app_menu menu { u8"Sample", true, target };
+        menu.install();
+        menu.perform_close(key_event(@"w", @"w", NSEventModifierFlagCommand, vk_w));
+        CHECK(target.closed == 1);
+        // 한글 입력 소스다. Command가 영문자를 내는 꼴과 내지 않는 꼴이다.
+        menu.perform_close(key_event(@"w", @"\u3148", NSEventModifierFlagCommand, vk_w));
+        CHECK(target.closed == 2);
+        menu.perform_close(key_event(@"\u3148", @"\u3148", NSEventModifierFlagCommand, vk_w));
+        CHECK(target.closed == 3);
+        // 꺼진 항목은 실행하지 않는다.
+        target.allowed = NO;
+        menu.perform_close(key_event(@"w", @"w", NSEventModifierFlagCommand, vk_w));
+        CHECK(target.closed == 3);
+    }
+    // 표준 항목을 끈 메뉴에는 닫기가 없다.
+    target.allowed = YES;
+    luil::macos::app_menu menu { u8"Sample", false, target };
+    menu.install();
+    menu.perform_close(key_event(@"w", @"w", NSEventModifierFlagCommand, vk_w));
+    CHECK(target.closed == 3);
+    CHECK(target.minimized == 0);
+}
+
 TEST_CASE("Command+M reaches the macOS minimize item once from any input source", "[macos][menu]")
 {
     const main_menu_guard restore {};

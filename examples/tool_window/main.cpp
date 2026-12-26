@@ -10,10 +10,12 @@
 //    보이는 영역과 내용이 갈리게 한다 (popup-metrics-design.md).
 //  - `--fields`면 글 칸과 단축키 잡기 칸을 더하고, `--windows`면 독립 보조 창(`free`)과 소유된 보조 창(`owned`)을 함께 연다.
 //    둘 다 메뉴 막대의 단축키(가리기·최소화)를 볼 때 쓴다. 앱에 온 키(`key …`)와 주 창의 닫힘 훅(`close hook`)도 적는다.
+//  - `--webview`면 머릿줄 아래를 웹뷰가 채운다. 처음 Command+W는 앱이 쓰고(`tab closed`) 다음 것은 쓰지 않아 창이 닫힌다.
+//    페이지는 받은 누름과 키를 알린다(`page …`).
 //  - 배치 보고·끌기 중 자리 고치기·popup 최종 자리·popup metrics를 stderr에 `luil tool:` 줄로 적는다. tests/macos의 입력 대본이 그 줄을 본다.
 //
 // 인자: --smoke-test, --tray, --keep-popups("자세히" 카드가 활성 전환에 닫히지 않는다), --titled(시스템 제목 막대), --opaque(불투명 바탕), --click-through(알파 0 자리의 누름을 뒤로), --topmost, --all-spaces, --accessory, --active-hover,
-//       --fields, --windows, --no-standard-menu(가리기·최소화 항목과 단축키를 끈다), --language=<태그>(라이브러리 글의 언어. Command+L이 ko와 en을 바꾼다),
+//       --fields, --windows, --webview, --no-standard-menu(가리기·최소화 항목과 단축키를 끈다), --language=<태그>(라이브러리 글의 언어. Command+L이 ko와 en을 바꾼다),
 //       --placement=x,y,w,h[,max], --position=x,y, --clamp-top=<y>(끌기 중 창 위 끝의 하한)
 
 #include "luil/luil.h"
@@ -64,6 +66,17 @@ namespace tool {
 
     // 라이브러리 글의 언어를 ko와 en 사이에서 바꾼다.
     struct language_intent
+    {
+    };
+
+    // 웹뷰의 사건 하나다.
+    struct page_intent
+    {
+        luil::webview_event event {};
+    };
+
+    // 앱이 쓴 Command+W다. 탭 하나를 닫은 셈이다.
+    struct tab_close_intent
     {
     };
 
@@ -188,6 +201,11 @@ namespace tool {
     class tool_policy final : public luil::interaction_policy
     {
     public:
+        explicit tool_policy(const bool tab_open)
+            : tab_open_ { tab_open }
+        {
+        }
+
         [[nodiscard]] std::optional<luil::text_input_target> text_target_of(const luil::ui_element_kind kind) const override
         {
             return kind == kind_note ? std::optional { target_note } : std::nullopt;
@@ -210,8 +228,17 @@ namespace tool {
             log_key("key", event);
             if (luil::chord_of(event) == luil::key_chord { luil::key_code::key_l, true })
                 return { luil::make_app_action(language_intent {}) };
+            if (tab_open_ && luil::chord_of(event) == luil::key_chord { luil::key_code::key_w, true })
+            {
+                tab_open_ = false;
+                return { luil::make_app_action(tab_close_intent {}) };
+            }
             return {};
         }
+
+    private:
+        // 다음 Command+W를 앱이 쓰는가다. input thread만 만진다.
+        bool tab_open_ { false };
     };
 
     struct tool_options
@@ -221,6 +248,7 @@ namespace tool {
         bool keep_popups { false };
         bool fields { false };
         bool windows { false };
+        bool webview { false };
     };
 
     // popup을 여닫는 단추다 (본체 없는 분할 버튼).
@@ -264,6 +292,7 @@ namespace tool {
             , keep_popups_ { options.keep_popups }
             , fields_ { options.fields }
             , windows_ { options.windows }
+            , webview_ { options.webview }
         {
         }
 
@@ -290,6 +319,13 @@ namespace tool {
                 const std::vector<std::u8string> next { korean ? u8"en" : u8"ko" };
                 luil::set_text_languages(next);
                 log("language " + text(next.front()));
+            }
+            else if (message.get<tab_close_intent>() != nullptr)
+                log("tab closed");
+            else if (const auto* const page { message.get<page_intent>() }; page != nullptr)
+            {
+                if (page->event.kind == luil::webview_event_kind::web_message_received)
+                    log("page " + text(page->event.message));
             }
             else if (const auto* const pin { message.get<pin_intent>() }; pin != nullptr)
             {
@@ -440,17 +476,22 @@ namespace tool {
                 });
                 column->add(std::move(capture), { .length = 28.0f, .cross_length = 140.0f });
             }
-            column->arrange({ { 0.0f, caption_height, width, height - caption_height }, scale });
-            root->add(std::move(column));
-
             auto frame { std::make_shared<luil::ui_frame>() };
+            std::unique_ptr<luil::ui_element> content { std::move(column) };
+            if (webview_)
+            {
+                frame->webviews.push_back(make_page());
+                content = std::make_unique<luil::webview_element>(luil::ui_element_id { luil::ui_element_kind::webview, u8"page" }, luil::webview_config { .webview = u8"page", .name = u8"페이지" });
+            }
+            content->arrange({ { 0.0f, caption_height, width, height - caption_height }, scale });
+            root->add(std::move(content));
             if (windows_)
             {
                 frame->windows.push_back(make_window(u8"free", u8"free tool", 40.0f, true, scale));
                 frame->windows.push_back(make_window(u8"owned", u8"owned tool", 260.0f, false, scale));
             }
             // 불린 것을 적고 곧바로 끝낸다.
-            if (fields_ || windows_)
+            if (fields_ || windows_ || webview_)
                 frame->close = [] {
                     log("close hook");
                     return luil::input_action { luil::ui_command::application_exit };
@@ -571,6 +612,24 @@ namespace tool {
         }
 
     private:
+        // 받은 누름과 키를 앱에 알리고 키의 기본 동작을 막는 페이지다.
+        [[nodiscard]] static luil::ui_webview make_page()
+        {
+            luil::ui_webview page {};
+            page.id = u8"page";
+            page.user_data_folder = u8"luil-tool-window";
+            page.layer = luil::webview_layer::overlay;
+            page.policy.allowed_schemes = { u8"data" };
+            page.navigate_revision = 1;
+            page.navigate_url = u8"data:text/html,%3Cbody%3E%3Cscript%3E"
+                                u8"const%20send=text=%3Ewindow.chrome.webview.postMessage(text);"
+                                u8"window.onmousedown=()=%3Esend('pressed');"
+                                u8"window.onkeydown=event=%3E%7Bevent.preventDefault();send('key%20'.concat(event.key))%7D;"
+                                u8"%3C/script%3Epage";
+            page.on_event = [](luil::webview_event event) { return luil::app_message { page_intent { std::move(event) } }; };
+            return page;
+        }
+
         // 보조 창 하나다. 직접 그린 caption과 글 한 줄이다. 주 창 아래에 나란히 연다.
         [[nodiscard]] luil::ui_window make_window(const std::u8string& id, const std::u8string& title, const float x, const bool independent, const float scale) const
         {
@@ -620,6 +679,7 @@ namespace tool {
         bool keep_popups_ { false };
         bool fields_ { false };
         bool windows_ { false };
+        bool webview_ { false };
         luil::text::text_edit_state note_ {};
         std::optional<luil::text_composition_event> composition_ {};
         std::u8string tray_text_ { u8"tool" };
@@ -722,6 +782,8 @@ int main(const int argc, const char* const* const argv)
         }
         else if (argument == u8"--windows")
             options.windows = true;
+        else if (argument == u8"--webview")
+            options.webview = true;
         else if (argument == u8"--no-standard-menu")
             config.standard_menu_items = false;
         else if (argument.starts_with(u8"--language="))
@@ -754,12 +816,12 @@ int main(const int argc, const char* const* const argv)
 
     options.pinned = config.topmost;
     tool::tool_driver driver { options };
-    tool::tool_policy policy {};
+    tool::tool_policy policy { options.webview };
     tool::tool_delegate delegate { clamp_top };
     luil::macos::application_environment environment {};
     environment.driver = &driver;
     // 다른 구성은 정책 없이 도는 앱의 모양 그대로 둔다.
-    if (options.fields || options.windows)
+    if (options.fields || options.windows || options.webview)
         environment.policy = &policy;
     environment.delegate = &delegate;
     return luil::macos::run_application(config, environment);

@@ -36,6 +36,9 @@ namespace luil::macos {
         // 메뉴의 단축키(`menu_shortcut_of`) 하나를 실행한다. 항목이 꺼져 있으면 아무 일도 하지 않는다.
         //  - 누르고 있어 되풀이된 키는 가리기·최소화를 다시 실행하지 않는다. 창 하나를 내린 뒤 키 창이 된 다음 창까지 내려가지 않는다.
         void perform(menu_shortcut shortcut, NSEvent* event);
+        // 앱이 갖지 않은 닫기 단축키(`close_shortcut`)를 창의 내용에 보이지 않고 메뉴에서 실행한다. 항목이 없거나 꺼져 있으면 아무 일도
+        // 하지 않는다. 되풀이된 키는 항목의 대상이 가린다.
+        void perform_close(NSEvent* event);
 
         [[nodiscard]] NSMenu* bar() const noexcept
         {
@@ -46,6 +49,7 @@ namespace luil::macos {
         NSMenu* add_menu();
         NSMenuItem* add_item(NSMenu* menu, SEL action, NSString* key, id target);
         [[nodiscard]] NSMenuItem* item_for(menu_shortcut shortcut) const noexcept;
+        static void perform_item(NSMenuItem* item, NSEvent* event);
 
         std::u8string title_ {};
         app_menu_labels labels_ {};

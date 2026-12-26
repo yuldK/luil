@@ -1232,7 +1232,7 @@ namespace luil::macos {
             pump();
         }
 
-        // view가 받은 Command·Control 조합이다. tree에 보냈거나 여기서 썼으면 참이다.
+        // view가 받은 Command·Control 조합과 웹뷰에서 가로챈 닫기(`menu_key`)다. tree에 보냈거나 여기서 썼으면 참이다.
         //  - 앱의 단축키는 input thread의 `interaction_policy::on_key`가 가리므로 지금 답할 수 없다. 키에 표를 달아 보내고, 아무도
         //    갖지 않았다는 답이 오면 그때 시스템에 되넘긴다 (`on_key_report`). 그래서 같은 조합이면 앱의 것이 메뉴보다 앞선다.
         //  - 키 잡기 칸과 선 메뉴 막대는 모든 키를 갖는다. 표를 달지 않는다.
@@ -1265,6 +1265,7 @@ namespace luil::macos {
         }
 
         // input thread가 표를 단 키를 처리했다. 아무도 갖지 않은 조합은 AppKit의 길(메뉴의 키 등가물, 시스템 단축키)에 다시 태운다.
+        //  - 키보드가 웹뷰에 있으면 닫기(Command+W)는 메뉴에만 준다. 창에 다시 태우면 페이지가 메뉴보다 먼저 받아 삼킬 수 있다.
         void on_key_report(const std::uint64_t ticket, const bool handled)
         {
             // 조합이 키의 처리보다 먼저 섰다. 표시를 다시 보내 그 표로 키의 답이 온 때를 안다.
@@ -1280,8 +1281,18 @@ namespace luil::macos {
             if (handled || stopped_ || event.window != [NSApp keyWindow])
                 return;
             replayed_key_ = event;
-            [NSApp sendEvent:event];
+            const native_surface& surface { key_surface() };
+            if (menu_ != nullptr && surface.window == event.window && webview_close_key(surface, event))
+                menu_->perform_close(event);
+            else
+                [NSApp sendEvent:event];
             replayed_key_ = nil;
+        }
+
+        // 웹뷰가 키보드를 쥔 창에 온 닫기(Command+W)인가다. 페이지로 보내지 않고 앱에 먼저 묻는 키다.
+        [[nodiscard]] static bool webview_close_key(const native_surface& surface, NSEvent* const event)
+        {
+            return close_shortcut(key_input_of(event)) && surface.webviews != nullptr && surface.webviews->holds_keyboard();
         }
 
         // 지금 되넘기는 중인 키인가. view는 그 키를 다시 받지 않는다.
@@ -1710,13 +1721,14 @@ namespace luil::macos {
         // 키 누름이 메뉴의 단축키면 메뉴에 넘기고 참이다. 창이 내용보다 먼저 부른다 (`performKeyEquivalent:`).
         //  - 항목이 꺼져 있어도 참이다. 그 키는 앱의 키로 가지 않는다.
         //  - 조합 중인 글은 다른 Command 조합처럼 먼저 확정한다.
-        bool menu_key(NSEvent* const event)
+        //  - 키보드가 웹뷰에 있을 때의 닫기(Command+W)는 Skia view가 받은 조합과 같은 길로 그 창의 tree와 앱에 먼저 묻는다.
+        bool menu_key(native_surface& surface, NSEvent* const event)
         {
             if (host_ == nullptr || menu_ == nullptr)
                 return false;
             const menu_shortcut shortcut { menu_shortcut_of(key_input_of(event), config_.standard_menu_items) };
             if (shortcut == menu_shortcut::none)
-                return false;
+                return webview_close_key(surface, event) && key_equivalent(surface, event);
             commit_composition();
             menu_->perform(shortcut, event);
             pump();
@@ -5432,14 +5444,15 @@ namespace {
     }
 }
 
-// 메뉴의 단축키면 메뉴에 넘기고 YES다. 창마다 내용보다 먼저 부른다.
+// 메뉴의 단축키면 메뉴에, 키보드가 웹뷰에 있을 때의 닫기면 앱에 넘기고 YES다. 창마다 내용보다 먼저 부른다.
 static BOOL luil_perform_menu_key(NSWindow* window, NSEvent* event)
 {
     id const delegate { window.delegate };
     if ([event type] != NSEventTypeKeyDown || [delegate isKindOfClass:[LuilWindowDelegate class]] == NO)
         return NO;
     luil::macos::application* const owner { ((LuilWindowDelegate*)delegate).owner };
-    return owner != nullptr && owner->menu_key(event) ? YES : NO;
+    luil::macos::native_surface* const surface { ((LuilWindowDelegate*)delegate).surface };
+    return owner != nullptr && surface != nullptr && owner->menu_key(*surface, event) ? YES : NO;
 }
 
 @implementation LuilDockPanel
