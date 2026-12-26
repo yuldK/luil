@@ -1,5 +1,7 @@
 #include "android/android_text_input.h"
 
+#include "text/selection_change.h"
+
 #include <algorithm>
 #include <atomic>
 #include <utility>
@@ -570,11 +572,7 @@ namespace luil::android {
         // (키보드의 Enter) 그 글자를 걷어 내고 Enter로 보낸다. 다른 글과 함께 온 줄 바꿈은 붙여 넣은 것이라 확정하지 않는다.
         ime_state state { original };
         const text_input_document& before { composing_ ? composed_ : document_ };
-        const single_line_change change { fit_single_line(before.text, state) };
-        // Enter는 글을 바꾸지 않는다. 고른 글이나 조합 글이 있으면 IME는 그것을 줄 바꿈으로 바꿔 보내므로, 걷어 낸 글이
-        // 아니라 앞의 글과 선택을 확정한다.
-        if (change == single_line_change::enter)
-            state = state_of(before);
+        const single_line_change change { fit_single_line(before, state) };
         accept_clean(state);
         if (change == single_line_change::none)
             return;
@@ -630,8 +628,9 @@ namespace luil::android {
             restore_dropped();
     }
 
-    ime_session::single_line_change ime_session::fit_single_line(const std::u8string_view before, ime_state& state)
+    ime_session::single_line_change ime_session::fit_single_line(const text_input_document& document, ime_state& state)
     {
+        const std::u8string_view before { document.text };
         const std::u8string_view after { state.text };
         // IME는 넣은 글이 아니라 글 전체를 보낸다. 그대로 자르면 넣은 자리 뒤의 글까지 사라지므로 새로 들어온 구간
         // [begin, end)를 먼저 찾는다.
@@ -643,7 +642,9 @@ namespace luil::android {
             tail = static_cast<std::size_t>(std::mismatch(after.rbegin(), after.rend(), before.rbegin(), before.rend()).first - after.rbegin());
         const std::u8string_view head { after.substr(0, after.size() - tail) };
         const std::u8string_view before_head { before.substr(0, before.size() - tail) };
-        const std::size_t begin { static_cast<std::size_t>(std::mismatch(head.begin(), head.end(), before_head.begin(), before_head.end()).first - head.begin()) };
+        // 고른 글과 같은 글자가 앞에 있어도 함께 넣은 것이다. 빼면 붙여넣기 끝의 줄 바꿈 하나가 Enter가 된다.
+        const auto selected { text::selection_change(before, document.caret, document.anchor, after, caret) };
+        const std::size_t begin { selected.has_value() ? selected->offset : static_cast<std::size_t>(std::mismatch(head.begin(), head.end(), before_head.begin(), before_head.end()).first - head.begin()) };
         std::size_t end { head.size() };
         // 바이트로 견준 꼬리는 글자 가운데에서 시작할 수 있다. 그 글자는 넣은 구간에 둔다.
         while (end < after.size() && (static_cast<unsigned char>(after[end]) & 0xC0u) == 0x80u)
@@ -653,7 +654,14 @@ namespace luil::android {
         const std::size_t kept { single_line_paste_text(inserted).size() };
         if (kept == inserted.size())
             return single_line_change::none;
-        const single_line_change change { inserted == u8"\n" ? single_line_change::enter : single_line_change::cut };
+        // 새 글을 전부 걸러 내면 선택을 지운 편집도 거둔다. Enter도 앞의 글과 선택(조합 중이면 조합 글)을 확정한다.
+        // 사용자가 직접 지운 편집은 새 글이 없어 위에서 그대로 받았다.
+        if (kept == 0)
+        {
+            const bool enter { inserted == u8"\n" };
+            state = state_of(document);
+            return enter ? single_line_change::enter : single_line_change::cut;
+        }
 
         // 범위는 UTF-16 단위다. 버린 구간 뒤의 것은 그만큼 당기고 안의 것은 남긴 글의 끝에 둔다.
         const std::int32_t first { utf16_offset_from_utf8(after, begin + kept) };
@@ -665,7 +673,7 @@ namespace luil::android {
         // 다듬은 글은 확정한다. 조합을 남기면 그 글이 초안에 없는 채로 Enter가 가고, IME에 되넘기는 상태에는 조합 범위가 없다.
         state.composing = {};
         state.text.erase(begin + kept, end - begin - kept);
-        return change;
+        return single_line_change::cut;
     }
 
     void ime_session::detach()

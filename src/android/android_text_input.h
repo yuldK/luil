@@ -178,7 +178,7 @@ namespace luil::android {
         void update_keyboard(bool show);
         // IME의 앞 글(`before`)에 견주어 새로 들어온 구간에 붙여넣기와 같은 규칙(`single_line_paste_text`)을 걸고 범위를
         // 맞춘다. 다듬었으면 조합 범위를 거둔다.
-        [[nodiscard]] static single_line_change fit_single_line(std::u8string_view before, ime_state& state);
+        [[nodiscard]] static single_line_change fit_single_line(const text_input_document& before, ime_state& state);
         // 조합을 지금 글로 확정하고 조합 표시를 거둔다. 칸이 읽기 전용이라 조합 글을 버렸으면 거짓이다.
         bool finish_composition();
         void send(const text_input_document& document);

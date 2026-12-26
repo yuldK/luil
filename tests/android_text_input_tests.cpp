@@ -1176,6 +1176,65 @@ TEST_CASE("Text with line breaks from the IME keeps its first line in a single l
     REQUIRE(submitted == 0);
 }
 
+TEST_CASE("Single line IME filtering respects the text being replaced", "[android][ime]")
+{
+    fake_host host {};
+    fake_platform platform {};
+    int submitted { 0 };
+    auto hooks { platform.hooks() };
+    hooks.submit = [&submitted] { ++submitted; };
+    luil::android::ime_session session { host, std::move(hooks) };
+    host.target = note;
+    host.committed = { u8"abc", 3, 0 };
+
+    SECTION("a rejected paste leaves the text and selection in place")
+    {
+        session.synchronize();
+        session.accept({ u8"\tX", { 2, 2 }, {} });
+        session.accept({ u8"\rX", { 2, 2 }, {} });
+        CHECK(host.edits.empty());
+        CHECK(platform.sent.back().text == u8"abc");
+        CHECK(platform.sent.back().selection == luil::android::ime_span { 0, 3 });
+    }
+    SECTION("the first line repeats the prefix of the selected text")
+    {
+        session.synchronize();
+        session.accept({ u8"ab\n", { 3, 3 }, {} });
+        REQUIRE(host.edits.size() == 1u);
+        CHECK(host.edits.back().text == u8"ab");
+        CHECK(host.edits.back().offset == 2u);
+        CHECK(platform.sent.back().selection == luil::android::ime_span { 2, 2 });
+    }
+    SECTION("the first line repeats the entire selection")
+    {
+        session.synchronize();
+        session.accept({ u8"abc\n", { 4, 4 }, {} });
+        CHECK(platform.sent.back().text == u8"abc");
+        CHECK(platform.sent.back().selection == luil::android::ime_span { 3, 3 });
+    }
+    SECTION("a reversed selection keeps both ends of the document")
+    {
+        host.committed = { u8"앞가나뒤", 3, 9 };
+        session.synchronize();
+        session.accept({ u8"앞\rX뒤", { 3, 3 }, {} });
+        REQUIRE(host.edits.empty());
+        CHECK(platform.sent.back().selection == luil::android::ime_span { 3, 1 });
+        session.accept({ u8"앞가\n뒤", { 3, 3 }, {} });
+        REQUIRE(host.edits.size() == 1u);
+        CHECK(host.edits.back().text == u8"앞가뒤");
+        CHECK(host.edits.back().offset == 6u);
+    }
+    SECTION("an explicit deletion still clears the selection")
+    {
+        session.synchronize();
+        session.accept({ u8"", { 0, 0 }, {} });
+        REQUIRE(host.edits.size() == 1u);
+        CHECK(host.edits.back().text.empty());
+    }
+
+    CHECK(submitted == 0);
+}
+
 TEST_CASE("A break already in a single line draft does not submit when the text changes", "[android][ime]")
 {
     fake_host host {};
