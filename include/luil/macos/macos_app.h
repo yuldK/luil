@@ -76,8 +76,8 @@ namespace luil::macos {
         // 가리기·최소화 같은 표준 메뉴 항목과 그 단축키(Command+H, Option+Command+H, Command+M)를 host가 세운다.
         //  - 그 단축키는 메뉴가 먼저 받아 앱의 키로 오지 않는다. macOS에서 Ctrl+H·Ctrl+Alt+H·Ctrl+M은 Command 조합이므로
         //    그 조합의 명령은 불리지 않는다. 수정자가 더 있는 조합(Shift+Command+H 등)은 그대로 앱에 온다.
-        //  - 닫기(Command+W)는 앱이 먼저다. 앱과 tree가 갖지 않은 때에만 키 창을 닫기 단추처럼 닫는다. 키보드가 웹뷰에 있으면
-        //    앱이 키를 보지 못하므로 앱의 Command+W 명령 대신 창이 닫힌다.
+        //  - 닫기(Command+W)는 앱이 먼저다. 앱과 tree가 갖지 않은 때에만 키 창을 닫기 단추처럼 닫는다. 키보드가 웹뷰에 있어도 같고,
+        //    그 키는 이 값과 상관없이 페이지에 가지 않는다.
         //  - 거짓이면 종료와 편집 메뉴만 세우고 그 단축키는 앱의 키로 온다. `ui_platform::standard_menu_shortcuts`가 이 값이다.
         //  - `notices_menu_title`을 주었으면 고지 항목은 어느 쪽이든 선다.
         bool standard_menu_items { true };

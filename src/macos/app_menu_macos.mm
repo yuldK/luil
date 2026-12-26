@@ -149,8 +149,21 @@ namespace luil::macos {
         NSMenuItem* const item { item_for(shortcut) };
         if (item == nil || (shortcut != menu_shortcut::quit && [event isARepeat]))
             return;
+        perform_item(item, event);
+    }
+
+    void app_menu::perform_close(NSEvent* const event)
+    {
+        perform_item(close_, event);
+    }
+
+    // `item`은 우리 메뉴의 항목이다. nil이면 앱이 바꿔 단 메뉴 막대만 본다.
+    void app_menu::perform_item(NSMenuItem* const item, NSEvent* const event)
+    {
         // 앱이 메뉴 막대를 바꿔 달았으면 그 막대의 항목이 먼저다.
         if ([[NSApp mainMenu] performKeyEquivalent:event])
+            return;
+        if (item == nil)
             return;
         // 시스템의 단축키 견주기가 놓친 배열이다. 키 판정은 이미 끝났으므로 항목을 바로 실행한다.
         [item.menu update];

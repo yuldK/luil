@@ -74,6 +74,13 @@ namespace {
         return static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
     }
 
+    // 그 view나 그 안쪽 view가 창의 첫 응답자인가다.
+    [[nodiscard]] bool holds_first_responder(NSView* const view)
+    {
+        NSResponder* const responder { view.window.firstResponder };
+        return [responder isKindOfClass:[NSView class]] && [(NSView*)responder isDescendantOf:view];
+    }
+
     // 점이 자리 안인가다. 왼쪽·위는 들고 오른쪽·아래는 뺀다. 포인터 좌표는 소수라 정수로 줄이지 않고 그대로 견준다.
     [[nodiscard]] bool layout_contains(const luil::webview_layout& layout, const float x, const float y) noexcept
     {
@@ -748,12 +755,8 @@ namespace luil::macos {
         const bool shown { target.placed && layout.visible() && (target.want.layer == webview_layer::underlay || target.loaded) };
         // 숨기기 전에 키보드 초점을 돌려준다. 숨은 웹뷰가 키를 먹지 않게 한다. 화면 읽기에서 감춘 웹뷰도 돌려준다. 첫 응답자는 접근
         // 초점이기도 해서, 쥐고 있으면 감춘 페이지가 다시 읽힌다.
-        if ((shown == false || target.accessible == false) && target.view.hidden == NO && target.view.window != nil)
-        {
-            NSResponder* const responder { target.view.window.firstResponder };
-            if ([responder isKindOfClass:[NSView class]] && [(NSView*)responder isDescendantOf:target.view])
-                [target.view.window makeFirstResponder:skia_view_];
-        }
+        if ((shown == false || target.accessible == false) && target.view.hidden == NO && holds_first_responder(target.view))
+            [target.view.window makeFirstResponder:skia_view_];
         target.view.hidden = shown ? NO : YES;
     }
 
@@ -797,6 +800,11 @@ namespace luil::macos {
         if (target == nullptr || target->view == nil || target->view.hidden || target->view.window == nil)
             return false;
         return [target->view.window makeFirstResponder:target->view] == YES;
+    }
+
+    bool webview_host::holds_keyboard() const
+    {
+        return std::ranges::any_of(entries_, [](const std::unique_ptr<entry>& target) { return target->view != nil && holds_first_responder(target->view); });
     }
 
     void webview_host::snapshot(std::function<void(std::vector<snapshot_layer>)> done) const
@@ -857,12 +865,8 @@ namespace luil::macos {
         // 페이지가 사라지는데 파일 패널만 남지 않게 취소로 닫는다. 닫히면 패널의 completion handler가 답한다.
         if (NSOpenPanel* const panel { view.openPanel }; panel != nil && panel.sheetParent != nil)
             [panel cancel:nil];
-        if (view.window != nil)
-        {
-            NSResponder* const responder { view.window.firstResponder };
-            if ([responder isKindOfClass:[NSView class]] && [(NSView*)responder isDescendantOf:view])
-                [view.window makeFirstResponder:skia_view_];
-        }
+        if (holds_first_responder(view))
+            [view.window makeFirstResponder:skia_view_];
         [view removeFromSuperview];
         target.view = nil;
         target.delegate = nil;

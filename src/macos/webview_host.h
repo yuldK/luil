@@ -63,6 +63,8 @@ namespace luil::macos {
         [[nodiscard]] bool covers(float x, float y) const noexcept;
         // 키보드 초점을 페이지로 넘긴다. 서 있지 않으면 거짓이다.
         bool move_focus_in(const std::u8string& id);
+        // 이 host의 웹뷰가 창의 첫 응답자를 쥐었는가다. 참이면 그 창의 키는 Skia view를 거치지 않고 페이지로 간다.
+        [[nodiscard]] bool holds_keyboard() const;
         // 보이는 웹뷰의 그림을 찍는다 (개발용 갈무리, `LUIL_MACOS_INPUT_SCRIPT`의 `snapshot`). 다 찍으면 `done`이 층과 자리와
         // 그림(CGImage, 넘겨받은 쪽이 놓는다)을 받는다. 자리는 Skia view의 물리 픽셀이다.
         struct snapshot_layer

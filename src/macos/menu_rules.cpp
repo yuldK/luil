@@ -21,6 +21,17 @@ namespace luil::macos {
         return menu_shortcut::none;
     }
 
+    bool close_shortcut(const key_input& input) noexcept
+    {
+        if (input.command == false || input.control || input.shift || input.option)
+            return false;
+        // 드보락에서 미국 배열의 W 자리는 쉼표다. 이름은 자리를 따라 W가 되므로 배열이 낸 기호를 먼저 거른다.
+        const char32_t character { input.base_character };
+        if (character > U' ' && character < U'\u007F' && character != U'w' && character != U'W')
+            return false;
+        return named_key(input) == key_code::key_w;
+    }
+
     bool menu_can_close(const menu_window_state& state) noexcept
     {
         return state.window && state.closable;
