@@ -1671,7 +1671,7 @@ namespace luil::macos {
 
         // --- OS 끌어 놓기 (os-dragdrop-design.md의 macOS 갈래) ---
         //  - 끄는 동안의 들어옴·움직임·떠남은 표시(수락 대상 강조)만 세운다. 답(받음·안 받음)과 놓기의 실행은 그 창의 tree에
-        //    직접 묻는다 (Win32와 같다).
+        //    직접 묻는다 (Win32와 같다). 앱의 함수가 던진 끌기는 진단 하나를 남기고 거둔다.
         //  - popup 판은 끌기를 받지 않는다 (Win32의 popup은 drop을 등록하지 않는다).
 
         // 끌기가 창에 들어왔다. 받을 수 있는 자리면 참이다.
@@ -1683,35 +1683,75 @@ namespace luil::macos {
             drag_payload_.formats = formats;
             const float x { static_cast<float>(point.x) };
             const float y { static_cast<float>(point.y) };
-            if (host_ != nullptr)
-            {
-                file_drag_entered_event event { x, y, std::move(files), surface.id };
-                event.formats = std::move(formats);
-                host_->post_raw_input(std::move(event));
-            }
-            return drop_open(surface, x, y);
+            const std::optional<bool> open { ask_drop(surface, x, y) };
+            if (open.has_value() == false || host_ == nullptr)
+                return false;
+            file_drag_entered_event event { x, y, std::move(files), surface.id };
+            event.formats = std::move(formats);
+            host_->post_raw_input(std::move(event));
+            drag_active_ = true;
+            return *open;
         }
 
         bool drag_moved(native_surface& surface, const NSPoint point)
         {
+            if (drag_active_ == false || host_ == nullptr)
+                return false;
             const float x { static_cast<float>(point.x) };
             const float y { static_cast<float>(point.y) };
-            if (host_ != nullptr)
-                host_->post_raw_input(file_drag_moved_event { x, y, surface.id });
-            return drop_open(surface, x, y);
+            const std::optional<bool> open { ask_drop(surface, x, y) };
+            if (open.has_value() == false)
+            {
+                drag_left(surface);
+                return false;
+            }
+            host_->post_raw_input(file_drag_moved_event { x, y, surface.id });
+            return *open;
         }
 
         void drag_left(native_surface& surface)
         {
             drag_payload_ = {};
-            if (host_ != nullptr)
+            if (std::exchange(drag_active_, false) && host_ != nullptr)
                 host_->post_raw_input(file_drag_left_event { surface.id });
         }
 
         // 놓았다. 받았으면 참이다. `pasteboard`는 끌기의 붙여넣기 판이다 — `on_drop` 동안만 앱에 보인다.
         bool drag_dropped(native_surface& surface, const NSPoint point, NSPasteboard* const pasteboard)
         {
-            drag_payload payload { drag_payload_ };
+            if (drag_active_ == false)
+                return false;
+            try
+            {
+                return deliver_drop(surface, point, pasteboard);
+            }
+            catch (...)
+            {
+                log_error(u8"The drop handler threw an exception.");
+            }
+            drag_left(surface);
+            return false;
+        }
+
+    private:
+        // 그 자리에 놓을 수 있는가다. 앱의 판정(`drop_target::accepts`·`accepts_at`)이 던졌으면 값이 없다. 그 끌기는 거기서 끝난다.
+        //  - 묻고 나서 input thread에 게시한다. 거기서 같은 판정이 던지면 worker가 멈춰 앱이 끝난다.
+        [[nodiscard]] std::optional<bool> ask_drop(const native_surface& surface, const float x, const float y) noexcept
+        {
+            try
+            {
+                return drop_open(surface, x, y);
+            }
+            catch (...)
+            {
+                log_error(u8"The drop handler threw an exception.");
+                return std::nullopt;
+            }
+        }
+
+        bool deliver_drop(native_surface& surface, const NSPoint point, NSPasteboard* const pasteboard)
+        {
+            const drag_payload payload { drag_payload_ };
             const float x { static_cast<float>(point.x) };
             const float y { static_cast<float>(point.y) };
             const std::shared_ptr<const ui_tree> tree { tree_of(surface) };
@@ -1749,6 +1789,8 @@ namespace luil::macos {
             }
             return true;
         }
+
+    public:
 
         // 대기열의 OS 알림 사건을 앱에 낸다 (os-notification-design.md). 게시하지 못한 사건은 되돌려 다음 깨우기 때 다시 낸다.
         //  - 눌림을 냈으면 보이는 주 창을 앞으로 세운다. 숨은 주 창(`ui_frame::main_hidden`)은 보이게 하지 않는다.
@@ -4916,6 +4958,8 @@ namespace luil::macos {
         file_dialog_gate file_dialog_gate_ {};
         // 지금 들어와 있는 OS 끌기의 내용이다 (들어올 때 한 번 읽는다).
         drag_payload drag_payload_ {};
+        // 지금의 끌기를 input thread가 아는가다. 앱의 판정이 던지면 내려 다음 끌기까지 묻지 않는다.
+        bool drag_active_ { false };
         notification_queue notification_events_ {};
         std::unique_ptr<app_menu> menu_ {};
         std::unique_ptr<tray_icon_host> tray_ {};
