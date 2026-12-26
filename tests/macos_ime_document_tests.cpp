@@ -2550,3 +2550,22 @@ TEST_CASE("macOS IME keeps waiting for a paste when the messages behind it are r
     CHECK(change.step == composition_step::follow);
     CHECK(change.document.text == pasted.text);
 }
+
+// 답을 기다리다 초점을 옮겼다. 떠난 칸의 확정을 옮겨 간 칸의 글과 견주지 않는다.
+TEST_CASE("macOS IME does not measure the commits of a field it left against another field", "[macos][ime][keys]")
+{
+    using luil::macos::composition_step;
+    using luil::macos::committed_shadow;
+
+    committed_shadow shadow {};
+    const luil::text_input_document before { u8"말", 3, 3 };
+    shadow.note_unnumbered(name_field, 1);
+    const std::uint64_t sent { shadow.record(name_field, { u8"말가", 6, 6 }, start, before, before.text) };
+    shadow.note_sent(sent, 2);
+    // 앱이 둘을 처리한 tree에서 초점은 이미 다른 칸에 있다. 그 칸의 글에 확정을 얹은 글이 떠난 칸의 답일 수 없다.
+    const luil::text_input_document other { u8"메모", 6, 6 };
+    static_cast<void>(shadow.settle(note_field, nullptr, other, 2, start));
+    const luil::text_input_document back { shadow.resolve(name_field, { u8"말가", 6, 6 }, start) };
+    const luil::text_input_document changed { u8"메모가", 9, 9 };
+    CHECK(shadow.settle(name_field, &back, changed, 2, start).step == composition_step::discard);
+}
