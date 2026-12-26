@@ -7,6 +7,7 @@
 #include "luil/app/window_delegate.h"
 #include "luil/ui/ui_cursor.h"
 #include "luil/ui/ui_interaction.h"
+// 이 헤더만 들이고 `luil::win32`의 옛 이름을 쓰는 앱을 위한 include다. 옛 이름과 함께 0.2.0에서 없어진다. 새 코드는 쓰는 헤더를 스스로 들인다.
 #include "luil/win32/win32_window.h"
 
 #include <functional>
