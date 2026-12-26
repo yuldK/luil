@@ -88,10 +88,12 @@ Connect, send, receive timeout은 각 단계의 inactivity를 제한한다. `rec
 
 - **Windows**는 연결과 받기를 WinHTTP의 구간 시한에 맡기고, 몸 보내기는 engine이 잰다. `WinHttpSendRequest`에 몸을 통째로 넘기면 WinHTTP가 답이 오기 시작할 때까지 완료를 알리지 않고 그 시간을 받기 시한으로 재기 때문이다. 그러면 멈춘 upload가 `send_timeout`에 걸리지 않고, 느리지만 나아가는 upload가 `receive_timeout`에 끊긴다. 그래서 64 KiB가 넘는 몸은 헤더만 먼저 보내고 `WinHttpWriteData`로 16 KiB씩 쓴다. 쓰기가 끝날 때마다 시계를 다시 세우고, 상한만큼 진척이 없으면 processing thread가 `timed_out`으로 끊는다. 마지막 조각까지 넘긴 뒤가 받기 구간이다. 64 KiB까지의 몸은 송신 버퍼에 곧바로 들어가므로 통째로 넘기고 받기 시한이 잰다. WinHTTP의 시한은 눈금이 거칠어 설정한 값보다 몇 초 늦게 끊을 수 있다.
   - 통합 인증을 켠 client에서 서버가 협상을 청하면 WinHTTP는 나눠 쓴 몸을 다시 보내 주지 못한다 (`ERROR_WINHTTP_RESEND_REQUEST`). engine이 요청과 몸을 처음부터 다시 보내며, 횟수에 상한이 있다.
-  - 답은 몸을 다 쓴 뒤에 읽는다. 그래서 서버가 몸을 다 읽지 않은 채 413 같은 답을 보내면 그 답을 놓칠 수 있다. 서버가 이어 연결을 끊으면 `connection_lost`가, 연결을 둔 채 읽기만 멈추면 `send_timeout` 뒤에 `timed_out`이 온다. 끊긴 쓰기 뒤에는 WinHTTP가 이미 도착한 답도 내주지 않고, 끝나지 않은 쓰기 위에서 답을 읽는 것은 WinHTTP가 약속한 쓰임이 아니어서 되찾는 길을 두지 않는다. 몸의 나머지를 읽어 버리는 서버의 답은 그대로 온다.
+  - 답은 몸을 다 쓴 뒤에 읽는다. 그래서 서버가 413 같은 답을 보낸 뒤 연결을 둔 채 읽기만 멈추면 그 답을 놓치고 `send_timeout` 뒤에 `timed_out`이 올 수 있다. 끊긴 쓰기 뒤에는 WinHTTP가 이미 도착한 답도 내주지 않고, 끝나지 않은 쓰기 위에서 답을 읽는 것은 WinHTTP가 약속한 쓰임이 아니어서 되찾는 길을 두지 않는다.
 - **Android**는 플랫폼의 연결·읽기 시한을 쓰고 보내기만 engine이 잰다 ([Android 백엔드](#android-백엔드)). 플랫폼의 연결 시한은 주소 하나를 시도하는 상한이라 이름 풀이와 TLS 핸드셰이크에는 걸리지 않으며, 그것까지 묶는 것은 `total_timeout`이다. Engine이 연결 전체를 `connect_timeout` 하나로 재지 않는 것은, 첫 주소가 답하지 않는 host에서 다음 주소를 시도할 시간이 남지 않기 때문이다.
-  - 답은 Windows처럼 몸을 다 쓰고 닫은 뒤에 읽고, 쓰기가 실패하면 읽지 않는다. 그래서 서버가 몸을 다 읽지 않은 채 413 같은 답을 보내면 그 답을 놓칠 수 있다. 서버가 이어 연결을 끊으면 `connection_lost`가, 연결을 둔 채 읽기만 멈추면 `send_timeout` 뒤에 `timed_out`이 온다. 몸의 나머지를 읽어 버리는 서버의 답은 그대로 온다.
+  - 답은 Windows처럼 몸을 다 쓰고 닫은 뒤에 읽고, 쓰기가 실패하면 읽지 않는다. 읽기만 멈추는 서버의 이른 답은 Windows처럼 `timed_out`이 될 수 있다.
 - **macOS·iOS**의 `NSURLSession`은 구간 시한이 하나뿐이라 engine이 잰다. 몸의 첫 조각이 나가기까지가 연결, 조각이 나갈 때마다 다시 서는 것이 보내기, 몸을 다 보냈거나 답이 오기 시작한 뒤가 받기다. 몸 없는 요청은 연결이 선 때를 알려 주는 callback이 없어 첫 답까지를 `connect_timeout`과 `receive_timeout`의 합으로 본다. 둘 중 하나만 걸면 따로였다면 허락했을 요청이 끊기기 때문이다. `timeoutInterval`에는 셋의 합을 뒷받침으로 건다.
+
+서버가 몸을 다 읽지 않은 채 413 같은 답을 보내고 연결을 끊으면, 큰 몸에서는 그 답 대신 `connection_lost`가 올 수 있다. 몸을 보내다 끊긴 연결에서 이미 도착한 답이 남는지는 플랫폼의 전송이 정하며 백엔드는 되찾지 않는다. 서버가 몸의 나머지를 읽어 버리면 답이 그대로 온다.
 
 Total deadline은 단일 processing thread가 검사하므로 긴 parsing이나 다른 callback이 관측을 조금 늦출 수 있다. 이는 실시간 interrupt가 아니라 deadline policy다.
 
