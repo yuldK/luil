@@ -51,7 +51,9 @@ namespace luil::ios {
     //    창(`UIApplicationSupportsMultipleScenes`)은 받지 않는다. 보조 창(`ui_frame::windows`)과 도킹 표면은 무시한다.
     //  - 표면은 장면의 창 하나다. 크기와 배율은 상태 표시줄·노치·홈 표시줄·소프트 키보드를 뺀 안전 영역의 것을
     //    `app_delegate::make_metrics_message`(폭 등급 포함)로 알리고, 그 자리에서 그린다. 안전 영역 밖의 거리는
-    //    `window_metrics::outside`다. 회전·iPad 화면 나누기·Stage Manager의 크기 변경도 같은 길로 온다.
+    //    `window_metrics::outside`다. 회전·iPad 화면 나누기·Stage Manager의 크기 변경도 같은 길로 온다. 이 함수가 던지면
+    //    외양·글자 크기 설정이 바뀌거나 앞에 다시 설 때 값이 같아도 다시 묻는다 (배치만 다시 된 때에는 묻지 않는다). 빈 메시지를
+    //    돌려준 값은 다시 묻지 않는다.
     //  - 앞에 서고 뒤로 갈 때 `app_delegate::make_lifecycle_message`를 게시한다. 뒤로 갈 때가 저장할 마지막 기회일 수 있다.
     //    뒤로 갈 때는 배경 작업 시간(`beginBackgroundTask`)을 쥐고, logic이 그 메시지를 처리하면 놓는다 — 그 사이 logic thread의
     //    저장을 iOS가 멈추지 않는다. 그 뒤로 이어지는 저장은 앱이 `app_host::hold_background_work`로 쥔다. 시간이 만료되면 host가

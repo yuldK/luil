@@ -16,6 +16,7 @@
 #include "host/text_edit_menu.h"
 #include "host/text_input_host.h"
 #include "host/webview_layout.h"
+#include "host/window_metrics_report.h"
 #include "ios/accessibility_ios.h"
 #include "ios/app_call_guard.h"
 #include "ios/character_at_point.h"
@@ -1649,21 +1650,13 @@ namespace luil::ios {
             const float height { static_cast<float>(content_height()) };
             const luil::edge_insets outside { static_cast<float>(insets_.left), static_cast<float>(insets_.top), static_cast<float>(insets_.right), static_cast<float>(insets_.bottom) };
             const float text_scale { scaled_font_size(12.0f) / 12.0f };
-            if (width == reported_width_ && height == reported_height_ && scale_ == reported_scale_ && outside == reported_outside_ && system_.reduce_motion == reported_reduce_motion_
-                && text_scale == reported_text_scale_)
-                return;
-            reported_width_ = width;
-            reported_height_ = height;
-            reported_scale_ = scale_;
-            reported_outside_ = outside;
-            reported_reduce_motion_ = system_.reduce_motion;
-            reported_text_scale_ = text_scale;
             window_metrics metrics { make_window_metrics(width, height, scale_) };
             metrics.outside = outside;
             metrics.text_scale = text_scale;
             metrics.reduce_motion = system_.reduce_motion;
-            const auto make = [&] { return environment_.delegate->make_metrics_message(metrics); };
-            if (app_message message { call_app(u8"The window metrics delegate threw an exception.", make) }; message.empty() == false)
+            const auto make = [this](const window_metrics& value) { return environment_.delegate->make_metrics_message(value); };
+            const auto report = [] { log_error(u8"The window metrics delegate threw an exception."); };
+            if (app_message message { metrics_report_.take(metrics, make, report) }; message.empty() == false)
                 host_->post_app_message(std::move(message));
         }
 
@@ -1720,6 +1713,9 @@ namespace luil::ios {
         {
             if (app_message message { observe_appearance() }; host_ != nullptr && message.empty() == false)
                 host_->post_app_message(std::move(message));
+            // 외양이 바뀌었거나 앞에 섰다. 앱이 던져 알리지 못한 값이 있으면 같은 값이어도 다시 묻는다. 배치 알림(`on_layout`)은
+            // 웹뷰의 크기가 바뀌는 동안에도 올 수 있어 다시 묻지 않는다.
+            metrics_report_.ask_again();
             post_metrics();
             if (view_ != nil)
                 view_.keyboardAppearance = system_.prefers_light ? UIKeyboardAppearanceLight : UIKeyboardAppearanceDark;
@@ -3396,12 +3392,7 @@ namespace luil::ios {
         edge_insets insets_ {};
         CGFloat keyboard_overlap_ { 0 };
         float scale_ { 1.0f };
-        float reported_width_ { -1.0f };
-        float reported_height_ { -1.0f };
-        float reported_scale_ { -1.0f };
-        float reported_text_scale_ { -1.0f };
-        luil::edge_insets reported_outside_ {};
-        bool reported_reduce_motion_ { false };
+        window_metrics_report metrics_report_ {};
         bool dirty_ { true };
         bool visible_ { false };
         bool stopped_ { false };

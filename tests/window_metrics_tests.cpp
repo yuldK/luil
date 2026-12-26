@@ -1,9 +1,11 @@
+#include "host/window_metrics_report.h"
 #include "luil/app/app_delegate.h"
 #include "luil/ui/layout_metrics.h"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <limits>
+#include <stdexcept>
 
 namespace {
     struct metrics_intent
@@ -157,4 +159,81 @@ TEST_CASE("The window surface reaches past the safe area", "[app][metrics]")
     REQUIRE(surface.y == -84.0f);
     REQUIRE(surface.width == 2316.0f);
     REQUIRE(surface.height == 1080.0f);
+}
+
+TEST_CASE("The surface metrics are asked once for each value the app has answered", "[app][window][metrics_report]")
+{
+    luil::window_metrics_report report {};
+    int asks { 0 };
+    int failures { 0 };
+    const auto make = [&asks](const luil::window_metrics& value) {
+        ++asks;
+        return luil::app_message { value };
+    };
+    const auto failed = [&failures] { ++failures; };
+    const luil::window_metrics portrait { luil::make_window_metrics(400.0f, 800.0f, 1.0f) };
+    const luil::window_metrics landscape { luil::make_window_metrics(800.0f, 400.0f, 1.0f) };
+
+    REQUIRE(report.take(portrait, make, failed).empty() == false);
+    REQUIRE(report.take(portrait, make, failed).empty());
+    report.ask_again();
+    REQUIRE(report.take(portrait, make, failed).empty());
+    REQUIRE(asks == 1);
+    REQUIRE(report.take(landscape, make, failed).empty() == false);
+    REQUIRE(asks == 2);
+    // 값 밖의 것이 바뀌면 같은 값도 다시 묻는다.
+    report.forget();
+    REQUIRE(report.take(landscape, make, failed).empty() == false);
+    REQUIRE(asks == 3);
+    REQUIRE(failures == 0);
+}
+
+TEST_CASE("The surface metrics are asked again only on a notice after the app threw", "[app][window][metrics_report]")
+{
+    luil::window_metrics_report report {};
+    int asks { 0 };
+    int failures { 0 };
+    bool throws { true };
+    const auto make = [&](const luil::window_metrics& value) {
+        ++asks;
+        if (throws)
+            throw std::runtime_error { "metrics" };
+        return luil::app_message { value };
+    };
+    const auto failed = [&failures] { ++failures; };
+    const luil::window_metrics metrics { luil::make_window_metrics(400.0f, 800.0f, 1.0f) };
+
+    REQUIRE(report.take(metrics, make, failed).empty());
+    // 알림 없이 같은 값으로 다시 온 길(배치)은 묻지 않는다.
+    REQUIRE(report.take(metrics, make, failed).empty());
+    REQUIRE(asks == 1);
+    REQUIRE(failures == 1);
+
+    report.ask_again();
+    REQUIRE(report.take(metrics, make, failed).empty());
+    REQUIRE(asks == 2);
+    REQUIRE(failures == 2);
+
+    throws = false;
+    report.ask_again();
+    REQUIRE(report.take(metrics, make, failed).empty() == false);
+    report.ask_again();
+    REQUIRE(report.take(metrics, make, failed).empty());
+    REQUIRE(asks == 3);
+}
+
+TEST_CASE("An app that answers the surface metrics with no message is not asked again", "[app][window][metrics_report]")
+{
+    luil::window_metrics_report report {};
+    int asks { 0 };
+    const auto make = [&asks](const luil::window_metrics&) {
+        ++asks;
+        return luil::app_message {};
+    };
+    const luil::window_metrics metrics { luil::make_window_metrics(400.0f, 800.0f, 1.0f) };
+
+    REQUIRE(report.take(metrics, make, [] {}).empty());
+    report.ask_again();
+    REQUIRE(report.take(metrics, make, [] {}).empty());
+    REQUIRE(asks == 1);
 }
