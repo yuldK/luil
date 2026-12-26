@@ -28,7 +28,9 @@
 //  - 시스템은 ping을 스스로 보내지 않는다. 경로가 말없이 사라진 연결을 알아채려고 받기를 기다리는 thread가 침묵을 재고
 //    ping을 보낸다 (websocket_keepalive.h). 타이머를 두지 않아 닫힌 뒤에 도는 것이 없다.
 //  - 상한을 넘는 메시지는 받기가 `EMSGSIZE`로 실패한다 (`body_too_large`). 닫기 코드보다 이 실패를 먼저 본다 —
-//    시스템이 task에 1009를 적어도 상대가 닫은 것이 아니다. 잘못된 UTF-8과 frame은 시스템이 1002로 닫는다.
+//    시스템이 task에 1009를 적어도 상대가 닫은 것이 아니다.
+//  - 규칙을 어긴 frame과 UTF-8이 아닌 텍스트에는 시스템이 상대에게 1002를 보내고 받기를 `EPROTO`로 끝낸다. task에는 코드를
+//    적지 않고 둘을 가르는 것도 남기지 않는다. 그래서 둘 다 1006과 `system_error`다.
 namespace luil::net {
     namespace {
         // 상대가 닫았는데 코드가 아직 task에 적히지 않았을 때 task가 끝나기를 기다리는 상한이다.
@@ -540,7 +542,7 @@ namespace luil::net {
                     }
                     return true;
                 }
-                if ([failure.domain isEqualToString:NSPOSIXErrorDomain] && failure.code == EBADMSG)
+                if ([failure.domain isEqualToString:NSPOSIXErrorDomain] && (failure.code == EPROTO || failure.code == EBADMSG))
                     return native(error, u8"The WebSocket peer sent an invalid frame or invalid UTF-8.", failure);
                 return native(error, u8"NSURLSession WebSocket receive failed.", failure);
             }

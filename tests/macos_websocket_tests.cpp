@@ -20,6 +20,8 @@
 #include <thread>
 #include <vector>
 
+#include <sys/errno.h>
+
 #include <objc/message.h>
 #include <objc/runtime.h>
 
@@ -364,6 +366,26 @@ TEST_CASE("macOS WebSocket refuses a message over the limit and takes one at the
         REQUIRE(data.size() == 1u);
         CHECK(data[0].data->size() == 50000u);
     }
+}
+
+TEST_CASE("macOS WebSocket tells an invalid frame and invalid UTF-8 as the peer's fault", "[macos][net][websocket]")
+{
+    websocket_test_server server {};
+    REQUIRE(server.port() != 0);
+    const std::string target { GENERATE("/badutf8", "/badframe") };
+    CAPTURE(target);
+    event_log log {};
+    auto client { connect(log, server.url(target)) };
+    REQUIRE(log.wait(closed));
+    client->stop();
+    const std::vector<websocket_event> events { log.snapshot() };
+    CHECK(has_kind(events, websocket_event_kind::opened));
+    CHECK(messages(events).empty());
+    CHECK(count_kind(events, websocket_event_kind::closed) == 1u);
+    CHECK(events.back().close_code == 1006);
+    CHECK(events.back().error.kind == http_error_kind::system_error);
+    CHECK(events.back().error.native_error == static_cast<unsigned long>(EPROTO));
+    CHECK(events.back().error.message.starts_with(u8"The WebSocket peer sent an invalid frame or invalid UTF-8."));
 }
 
 TEST_CASE("macOS WebSocket keeps an idle connection open past connect_timeout", "[macos][net][websocket]")
