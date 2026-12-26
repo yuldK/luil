@@ -1357,12 +1357,4 @@ namespace luil::ios {
                 [result addObjectsFromArray:state_->elements_of(surface, surface.tree->access_top_level())];
         return result;
     }
-
-    id accessibility_bridge::focused_element()
-    {
-        if (state_->attached == false)
-            return nil;
-        const auto target { state_->focus_target() };
-        return target.has_value() ? state_->element_for(target->first->surface, target->second) : nil;
-    }
 }
