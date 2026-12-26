@@ -609,13 +609,23 @@ if(LUIL_PLATFORM STREQUAL "android")
 endif()
 
 if(LUIL_PLATFORM STREQUAL "ios")
-    # iOS는 SMB client의 libsmb2 갈래를 시뮬레이터에서 돌린다 (LUIL_ENABLE_SMB를 켠 ios-arm64-simulator 구성).
+    # iOS는 시뮬레이터에서만 test를 돌린다. 둘이고 따로 켠다.
+    #  - SMB client의 libsmb2 갈래: LUIL_ENABLE_SMB를 켠 ios-arm64-simulator 구성.
+    #  - core test: LUIL_BUILD_IOS_CORE_TESTS를 켠 시뮬레이터 구성.
     #  - 실행은 `xcrun simctl spawn <기기>`다. 기기는 LUIL_IOS_TEST_SIMULATOR(기본 `booted`, 켜 둔 시뮬레이터 하나)다.
-    #    시뮬레이터의 프로세스는 Mac의 파일과 루프백을 그대로 쓴다. 시험 서버도 같은 길(fork·exec)로 뜬다.
-    #  - 실행 파일은 빌드 폴더의 libsmb2.framework를 rpath로 찾는다 (앱 번들이 아니다).
-    #  - 기기 구성(ios-arm64)과 SMB를 끈 구성은 test를 세우지 않는다. core test는 다른 플랫폼에서 돈다.
+    #    시뮬레이터의 프로세스는 Mac의 파일과 루프백을 그대로 쓴다. SMB 시험 서버도 같은 길(fork·exec)로 뜬다.
+    #  - 실행 파일은 앱 번들이 아니다. SMB test는 빌드 폴더의 libsmb2.framework를 rpath로 찾는다.
+    #  - 기기 구성(ios-arm64)은 test를 돌리지 않는다.
+    if(LUIL_IOS_SIMULATOR)
+        set(LUIL_IOS_TEST_SIMULATOR "booted" CACHE STRING "Simulator (name, UDID or booted) that runs the iOS tests through xcrun simctl spawn.")
+    endif()
+    if(LUIL_BUILD_IOS_CORE_TESTS)
+        set_target_properties(luil_core_tests PROPERTIES
+            MACOSX_BUNDLE OFF
+            CROSSCOMPILING_EMULATOR "xcrun;simctl;spawn;${LUIL_IOS_TEST_SIMULATOR}")
+        catch_discover_tests(luil_core_tests DISCOVERY_MODE PRE_TEST PROPERTIES TIMEOUT 120)
+    endif()
     if(LUIL_IOS_SIMULATOR AND TARGET luil_smb2)
-        set(LUIL_IOS_TEST_SIMULATOR "booted" CACHE STRING "Simulator (name, UDID or booted) that runs the iOS SMB tests through xcrun simctl spawn.")
         add_executable(luil_smb_test_server smb_test_server.cpp)
         target_link_libraries(luil_smb_test_server
             PRIVATE

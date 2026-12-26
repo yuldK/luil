@@ -373,6 +373,11 @@ option(LUIL_BUILD_POINTER_INTEGRATION_TESTS "Build the opt-in interactive touch/
 if(LUIL_BUILD_POINTER_INTEGRATION_TESTS AND NOT LUIL_BUILD_TESTS)
     message(FATAL_ERROR "LUIL_BUILD_POINTER_INTEGRATION_TESTS requires LUIL_BUILD_TESTS=ON.")
 endif()
+# iOS 시뮬레이터 구성에서 core test를 CTest에 올린다 (docs/concepts/build-system.md).
+option(LUIL_BUILD_IOS_CORE_TESTS "Register luil_core_tests to run in an iOS simulator (requires LUIL_BUILD_TESTS)." OFF)
+if(LUIL_BUILD_IOS_CORE_TESTS AND NOT (LUIL_BUILD_TESTS AND LUIL_PLATFORM STREQUAL "ios" AND LUIL_IOS_SIMULATOR))
+    message(FATAL_ERROR "LUIL_BUILD_IOS_CORE_TESTS requires LUIL_BUILD_TESTS=ON and an iOS simulator configuration.")
+endif()
 option(LUIL_BUILD_EXAMPLES "Build the luil example targets." OFF)
 option(LUIL_BUILD_TOOLING "Build the source style check target." OFF)
 option(LUIL_ENABLE_MSVC_ANALYZE "Enable MSVC /analyze for library sources." OFF)
