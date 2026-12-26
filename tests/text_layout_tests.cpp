@@ -1,5 +1,6 @@
 #include "luil/ui/text_layout.h"
 
+#include "ios/character_at_point.h"
 #include "luil/text/grapheme.h"
 #include "ui/line_fold.h"
 #include "ui/text_layout_internal.h"
@@ -10,8 +11,10 @@
 #include <algorithm>
 #include <atomic>
 #include <limits>
+#include <optional>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -201,6 +204,83 @@ TEST_CASE("Korean Latin and Arabic text use visual arrows and logical selection 
     REQUIRE(rects[0].width == 10.0f);
     REQUIRE(rects[1].x == 40.0f);
     REQUIRE(rects[1].width == 10.0f);
+}
+
+TEST_CASE("The character under a point is found where the writing direction changes", "[ui][text-layout][bidi]")
+{
+    using range = std::pair<std::size_t, std::size_t>;
+    // 화면의 차례는 한 A ج ب ا B다. 글자마다 폭이 10이다.
+    const auto shape = [](std::u8string_view, std::size_t) {
+        luil::text_layout_segment segment {};
+        segment.height = 18.0f;
+        segment.baseline = 12.0f;
+        segment.width = 60.0f;
+        segment.clusters = {
+            { 0, 3, 0, 0.0f, 10.0f },
+            { 3, 4, 0, 10.0f, 20.0f },
+            { 4, 6, 0, 40.0f, 50.0f, true },
+            { 6, 8, 0, 30.0f, 40.0f, true },
+            { 8, 10, 0, 20.0f, 30.0f, true },
+            { 10, 11, 0, 50.0f, 60.0f },
+        };
+        return segment;
+    };
+    const auto layout { luil::build_text_layout({ .text = u8"한AابجB" }, luil::text_layout_backend::harfbuzz, shape) };
+    const std::vector<std::size_t> boundaries { luil::text::grapheme_boundaries(u8"한AابجB") };
+    const auto rect_of = [&layout](const std::size_t begin, const std::size_t end) -> std::optional<luil::rect_f> {
+        const auto extent { luil::text_row_extent(layout, begin, end, [&layout](const std::size_t at) { return layout.caret_rect(at).x; }) };
+        return luil::rect_f { extent.left, 0.0f, extent.right - extent.left, 18.0f };
+    };
+    const auto at = [&](const float x) {
+        return luil::ios::character_at_point(boundaries, layout.hit_test({ x, 1.0f }).offset, x, 1.0f, rect_of);
+    };
+    // 방향이 바뀌는 자리의 가장 가까운 caret은 맞은편 글자의 것이다.
+    REQUIRE(layout.hit_test({ 17.0f, 1.0f }).offset == 10u);
+    REQUIRE(layout.hit_test({ 53.0f, 1.0f }).offset == 4u);
+    for (const auto& [left, expected] : { std::pair { 0.0f, range { 0, 3 } }, { 10.0f, { 3, 4 } }, { 20.0f, { 8, 10 } }, { 30.0f, { 6, 8 } }, { 40.0f, { 4, 6 } }, { 50.0f, { 10, 11 } } })
+        for (const float inside : { 3.0f, 7.0f })
+        {
+            CAPTURE(left, inside);
+            CHECK(at(left + inside) == expected);
+        }
+    CHECK(at(-1.0f) == std::nullopt);
+    CHECK(at(60.0f) == std::nullopt);
+    CHECK(luil::ios::character_at_point(boundaries, 3, 15.0f, 18.0f, rect_of) == std::nullopt);
+}
+
+TEST_CASE("The character under a point stays on the row the point is in", "[ui][text-layout]")
+{
+    using range = std::pair<std::size_t, std::size_t>;
+    // 글자마다 폭이 10이고 넷마다 줄이 바뀐다. 줄 높이는 20이다.
+    constexpr std::size_t count { 12 };
+    std::vector<std::size_t> boundaries {};
+    for (std::size_t index { 0 }; index <= count; ++index)
+        boundaries.push_back(index);
+    std::size_t measured { 0 };
+    const auto rect_of = [&measured](const std::size_t begin, const std::size_t end) -> std::optional<luil::rect_f> {
+        ++measured;
+        const std::size_t row { begin / 4 };
+        return luil::rect_f { static_cast<float>(begin % 4) * 10.0f, static_cast<float>(row) * 20.0f, static_cast<float>(std::min(end, row * 4 + 4) - begin) * 10.0f, 20.0f };
+    };
+    // 글자의 앞쪽 절반과 뒤쪽 절반이다. 접은 줄의 끝은 다음 줄의 처음과 offset이 같다.
+    CHECK(luil::ios::character_at_point(boundaries, 5, 13.0f, 30.0f, rect_of) == range { 5, 6 });
+    CHECK(luil::ios::character_at_point(boundaries, 6, 17.0f, 30.0f, rect_of) == range { 5, 6 });
+    CHECK(luil::ios::character_at_point(boundaries, 8, 38.0f, 30.0f, rect_of) == range { 7, 8 });
+    CHECK(luil::ios::character_at_point(boundaries, 12, 38.0f, 50.0f, rect_of) == range { 11, 12 });
+    // 가장 가까운 자리가 다른 줄이어도 점이 든 줄에서 찾는다.
+    CHECK(luil::ios::character_at_point(boundaries, 0, 25.0f, 30.0f, rect_of) == range { 6, 7 });
+    CHECK(luil::ios::character_at_point(boundaries, 8, 45.0f, 30.0f, rect_of) == std::nullopt);
+    CHECK(luil::ios::character_at_point(boundaries, 0, 5.0f, -1.0f, rect_of) == std::nullopt);
+    CHECK(luil::ios::character_at_point(boundaries, 12, 5.0f, 60.0f, rect_of) == std::nullopt);
+
+    // 글 밖의 점은 글자마다 재지 않는다.
+    std::vector<std::size_t> many {};
+    for (std::size_t index { 0 }; index <= 4096; ++index)
+        many.push_back(index);
+    measured = 0;
+    CHECK(luil::ios::character_at_point(many, 8, 45.0f, 30.0f, rect_of) == std::nullopt);
+    CHECK(measured < 64);
+    CHECK(luil::ios::character_at_point(std::vector<std::size_t> { 0 }, 0, 0.0f, 0.0f, rect_of) == std::nullopt);
 }
 
 TEST_CASE("Touching right to left clusters select as one rectangle whatever their widths", "[ui][text-layout][bidi]")
