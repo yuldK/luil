@@ -106,6 +106,8 @@ namespace luil::macos {
         webview_layout layout {};
         float surface_scale { 1.0f };
         bool placed { false };
+        // 화면 읽기가 이 페이지를 읽는가다 (`apply_layout`).
+        bool accessible { true };
         // 첫 문서를 다 읽었다. 위층은 그때까지 숨고, 아래층은 그때부터 구멍을 연다 (설계 문서의 첫 그림 규칙).
         bool loaded { false };
         std::uint64_t navigated_revision { 0 };
@@ -688,7 +690,7 @@ namespace luil::macos {
         }
     }
 
-    void webview_host::apply_layout(const std::u8string& id, const webview_layout& layout, const float surface_scale)
+    void webview_host::apply_layout(const std::u8string& id, const webview_layout& layout, const float surface_scale, const bool accessible)
     {
         entry* const target { find(id) };
         if (target == nullptr)
@@ -696,7 +698,17 @@ namespace luil::macos {
         target->layout = layout;
         target->surface_scale = surface_scale > 0.0f ? surface_scale : 1.0f;
         target->placed = true;
+        target->accessible = accessible;
         place(*target);
+    }
+
+    std::vector<NSView*> webview_host::inaccessible_views() const
+    {
+        std::vector<NSView*> views {};
+        for (const std::unique_ptr<entry>& target : entries_)
+            if (target->view != nil && target->accessible == false)
+                views.push_back(target->view);
+        return views;
     }
 
     void webview_host::place(entry& target)
@@ -724,8 +736,9 @@ namespace luil::macos {
         if (target.placed && layout.width > 0 && layout.height > 0)
             target.view.frame = NSMakeRect(layout.x / scale, layout.y / scale, layout.width / scale, layout.height / scale);
         const bool shown { target.placed && layout.visible() && (target.want.layer == webview_layer::underlay || target.loaded) };
-        // 숨기기 전에 키보드 초점을 돌려준다. 숨은 웹뷰가 키를 먹지 않게 한다.
-        if (shown == false && target.view.hidden == NO && target.view.window != nil)
+        // 숨기기 전에 키보드 초점을 돌려준다. 숨은 웹뷰가 키를 먹지 않게 한다. 화면 읽기에서 감춘 웹뷰도 돌려준다. 첫 응답자는 접근
+        // 초점이기도 해서, 쥐고 있으면 감춘 페이지가 다시 읽힌다.
+        if ((shown == false || target.accessible == false) && target.view.hidden == NO && target.view.window != nil)
         {
             NSResponder* const responder { target.view.window.firstResponder };
             if ([responder isKindOfClass:[NSView class]] && [(NSView*)responder isDescendantOf:target.view])

@@ -118,7 +118,7 @@ element가 다음을 모두 만족하면 빠진다.
 
 대화가 뜨고 닫히면 뒤의 내용이 빠지고 다시 서는 것이 구조 변화로 나간다. 대화가 떠 있는 동안 뒤의 live region은 알리지 않고, 대화가 닫혀 다시 서면 글을 가진 채 새로 선 것처럼 알린다.
 
-웹뷰의 페이지는 접근 tree 밖의 native view라 따로 읽힌다. iOS는 host가 자리표가 접근 tree에 섰는지(`access_contains`)를 웹뷰 host에 넘겨, 뒤에 남은 페이지를 화면 읽기에서 감춘다. macOS는 아직 하지 않는다. AppKit에는 view의 가지를 화면 읽기에서만 감추는, 근거 있는 스위치를 찾지 못했다.
+웹뷰의 페이지는 접근 tree 밖의 native view라 따로 읽힌다. iOS는 host가 자리표가 접근 tree에 섰는지(`access_contains`)를 웹뷰 host에 넘겨, 뒤에 남은 페이지를 화면 읽기에서 감춘다. macOS도 같은 답을 넘긴다. AppKit에는 view의 가지를 화면 읽기에서만 감추는 값이 없어, 웹뷰를 품은 그릇 view가 제 접근 자식(`accessibilityChildren`과 탐색 순서)에서 그 웹뷰를 뺀다 ([`content_container.h`](../src/macos/content_container.h)). 자리를 묻는 hit test는 덮인 웹뷰에 닿지 않는다. 덮인 위층은 숨고 덮인 아래층은 구멍이 닫혀 Skia view가 답한다. 첫 응답자는 접근 초점이기도 하므로 그 페이지가 쥔 키보드 초점은 Skia view로 돌린다.
 
 대화의 root는 `access_role::dialog`다. Windows는 이것을 ControlType Window로 낸다. 초점을 가둔 대화상자에는 `IsDialog` 속성을 달고 Window 패턴을 내건다(`IsModal`은 참, 창의 조작은 받지 않는다). 화면 읽기가 대화상자의 제목과 내용을 읽는 근거가 `IsDialog`이고, modal인지를 Window 패턴으로 묻는 client가 있어 둘 다 낸다. 비modal 풍선·시트는 pane이라 어느 것도 달지 않는다. iOS의 `accessibilityViewIsModal` 같은 다른 플랫폼의 modal 속성은 내지 않는다.
 
