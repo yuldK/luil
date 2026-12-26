@@ -2024,6 +2024,7 @@ namespace luil::ios {
         }
 
         // 클립보드 요청이다 (ios/ios_clipboard.h). 텍스트 칸의 붙여넣기는 그 칸의 insert 편집으로 보낸다.
+        //  - 앱에 줄 답은 앱의 inbox가 가득 차도 잃지 않는 길로 보낸다.
         void execute_clipboard(const clipboard_request& request)
         {
             // 파일 목록 클립보드는 없다. 넣기는 아무 일도 없고, 읽기는 "지원 안 함"과 빈 목록으로 답한다 (Android와 같다).
@@ -2038,7 +2039,7 @@ namespace luil::ios {
                 content.tag = read->tag;
                 const auto make = [&] { return environment_.delegate->make_file_clipboard_message(content); };
                 if (app_message message { call_app(u8"The file clipboard delegate threw an exception.", make) }; message.empty() == false)
-                    host_->post_app_message(std::move(message));
+                    host_->post_app_message_holding(std::move(message), {});
                 return;
             }
             if (const auto* const read { std::get_if<clipboard_data_paste_request>(&request) }; read != nullptr)
@@ -2047,7 +2048,7 @@ namespace luil::ios {
                     return;
                 const auto make = [&] { return environment_.delegate->make_clipboard_data_message(read_clipboard_data(read->tag, read->max_units)); };
                 if (app_message message { call_app(u8"The clipboard data delegate threw an exception.", make) }; message.empty() == false)
-                    host_->post_app_message(std::move(message));
+                    host_->post_app_message_holding(std::move(message), {});
                 return;
             }
             if (const auto* const copy { std::get_if<clipboard_copy_request>(&request) }; copy != nullptr)
@@ -2106,7 +2107,7 @@ namespace luil::ios {
             try
             {
                 if (app_message message { environment_.delegate->make_paste_rejected_message(rejection) }; message.empty() == false)
-                    host_->post_app_message(std::move(message));
+                    host_->post_app_message_holding(std::move(message), {});
             }
             catch (...)
             {
