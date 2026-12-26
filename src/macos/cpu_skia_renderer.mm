@@ -97,7 +97,8 @@ namespace luil::macos {
                 // N32는 little-endian BGRA다. CoreGraphics에서는 32-bit little + premultiplied first다.
                 const CGBitmapInfo info { static_cast<CGBitmapInfo>(kCGBitmapByteOrder32Little) | static_cast<CGBitmapInfo>(kCGImageAlphaPremultipliedFirst) };
                 CGImageRef const image { CGImageCreate(static_cast<std::size_t>(width), static_cast<std::size_t>(height), 8, 32, row_bytes, color_space_, info, provider, nullptr, false,
-                    kCGRenderingIntentDefault) };
+                    kCGRenderingIntentDefault)
+                };
                 CGDataProviderRelease(provider);
                 if (image == nullptr)
                 {

@@ -277,7 +277,8 @@ namespace luil::ios {
         const bool folder { request.kind == file_dialog_kind::folder || request.kind == file_dialog_kind::save };
         // 열기는 복사본이다 (보안 범위 없이 읽힌다). 폴더는 복사할 수 없어 원본이다.
         UIDocumentPickerViewController* const picker { folder ? [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[ UTTypeFolder ]]
-                                                              : [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:content_types(request.filters) asCopy:YES] };
+                                                              : [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:content_types(request.filters) asCopy:YES]
+        };
         if (picker == nil)
         {
             fail(u8"Failed to create the document picker.");

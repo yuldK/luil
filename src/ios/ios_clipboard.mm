@@ -71,7 +71,8 @@ namespace luil::ios {
             CGDataProviderRef const provider { CGDataProviderCreateWithCFData((__bridge CFDataRef)bytes) };
             CGColorSpaceRef const space { CGColorSpaceCreateWithName(kCGColorSpaceSRGB) };
             CGImageRef const picture { CGImageCreate(static_cast<std::size_t>(width), static_cast<std::size_t>(height), 8, 32, stride, space,
-                kCGBitmapByteOrderDefault | static_cast<CGBitmapInfo>(kCGImageAlphaLast), provider, nullptr, false, kCGRenderingIntentDefault) };
+                kCGBitmapByteOrderDefault | static_cast<CGBitmapInfo>(kCGImageAlphaLast), provider, nullptr, false, kCGRenderingIntentDefault)
+            };
             CGColorSpaceRelease(space);
             CGDataProviderRelease(provider);
             if (picture == nullptr)
@@ -98,7 +99,8 @@ namespace luil::ios {
             NSDictionary* const options { @{
                 (__bridge NSString*)kCGImageSourceCreateThumbnailFromImageAlways : @YES,
                 (__bridge NSString*)kCGImageSourceCreateThumbnailWithTransform : @YES,
-            } };
+            }
+            };
             CGImageRef const picture { CGImageSourceCreateThumbnailAtIndex(source, 0, (__bridge CFDictionaryRef)options) };
             CFRelease(source);
             NSData* const png { png_of_image(picture) };
@@ -132,7 +134,8 @@ namespace luil::ios {
         NSString* const text { board().string };
         const std::size_t units { multiline ? text.length : macos::single_line_paste_units<unichar>(text.length, [text](unichar* const buffer, const std::size_t begin, const std::size_t count) {
             [text getCharacters:buffer range:NSMakeRange(begin, count)];
-        }) };
+        })
+        };
 
         rejected_units = units > max_units ? units : 0;
         if (rejected_units != 0)

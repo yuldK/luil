@@ -678,7 +678,8 @@ namespace luil::macos {
             [NSApp stop:nil];
             // `stop:`은 이벤트 하나를 처리한 뒤에야 run을 끝낸다. 빈 이벤트를 넣어 곧바로 끝나게 한다.
             NSEvent* const event { [NSEvent otherEventWithType:NSEventTypeApplicationDefined location:NSZeroPoint modifierFlags:0 timestamp:0
-                                                  windowNumber:0 context:nil subtype:0 data1:0 data2:0] };
+                                                  windowNumber:0 context:nil subtype:0 data1:0 data2:0]
+            };
             [NSApp postEvent:event atStart:YES];
         }
 
@@ -1558,7 +1559,8 @@ namespace luil::macos {
             const auto compose = [frame, width, height, target](std::vector<webview_host::snapshot_layer> layers) {
                 CGColorSpaceRef const space { CGColorSpaceCreateWithName(kCGColorSpaceSRGB) };
                 CGContextRef const context { CGBitmapContextCreate(nullptr, static_cast<std::size_t>(width), static_cast<std::size_t>(height), 8, 0, space,
-                    static_cast<CGBitmapInfo>(kCGImageAlphaPremultipliedFirst) | static_cast<CGBitmapInfo>(kCGBitmapByteOrder32Little)) };
+                    static_cast<CGBitmapInfo>(kCGImageAlphaPremultipliedFirst) | static_cast<CGBitmapInfo>(kCGBitmapByteOrder32Little))
+                };
                 CGColorSpaceRelease(space);
                 if (context != nullptr)
                 {
@@ -1930,7 +1932,8 @@ namespace luil::macos {
                 dispatch_async(dispatch_get_main_queue(), ^{
                   const NSHapticFeedbackPattern pattern { feedback == haptic_feedback::tick ? NSHapticFeedbackPatternAlignment
                           : feedback == haptic_feedback::confirm || feedback == haptic_feedback::reject ? NSHapticFeedbackPatternLevelChange
-                                                                                                         : NSHapticFeedbackPatternGeneric };
+                                                                                                         : NSHapticFeedbackPatternGeneric
+                  };
                   [[NSHapticFeedbackManager defaultPerformer] performFeedbackPattern:pattern performanceTime:NSHapticFeedbackPerformanceTimeNow];
                 });
             };
@@ -2097,7 +2100,8 @@ namespace luil::macos {
             const bool borderless { config_.borderless && surface.docked == false };
             surface.custom_caption = borderless;
             NSWindowStyleMask style { borderless ? NSWindowStyleMaskBorderless | NSWindowStyleMaskResizable
-                                                 : NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable };
+                                                 : NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable
+            };
             if (panel == false)
                 style |= NSWindowStyleMaskMiniaturizable;
             if (surface.docked)
@@ -2105,7 +2109,8 @@ namespace luil::macos {
                 LuilDockPanel* const window { [[LuilDockPanel alloc] initWithContentRect:frame
                                                                                styleMask:NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel
                                                                                  backing:NSBackingStoreBuffered
-                                                                                   defer:NO] };
+                                                                                   defer:NO]
+                };
                 window.floatingPanel = YES;
                 window.level = NSStatusWindowLevel;
                 window.becomesKeyOnlyIfNeeded = YES;
@@ -2171,7 +2176,8 @@ namespace luil::macos {
             NSTrackingArea* const tracking { [[NSTrackingArea alloc] initWithRect:NSZeroRect
                                                                           options:NSTrackingMouseMoved | NSTrackingMouseEnteredAndExited | active | NSTrackingInVisibleRect
                                                                             owner:surface.view
-                                                                         userInfo:nil] };
+                                                                         userInfo:nil]
+            };
             [surface.view addTrackingArea:tracking];
             create_accessibility(surface);
         }
@@ -2400,7 +2406,8 @@ namespace luil::macos {
                 {
                     CGColorSpaceRef const space { CGColorSpaceCreateWithName(kCGColorSpaceSRGB) };
                     CGContextRef const context { CGBitmapContextCreate(pixmap.writable_addr(), static_cast<std::size_t>(pixels), static_cast<std::size_t>(pixels), 8, pixmap.rowBytes(),
-                        space, static_cast<CGBitmapInfo>(kCGImageAlphaPremultipliedFirst) | static_cast<CGBitmapInfo>(kCGBitmapByteOrder32Little)) };
+                        space, static_cast<CGBitmapInfo>(kCGImageAlphaPremultipliedFirst) | static_cast<CGBitmapInfo>(kCGBitmapByteOrder32Little))
+                    };
                     CGColorSpaceRelease(space);
                     if (context != nullptr)
                     {
@@ -3492,7 +3499,8 @@ namespace luil::macos {
             update.surface = surface.popup.has_value() ? surface.popup->anchor : surface.id;
             if (surface.popup.has_value())
                 update.overlays.push_back(accessibility_overlay { surface.id, tree,
-                    rect_f { 0.0f, 0.0f, static_cast<float>(surface.width), static_cast<float>(surface.height) }, surface.popup->scroll_y });
+                    rect_f { 0.0f, 0.0f, static_cast<float>(surface.width), static_cast<float>(surface.height) }, surface.popup->scroll_y
+                });
             else
                 update.tree = tree;
             update.interaction = host_->acquire_interaction();
@@ -3926,7 +3934,8 @@ namespace luil::macos {
             const NSSize minimum { [window frameRectForContentRect:NSMakeRect(0, 0, content.width, content.height)].size };
             const screen_rect wanted { window_bounds(requested) };
             const screen_rect bounds { first_window_bounds(
-                wanted, static_cast<int>(std::lround(minimum.width * scale)), static_cast<int>(std::lround(minimum.height * scale)), current_displays()) };
+                wanted, static_cast<int>(std::lround(minimum.width * scale)), static_cast<int>(std::lround(minimum.height * scale)), current_displays())
+            };
             // 다듬을 것이 없으면 픽셀로 반올림하지 않은 사각형 그대로다.
             if (bounds == wanted)
                 return requested;
@@ -4089,7 +4098,8 @@ namespace luil::macos {
                 // 시스템 항목 판은 항목이 사라지면 거둔다 (아래에서 `anchor_closed`를 묻는다).
                 const bool keep { index < wanted.size() && same_system_item(wanted[index]->system_anchor, alive.system)
                     && (alive.system.has_value() ? system_anchor_button(*alive.system) != nil : wanted[index]->anchor == alive.anchor)
-                    && wanted[index]->transparent == alive.transparent };
+                    && wanted[index]->transparent == alive.transparent
+                };
                 if (keep)
                 {
                     ++position;
@@ -4102,7 +4112,8 @@ namespace luil::macos {
             {
                 // 시스템 항목 판은 창이 아니라 항목에 선다. 배율은 자리를 잡을 때 항목의 화면에서 읽으므로 만들 때는 주 창 것을 빌린다.
                 native_surface* const anchor { want->system_anchor.has_value() ? (system_anchor_button(*want->system_anchor) != nil ? &main_ : nullptr)
-                                                                               : find_any_surface(want->anchor) };
+                                                                               : find_any_surface(want->anchor)
+                };
                 if (anchor == nullptr || (want->system_anchor.has_value() == false && anchor->window == nil))
                     continue;
                 native_surface* popup { find_popup(want->id) };
@@ -4144,7 +4155,8 @@ namespace luil::macos {
             {
                 popup_state& state { *gone->popup };
                 const bool anchor_gone { state.system.has_value() ? system_anchor_button(*state.system) == nil
-                                                                  : state.anchor.empty() == false && find_any_surface(state.anchor) == nullptr };
+                                                                  : state.anchor.empty() == false && find_any_surface(state.anchor) == nullptr
+                };
                 if (anchor_gone)
                     if (auto action { take_dismiss_action(state, popup_dismiss_reason::anchor_closed) }; action.has_value())
                         dismissals.push_back(std::move(*action));
@@ -4183,7 +4195,8 @@ namespace luil::macos {
             LuilPopupPanel* const panel { [[LuilPopupPanel alloc] initWithContentRect:NSMakeRect(0, 0, 1, 1)
                                                                             styleMask:NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel
                                                                               backing:NSBackingStoreBuffered
-                                                                                defer:NO] };
+                                                                                defer:NO]
+            };
             panel.releasedWhenClosed = NO;
             panel.floatingPanel = NO;
             panel.hidesOnDeactivate = NO;
@@ -4293,7 +4306,8 @@ namespace luil::macos {
 
             // 보이는 높이가 내용보다 짧으면 흘린다. 보이는 높이는 화면 자리(`placed`)가 작업 영역에 맞춰 줄인 것이다.
             const popup_metrics measured { measure_popup(state.width, state.height, popup.scale, 0,
-                std::max(1, static_cast<int>(std::lround(placed.height / primary * popup.scale)))) };
+                std::max(1, static_cast<int>(std::lround(placed.height / primary * popup.scale))))
+            };
             const int physical_width { static_cast<int>(measured.width) };
             const int physical_height { static_cast<int>(measured.height) };
             state.max_scroll_y = std::max(0.0f, measured.content_height - measured.height);
@@ -4317,8 +4331,11 @@ namespace luil::macos {
                 popup.container.layer.masksToBounds = radius > 0 ? YES : NO;
                 popup.shadow_stale = true;
             }
-            popup.router.set_areas({ overlay_area { popup.id, { 0.0f, 0.0f, static_cast<float>(popup.width), static_cast<float>(popup.height) }, state.scroll_y,
-                state.max_scroll_y, popup.want.tree.get(), popup.scale, state.style } });
+            popup.router.set_areas({
+                overlay_area { popup.id, { 0.0f, 0.0f, static_cast<float>(popup.width), static_cast<float>(popup.height) }, state.scroll_y,
+                    state.max_scroll_y, popup.want.tree.get(), popup.scale, state.style
+                }
+            });
 
             if (parent == nil)
             {
@@ -4367,7 +4384,8 @@ namespace luil::macos {
             if (state.placed != nullptr && host_ != nullptr)
             {
                 const rect_f bounds { (placed.x - origin.x) / static_cast<float>(primary), (placed.y - origin.y) / static_cast<float>(primary),
-                    placed.width / static_cast<float>(primary), placed.height / static_cast<float>(primary) };
+                    placed.width / static_cast<float>(primary), placed.height / static_cast<float>(primary)
+                };
                 if (state.reported_bounds != bounds)
                 {
                     state.reported_bounds = bounds;
@@ -4796,7 +4814,8 @@ namespace luil::macos {
             {
                 const std::size_t units { single_line_paste_units<unichar>(copied.length, [copied](unichar* const buffer, const std::size_t begin, const std::size_t count) {
                     [copied getCharacters:buffer range:NSMakeRange(begin, count)];
-                }) };
+                })
+                };
 
                 if (units < copied.length)
                     source = [copied substringToIndex:units];
@@ -5610,7 +5629,8 @@ static luil::pointer_button luil_other_mouse_button(NSEvent* event) noexcept
     // 선택(UTF-16 자리)을 조합 글의 UTF-8 byte 자리로 옮긴다. 서로게이트 짝 가운데면 그 글자 앞으로 간다.
     const std::u8string marked { luil::macos::from_ns_string(plain_string_of(string)) };
     const luil::macos::text_span selected { luil::macos::ax_utf8_offset(marked, selectedRange.location),
-        luil::macos::ax_utf8_offset(marked, selectedRange.location + selectedRange.length) };
+        luil::macos::ax_utf8_offset(marked, selectedRange.location + selectedRange.length)
+    };
     self.owner->set_marked_text(marked, selected, replacementRange);
 }
 

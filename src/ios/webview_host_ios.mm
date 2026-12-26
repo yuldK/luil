@@ -45,7 +45,8 @@ namespace {
                                      "Object.defineProperty(window,'__luilWebViewDeliver',{value:function(data){"
                                      "listeners.slice().forEach(function(listener){try{listener({data:data});}catch(error){console.error(error);}});"
                                      "},configurable:false});"
-                                     "})();" };
+                                     "})();"
+    };
 
     // 위치 거절을 알리는 처리기의 이름이다.
     NSString* const geolocation_name { @"luilWebViewGeolocation" };
@@ -65,7 +66,8 @@ namespace {
                                           "var prototype=Object.getPrototypeOf(geolocation);"
                                           "Object.defineProperty(prototype,'getCurrentPosition',{value:function(success,failure){deny(failure);},writable:false,configurable:false});"
                                           "Object.defineProperty(prototype,'watchPosition',{value:function(success,failure){deny(failure);return 0;},writable:false,configurable:false});"
-                                          "})();" };
+                                          "})();"
+    };
 
     // UTF-8이 아니면 nil이다.
     [[nodiscard]] NSString* make_ns_string(const std::u8string_view text)

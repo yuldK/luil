@@ -65,7 +65,8 @@ namespace {
             (__bridge NSString*)kCVPixelBufferPixelFormatTypeKey : @(kCVPixelFormatType_32BGRA),
             (__bridge NSString*)kCVPixelBufferWidthKey : @(width),
             (__bridge NSString*)kCVPixelBufferHeightKey : @(height),
-        } };
+        }
+        };
         AVAssetWriterInputPixelBufferAdaptor* const adaptor { [AVAssetWriterInputPixelBufferAdaptor assetWriterInputPixelBufferAdaptorWithAssetWriterInput:input sourcePixelBufferAttributes:pixels] };
         if ([writer canAddInput:input] == NO)
             return false;
@@ -285,7 +286,8 @@ TEST_CASE("video frames: a generated clip decodes into images with increasing ti
         std::thread logic { [&] {
             run = run_frames(clip, [] { std::this_thread::sleep_for(4ms); });
             done.store(true);
-        } };
+        }
+        };
         const bool finished { pump_until([&] { return done.load(); }, 10s) };
         logic.join();
         REQUIRE(finished);

@@ -109,7 +109,8 @@ namespace {
           UNNotificationCategory* const category { [UNNotificationCategory categoryWithIdentifier:macos::make_ns_string(macos::notification_category)
                                                                                            actions:@[]
                                                                                  intentIdentifiers:@[]
-                                                                                           options:UNNotificationCategoryOptionCustomDismissAction] };
+                                                                                           options:UNNotificationCategoryOptionCustomDismissAction]
+          };
           [center setNotificationCategories:[NSSet setWithObject:category]];
 #if TARGET_OS_IPHONE
           // iOS도 시작을 마치기 전에 온 눌림이 꺼진 앱을 띄운 눌림이다. 로컬 알림은 시작 선택에 표지를 싣지 않으므로(UserNotifications는

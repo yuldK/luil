@@ -53,7 +53,8 @@ namespace luil::macos {
             CGColorSpaceRef const space { CGColorSpaceCreateWithName(kCGColorSpaceSRGB) };
             const CGBitmapInfo bitmap { static_cast<CGBitmapInfo>(kCGBitmapByteOrder32Little) | static_cast<CGBitmapInfo>(kCGImageAlphaPremultipliedFirst) };
             CGImageRef const image { CGImageCreate(static_cast<std::size_t>(width), static_cast<std::size_t>(height), 8, 32, row_bytes, space, bitmap, provider, nullptr, false,
-                kCGRenderingIntentDefault) };
+                kCGRenderingIntentDefault)
+            };
             CGColorSpaceRelease(space);
             CGDataProviderRelease(provider);
             if (image != nullptr)

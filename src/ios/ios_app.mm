@@ -608,7 +608,8 @@ namespace luil::ios {
                                                                                  held->end();
                                                                                  if (wake->target != nullptr)
                                                                                      wake->target->on_background_expired();
-                                                                               }] };
+                                                                               }]
+                };
                 if (task == UIBackgroundTaskInvalid)
                     return {};
                 held->task.store(task);
@@ -1192,7 +1193,8 @@ namespace luil::ios {
             const std::optional<std::size_t> offset { location.element->offset_at_point(static_cast<float>(point.x) * scale_ - location.origin_x
                 , static_cast<float>(point.y) * scale_ - location.origin_y
                 , field_measurer()
-            ) };
+            )
+            };
             if (offset.has_value() == false)
                 return std::nullopt;
             return static_cast<NSUInteger>(android::utf16_offset_from_utf8(drawn, *offset));
@@ -1422,7 +1424,8 @@ namespace luil::ios {
             for (const overlay_entry& entry : overlays_)
                 update.overlays.push_back(accessibility_overlay { entry.id, entry.tree,
                     rect_f { static_cast<float>(entry.bounds.x), static_cast<float>(entry.bounds.y), static_cast<float>(entry.bounds.width), static_cast<float>(entry.bounds.height) },
-                    entry.scroll_y });
+                    entry.scroll_y
+                });
             update.interaction = host_->acquire_interaction();
             update.scale = scale_;
             update.origin_x = static_cast<float>(insets_.left);
@@ -1834,7 +1837,8 @@ namespace luil::ios {
             NSString* const message { macos::make_ns_string(failure_alert_) };
             UIAlertController* const alert { [UIAlertController alertControllerWithTitle:title ?: @"luil error"
                                                                                 message:message ?: @"An error occurred, but its description could not be read."
-                                                                         preferredStyle:UIAlertControllerStyleAlert] };
+                                                                         preferredStyle:UIAlertControllerStyleAlert]
+            };
             [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
             [presenter presentViewController:alert animated:YES completion:nil];
             shown_failure_ = std::exchange(failure_alert_, std::u8string {});
@@ -2781,13 +2785,15 @@ namespace luil::ios {
                     const std::optional<rect_f> reported_bounds { popup.placed != nullptr && old != previous.end() && old->anchor == popup.anchor ? old->reported_bounds : std::nullopt };
                     overlays_.push_back(overlay_entry {
                         popup.id, popup.tree, { 0, 0, width, height }, popup.border, popup.dismiss, false, popup.anchor, static_cast<int>(std::lround(popup.x * scale)),
-                        static_cast<int>(std::lround(popup.y * scale)), offset, maximum, old != previous.end() ? old->followed : std::nullopt, popup.placed, reported_bounds });
+                        static_cast<int>(std::lround(popup.y * scale)), offset, maximum, old != previous.end() ? old->followed : std::nullopt, popup.placed, reported_bounds
+                    });
                     overlay_entry& added { overlays_.back() };
                     if (old != previous.end() && old->anchor == popup.anchor)
                         added.metrics = std::move(old->metrics);
                     added.metrics.adopt(popup.metrics);
                     added.measured = popup_metrics { static_cast<float>(width), static_cast<float>(height), static_cast<float>(std::lround(popup.width * scale)),
-                        static_cast<float>(full_height), scale };
+                        static_cast<float>(full_height), scale
+                    };
                 }
                 if (frame->windows.empty() == false && warned_windows_ == false)
                 {
@@ -2835,7 +2841,8 @@ namespace luil::ios {
                 entry.bounds.y = insets_.top + y;
                 areas.push_back(overlay_area {
                     entry.id, { static_cast<float>(x), static_cast<float>(y), static_cast<float>(entry.bounds.width), static_cast<float>(entry.bounds.height) }, entry.scroll_y,
-                    entry.max_scroll_y, entry.tree.get(), scale_, overlay_frame_ != nullptr ? overlay_frame_->style : nullptr });
+                    entry.max_scroll_y, entry.tree.get(), scale_, overlay_frame_ != nullptr ? overlay_frame_->style : nullptr
+                });
                 if (entry.placed != nullptr && host_ != nullptr)
                 {
                     // 자식 popup의 기준은 부모의 보이는 판이 아니라 스크롤을 적용한 내용 원점이다.
@@ -3090,7 +3097,8 @@ namespace luil::ios {
             state.tree = prepared.tree.get();
             // 키보드가 올라온 뒤 줄어든 크기로 지은 frame까지 기다려 내부 스크롤과 popup을 함께 들인다.
             const bool ime_reveal { with_webviews && reveal_pending_ && prepared.tree != nullptr && prepared.tree->root() != nullptr
-                && std::abs(prepared.tree->root()->bounds().height - static_cast<float>(content_height())) < 1.0f };
+                && std::abs(prepared.tree->root()->bounds().height - static_cast<float>(content_height())) < 1.0f
+            };
             if (ime_reveal)
             {
                 reveal_pending_ = false;
