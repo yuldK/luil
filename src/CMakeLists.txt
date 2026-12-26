@@ -1136,6 +1136,7 @@ if(LUIL_PLATFORM STREQUAL "macos")
         "${public_headers}/app/secret_store.h"
         macos/secret_store_macos.mm
         macos/file_name_match.h
+        macos/file_watcher_hooks.h
         macos/file_watcher_macos.mm
         "${public_headers}/app/notification.h"
         macos/notification_center.h
@@ -1230,6 +1231,7 @@ if(LUIL_PLATFORM STREQUAL "ios")
         ios/accessibility_ios.mm
         ios/file_watcher_ios.cpp
         macos/file_name_match.h
+        macos/file_watcher_hooks.h
         ios/single_instance_ios.cpp
         android/android_text_input.cpp
         android/android_text_input.h
