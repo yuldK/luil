@@ -17,6 +17,7 @@
 #include "host/system_appearance_observer.h"
 #include "host/text_input_host.h"
 #include "host/webview_layout.h"
+#include "host/window_metrics_report.h"
 #include "luil/text/utf8_text.h"
 #include "luil/theme/ui_theme.h"
 #include "luil/ui/draw_primitives.h"
@@ -372,10 +373,8 @@ namespace luil::macos {
         std::vector<std::tuple<std::u8string, char32_t, std::u8string, bool>> titlebar_buttons {};
         bool dirty { true };
         std::optional<std::chrono::steady_clock::time_point> update_deadline {};
-        float reported_width { -1.0f };
-        float reported_height { -1.0f };
-        float reported_scale { -1.0f };
-        bool reported_reduce_motion { false };
+        // 앱에 알린 크기·배율이다. 창마다 따로 든다.
+        window_metrics_report metrics_report {};
         std::optional<window_placement> reported_placement {};
         bool pointer_over_webview { false };
         bool cursor_hidden { false };
@@ -738,6 +737,7 @@ namespace luil::macos {
         {
             if (surface.popup.has_value())
                 return;
+            surface.metrics_report.ask_again();
             refresh_metrics(surface);
             report_placement(surface);
             pump();
@@ -784,6 +784,8 @@ namespace luil::macos {
                 hotkeys_->reactivated();
                 apply_hotkeys(host_->acquire_frame().get());
             }
+            if (active)
+                post_unreported_metrics();
             pump();
         }
 
@@ -849,7 +851,7 @@ namespace luil::macos {
         {
             refresh_appearance();
             post_appearance();
-            post_metrics(main_);
+            post_unreported_metrics();
             if (host_ != nullptr)
             {
                 apply_backdrops(host_->acquire_frame().get());
@@ -2630,33 +2632,26 @@ namespace luil::macos {
             post_metrics(surface);
         }
 
-        // 크기·배율을 앱에 알릴 메시지다. 같은 값이면 비었다. 주 창은 delegate가, 보조 창은 그 창의 `metrics`가 짓는다.
+        // 크기·배율을 앱에 알릴 메시지다. 같은 값이면 비었다. 주 창은 delegate가, 보조 창과 도킹 표면은 그것의 `metrics`가 짓는다.
         [[nodiscard]] app_message metrics_message(native_surface& surface)
         {
             const float width { static_cast<float>(surface.width) };
             const float height { static_cast<float>(surface.height) };
-            if (width == surface.reported_width && height == surface.reported_height && surface.scale == surface.reported_scale
-                && (surface.main() == false || system_.reduce_motion == surface.reported_reduce_motion))
-                return {};
+            window_metrics metrics { make_window_metrics(width, height, surface.scale) };
             if (surface.main())
             {
                 if (environment_.delegate == nullptr)
                     return {};
-                surface.reported_width = width;
-                surface.reported_height = height;
-                surface.reported_scale = surface.scale;
-                surface.reported_reduce_motion = system_.reduce_motion;
-                window_metrics metrics { make_window_metrics(width, height, surface.scale) };
                 metrics.reduce_motion = system_.reduce_motion;
-                return call_app(u8"The window metrics delegate threw an exception.", [&] { return environment_.delegate->make_metrics_message(metrics); });
+                const auto make = [this](const window_metrics& value) { return environment_.delegate->make_metrics_message(value); };
+                return surface.metrics_report.take(metrics, make, [] { log_error(u8"The window metrics delegate threw an exception."); });
             }
             if (surface.want.metrics == nullptr)
                 return {};
-            surface.reported_width = width;
-            surface.reported_height = height;
-            surface.reported_scale = surface.scale;
+            // 이 함수는 움직임 줄이기를 받지 않는다. 채우지 않아야 그 설정만 바뀌었을 때 다시 묻지 않는다.
             const char8_t* const failure { surface.docked ? u8"The docked surface metrics factory threw an exception." : u8"The secondary window metrics factory threw an exception." };
-            return call_app(failure, [&] { return surface.want.metrics(width, height, surface.scale); });
+            const auto make = [&](const window_metrics&) { return surface.want.metrics(width, height, surface.scale); };
+            return surface.metrics_report.take(metrics, make, [failure] { log_error(failure); });
         }
 
         void post_metrics(native_surface& surface)
@@ -2665,6 +2660,21 @@ namespace luil::macos {
                 return;
             if (app_message message { metrics_message(surface) }; message.empty() == false)
                 host_->post_app_message(std::move(message));
+        }
+
+        // 앱이 던져 알리지 못한 크기·배율을 같은 값이어도 다시 묻는다. frame마다 도는 길에서는 부르지 않는다.
+        void post_unreported_metrics()
+        {
+            main_.metrics_report.ask_again();
+            post_metrics(main_);
+            for (const std::unique_ptr<native_surface>& surface : secondary_)
+            {
+                // 자리가 풀리지 않아 숨은 도킹 표면은 크기가 없다.
+                if (surface->docked && surface->docked_bounds.has_value() == false)
+                    continue;
+                surface->metrics_report.ask_again();
+                post_metrics(*surface);
+            }
         }
 
         // 창 내용의 지금 자리다. x·y는 창 내용의 왼쪽 위, 크기는 내용의 픽셀이다. 둘 다 이 파일 첫머리의 화면 좌표 약속(주 화면
