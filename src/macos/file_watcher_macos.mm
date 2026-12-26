@@ -70,7 +70,7 @@ namespace luil {
             | kFSEventStreamCreateFlagUseCFTypes | kFSEventStreamCreateFlagUseExtendedData,
         };
         // 내용·이름의 변경이다. 속성만 바뀐 것(`InodeMetaMod`·`XattrMod`·`FinderInfoMod`·`ChangeOwner`)은 다른 플랫폼처럼 받지 않는다.
-        //  - 새 파일의 첫 이벤트가 `XattrMod`만 들고 `ItemCreated`보다 먼저 올 때가 있다(실측). 그것을 고침으로 내지 않게 하는 자리이기도 하다.
+        //  - 새 파일의 첫 이벤트가 `XattrMod`만 들고 `ItemCreated`보다 먼저 올 때가 있다. 그것을 고침으로 내지 않게 하는 자리이기도 하다.
         constexpr FSEventStreamEventFlags content_flags {
             kFSEventStreamEventFlagItemCreated | kFSEventStreamEventFlagItemRemoved | kFSEventStreamEventFlagItemRenamed | kFSEventStreamEventFlagItemModified,
         };
@@ -372,7 +372,7 @@ namespace luil {
             error = u8"The system refused to start watching the folder.";
             return {};
         }
-        // `SinceNow`여도 fseventsd가 아직 건네지 않은 `add` 앞의 변경이 뒤늦게 온다. 바쁠 때 실측했다.
+        // `SinceNow`여도 fseventsd가 아직 건네지 않은 `add` 앞의 변경이 뒤늦게 올 수 있다.
         // 지금까지 쌓인 것을 받아 버린다. fseventsd의 밀린 몫까지 다 비우지는 못해, 뒤늦은 만듦은 `handle`이 생긴 때로 한 번 더 거른다.
         FSEventStreamFlushSync(target->stream);
         // 감시를 표에 올리기 전에 던지면 도는 stream을 거둔다. `deliver` 안의 `add`가 던진 것은 배분이 삼켜 thread가 계속 돈다.
@@ -412,7 +412,7 @@ namespace luil {
     {
         if (target.stream == nullptr)
             return;
-        // fseventsd를 거쳐 오는 이벤트는 바쁠 때 수백 ms 늦는다. 그동안 쌓인 것을 콜백으로 받을 때까지 막힌다.
+        // fseventsd를 거쳐 오는 이벤트는 바쁠 때 늦게 온다. 그동안 쌓인 것을 콜백으로 받을 때까지 막힌다.
         FSEventStreamFlushSync(target.stream);
         std::vector<raw_event> events {};
         {

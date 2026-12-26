@@ -597,7 +597,7 @@ namespace luil::macos {
         }
 
         // 앱 종료 요청이다 (`applicationShouldTerminate:`). Command+Q와 Dock의 종료는 주 창의 닫기와 같은 길이다.
-        //  - 로그아웃·재시작·시스템 종료는 닫힘 훅을 거치지 않고 끝낸다 (app_host.h의 닫힘 훅 약속, Win32 `WM_ENDSESSION`).
+        //  - 로그아웃·재시작·시스템 종료는 닫힘 훅을 거치지 않고 끝낸다 (ui_frame.h의 닫힘 훅 약속, Win32 `WM_ENDSESSION`).
         //    훅이 확인 창을 띄우거나 주 창을 숨기면 앱이 남아 세션 종료가 멈춘다. `quit`이 `app_host::shutdown`을 마친다.
         //  - 참이면 AppKit이 지금 프로세스를 끝내도 된다. 세션 종료이고 정리(종료 저장까지)를 마친 때다. 세션 종료에 취소로 답하면
         //    우리가 뒤이어 끝나도 loginwindow가 로그아웃·재시작·시스템 종료 전체를 그만둔다.
@@ -3830,7 +3830,7 @@ namespace luil::macos {
 
     private:
         // frame의 보조 창 목록에 맞춘다. 새 id는 세우고, 빠진 id는 거두고, 있는 id는 tree와 훅을 바꿔 든다.
-        //  - 소유 여부(`independent`)는 만들 때만 본다 (app_host.h의 약속).
+        //  - 소유 여부(`independent`)는 만들 때만 본다 (ui_window.h의 약속).
         void reconcile_windows(const ui_frame* const frame)
         {
             std::vector<const ui_window*> wanted {};
@@ -3866,7 +3866,7 @@ namespace luil::macos {
             reconcile_docked(frame);
         }
 
-        // 보조 창 하나를 세운다. 자리는 저장 배치 → 화면 닻 → 주 창 기준 자리의 차례로 정한다 (app_host.h의 약속).
+        // 보조 창 하나를 세운다. 자리는 저장 배치 → 화면 닻 → 주 창 기준 자리의 차례로 정한다 (ui_window.h의 약속).
         void open_window(native_surface& surface)
         {
             const ui_window& want { surface.want };

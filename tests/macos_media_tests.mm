@@ -313,7 +313,7 @@ TEST_CASE("video frames: a wide clip is copied with its long side capped at 1920
 }
 
 // 예제의 견본(MP4·AVI·TS)을 실제로 여는가다. 어느 형식을 여는지는 OS 판의 코덱에 달려 숨은 test로 둔다.
-//  - 셋 다 열리고 재생 시계가 간다. MPEG-TS는 AVPlayerItemVideoOutput이 장을 주지 않아 소리와 시계뿐이다(실측).
+//  - 셋 다 열리고 재생 시계가 간다. MPEG-TS는 AVPlayerItemVideoOutput이 장을 주지 않아 소리와 시계뿐이다.
 TEST_CASE("video frames: the example samples decode", "[macos][media][.samples]")
 {
     for (const auto& [name, decodes] : { std::pair { "ridge.mp4", true }, std::pair { "ridge.avi", true }, std::pair { "ridge.ts", false } })
