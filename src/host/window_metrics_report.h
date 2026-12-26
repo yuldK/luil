@@ -7,7 +7,8 @@
 #include <optional>
 #include <utility>
 
-// 주 표면의 크기를 앱에 알린 기록이다 (`app_delegate::make_metrics_message`). OS를 모른다. Android와 iOS의 host가 쓴다.
+// 표면의 크기를 앱에 알린 기록이다 (`app_delegate::make_metrics_message`). OS를 모른다. Android와 iOS의 host가 주 표면에 쓰고,
+// macOS host는 주 창·보조 창·도킹 표면마다 하나씩 든다.
 //  - 같은 값이면 다시 묻지 않는다.
 //  - 앱의 함수가 던지면 알리지 못한 것이다. 그 뒤의 `ask_again`이 기록을 잊어 다음 `take`가 값이 같아도 다시 묻는다. 빈 메시지를
 //    돌려준 것은 답이라 잊지 않는다.
