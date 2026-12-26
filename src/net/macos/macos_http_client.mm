@@ -834,19 +834,19 @@ namespace luil::net {
                 if (next_origin.valid == false || (state->current_secure && next_origin.secure == false))
                     return nil;
 
-                ++state->redirects;
-                if (state->redirects > state->request.max_redirects)
+                // 303은 GET으로 바꾼다 (RFC 9110 15.4.4). 301·302의 POST도 브라우저처럼 GET으로 바꾼다. 따라가지 않는 걸음
+                // (확장 메서드의 303)은 횟수에 세지 않고 그 답이 답이다 (`decide_redirect`).
+                const int status { static_cast<int>(response.statusCode) };
+                const redirect_step step { decide_redirect(state->method, status, state->redirects, state->request.max_redirects) };
+                if (step.action == redirect_action::answer)
+                    return nil;
+                if (step.action == redirect_action::too_many)
                 {
                     static_cast<void>(latch(*state, make_http_error(http_error_kind::too_many_redirects, u8"The response redirected more times than max_redirects allows.")));
                     cancel_if_latched(*state);
                     return nil;
                 }
-
-                // 303은 GET으로 바꾼다 (RFC 9110 15.4.4). 301·302의 POST도 브라우저처럼 GET으로 바꾼다. 확장 메서드는
-                // 바꾸지 않고, 303이면 따라가지 않는다 (`redirected_method`).
-                const std::optional<http_method> next_method { redirected_method(state->method, static_cast<int>(response.statusCode)) };
-                if (next_method.has_value() == false)
-                    return nil;
+                ++state->redirects;
 
                 // 처음 출처를 벗어나는 첫 걸음에서 앱 헤더를 지운다 (http_redirect_policy::follow).
                 if (state->headers_cleared == false && state->headers.empty() == false && same_origin(state->origin, next_origin) == false)
@@ -854,12 +854,14 @@ namespace luil::net {
                     std::erase_if(state->headers, [](const http_header& header) { return http_header_crosses_origins(header.name) == false; });
                     state->headers_cleared = true;
                 }
+                if (redirect_drops_content_type(state->method, status))
+                    std::erase_if(state->headers, [](const http_header& header) { return same_ascii_ci(header.name, u8"content-type"); });
 
                 http_error failure {};
-                NSURLRequest* const next { make_request(proposed.URL, *state, *next_method, failure) };
+                NSURLRequest* const next { make_request(proposed.URL, *state, step.method, failure) };
                 if (next == nil)
                     return nil;
-                state->method = *next_method;
+                state->method = step.method;
                 state->current_secure = next_origin.secure;
                 state->result.final_url = std::move(next_url);
                 state->result.status_code = 0;
