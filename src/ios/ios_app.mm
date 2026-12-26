@@ -2015,12 +2015,13 @@ namespace luil::ios {
             return call_app(u8"The text target policy threw an exception.", [&] { return environment_.policy->text_target_of(kind); });
         }
 
-        // 편집을 옮긴 앱의 동작이다. policy가 던지면 그 편집은 버려진다 (`interaction_policy::make_text_edit_action`의 약속).
-        [[nodiscard]] input_action make_edit_action(const text_edit_request& request) const
+        // 편집을 옮긴 앱의 동작이다. policy가 던지면 `failure`를 진단으로 남기고 그 편집은 버려진다
+        // (`interaction_policy::make_text_edit_action`의 약속).
+        [[nodiscard]] input_action make_edit_action(const text_edit_request& request, const char8_t* const failure = u8"The text edit policy threw an exception.") const
         {
             if (environment_.policy == nullptr)
                 return {};
-            return call_app(u8"The text edit policy threw an exception.", [&] { return environment_.policy->make_text_edit_action(request); });
+            return call_app(failure, [&] { return environment_.policy->make_text_edit_action(request); });
         }
 
         // 액션을 배분한다. 앱 UI 명령은 그 자리에서 실행하지 않고 run loop의 다음 차례로 미룬다 (`defer_app_command`).
@@ -2102,7 +2103,7 @@ namespace luil::ios {
                     return;
                 note_clipboard_written();
                 if (const auto edit { complete_text_copy(*copy, true) }; edit)
-                    dispatch(make_edit_action(*edit));
+                    dispatch(make_edit_action(*edit, u8"The cut policy threw an exception."));
                 return;
             }
             if (const auto* const data { std::get_if<clipboard_data_copy_request>(&request) }; data != nullptr)
