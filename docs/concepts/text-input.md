@@ -25,6 +25,7 @@
 | Android의 입력기(키보드의 클립보드 제안 등) | 첫 줄만. 다만 GameTextInput의 한 줄 거르개가 LF를 네이티브에 닿기 전에 지우므로 LF로만 나뉜 줄은 이어 붙어 온다 (아래 "Android IME") |
 | iOS의 입력기(키보드의 제안·받아쓰기 등) | 첫 줄만. Android와 같은 `ime_session`을 지난다 |
 | macOS·iOS의 붙여넣기 | 첫 줄만 |
+| macOS의 입력기(조합의 확정, 받아쓰기처럼 키 없이 온 글) | 첫 줄만. 여러 줄 칸에는 줄바꿈까지 편집 하나로 넣는다 |
 
 ```cpp
 struct text_input_view
