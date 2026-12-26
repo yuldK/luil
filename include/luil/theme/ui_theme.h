@@ -312,13 +312,13 @@ namespace luil {
         ui_color syntax_number { 0 };
         ui_color syntax_type { 0 };
         ui_color syntax_function { 0 };
+        caption_color_palette caption {};
         // 입력 칸의 자리 표시 글이다. 보조 글자보다 옅되 입력 칸의 바탕 위에서 대비 4.5:1 이상이어야 한다.
         //  - 비우면(0) 합성이 `primary_foreground`에 알파 0.5를 얹는다.
         ui_color placeholder_foreground { 0 };
         // 성공 알림과 추가된 줄의 색이다. 키 컬러가 붉어도 추가와 삭제가 갈린다.
         //  - 바탕 위에서 대비 4.5:1 이상이어야 한다. 비우면(0) 합성이 `accent`를 쓴다.
         ui_color success_accent { 0 };
-        caption_color_palette caption {};
 
         [[nodiscard]] bool operator==(const neutral_color_palette&) const noexcept = default;
     };

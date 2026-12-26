@@ -266,6 +266,19 @@ namespace luil {
         //    이동은 앱이 볼 수 없다. host가 보내기 직전의 주 문서를 견주어 그 출처에만 보낸다.
         std::uint64_t post_revision { 0 };
         std::u8string post_message {};
+
+        // 웹뷰가 낸 일을 앱 메시지로 옮긴다.
+        // 비어 있으면 알리지 않는다.
+        //  - **logic thread로 간다** (`app_host::post_app_message`). 웹뷰 사건은 hit
+        //    test 대상이 아니라 입력이 아니고, `http_client_config::deliver`가 답을
+        //    넘기는 자리와 같다.
+        std::function<app_message(webview_event)> on_event {};
+        bool report_presentation { false };
+        // 기본 아래층은 기존 합성을 보존한다. 위층은 자리표를 비우지 않고 그 위에 페이지를 얹는다.
+        // 위층은 가림 표본에 다른 요소가 닿으면 통째로 숨긴다. 사각 clip 밖의 모양과
+        // 표본 사이의 가는 겹침은 docs/webview-composition-design.md의 가림 규칙을 따른다.
+        webview_layer layer { webview_layer::underlay };
+
         // 글을 받을 출처다 (`https://example.com`, `http://127.0.0.1:8080`). **비어 있으면 보내지 않는다.**
         //  - `http`·`https`의 scheme·host·port가 주 문서와 같아야 한다. 대소문자와 기본 port는 가리지 않는다.
         //    경로·userinfo는 적지 않는다(끝의 `/` 하나는 받는다). `*`는 없다. 국제화 도메인은 punycode로 적는다.
@@ -283,17 +296,5 @@ namespace luil {
         //    다리가 서지 않았거나 script 평가가 실패했다)는 알리지 않는다. 브라우저(웹 콘텐츠) 프로세스가 사라져 보내지 못한
         //    글은 그 실패의 알림(`browser_process_failed`, `render_process_failed`)으로만 안다.
         std::u8string post_origin {};
-
-        // 웹뷰가 낸 일을 앱 메시지로 옮긴다.
-        // 비어 있으면 알리지 않는다.
-        //  - **logic thread로 간다** (`app_host::post_app_message`). 웹뷰 사건은 hit
-        //    test 대상이 아니라 입력이 아니고, `http_client_config::deliver`가 답을
-        //    넘기는 자리와 같다.
-        std::function<app_message(webview_event)> on_event {};
-        bool report_presentation { false };
-        // 기본 아래층은 기존 합성을 보존한다. 위층은 자리표를 비우지 않고 그 위에 페이지를 얹는다.
-        // 위층은 가림 표본에 다른 요소가 닿으면 통째로 숨긴다. 사각 clip 밖의 모양과
-        // 표본 사이의 가는 겹침은 docs/webview-composition-design.md의 가림 규칙을 따른다.
-        webview_layer layer { webview_layer::underlay };
     };
 }

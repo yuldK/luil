@@ -126,7 +126,7 @@ set(neutral_optional_fields
     "syntaxType|syntax_type|primaryForeground"
     "syntaxFunction|syntax_function|primaryForeground")
 # 빠지면 적지 않는 중립 역할이다. 값은 struct의 0으로 남고 팔레트 합성이 물러설 색을 정한다 —
-# 손으로 채운 `ui_style`도 같은 규칙을 따른다. struct에서는 위의 뒤, `caption`의 앞에 이 순서로 선다.
+# 손으로 채운 `ui_style`도 같은 규칙을 따른다. 기존 위치 초기화를 지키려고 `caption` 뒤에 둔다.
 set(neutral_composed_fields
     "placeholderForeground|placeholder_foreground"
     "successAccent|success_accent")
@@ -200,15 +200,6 @@ function(luil_style_neutral output_variable theme_key)
         luil_style_color(color "${theme_key}.${key}" "${color_text}")
         string(APPEND text "            .${field} = ${color},\n")
     endforeach()
-    foreach(pair IN LISTS neutral_composed_fields)
-        luil_style_split_pair("${pair}" key field)
-        string(JSON color_text ERROR_VARIABLE absent GET "${theme_json}" "${key}")
-        if(absent)
-            continue()
-        endif()
-        luil_style_color(color "${theme_key}.${key}" "${color_text}")
-        string(APPEND text "            .${field} = ${color},\n")
-    endforeach()
 
     string(JSON caption_json GET "${theme_json}" "caption")
     luil_style_keys_of(caption_keys "${caption_fields}")
@@ -225,7 +216,18 @@ function(luil_style_neutral output_variable theme_key)
         luil_style_color(color "${theme_key}.caption.${key}" "${color_text}")
         string(APPEND text "                .${field} = ${color},\n")
     endforeach()
-    string(APPEND text "            },\n        },\n")
+    string(APPEND text "            },\n")
+
+    foreach(pair IN LISTS neutral_composed_fields)
+        luil_style_split_pair("${pair}" key field)
+        string(JSON color_text ERROR_VARIABLE absent GET "${theme_json}" "${key}")
+        if(absent)
+            continue()
+        endif()
+        luil_style_color(color "${theme_key}.${key}" "${color_text}")
+        string(APPEND text "            .${field} = ${color},\n")
+    endforeach()
+    string(APPEND text "        },\n")
     set(${output_variable} "${text}" PARENT_SCOPE)
 endfunction()
 

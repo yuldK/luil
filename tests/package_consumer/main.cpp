@@ -1,7 +1,10 @@
 #include "consumer_strings.h"
+#include "luil/app/webview.h"
 #include "luil/generated/codicons.h"
 #include "luil/net/http_body.h"
 #include "luil/net/http_client.h"
+#include "luil/theme/ui_theme.h"
+#include "luil/ui/accessibility.h"
 #include "luil/ui/glyph_element.h"
 #include "luil/ui/image_decode.h"
 #include "luil/ui/image_encode.h"
@@ -96,5 +99,24 @@ int main()
     const luil::string_lookup strings { luil::select_strings(consumer_strings::table, {}) };
     if (consumer_strings::format(strings, consumer_strings::key::stroke_count, strokes) != u8"획 3개")
         return 14;
+    // 새 필드를 더해도 공개 구조체를 순서로 채우던 앱의 값이 다른 칸에 들어가면 안 된다.
+    const luil::ui_webview view {
+        u8"pane", u8"slot", u8"profile", {}, 1, u8"about:blank", 0, {}
+        , [](luil::webview_event) { return luil::app_message {}; }, true
+    };
+    if (!view.on_event || !view.report_presentation || !view.post_origin.empty())
+        return 15;
+    const luil::access_info item {
+        luil::access_role::button, u8"Run", {}, false, {}, {}, {}, {}, false, false
+        , {}, false, false, {}, false, {}, {}, false, u8"Unavailable"
+    };
+    if (item.enabled || item.help != u8"Unavailable" || item.move.has_value())
+        return 16;
+    constexpr luil::neutral_color_palette colors {
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+        , 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+        , luil::caption_color_palette { .background = 0xFF123456u }
+    };
+    static_assert(colors.caption.background == 0xFF123456u && colors.placeholder_foreground == 0 && colors.success_accent == 0);
     return 0;
 }

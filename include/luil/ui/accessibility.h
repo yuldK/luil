@@ -186,8 +186,6 @@ namespace luil {
         std::u8string access_key {};
         // 흘리는 창의 자리다 (UIA Scroll). 있으면 `access_command::set_scroll_percent`를 받는다.
         std::optional<access_scroll_state> scroll {};
-        // 한 자리씩 옮길 수 있는 항목이면 지금 옮길 수 있는 쪽이다. 있으면 `access_command::move_previous`·`move_next`를 받는다.
-        std::optional<access_move> move {};
         // 실행을 받는가다 (UIA IsEnabled). `access_info_of`가 `ui_element::enabled()`로 채운다.
         //  - 비활성 단추도 이름과 까닭(`help`)을 지닌 채 tree에 남는다. 활성이 바뀌면 platform이 알린다.
         bool enabled { true };
@@ -217,6 +215,8 @@ namespace luil {
         //  - 스스로 live region인 요소에만 뜻이 있다. 이전 발행본의 같은 부모 아래에 있던 글이면 자리만 옮긴 것으로 보아
         //    알리지 않는다. 부모가 남아 있으면 사라진 것도 새로 읽을 글이 없어 알리지 않는다.
         bool positional_id { false };
+        // 한 자리씩 옮길 수 있는 항목이면 지금 옮길 수 있는 쪽이다. 있으면 `access_command::move_previous`·`move_next`를 받는다.
+        std::optional<access_move> move {};
 
         [[nodiscard]] bool operator==(const access_info&) const = default;
     };
