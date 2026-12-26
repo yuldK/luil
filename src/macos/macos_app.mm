@@ -3522,7 +3522,9 @@ namespace luil::macos {
             const std::uint64_t frame_ticket { host_->acquired_frame_ticket() };
             if (frame == reconciled_frame_ && frame != nullptr)
             {
-                frame_ticket_ = frame_ticket;
+                // 맞추는 도중에 다시 들어왔으면 popup과 보조 창이 아직 옛 tree를 쥐고 있다.
+                if (ticketed_frame_ == frame)
+                    frame_ticket_ = frame_ticket;
                 apply_hotkeys(frame.get());
                 return;
             }
@@ -3545,6 +3547,7 @@ namespace luil::macos {
             std::vector<input_action> dismissals { update_popups(frame.get()) };
             // 창과 popup이 이 frame의 tree를 쥔 뒤에 적는다. 앞서 적으면 옛 글을 새 표로 읽는다.
             frame_ticket_ = frame_ticket;
+            ticketed_frame_ = frame;
             update_titlebars();
             apply_backdrops(frame.get());
             report_displays(frame.get(), false);
@@ -5242,7 +5245,8 @@ namespace luil::macos {
         NSTimer* timer_ { nil };
         std::optional<std::chrono::steady_clock::time_point> timer_deadline_ {};
         std::shared_ptr<const ui_frame> reconciled_frame_ {};
-        // 그 frame을 짓기 전에 처리한 앱 메시지의 표다 (`handled_ticket`).
+        // 창과 popup이 tree까지 쥔 frame과, 그 frame을 짓기 전에 처리한 앱 메시지의 표다 (`handled_ticket`).
+        std::shared_ptr<const ui_frame> ticketed_frame_ {};
         std::uint64_t frame_ticket_ { 0 };
         file_dialog_gate file_dialog_gate_ {};
         // 표면이 낸 앱 UI 명령이다. 다음 깨우기 때 실행한다 (`defer_app_command`).
