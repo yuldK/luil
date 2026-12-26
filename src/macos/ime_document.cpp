@@ -173,7 +173,9 @@ namespace luil::macos {
         // 그 칸으로 보낸 것이 모두 처리됐다. 답의 글이 우연히 처음 글과 같아도 더 기다리지 않는다.
         if (settled && pending_.has_value() && pending_->field == key_->field)
         {
-            release_unanswered(pending_->inputs.size(), committed, now);
+            // 초점이 떠난 칸의 편집은 지금 칸의 글과 견줄 수 없다.
+            if (pending_->field == field)
+                release_unanswered(pending_->inputs.size(), committed, now);
             pending_.reset();
         }
 
