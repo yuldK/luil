@@ -251,6 +251,39 @@ TEST_CASE("macOS WebSocket reports the peer's close code and reason", "[macos][n
         CHECK(log.snapshot().back().close_reason == u8"asked");
         CHECK(log.snapshot().back().error.empty());
     }
+    SECTION("the server closes with a code NSURLSession does not name")
+    {
+        for (const std::uint16_t code : { std::uint16_t { 1012 }, std::uint16_t { 1013 }, std::uint16_t { 1014 } })
+        {
+            CAPTURE(code);
+            event_log unnamed {};
+            auto client { connect(unnamed, server.url("/echo")) };
+            REQUIRE(unnamed.wait(opened_or_closed));
+            const std::string ask { "close:" + std::to_string(code) };
+            REQUIRE(client->send_text(std::u8string { ask.begin(), ask.end() }));
+            REQUIRE(unnamed.wait(closed));
+            client->stop();
+            CHECK(unnamed.snapshot().back().close_code == code);
+            CHECK(unnamed.snapshot().back().close_reason == u8"asked");
+            CHECK(unnamed.snapshot().back().error.empty());
+        }
+    }
+    SECTION("the server closes with a code that may not be sent")
+    {
+        for (const std::uint16_t code : { std::uint16_t { 999 }, std::uint16_t { 1016 }, std::uint16_t { 2816 }, std::uint16_t { 5000 } })
+        {
+            CAPTURE(code);
+            event_log refused {};
+            auto client { connect(refused, server.url("/echo")) };
+            REQUIRE(refused.wait(opened_or_closed));
+            const std::string ask { "close:" + std::to_string(code) };
+            REQUIRE(client->send_text(std::u8string { ask.begin(), ask.end() }));
+            REQUIRE(refused.wait(closed));
+            client->stop();
+            CHECK(refused.snapshot().back().close_code == 1006);
+            CHECK(refused.snapshot().back().error.empty() == false);
+        }
+    }
 }
 
 TEST_CASE("macOS WebSocket reassembles fragments with an interleaved ping", "[macos][net][websocket]")
