@@ -10,12 +10,14 @@
 
 #include <array>
 #include <atomic>
+#include <cassert>
 #include <chrono>
 #include <cstdint>
 #include <memory>
 #include <optional>
 #include <span>
 #include <string>
+#include <thread>
 
 // `video_frame_player`의 macOS 몸이다 (video-playback-design.md의 "macOS"). AVPlayer와 AVPlayerItemVideoOutput이다.
 //  - 재생·소리·시계는 AVPlayer가 한다 (Windows의 Media Engine 자리). 앱은 `update`에서 지금 표시할 장을 BGRA로 받아
@@ -68,6 +70,13 @@ namespace luil::win32 {
         media_state state { media_state::empty };
         // 열린 뒤 처음 장을 청한 때다.
         std::optional<std::chrono::steady_clock::time_point> prerolled {};
+        // `open`한 thread다. 닫은 재생기는 비어 있고 어느 thread든 된다.
+        std::optional<std::thread::id> thread {};
+
+        [[nodiscard]] bool on_opening_thread() const noexcept
+        {
+            return thread.has_value() == false || *thread == std::this_thread::get_id();
+        }
 
         ~engine()
         {
@@ -77,6 +86,8 @@ namespace luil::win32 {
         // 자원을 놓고 처음 상태로 돌린다. 다시 열 수 있게 값까지 모두 비운다.
         void close() noexcept
         {
+            assert(on_opening_thread());
+            thread.reset();
             if (end_observer != nil)
                 [NSNotificationCenter.defaultCenter removeObserver:end_observer];
             [player pause];
@@ -175,6 +186,7 @@ namespace luil::win32 {
         e.close();
         // 앞 원본의 끝 알림이 도는 중이어도 새 원본에 닿지 않게 표지를 새로 세운다.
         e.ended = std::make_shared<std::atomic<bool>>(false);
+        e.thread = std::this_thread::get_id();
         e.state = media_state::opening;
         std::error_code path_error {};
         const auto absolute { std::filesystem::absolute(path, path_error) };
@@ -211,6 +223,7 @@ namespace luil::win32 {
     void video_frame_player::play()
     {
         auto& e { *engine_ };
+        assert(e.on_opening_thread());
         if (e.state != media_state::ready && e.state != media_state::stopped && e.state != media_state::ended)
             return;
         if (e.ended->load())
@@ -222,6 +235,7 @@ namespace luil::win32 {
     void video_frame_player::stop()
     {
         auto& e { *engine_ };
+        assert(e.on_opening_thread());
         if (e.state != media_state::playing && e.state != media_state::ended && e.state != media_state::ready)
             return;
         [e.player pause];
@@ -234,6 +248,7 @@ namespace luil::win32 {
     void video_frame_player::update()
     {
         auto& e { *engine_ };
+        assert(e.on_opening_thread());
         if (needs_tick() == false)
             return;
         if (e.item.status == AVPlayerItemStatusFailed)

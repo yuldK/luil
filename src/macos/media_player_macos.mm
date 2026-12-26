@@ -299,6 +299,7 @@ namespace luil::win32 {
 
     bool media_player::open(const std::u8string_view source, std::u8string& error)
     {
+        assert(NSThread.isMainThread);
         if (engine_->player == nil)
             return refuse(key::video_error_player_stopped, error);
         if (source.empty() || source.find(char8_t {}) != std::u8string_view::npos)
@@ -332,6 +333,7 @@ namespace luil::win32 {
 
     bool media_player::play(std::u8string& error)
     {
+        assert(NSThread.isMainThread);
         if (engine_->player == nil)
             return refuse(key::video_error_player_stopped, error);
         if (engine_->item == nil)
@@ -345,6 +347,7 @@ namespace luil::win32 {
 
     bool media_player::pause(std::u8string& error)
     {
+        assert(NSThread.isMainThread);
         if (engine_->player == nil)
             return refuse(key::video_error_player_stopped, error);
         [engine_->player pause];
@@ -354,6 +357,7 @@ namespace luil::win32 {
 
     bool media_player::rewind(std::u8string& error)
     {
+        assert(NSThread.isMainThread);
         if (engine_->player == nil)
             return refuse(key::video_error_player_stopped, error);
         [engine_->player pause];
@@ -363,6 +367,7 @@ namespace luil::win32 {
 
     bool media_player::seek(const std::chrono::milliseconds position, std::u8string& error)
     {
+        assert(NSThread.isMainThread);
         if (engine_->player == nil)
             return refuse(key::video_error_player_stopped, error);
         if (position.count() < 0 || position.count() > std::numeric_limits<std::int64_t>::max() / 10000)
@@ -373,6 +378,7 @@ namespace luil::win32 {
 
     bool media_player::volume(const float value, const bool muted, std::u8string& error)
     {
+        assert(NSThread.isMainThread);
         if (engine_->player == nil)
             return refuse(key::video_error_player_stopped, error);
         if (std::isfinite(value) == false || value < 0.0f || value > 1.0f)
@@ -415,6 +421,7 @@ namespace luil::win32 {
 
     media_event media_player::snapshot() const
     {
+        assert(NSThread.isMainThread);
         const std::scoped_lock lock { engine_->channel->gate };
         return engine_->channel->player != nil ? read_channel(*engine_->channel) : media_event {};
     }
