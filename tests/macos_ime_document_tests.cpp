@@ -2460,3 +2460,71 @@ TEST_CASE("macOS IME puts text that came without a key into the field at once", 
     CHECK(host.draft.text == expected + u8"가");
     CHECK(host.discarded == 0);
 }
+
+// 앱이 확정을 받아 두고 그 뒤에 친 글자부터 넣는다. 낱말을 끝낸 Space가 확정보다 먼저 돌아온다.
+TEST_CASE("macOS IME follows a commit applied after the character typed behind it", "[macos][ime][late-commit]")
+{
+    typing_host host {};
+    host.numberless = GENERATE(false, true);
+    CAPTURE(host.numberless);
+    settle(host, u8"말");
+    host.holding = true;
+    host.compose(u8"가");
+    host.commit(u8"가");
+    host.type(U' ');
+
+    SECTION("the next syllable had started")
+    {
+        host.compose(u8"나");
+        host.handle();
+        CHECK(host.shown() == u8"말 나");
+        // 글자의 답을 다시 확인하는 조합 표시까지 처리한다.
+        host.handle();
+        host.apply_held();
+        CHECK(host.shown() == u8"말 가나");
+    }
+    SECTION("the next syllable is committed before the held one lands")
+    {
+        host.handle();
+        CHECK(host.shown() == u8"말 ");
+        host.compose(u8"나");
+        host.commit_then_compose(u8"나", u8"다");
+        host.apply_held();
+        CHECK(host.shown() == u8"말 가나다");
+        host.handle();
+        host.apply_held();
+        CHECK(host.shown() == u8"말 가나다");
+    }
+    CHECK(host.discarded == 0);
+}
+
+// 놓은 확정이 있는데 키를 누르고 확정을 이어서 보냈다. 앱이 그 가운데까지만 처리한 tree를 낸다.
+TEST_CASE("macOS IME follows held commits when the app is partway through the ones behind a key", "[macos][ime][late-commit]")
+{
+    typing_host host {};
+    host.numberless = GENERATE(false, true);
+    CAPTURE(host.numberless);
+    settle(host, u8"말");
+    host.holding = true;
+    host.compose(u8"네");
+    host.commit(u8"네");
+    host.handle();
+    REQUIRE(host.shown() == u8"말");
+    host.key(insert_line_break);
+    host.compose(u8"가");
+    host.commit_then_compose(u8"가", u8"나");
+    host.commit_then_compose(u8"나", u8"다");
+    while (host.held.size() < 2)
+        host.take_message();
+    host.publish();
+    host.handle();
+    CHECK(host.shown() == u8"말\n다");
+    std::u8string applied { u8"말\n" };
+    for (const std::u8string_view syllable : { u8"네", u8"가", u8"나" })
+    {
+        host.apply_held();
+        applied += syllable;
+        CHECK(host.shown() == applied + u8"다");
+    }
+    CHECK(host.discarded == 0);
+}
