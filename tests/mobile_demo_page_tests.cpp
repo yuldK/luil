@@ -2203,16 +2203,16 @@ TEST_CASE("The mobile rating row has finger sized stars and reads its value back
     REQUIRE(basics_text(page, mobile_demo::kind_text, u8"rating-value") == u8"별점: 0 / 5");
     REQUIRE(basics_text(page, mobile_demo::kind_text, u8"rating-strip-value") == u8"가로 창 별점: 0 / 10");
 
-    // 별 다섯이 칸 44라 폭 220이다. 칸마다 손가락 크기다.
+    // 칸마다 손가락 크기(`touch_height`)라 폭은 그 다섯 배다. 손가락 크기는 플랫폼마다 다르다.
     const auto tree { basics_tree(page) };
     const luil::ui_element& stars { rating_in(*tree, u8"rating") };
-    REQUIRE(stars.bounds().width == 220.0f);
-    REQUIRE(stars.bounds().height == 44.0f);
+    REQUIRE(stars.bounds().width == mobile_demo::touch_height * 5.0f);
+    REQUIRE(stars.bounds().height == mobile_demo::touch_height);
     REQUIRE(stars.children().size() == 5u);
     for (const std::unique_ptr<luil::ui_element>& cell : stars.children())
     {
-        REQUIRE(cell->bounds().width == 44.0f);
-        REQUIRE(cell->bounds().height == 44.0f);
+        REQUIRE(cell->bounds().width == mobile_demo::touch_height);
+        REQUIRE(cell->bounds().height == mobile_demo::touch_height);
     }
     REQUIRE(stars.accessibility().name == u8"별점");
     REQUIRE(stars.accessibility().value == u8"0 / 5");
@@ -2296,10 +2296,10 @@ TEST_CASE("The mobile star row inside the horizontal window scrolls on a swipe a
     mobile_demo::basics_page page {};
     const auto tree { basics_tree(page) };
 
-    // 별 열은 열 개라 폭 440이고 400dp 창의 흘리는 창보다 넓다. 넘치므로 창이 가로 흘림의 임자다.
+    // 별 열은 손가락 칸 열 개라 400dp 창의 흘리는 창보다 넓다. 넘치므로 창이 가로 흘림의 임자다.
     const luil::ui_element& stars { rating_in(*tree, u8"rating-strip") };
     REQUIRE(stars.children().size() == 10u);
-    REQUIRE(stars.bounds().width == 440.0f);
+    REQUIRE(stars.bounds().width == mobile_demo::touch_height * 10.0f);
     const luil::ui_element* const window { tree->find({ mobile_demo::kind_layout, u8"rating-strip-window" }) };
     REQUIRE(window != nullptr);
     REQUIRE(window->scroll() != nullptr);
@@ -3710,6 +3710,7 @@ namespace {
 TEST_CASE("The mobile demo reserves the height the chosen style wants for every control", "[mobile-demo][control-sizes]")
 {
     // 자리를 내장 스타일로 셈하면 큰 글자에서 자리가 컨트롤보다 낮아져 컨트롤이 줄어든다.
+    // 누르는 줄과 단추는 손가락 높이(플랫폼마다 다르다)보다 낮아지지 않아 `pressable_height`로 견준다.
     for (const float ratio : { 1.0f, 2.0f })
         for (const float line : { 44.0f, 56.0f })
         {
@@ -3759,14 +3760,14 @@ TEST_CASE("The mobile demo reserves the height the chosen style wants for every 
                 deliver(lists, mobile_demo::list_view_intent { view });
                 const luil::ui_tree tree { fill(lists.build(slot.width, slot.height, 1.0f, style)) };
                 require_full("lists", tree);
-                CHECK(height_in(tree, row) == luil::scaled_control_height(line));
+                CHECK(height_in(tree, row) == mobile_demo::pressable_height(line));
             }
 
             // 토스트 페이지의 정보 막대는 앱이 단추 크기를 정하므로 페이지의 단추만 본다.
             mobile_demo::toasts_page toasts {};
             const luil::ui_tree toasts_tree { styled_page([&](auto... given) { return toasts.build(given...); }, style) };
             for (const std::u8string_view owner : { u8"info", u8"error", u8"sticky", u8"focus-toasts", u8"tip-open-modal" })
-                CHECK(height_in(toasts_tree, { mobile_demo::kind_toast_trigger, std::u8string { owner } }) == luil::scaled_control_height(line));
+                CHECK(height_in(toasts_tree, { mobile_demo::kind_toast_trigger, std::u8string { owner } }) == mobile_demo::pressable_height(line));
         }
 }
 
