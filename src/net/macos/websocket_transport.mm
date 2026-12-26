@@ -1,6 +1,7 @@
 #include "net/websocket_transport.h"
 
 #include "macos/macos_text.h"
+#include "net/http_request_rules.h"
 #include "net/macos/websocket_keepalive.h"
 
 #import <Foundation/Foundation.h>
@@ -282,6 +283,13 @@ namespace luil::net {
                     if ([task.response isKindOfClass:[NSHTTPURLResponse class]] && static_cast<NSHTTPURLResponse*>(task.response).statusCode != 101)
                     {
                         error = { .kind = http_error_kind::cannot_connect, .message = u8"WebSocket upgrade was rejected." };
+                        return false;
+                    }
+                    // 청하지 않은 subprotocol을 고른 101은 시스템이 먼저 거절해 `opened`에 닿지 않는다. 공용 판정과 같은 오류로 알린다.
+                    if ([task.response isKindOfClass:[NSHTTPURLResponse class]]
+                        && websocket_subprotocol_accepted(request.subprotocols, macos::from_ns_string([static_cast<NSHTTPURLResponse*>(task.response) valueForHTTPHeaderField:@"Sec-WebSocket-Protocol"])) == false)
+                    {
+                        error = { .kind = http_error_kind::cannot_connect, .message = u8"WebSocket server chose a subprotocol that was not requested." };
                         return false;
                     }
                     return native(error, u8"NSURLSession WebSocket connection failed.", failure);

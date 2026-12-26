@@ -288,6 +288,9 @@ TEST_CASE("WebSocket upgrade fails when the server selects a subprotocol that wa
     CHECK(event.kind == websocket_event_kind::closed);
     CHECK(event.close_code == 1006);
     CHECK_FALSE(event.error.empty());
+#if defined(__APPLE__)
+    CHECK(event.error.kind == http_error_kind::cannot_connect);
+#endif
 }
 
 TEST_CASE("WebSocket upgrade does not follow a redirect", "[net][websocket]")
