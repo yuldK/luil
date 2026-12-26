@@ -581,7 +581,7 @@ namespace luil::macos {
                     main_.close_requested_frame = frame;
                     try
                     {
-                        dispatch(frame->close());
+                        dispatch(frame->close(), command_turn::now);
                     }
                     catch (...)
                     {
@@ -1902,20 +1902,7 @@ namespace luil::macos {
 
             wake_->target = this;
             const std::shared_ptr<wake_state> wake { wake_ };
-            const auto signal = [wake]() noexcept {
-                if (wake->scheduled.exchange(true))
-                    return true;
-                // 블록이 shared_ptr를 값으로 잡게 지역 사본을 둔다 (람다의 멤버는 람다 객체를 거쳐 잡힌다).
-                const std::shared_ptr<wake_state> held { wake };
-                CFRunLoopRef const loop { CFRunLoopGetMain() };
-                CFRunLoopPerformBlock(loop, kCFRunLoopCommonModes, ^{
-                  held->scheduled.store(false);
-                  if (held->target != nullptr)
-                      held->target->on_wake();
-                });
-                CFRunLoopWakeUp(loop);
-                return true;
-            };
+            const auto signal = [wake]() noexcept { return request_wake(wake); };
             app_host::config host_config {};
             host_config.wake.snapshot = signal;
             host_config.wake.ui_command = [signal] { static_cast<void>(signal()); };
@@ -1991,11 +1978,30 @@ namespace luil::macos {
             return true;
         }
 
+        // run loop의 다음 차례에 `on_wake`를 청한다. 이미 청했으면 하나로 합친다. 아무 thread에서나 부른다.
+        [[nodiscard]] static bool request_wake(const std::shared_ptr<wake_state>& wake) noexcept
+        {
+            if (wake->scheduled.exchange(true))
+                return true;
+            // 블록이 shared_ptr를 값으로 잡게 지역 사본을 둔다 (참조로 받은 인자는 참조로 잡힌다).
+            const std::shared_ptr<wake_state> held { wake };
+            CFRunLoopRef const loop { CFRunLoopGetMain() };
+            CFRunLoopPerformBlock(loop, kCFRunLoopCommonModes, ^{
+              held->scheduled.store(false);
+              if (held->target != nullptr)
+                  held->target->on_wake();
+            });
+            CFRunLoopWakeUp(loop);
+            return true;
+        }
+
         void stop()
         {
             if (stopped_ || host_ == nullptr)
                 return;
             stopped_ = true;
+            // 끝나는 앱에는 다음 차례가 없다.
+            deferred_app_commands_.clear();
             failures_.finish();
             if (failure_timer_ != nil)
             {
@@ -3061,12 +3067,14 @@ namespace luil::macos {
                 return;
             for (const app_host::ui_command_request& request : host_->take_ui_command_requests())
                 execute_command(request.command, request.from_app);
-            for (const app_ui_command& command : host_->take_app_ui_commands())
-                run_app_command(command);
+            run_waiting_app_commands();
+            // 앞 명령의 모달 중에 앱이 끝났으면 남은 요청을 버린다.
+            if (stopped_)
+                return;
             for (const clipboard_request& request : host_->take_clipboard_requests())
-                execute_clipboard(request);
+                execute_clipboard(request, command_turn::now);
             for (capture_command& request : host_->take_capture_requests())
-                std::visit([this](auto&& value) { dispatch(input_action { std::move(value) }); }, std::move(request));
+                std::visit([this](auto&& value) { dispatch(input_action { std::move(value) }, command_turn::now); }, std::move(request));
         }
 
         // 찍기·녹화는 실패해도 창을 끝내지 않고 알리기만 한다 (Win32와 같다).
@@ -3404,7 +3412,7 @@ namespace luil::macos {
             apply_topmost(frame.get());
             // 알림 영역 아이콘을 먼저 맞춘다. 그것에 붙은 popup이 이 frame의 항목을 앵커로 읽는다.
             apply_shell(frame.get());
-            update_popups(frame.get());
+            std::vector<input_action> dismissals { update_popups(frame.get()) };
             update_titlebars();
             apply_backdrops(frame.get());
             report_displays(frame.get(), false);
@@ -3426,6 +3434,8 @@ namespace luil::macos {
                     set_fullscreen(*frame->fullscreen);
             }
             mark_all_dirty();
+            for (input_action& action : dismissals)
+                dispatch(std::move(action));
         }
 
         // 창 하나의 접근성 다리를 세운다 (accessibility-design.md의 macOS 갈래).
@@ -3519,7 +3529,7 @@ namespace luil::macos {
                 }
             };
             tray_ = std::make_unique<tray_icon_host>();
-            tray_->set_dispatch([this](input_action action) { dispatch(std::move(action)); });
+            tray_->set_dispatch([this](input_action action) { dispatch(std::move(action), command_turn::now); });
             tray_->set_report([report](const tray_report& value) { report([&value](window_delegate& delegate) { return delegate.make_tray_message(value); }); });
             tray_->set_error_log([](const std::u8string& error) { log_error(error); });
             // 상태 항목이 움직이면 거기 붙은 popup을 닫힘 계기 없이 새 자리로 옮긴다.
@@ -3548,7 +3558,7 @@ namespace luil::macos {
                     {
                         try
                         {
-                            dispatch(hotkey.pressed());
+                            dispatch(hotkey.pressed(), command_turn::now);
                         }
                         catch (...)
                         {
@@ -4019,9 +4029,10 @@ namespace luil::macos {
 
         // frame의 popup 목록에 판을 맞춘다. 빠진 id와 앵커·투명이 바뀐 id는 거두고, 새 id는 세우고, 있는 id는 tree와 훅을 바꿔 든다.
         //  - 앵커가 아직 없는 popup은 세우지 않는다 (`ui_popup::anchor`). 부모가 먼저인 차례로 세운다.
-        //  - 거둔 popup의 앵커가 사라졌으면 그 popup에 `anchor_closed`를 묻는다.
-        void update_popups(const ui_frame* const frame)
+        //  - 거둔 popup의 앵커가 사라졌으면 그 popup에 `anchor_closed`를 묻는다. 그 동작은 돌려준다. frame을 다 맞춘 뒤에 배분한다.
+        [[nodiscard]] std::vector<input_action> update_popups(const ui_frame* const frame)
         {
+            std::vector<input_action> dismissals {};
             std::vector<const ui_popup*> wanted {};
             if (frame != nullptr)
             {
@@ -4112,13 +4123,14 @@ namespace luil::macos {
                                                                   : state.anchor.empty() == false && find_any_surface(state.anchor) == nullptr };
                 if (anchor_gone)
                     if (auto action { take_dismiss_action(state, popup_dismiss_reason::anchor_closed) }; action.has_value())
-                        dispatch(std::move(*action));
+                        dismissals.push_back(std::move(*action));
             }
             // 자식 판부터 거둔다.
             for (auto position { removed.rbegin() }; position != removed.rend(); ++position)
                 destroy_popup(**position);
             place_popups();
             watch_outside_presses(std::ranges::any_of(popups_, [](const std::unique_ptr<native_surface>& popup) { return popup->popup->system.has_value(); }));
+            return dismissals;
         }
 
         // 시스템 항목 판이 떠 있는 동안 다른 앱·바탕화면의 누름을 바깥 누름으로 받는다.
@@ -4395,6 +4407,7 @@ namespace luil::macos {
         }
 
         // 닫힘 계기 하나를 popup들에 묻는다. 하나라도 닫자는 메시지를 냈으면 참이다.
+        //  - 동작은 모아 두고 목록을 다 돈 뒤에 배분한다. 창 명령이 창의 알림을 부르면 그 안에서 popup 목록이 바뀔 수 있다.
         //  - Esc는 맨 위의 자식 popup 하나만 닫는다 (Android·Win32와 같다).
         //  - `system`이 거짓이면 시스템 항목 판과 그 사슬에는 묻지 않는다 (앱이 주 창을 숨긴 키 상실).
         bool dismiss_popups(const popup_dismiss_reason reason, const bool system = true)
@@ -4412,16 +4425,15 @@ namespace luil::macos {
                     }
                     return false;
                 }
-            bool dismissed { false };
+            std::vector<input_action> dismissals {};
             for (std::unique_ptr<native_surface>& popup : popups_)
                 if (system == false && system_rooted(*popup))
                     continue;
                 else if (std::optional<input_action> action { take_dismiss_action(*popup->popup, reason) }; action.has_value())
-                {
-                    dispatch(std::move(*action));
-                    dismissed = true;
-                }
-            return dismissed;
+                    dismissals.push_back(std::move(*action));
+            for (input_action& action : dismissals)
+                dispatch(std::move(action));
+            return dismissals.empty() == false;
         }
 
         // 그 판이 시스템 항목 판이거나 그것에 (사슬로) 붙은 판인가다.
@@ -4616,7 +4628,21 @@ namespace luil::macos {
             return call_app(u8"The text edit policy threw an exception.", [&] { return environment_.policy->make_text_edit_action(request); });
         }
 
-        void dispatch(input_action action)
+        // 앱 UI 명령을 언제 실행하는가다.
+        enum class command_turn
+        {
+            // 지금 일이 끝난 뒤 run loop의 다음 차례다 (`defer_app_command`).
+            next,
+            // 그 자리다.
+            now,
+        };
+
+        // 액션을 배분한다.
+        //  - 표면과 popup 닫힘이 낸 앱 UI 명령은 미룬다. 앱은 명령 안에서 모달을 돌려도 되고(`execute_app_ui_command`의 약속), 그 run
+        //    loop가 새 frame을 맞추면 부른 표면이나 돌고 있는 목록이 사라진다.
+        //  - 주 창의 닫기, 메뉴 막대 항목, 전역 단축키, host의 큐에서 꺼낸 요청은 `now`로 부른다. 부른 표면이 없다
+        //    (multi-window-design.md의 "앱 UI 명령의 차례").
+        void dispatch(input_action action, const command_turn turn = command_turn::next)
         {
             if (host_ == nullptr)
                 return;
@@ -4624,16 +4650,21 @@ namespace luil::macos {
                 host_->post_app_message(std::move(*message));
             else if (const auto* const command { std::get_if<ui_command>(&action) }; command != nullptr)
                 execute_command(*command);
-            else if (const auto* const command { std::get_if<app_ui_command>(&action) }; command != nullptr)
-                run_app_command(*command);
+            else if (auto* const command { std::get_if<app_ui_command>(&action) }; command != nullptr)
+            {
+                if (turn == command_turn::next)
+                    defer_app_command(std::move(*command));
+                else
+                    run_app_command(*command);
+            }
             else if (const auto* const copy { std::get_if<clipboard_copy_request>(&action) }; copy != nullptr)
-                execute_clipboard(*copy);
+                execute_clipboard(*copy, turn);
             else if (const auto* const paste { std::get_if<clipboard_paste_request>(&action) }; paste != nullptr)
-                execute_clipboard(*paste);
+                execute_clipboard(*paste, turn);
             else if (auto* const files { std::get_if<clipboard_files_copy_request>(&action) }; files != nullptr)
-                execute_clipboard(std::move(*files));
+                execute_clipboard(std::move(*files), turn);
             else if (const auto* const read { std::get_if<clipboard_files_paste_request>(&action) }; read != nullptr)
-                execute_clipboard(*read);
+                execute_clipboard(*read, turn);
             else if (const auto* const haptic { std::get_if<haptic_request>(&action) }; haptic != nullptr)
                 host_->perform_haptic(haptic->feedback);
             else if (const auto* const shot { std::get_if<capture_request>(&action) }; shot != nullptr)
@@ -4643,17 +4674,36 @@ namespace luil::macos {
         }
 
         // 명령마다 거둔다. 새면 함께 꺼낸 나머지 명령을 잃는다.
+        //  - 앞 명령의 모달 중에 앱이 끝났으면 부르지 않는다.
         void run_app_command(const app_ui_command& command)
         {
-            if (host_ == nullptr || environment_.delegate == nullptr)
+            if (host_ == nullptr || environment_.delegate == nullptr || stopped_)
                 return;
             call_app(u8"The app UI command delegate threw an exception.", [&] { environment_.delegate->execute_app_ui_command(*host_, command); });
+        }
+
+        // host의 큐에 넣지 않는다. popup 닫힘은 한 번 낸 뒤 다시 묻지 않으므로, 상한에 걸려 버려지면 popup이 닫히지 않는다.
+        void defer_app_command(app_ui_command command)
+        {
+            if (environment_.delegate == nullptr || stopped_)
+                return;
+            deferred_app_commands_.push_back(std::move(command));
+            static_cast<void>(request_wake(wake_));
+        }
+
+        // 미뤄 둔 명령을 먼저, 이어서 host의 큐를 비운다. 명령 안의 모달이 다시 들어올 수 있어 목록을 옮겨 놓고 돈다.
+        void run_waiting_app_commands()
+        {
+            for (const app_ui_command& command : std::exchange(deferred_app_commands_, {}))
+                run_app_command(command);
+            for (const app_ui_command& command : host_->take_app_ui_commands())
+                run_app_command(command);
         }
 
         // 클립보드 요청이다 (macos/macos_clipboard.h). 텍스트 칸의 붙여넣기는 그 칸의 insert 편집으로 보낸다.
         //  - 넣은 뒤의 번호를 기억한다. 번호가 그대로면 클립보드의 임자가 이 앱이다 (`clipboard_change::owned`).
         //  - 앱에 줄 답은 앱의 inbox가 가득 차도 잃지 않는 길로 보낸다.
-        void execute_clipboard(const clipboard_request& request)
+        void execute_clipboard(const clipboard_request& request, const command_turn turn)
         {
             if (const auto* const files { std::get_if<clipboard_files_copy_request>(&request) }; files != nullptr)
             {
@@ -4689,7 +4739,7 @@ namespace luil::macos {
                 {
                     note_clipboard_written();
                     if (const auto edit { complete_text_copy(*copy, true) }; edit)
-                        dispatch(make_edit_action(*edit));
+                        dispatch(make_edit_action(*edit), turn);
                 }
             }
                 return;
@@ -4740,7 +4790,7 @@ namespace luil::macos {
             edit.target = paste->target;
             edit.command = text::text_edit_command::insert;
             edit.text = std::move(text);
-            dispatch(make_edit_action(edit));
+            dispatch(make_edit_action(edit), turn);
         }
 
         // 상한을 넘은 붙여넣기다. 일부만 넣지 않는다. 넣지 않은 까닭은 앱이 알린다.
@@ -4985,6 +5035,8 @@ namespace luil::macos {
         std::shared_ptr<const ui_frame> reconciled_frame_ {};
         file_dialog_gate file_dialog_gate_ {};
         // 지금 들어와 있는 OS 끌기의 내용이다 (들어올 때 한 번 읽는다).
+        // 표면이 낸 앱 UI 명령이다. 다음 깨우기 때 실행한다 (`defer_app_command`).
+        std::vector<app_ui_command> deferred_app_commands_ {};
         drag_payload drag_payload_ {};
         // 지금의 끌기를 input thread가 아는가다. 앱의 판정이 던지면 내려 다음 끌기까지 묻지 않는다.
         bool drag_active_ { false };
