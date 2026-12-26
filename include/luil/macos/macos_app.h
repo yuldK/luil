@@ -41,7 +41,7 @@ namespace luil::macos {
         // 저장해 둔 배치로 주 창을 연다. 있으면 `initial_position`과 처음 크기보다 앞선다 (Windows `window_config::initial_placement`).
         //  - 값의 규약은 `window_delegate::make_window_placement_message`로 받은 그대로다: x·y는 창 내용의 왼쪽 위, 크기는
         //    내용의 픽셀이다. 최대화(`maximized`)·전체 화면(`fullscreen`)이면 x·y·크기는 돌아갈 자리이고, 창은 처음부터 그 상태로 선다.
-        //  - 크기가 0 이하이거나, 끝이 32-bit 화면 좌표를 넘거나(`win32::placement_in_screen_range`), 최소 크기보다 작거나, 어느
+        //  - 크기가 0 이하이거나, 끝이 32-bit 화면 좌표를 넘거나(`placement_in_screen_range`), 최소 크기보다 작거나, 어느
         //    화면에도 걸치지 않으면 통째로 무시하고 `initial_position`·처음 크기를 따른다 (Windows와 같은 규칙).
         std::optional<window_placement> initial_placement {};
         // 사용자가 이보다 작게 줄일 수 없는 창 내용 크기다.

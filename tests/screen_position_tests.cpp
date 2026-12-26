@@ -7,8 +7,8 @@
 #include <limits>
 #include <utility>
 
-// 몸은 Win32·macOS의 `win32::parse_window_position`·`placement_in_screen_range`가 함께 쓴다. 경계 사례는
-// window_position_tests.cpp(Windows)가 공개 이름으로 자세히 보고, 여기서는 core만 링크하는 플랫폼에서도 같은 답인지 본다.
+// 몸은 Win32·macOS·iOS의 `parse_window_position`·`placement_in_screen_range`가 함께 쓴다. 경계 사례는
+// window_position_tests.cpp(Windows·macOS)가 공개 이름으로 자세히 보고, 여기서는 core만 링크하는 플랫폼에서도 같은 답인지 본다.
 TEST_CASE("A screen position reads two signed decimal integers and nothing else", "[host][window]")
 {
     REQUIRE(luil::parse_screen_position(u8"120,40") == std::pair { 120, 40 });
