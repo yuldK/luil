@@ -798,6 +798,12 @@ TEST_CASE("media: a failed open stops the source that was playing and a later op
     static_cast<void>(pump_until([] { return false; }, 700ms));
     CHECK(player->snapshot().position == failed.position);
     CHECK(player->snapshot().state == media_state::failed);
+    // 어떤 사건이 오는지는 정해 두지 않는다. 상태만 `failed`로 끝난다.
+    static_cast<void>(player->pause(error));
+    static_cast<void>(player->rewind(error));
+    static_cast<void>(player->seek(100ms, error));
+    static_cast<void>(pump_until([] { return false; }, 300ms));
+    CHECK(player->snapshot().state == media_state::failed);
 
     const auto count = [&log](const media_state state) { return std::ranges::count_if(log.snapshot(), [state](const luil::win32::media_event& event) { return event.state == state; }); };
     const auto readied { count(media_state::ready) };
