@@ -314,6 +314,43 @@ TEST_CASE("Markdown measures wrapped text and exposes exact clickable link fragm
     REQUIRE(markdown.hit_test(34.0f, 50.0f) == nullptr);
 }
 
+TEST_CASE("Markdown clips links to the painted document for both tooltips and clicks", "[ui][markdown][interaction]")
+{
+    for (const bool active : { false, true })
+    {
+        CAPTURE(active);
+        auto root { std::make_unique<test_group>(luil::ui_element_id { luil::ui_element_kind::root }) };
+        root->arrange({ .slot = { 0.0f, 0.0f, 180.0f, 80.0f } });
+        auto behind { std::make_unique<test_group>(luil::ui_element_id { owner.kind, u8"behind" }) };
+        behind->set_action(luil::ui_trigger::left_click, luil::make_message_action(visit_link { u8"behind" }));
+        behind->arrange({ .slot = { 0.0f, 24.0f, 180.0f, 32.0f } });
+        root->add(std::move(behind));
+
+        luil::markdown_config config { .text = u8"Title\n\n[Link](app:link)" };
+        if (active)
+            config.activate_link = [](std::u8string_view) { return luil::make_app_action(visit_link { u8"link" }); };
+        auto markdown { std::make_unique<luil::markdown_element>(owner, std::move(config)) };
+        // 링크는 두 번째 문단이다. 윗부분만 남겼을 때 그 부분은 계속 맞힌다.
+        markdown->arrange({ .slot = { 0.0f, 0.0f, 180.0f, 32.0f }, .measurer = &cells });
+        const auto links { links_of(*markdown) };
+        REQUIRE(links.size() == 1);
+        REQUIRE(markdown->hit_test(5.0f, 28.0f) == links.front());
+        REQUIRE(links.front()->bounds().contains(5.0f, 34.0f));
+        REQUIRE(markdown->hit_test(5.0f, 34.0f) == nullptr);
+
+        markdown->arrange({ .slot = { 0.0f, 0.0f, 180.0f, 18.0f }, .measurer = &cells });
+        root->add(std::move(markdown));
+        const auto tree { std::make_shared<const luil::ui_tree>(std::move(root)) };
+        REQUIRE_FALSE(tree->visible_bounds(*links.front()).has_value());
+        luil::interaction_controller controller {};
+        controller.set_tree(tree);
+        move(controller, 5.0f, 34.0f, 1.0f, 0);
+        static_cast<void>(controller.process(luil::pointer_pressed_event { .x = 5.0f, .y = 34.0f, .time = started + 10ms }));
+        const auto actions { controller.process(luil::pointer_released_event { .x = 5.0f, .y = 34.0f, .time = started + 20ms }) };
+        REQUIRE(activated(actions) == u8"behind");
+    }
+}
+
 TEST_CASE("A shown tooltip survives its gap and accepts links at every DPI without clicking the page", "[ui][tooltip][markdown][interaction]")
 {
     for (const float scale : { 1.0f, 1.5f, 2.0f })

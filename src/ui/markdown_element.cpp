@@ -526,6 +526,8 @@ namespace luil {
         , config_ { std::move(config) }
         , blocks_ { parsed(config_) }
     {
+        // draw가 문서 경계에서 자른 글은 링크의 누름과 툴팁도 받지 않는다.
+        set_clip_children(true);
         config_.font_size = positive(config_.font_size, 12.0f);
         config_.line_height = positive(config_.line_height, 18.0f);
         config_.block_spacing = positive(config_.block_spacing, 8.0f);
