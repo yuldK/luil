@@ -31,7 +31,15 @@ namespace {
 
         [[nodiscard]] luil::text_input_document committed_document() const override
         {
-            return committed;
+            luil::text_input_document answer { committed };
+            if (writable_answers.has_value())
+            {
+                if (*writable_answers == 0)
+                    answer.read_only = true;
+                else
+                    --*writable_answers;
+            }
+            return answer;
         }
 
         [[nodiscard]] luil::text_input_options input_options() const override
@@ -56,6 +64,8 @@ namespace {
 
         std::optional<luil::text_input_target> target {};
         luil::text_input_document committed {};
+        // 값이 있으면 그 수만큼만 쓸 수 있는 칸으로 답하고 그 뒤로는 읽기 전용으로 답한다.
+        mutable std::optional<std::size_t> writable_answers {};
         luil::text_input_options options {};
         std::vector<luil::text_composition_event> compositions {};
         std::vector<luil::text_edit_request> edits {};
@@ -805,6 +815,105 @@ TEST_CASE("A view without edit numbers is matched by its text", "[android][ime]"
         app.frame(past_the_wait);
         REQUIRE(platform.sent.back().text == u8"나");
     }
+}
+
+// 읽기 전용이라 보내지 않은 글이 IME의 문서에 남으면 다음 확정이 앱에 없는 바탕을 싣고 가 거절된다.
+TEST_CASE("Text dropped because the box became read-only does not stay in the IME document", "[android][ime]")
+{
+    fake_host host {};
+    fake_platform platform {};
+    luil::android::ime_session session { host, platform.hooks() };
+    host.target = note;
+    host.committed = { u8"가", 3, 3 };
+    session.synchronize();
+    const std::size_t handed { platform.sent.size() };
+
+    bool restarts { true };
+    SECTION("the composition is committed by a press")
+    {
+        session.accept({ u8"가나", { 2, 2 }, { 1, 2 } });
+        host.writable_answers = 0;
+        session.commit_composition();
+    }
+    SECTION("the box answers once and is read-only the next time it is asked")
+    {
+        session.accept({ u8"가나", { 2, 2 }, { 1, 2 } });
+        host.writable_answers = 1;
+        session.accept({ u8"가나", { 2, 2 }, {} });
+    }
+    SECTION("text written without a composition")
+    {
+        host.writable_answers = 1;
+        session.accept({ u8"가나", { 2, 2 }, {} });
+    }
+    SECTION("text deleted without a composition")
+    {
+        host.writable_answers = 1;
+        session.accept({ u8"", { 0, 0 }, {} });
+    }
+    SECTION("the composition ends because the IME state went over the limit")
+    {
+        session.accept({ u8"가나", { 2, 2 }, { 1, 2 } });
+        host.writable_answers = 1;
+        session.reject_oversized();
+    }
+    SECTION("the session sees the box read-only while composing")
+    {
+        session.accept({ u8"가나", { 2, 2 }, { 1, 2 } });
+        host.writable_answers = 0;
+        session.synchronize();
+        restarts = false;
+    }
+    REQUIRE(host.edits.empty());
+    REQUIRE(session.composing() == false);
+    // 화면의 조합 표시도 거뒀다.
+    REQUIRE((host.compositions.empty() || host.compositions.back().composing == false));
+    // IME는 앱의 글로 돌아갔다.
+    REQUIRE(platform.sent.size() == handed + 1);
+    REQUIRE(platform.sent.back().text == u8"가");
+    REQUIRE(platform.sent.back().composing.defined() == false);
+    // 앱의 글을 넘긴 뒤에 연결을 다시 시작했다. 동기화가 본 읽기 전용은 키보드를 내리고, 다시 띄울 때 연결을 세운다.
+    REQUIRE(platform.restarted_after == (restarts ? std::vector<std::size_t> { handed + 1 } : std::vector<std::size_t> {}));
+
+    // 다시 쓸 수 있게 되면 다음 확정은 앱의 글을 바탕으로 간다.
+    host.writable_answers.reset();
+    session.synchronize();
+    session.accept({ u8"가다", { 2, 2 }, { 1, 2 } });
+    session.accept({ u8"가다", { 2, 2 }, {} });
+    REQUIRE(host.edits.size() == 1u);
+    REQUIRE(host.edits[0].text == u8"가다");
+    REQUIRE(host.edits[0].base != nullptr);
+    REQUIRE(*host.edits[0].base == u8"가");
+}
+
+TEST_CASE("A commit dropped by a read-only answer keeps the syllable the app has not answered yet", "[android][ime]")
+{
+    fake_host host {};
+    fake_platform platform {};
+    luil::android::ime_session session { host, platform.hooks() };
+    slow_app app { host, session };
+    host.target = note;
+    app.frame();
+    session.accept({ u8"가", { 1, 1 }, { 0, 1 } });
+    session.accept({ u8"가", { 1, 1 }, {} });
+    REQUIRE(host.edits.size() == 1u);
+
+    session.accept({ u8"가나", { 2, 2 }, { 1, 2 } });
+    host.writable_answers = 1;
+    session.accept({ u8"가나", { 2, 2 }, {} });
+    host.writable_answers.reset();
+    REQUIRE(host.edits.size() == 1u);
+    REQUIRE(platform.sent.back().text == u8"가");
+
+    // 앞 음절의 답은 여전히 그 편집의 답이고, 이어 친 음절이 그 위에 들어간다.
+    session.accept({ u8"가다", { 2, 2 }, { 1, 2 } });
+    app.handle();
+    app.frame();
+    REQUIRE(session.composing());
+    session.accept({ u8"가다", { 2, 2 }, {} });
+    app.handle();
+    app.frame();
+    REQUIRE(app.draft.text == u8"가다");
 }
 
 TEST_CASE("Moving the focus mid composition commits it to the old box", "[android][ime]")
@@ -1579,6 +1688,12 @@ namespace {
             session->synchronize(std::chrono::steady_clock::now() + later);
         }
 
+        // 새 tree 없이 칸의 답만 바뀐 것으로 친다.
+        void read_only_now(const bool value) noexcept
+        {
+            tree_.read_only = value;
+        }
+
         void settle(const std::chrono::steady_clock::duration later = {})
         {
             input();
@@ -1837,6 +1952,34 @@ TEST_CASE("A mobile composition over an unanswered key follows focus and read-on
         REQUIRE(app.draft.text == u8"가\n");
         REQUIRE(app.edits == 0);
     }
+}
+
+TEST_CASE("A mobile commit over an unanswered key is dropped whole when the box is read-only", "[android][ime][unanswered-key]")
+{
+    ticketed_app app {};
+    soft_ime ime { app };
+    app.draft.text = u8"가";
+    app.draft.caret = 3;
+    app.draft.anchor = 3;
+    app.frame();
+    app.press(app.edit(luil::text::text_edit_command::insert, u8"\n"));
+    ime.compose(u8"나");
+
+    app.read_only_now(true);
+    ime.session.commit_composition();
+    REQUIRE(app.edits == 0);
+    REQUIRE(ime.text() == u8"가");
+    REQUIRE(ime.restarted == 1);
+
+    // 그 키의 답은 그대로 오고, 이어 친 음절은 그 뒤에 들어간다.
+    app.read_only_now(false);
+    ime.compose(u8"다");
+    app.settle();
+    ime.commit();
+    app.settle();
+    app.settle();
+    REQUIRE(app.draft.text == u8"가\n다");
+    REQUIRE(ime.text() == u8"가\n다");
 }
 
 TEST_CASE("A mobile edit over an unanswered key is sent once", "[android][ime][unanswered-key]")

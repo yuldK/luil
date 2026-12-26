@@ -86,7 +86,7 @@ namespace luil::android {
             // 이 칸은 상한(`text_limit`) 때문에 IME 입력을 받지 못한다. 상한을 넘는 칸에 초점이 섰거나 칸의 글이
             // 상한을 넘게 됐을 때, 그리고 상한을 넘기는 IME 입력을 버렸을 때 부른다. 읽기 전용 칸은 알리지 않는다.
             std::function<void(text_input_target)> over_limit {};
-            // 앱이 글을 바꿔 조합을 버렸다. `set_state`로 앱의 글을 넘긴 뒤에 부른다. 상태만 바꾸면 자기 조합 버퍼를
+            // 앱이 글을 바꿔 조합을 버렸거나, 칸이 읽기 전용이라 확정을 버렸다. `set_state`로 앱의 글을 넘긴 뒤에 부른다. 상태만 바꾸면 자기 조합 버퍼를
             // 이어 가는 IME가 있어, 연결을 다시 시작해 버퍼까지 비우게 한다. 비어 있으면 상태만 넘긴다.
             std::function<void()> restart {};
             // 이 platform이 주고받을 수 있는 글의 상한이다 (modified UTF-8 byte). 기본값은 GameTextInput의 버퍼에서 온다.
@@ -179,12 +179,15 @@ namespace luil::android {
         // IME의 앞 글(`before`)에 견주어 새로 들어온 구간에 붙여넣기와 같은 규칙(`single_line_paste_text`)을 걸고 범위를
         // 맞춘다. 다듬었으면 조합 범위를 거둔다.
         [[nodiscard]] static single_line_change fit_single_line(std::u8string_view before, ime_state& state);
-        // 조합을 지금 글로 확정하고 조합 표시를 거둔다.
-        void finish_composition();
+        // 조합을 지금 글로 확정하고 조합 표시를 거둔다. 칸이 읽기 전용이라 조합 글을 버렸으면 거짓이다.
+        bool finish_composition();
         void send(const text_input_document& document);
         void report_over_limit();
         // 확정 글을 보내고 IME가 가진 글(`document_`)로 삼는다. 바탕은 그 전의 `document_`다.
-        void post_document(const text_input_document& document, bool written = true);
+        //  - 칸이 읽기 전용이면 아무것도 바꾸지 않고 거짓이다. IME는 버린 글을 아직 들고 있다 (`restore_dropped`).
+        [[nodiscard]] bool post_document(const text_input_document& document, bool written = true);
+        // 버린 확정이 있던 IME를 `document_`로 되돌리고, 자기 조합 버퍼를 이어 가지 않게 연결을 다시 시작한다.
+        void restore_dropped();
 
         text_input_host* host_;
         platform platform_ {};
