@@ -301,6 +301,21 @@ namespace {
         report(target, deliver, std::move(event), 0, gated, source);
     }
 
+    // 새 창 요청이다 (`window.open`·`target=_blank`). 두 번째 창은 띄우지 않는다.
+    //  - 정책이 열면 주 문서가 사용자 손짓(링크 누름)으로 낸 요청만 이 웹뷰에서 연다. 판정은 모든 host가 같다 (host/webview_rules.h).
+    void open_new_window(WKWebView* const webView, WKNavigationAction* const action, luil::ios::webview_host::entry* const target,
+        std::shared_ptr<std::function<void(luil::app_message)>>* const deliver)
+    {
+        NSURL* const url { action.request.URL };
+        const bool from_main { action.sourceFrame != nil && action.sourceFrame.isMainFrame };
+        const bool gesture { action.navigationType == WKNavigationTypeLinkActivated };
+        const luil::webview_new_window_verdict verdict { luil::judge_webview_new_window(target->want.policy, url_text(url), from_main, gesture) };
+        if (verdict == luil::webview_new_window_verdict::open_here)
+            [webView loadRequest:action.request];
+        else
+            report_simple(target, deliver, webview_event_kind::navigation_blocked, url_text(url), std::u8string { luil::webview_new_window_block_reason(verdict) }, true, u8"navigation");
+    }
+
     // 사용자가 취소한 것이나 정책이 끊은 것은 실패가 아니다 (그 사건은 따로 알렸다).
     [[nodiscard]] bool quiet_failure(NSError* const error)
     {
@@ -390,13 +405,7 @@ namespace {
     if (action.targetFrame == nil)
     {
         decisionHandler(WKNavigationActionPolicyCancel, preferences);
-        const bool from_main { action.sourceFrame != nil && action.sourceFrame.isMainFrame };
-        const bool gesture { action.navigationType == WKNavigationTypeLinkActivated };
-        const luil::webview_new_window_verdict verdict { luil::judge_webview_new_window(policy, url_text(url), from_main, gesture) };
-        if (verdict == luil::webview_new_window_verdict::open_here)
-            [webView loadRequest:action.request];
-        else
-            report_simple(target, self.deliver, webview_event_kind::navigation_blocked, url_text(url), std::u8string { luil::webview_new_window_block_reason(verdict) }, true, u8"navigation");
+        open_new_window(webView, action, target, self.deliver);
         return;
     }
     if (action.shouldPerformDownload)
@@ -514,11 +523,12 @@ namespace {
                forNavigationAction:(WKNavigationAction*)action
                     windowFeatures:(WKWindowFeatures*)features
 {
-    // 새 창은 항해 정책(`targetFrame == nil`)이 이미 다뤘다. 여기로 와도 창을 만들지 않는다.
-    static_cast<void>(webView);
+    // `window.open`은 항해 정책을 거치지 않고 바로 여기로 온다. 링크 누름(`target="_blank"`)은 항해 정책이 끊어 여기로 오지 않는다.
+    //  - 두 번째 창은 만들지 않는다. 처리하지 않고 nil만 답하면 막은 것을 앱이 알 길이 없다.
     static_cast<void>(configuration);
-    static_cast<void>(action);
     static_cast<void>(features);
+    if (self.entry != nullptr)
+        open_new_window(webView, action, self.entry, self.deliver);
     return nil;
 }
 

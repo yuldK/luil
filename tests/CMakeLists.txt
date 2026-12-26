@@ -722,6 +722,7 @@ if(LUIL_PLATFORM STREQUAL "macos")
     # 클립보드의 파일·글·HTML·그림은 이름 붙인 붙여넣기 판에 쓰고 읽는다. 사용자의 클립보드는 바꾸지 않는다 (macos_clipboard_tests.mm).
     #  - 플랫폼 층(luil)을 링크하므로 core test와 따로 선다 (Windows의 luil_tests 자리다).
     # 창의 그릇이 modal 뒤의 웹뷰를 화면 읽기에서 빼는지는 띄우지 않은 창으로 본다 (macos_content_container_tests.mm).
+    # 웹뷰의 새 창 알림은 진짜 WKWebView로 본다. 사용자 폴더에 자료를 남겨 숨긴 시험이다 (macos_webview_host_tests.mm).
     # 창 자리 도우미는 Windows와 같은 test로 macOS의 몸을 본다 (window_position_tests.cpp).
     # 접근성 다리의 요소 객체, Dock 타일과 메뉴, 전역 단축키의 등록도 실제 OS 객체로 본다.
     add_executable(luil_macos_platform_tests
@@ -739,6 +740,7 @@ if(LUIL_PLATFORM STREQUAL "macos")
         macos_metal_submit_failure_tests.mm
         macos_single_instance_tests.cpp
         macos_tray_host_tests.mm
+        macos_webview_host_tests.mm
         secret_store_tests.cpp
         window_position_tests.cpp)
     # 생성 헤더는 언어를 되돌리는 guard가 읽는 라이브러리 문자열 표다.
