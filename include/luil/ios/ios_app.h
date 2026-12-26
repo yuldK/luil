@@ -22,6 +22,8 @@ namespace luil::ios {
         // 터치 몸짓의 시작 설정이다 (touch-pen-input-design.md).
         //  - 길게 눌러 메뉴가 열릴 때의 햅틱은 iOS의 관례라 켜서 시작한다 (`long_press_haptic`). 앱이 끄려면 거짓으로 둔다.
         touch_gesture_config touch { .long_press_haptic = true };
+        // 앱이 고르는 입력 설정이다 (Windows `window_config::interaction`과 같은 값). 시작할 때 정하고 실행 중에는 바꾸지 않는다.
+        interaction_preferences interaction {};
     };
 
     // 앱이 꽂는 세 조각이다. 셋 다 프로세스가 끝날 때까지 살아 있어야 한다 (`run_application`은 돌아오지 않는다).

@@ -1935,6 +1935,7 @@ namespace luil::macos {
                 });
                 CFRunLoopWakeUp(loop);
             };
+            apply_interaction_preferences(host_config.interaction, config_.interaction);
             host_config.interaction.double_click_time = std::chrono::milliseconds { static_cast<int>(std::lround([NSEvent doubleClickInterval] * 1000.0)) };
             host_config.interaction.touch = config_.touch;
             // 햅틱은 Force Touch 트랙패드의 되울림이다. 장치가 없거나 꺼졌으면 조용하다. 아무 thread에서 오므로 메인으로 넘긴다.

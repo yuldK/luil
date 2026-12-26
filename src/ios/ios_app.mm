@@ -568,6 +568,7 @@ namespace luil::ios {
             host_config.wake.app_ui_command = [signal] { static_cast<void>(signal()); };
             host_config.wake.clipboard = [signal] { static_cast<void>(signal()); };
             host_config.wake.capture = [signal] { static_cast<void>(signal()); };
+            apply_interaction_preferences(host_config.interaction, config_.interaction);
             // iOS에는 두 번 누름 간격 설정이 없다. UIKit의 두 번 탭 인식기와 같은 값이다.
             host_config.interaction.double_click_time = std::chrono::milliseconds { 350 };
             host_config.interaction.touch = config_.touch;

@@ -106,6 +106,8 @@ namespace luil::macos {
         //    연다 (docs/concepts/consumer-contract.md의 "제3자 고지"). `standard_menu_items`와 상관없다.
         //  - 글은 앱의 언어로 준다. 라이브러리는 옮기지 않는다.
         std::u8string notices_menu_title {};
+        // 앱이 고르는 입력 설정이다 (Windows `window_config::interaction`과 같은 값). 시작할 때 정하고 실행 중에는 바꾸지 않는다.
+        interaction_preferences interaction {};
     };
 
     // 앱이 꽂는 조각이다. driver·policy·delegate와 선택인 instance가 있고, 비어 있지 않은 것은 모두 `run_application`이
