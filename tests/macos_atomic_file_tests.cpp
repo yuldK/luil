@@ -2,6 +2,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -122,6 +123,47 @@ TEST_CASE("Atomic replace follows a symbolic link to its destination", "[platfor
     REQUIRE(replace(link, "again"));
     REQUIRE(is_link(link));
     REQUIRE(read_file(real) == "again");
+}
+
+TEST_CASE("A late save under another spelling of the name does not replace the newer document", "[platform][atomic-file]")
+{
+    const scratch_folder folder {};
+    struct spelling
+    {
+        std::u8string_view first {};
+        std::u8string_view second {};
+    };
+    // 대소문자, 조합형과 분해형, 접으면 길이가 달라지는 글자, 볼륨과 상관없이 다른 이름이다.
+    const std::array spellings {
+        spelling { u8"Document.txt", u8"document.TXT" },
+        spelling { u8"caf\u00e9.txt", u8"cafe\u0301.txt" },
+        spelling { u8"stra\u00dfe.txt", u8"STRASSE.txt" },
+        spelling { u8"one.txt", u8"two.txt" },
+    };
+    for (const auto& [first, second] : spellings)
+    {
+        const std::filesystem::path newer { folder.file("") / first };
+        const std::filesystem::path older { folder.file("") / second };
+        // 두 이름이 같은 파일인지는 이 볼륨에 묻는다.
+        write_file(newer, "probe");
+        const bool same { std::filesystem::exists(older) };
+        REQUIRE(std::filesystem::remove(newer));
+
+        const auto save = [](const std::filesystem::path& path, const std::uint8_t revision, const bool automatic) {
+            return luil::replace_file_atomically(path.u8string(), { &revision, 1 }, { revision, automatic }).ok();
+        };
+        // 5를 쓰고 파일을 치운다. 디스크에 이름이 없으니 이름만으로 같은 문서를 알아야 한다.
+        REQUIRE(save(newer, 5, false));
+        REQUIRE(std::filesystem::remove(newer));
+        CHECK(save(older, 3, true) == (same == false));
+        // 기록을 지우는 이름도 같은 규칙으로 찾는다.
+        REQUIRE(luil::reset_file_save_revision(older.u8string()));
+        CHECK(save(newer, 3, true) == same);
+        std::error_code ignored {};
+        std::filesystem::remove(newer, ignored);
+        std::filesystem::remove(older, ignored);
+        static_cast<void>(luil::reset_file_save_revision(newer.u8string()));
+    }
 }
 
 TEST_CASE("Atomic replace leaves no temporary file when the ACL forbids deletion", "[platform][atomic-file]")

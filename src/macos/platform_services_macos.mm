@@ -1,6 +1,7 @@
 #include "luil/app/platform_services.h"
 #include "host/document_saves.h"
 
+#include "macos/file_name_match.h"
 #include "macos/macos_text.h"
 
 #import <Foundation/Foundation.h>
@@ -17,8 +18,10 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -209,11 +212,89 @@ namespace luil {
             if (cleared)
                 static_cast<void>(::unlink(temporary.c_str()));
         }
+
+        // APFS가 이름을 견주는 꼴이다. 조합형과 분해형은 늘 같고, 대소문자는 볼륨이 가리지 않을 때만 접는다.
+        //  - `ß`와 `ss`처럼 길이가 달라지는 글자도 APFS가 같은 이름으로 여는 대로 접는다. 언어를 주지 않아 설정에 달리지 않는다.
+        //  - UTF-8이 아니면 빈 값이다.
+        [[nodiscard]] std::optional<std::string> folded_apfs_name(const std::string& name, const bool ignores_case)
+        {
+            // CFString은 글 맨 앞의 BOM을 떼지만 디스크의 이름에서는 글자다. 이름에 들 수 없는 `/`를 앞에 둔다.
+            const std::string text { "/" + name };
+            const CFStringRef whole { CFStringCreateWithBytes(kCFAllocatorDefault, reinterpret_cast<const UInt8*>(text.data()), static_cast<CFIndex>(text.size()), kCFStringEncodingUTF8, false) };
+            if (whole == nullptr)
+                return std::nullopt;
+            const CFMutableStringRef folded { CFStringCreateMutableCopy(kCFAllocatorDefault, 0, whole) };
+            CFRelease(whole);
+            if (folded == nullptr)
+                return std::nullopt;
+            CFStringNormalize(folded, kCFStringNormalizationFormD);
+            if (ignores_case)
+            {
+                CFStringFold(folded, kCFCompareCaseInsensitive, nullptr);
+                CFStringNormalize(folded, kCFStringNormalizationFormD);
+            }
+            std::string result(static_cast<std::size_t>(CFStringGetMaximumSizeForEncoding(CFStringGetLength(folded), kCFStringEncodingUTF8)) + 1, '\0');
+            const bool read { CFStringGetCString(folded, result.data(), static_cast<CFIndex>(result.size()), kCFStringEncodingUTF8) != 0 };
+            CFRelease(folded);
+            if (read == false)
+                return std::nullopt;
+            result.resize(result.find('\0'));
+            return result.substr(1);
+        }
+
+        // 그 폴더의 볼륨이 APFS인가다. 묻지 못하면 비어 있다.
+        //  - 파일 복제를 지원하는지로 가린다. 형식의 이름을 주는 `statfs`는 iOS에서 까닭을 신고해야 하는 API라 쓰지 않는다.
+        [[nodiscard]] std::optional<bool> folder_on_apfs(const std::string& folder)
+        {
+            const CFURLRef url { CFURLCreateFromFileSystemRepresentation(kCFAllocatorDefault, reinterpret_cast<const UInt8*>(folder.data()), static_cast<CFIndex>(folder.size()), true) };
+            if (url == nullptr)
+                return std::nullopt;
+            CFBooleanRef clones { nullptr };
+            const bool read { CFURLCopyResourcePropertyForKey(url, kCFURLVolumeSupportsFileCloningKey, &clones, nullptr) != 0 };
+            CFRelease(url);
+            if (read == false || clones == nullptr)
+                return std::nullopt;
+            const bool answer { CFBooleanGetValue(clones) != 0 };
+            CFRelease(clones);
+            return answer;
+        }
+
+        // 같은 문서를 가리는 열쇠에서 파일 이름을 볼륨의 규칙으로 접는다.
+        //  - 폴더는 이미 디스크의 이름으로 풀려 있다. 아직 없는 문서의 이름만 부른 쪽이 적은 글 그대로다.
+        //  - **다른 파일을 하나로 접지 않는 쪽이 앞선다.** 합치면 멀쩡한 저장을 낡은 판본으로 물리친다. APFS 밖의 파일 시스템은
+        //    `ß`와 `ss`, `ā`와 `Ā` 같은 이름을 저마다 다르게 가리므로, 대소문자를 가리지 않으면 ASCII만 접는다.
+        //  - 폴더에 묻지 못하면 그대로 둔다.
+        [[nodiscard]] std::filesystem::path folded_document_key(const std::filesystem::path& key)
+        {
+            const std::filesystem::path folder { key.parent_path() };
+            const std::optional<bool> apfs { folder_on_apfs(folder.native()) };
+            if (apfs.has_value() == false)
+                return key;
+            const bool ignores_case { macos::folder_ignores_case(folder.c_str()) };
+            std::string name { key.filename().native() };
+            if (*apfs)
+            {
+                if (const std::optional<std::string> folded { folded_apfs_name(name, ignores_case) }; folded.has_value())
+                    name = *folded;
+            }
+            else if (ignores_case)
+            {
+                for (char& unit : name)
+                    if (unit >= 'A' && unit <= 'Z')
+                        unit = static_cast<char>(unit - 'A' + 'a');
+            }
+            return folder / name;
+        }
+
+        [[nodiscard]] detail::document_saves& document_writes()
+        {
+            return detail::file_writes(nullptr, &folded_document_key);
+        }
     }
 
     bool reset_file_save_revision(const std::u8string_view path)
     {
-        return detail::file_writes().reset(path);
+        return document_writes().reset(path);
     }
 
     platform_result replace_file_atomically(const std::u8string_view path, const std::span<const std::uint8_t> contents)
@@ -225,7 +306,7 @@ namespace luil {
 
     platform_result replace_file_atomically(const std::u8string_view path, const std::span<const std::uint8_t> contents, const file_save_options options)
     {
-        return detail::file_writes().save(path, contents, options, write_document);
+        return document_writes().save(path, contents, options, write_document);
     }
 
     static platform_result write_document(const std::u8string_view path, const std::span<const std::uint8_t> contents)
