@@ -8,6 +8,10 @@
 #include <string>
 #include <vector>
 
+#ifdef __OBJC__
+#import <AppKit/AppKit.h>
+#endif
+
 // 일반 붙여넣기 판(NSPasteboard)의 파일·글·HTML·그림이다 (file-clipboard-design.md, image-clipboard-design.md의 macOS 갈래).
 //  - 모두 UI thread(메인 thread)에서 부른다.
 //  - 클립보드 번호는 붙여넣기 판의 `changeCount`다 (Win32 `GetClipboardSequenceNumber`의 자리). 32비트로 자른다.
@@ -19,6 +23,12 @@
 namespace luil::macos {
     // 잘라내기·복사의 뜻을 싣는 붙여넣기 판 형식이다.
     inline constexpr char file_intent_type[] { "org.luil.file-clipboard-intent" };
+
+#ifdef __OBJC__
+    // 아래 함수들이 쓰는 판을 바꾼다. 시험이 이름 붙인 판을 넣어 사용자의 클립보드를 건드리지 않는 자리다. nil이면 일반
+    // 붙여넣기 판으로 돌아간다. 다른 함수처럼 메인 thread에서 부른다.
+    void use_clipboard_board(NSPasteboard* replacement);
+#endif
 
     // 지금의 클립보드 번호다.
     [[nodiscard]] std::uint32_t clipboard_sequence();

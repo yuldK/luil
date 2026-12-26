@@ -16,9 +16,12 @@
 
 namespace luil::macos {
     namespace {
+        // 바꿔 끼운 판이다 (`use_clipboard_board`). nil이면 일반 붙여넣기 판이다.
+        NSPasteboard* replaced_board { nil };
+
         [[nodiscard]] NSPasteboard* board()
         {
-            return [NSPasteboard generalPasteboard];
+            return replaced_board != nil ? replaced_board : [NSPasteboard generalPasteboard];
         }
 
         [[nodiscard]] NSPasteboardType intent_type()
@@ -93,6 +96,11 @@ namespace luil::macos {
         {
             return path.empty() == false && path.front() == u8'/';
         }
+    }
+
+    void use_clipboard_board(NSPasteboard* const replacement)
+    {
+        replaced_board = replacement;
     }
 
     std::uint32_t clipboard_sequence()
