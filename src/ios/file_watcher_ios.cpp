@@ -3,6 +3,7 @@
 #include "host/file_watch_batch.h"
 #include "luil/text/utf8_text.h"
 #include "macos/file_name_match.h"
+#include "macos/file_watcher_hooks.h"
 #include "macos/macos_text.h"
 
 #include <algorithm>
@@ -14,6 +15,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <functional>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -45,6 +47,26 @@
 //    `poll_interval`마다 견준다. 폴더는 상한 없이 연다. 열지 못하면 `add`는 오류, 이미 선 감시는 `lost`다 (Android의 `ENOSPC`와 같다).
 //  - 감시 thread 하나가 기다리고, 견주고, `deliver`를 부른다. Android의 inotify 판과 같은 뼈대다.
 namespace luil {
+    namespace macos {
+        namespace {
+            std::mutex register_hook_mutex {};
+            std::shared_ptr<const std::function<void()>> register_hook {};
+
+            [[nodiscard]] std::shared_ptr<const std::function<void()>> current_register_hook()
+            {
+                const std::lock_guard lock { register_hook_mutex };
+                return register_hook;
+            }
+        }
+
+        void set_file_watch_register_hook_for_tests(std::function<void()> hook)
+        {
+            auto next { hook != nullptr ? std::make_shared<const std::function<void()>>(std::move(hook)) : nullptr };
+            const std::lock_guard lock { register_hook_mutex };
+            register_hook = std::move(next);
+        }
+    }
+
     namespace {
         using clock = file_watch_batch::clock;
 
@@ -59,6 +81,15 @@ namespace luil {
         // 내용을 보려고 여는 파일 수의 상한이다. `RLIMIT_NOFILE`의 1/4을 이 사이로 묶는다 (iOS의 기본 상한은 256이다).
         constexpr std::size_t file_budget_floor { 16 };
         constexpr std::size_t file_budget_ceiling { 1024 };
+        constexpr const char8_t* stopped_message { u8"The file watcher stopped." };
+
+        struct directory_closer
+        {
+            void operator()(DIR* const directory) const noexcept
+            {
+                static_cast<void>(::closedir(directory));
+            }
+        };
 
         [[nodiscard]] std::string join(const std::string& folder, const std::string_view name)
         {
@@ -111,14 +142,14 @@ namespace luil {
             const int handle { ::openat(folder, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC) };
             if (handle < 0)
                 return std::nullopt;
-            DIR* const directory { ::fdopendir(handle) };
+            const std::unique_ptr<DIR, directory_closer> directory { ::fdopendir(handle) };
             if (directory == nullptr)
             {
                 ::close(handle);
                 return std::nullopt;
             }
             listing items {};
-            while (const dirent* const item { ::readdir(directory) })
+            while (const dirent* const item { ::readdir(directory.get()) })
             {
                 const std::string_view name { item->d_name };
                 if (name == "." || name == "..")
@@ -131,14 +162,13 @@ namespace luil {
                 else if (item->d_type == DT_UNKNOWN)
                 {
                     struct stat information {};
-                    if (::fstatat(::dirfd(directory), item->d_name, &information, AT_SYMLINK_NOFOLLOW) != 0)
+                    if (::fstatat(::dirfd(directory.get()), item->d_name, &information, AT_SYMLINK_NOFOLLOW) != 0)
                         continue;
                     info.inode = static_cast<std::uint64_t>(information.st_ino);
                     info.kind = kind_of_mode(information.st_mode);
                 }
                 items.emplace(std::string { name }, info);
             }
-            ::closedir(directory);
             return items;
         }
 
@@ -313,7 +343,9 @@ namespace luil {
         void touch_files(watch& target, clock::time_point now);
         void poll(watch& target, clock::time_point now);
         [[nodiscard]] file_watch_ticket open(std::u8string_view path, file_watch_scope scope, std::u8string& error);
+        [[nodiscard]] bool stop_requested();
         void fail_pending_adds();
+        void lose_watches() noexcept;
         [[nodiscard]] std::optional<clock::time_point> nearest() const;
 
         file_watcher_config config {};
@@ -341,6 +373,8 @@ namespace luil {
         std::uint64_t next_node { 0 };
         std::size_t files_open { 0 };
         std::optional<clock::time_point> next_poll {};
+        // 감시 thread가 `adds`에서 집었고 아직 답하지 않은 요청이다. 부른 thread의 stack에 있다.
+        std::deque<add_request*> taken {};
     };
 
     void file_watcher::engine::wake() noexcept
@@ -377,11 +411,21 @@ namespace luil {
             ::close(fd);
             return 0;
         }
-        folder_node& folder { target.folders[node] };
-        folder.fd = fd;
-        folder.parent = parent;
-        folder.name = follow ? std::string {} : name;
-        owners[node] = target.ticket.value;
+        try
+        {
+            folder_node& folder { target.folders[node] };
+            folder.fd = fd;
+            folder.parent = parent;
+            folder.name = follow ? std::string {} : name;
+            owners[node] = target.ticket.value;
+        }
+        catch (...)
+        {
+            // 부모의 표에 없으면 `release`가 찾지 못한다. 여기서 닫는다.
+            target.folders.erase(node);
+            ::close(fd);
+            throw;
+        }
         return node;
     }
 
@@ -458,9 +502,10 @@ namespace luil {
                         item.polled = false;
                         --target.polled;
                     }
+                    // 연 수를 먼저 센다. 아래에서 메모리가 없어 던져도 `close_content`가 같은 수를 뺀다.
+                    ++files_open;
                     target.files[node] = file_node { folder, name };
                     owners[node] = target.ticket.value;
-                    ++files_open;
                     return;
                 }
                 ::close(fd);
@@ -617,14 +662,25 @@ namespace luil {
         target->root_id = open_folder(*target, AT_FDCWD, folder, true, 0, error, code);
         if (target->root_id == 0)
             return {};
-        if (populate(*target, target->root_id, false, clock::now(), error) == false)
+        // 감시를 표에 올리기 전에 던지면 연 descriptor를 거둔다. `deliver` 안의 `add`가 던진 것은 배분이 삼켜 thread가 계속 돈다.
+        try
+        {
+            if (populate(*target, target->root_id, false, clock::now(), error) == false)
+            {
+                release(*target);
+                return {};
+            }
+            if (const auto hook { macos::current_register_hook() }; hook != nullptr)
+                (*hook)();
+            const file_watch_ticket ticket { target->ticket };
+            watches.emplace(ticket.value, std::move(target));
+            return ticket;
+        }
+        catch (...)
         {
             release(*target);
-            return {};
+            throw;
         }
-        const file_watch_ticket ticket { target->ticket };
-        watches.emplace(ticket.value, std::move(target));
-        return ticket;
     }
 
     void file_watcher::engine::collect(const struct kevent& event)
@@ -945,17 +1001,50 @@ namespace luil {
         return nearest;
     }
 
+    bool file_watcher::engine::stop_requested()
+    {
+        const std::lock_guard lock { mutex };
+        return stopping;
+    }
+
+    // 감시 thread가 끝날 때 기다리는 `add`를 모두 답한다. 메모리가 없어 끝나는 길일 수도 있어 여기서는 글을 짓지 않고,
+    // 이유는 깨어난 쪽이 채운다.
     void file_watcher::engine::fail_pending_adds()
     {
         const std::lock_guard lock { mutex };
         stopping = true;
-        for (add_request* const request : adds)
+        for (std::deque<add_request*>* const waiting : { &taken, &adds })
         {
-            request->error = u8"The file watcher stopped.";
-            request->done = true;
+            for (add_request* const request : *waiting)
+                request->done = true;
+            waiting->clear();
         }
-        adds.clear();
         answered.notify_all();
+    }
+
+    // 감시 thread가 실패로 끝난다. 살아 있는 감시마다 끝 묶음 `lost`를 한 번 낸다. 다시 돌 thread가 없어 받지 않아도
+    // 다시 내지 않는다.
+    //  - 이미 끝을 알린 감시(`remove`)의 끝 묶음이 거절돼 다시 낼 때를 기다리고 있으면 그 묶음을 낸다. 그때를 지킬 thread가
+    //    없으므로 기다리지 않는다.
+    void file_watcher::engine::lose_watches() noexcept
+    {
+        const clock::time_point now { clock::now() };
+        for (auto& [ticket, target] : watches)
+        {
+            static_cast<void>(ticket);
+            if (target->batch.closed())
+                continue;
+            try
+            {
+                if (target->batch.ending() == false)
+                    lose(*target, u8"The file watcher thread failed.", now);
+                offer_file_change_batch(target->batch, target->ticket, config.deliver, target->batch.due_at().value_or(now));
+            }
+            catch (...)
+            {
+                // 이 감시의 묶음을 지을 메모리가 없었다. 나머지 감시에는 그대로 낸다.
+            }
+        }
     }
 
     void file_watcher::engine::loop()
@@ -1019,26 +1108,30 @@ namespace luil {
                 next_poll = now + poll_interval;
             }
 
-            std::deque<add_request*> new_adds {};
             std::vector<file_watch_ticket> new_removals {};
             {
                 const std::lock_guard lock { mutex };
                 if (stopping)
                     return;
-                new_adds.swap(adds);
+                taken.swap(adds);
                 new_removals.swap(removals);
             }
-            for (add_request* const request : new_adds)
+            // 집은 요청은 답할 때까지 `taken`에 둔다. 거는 도중에 thread가 끝나도 `fail_pending_adds`가 답해 부른
+            // thread가 풀린다.
+            while (taken.empty() == false)
             {
+                add_request& request { *taken.front() };
                 std::u8string error {};
-                const file_watch_ticket ticket { open(request->path, request->scope, error) };
-                const std::lock_guard lock { mutex };
-                request->ticket = ticket;
-                request->error = std::move(error);
-                request->done = true;
-            }
-            if (new_adds.empty() == false)
+                const file_watch_ticket ticket { open(request.path, request.scope, error) };
+                {
+                    const std::lock_guard lock { mutex };
+                    request.ticket = ticket;
+                    request.error = std::move(error);
+                    request.done = true;
+                    taken.pop_front();
+                }
                 answered.notify_all();
+            }
             for (const file_watch_ticket ticket : new_removals)
             {
                 const auto found { watches.find(ticket.value) };
@@ -1070,14 +1163,20 @@ namespace luil {
     void file_watcher::engine::run() noexcept
     {
         thread_id.store(std::this_thread::get_id());
+        bool failed { false };
         try
         {
             loop();
         }
         catch (...)
         {
+            failed = true;
         }
+        // `fail_pending_adds`가 `stopping`을 세우기 전에 묻는다. `stop`이 먼저 왔으면 끝 묶음을 내지 않는다.
+        const bool stopped_by_caller { stop_requested() };
         fail_pending_adds();
+        if (failed && stopped_by_caller == false)
+            lose_watches();
     }
 
     file_watcher::file_watcher(std::unique_ptr<engine> owned) noexcept
@@ -1141,13 +1240,10 @@ namespace luil {
         if (std::this_thread::get_id() == state.thread_id.load())
         {
             // `deliver` 안이다. thread가 스스로 건다.
+            if (state.stop_requested())
             {
-                const std::lock_guard lock { state.mutex };
-                if (state.stopping)
-                {
-                    error = u8"The file watcher stopped.";
-                    return {};
-                }
+                error = stopped_message;
+                return {};
             }
             return state.open(path, scope, error);
         }
@@ -1158,14 +1254,15 @@ namespace luil {
         std::unique_lock lock { state.mutex };
         if (state.stopping)
         {
-            error = u8"The file watcher stopped.";
+            error = stopped_message;
             return {};
         }
         state.adds.push_back(&request);
         state.wake();
         state.answered.wait(lock, [&request] { return request.done; });
         if (request.ticket == file_watch_ticket {})
-            error = std::move(request.error);
+            // 답하지 못하고 끝난 thread는 이유를 짓지 않는다 (`fail_pending_adds`).
+            error = request.error.empty() ? std::u8string { stopped_message } : std::move(request.error);
         return request.ticket;
     }
 

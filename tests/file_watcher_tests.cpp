@@ -5,6 +5,8 @@
 #endif
 #if defined(_WIN32)
 #include "win32/file_watcher_win32.h"
+#elif defined(__APPLE__)
+#include "macos/file_watcher_hooks.h"
 #endif
 
 #include <catch2/catch_test_macros.hpp>
@@ -919,6 +921,24 @@ TEST_CASE("Stop leaves behind an open that cannot be cancelled", "[file_watch][p
     REQUIRE(blocked.wait_left() == 0);
 }
 
+#endif
+
+#if defined(_WIN32) || defined(__APPLE__)
+namespace {
+    // 폴더를 거는 감시 thread가 메모리 부족으로 끝나게 한다.
+    void fail_next_registrations(const bool fail)
+    {
+        std::function<void()> hook {};
+        if (fail)
+            hook = [] { throw std::bad_alloc {}; };
+#if defined(_WIN32)
+        luil::win32::set_file_watch_adopt_hook_for_tests(std::move(hook));
+#else
+        luil::macos::set_file_watch_register_hook_for_tests(std::move(hook));
+#endif
+    }
+}
+
 TEST_CASE("A watcher thread that fails answers the waiting add and ends the live watches as lost", "[file_watch][platform]")
 {
     const scratch_folder first {};
@@ -927,7 +947,7 @@ TEST_CASE("A watcher thread that fails answers the waiting add and ends the live
     const std::shared_ptr<luil::file_watcher> watcher { make_watcher(test_config(*sink)) };
     const luil::file_watch_ticket ticket { add(*watcher, first.text(), luil::file_watch_scope::folder) };
 
-    luil::win32::set_file_watch_adopt_hook_for_tests([] { throw std::bad_alloc {}; });
+    fail_next_registrations(true);
     // 답이 오지 않는 회귀에서 test가 멈추지 않게 다른 thread에서 부른다. 멈춘 thread가 남아도 감시자와 묶음 받이는 살아 있다.
     auto refusal = [watcher, sink, path = second.text()] {
         std::u8string error {};
@@ -938,7 +958,7 @@ TEST_CASE("A watcher thread that fails answers the waiting add and ends the live
     std::future<std::u8string> answer { adding.get_future() };
     std::thread { std::move(adding) }.detach();
     const bool answered { answer.wait_for(10s) == std::future_status::ready };
-    luil::win32::set_file_watch_adopt_hook_for_tests({});
+    fail_next_registrations(false);
     REQUIRE(answered);
     REQUIRE(answer.get().empty() == false);
 
@@ -970,10 +990,10 @@ TEST_CASE("A removed watch whose end was refused still ends when the watcher thr
     watcher->remove(ticket);
     REQUIRE(sink->wait_rejected());
 
-    luil::win32::set_file_watch_adopt_hook_for_tests([] { throw std::bad_alloc {}; });
+    fail_next_registrations(true);
     std::u8string error {};
     const luil::file_watch_ticket refused { watcher->add(folder.text(), luil::file_watch_scope::folder, error) };
-    luil::win32::set_file_watch_adopt_hook_for_tests({});
+    fail_next_registrations(false);
     REQUIRE_FALSE(refused);
 
     REQUIRE(sink->wait_end(luil::file_watch_end::removed));
@@ -984,7 +1004,9 @@ TEST_CASE("A removed watch whose end was refused still ends when the watcher thr
     watcher->stop();
     CHECK(sink->calls() == 2);
 }
+#endif
 
+#if defined(_WIN32)
 TEST_CASE("Adding from deliver opens the folder and stop still ends it", "[file_watch][platform]")
 {
     const scratch_folder first {};
