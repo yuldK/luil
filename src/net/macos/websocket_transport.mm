@@ -27,8 +27,8 @@
 //    닫기(보낸 코드, 오류 없음)로 끝나고 `close_timeout`에 걸리지 않는다 (Windows는 답을 기다린다).
 //  - 시스템은 ping을 스스로 보내지 않는다. 경로가 말없이 사라진 연결을 알아채려고 받기를 기다리는 thread가 침묵을 재고
 //    ping을 보낸다 (websocket_keepalive.h). 타이머를 두지 않아 닫힌 뒤에 도는 것이 없다.
-//  - 상한을 넘는 메시지는 시스템이 1009로 닫고 받기가 `EMSGSIZE`로 실패한다 (`body_too_large`). 잘못된
-//    UTF-8과 frame은 시스템이 1002로 닫는다.
+//  - 상한을 넘는 메시지는 받기가 `EMSGSIZE`로 실패한다 (`body_too_large`). 닫기 코드보다 이 실패를 먼저 본다 —
+//    시스템이 task에 1009를 적어도 상대가 닫은 것이 아니다. 잘못된 UTF-8과 frame은 시스템이 1002로 닫는다.
 namespace luil::net {
     namespace {
         // 상대가 닫았는데 코드가 아직 task에 적히지 않았을 때 task가 끝나기를 기다리는 상한이다.
@@ -505,9 +505,15 @@ namespace luil::net {
                 return true;
             }
 
-            // 받기가 실패했다. task에 닫기 코드가 적혀 있으면 닫힌 것이고(상대가 닫았거나 우리가 닫았다), 아니면 오류다.
+            // 받기가 실패했다. 상한을 넘은 것이 아니면, task에 닫기 코드가 적혀 있으면 닫힌 것이고(상대가 닫았거나 우리가 닫았다)
+            // 아니면 오류다.
             [[nodiscard]] bool closed_or_failed(NSURLSessionWebSocketTask* const task, NSError* const failure, websocket_packet& packet, http_error& error)
             {
+                if ([failure.domain isEqualToString:NSPOSIXErrorDomain] && failure.code == EMSGSIZE)
+                {
+                    error = { .kind = http_error_kind::body_too_large, .message = u8"WebSocket message exceeds its limit.", .native_error = static_cast<unsigned long>(failure.code) };
+                    return false;
+                }
                 NSURLSessionWebSocketCloseCode code { task.closeCode };
                 if (code == NSURLSessionWebSocketCloseCodeInvalid)
                 {
@@ -533,11 +539,6 @@ namespace luil::net {
                         packet.bytes.erase(packet.bytes.begin(), packet.bytes.begin() + 2);
                     }
                     return true;
-                }
-                if ([failure.domain isEqualToString:NSPOSIXErrorDomain] && failure.code == EMSGSIZE)
-                {
-                    error = { .kind = http_error_kind::body_too_large, .message = u8"WebSocket message exceeds its limit.", .native_error = static_cast<unsigned long>(failure.code) };
-                    return false;
                 }
                 if ([failure.domain isEqualToString:NSPOSIXErrorDomain] && failure.code == EBADMSG)
                     return native(error, u8"The WebSocket peer sent an invalid frame or invalid UTF-8.", failure);
