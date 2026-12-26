@@ -1,5 +1,6 @@
 #include "ios/accessibility_ios.h"
 
+#include "host/app_call_guard.h"
 #include "luil/ui/accessibility.h"
 #include "macos/accessibility_mapping.h"
 #include "macos/macos_text.h"
@@ -11,6 +12,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -35,6 +37,17 @@ namespace luil::ios {
         [[nodiscard]] std::chrono::steady_clock::time_point now() noexcept
         {
             return std::chrono::steady_clock::now();
+        }
+
+        // 이 일을 할 수 있는지 묻기만 하는 자리와 명령을 실행하는 자리의 진단이다 (Windows의 UIA와 같은 글).
+        constexpr const char* query_failure { "The accessibility query threw an exception." };
+        constexpr const char* action_failure { "The accessibility action threw an exception." };
+
+        // 명령의 계획을 요소에 묻는다. 앱이 요소에 실은 함수가 던지면 `failure`를 진단으로 남기고 거절로 답한다.
+        //  - 보조 기술의 물음은 UIKit의 콜백에서 온다. 예외가 그 밖으로 나가면 앱이 끝난다.
+        [[nodiscard]] std::optional<std::vector<input_action>> plan_request(const ui_element& element, const access_request& request, const char* const failure)
+        {
+            return guard_app_call([&] { return plan_access_request(element, request); }, [failure] { std::fprintf(stderr, "luil: %s\n", failure); });
         }
 
         // 요소 객체의 열쇠다. id는 tree 안에서만 유일하므로 표면 표식을 앞에 붙인다.
@@ -206,7 +219,7 @@ namespace luil::ios {
                 return false;
             if (macos::ax_range_step(*info.range) <= 0.0f)
                 return false;
-            return plan_access_request(element, access_request { access_command::set_value, info.range->value }).has_value();
+            return plan_request(element, access_request { access_command::set_value, info.range->value }, query_failure).has_value();
         }
 
         [[nodiscard]] NSString* number_text(const double value)
@@ -594,7 +607,7 @@ namespace luil::ios {
                 return false;
             if (found.element->enabled() == false || access_reachable(found.tree(), id) == false)
                 return false;
-            std::optional<std::vector<input_action>> planned { plan_access_request(*found.element, request) };
+            std::optional<std::vector<input_action>> planned { plan_request(*found.element, request, action_failure) };
             if (planned.has_value() == false)
                 return false;
             if (planned->empty())
