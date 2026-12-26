@@ -366,6 +366,8 @@ namespace luil::macos {
         std::optional<NSRect> restore_frame {};
         // 제목 막대가 있는 보조 창이 확대를 풀면 돌아갈 자리다. 시스템 확대는 그 자리를 알려 주지 않는다 (`report_placement`).
         zoom_memory zoom_return {};
+        // 보조 창이 전체 화면으로 드나드는 중이다. 주 창은 `fullscreen_transition_`이 든다.
+        bool fullscreen_transition { false };
         // 시스템 제목 막대에 세운 caption 앱 단추다 (`caption_config::app_buttons`). 마지막으로 세운 단추들의 모양을 견준다.
         NSTitlebarAccessoryViewController* titlebar { nil };
         LuilTitlebarTarget* titlebar_target { nil };
@@ -1002,10 +1004,10 @@ namespace luil::macos {
             return true;
         }
 
-        // 창이 전체 화면이거나 주 창이 전체 화면으로 드나드는 중인가다.
+        // 창이 전체 화면이거나 전체 화면으로 드나드는 중인가다.
         [[nodiscard]] bool in_fullscreen(const native_surface& surface) const
         {
-            return (surface.window.styleMask & NSWindowStyleMaskFullScreen) != 0 || (surface.main() && fullscreen_transition_);
+            return (surface.window.styleMask & NSWindowStyleMaskFullScreen) != 0 || (surface.main() ? fullscreen_transition_ : surface.fullscreen_transition);
         }
 
         // caption 끌기 한 걸음이다. 주 창이면 앱이 갈 자리를 고친다 (`window_delegate::on_window_moving`).
@@ -2704,10 +2706,19 @@ namespace luil::macos {
 
     public:
         // 전체 화면으로 드나든다. 드는 순간 확대 여부를 갈무리하고, 다 끝나면 배치를 한 번 알리고 frame과 다시 대조한다.
+        //  - 보조 창은 드나드는 동안의 중간 크기를 돌아갈 자리로 쥐거나 알리지 않게 표식만 든다. 실패한 알림도 끝난 것으로 온다.
         void on_fullscreen_transition(native_surface& surface, const bool entering, const bool finished)
         {
             if (surface.main() == false)
+            {
+                surface.fullscreen_transition = finished == false;
+                if (finished)
+                {
+                    report_placement(surface);
+                    pump();
+                }
                 return;
+            }
             if (finished == false)
             {
                 if (entering)
