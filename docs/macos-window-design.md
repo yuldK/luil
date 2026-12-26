@@ -79,6 +79,7 @@ Skia view의 포인터 추적(`NSTrackingArea`)은 `inactive_hover`(기본 참)�
 
 - **처음 자리**는 저장 배치(`initial_placement`), 왼쪽 위 자리(`initial_position`), 주 화면 가운데의 차례로 정한다. 저장 배치는 Windows와 같은 규칙으로 거른다 ([`accepted_initial_placement`](../src/macos/window_rules.h)). 크기가 0 이하이거나, 끝이 32-bit 화면 좌표를 넘거나(`placement_in_screen_range`와 같은 식), 최소 크기(점 × 주 화면 배율)보다 작거나, 어느 화면에도 걸치지 않으면 통째로 버리고 다음 차례를 따른다. 받은 배치가 확대였으면 창은 처음부터 확대로 서고, 전체 화면이었으면 창이 보인 뒤 들어간다. 값은 보고로 받은 그대로다 (x·y는 창 내용의 왼쪽 위, 크기는 내용의 픽셀, 확대·전체 화면이면 돌아갈 자리). `initial_position`은 창 바깥 사각형의 왼쪽 위다. 저장 배치 없이 여는 주 창과 보조 창은 그 화면의 보이는 영역 안에 연다. 최소 크기보다 작으면 늘리고, 보이는 영역보다 크면 최소 크기까지만 줄이고, 밖으로 나가면 안으로 민다 ([`first_window_bounds`](../src/macos/window_rules.h)). 저장 배치는 사용자가 둔 자리라 다듬지 않는다. 보조 창의 저장 배치도 주 창과 같은 규칙으로 거른다.
 - **보고.** 처음 자리를 정하는 동안의 이동·크기 변경은 알리지 않는다. 가운데 놓기의 `windowDidMove`, 저장 배치의 `setFrame:`, 앱이 `on_native_window_created`에서 고친 창이 여기에 든다. 창이 보인 뒤 실제 자리를 한 번 알린다. 그 전에 나간 가운데 자리를 앱이 저장해 두었던 배치에 덮어쓰지 않게 하려는 것이다. 첫 frame의 배치 요청(`window_placement_request`)도 그동안은 옮기기만 한다.
+- **맞추는 도중의 알림.** AppKit은 창을 앞으로 내거나 옮기거나 내리는 호출 안에서 키 창·크기·자리의 알림을 보낸다. 그 알림이 부른 맞추기는 그 자리에서 돌지 않고, 지금 frame을 다 맞춘 뒤 가장 새 frame으로 한 번 더 돈다([`reentry_gate`](../src/macos/reentry_gate.h)). 안에서 곧바로 돌면 바깥이 새 창을 옛 frame으로 되돌린다.
 
 ## 7. 확대 보고
 

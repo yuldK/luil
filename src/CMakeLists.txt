@@ -1102,6 +1102,7 @@ if(LUIL_PLATFORM STREQUAL "macos")
         macos/tray_icon_macos.mm
         macos/macos_text.h
         macos/paste_text.h
+        macos/reentry_gate.h
         macos/runtime_failures.h
         macos/cpu_skia_renderer.h
         macos/cpu_skia_renderer.mm
