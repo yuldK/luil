@@ -520,8 +520,7 @@ namespace luil {
     };
 
     // `interaction_config`에서 앱이 고르는 값이다. 플랫폼의 창 runner가 설정으로 받아 controller에 넘긴다.
-    //  - Windows(`win32::window_config::interaction`)와 Android(`android::application_config::interaction`)의 runner가 읽는다.
-    //    macOS와 iOS의 runner 설정에는 아직 이 칸이 없다.
+    //  - Windows는 `win32::window_config::interaction`, macOS·iOS·Android는 각자의 `application_config::interaction`이다.
     //  - 뜻과 기본값은 `interaction_config`의 같은 이름의 칸과 같다. 시작할 때 정하고 실행 중에는 바꾸지 않는다.
     //  - 플랫폼이 채우는 칸(`double_click_time`·`touch`·`measure_text`·`text_edit_menu`)은 여기 없다. 함께 받으면 앱의 기본값이
     //    시스템 설정과 글꼴 측정기를 덮는다. 터치 몸짓은 runner 설정의 `touch`로 정한다.
