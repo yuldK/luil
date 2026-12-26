@@ -2032,6 +2032,13 @@ namespace luil::ios {
                     log_error(u8"iOS apps cannot close their window or exit; the command is ignored.");
                 }
                 break;
+            case ui_command::window_toggle_fullscreen:
+                if (warned_fullscreen_command_ == false)
+                {
+                    warned_fullscreen_command_ = true;
+                    log_error(u8"ui_command::window_toggle_fullscreen is not supported on iOS and is ignored.");
+                }
+                break;
             default:
                 break;
             }
@@ -2941,6 +2948,11 @@ namespace luil::ios {
                     warned_docked_ = true;
                     log_error(u8"Docked surfaces (ui_frame::docked_surfaces) are not supported on iOS and are ignored.");
                 }
+                if ((frame->fullscreen.value_or(false) || frame->topmost.value_or(false)) && warned_window_state_ == false)
+                {
+                    warned_window_state_ = true;
+                    log_error(u8"ui_frame::fullscreen and ui_frame::topmost are not supported on iOS and are ignored.");
+                }
             }
             // 닫힘 동작은 frame을 다 맞춘 뒤에 배분한다.
             std::vector<input_action> dismissals {};
@@ -3407,7 +3419,9 @@ namespace luil::ios {
         bool background_expired_ { false };
         bool warned_windows_ { false };
         bool warned_docked_ { false };
+        bool warned_window_state_ { false };
         bool warned_exit_ { false };
+        bool warned_fullscreen_command_ { false };
     };
 
     namespace {
