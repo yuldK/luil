@@ -3,6 +3,7 @@
 #include "luil/ui/ui_interaction.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <chrono>
@@ -504,6 +505,10 @@ namespace {
         bool input_thread_stalled { false };
         // 편집의 번호를 초안으로 옮기지 않는 앱이다.
         bool numberless { false };
+        // 앱의 처리 함수가 받고도 넣지 않는 글자다. 초안은 버린 것을 모른다 (필터와 다르다).
+        std::u8string refused {};
+        // 앱이 확정 편집을 처리하는 차례에 이어서 하는 일이다.
+        change taken {};
         std::optional<composition> composing {};
         clock::time_point now { start };
         int discarded { 0 };
@@ -548,7 +553,10 @@ namespace {
             luil::text_edit_request request { insert_request(luil::text::text_edit_encode_utf8(character), 0) };
             if (character == U'\b')
                 request.command = luil::text::text_edit_command::backspace;
-            keys.push_back({ [request, filter](luil::text::text_edit_state& state) { luil::apply_text_edit(state, request, filter); }, 0 });
+            if (refused.empty() == false && request.text == refused)
+                keys.push_back({ [](luil::text::text_edit_state&) {}, 0 });
+            else
+                keys.push_back({ [request, filter](luil::text::text_edit_state& state) { luil::apply_text_edit(state, request, filter); }, 0 });
             run_input_thread();
         }
 
@@ -578,18 +586,30 @@ namespace {
         void handle(std::size_t count = std::numeric_limits<std::size_t>::max())
         {
             while (inbox.empty() == false && count != 0)
-            {
-                if (inbox.front().effect != nullptr)
-                {
-                    inbox.front().effect(draft);
-                    if (numberless)
-                        draft.applied_sequence = 0;
+                if (take_message())
                     --count;
-                }
-                handled = inbox.front().ticket;
-                inbox.erase(inbox.begin());
-            }
             publish();
+        }
+
+        // 조합 표시까지 메시지 하나만 처리하고 tree를 낸다.
+        void handle_message()
+        {
+            static_cast<void>(take_message());
+            publish();
+        }
+
+        // 맨 앞의 메시지를 처리한다. 초안을 바꾸는 메시지였으면 참이다.
+        bool take_message()
+        {
+            const app_message message { std::move(inbox.front()) };
+            inbox.erase(inbox.begin());
+            handled = message.ticket;
+            if (message.effect == nullptr)
+                return false;
+            message.effect(draft);
+            if (numberless)
+                draft.applied_sequence = 0;
+            return true;
         }
 
         void publish()
@@ -665,7 +685,11 @@ namespace {
             shadow.note_message(post({}));
             const luil::text_input_document document { luil::macos::replace_text(state.base, state.begin, state.end, committed) };
             const std::uint64_t sequence { shadow.record(name_field, document, now, tree, state.base.text) };
-            shadow.note_sent(sequence, post([committed, sequence](luil::text::text_edit_state& edited) { luil::apply_text_edit(edited, insert_request(committed, sequence), {}); }));
+            shadow.note_sent(sequence, post([this, committed, sequence](luil::text::text_edit_state& edited) {
+                luil::apply_text_edit(edited, insert_request(committed, sequence), {});
+                if (taken != nullptr)
+                    taken(edited);
+            }));
         }
 
         // 앱 메시지의 표를 돌려준다 (`app_host::post_app_message_ticketed`).
@@ -1249,4 +1273,509 @@ TEST_CASE("macOS IME key wait stays with its field", "[macos][ime][keys]")
     CHECK(host.shadow.settle(note_field, &note, { u8"앱", 3, 3 }, host.tree_ticket, host.now).step == composition_step::discard);
     host.handle();
     CHECK(host.shown() == u8"가\n나");
+}
+
+// 번호가 0인 초안을 새로 지으면 번호가 그대로다. 앱이 편집을 처리한 것은 표로 안다. 앱에 없는 글 위에 다음 음절을 세우지 않는다.
+TEST_CASE("macOS IME keeps syllables typed after a zero draft was assigned anew", "[macos][ime][zero-draft]")
+{
+    using luil::text::text_edit_state;
+    constexpr std::chrono::milliseconds frame_time { 30 };
+    constexpr std::chrono::milliseconds typing_time { 200 };
+
+    typing_host host {};
+    host.compose(u8"네");
+    // 받아 두고 나중에 적용하는 앱이 떼어 둔 초안이다.
+    text_edit_state applied {};
+    const auto clear = [](text_edit_state& state) { state = {}; };
+    const auto put_aside = [&applied](text_edit_state& state) { applied = std::exchange(state, {}); };
+
+    SECTION("the app clears the draft as it takes the text")
+    {
+        host.commit(u8"네");
+        host.post(clear);
+        host.handle();
+        CHECK(host.shown().empty());
+        host.wait(frame_time);
+        host.compose(u8"가");
+        CHECK(host.shown() == u8"가");
+        host.wait(typing_time);
+        host.commit_then_compose(u8"가", u8"나");
+        host.handle();
+        CHECK(host.composing.has_value());
+        CHECK(host.shown() == u8"가나");
+        host.wait(stalled);
+        CHECK(host.composing.has_value());
+        host.commit(u8"나");
+        host.handle();
+        CHECK(host.draft.text == u8"가나");
+        CHECK(host.discarded == 0);
+    }
+    SECTION("the next syllable had started")
+    {
+        host.commit_then_compose(u8"네", u8"가");
+        host.post(clear);
+        host.handle();
+        CHECK(host.composing.has_value());
+        CHECK(host.shown() == u8"가");
+        CHECK(host.discarded == 0);
+        host.wait(typing_time);
+        host.commit_then_compose(u8"가", u8"나");
+        host.handle();
+        CHECK(host.composing.has_value());
+        CHECK(host.shown() == u8"가나");
+        host.commit(u8"나");
+        host.handle();
+        CHECK(host.draft.text == u8"가나");
+        CHECK(host.discarded == 0);
+    }
+    SECTION("the app applies the text later")
+    {
+        // 처음에는 받으며 비운 것과 똑같이 보인다. 뒤늦게 온 글은 그 편집의 답이다.
+        host.numberless = GENERATE(false, true);
+        CAPTURE(host.numberless);
+        host.commit(u8"네");
+        host.post(put_aside);
+        host.handle();
+        CHECK(host.shown().empty());
+        host.wait(frame_time);
+        host.compose(u8"가");
+        CHECK(host.shown() == u8"가");
+        host.wait(typing_time);
+        host.draft = applied;
+        host.publish();
+        CHECK(host.composing.has_value());
+        CHECK(host.shown() == u8"네가");
+        host.commit(u8"가");
+        host.handle();
+        CHECK(host.draft.text == u8"네가");
+        CHECK(host.discarded == 0);
+    }
+    SECTION("the app applies the text after the next syllable was sent")
+    {
+        const bool together { GENERATE(false, true) };
+        CAPTURE(together);
+        host.commit(u8"네");
+        host.post(put_aside);
+        host.handle();
+        host.wait(frame_time);
+        host.compose(u8"가");
+        host.wait(typing_time);
+        host.commit_then_compose(u8"가", u8"나");
+        host.draft = applied;
+        if (together == false)
+        {
+            host.publish();
+            CHECK(host.composing.has_value());
+            // 앱이 아직 '가'를 처리하지 않았다. 그동안에는 한도가 없다.
+            host.wait(stalled);
+            CHECK(host.composing.has_value());
+        }
+        host.handle();
+        CHECK(host.composing.has_value());
+        CHECK(host.shown() == u8"네가나");
+        host.commit(u8"나");
+        host.handle();
+        CHECK(host.draft.text == u8"네가나");
+        CHECK(host.discarded == 0);
+    }
+    SECTION("the app changes its text after the clear")
+    {
+        // 편집의 답이 아니라 앱이 바꾼 글이다.
+        host.commit(u8"네");
+        host.post(clear);
+        host.handle();
+        host.wait(frame_time);
+        host.compose(u8"가");
+        luil::text::text_edit_set_text(host.draft, u8"앱의 글", true);
+        host.publish();
+        CHECK(host.composing.has_value() == false);
+        CHECK(host.discarded == 1);
+        CHECK(host.draft.text == u8"앱의 글");
+    }
+    SECTION("the app applies the text past the wait")
+    {
+        host.commit(u8"네");
+        host.post(put_aside);
+        host.handle();
+        host.wait(frame_time);
+        host.compose(u8"가");
+        host.wait(stalled);
+        host.draft = applied;
+        host.publish();
+        CHECK(host.composing.has_value() == false);
+        CHECK(host.discarded == 1);
+    }
+
+    host.handle();
+    host.wait(2 * stalled);
+    host.compose(u8"끝");
+    CHECK(host.shown() == host.draft.text + u8"끝");
+}
+
+// 필터 없이 앱의 처리 함수가 글자를 버리면 초안에 그 흔적이 없다.
+TEST_CASE("macOS IME keeps syllables typed after a character the app handler drops", "[macos][ime][dropped-character]")
+{
+    typing_host host {};
+    host.refused = u8" ";
+    host.compose(u8"가");
+    host.commit(u8"가");
+    // 번호를 돌려준 적이 있는 초안과 처음 치는 초안이다.
+    const bool numbered { GENERATE(false, true) };
+    CAPTURE(numbered);
+    if (numbered)
+        host.handle();
+    host.type(U' ');
+
+    SECTION("the app is quicker than the next syllable")
+    {
+        host.handle();
+        host.compose(u8"나");
+        host.handle();
+        host.commit_then_compose(u8"나", u8"다");
+        host.handle();
+        host.commit_then_compose(u8"다", u8"라");
+        host.handle();
+    }
+    SECTION("the next syllable starts before the app handles the character")
+    {
+        host.compose(u8"나");
+        host.wait(stalled);
+        host.handle();
+        host.commit_then_compose(u8"나", u8"다");
+        host.handle();
+        host.commit_then_compose(u8"다", u8"라");
+        host.handle();
+    }
+    SECTION("the app is a syllable behind")
+    {
+        host.compose(u8"나");
+        host.commit_then_compose(u8"나", u8"다");
+        host.handle();
+        host.commit_then_compose(u8"다", u8"라");
+        host.wait(stalled);
+        host.handle();
+    }
+    SECTION("the app handles everything at the end")
+    {
+        host.compose(u8"나");
+        host.wait(stalled);
+        host.commit_then_compose(u8"나", u8"다");
+        host.wait(stalled);
+        host.commit_then_compose(u8"다", u8"라");
+        // 조합을 옮길 때마다 조합 표시를 다시 보낸다. 그 메시지까지 끝이 있어야 한다.
+        int messages { 0 };
+        for (; host.inbox.empty() == false && messages < 100; ++messages)
+        {
+            host.handle_message();
+            CHECK(host.composing.has_value());
+        }
+        CHECK(messages < 100);
+    }
+    CHECK(host.composing.has_value());
+    CHECK(host.shown() == u8"가나다라");
+    host.commit(u8"라");
+    host.handle();
+    CHECK(host.draft.text == u8"가나다라");
+    CHECK(host.discarded == 0);
+}
+
+// 앱이 뒤처지면 비운 확정만 처리하고 그 뒤의 확정은 아직이다. 남은 것의 답은 비운 글 위에 온다.
+TEST_CASE("macOS IME lets go of only the commits the app has handled", "[macos][ime][zero-draft]")
+{
+    typing_host host {};
+    host.numberless = GENERATE(false, true);
+    CAPTURE(host.numberless);
+    bool cleared { false };
+    host.taken = [&cleared](luil::text::text_edit_state& state) {
+        if (std::exchange(cleared, true) == false)
+            state = {};
+    };
+    host.compose(u8"네");
+    host.commit_then_compose(u8"네", u8"가");
+    host.commit_then_compose(u8"가", u8"나");
+    host.commit_then_compose(u8"나", u8"다");
+    for (int count { 0 }; count < 3; ++count)
+    {
+        host.handle(1);
+        CHECK(host.composing.has_value());
+        host.wait(stalled);
+        CHECK(host.composing.has_value());
+    }
+    CHECK(host.shown() == u8"가나다");
+    host.commit(u8"다");
+    host.handle();
+    CHECK(host.draft.text == u8"가나다");
+    CHECK(host.discarded == 0);
+}
+
+// 받아 두었던 편집이 뒤늦게 적용된 뒤 앱이 다시 멈춘다. 그 글 위에 들어갈 확정을 계속 기다린다.
+TEST_CASE("macOS IME keeps waiting for the commits sent before a late answer", "[macos][ime][zero-draft]")
+{
+    typing_host host {};
+    host.numberless = GENERATE(false, true);
+    CAPTURE(host.numberless);
+    luil::text::text_edit_state applied {};
+    host.compose(u8"네");
+    host.commit(u8"네");
+    host.post([&applied](luil::text::text_edit_state& state) { applied = std::exchange(state, {}); });
+    host.handle();
+    host.compose(u8"가");
+    host.commit_then_compose(u8"가", u8"나");
+    host.commit_then_compose(u8"나", u8"다");
+    host.draft = applied;
+    // 뒤늦은 적용과 다음 확정이 tree 하나에 실려 오기도 한다.
+    if (GENERATE(false, true))
+        host.publish();
+    for (int count { 0 }; count < 2; ++count)
+    {
+        host.handle(1);
+        CHECK(host.composing.has_value());
+        host.wait(stalled);
+        CHECK(host.composing.has_value());
+    }
+    CHECK(host.shown() == u8"네가나다");
+    host.commit(u8"다");
+    host.handle();
+    CHECK(host.draft.text == u8"네가나다");
+    CHECK(host.discarded == 0);
+}
+
+// 앱이 글을 스스로 바꿔도 번호는 그대로다. 이미 온 답의 번호를 단 글을 뒤늦은 답으로 또 읽지 않는다.
+TEST_CASE("macOS IME takes a late answer only once", "[macos][ime][zero-draft]")
+{
+    typing_host host {};
+    host.numberless = GENERATE(false, true);
+    CAPTURE(host.numberless);
+    luil::text::text_edit_state applied {};
+    host.compose(u8"네");
+    host.commit_then_compose(u8"네", u8"가");
+    host.post([&applied](luil::text::text_edit_state& state) { applied = std::exchange(state, {}); });
+    host.handle();
+    host.draft = applied;
+    host.publish();
+    // host는 키마다, 깨어날 때마다 같은 tree를 다시 맞춘다.
+    const std::uint64_t posted { host.posted };
+    host.synchronize();
+    CHECK(host.posted == posted);
+    CHECK(host.shown() == u8"네가");
+    CHECK(host.discarded == 0);
+
+    luil::text::text_edit_set_text(host.draft, u8"앱의 글", true);
+    host.publish();
+    CHECK(host.composing.has_value() == false);
+    CHECK(host.discarded == 1);
+}
+
+// 확정을 받아 두고 나중에 적용하는 앱이다. 놓은 확정과 아직 처리하지 않은 확정을 늘 앱의 글 위에서 센다.
+TEST_CASE("macOS IME follows commits that the app applies later", "[macos][ime][late-commit]")
+{
+    using luil::text::text_edit_state;
+    const std::vector<std::u8string> syllables { u8"네", u8"가", u8"나", u8"다" };
+    const auto type_put_aside = [&syllables](typing_host& host, const std::u8string& before, const std::u8string& after, const std::size_t count) {
+        const text_edit_state untouched { host.draft };
+        host.taken = [untouched](text_edit_state& state) { state = untouched; };
+        host.compose(syllables.front());
+        for (std::size_t index { 0 }; index < count; ++index)
+        {
+            host.commit_then_compose(syllables[index], syllables[index + 1]);
+            host.handle();
+            CHECK(host.composing.has_value());
+            CHECK(host.shown() == before + syllables[index + 1] + after);
+            host.wait(std::chrono::milliseconds { 200 });
+        }
+        host.taken = {};
+        return untouched.applied_sequence;
+    };
+    const auto apply_later = [&syllables](typing_host& host, const std::uint64_t sequence, const std::size_t index) {
+        luil::apply_text_edit(host.draft, insert_request(syllables[index], host.numberless ? 0 : sequence + index + 1), {});
+    };
+
+    SECTION("several commits come one by one or together")
+    {
+        typing_host host {};
+        // 확정이 들어갈 자리다. `[begin, end)`를 골라 두었으면 확정이 그 글을 대신한다.
+        struct opening
+        {
+            std::u8string text {};
+            std::size_t begin { 0 };
+            std::size_t end { 0 };
+        };
+        const opening given { GENERATE(opening {}, opening { u8"앞뒤", 3, 3 }, opening { u8"앞옛뒤", 3, 6 }) };
+        // 번호를 돌려준 적이 없는 초안, 있는 초안, 번호를 돌려주지 않는 앱이다.
+        const int numbers { GENERATE(0, 1, 2) };
+        host.numberless = numbers == 2;
+        if (numbers == 1)
+            settle(host, u8"하");
+        luil::text::text_edit_set_text(host.draft, given.text, true);
+        luil::text::text_edit_place_caret(host.draft, given.end, false);
+        luil::text::text_edit_place_caret(host.draft, given.begin, true);
+        host.publish();
+        const std::u8string before { given.text.substr(0, given.begin) };
+        const std::u8string after { given.text.substr(given.end) };
+        const std::size_t count { GENERATE(std::size_t { 2 }, std::size_t { 3 }) };
+        const bool together { GENERATE(false, true) };
+        CAPTURE(given.text.size(), numbers, count, together);
+
+        const std::uint64_t sequence { type_put_aside(host, before, after, count) };
+        std::u8string applied { before };
+        for (std::size_t index { 0 }; index < count; ++index)
+        {
+            apply_later(host, sequence, index);
+            applied += syllables[index];
+            if (together && index + 1 != count)
+                continue;
+            host.publish();
+            CHECK(host.composing.has_value());
+            CHECK(host.shown() == applied + syllables[count] + after);
+        }
+        host.commit(syllables[count]);
+        host.handle();
+        CHECK(host.draft.text == applied + syllables[count] + after);
+        CHECK(host.discarded == 0);
+    }
+    SECTION("a later commit is still on its way")
+    {
+        typing_host host {};
+        host.numberless = GENERATE(false, true);
+        CAPTURE(host.numberless);
+        const std::uint64_t sequence { type_put_aside(host, {}, {}, 1) };
+        host.commit_then_compose(u8"가", u8"나");
+        apply_later(host, sequence, 0);
+        host.publish();
+        CHECK(host.composing.has_value());
+        CHECK(host.shown() == u8"네가나");
+        // 앱이 그 확정을 처리하기 전에 멈췄다.
+        host.wait(20 * stalled);
+        CHECK(host.composing.has_value());
+        CHECK(host.shown() == u8"네가나");
+        SECTION("the app takes it")
+        {
+            host.handle();
+            CHECK(host.shown() == u8"네가나");
+            host.commit(u8"나");
+            host.handle();
+            CHECK(host.draft.text == u8"네가나");
+        }
+        SECTION("the app drops it")
+        {
+            const text_edit_state untouched { host.draft };
+            host.taken = [&untouched](text_edit_state& state) { state = untouched; };
+            host.handle();
+            CHECK(host.composing.has_value());
+            CHECK(host.shown() == u8"네나");
+            host.taken = {};
+            host.commit(u8"나");
+            host.handle();
+            CHECK(host.draft.text == u8"네나");
+        }
+        CHECK(host.discarded == 0);
+    }
+    SECTION("the app applies only the last one")
+    {
+        typing_host host {};
+        host.numberless = GENERATE(false, true);
+        CAPTURE(host.numberless);
+        const std::uint64_t sequence { type_put_aside(host, {}, {}, 2) };
+        apply_later(host, sequence, 1);
+        host.publish();
+        CHECK(host.composing.has_value());
+        CHECK(host.shown() == u8"가나");
+        host.commit(u8"나");
+        host.handle();
+        CHECK(host.draft.text == u8"가나");
+        CHECK(host.discarded == 0);
+    }
+    SECTION("characters are on their way too")
+    {
+        typing_host host {};
+        host.numberless = GENERATE(false, true);
+        CAPTURE(host.numberless);
+        const std::uint64_t sequence { type_put_aside(host, {}, {}, 1) };
+        host.commit(u8"가");
+        host.type(U' ');
+        host.type(U'.');
+        host.type(U'\b');
+        host.compose(u8"나");
+        host.commit_then_compose(u8"나", u8"다");
+        CHECK(host.shown() == u8"가 나다");
+        apply_later(host, sequence, 0);
+        host.publish();
+        CHECK(host.composing.has_value());
+        CHECK(host.shown() == u8"네가 나다");
+        host.handle();
+        host.commit(u8"다");
+        host.handle();
+        CHECK(host.draft.text == u8"네가 나다");
+        CHECK(host.discarded == 0);
+    }
+    SECTION("the answer to a numbered draft is past the wait")
+    {
+        // 놓은 지 오래면 앱이 바꾼 글과 가리지 않는다.
+        typing_host host {};
+        settle(host, u8"하");
+        const std::uint64_t sequence { type_put_aside(host, u8"하", {}, 1) };
+        host.wait(stalled);
+        apply_later(host, sequence, 0);
+        host.publish();
+        CHECK(host.composing.has_value() == false);
+        CHECK(host.discarded == 1);
+    }
+}
+
+// 번호가 돌아온 적이 있는 초안에서 앱이 편집을 처리하고도 글과 번호를 그대로 둔다. 처리한 tree부터 앱의 글을 보인다.
+TEST_CASE("macOS IME shows the app's text once a commit is handled without an answer", "[macos][ime][late-commit]")
+{
+    using luil::text::text_edit_state;
+    typing_host host {};
+    settle(host, u8"하");
+    int dropped { 0 };
+    const text_edit_state untouched { host.draft };
+    host.taken = [&dropped, &untouched](text_edit_state& state) {
+        if (dropped-- > 0)
+            state = untouched;
+    };
+    host.compose(u8"가");
+
+    SECTION("nothing is being composed")
+    {
+        dropped = 1;
+        host.commit(u8"가");
+        CHECK(host.shown() == u8"하가");
+        host.handle();
+        CHECK(host.shown() == u8"하");
+    }
+    SECTION("the next syllable had started")
+    {
+        dropped = 1;
+        host.commit_then_compose(u8"가", u8"나");
+        CHECK(host.shown() == u8"하가나");
+        host.handle();
+        CHECK(host.composing.has_value());
+        CHECK(host.shown() == u8"하나");
+        host.commit(u8"나");
+        host.handle();
+        CHECK(host.draft.text == u8"하나");
+    }
+    SECTION("the syllables keep coming")
+    {
+        // 음절마다 기다리는 한도가 새로 잡힌다. 한도로는 놓을 때가 오지 않는다.
+        dropped = GENERATE(1, 2);
+        CAPTURE(dropped);
+        const std::vector<std::u8string> syllables { u8"가", u8"나", u8"다", u8"라" };
+        std::u8string kept { u8"하" };
+        for (std::size_t index { 0 }; index + 1 < syllables.size(); ++index)
+        {
+            if (dropped <= 0)
+                kept += syllables[index];
+            host.commit_then_compose(syllables[index], syllables[index + 1]);
+            host.handle();
+            CHECK(host.composing.has_value());
+            CHECK(host.shown() == kept + syllables[index + 1]);
+            host.wait(std::chrono::milliseconds { 200 });
+        }
+        host.commit(syllables.back());
+        host.handle();
+        CHECK(host.draft.text == kept + syllables.back());
+    }
+    CHECK(host.discarded == 0);
 }

@@ -1,6 +1,5 @@
 #include "macos/ime_document.h"
 
-#include "luil/text/text_edit.h"
 #include "macos/accessibility_mapping.h"
 
 #include <algorithm>
@@ -52,8 +51,11 @@ namespace luil::macos {
 
     std::uint64_t committed_shadow::record(const text_field& field, text_input_document document, const std::chrono::steady_clock::time_point now, const text_input_document& committed, const std::optional<std::u8string_view> base)
     {
+        std::optional<change> edit {};
+        if (base.has_value())
+            edit = inserted(resolve(field, committed, now, base), *base, document);
         pending_input& pending { open(field, committed, now, base) };
-        pending.inputs.push_back({ ++sequence_, document.text });
+        pending.inputs.push_back({ ++sequence_, document.text, 0, std::move(edit) });
         pending.document = std::move(document);
         pending.deadline = now + acknowledge_wait;
         return sequence_;
@@ -71,28 +73,23 @@ namespace luil::macos {
         key_->message = 0;
         key_->typed = true;
 
-        // controller가 그 글자로 내는 편집과 같은 함수로 고친다.
-        text_input_document document { resolve(field, committed, now) };
-        text::text_edit_state draft {};
-        draft.text = document.text;
-        draft.caret = document.caret;
-        draft.anchor = document.anchor;
+        change edit {};
         if (character == U'\b')
-            text::text_edit_backspace(draft);
+            edit.command = text::text_edit_command::backspace;
         else if (character == 0x7Fu)
-            text::text_edit_delete_word_left(draft);
+            edit.command = text::text_edit_command::delete_word_left;
         else if (character >= U' ')
-            text::text_edit_insert(draft, text::text_edit_encode_utf8(character));
-        if (draft.text == document.text)
+            edit.text = text::text_edit_encode_utf8(character);
+        text_input_document document { resolve(field, committed, now) };
+        const std::u8string before { document.text };
+        apply(document, edit);
+        if (document.text == before)
             return;
 
         pending_input& pending { open(field, committed, now, std::nullopt) };
         if (pending.inputs.size() >= pending_limit)
             return;
-        document.text = std::move(draft.text);
-        document.caret = draft.caret;
-        document.anchor = draft.anchor;
-        pending.inputs.push_back({ 0, document.text });
+        pending.inputs.push_back({ 0, document.text, 0, std::move(edit) });
         pending.document = std::move(document);
         pending.typed_deadline = now + typed_wait;
     }
@@ -146,6 +143,8 @@ namespace luil::macos {
         // 읽기 전용 칸에는 편집을 보내지 않는다. 답이 없을 그림자를 남기면 다시 편집할 수 있게 된 칸에 되살아난다.
         if (committed.read_only && pending_.has_value() && pending_->field == field)
             pending_.reset();
+        if (committed.read_only && released_.has_value() && released_->field == field)
+            released_.reset();
         // 조합이 없고 키가 처리됐으면 표는 다음 조합 표시가 준다. 앱이 멈춰 있어도 그 조합이 답을 따라가게 남겨 둔다.
         if (key_.has_value() && key_->message == 0 && now >= key_->deadline && (key_->key != 0 || base != nullptr))
             key_.reset();
@@ -166,13 +165,14 @@ namespace luil::macos {
             pending_.reset();
 
         const std::optional<std::u8string_view> base_text { base != nullptr ? std::optional<std::u8string_view> { base->text } : std::nullopt };
+        const bool own { advance(field, committed, now, base_text) };
         const bool waiting { progress_of(field, committed, now, base_text).waiting };
         composition_change change {};
         if (base != nullptr)
         {
             change.document = resolve(field, committed, now, base_text);
             if (change.document.text != base->text)
-                change.step = awaiting_key(field) ? composition_step::follow : composition_step::discard;
+                change.step = awaiting_key(field) || own ? composition_step::follow : composition_step::discard;
             // 다시 확인할 표는 host가 조합 표시를 다시 보내야 얻는다.
             else if (change.document.caret != base->caret || change.document.anchor != base->anchor || recheck)
                 change.step = composition_step::follow;
@@ -189,6 +189,209 @@ namespace luil::macos {
     bool committed_shadow::awaiting_key(const text_field& field) const
     {
         return key_.has_value() && key_->field == field;
+    }
+
+    bool committed_shadow::accepts_late_answer(const text_field& field, const std::chrono::steady_clock::time_point now) const
+    {
+        return released_.has_value() && released_->field == field && now < released_->deadline;
+    }
+
+    void committed_shadow::apply(text_input_document& document, const change& edit)
+    {
+        text::text_edit_state draft {};
+        draft.text = std::move(document.text);
+        draft.caret = document.caret;
+        draft.anchor = document.anchor;
+        if (edit.command == text::text_edit_command::backspace)
+            text::text_edit_backspace(draft);
+        else if (edit.command == text::text_edit_command::delete_word_left)
+            text::text_edit_delete_word_left(draft);
+        else
+            text::text_edit_insert(draft, edit.text);
+        document.text = std::move(draft.text);
+        document.caret = draft.caret;
+        document.anchor = draft.anchor;
+    }
+
+    std::optional<committed_shadow::change> committed_shadow::inserted(const text_input_document& before, const std::u8string_view base, const text_input_document& document)
+    {
+        if (document.caret > document.text.size() || document.text.size() - document.caret > base.size())
+            return std::nullopt;
+        // 넣은 글의 뒤는 `base`에 있던 글이다. 고른 글을 대신했으면 넣은 자리의 처음은 선택으로만 안다.
+        const std::size_t end { base.size() - (document.text.size() - document.caret) };
+        std::size_t begin { end };
+        if (before.text == base)
+        {
+            begin = std::min(before.caret, before.anchor);
+            if (std::max(before.caret, before.anchor) != end)
+                return std::nullopt;
+        }
+        const std::u8string_view text { document.text };
+        if (begin >= document.caret || text.substr(0, begin) != base.substr(0, begin) || text.substr(document.caret) != base.substr(end))
+            return std::nullopt;
+        return change { text::text_edit_command::insert, std::u8string { text.substr(begin, document.caret - begin) } };
+    }
+
+    bool committed_shadow::advance(const text_field& field, const text_input_document& committed, const std::chrono::steady_clock::time_point now, const std::optional<std::u8string_view> base)
+    {
+        const bool late { take_late_answer(field, committed, now) };
+        const bool own { advance_pending(field, committed, now, base, late) };
+        if (released_.has_value() == false || released_->field != field)
+            return late || own;
+        // 놓은 편집보다 뒤의 번호가 왔으면 놓은 것의 답은 더 오지 않는다.
+        const bool expected { pending_.has_value() && pending_->field == field && pending_->uneven };
+        if (committed.applied_sequence > released_->last || (now >= released_->deadline && expected == false))
+            released_.reset();
+        else
+            released_->ground = committed;
+        return late || own;
+    }
+
+    bool committed_shadow::take_late_answer(const text_field& field, const text_input_document& committed, const std::chrono::steady_clock::time_point now)
+    {
+        if (accepts_late_answer(field, now) == false)
+            return false;
+        std::vector<sent_input>& inputs { released_->inputs };
+        const std::uint64_t sequence { committed.applied_sequence };
+        std::size_t landed { 0 };
+        if (sequence != 0)
+        {
+            if (sequence < released_->first || sequence > released_->last)
+                return false;
+            landed = static_cast<std::size_t>(std::ranges::upper_bound(inputs, sequence, {}, &sent_input::sequence) - inputs.begin());
+        }
+        else if (committed.text != released_->ground.text)
+        {
+            text_input_document document { released_->ground };
+            for (std::size_t index { 0 }; index < inputs.size() && landed == 0; ++index)
+            {
+                // 보낼 때 센 글에는 먼저 놓은 편집이 없다. 앱이 앞의 것을 버리고 그 편집만 적용한 글이다. 얹을 수 없는 편집은 그
+                // 글로만 알고, 그 뒤의 글은 알 수 없다.
+                const bool known { inputs[index].edit.has_value() };
+                if (known)
+                    apply(document, *inputs[index].edit);
+                if (committed.text == inputs[index].text || (known && committed.text == document.text))
+                    landed = index + 1;
+                if (known == false)
+                    break;
+            }
+            if (landed == 0)
+                return false;
+        }
+        else
+            return false;
+
+        released_->first = sequence != 0 ? sequence + 1 : inputs[landed - 1].sequence + 1;
+        inputs.erase(inputs.begin(), inputs.begin() + static_cast<std::ptrdiff_t>(landed));
+        if (inputs.empty())
+            released_.reset();
+        return true;
+    }
+
+    void committed_shadow::release(const std::size_t first, const std::size_t last, const text_input_document& committed, const std::chrono::steady_clock::time_point now)
+    {
+        constexpr std::size_t released_limit { 32 };
+        const auto begin { pending_->inputs.begin() + static_cast<std::ptrdiff_t>(first) };
+        const auto end { pending_->inputs.begin() + static_cast<std::ptrdiff_t>(last) };
+        if (accepts_late_answer(pending_->field, now) == false)
+            released_ = released_wait { .field = pending_->field, .first = begin->sequence };
+        std::vector<sent_input>& inputs { released_->inputs };
+        inputs.insert(inputs.end(), begin, end);
+        if (inputs.size() > released_limit)
+            inputs.erase(inputs.begin(), inputs.end() - static_cast<std::ptrdiff_t>(released_limit));
+        released_->last = inputs.back().sequence;
+        released_->ground = committed;
+        released_->deadline = now + acknowledge_wait;
+    }
+
+    void committed_shadow::rebase(const std::size_t done, const text_input_document& committed)
+    {
+        std::vector<sent_input>& inputs { pending_->inputs };
+        // 보낼 때 센 글이 그대로 왔으면 나머지는 이미 그 글 위에 있다. 멈췄던 앱이 확정을 하나씩 처리할 때마다 다시 세지 않는다.
+        const bool expected { committed.text == (done != 0 ? inputs[done - 1].text : pending_->seen_text) };
+        inputs.erase(inputs.begin(), inputs.begin() + static_cast<std::ptrdiff_t>(done));
+        // 이 글을 보내기 전에 본 것으로 삼아야 앱이 멈춘 동안 기한을 넘겨도 기다린다.
+        pending_->seen_text = committed.text;
+        pending_->seen_sequence = committed.applied_sequence;
+        if (expected || std::ranges::any_of(inputs, [](const sent_input& input) { return input.edit.has_value() == false; }))
+            return;
+        text_input_document document { committed };
+        for (sent_input& input : inputs)
+        {
+            apply(document, *input.edit);
+            input.text = document.text;
+        }
+        pending_->document = std::move(document);
+    }
+
+    bool committed_shadow::explains(const text_input_document& committed, const std::size_t answered) const
+    {
+        if (answered == 0)
+            return false;
+        const auto begin { pending_->inputs.begin() };
+        const auto end { begin + static_cast<std::ptrdiff_t>(answered) };
+        const auto fixed = [](const sent_input& input) {
+            return input.edit.has_value() == false;
+        };
+        if (committed.text == pending_->inputs[answered - 1].text || std::any_of(begin, end, fixed))
+            return true;
+        if (released_.has_value() == false || released_->field != pending_->field)
+            return false;
+        if (std::ranges::any_of(released_->inputs, fixed))
+            return true;
+
+        // 앱이 놓은 편집을 앞에서부터 어디까지 적용했는지는 모른다.
+        text_input_document ground { released_->ground };
+        for (const sent_input& released : released_->inputs)
+        {
+            apply(ground, *released.edit);
+            text_input_document document { ground };
+            for (auto input { begin }; input != end; ++input)
+                apply(document, *input->edit);
+            if (document.text == committed.text)
+                return true;
+        }
+        return false;
+    }
+
+    bool committed_shadow::advance_pending(const text_field& field, const text_input_document& committed, const std::chrono::steady_clock::time_point now, const std::optional<std::u8string_view> base, const bool late)
+    {
+        if (pending_.has_value() == false || pending_->field != field)
+            return false;
+        const std::vector<sent_input>& inputs { pending_->inputs };
+        const std::size_t answered { progress_of(field, committed, now, base).answered };
+        const bool explained { pending_->uneven && (awaiting_key(field) || explains(committed, answered)) };
+        // 답이 모두 왔다. 남겨 두면 그 뒤에 앱이 초안을 새로 지어 번호가 0으로 돌아간 것을 답이 아직인 0으로 읽는다.
+        if (answered == inputs.size())
+        {
+            pending_.reset();
+            return explained;
+        }
+
+        // 처리한 것이 분명한데 답이 없다. 앱이 버렸거나, 초안을 새로 지었거나, 나중에 적용한다. 기다리면 앱에 없는 글 위에 다음
+        // 조합이 선다.
+        //  - 앱이 뒤처졌으면 앞의 것만 처리했다. 남은 편집은 기다린다.
+        //  - 키의 답이 함께 가는 중이면 그 답이 기다림을 끝낸다.
+        //  - 번호가 작아졌으면 앱이 초안을 새로 지은 것이다. 놓지 않아도 `progress_of`가 기다리지 않는다.
+        const auto rest { inputs.begin() + static_cast<std::ptrdiff_t>(answered) };
+        std::size_t done { answered };
+        if (awaiting_key(field) == false && committed.applied_sequence >= pending_->seen_sequence
+            && std::all_of(rest, inputs.end(), [](const sent_input& input) { return input.sequence != 0 && input.ticket != 0; }))
+            done = static_cast<std::size_t>(std::find_if(rest, inputs.end(), [this](const sent_input& input) { return input.ticket > handled_; }) - inputs.begin());
+        const bool released { done != answered };
+        if (released)
+        {
+            release(answered, done, committed, now);
+            pending_->uneven = true;
+        }
+        if (done == inputs.size())
+        {
+            pending_.reset();
+            return true;
+        }
+        if (released || (pending_->uneven && late) || (explained && answered != 0))
+            rebase(done, committed);
+        return released || explained;
     }
 
     committed_shadow::progress committed_shadow::progress_of(const text_field& field, const text_input_document& committed, const std::chrono::steady_clock::time_point now, const std::optional<std::u8string_view> base) const
@@ -241,9 +444,11 @@ namespace luil::macos {
             pending_->field = field;
             pending_->seen_text = committed.text;
             pending_->seen_sequence = committed.applied_sequence;
+            pending_->uneven = accepts_late_answer(field, now);
             return *pending_;
         }
-        if (current.answered != 0)
+        // 놓은 편집이 있으면 답으로 온 글이 보낸 글과 다를 수 있다. 덜어 내는 것은 새 tree를 맞출 때 한다 (`advance_pending`).
+        if (current.answered != 0 && pending_->uneven == false)
         {
             pending_->inputs.erase(pending_->inputs.begin(), pending_->inputs.begin() + static_cast<std::ptrdiff_t>(current.answered));
             pending_->seen_text = committed.text;
