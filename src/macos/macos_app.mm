@@ -1946,7 +1946,6 @@ namespace luil::macos {
                         wake->target->post_permission(app_permission::notifications, state);
                 });
             };
-            main_.router.set_touch_config(config_.touch);
             if (app_message message { observe_appearance() }; message.empty() == false)
                 host_config.initial_messages.push_back(std::move(message));
             if (app_message message { metrics_message(main_) }; message.empty() == false)
@@ -3191,6 +3190,8 @@ namespace luil::macos {
         {
             if (host_ == nullptr)
                 return;
+            // 앱은 새 frame 없이도 터치 설정을 바꾼다. 표면마다의 router를 보내기 전에 맞춘다.
+            surface.router.follow_touch_config(host_->touch_config_in_effect());
             for (raw_input_event& event : events)
             {
                 bool closed_popup { false };
@@ -3772,7 +3773,6 @@ namespace luil::macos {
                 if (created)
                 {
                     create_window(*surface, NSMakeSize(1, 1), NSMakeSize(1, 1), make_ns_string(docked->title), false);
-                    surface->router.set_touch_config(config_.touch);
                     create_renderer(*surface);
                     create_webviews(*surface);
                 }
@@ -3894,7 +3894,6 @@ namespace luil::macos {
                 top_left = NSMakePoint(NSMinX(main_content) + want.x, NSMaxY(main_content) - want.y);
             }
             create_window(surface, content, NSMakeSize(want.minimum_width, want.minimum_height), make_ns_string(want.caption.title), want.independent == false);
-            surface.router.set_touch_config(config_.touch);
             if (top_left.has_value())
             {
                 const NSRect content_rect { NSMakeRect(top_left->x, top_left->y - content.height, content.width, content.height) };
@@ -4208,7 +4207,6 @@ namespace luil::macos {
             panel.delegate = popup.delegate;
             popup.scale = anchor.scale;
             install_content(popup, NSMakeRect(0, 0, 1, 1));
-            popup.router.set_touch_config(config_.touch);
             create_renderer(popup);
         }
 
