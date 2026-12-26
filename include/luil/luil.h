@@ -175,21 +175,7 @@
 
 // macOS platform 조립이다 (AppKit 앱 실행).
 // 선언만 담은 헤더라 다른 플랫폼에서 include해도 컴파일된다. 부르면 macOS에서만 링크된다.
-//  - 이 헤더의 선언은 아직 옛 이름(`luil::win32`)을 쓴다. 우산 헤더를 들인 소비자가 자기 것이 아닌 줄에서 경고를 받지 않도록
-//    이 include에서만 옛 이름의 표시를 끈다. 그 선언이 새 이름을 쓰면 이 막음도 함께 지운다.
-#if defined(__clang__)
-    #pragma clang diagnostic push
-    #pragma clang diagnostic ignored "-Wdeprecated-declarations"
-#elif defined(_MSC_VER)
-    #pragma warning(push)
-    #pragma warning(disable : 4996)
-#endif
 #include "luil/macos/macos_app.h"
-#if defined(__clang__)
-    #pragma clang diagnostic pop
-#elif defined(_MSC_VER)
-    #pragma warning(pop)
-#endif
 
 // iOS platform 조립이다 (UIKit 앱 실행).
 // 선언만 담은 헤더라 다른 플랫폼에서 include해도 컴파일된다. 부르면 iOS에서만 링크된다.
