@@ -30,9 +30,7 @@ function Add-CodeLayoutErrors {
 
         [Parameter(Mandatory)]
         [AllowEmptyCollection()]
-        [System.Collections.Generic.List[string]]$errors,
-
-        [switch]$skip_closing_brace
+        [System.Collections.Generic.List[string]]$errors
     )
 
     $brace_lines = [System.Collections.Generic.Stack[int]]::new()
@@ -166,7 +164,7 @@ function Add-CodeLayoutErrors {
         }
         if ($character -eq '}' -and $brace_lines.Count -gt 0) {
             $opening_line = $brace_lines.Pop()
-            if (-not $skip_closing_brace -and $opening_line -ne $line_number) {
+            if ($opening_line -ne $line_number) {
                 $line_prefix = $text.Substring($line_start, $index - $line_start)
                 if ($line_prefix -match '\S') {
                     $errors.Add(
@@ -504,7 +502,7 @@ foreach ($file in $files) {
         if ($text -cmatch 'template[ \t]*<[^\r\n]+>[ \t]+\S') {
             $errors.Add("$relative`: A template declaration and its signature must be on separate lines.")
         }
-        $code = Add-CodeLayoutErrors -text $text -relative $relative -errors $errors -skip_closing_brace:($file.Extension -eq '.mm')
+        $code = Add-CodeLayoutErrors -text $text -relative $relative -errors $errors
         Add-NameErrors -code $code -relative $relative -errors $errors
         Add-JsonBraceErrors -text $text -relative $relative -errors $errors
         # 빈 몸통은 선언과 같은 줄의 `{}`이거나 `{`와 `}`가 각자 제 줄이다. 줄을 바꾼 뒤 합치지 않는다.
@@ -525,13 +523,6 @@ foreach ($key in $repository_keys) {
     if (Test-Path -LiteralPath $path -PathType Leaf) {
         Add-HomePathErrors -root $resolved_root -path $path -relative $key -errors $errors
     }
-}
-
-# 보지 않는 규칙이 있으면 통과든 실패든 그렇다고 말한다. 말없이 건너뛰면 본 것으로 읽힌다.
-#  - `.mm`의 닫는 `}`: Apple 소스는 여러 줄 중괄호 초기화를 식 끝에서 닫는 자리가 많아 아직 보지 않는다.
-$mm_count = @($files | Where-Object { $_.Extension -eq '.mm' }).Count
-if ($mm_count -gt 0) {
-    Write-Host "Not checked in $mm_count .mm file(s): the closing brace of a multiline block."
 }
 
 # 종료 코드를 두 갈래 모두에서 **명시로** 정한다.
