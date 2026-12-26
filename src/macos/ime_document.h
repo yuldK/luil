@@ -212,6 +212,9 @@ namespace luil::macos {
         [[nodiscard]] bool advance_pending(const text_field& field, const text_input_document& committed, std::chrono::steady_clock::time_point now, std::optional<std::u8string_view> base, bool late);
         // `inputs`의 앞 `answered`개의 답으로 온 글이 그 입력과 놓은 편집만으로 설명되는가다.
         [[nodiscard]] bool explains(const text_input_document& committed, std::size_t answered) const;
+        // 번호를 돌려주지 않는 앱이 놓은 편집을 모두 적용하고 이어서 적용한 `inputs`의 수다. 온 글이 그 글이 아니면 0이다.
+        //  - 놓은 것에 남기면 이미 온 편집을 다음 늦은 답에 한 번 더 얹어, 그 답을 앱이 바꾼 글로 읽는다.
+        [[nodiscard]] std::size_t landed_with_released(const text_input_document& committed, std::chrono::steady_clock::time_point now) const;
         // 기다리던 편집을 놓은 것으로 적는다. 모두 번호가 있고 하나는 넘는다.
         void release(std::span<const sent_input> edits, const text_input_document& committed, std::chrono::steady_clock::time_point now);
         // 처리된 `inputs`의 앞 `count`개를 덜어 내기 전에 부른다. 답을 모르는 입력과 함께 처리돼 답을 보지 못한 편집을 놓은 것으로 적는다.

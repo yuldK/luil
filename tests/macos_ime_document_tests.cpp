@@ -1974,3 +1974,174 @@ TEST_CASE("macOS IME takes no late answer of a commit that already came back", "
     CHECK(host.discarded == 1);
     CHECK(host.shown() == u8"가가");
 }
+
+// 번호를 돌려주지 않는 앱이 앞의 확정과 뒤의 확정을 한 tree에 싣는다. 이미 온 확정이 놓은 것으로 남으면 다음 답을 읽지 못한다.
+TEST_CASE("macOS IME leaves no late answer behind when commits land together", "[macos][ime][late-commit]")
+{
+    // 번호를 돌려준 적이 없는 초안, 있는 초안, 번호를 돌려주지 않는 앱이다.
+    const int numbers { GENERATE(0, 1, 2) };
+    CAPTURE(numbers);
+    typing_host host {};
+    host.numberless = numbers == 2;
+    settle(host, u8"말");
+    if (numbers == 0)
+    {
+        host.draft = {};
+        luil::text::text_edit_insert(host.draft, u8"말");
+        host.publish();
+    }
+    host.holding = true;
+    host.compose(u8"가");
+    host.commit_then_compose(u8"가", u8"나");
+    host.handle();
+    REQUIRE(host.held.size() == 1);
+    host.commit_then_compose(u8"나", u8"다");
+    // '나'를 처리하는 차례에 둘을 함께 적용한다.
+    const auto apply_both = [&host] {
+        while (host.held.size() < 2)
+            host.take_message();
+        host.apply_held(2);
+    };
+
+    SECTION("the next two come late together")
+    {
+        apply_both();
+        CHECK(host.shown() == u8"말가나다");
+        host.commit_then_compose(u8"다", u8"라");
+        host.handle();
+        host.commit_then_compose(u8"라", u8"마");
+        host.handle();
+        REQUIRE(host.held.size() == 2);
+        CHECK(host.shown() == u8"말가나마");
+        host.apply_held(2);
+        CHECK(host.discarded == 0);
+        CHECK(host.shown() == u8"말가나다라마");
+    }
+    SECTION("one more is still on its way")
+    {
+        host.commit_then_compose(u8"다", u8"라");
+        apply_both();
+        CHECK(host.shown() == u8"말가나다라");
+        // 앱이 그 확정을 처리하기 전에 멈췄다.
+        host.wait(stalled);
+        CHECK(host.shown() == u8"말가나다라");
+        host.holding = false;
+        host.handle();
+        CHECK(host.discarded == 0);
+        CHECK(host.shown() == u8"말가나다라");
+    }
+    SECTION("the app changes its text afterwards")
+    {
+        apply_both();
+        // 이미 든 확정을 한 번 더 얹은 글이다.
+        const std::u8string changed { GENERATE(as<std::u8string> {}, u8"말가나가", u8"말가나나", u8"말가나가나", u8"앱") };
+        luil::text::text_edit_set_text(host.draft, changed, true);
+        host.publish();
+        CHECK(host.discarded == 1);
+        CHECK(host.shown() == changed);
+    }
+    SECTION("the app changes its text instead")
+    {
+        const std::u8string changed { GENERATE(as<std::u8string> {}, u8"말가나앱", u8"말앱가나", u8"말나가") };
+        host.handle();
+        luil::text::text_edit_set_text(host.draft, changed, true);
+        host.publish();
+        CHECK(host.discarded == 1);
+        CHECK(host.shown() == changed);
+    }
+    SECTION("the app writes the same text on its own")
+    {
+        // 뒤의 확정을 처리한 tree에 실려 오기도 하고, 그 다음 tree에 오기도 한다.
+        while (host.held.size() < 2)
+            host.take_message();
+        const bool apart { GENERATE(false, true) };
+        CAPTURE(apart);
+        if (apart)
+            host.publish();
+        luil::text::text_edit_set_text(host.draft, u8"말가나", true);
+        host.publish();
+        // 확정의 답과 갈리지 않는다. 앱의 글은 남고 조합은 그 위에서 이어진다.
+        const bool told { numbers == 1 && apart };
+        CHECK(host.discarded == (told ? 1 : 0));
+        CHECK(host.shown() == (told ? u8"말가나" : u8"말가나다"));
+        // 번호가 돌아오는 초안에서는 두 확정의 답이 아직 온 것이 아니다.
+        if (numbers == 1 && apart == false)
+        {
+            host.apply_held(2);
+            CHECK(host.discarded == 0);
+            CHECK(host.shown() == u8"말가나가나다");
+        }
+    }
+    SECTION("the app writes the same text before it handles the second one")
+    {
+        // 아직 처리하지 않은 확정은 그 글에 들 수 없다. 뒤에 온다.
+        host.holding = false;
+        luil::text::text_edit_set_text(host.draft, u8"말가나", true);
+        host.publish();
+        host.handle();
+        // 번호가 돌아오면 그 번호까지 답한 글이 다른 것이라 앱이 바꾼 것이다.
+        CHECK(host.discarded == (host.numberless ? 0 : 1));
+        CHECK(host.shown() == (host.numberless ? u8"말가나나다" : u8"말가나나"));
+    }
+}
+
+// 놓은 확정 뒤에 친 글자를 지우면 놓은 확정까지 얹은 글이 처음 글과 같다. 아직 아무것도 적용되지 않은 글이다.
+TEST_CASE("macOS IME does not take an unchanged text for commits that landed together", "[macos][ime][late-commit]")
+{
+    typing_host host {};
+    host.numberless = true;
+    luil::text::text_edit_set_text(host.draft, u8"말", true);
+    host.publish();
+    host.holding = true;
+    host.compose(u8"가");
+    host.commit(u8"가");
+    host.handle();
+    REQUIRE(host.shown() == u8"말");
+    host.input_thread_stalled = true;
+    host.type(U'\b');
+    host.compose(u8"나");
+    host.publish();
+    CHECK(host.shown() == u8"나");
+    host.apply_held();
+    CHECK(host.discarded == 0);
+    CHECK(host.composing.has_value());
+}
+
+// 앞의 확정을 버린 앱이 뒤의 것만 적용한 글도 답이다.
+TEST_CASE("macOS IME takes a commit the app applies after dropping the one before it", "[macos][ime][late-commit]")
+{
+    typing_host host {};
+    host.numberless = GENERATE(false, true);
+    CAPTURE(host.numberless);
+    if (GENERATE(false, true))
+        settle(host, u8"말");
+    const std::u8string before { host.draft.text };
+    host.holding = true;
+    host.compose(u8"가");
+    SECTION("the next syllable had started")
+    {
+        host.commit_then_compose(u8"가", u8"나");
+        host.handle();
+        host.held.clear();
+        host.wait(std::chrono::milliseconds { 200 });
+        host.holding = false;
+        host.commit_then_compose(u8"나", u8"다");
+        host.handle();
+    }
+    SECTION("nothing was being composed and the next commit comes late")
+    {
+        host.commit(u8"가");
+        host.handle();
+        host.held.clear();
+        host.wait(std::chrono::milliseconds { 200 });
+        host.compose(u8"나");
+        host.commit_then_compose(u8"나", u8"다");
+        host.handle();
+        CHECK(host.shown() == before + u8"다");
+        host.wait(std::chrono::milliseconds { 200 });
+        host.apply_held();
+    }
+    CHECK(host.composing.has_value());
+    CHECK(host.shown() == before + u8"나다");
+    CHECK(host.discarded == 0);
+}
