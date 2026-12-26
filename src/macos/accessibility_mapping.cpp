@@ -331,6 +331,14 @@ namespace luil::macos {
         return library_text::text(library_strings(), next ? forward : backward);
     }
 
+    std::u8string_view ax_role_description(const std::string_view role, const std::u8string_view system) noexcept
+    {
+        const bool named { system.empty() == false && std::ranges::equal(system, role, {}, [](const char8_t unit) { return static_cast<char>(unit); }) == false };
+        if (role != "AXHeading" || named)
+            return system;
+        return library_text::text(library_strings(), library_text::key::accessibility_heading);
+    }
+
     std::optional<bool> ax_row_disclosure(const access_info& info) noexcept
     {
         if (ax_row_role(info.role) == false || info.expanded.has_value() == false || info.enabled == false)

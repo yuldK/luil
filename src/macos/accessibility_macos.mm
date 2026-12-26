@@ -570,7 +570,12 @@ namespace luil::macos {
     NSString* const subrole { luil::macos::ns_name(names.subrole) };
     // AppKit에 없는 하위 역할(view 안의 dialog 등)은 역할만의 설명으로 물러선다.
     NSString* const described { subrole != nil ? NSAccessibilityRoleDescription(role, subrole) : nil };
-    return described.length > 0 ? described : NSAccessibilityRoleDescription(role, nil);
+    if (described.length > 0)
+        return described;
+    NSString* const standard { NSAccessibilityRoleDescription(role, nil) };
+    const std::u8string system { luil::macos::from_ns_string(standard) };
+    const std::u8string_view chosen { luil::macos::ax_role_description(names.role, system) };
+    return chosen == system ? standard : luil::macos::ns_string(chosen);
 }
 
 // kind:owner다 — 자동화 script가 요소를 집는 손잡이다 (UIA AutomationId와 같은 꼴). popup의 요소는 그 popup 표식이 앞에 붙는다.
