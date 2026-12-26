@@ -293,6 +293,21 @@ TEST_CASE("A move action is named after the way the item goes", "[macos][access]
     }
 }
 
+TEST_CASE("a heading that the system does not describe is described in the library strings")
+{
+    const luil_test::text_languages_guard guard {};
+    guard.use(u8"ko");
+    CHECK(luil::macos::ax_role_description("AXHeading", u8"") == u8"제목");
+    CHECK(luil::macos::ax_role_description("AXHeading", u8"AXHeading") == u8"제목");
+    guard.use(u8"en");
+    CHECK(luil::macos::ax_role_description("AXHeading", u8"AXHeading") == u8"heading");
+    // 시스템이 아는 설명은 그대로 쓴다.
+    CHECK(luil::macos::ax_role_description("AXHeading", u8"머리말") == u8"머리말");
+    // 제목이 아닌 역할은 시스템의 답을 바꾸지 않는다.
+    CHECK(luil::macos::ax_role_description("AXButton", u8"button") == u8"button");
+    CHECK(luil::macos::ax_role_description("AXButton", u8"").empty());
+}
+
 TEST_CASE("macOS accessibility actions become the same commands as UI Automation")
 {
     SECTION("press follows the state the element carries")

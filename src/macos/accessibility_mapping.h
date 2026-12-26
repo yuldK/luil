@@ -107,6 +107,10 @@ namespace luil::macos {
     // 그 동작의 이름이다. 가로로 늘어선 자리(탭)는 왼쪽·오른쪽, 그 밖은 위·아래로 말한다. 글은 라이브러리 문자열 표의 것이고
     // 지금 고른 언어를 따른다.
     [[nodiscard]] std::u8string_view ax_move_name(const access_move& move, bool next) noexcept;
+    // 역할 설명(AXRoleDescription)이다. `system`은 그 역할에 시스템이 준 설명이고, 그대로 돌려준다.
+    //  - AppKit의 제목 역할 상수는 macOS 26부터다. 시스템은 모르는 역할에 역할 이름을 그대로 답하므로, 제목(`AXHeading`)의 답이
+    //    비었거나 역할 이름이면 라이브러리 문자열 표의 낱말로 답한다. 그러지 않으면 화면 읽기가 역할 이름을 읽는다.
+    [[nodiscard]] std::u8string_view ax_role_description(std::string_view role, std::u8string_view system) noexcept;
     // 계층 줄의 펼치기·접기를 누름과 따로 낼 것인가다 (iOS의 사용자 지정 동작). 참이면 펼치기, 거짓이면 접기다.
     //  - 행의 누름은 고르기라(`ax_action_request`) 펼침에는 다른 길이 있어야 한다.
     //  - 행이 아니거나 펼침 상태가 없거나 비활성이면 nullopt다.

@@ -160,6 +160,7 @@
         "accessibility_move_right": "오른쪽으로 옮기기",
         "accessibility_move_up": "위로 옮기기",
         "accessibility_move_down": "아래로 옮기기",
+        "accessibility_heading": "제목",
         "system_accent_label": "시스템"
     }
 }

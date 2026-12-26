@@ -155,6 +155,7 @@
         "accessibility_move_right": "Move right",
         "accessibility_move_up": "Move up",
         "accessibility_move_down": "Move down",
+        "accessibility_heading": "heading",
         "system_accent_label": "System"
     }
 }
