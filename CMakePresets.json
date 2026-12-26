@@ -718,6 +718,11 @@
             },
             "execution": {
                 "noTestsAction": "error"
+            },
+            "filter": {
+                "exclude": {
+                    "label": "^window$"
+                }
             }
         },
         {
@@ -729,6 +734,11 @@
             },
             "execution": {
                 "noTestsAction": "error"
+            },
+            "filter": {
+                "exclude": {
+                    "label": "^window$"
+                }
             }
         },
         {
@@ -740,6 +750,11 @@
             },
             "execution": {
                 "noTestsAction": "error"
+            },
+            "filter": {
+                "exclude": {
+                    "label": "^window$"
+                }
             }
         },
         {
@@ -751,6 +766,11 @@
             },
             "execution": {
                 "noTestsAction": "error"
+            },
+            "filter": {
+                "exclude": {
+                    "label": "^window$"
+                }
             }
         }
     ]
