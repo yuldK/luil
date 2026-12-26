@@ -478,7 +478,7 @@ namespace luil::macos {
             // 초점이 선 곳이 이 앱이 그리는 표면(창이나 그 위의 popup)이어야 한다.
             if (interaction.focused_surface.empty() == false && find_surface(interaction.focused_surface) == nullptr && find_popup(interaction.focused_surface) == nullptr)
                 return std::nullopt;
-            return environment_.policy->text_target_of(interaction.focused_input.kind);
+            return text_target_of(interaction.focused_input.kind);
         }
 
         [[nodiscard]] text_input_document committed_document() const override
@@ -504,7 +504,7 @@ namespace luil::macos {
         void post_composition(text_composition_event event) override
         {
             if (environment_.policy != nullptr)
-                dispatch(environment_.policy->make_text_composition_action(event));
+                dispatch(call_app(u8"The text composition policy threw an exception.", [&] { return environment_.policy->make_text_composition_action(event); }));
         }
 
         // 읽기 전용 칸에 가는 편집은 버린다 (Win32 `surface_tsf_host::post_edit`과 같다). `apply_text_edit`은 읽기 전용을 모른다.
@@ -512,8 +512,7 @@ namespace luil::macos {
         {
             if (focused_text_target() == request.target && committed_document().read_only)
                 return;
-            if (environment_.policy != nullptr)
-                dispatch(environment_.policy->make_text_edit_action(request));
+            dispatch(make_edit_action(request));
         }
 
         // --- 시작과 끝 ---
@@ -3399,7 +3398,7 @@ namespace luil::macos {
             callbacks.text_target = [state](const ui_element_kind kind) -> std::optional<text_input_target> {
                 if (state->target == nullptr || state->target->environment_.policy == nullptr)
                     return std::nullopt;
-                return state->target->environment_.policy->text_target_of(kind);
+                return state->target->text_target_of(kind);
             };
             callbacks.text_edit = [state](text_edit_request request) {
                 if (state->target != nullptr)
@@ -4542,6 +4541,20 @@ namespace luil::macos {
             post_edit(std::move(request));
         }
 
+        // 요소 종류가 받는 편집의 대상이다. 앱의 policy가 던지면 텍스트 칸이 아닌 것으로 본다.
+        [[nodiscard]] std::optional<text_input_target> text_target_of(const ui_element_kind kind) const
+        {
+            return call_app(u8"The text target policy threw an exception.", [&] { return environment_.policy->text_target_of(kind); });
+        }
+
+        // 편집을 옮긴 앱의 동작이다. policy가 던지면 그 편집은 버려진다 (`interaction_policy::make_text_edit_action`의 약속).
+        [[nodiscard]] input_action make_edit_action(const text_edit_request& request) const
+        {
+            if (environment_.policy == nullptr)
+                return {};
+            return call_app(u8"The text edit policy threw an exception.", [&] { return environment_.policy->make_text_edit_action(request); });
+        }
+
         void dispatch(input_action action)
         {
             if (host_ == nullptr)
@@ -4606,8 +4619,8 @@ namespace luil::macos {
                 if ([board setString:text forType:NSPasteboardTypeString])
                 {
                     note_clipboard_written();
-                    if (const auto edit { complete_text_copy(*copy, true) }; edit && environment_.policy != nullptr)
-                        dispatch(environment_.policy->make_text_edit_action(*edit));
+                    if (const auto edit { complete_text_copy(*copy, true) }; edit)
+                        dispatch(make_edit_action(*edit));
                 }
             }
                 return;
@@ -4658,7 +4671,7 @@ namespace luil::macos {
             edit.target = paste->target;
             edit.command = text::text_edit_command::insert;
             edit.text = std::move(text);
-            dispatch(environment_.policy->make_text_edit_action(edit));
+            dispatch(make_edit_action(edit));
         }
 
         // 상한을 넘은 붙여넣기다. 일부만 넣지 않는다. 넣지 않은 까닭은 앱이 알린다.
