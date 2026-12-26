@@ -87,7 +87,7 @@ Skia 패키지와 설치한 luil 라이브러리는 ASan 없이 지은 것이다
 - Skia의 `SkTArray`는 ASan으로 컴파일하면 멤버가 하나 늘어, 그것을 품은 형의 크기와 멤버 자리가 라이브러리와 달라진다. 링크는 되고 실행 중에 남의 자리를 읽는다. 함수는 [skia_asan_layout.h](../../cmake/compiler/skia_asan_layout.h)를 그 target의 모든 소스 맨 앞에 들여 배치를 맞춘다.
 - 표준 라이브러리의 컨테이너 주석이 켜진 개체는 꺼진 라이브러리와 링크되지 않는다 (LNK2038). 함수는 `_DISABLE_STL_ANNOTATION`을 정의한다. 그래서 `vector`의 size와 capacity 사이를 읽는 오류는 잡지 못한다.
 
-컴파일 옵션은 소비자가 건다. 패키지 구성은 그 옵션을 알 수 없어 자동으로 붙이지 않는다. 함수가 받는 target은 luil이나 Skia를 링크해 Skia의 include 경로를 가진 것이다. luil을 링크하지 않는 ASan target이 같은 실행 파일에 들면 거기에는 `_DISABLE_STL_ANNOTATION`만 정의한다. `add_subdirectory`로 들이며 luil까지 계측하면 `luil_match_skia_asan_layout(luil::skia)`도 불러 luil의 소스에 같은 것을 건다. Debug의 `/RTC1`은 `/fsanitize=address`와 함께 설 수 없으므로 최적화한 구성에서 건다.
+컴파일 옵션은 소비자가 건다. 패키지 구성은 그 옵션을 알 수 없어 자동으로 붙이지 않는다. 함수가 받는 target은 luil이나 Skia를 링크해 Skia의 include 경로를 가진 것이다. luil을 링크하지 않고 Skia만 링크한 target에는 `/utf-8`도 건다. 들이는 헤더가 UTF-8이고 `/utf-8`은 luil의 target이 전하므로, 없으면 시스템 코드 페이지에 따라 C4819 경고가 난다. luil을 링크하지 않는 ASan target이 같은 실행 파일에 들면 거기에는 `_DISABLE_STL_ANNOTATION`만 정의한다. `add_subdirectory`로 들이며 luil까지 계측하면 `luil_match_skia_asan_layout(luil::skia)`도 불러 luil의 소스에 같은 것을 건다. Debug의 `/RTC1`은 `/fsanitize=address`와 함께 설 수 없으므로 최적화한 구성에서 건다.
 
 ## 제3자 고지
 
