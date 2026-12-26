@@ -162,7 +162,10 @@ namespace luil::macos {
         }
         // 그 칸으로 보낸 것이 모두 처리됐다. 답의 글이 우연히 처음 글과 같아도 더 기다리지 않는다.
         if (settled && pending_.has_value() && pending_->field == key_->field)
+        {
+            release_unanswered(pending_->inputs.size(), committed, now);
             pending_.reset();
+        }
 
         const std::optional<std::u8string_view> base_text { base != nullptr ? std::optional<std::u8string_view> { base->text } : std::nullopt };
         const bool own { advance(field, committed, now, base_text) };
@@ -288,20 +291,47 @@ namespace luil::macos {
         return true;
     }
 
-    void committed_shadow::release(const std::size_t first, const std::size_t last, const text_input_document& committed, const std::chrono::steady_clock::time_point now)
+    void committed_shadow::release(const std::span<const sent_input> edits, const text_input_document& committed, const std::chrono::steady_clock::time_point now)
     {
         constexpr std::size_t released_limit { 32 };
-        const auto begin { pending_->inputs.begin() + static_cast<std::ptrdiff_t>(first) };
-        const auto end { pending_->inputs.begin() + static_cast<std::ptrdiff_t>(last) };
         if (accepts_late_answer(pending_->field, now) == false)
-            released_ = released_wait { .field = pending_->field, .first = begin->sequence };
+            released_ = released_wait { .field = pending_->field, .first = edits.front().sequence };
         std::vector<sent_input>& inputs { released_->inputs };
-        inputs.insert(inputs.end(), begin, end);
+        inputs.insert(inputs.end(), edits.begin(), edits.end());
         if (inputs.size() > released_limit)
             inputs.erase(inputs.begin(), inputs.end() - static_cast<std::ptrdiff_t>(released_limit));
         released_->last = inputs.back().sequence;
         released_->ground = committed;
         released_->deadline = now + acknowledge_wait;
+    }
+
+    void committed_shadow::release_unanswered(const std::size_t count, const text_input_document& committed, const std::chrono::steady_clock::time_point now)
+    {
+        if (awaiting_key(pending_->field) == false)
+            return;
+        const std::span<const sent_input> inputs { std::span { pending_->inputs }.first(count) };
+        // 번호가 없으면 키가 바꾼 글과 확정이 든 글이 갈리지 않는다. caret 앞에 보낸 글이 차례로 있으면 거기까지는 이미 적용됐다.
+        std::size_t landed { 0 };
+        if (committed.applied_sequence == 0)
+        {
+            const std::u8string_view before { std::u8string_view { committed.text }.substr(0, committed.caret) };
+            std::u8string sent {};
+            for (std::size_t index { 0 }; index < inputs.size(); ++index)
+            {
+                const std::optional<change>& edit { inputs[index].edit };
+                if (edit.has_value() == false || edit->command != text::text_edit_command::insert)
+                    break;
+                sent += edit->text;
+                if (before.ends_with(sent))
+                    landed = index + 1;
+            }
+        }
+        std::vector<sent_input> unanswered {};
+        for (const sent_input& input : inputs.subspan(landed))
+            if (input.sequence > committed.applied_sequence)
+                unanswered.push_back(input);
+        if (unanswered.empty() == false)
+            release(unanswered, committed, now);
     }
 
     void committed_shadow::rebase(const std::size_t done, const text_input_document& committed)
@@ -364,6 +394,7 @@ namespace luil::macos {
         // 답이 모두 왔다. 남겨 두면 그 뒤에 앱이 초안을 새로 지어 번호가 0으로 돌아간 것을 답이 아직인 0으로 읽는다.
         if (answered == inputs.size())
         {
+            release_unanswered(answered, committed, now);
             pending_.reset();
             return explained;
         }
@@ -381,7 +412,7 @@ namespace luil::macos {
         const bool released { done != answered };
         if (released)
         {
-            release(answered, done, committed, now);
+            release(std::span { inputs }.subspan(answered, done - answered), committed, now);
             pending_->uneven = true;
         }
         if (done == inputs.size())
@@ -450,6 +481,7 @@ namespace luil::macos {
         // 놓은 편집이 있으면 답으로 온 글이 보낸 글과 다를 수 있다. 덜어 내는 것은 새 tree를 맞출 때 한다 (`advance_pending`).
         if (current.answered != 0 && pending_->uneven == false)
         {
+            release_unanswered(current.answered, committed, now);
             pending_->inputs.erase(pending_->inputs.begin(), pending_->inputs.begin() + static_cast<std::ptrdiff_t>(current.answered));
             pending_->seen_text = committed.text;
             pending_->seen_sequence = committed.applied_sequence;

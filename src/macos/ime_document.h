@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -211,8 +212,11 @@ namespace luil::macos {
         [[nodiscard]] bool advance_pending(const text_field& field, const text_input_document& committed, std::chrono::steady_clock::time_point now, std::optional<std::u8string_view> base, bool late);
         // `inputs`의 앞 `answered`개의 답으로 온 글이 그 입력과 놓은 편집만으로 설명되는가다.
         [[nodiscard]] bool explains(const text_input_document& committed, std::size_t answered) const;
-        // `inputs`의 [first, last)를 놓은 것으로 적는다.
-        void release(std::size_t first, std::size_t last, const text_input_document& committed, std::chrono::steady_clock::time_point now);
+        // 기다리던 편집을 놓은 것으로 적는다. 모두 번호가 있고 하나는 넘는다.
+        void release(std::span<const sent_input> edits, const text_input_document& committed, std::chrono::steady_clock::time_point now);
+        // 처리된 `inputs`의 앞 `count`개를 덜어 내기 전에 부른다. 답을 모르는 입력과 함께 처리돼 답을 보지 못한 편집을 놓은 것으로 적는다.
+        //  - 앱이 편집을 받아 두고 나중에 적용하면 그 입력의 답보다 늦게 온다. 적어 두어야 앱이 바꾼 글과 갈린다.
+        void release_unanswered(std::size_t count, const text_input_document& committed, std::chrono::steady_clock::time_point now);
         // `inputs`의 앞 `done`개를 덜어 내고 나머지를 `committed` 위에 다시 얹는다.
         void rebase(std::size_t done, const text_input_document& committed);
         // 놓은 편집의 답을 아직 받는가다.
