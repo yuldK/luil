@@ -184,7 +184,8 @@ namespace luil {
         // 놓지 못한 임시 파일을 지운다.
         //  - 대상에서 옮긴 ACL이 삭제를 막으면 이름 바꾸기와 함께 `unlink`도 거절된다. ACL을 걷고 다시 지운다 (`chmod -N`과
         //    같은 길). 그러지 않으면 저장할 때마다 임시 파일이 하나씩 남는다.
-        //  - ACL을 걷는 호출은 macOS에서만 쓴다. iOS SDK가 내놓는지 문서에 없다.
+        //  - iOS SDK에는 `chmodx_np`가 없어 같은 일을 Core Foundation의 파일 보안 속성으로 한다. ACL만 담아 보내므로 권한은 그대로다.
+        //  - 걷지 못하면(ACL이 속성·보안 쓰기까지 막는다) 임시 파일이 남는다.
         void discard_temporary(const std::string& temporary) noexcept
         {
             if (::unlink(temporary.c_str()) == 0)
@@ -195,9 +196,18 @@ namespace luil {
                 return;
             const bool cleared { ::filesec_set_property(security, FILESEC_ACL, _FILESEC_REMOVE_ACL) == 0 && ::chmodx_np(temporary.c_str(), security) == 0 };
             ::filesec_free(security);
+#else
+            const CFURLRef url { CFURLCreateFromFileSystemRepresentation(kCFAllocatorDefault, reinterpret_cast<const UInt8*>(temporary.data()), static_cast<CFIndex>(temporary.size()), false) };
+            const CFFileSecurityRef security { CFFileSecurityCreate(kCFAllocatorDefault) };
+            const bool ready { url != nullptr && security != nullptr && CFFileSecuritySetAccessControlList(security, kCFFileSecurityRemoveACL) != 0 };
+            const bool cleared { ready && CFURLSetResourcePropertyForKey(url, kCFURLFileSecurityKey, security, nullptr) != 0 };
+            if (security != nullptr)
+                CFRelease(security);
+            if (url != nullptr)
+                CFRelease(url);
+#endif
             if (cleared)
                 static_cast<void>(::unlink(temporary.c_str()));
-#endif
         }
     }
 
