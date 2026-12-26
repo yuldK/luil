@@ -2528,3 +2528,25 @@ TEST_CASE("macOS IME follows held commits when the app is partway through the on
     }
     CHECK(host.discarded == 0);
 }
+
+// 확정과 조합 표시가 앱의 inbox에 들지 못했다. 앞서 보낸 붙여넣기의 표는 그대로 안다.
+TEST_CASE("macOS IME keeps waiting for a paste when the messages behind it are refused", "[macos][ime][keys]")
+{
+    using luil::macos::composition_step;
+    using luil::macos::committed_shadow;
+
+    committed_shadow shadow {};
+    const luil::text_input_document before { u8"말", 3, 3 };
+    shadow.note_unnumbered(name_field, 1);
+    const std::uint64_t sent { shadow.record(name_field, { u8"말가", 6, 6 }, start, before, before.text) };
+    shadow.note_sent(sent, 0);
+    const luil::text_input_document base { shadow.resolve(name_field, before, start) };
+    REQUIRE(base.text == u8"말가");
+    shadow.note_message(0);
+    REQUIRE(shadow.settle(name_field, &base, before, 0, start).step == composition_step::keep);
+
+    const luil::text_input_document pasted { u8"말붙임", 9, 9 };
+    const luil::macos::composition_change change { shadow.settle(name_field, &base, pasted, 1, start) };
+    CHECK(change.step == composition_step::follow);
+    CHECK(change.document.text == pasted.text);
+}

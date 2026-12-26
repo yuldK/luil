@@ -111,8 +111,9 @@ namespace luil::macos {
         if (sequence == 0 || sent == pending_->inputs.end())
             return;
         sent->ticket = ticket;
-        // 키의 답을 모른 채 지은 글이다. 이 편집의 답까지 와야 그림자와 앱의 글이 다시 맞는다.
-        if (awaiting_key(pending_->field) && key_->key == 0)
+        // 키의 답을 모른 채 지은 글이다. 이 편집의 답까지 와야 그림자와 앱의 글이 다시 맞는다. 표가 없으면 이미 아는 키의 표를
+        // 지우지 않는다.
+        if (ticket != 0 && awaiting_key(pending_->field) && key_->key == 0)
             key_->message = ticket;
     }
 
