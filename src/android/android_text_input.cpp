@@ -590,9 +590,12 @@ namespace luil::android {
             return;
         if (over_limit_ || host_->committed_document().read_only)
             return;
-        finish_composition();
+        const bool kept { finish_composition() };
         report_over_limit();
-        send(document_);
+        if (kept)
+            send(document_);
+        else
+            restore_dropped();
     }
 
     void ime_session::accept_clean(const ime_state& state)
@@ -614,9 +617,8 @@ namespace luil::android {
         const bool was_composing { composing_ };
         composing_ = false;
         const text_input_document document { state.text, caret, anchor };
-        if (document != document_)
-            // 조합 없이 IME가 곧바로 쓴 글이거나 조합이 끝난 글이다. 확정된 글이므로 초안으로 보낸다.
-            post_document(document, (was_composing && composition_written_) || document.text != document_.text);
+        // 조합 없이 IME가 곧바로 쓴 글이거나 조합이 끝난 글이다. 확정된 글이므로 초안으로 보낸다.
+        const bool kept { document == document_ || post_document(document, (was_composing && composition_written_) || document.text != document_.text) };
         if (was_composing)
         {
             text_composition_event clear {};
@@ -624,6 +626,8 @@ namespace luil::android {
             clear.composing = false;
             host_->post_composition(std::move(clear));
         }
+        if (kept == false)
+            restore_dropped();
     }
 
     ime_session::single_line_change ime_session::fit_single_line(const std::u8string_view before, ime_state& state)
@@ -708,42 +712,53 @@ namespace luil::android {
         return target_;
     }
 
-    void ime_session::finish_composition()
+    bool ime_session::finish_composition()
     {
         if (composing_ == false || target_.has_value() == false)
-            return;
+            return true;
         composing_ = false;
         // 조합 중이던 글을 그대로 확정한다 (TSF가 초점 상실에서 하는 것과 같다).
-        post_document(composed_, composition_written_);
+        const bool kept { post_document(composed_, composition_written_) };
         text_composition_event clear {};
         clear.target = *target_;
         clear.composing = false;
         host_->post_composition(std::move(clear));
+        return kept;
     }
 
     void ime_session::commit_composition()
     {
         if (composing_ == false)
             return;
-        finish_composition();
-        send(document_);
+        if (finish_composition())
+            send(document_);
+        else
+            restore_dropped();
     }
 
-    void ime_session::post_document(const text_input_document& document, const bool written)
+    void ime_session::restore_dropped()
     {
-        const text_input_document base { std::exchange(document_, document) };
+        send(document_);
+        if (platform_.restart)
+            platform_.restart();
+    }
+
+    bool ime_session::post_document(const text_input_document& document, const bool written)
+    {
+        // 앞서 물은 답과 다를 수 있다. 보내지 않을 글을 `document_`로 삼으면 다음 확정이 앱에 없는 바탕을 싣고 가 거절된다.
         if (host_->committed_document().read_only)
-            return;
+            return false;
+        const text_input_document base { std::exchange(document_, document) };
         const std::uint64_t sequence { edit_sequence.fetch_add(1, std::memory_order_relaxed) + 1 };
         if (overlay_.active())
         {
             std::optional<text_edit_request> edit { overlay_.commit(document, sequence, written) };
             if (edit.has_value() == false)
-                return;
+                return true;
             edit->target = *target_;
             host_->post_edit(std::move(*edit));
             overlay_.note_sent(host_->posted_ticket());
-            return;
+            return true;
         }
         text_edit_request edit {};
         edit.target = *target_;
@@ -767,6 +782,7 @@ namespace luil::android {
         answer_deadline_ = std::chrono::steady_clock::now() + answer_wait;
         host_->post_edit(std::move(edit));
         pending_edits_.back().ticket = host_->posted_ticket();
+        return true;
     }
 
     void ime_session::report_over_limit()
