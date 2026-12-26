@@ -209,6 +209,7 @@ namespace luil {
     public:
         // 주 창의 네이티브 표면을 앱이 소유할 자리다 (media_player). HWND(macOS는 `NSWindow*`)를 void*로 받으며 보관은 UI thread만 한다.
         // on_started 앞에 한 번 오고, on_native_window_destroying에서 반드시 놓는다.
+        // 던지면 `on_started`와 같이 예외가 `run_application…`을 부른 쪽으로 나간다.
         virtual void on_native_window_created(app_host& host, void* window)
         {
             static_cast<void>(host);

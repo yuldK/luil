@@ -104,6 +104,7 @@ namespace luil {
 
         // 창(표면)과 host가 준비된 직후다 (이벤트 루프 전).
         // 시작 메시지(글꼴 목록, 시작 문서 열기 등)를 여기서 게시한다.
+        //  - 던지면 예외가 `run_application…`을 부른 쪽으로 나간다. iOS는 거두고 진단만 남긴다.
         virtual void on_started(app_host& host)
         {
             static_cast<void>(host);
@@ -137,6 +138,7 @@ namespace luil {
         // input thread가 요청한 앱 UI 명령이다 (파일 dialog, shell 실행 등).
         //  - 안에서 모달을 돌려도 된다. 그 사이 창이 닫히거나 세션이 끝나도 `host`는 이 함수가 돌아올 때까지 유효하고,
         //    멈춘 뒤에 게시한 것은 버려진다.
+        //  - 던지면 진단을 남기고 그 명령만 버린다.
         virtual void execute_app_ui_command(app_host& host, const app_ui_command& command)
         {
             static_cast<void>(host);
