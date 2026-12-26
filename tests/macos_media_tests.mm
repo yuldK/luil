@@ -18,6 +18,7 @@
 #include <fstream>
 #include <functional>
 #include <limits>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -711,4 +712,132 @@ TEST_CASE("media: a video surface follows set_video_bounds above its siblings an
     CHECK(surface.superview == nil);
     CHECK(container.subviews.count == 2);
     [window close];
+}
+
+TEST_CASE("video frames: a closed frame player can be destroyed on another thread", "[macos][media]")
+{
+    const scratch_folder folder {};
+    const std::filesystem::path clip { folder.path() / "clip.mp4" };
+    REQUIRE(write_video(clip, 12));
+    auto player { std::make_unique<luil::win32::video_frame_player>() };
+    player->open(clip);
+    REQUIRE(pump_until([&] {
+        player->update();
+        return player->needs_tick() == false;
+    }));
+    REQUIRE(player->state() == luil::win32::media_state::ready);
+    player->play();
+    player->close();
+    std::thread { [owned = std::move(player)]() mutable { owned.reset(); } }.join();
+    // 끝 알림을 뗐으므로 뒤에 오는 것이 없다.
+    static_cast<void>(pump_until([] { return false; }, 700ms));
+}
+
+TEST_CASE("media: stopping while opening and destroying while playing deliver nothing later", "[macos][media]")
+{
+    using luil::win32::media_state;
+    const scratch_folder folder {};
+    const std::filesystem::path clip { folder.path() / "clip.mp4" };
+    REQUIRE(write_video(clip, 48));
+    std::u8string error {};
+    {
+        media_log log {};
+        auto player { luil::win32::media_player::create(log.config(), error) };
+        REQUIRE(player != nullptr);
+        REQUIRE(player->open(text(clip), error));
+        player->stop();
+        const auto count { log.snapshot().size() };
+        static_cast<void>(pump_until([] { return false; }, 300ms));
+        CHECK(log.snapshot().size() == count);
+    }
+    {
+        media_log log {};
+        auto player { luil::win32::media_player::create(log.config(), error) };
+        REQUIRE(player != nullptr);
+        REQUIRE(player->volume(0.0f, true, error));
+        REQUIRE(player->open(text(clip), error));
+        REQUIRE(pump_until([&] { return log.saw(media_state::ready); }));
+        REQUIRE(player->play(error));
+        REQUIRE(pump_until([&] { return log.saw(media_state::playing); }));
+        player.reset();
+        const auto count { log.snapshot().size() };
+        // 끝까지 갔을 시간보다 오래 본다.
+        static_cast<void>(pump_until([] { return false; }, 2500ms));
+        CHECK(log.snapshot().size() == count);
+    }
+}
+
+TEST_CASE("media: a failed open stops the source that was playing and a later open plays again", "[macos][media]")
+{
+    using luil::win32::media_state;
+    const scratch_folder folder {};
+    const std::filesystem::path clip { folder.path() / "clip.mp4" };
+    REQUIRE(write_video(clip, 240));
+    media_log log {};
+    std::u8string error {};
+    auto player { luil::win32::media_player::create(log.config(), error) };
+    REQUIRE(player != nullptr);
+    REQUIRE(player->volume(0.0f, true, error));
+    REQUIRE(player->open(text(clip), error));
+    REQUIRE(pump_until([&] { return log.saw(media_state::ready); }));
+    REQUIRE(player->play(error));
+    REQUIRE(pump_until([&] { return player->snapshot().position > 200ms; }));
+
+    REQUIRE(player->open(text(folder.path() / "missing.mp4"), error));
+    REQUIRE(pump_until([&] { return log.saw(media_state::failed); }));
+    const auto failed { player->snapshot() };
+    CHECK(failed.state == media_state::failed);
+    CHECK_FALSE(failed.error.empty());
+    const auto failed_at { log.snapshot().size() };
+    static_cast<void>(pump_until([] { return false; }, 700ms));
+    CHECK(player->snapshot().position == failed.position);
+    CHECK(log.snapshot().size() == failed_at);
+
+    // 뗀 원본은 조작으로도 되살아나지 않는다.
+    static_cast<void>(player->play(error));
+    static_cast<void>(pump_until([] { return false; }, 700ms));
+    CHECK(player->snapshot().position == failed.position);
+    CHECK(player->snapshot().state == media_state::failed);
+
+    const auto count = [&log](const media_state state) { return std::ranges::count_if(log.snapshot(), [state](const luil::win32::media_event& event) { return event.state == state; }); };
+    const auto readied { count(media_state::ready) };
+    const auto failures { count(media_state::failed) };
+    REQUIRE(player->open(text(clip), error));
+    REQUIRE(pump_until([&] { return count(media_state::ready) > readied; }));
+    // 까닭은 다음 원본으로 넘어가지 않는다.
+    const auto reopened { player->snapshot() };
+    CHECK(reopened.state == media_state::ready);
+    CHECK(reopened.native_error == 0);
+    CHECK(reopened.error.empty());
+    REQUIRE(player->play(error));
+    REQUIRE(pump_until([&] { return player->snapshot().state == media_state::playing && player->snapshot().position > 100ms; }));
+    CHECK(count(media_state::failed) == failures);
+    player->stop();
+}
+
+TEST_CASE("media: replacing a source at its end never reports the old source on the new one", "[macos][media]")
+{
+    using luil::win32::media_state;
+    const scratch_folder folder {};
+    const std::filesystem::path clip { folder.path() / "clip.mp4" };
+    REQUIRE(write_video(clip, 12));
+    media_log log {};
+    std::u8string error {};
+    auto player { luil::win32::media_player::create(log.config(), error) };
+    REQUIRE(player != nullptr);
+    REQUIRE(player->volume(0.0f, true, error));
+    for (int round { 0 }; round < 10; ++round)
+    {
+        REQUIRE(player->open(text(clip), error));
+        const auto opened { log.snapshot().size() };
+        REQUIRE(pump_until([&] { return log.snapshot().size() > opened; }));
+        // 앞 원본이 끝나던 참이어도 새 원본의 첫 사건은 준비됨이다.
+        REQUIRE(log.snapshot()[opened].state == media_state::ready);
+        const auto duration { player->snapshot().duration };
+        REQUIRE(player->seek(duration - std::min(duration, std::chrono::milliseconds { 60 }), error));
+        REQUIRE(player->play(error));
+        // 끝을 걸쳐 조금씩 다른 때에 갈아 끼운다.
+        static_cast<void>(pump_until([] { return false; }, std::chrono::milliseconds { 40 + round * 15 }));
+    }
+    player->stop();
 }

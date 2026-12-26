@@ -22,7 +22,7 @@
 // `video_frame_player`의 macOS 몸이다 (video-playback-design.md의 "macOS"). AVPlayer와 AVPlayerItemVideoOutput이다.
 //  - 재생·소리·시계는 AVPlayer가 한다 (Windows의 Media Engine 자리). 앱은 `update`에서 지금 표시할 장을 BGRA로 받아
 //    불변 `ui_image`로 옮긴다. 장의 시각은 AVPlayer 항목 시계의 표시 시각이다.
-//  - 만든 thread(앱의 논리 thread)에서 조작과 소멸까지 한다. 알림(KVO)은 쓰지 않고 `update`가 상태를 읽는다.
+//  - `open`한 thread(앱의 논리 thread)에서 조작하고 닫는다. 닫은 뒤에는 어느 thread에서 없애도 된다. 알림(KVO)은 쓰지 않고 `update`가 상태를 읽는다.
 //    끝 알림 하나만 아무 thread에서 와서 원자 값을 세운다.
 //  - 긴 변을 1,920픽셀로 줄이는 규칙은 Windows와 같다. 열린 뒤 크기를 알면 그 크기로 장을 받는 출력으로 바꾼다.
 namespace luil::win32 {
