@@ -164,6 +164,8 @@ namespace luil::ios {
         struct wake_state
         {
             std::atomic<bool> scheduled { false };
+            // input thread가 마지막으로 처리한 입력의 표다 (`app_host::config::wake::key_report`). input thread가 쓰고 메인 thread가 읽는다.
+            std::atomic<std::uint64_t> reported_input { 0 };
             // 메인 thread만 읽고 쓴다.
             application* target { nullptr };
         };
@@ -451,6 +453,9 @@ namespace luil::ios {
 
         void post_composition(text_composition_event event) override
         {
+            shown_composition_.reset();
+            if (event.composing)
+                shown_composition_ = event;
             if (environment_.policy != nullptr)
                 dispatch(call_app(u8"The text composition policy threw an exception.", [&] { return environment_.policy->make_text_composition_action(event); }));
         }
@@ -519,6 +524,19 @@ namespace luil::ios {
             dispatch(make_edit_action(request));
         }
 
+        [[nodiscard]] std::uint64_t posted_ticket() const override
+        {
+            return host_ != nullptr ? host_->posted_app_message_ticket() : 0;
+        }
+
+        // `committed_document`가 집은 tree의 표다. popup의 tree는 frame의 목록에서 온다.
+        [[nodiscard]] std::uint64_t handled_ticket() const override
+        {
+            if (host_ == nullptr)
+                return 0;
+            return host_->acquire_interaction().focused_surface.empty() ? host_->acquired_tree_ticket() : overlay_frame_ticket_;
+        }
+
         // --- 시작과 끝 ---
 
         // 앱이 시작을 마치기 전이다 (`application:willFinishLaunchingWithOptions:`). host를 세운다.
@@ -568,6 +586,11 @@ namespace luil::ios {
             host_config.wake.app_ui_command = [signal] { static_cast<void>(signal()); };
             host_config.wake.clipboard = [signal] { static_cast<void>(signal()); };
             host_config.wake.capture = [signal] { static_cast<void>(signal()); };
+            // 표를 단 키와 글자를 input thread가 처리했다. 처리는 표의 차례대로라 마지막 표만 남긴다.
+            host_config.wake.key_report = [wake, signal](const std::uint64_t ticket, const bool) {
+                wake->reported_input.store(ticket);
+                static_cast<void>(signal());
+            };
             apply_interaction_preferences(host_config.interaction, config_.interaction);
             // iOS에는 두 번 누름 간격 설정이 없다. UIKit의 두 번 탭 인식기와 같은 값이다.
             host_config.interaction.double_click_time = std::chrono::milliseconds { 350 };
@@ -1172,8 +1195,24 @@ namespace luil::ios {
             document.text = macos::from_ns_string(text);
             document.caret = android::utf8_offset_from_utf16(document.text, static_cast<std::int32_t>(NSMaxRange(selection)));
             document.anchor = android::utf8_offset_from_utf16(document.text, static_cast<std::int32_t>(selection.location));
-            const std::size_t begin { android::utf8_offset_from_utf16(document.text, static_cast<std::int32_t>(range.location)) };
-            const std::size_t end { android::utf8_offset_from_utf16(document.text, static_cast<std::int32_t>(NSMaxRange(range))) };
+            std::size_t begin { android::utf8_offset_from_utf16(document.text, static_cast<std::int32_t>(range.location)) };
+            std::size_t end { android::utf8_offset_from_utf16(document.text, static_cast<std::int32_t>(NSMaxRange(range))) };
+            // 먼저 누른 키의 답을 기다리는 동안 조합은 view의 문서가 아니라 앱의 글 위에 보인다 (`composition_overlay`). 그 글에서 잰다.
+            //  - 조합 밖의 글은 조합의 가까운 끝으로 답한다.
+            const NSRange marked { [view_ luilMarked] };
+            if (shown_composition_.has_value() && marked.location != NSNotFound && shown_composition_->text != document.text)
+            {
+                const text_composition_event& shown { *shown_composition_ };
+                const std::size_t composed { android::utf8_offset_from_utf16(document.text, static_cast<std::int32_t>(marked.location)) };
+                const auto place = [&shown, composed](const std::size_t offset) {
+                    return std::min(shown.composing_begin + offset - std::min(offset, composed), shown.composing_end);
+                };
+                begin = place(begin);
+                end = place(end);
+                document.text = shown.text;
+                document.caret = shown.caret;
+                document.anchor = shown.caret;
+            }
             const std::optional<rect_f> span { text_rect(document, begin, end) };
             if (span.has_value() == false || scale_ <= 0.0f)
                 return CGRectNull;
@@ -1901,7 +1940,8 @@ namespace luil::ios {
             std::optional<std::chrono::steady_clock::time_point> wake { update_deadline_ };
             if (const auto deadline { focus_tracker_.deadline() }; deadline.has_value())
                 wake = wake.has_value() ? std::min(*wake, *deadline) : *deadline;
-            if (const auto deadline { ime_ != nullptr ? ime_->focus_wait_deadline() : std::nullopt }; deadline.has_value())
+            // 글을 답하던 칸이 던졌으면 입력기를 맞추지 않아(`pump`) 지난 기한이 남는다. 걸면 쉬지 않고 깬다.
+            if (const auto deadline { ime_ != nullptr && focused_text_.interrupted() == false ? ime_->focus_wait_deadline() : std::nullopt }; deadline.has_value())
                 wake = wake.has_value() ? std::min(*wake, *deadline) : *deadline;
             if (wake == timer_deadline_)
                 return;
@@ -1928,11 +1968,17 @@ namespace luil::ios {
         {
             if (host_ == nullptr)
                 return;
+            // 키가 낸 클립보드 요청은 그 키의 알림보다 먼저 큐에 있다. 요청을 처리한 뒤에 알려야 붙여넣은 글까지 기다린다.
+            const std::uint64_t reported { wake_->reported_input.load() };
             for (const ui_command command : host_->take_ui_commands())
                 execute_command(command);
             // 미뤄 둔 명령을 먼저, 이어서 host의 큐를 비운다. 명령 안의 run loop가 다시 들어올 수 있어 목록을 옮겨 놓고 돈다.
+            const bool submitted { std::exchange(deferred_submit_, false) };
             for (const app_ui_command& command : std::exchange(deferred_app_commands_, {}))
                 execute_app_command(command);
+            // 칸의 확정 동작이 낸 명령이 앱의 글을 바꾸는 메시지를 이제 보냈을 수 있다.
+            if (submitted)
+                note_posted_edit();
             for (const app_ui_command& command : host_->take_app_ui_commands())
                 execute_app_command(command);
             // 명령이 도는 사이에 앱이 끝났으면 남은 요청을 버린다.
@@ -1942,6 +1988,8 @@ namespace luil::ios {
                 execute_clipboard(request);
             for (capture_command& request : host_->take_capture_requests())
                 std::visit([this](auto&& value) { dispatch(input_action { std::move(value) }); }, std::move(request));
+            if (ime_ != nullptr)
+                ime_->note_input_report(reported);
         }
 
         // 창 하나가 화면을 덮고 앱은 스스로 끝나지 않으므로 창 명령은 편집 메뉴만 뜻이 있다.
@@ -2120,7 +2168,10 @@ namespace luil::ios {
                     return;
                 note_clipboard_written();
                 if (const auto edit { complete_text_copy(*copy, true) }; edit)
+                {
                     dispatch(make_edit_action(*edit, u8"The cut policy threw an exception."));
+                    note_posted_edit();
+                }
                 return;
             }
             if (const auto* const data { std::get_if<clipboard_data_copy_request>(&request) }; data != nullptr)
@@ -2160,6 +2211,7 @@ namespace luil::ios {
             edit.command = text::text_edit_command::insert;
             edit.text = std::move(text);
             dispatch(make_edit_action(edit));
+            note_posted_edit();
         }
 
         // 상한을 넘은 붙여넣기다. 일부만 넣지 않는다. 넣지 않은 까닭은 앱이 알린다.
@@ -2211,9 +2263,30 @@ namespace luil::ios {
                     // 내린 키보드는 첫 응답자를 되찾는 것만으로 서지 않는다 (`on_keyboard_hidden`).
                     if (const auto* const released { std::get_if<pointer_released_event>(&value) }; released != nullptr)
                         request_keyboard_at(released->surface, released->x, released->y);
-                    host_->post_raw_input(std::move(value));
+                    post_ticketed_input(std::move(value));
                 }
             }
+        }
+
+        // 글을 바꿀 수 있는 입력(키, 글자)에 표를 달아 보내고 IME에도 알린다. 그 답이 돌아오기 전에 시작한 조합을 앱이 바꾼
+        // 글로 보고 버리지 않는다. 다른 입력은 그대로 보낸다.
+        void post_ticketed_input(raw_input_event event)
+        {
+            std::uint64_t ticket { 0 };
+            if (auto* const key { std::get_if<key_pressed_event>(&event) }; key != nullptr)
+                ticket = key->report_ticket = ++last_input_ticket_;
+            else if (auto* const character { std::get_if<character_typed_event>(&event) }; character != nullptr)
+                ticket = character->report_ticket = ++last_input_ticket_;
+            host_->post_raw_input(std::move(event));
+            if (ime_ != nullptr)
+                ime_->note_key(ticket);
+        }
+
+        // 글을 바꾸는 메시지를 앱에 곧바로 보낸 뒤다.
+        void note_posted_edit()
+        {
+            if (ime_ != nullptr)
+                ime_->note_posted_edit();
         }
 
         // 터치 하나를 추적기의 표본으로 옮긴다. 좌표는 안전 영역 원점을 뺀 tree의 물리 픽셀이다.
@@ -2489,16 +2562,23 @@ namespace luil::ios {
             {
                 const auto submit = [element] { return element->config().submit(ui_action_context { element->id() }); };
                 for (input_action& action : call_app(u8"The submit handler threw an exception.", submit))
+                {
+                    // 앱 UI 명령은 다음 차례에 돈다. 그 명령이 보낼 메시지는 돈 뒤에 알린다 (`execute_host_commands`).
+                    if (std::holds_alternative<app_ui_command>(action))
+                        deferred_submit_ = true;
                     dispatch(std::move(action));
+                }
+                // 보내고 칸을 비우는 동작이면 앱이 글을 바꾼다. 그 답이 오기 전에 시작한 조합을 버리지 않게 한다.
+                note_posted_edit();
                 return;
             }
             const text_input_action action { input_options().action };
             if (action == text_input_action::none)
                 return;
             if (action == text_input_action::next || action == text_input_action::previous)
-                host_->post_raw_input(key_pressed_event { .key = key_code::tab, .shift = action == text_input_action::previous, .time = now() });
+                post_ticketed_input(key_pressed_event { .key = key_code::tab, .shift = action == text_input_action::previous, .time = now() });
             else
-                host_->post_raw_input(key_pressed_event { key_code::enter, false, false, false, false, now() });
+                post_ticketed_input(key_pressed_event { key_code::enter, false, false, false, false, now() });
         }
 
         void request_keyboard_at(const std::u8string& surface, const float x, const float y)
@@ -2580,6 +2660,7 @@ namespace luil::ios {
             {
                 ime_->commit_composition();
                 dispatch(make_edit_action(text_edit_request { .target = *target, .command = text::text_edit_command::select_all }));
+                note_posted_edit();
             }
             const text_location location { focused_text_location() };
             if (location.element == nullptr || scale_ <= 0.0f)
@@ -2687,6 +2768,7 @@ namespace luil::ios {
             else if (key == u8"all")
             {
                 dispatch(make_edit_action(text_edit_request { .target = *target, .command = text::text_edit_command::select_all }));
+                note_posted_edit();
                 // 시스템 메뉴는 누르면 닫힌다. 앱이 선택을 넓힌 frame이 오면 복사할 수 있게 다시 띄운다 (`pump`).
                 edit_menu_open_ = false;
                 reopen_edit_menu_ = true;
@@ -2777,6 +2859,8 @@ namespace luil::ios {
         void update_overlays()
         {
             const std::shared_ptr<const ui_frame> frame { host_->acquire_frame() };
+            // 아래에서 이 frame의 tree를 `overlays_`에 다 담을 때까지 앱이나 UIKit을 부르지 않는다. 다시 들어와도 표와 tree가 어긋나지 않는다.
+            overlay_frame_ticket_ = host_->acquired_frame_ticket();
             if (frame == overlay_frame_ && frame != nullptr)
                 return;
             overlay_frame_ = frame;
@@ -3211,6 +3295,8 @@ namespace luil::ios {
         std::optional<std::chrono::steady_clock::time_point> edit_menu_requested_ {};
         bool reopen_edit_menu_ { false };
         std::shared_ptr<const ui_frame> overlay_frame_ {};
+        // 그 frame을 짓기 전에 앱이 처리한 메시지의 표다.
+        std::uint64_t overlay_frame_ticket_ { 0 };
         overlay_input_router router_ {};
         pointer_sequence_tracker tracker_ {};
         std::unordered_map<const void*, contact> contacts_ {};
@@ -3219,6 +3305,10 @@ namespace luil::ios {
         std::u8string ime_surface_ {};
         ui_element_id ime_input_ {};
         std::unique_ptr<android::ime_session> ime_ {};
+        // 화면에 보이라고 앱에 보낸 조합이다. 조합이 없으면 비었다.
+        std::optional<text_composition_event> shown_composition_ {};
+        // 마지막으로 단 입력의 표다 (`post_ticketed_input`).
+        std::uint64_t last_input_ticket_ { 0 };
         // 초점 칸의 글을 묻는 자리다. 칸이 던졌을 때의 답을 정한다.
         mutable macos::focused_text focused_text_ {};
         // 키보드가 올라와 줄어든 frame이 오면 초점 칸을 드러내 달라고 보낸다.
@@ -3230,6 +3320,8 @@ namespace luil::ios {
         NSTimer* repeat_timer_ { nil };
         // 입력과 popup 닫힘이 낸 앱 UI 명령이다. 다음 깨우기 때 실행한다 (`defer_app_command`).
         std::vector<app_ui_command> deferred_app_commands_ {};
+        // 그 가운데 글 칸의 확정 동작(`submit_text`)이 낸 것이 있다.
+        bool deferred_submit_ { false };
         file_dialog_gate file_dialog_gate_ {};
         // 선택기가 열려 답을 기다리는 요청의 id다.
         std::optional<std::uint64_t> open_file_dialog_ {};
