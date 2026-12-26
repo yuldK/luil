@@ -37,9 +37,9 @@ namespace luil::macos {
         ~dock_host();
 
         // 진행률·오버레이의 보고다. 표면은 늘 주 창(빈 id)이고 상태는 `off`·`applied`·`failed`다. 바뀔 때만 불린다.
-        void set_report(std::function<void(const win32::taskbar_report&)> report);
+        void set_report(std::function<void(const taskbar_report&)> report);
         // 점프 목록의 보고다. 목록 요청이 마지막으로 낸 것과 달라질 때만 불린다 (`applied`·`removed`·`failed`).
-        void set_jump_list_report(std::function<void(const win32::jump_list_report&)> report);
+        void set_jump_list_report(std::function<void(const jump_list_report&)> report);
 
         // 주 창의 바라는 상태를 마지막으로 낸 것과 견줘 바뀐 것만 타일과 메뉴에 옮긴다. frame이 바뀔 때마다 부른다.
         void update(const taskbar_request& wanted);

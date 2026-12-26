@@ -253,7 +253,7 @@ namespace luil::macos {
         tray_appearance appearance {};
         // 마지막 호출 묶음의 첫 실패다. 다음 호출 묶음까지 남는다.
         std::u8string error {};
-        win32::tray_report reported {};
+        tray_report reported {};
 
         // 메뉴가 떠 있는 동안이다. 맞추기는 메뉴가 닫힌 뒤로 미룬다.
         NSMenu* open_menu { nil };
@@ -269,7 +269,7 @@ namespace luil::macos {
         std::optional<NSInteger> chosen {};
 
         std::function<void(input_action)> dispatch {};
-        std::function<void(const win32::tray_report&)> report {};
+        std::function<void(const tray_report&)> report {};
         std::function<void(const std::u8string&)> log {};
         std::function<void()> moved {};
 
@@ -479,12 +479,12 @@ namespace luil::macos {
             } while (reapply);
             applying = false;
 
-            win32::tray_report next { .status = tray_status_of(sync.state()) };
-            if (next.status == win32::tray_status::failed && error.empty())
+            tray_report next { .status = tray_status_of(sync.state()) };
+            if (next.status == tray_status::failed && error.empty())
                 error = u8"Cannot show the tray icon.";
             if (error.empty() == false && sync.state() != tray_sync_state::off)
             {
-                next.status = win32::tray_status::failed;
+                next.status = tray_status::failed;
                 next.error = error;
             }
             if (next == reported)
@@ -644,7 +644,7 @@ namespace luil::macos {
         impl_->dispatch = std::move(dispatch);
     }
 
-    void tray_icon_host::set_report(std::function<void(const win32::tray_report&)> report)
+    void tray_icon_host::set_report(std::function<void(const tray_report&)> report)
     {
         impl_->report = std::move(report);
     }
@@ -668,7 +668,7 @@ namespace luil::macos {
         impl_->apply();
     }
 
-    const win32::tray_report& tray_icon_host::report() const noexcept
+    const tray_report& tray_icon_host::report() const noexcept
     {
         return impl_->reported;
     }

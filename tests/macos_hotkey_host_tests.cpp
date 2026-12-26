@@ -16,7 +16,7 @@
 //  - 단축키를 걸 수 없는 세션(창 서버 없음)이면 건너뛴다.
 namespace {
     using luil::macos::hotkey_host;
-    using luil::win32::hotkey_status;
+    using luil::hotkey_status;
 
     constexpr std::uint32_t virtual_f13 { 0x7C };
     constexpr std::uint32_t virtual_f21 { 0x84 };
@@ -37,7 +37,7 @@ namespace {
 
         void watch(hotkey_host& host)
         {
-            host.set_report([this](const luil::win32::hotkey_report& report) {
+            host.set_report([this](const luil::hotkey_report& report) {
                 last[report.id] = report.status;
                 ++count;
             });

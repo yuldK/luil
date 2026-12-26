@@ -25,7 +25,7 @@ namespace luil::ios {
     };
 
     // 앱이 꽂는 세 조각이다. 셋 다 프로세스가 끝날 때까지 살아 있어야 한다 (`run_application`은 돌아오지 않는다).
-    //  - delegate는 플랫폼 중립 부분(`app_delegate`)만 불린다. Windows의 `win32::window_delegate`를 구현한 앱 delegate를
+    //  - delegate는 플랫폼 중립 부분(`app_delegate`)만 불린다. Windows의 `window_delegate`를 구현한 앱 delegate를
     //    그대로 넘겨도 된다 (Android host와 같다).
     struct application_environment
     {

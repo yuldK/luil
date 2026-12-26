@@ -53,7 +53,7 @@ TEST_CASE("macOS tray points use the primary screen pixel convention", "[macos][
 
 TEST_CASE("macOS tray reports have no waiting state", "[macos][tray]")
 {
-    using luil::win32::tray_status;
+    using luil::tray_status;
     CHECK(luil::macos::tray_status_of(luil::tray_sync_state::off) == tray_status::off);
     CHECK(luil::macos::tray_status_of(luil::tray_sync_state::shown) == tray_status::shown);
     CHECK(luil::macos::tray_status_of(luil::tray_sync_state::failed) == tray_status::failed);

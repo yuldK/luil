@@ -76,19 +76,19 @@ namespace luil::macos {
     }
 
     // core의 상태를 보고로 옮긴다. 기다릴 셸이 없으므로 `waiting`(더하기 실패)은 `failed`다.
-    [[nodiscard]] inline win32::tray_status tray_status_of(const tray_sync_state state) noexcept
+    [[nodiscard]] inline tray_status tray_status_of(const tray_sync_state state) noexcept
     {
         switch (state)
         {
         case tray_sync_state::shown:
-            return win32::tray_status::shown;
+            return tray_status::shown;
         case tray_sync_state::waiting:
         case tray_sync_state::failed:
-            return win32::tray_status::failed;
+            return tray_status::failed;
         case tray_sync_state::off:
             break;
         }
-        return win32::tray_status::off;
+        return tray_status::off;
     }
 
     // 상태 항목 단추가 그림을 놓는 자리다 (`NSCellImagePosition`의 셋).
@@ -155,7 +155,7 @@ namespace luil::macos {
         // `activate`와 메뉴 선택이 낸 행동을 넘기는 길이다 (host의 `dispatch`). 빈 행동(`std::monostate`)도 넘긴다.
         void set_dispatch(std::function<void(input_action)> dispatch);
         // 보고할 상태가 바뀌었을 때 한 번 불린다 (`window_delegate::make_tray_message`로 넘길 값이다).
-        void set_report(std::function<void(const win32::tray_report&)> report);
+        void set_report(std::function<void(const tray_report&)> report);
         // `activate`·`select`가 던진 예외를 알리는 길이다 (영문 진단). 비면 조용히 버린다.
         void set_error_log(std::function<void(const std::u8string&)> log);
         // 상태 항목 단추의 창이 움직이거나 크기가 바뀌었을 때 불린다 (다른 상태 항목이 늘었거나 글이 바뀌었다, 화면이 바뀌었다).
@@ -167,7 +167,7 @@ namespace luil::macos {
         void update(const std::optional<tray_icon>& wanted, bool high_contrast);
 
         // 마지막으로 보고한 상태다.
-        [[nodiscard]] const win32::tray_report& report() const noexcept;
+        [[nodiscard]] const tray_report& report() const noexcept;
 
         // 지금 걸린 상태 항목이다 (`NSStatusItem*`, 없으면 nullptr). popup의 앵커 자리를 읽는 길이자, test가 같은 항목인지와
         // 단추의 칸을 되읽는 길이다.

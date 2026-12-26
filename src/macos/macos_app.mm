@@ -378,7 +378,7 @@ namespace luil::macos {
         // 배경 효과 view(창 내용 맨 아래)와 마지막으로 알린 상태다. 효과가 섰으면 바탕을 `backdrop_background`로 칠한다.
         NSVisualEffectView* effect { nil };
         bool backdrop_applied { false };
-        std::optional<win32::backdrop_report> reported_backdrop {};
+        std::optional<backdrop_report> reported_backdrop {};
         // 도킹 표면이다 (`ui_frame::docked_surfaces`). `want`에는 그 tree와 metrics만 옮겨 든다. 자리가 풀리지 않으면 숨는다.
         bool docked { false };
         std::optional<screen_rect> docked_bounds {};
@@ -994,7 +994,7 @@ namespace luil::macos {
             return (surface.window.styleMask & NSWindowStyleMaskFullScreen) != 0 || (surface.main() && fullscreen_transition_);
         }
 
-        // caption 끌기 한 걸음이다. 주 창이면 앱이 갈 자리를 고친다 (`win32::window_delegate::on_window_moving`).
+        // caption 끌기 한 걸음이다. 주 창이면 앱이 갈 자리를 고친다 (`window_delegate::on_window_moving`).
         void drag_window(native_surface& surface, NSEvent* const event)
         {
             const screen_point pointer { event_screen_pixels(event) };
@@ -1721,7 +1721,7 @@ namespace luil::macos {
             // 불투명 표면(modal·메뉴·토스트)이 가렸거나, 파일 없는 끌기면 아무도 받지 않았다.
             if (hit.blocked || payload.files.empty())
                 return false;
-            // 수락 element가 없으면 창 전체의 물러섬이다 (`win32::window_delegate::on_file_dropped`, 경로 순서대로).
+            // 수락 element가 없으면 창 전체의 물러섬이다 (`window_delegate::on_file_dropped`, 경로 순서대로).
             if (host_ != nullptr && window_delegate_ != nullptr)
             {
                 try
@@ -1832,7 +1832,7 @@ namespace luil::macos {
                 },
             });
             set_font_fallback(&font_resolver_);
-            window_delegate_ = dynamic_cast<win32::window_delegate*>(environment_.delegate);
+            window_delegate_ = dynamic_cast<window_delegate*>(environment_.delegate);
 
             [NSApplication sharedApplication];
             [NSApp setActivationPolicy:activation_policy_for(config_.activation)];
@@ -2124,7 +2124,7 @@ namespace luil::macos {
                     surface.container.layer.cornerCurve = kCACornerCurveContinuous;
                 }
                 // 알파 0인 자리의 누름도 이 창이 받는다 (Windows의 알파 1 올림과 같은 뜻). 정하지 않으면 시스템이 그 누름을 뒤 창으로 보낸다.
-                if (config_.presentation == win32::window_presentation::layered && config_.layered_click_through == false)
+                if (config_.presentation == window_presentation::layered && config_.layered_click_through == false)
                     window.ignoresMouseEvents = NO;
             }
             applied_topmost_ = config_.topmost;
@@ -2473,7 +2473,7 @@ namespace luil::macos {
         }
 
         // 창의 자리를 앱에 알린다. 같은 값이면 다시 알리지 않는다.
-        //  - 보조 창은 `ui_window::placement`, 주 창은 delegate의 `win32::window_delegate::make_window_placement_message`다.
+        //  - 보조 창은 `ui_window::placement`, 주 창은 delegate의 `window_delegate::make_window_placement_message`다.
         //  - 창이 확대(zoom)됐거나 주 창이 전체 화면이면 x·y·크기는 지금 사각형이 아니라 돌아갈 자리다 (`window_placement`의 약속).
         //    그 자리는 마지막으로 보통 상태였을 때의 사각형이다.
         //  - 전체 화면으로 드나드는 동안의 크기 변화는 알리지 않는다. 다 들어가고 나온 뒤에 한 번 알린다.
@@ -3438,7 +3438,7 @@ namespace luil::macos {
         }
 
         // 셸 쪽 표시다: 메뉴 막대 상태 항목(알림 영역 아이콘), Dock 타일·메뉴(작업 표시줄), 전역 단축키.
-        //  - 보고는 Win32와 같은 `win32::window_delegate`의 메시지로 낸다. delegate가 그것을 구현하지 않았으면 내지 않는다.
+        //  - 보고는 Win32와 같은 `window_delegate`의 메시지로 낸다. delegate가 그것을 구현하지 않았으면 내지 않는다.
         void create_shell_hosts()
         {
             const auto post = [this](app_message message) {
@@ -3459,7 +3459,7 @@ namespace luil::macos {
             };
             tray_ = std::make_unique<tray_icon_host>();
             tray_->set_dispatch([this](input_action action) { dispatch(std::move(action)); });
-            tray_->set_report([report](const win32::tray_report& value) { report([&value](win32::window_delegate& delegate) { return delegate.make_tray_message(value); }); });
+            tray_->set_report([report](const tray_report& value) { report([&value](window_delegate& delegate) { return delegate.make_tray_message(value); }); });
             tray_->set_error_log([](const std::u8string& error) { log_error(error); });
             // 상태 항목이 움직이면 거기 붙은 popup을 닫힘 계기 없이 새 자리로 옮긴다.
             tray_->set_anchor_moved([this] {
@@ -3470,11 +3470,11 @@ namespace luil::macos {
                 }
             });
             dock_ = std::make_unique<dock_host>();
-            dock_->set_report([report](const win32::taskbar_report& value) { report([&value](win32::window_delegate& delegate) { return delegate.make_taskbar_message(value); }); });
+            dock_->set_report([report](const taskbar_report& value) { report([&value](window_delegate& delegate) { return delegate.make_taskbar_message(value); }); });
             dock_->set_jump_list_report(
-                [report](const win32::jump_list_report& value) { report([&value](win32::window_delegate& delegate) { return delegate.make_jump_list_message(value); }); });
+                [report](const jump_list_report& value) { report([&value](window_delegate& delegate) { return delegate.make_jump_list_message(value); }); });
             hotkeys_ = std::make_unique<hotkey_host>();
-            hotkeys_->set_report([report](const win32::hotkey_report& value) { report([&value](win32::window_delegate& delegate) { return delegate.make_hotkey_message(value); }); });
+            hotkeys_->set_report([report](const hotkey_report& value) { report([&value](window_delegate& delegate) { return delegate.make_hotkey_message(value); }); });
             // 눌림은 눌린 순간의 frame에 실린 같은 id의 것을 부른다.
             hotkeys_->set_pressed([this](const std::u8string& id) {
                 if (host_ == nullptr)
@@ -3552,7 +3552,7 @@ namespace luil::macos {
         // 주 창이 불투명하지 않은가다. 투명 표시(`layered`)이거나 모서리를 둥글게 자른 창이다.
         [[nodiscard]] bool main_translucent() const noexcept
         {
-            return config_.presentation == win32::window_presentation::layered || config_.corner_radius > 0.0f;
+            return config_.presentation == window_presentation::layered || config_.corner_radius > 0.0f;
         }
 
         // Win32 `decide_backdrop`처럼 대비 늘리기를 투명도 줄이기보다 먼저 본다. 둘 다 켜지면 `high_contrast`를 알린다.
@@ -3560,13 +3560,13 @@ namespace luil::macos {
         {
             if (surface.window == nil)
                 return;
-            win32::backdrop_status status { win32::backdrop_status::off };
+            backdrop_status status { backdrop_status::off };
             if (requested != window_backdrop::none)
-                status = surface.popup.has_value() && requested != window_backdrop::acrylic ? win32::backdrop_status::unsupported_presentation
-                    : system_.high_contrast                                               ? win32::backdrop_status::high_contrast
-                    : system_.transparency == false                                       ? win32::backdrop_status::transparency_disabled
-                                                                                          : win32::backdrop_status::applied;
-            const bool applied { status == win32::backdrop_status::applied };
+                status = surface.popup.has_value() && requested != window_backdrop::acrylic ? backdrop_status::unsupported_presentation
+                    : system_.high_contrast                                               ? backdrop_status::high_contrast
+                    : system_.transparency == false                                       ? backdrop_status::transparency_disabled
+                                                                                          : backdrop_status::applied;
+            const bool applied { status == backdrop_status::applied };
             if (applied)
             {
                 if (surface.effect == nil)
@@ -3595,7 +3595,7 @@ namespace luil::macos {
                 surface.dirty = true;
             }
             // 상태가 바뀔 때 한 번 알린다. 보조 창은 효과를 고른 적이 없으면 알리지 않는다. popup 판은 알리지 않는다.
-            const win32::backdrop_report report { requested, status, surface.id };
+            const backdrop_report report { requested, status, surface.id };
             if (surface.popup.has_value() || surface.reported_backdrop == report || window_delegate_ == nullptr || host_ == nullptr)
                 return;
             if (surface.main() == false && surface.reported_backdrop.has_value() == false && requested == window_backdrop::none)
@@ -4763,7 +4763,7 @@ namespace luil::macos {
                 state.origin_y = -static_cast<int>(std::lround(surface.popup->scroll_y));
             }
             // 투명 표시의 주 창은 바탕을 비운다. 그린 알파대로 뒤가 비친다.
-            else if (surface.main() && config_.presentation == win32::window_presentation::layered)
+            else if (surface.main() && config_.presentation == window_presentation::layered)
                 state.transparent = true;
             if (with_webviews)
                 state.holes = apply_webviews(surface, prepared.tree.get(), interaction);
@@ -4903,7 +4903,7 @@ namespace luil::macos {
         // 녹화를 시작한 표면과 그 파일 경로다. 멈추다 실패하면 앱에 알린다.
         std::map<std::u8string, std::u8string> recording_paths_ {};
         // 앱 delegate가 Windows의 창 delegate도 구현했으면 그것이다. 플랫폼 중립 밖의 훅(파일 놓기의 물러섬 등)을 그리로 부른다.
-        win32::window_delegate* window_delegate_ { nullptr };
+        window_delegate* window_delegate_ { nullptr };
         focus_request_tracker focus_tracker_ {};
         registry_font_resolver font_resolver_ {};
         system_appearance system_ {};

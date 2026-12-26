@@ -16,26 +16,26 @@ namespace luil::macos {
         // 객체마다 다른 `EventHotKeyID::signature`의 앞 두 글자다 ('lu'). 뒤 16비트가 객체 차례다.
         constexpr std::uint32_t signature_base { (std::uint32_t { 'l' } << 24) | (std::uint32_t { 'u' } << 16) };
 
-        [[nodiscard]] win32::hotkey_status status_of(const hotkey_state state) noexcept
+        [[nodiscard]] hotkey_status status_of(const hotkey_state state) noexcept
         {
             switch (state)
             {
             case hotkey_state::conflict:
-                return win32::hotkey_status::conflict;
+                return hotkey_status::conflict;
             case hotkey_state::reserved:
-                return win32::hotkey_status::reserved;
+                return hotkey_status::reserved;
             case hotkey_state::needs_modifier:
-                return win32::hotkey_status::needs_modifier;
+                return hotkey_status::needs_modifier;
             case hotkey_state::invalid_key:
-                return win32::hotkey_status::invalid_key;
+                return hotkey_status::invalid_key;
             case hotkey_state::invalid_id:
-                return win32::hotkey_status::invalid_id;
+                return hotkey_status::invalid_id;
             case hotkey_state::failed:
-                return win32::hotkey_status::failed;
+                return hotkey_status::failed;
             case hotkey_state::registered:
                 break;
             }
-            return win32::hotkey_status::registered;
+            return hotkey_status::registered;
         }
 
         // 영문 진단이다. 끝에 OSStatus를 단다.
@@ -86,7 +86,7 @@ namespace luil::macos {
         pressed_ = std::move(pressed);
     }
 
-    void hotkey_host::set_report(std::function<void(const win32::hotkey_report& report)> report)
+    void hotkey_host::set_report(std::function<void(const hotkey_report& report)> report)
     {
         report_ = std::move(report);
     }
@@ -113,7 +113,7 @@ namespace luil::macos {
         if (report_ != nullptr)
         {
             for (const hotkey_decision& decision : plan.decisions)
-                report_(win32::hotkey_report { .id = decision.id, .status = status_of(decision.state), .error = decision.error });
+                report_(hotkey_report { .id = decision.id, .status = status_of(decision.state), .error = decision.error });
         }
         for (const hotkey_call& call : plan.calls)
             execute(call);
@@ -189,6 +189,6 @@ namespace luil::macos {
             }
         }
         if (std::optional<hotkey_decision> decision { sync_.completed(call, outcome, std::move(error)) }; decision.has_value() && report_ != nullptr)
-            report_(win32::hotkey_report { .id = decision->id, .status = status_of(decision->state), .error = decision->error });
+            report_(hotkey_report { .id = decision->id, .status = status_of(decision->state), .error = decision->error });
     }
 }

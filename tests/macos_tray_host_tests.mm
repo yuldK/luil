@@ -44,7 +44,7 @@ TEST_CASE("macOS tray text is shown on the same status item", "[macos][tray][tex
                 delivered.push_back(value->value);
     });
     int reports { 0 };
-    host.set_report([&reports](const luil::win32::tray_report&) { ++reports; });
+    host.set_report([&reports](const luil::tray_report&) { ++reports; });
 
     const luil::ui_image square { make_square() };
     luil::tray_icon icon {};
@@ -59,7 +59,7 @@ TEST_CASE("macOS tray text is shown on the same status item", "[macos][tray][tex
     NSStatusItem* const item { status_item(host) };
     if (item == nil)
         SKIP("No menu bar in this session.");
-    REQUIRE(host.report().status == luil::win32::tray_status::shown);
+    REQUIRE(host.report().status == luil::tray_status::shown);
     CHECK(item.length == NSSquareStatusItemLength);
     CHECK(item.button.imagePosition == NSImageOnly);
     CHECK(item.button.title.length == 0);
@@ -122,7 +122,7 @@ TEST_CASE("macOS tray text is shown on the same status item", "[macos][tray][tex
         REQUIRE(item.button == button);
     }
     CHECK(reports == first_reports);
-    CHECK(host.report().status == luil::win32::tray_status::shown);
+    CHECK(host.report().status == luil::tray_status::shown);
 
     // 글을 바꾼 뒤에도 고름 사건이 닿는다 (VoiceOver의 누름처럼 마우스 없는 누름은 키보드 고름이다).
     [item.button performClick:nil];
@@ -144,10 +144,10 @@ TEST_CASE("macOS tray text is shown on the same status item", "[macos][tray][tex
     host.update(icon, false);
     REQUIRE(status_item(host) == item);
     CHECK(item.button.imagePosition == NSImageOnly);
-    CHECK(host.report().status == luil::win32::tray_status::failed);
+    CHECK(host.report().status == luil::tray_status::failed);
     CHECK(host.report().error.empty() == false);
 
     host.update(std::nullopt, false);
     CHECK(host.native_item() == nullptr);
-    CHECK(host.report().status == luil::win32::tray_status::off);
+    CHECK(host.report().status == luil::tray_status::off);
 }
