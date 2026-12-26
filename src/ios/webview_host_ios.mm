@@ -86,12 +86,10 @@ namespace {
         return { view.begin(), view.end() };
     }
 
-    [[nodiscard]] std::u8string lowercase(std::u8string text)
+    // 스킴 목록에 걸린 항해의 까닭이다. Windows와 같은 글이다 (host/webview_rules.h).
+    [[nodiscard]] std::u8string blocked_scheme_reason()
     {
-        for (char8_t& character : text)
-            if (character >= u8'A' && character <= u8'Z')
-                character = static_cast<char8_t>(character - u8'A' + u8'a');
-        return text;
+        return std::u8string { luil::webview_new_window_block_reason(luil::webview_new_window_verdict::scheme_not_allowed) };
     }
 
     // 사건의 주소를 옮긴다. 주소는 페이지가 정해 수 MiB일 수 있어 상한을 넘는 뒤쪽은 옮기지 않는다 (Windows와 같다).
@@ -411,7 +409,7 @@ namespace {
     if (action.targetFrame.isMainFrame && luil::webview_scheme_allowed(from_ns_string(url.scheme), policy.allowed_schemes) == false)
     {
         decisionHandler(WKNavigationActionPolicyCancel, preferences);
-        report_simple(target, self.deliver, webview_event_kind::navigation_blocked, url_text(url), u8"scheme: " + lowercase(from_ns_string(url.scheme)), true, u8"navigation");
+        report_simple(target, self.deliver, webview_event_kind::navigation_blocked, url_text(url), blocked_scheme_reason(), true, u8"navigation");
         return;
     }
     decisionHandler(WKNavigationActionPolicyAllow, preferences);
@@ -858,7 +856,7 @@ namespace luil::ios {
             if (url == nil)
                 report_simple(&target, &deliver_, webview_event_kind::navigation_failed, target.want.navigate_url, u8"The URL is not valid.", false, {});
             else if (webview_scheme_allowed(from_ns_string(url.scheme), target.want.policy.allowed_schemes) == false)
-                report_simple(&target, &deliver_, webview_event_kind::navigation_blocked, target.want.navigate_url, u8"scheme: " + lowercase(from_ns_string(url.scheme)), false, {});
+                report_simple(&target, &deliver_, webview_event_kind::navigation_blocked, target.want.navigate_url, blocked_scheme_reason(), false, {});
             else
             {
                 [target.view loadRequest:[NSURLRequest requestWithURL:url]];
