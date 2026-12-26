@@ -1137,17 +1137,27 @@ namespace luil::win32 {
         static_cast<void>(post_signal(window_, app_ui_command_request_message, *request_signal_lost_));
     }
 
-    // 미뤄 둔 명령을 먼저, 이어서 host의 큐를 비운다.
-    //  - 명령 안의 모달이 이 함수를 다시 부를 수 있어 목록을 옮겨 놓고 돈다.
-    //  - 앞 명령의 모달 중에 host가 멈췄으면 남은 명령은 버린다 (`run_app_ui_command`).
+    // 미룬 명령이 host 명령보다 먼저다. 각 줄에서는 모달이 연 다음 차례에도 먼저 낸 명령이 앞선다.
     void application_window::run_waiting_app_ui_commands()
     {
-        for (const app_ui_command& command : std::exchange(deferred_app_ui_commands_, {}))
-            run_app_ui_command(command);
-        if (host_ == nullptr)
-            return;
-        for (const app_ui_command& command : host_->take_app_ui_commands())
-            run_app_ui_command(command);
+        const auto drain = [this](app_command_batch& batch, std::vector<app_ui_command> incoming) {
+            // 보통은 꺼낸 묶음을 그대로 쓴다. 실행 중에 새 신호를 받았으면 남은 명령 뒤에 잇는다.
+            if (batch.next == batch.commands.size())
+                batch = app_command_batch { std::move(incoming) };
+            else
+                batch.commands.insert(batch.commands.end(), std::make_move_iterator(incoming.begin()), std::make_move_iterator(incoming.end()));
+
+            while (host_ != nullptr && batch.next < batch.commands.size())
+            {
+                // 호출 안의 모달이 묶음을 바꾸거나 비울 수 있어 실행할 명령은 먼저 빼 둔다.
+                const app_ui_command command { std::move(batch.commands[batch.next++]) };
+                run_app_ui_command(command);
+            }
+            batch = {};
+        };
+        drain(deferred_batch_, std::exchange(deferred_app_ui_commands_, {}));
+        if (host_ != nullptr)
+            drain(host_batch_, host_->take_app_ui_commands());
     }
 
     bool application_window::request_signal_lost() const noexcept

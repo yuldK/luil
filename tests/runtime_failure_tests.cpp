@@ -667,6 +667,39 @@ TEST_CASE("The host stays usable for an app command when the window or the sessi
     REQUIRE(std::count(probe.order.begin(), probe.order.end(), "destroying") == 1);
 }
 
+TEST_CASE("A modal loop runs the rest of the app command batch before newer commands", "[win32][window][app-command]")
+{
+    failure_probe probe {};
+    std::vector<std::uint32_t> commands {};
+    const auto deliver = [&probe] {
+        constexpr UINT signal { luil::win32::app_ui_command_request_message };
+        MSG message {};
+        while (PeekMessageW(&message, probe.window, signal, signal, PM_REMOVE))
+            DispatchMessageW(&message);
+    };
+    probe.on_command = [&](luil::app_host& host, const luil::app_ui_command& command) {
+        commands.push_back(command.command);
+        if (command.command > 2)
+            return;
+        const bool first { command.command == 1 };
+        REQUIRE(host.post_app_ui_command(luil::app_ui_command { command.command + 2 }));
+        // 첫째와 둘째 명령에서 모달을 잇달아 연다. 안쪽에서 묶음을 다 비워도 바깥 호출의 인자는 살아 있다.
+        deliver();
+        CHECK(commands == std::vector<std::uint32_t> { 1, 2, 3, 4 });
+        CHECK(command.argument == (first ? u8"first" : u8"second"));
+    };
+    probe.on_start = [&](luil::app_host& host) {
+        REQUIRE(IsWindowVisible(probe.window) == FALSE);
+        REQUIRE(host.post_app_ui_command(luil::app_ui_command { 1, u8"first" }));
+        REQUIRE(host.post_app_ui_command(luil::app_ui_command { 2, u8"second" }));
+        deliver();
+        REQUIRE(DestroyWindow(probe.window));
+    };
+
+    REQUIRE(probe.run() == 0);
+    CHECK(commands == std::vector<std::uint32_t> { 1, 2, 3, 4 });
+}
+
 TEST_CASE("A window that ends inside the start hook still ends the app", "[win32][window][runtime-failure]")
 {
     failure_probe probe {};
