@@ -245,7 +245,11 @@ TEST_CASE("The close glyph of a toast stays inside its button in every shape and
         REQUIRE(style != nullptr);
         shapes.push_back(style->metrics);
     }
-    REQUIRE(shapes.size() > 1);
+    REQUIRE_FALSE(shapes.empty());
+    // 프리셋 폴더를 비우거나 바꾼 구성에서는 기본 모양 하나만 있을 수 있다. 저장소의 프리셋으로 지은 구성에서는 모양이 빠진 것을 잡는다.
+    if constexpr (LUIL_TESTS_REPOSITORY_PRESETS != 0)
+        REQUIRE(shapes.size() > 1);
+
     // 내장 모양이 플랫폼에 따라 고르는 두 크기를 어느 플랫폼에서나 본다.
     shapes.push_back(shapes.front());
     shapes.back().controls = luil::desktop_control_sizes();
