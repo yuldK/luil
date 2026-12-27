@@ -86,28 +86,6 @@ namespace luil::ios {
                 error = u8"Cannot encode the clipboard image as PNG.";
             return png;
         }
-
-        // PNG가 아닌 그림(JPEG·HEIC·TIFF 등)을 PNG로 옮긴다 (Skia 코덱이 모든 형식을 읽지는 않는다).
-        //  - 원본의 방향 태그를 픽셀에 적용해 편다. 새 PNG에는 방향 정보를 싣지 않아, 저장된 대로 펴면 세로 사진이 눕는다.
-        //    `CGImageSourceCreateImageAtIndex`는 방향을 적용하지 않으므로 thumbnail 길을 쓴다. 최대 크기를 주지 않으면
-        //    원본 크기 그대로다.
-        [[nodiscard]] NSData* png_of_data(NSData* const encoded)
-        {
-            CGImageSourceRef const source { CGImageSourceCreateWithData((__bridge CFDataRef)encoded, nullptr) };
-            if (source == nullptr)
-                return nil;
-            NSDictionary* const options { @{
-                (__bridge NSString*)kCGImageSourceCreateThumbnailFromImageAlways : @YES,
-                (__bridge NSString*)kCGImageSourceCreateThumbnailWithTransform : @YES,
-            }
-            };
-            CGImageRef const picture { CGImageSourceCreateThumbnailAtIndex(source, 0, (__bridge CFDictionaryRef)options) };
-            CFRelease(source);
-            NSData* const png { png_of_image(picture) };
-            if (picture != nullptr)
-                CGImageRelease(picture);
-            return png;
-        }
     }
 
     std::uint32_t clipboard_sequence()
@@ -205,7 +183,7 @@ namespace luil::ios {
                     if (encoded.length > max_clipboard_image_bytes)
                         image = encoded;
                     else if (const macos::picture_extent extent { macos::extent_of_picture(encoded) }; extent == macos::picture_extent::within_limit)
-                        image = png_of_data(encoded);
+                        image = macos::upright_png_of_picture(encoded);
                     else
                         too_many_pixels = extent == macos::picture_extent::over_limit;
                     break;

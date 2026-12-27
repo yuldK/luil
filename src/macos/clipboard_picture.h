@@ -5,8 +5,7 @@
 
 #include <cstdint>
 
-// 붙여넣기 판의 그림을 PNG로 옮기는 일이다 (image-clipboard-design.md). 크기 검사는 macOS·iOS 클립보드가 함께 쓰고,
-// 방향을 펴 옮기는 함수는 macOS 클립보드가 쓴다.
+// macOS와 iOS 클립보드가 그림의 크기를 검사하고 방향을 펴 PNG로 옮길 때 함께 쓴다 (image-clipboard-design.md).
 //  - 옮기는 일은 픽셀을 모두 펴고, 창 thread의 붙여넣기 길에서 돈다. 압축 바이트 수는 편 크기를 말해 주지 않는다.
 namespace luil::macos {
     // 옮기는 그림의 픽셀 수 상한이다 (64 M). 디코더의 기본 원본 상한과 같은 값이다. 창 계층은 디코더를 링크하지 않고 앱이 푸는
