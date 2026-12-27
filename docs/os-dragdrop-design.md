@@ -63,7 +63,7 @@ OLE의 `DragEnter`, `DragOver`, `DragLeave`, `Drop`은 UI STA에서 동기로 �
 
 대상을 찾으면 `on_drop`을 element id와 물리 client 좌표로 부른다. 문맥의 수식 키(`control`·`shift`·`alt`)는 OLE가 `Drop`에 실은 키 상태(`MK_CONTROL`·`MK_SHIFT`·`MK_ALT`)다 — 다른 프로그램에서 끌어오는 동안 키보드 입력은 그쪽에 있어서, 이 thread의 `GetKeyState`는 낡은 값이다. 결과 `input_action`은 보통의 action dispatch를 거치므로 app message, UI command, clipboard action의 thread 규칙이 유지된다.
 
-`Drop` 뒤에는 hover와 drag 상태를 지우는 떠남 event도 게시한다.
+Windows에서는 `Drop`이 앱에 수락 여부를 묻기 전에 hover와 drag 상태를 지우는 떠남 event를 게시한다. 앱이 모달 창을 열고 새 끌기를 시작해도 앞 끌기의 떠남이 뒤늦게 새 끌기를 지우지 않는다.
 
 ## 창 전체 fallback
 
@@ -134,7 +134,7 @@ target.on_drop = [](const luil::drag_payload& payload, const luil::ui_action_con
 
 ## 수명과 실패
 
-`run_application_window`가 COM STA와 OLE를 초기화한다. 대상 표면은 attach할 때 `IDropTarget` 하나를 등록하고 `HWND`가 사라지기 전에 revoke한다. 놓기를 받은 앱의 함수가 모달 상자를 열고 그 메시지 루프에서 앱이 그 창을 뺄 수 있어, target은 OLE의 부름 하나가 끝날 때까지 자신을 붙들고 revoke는 먼저 표면을 뗀다. 남은 정리는 사라진 표면을 부르지 않는다. 초기화하지 못하면 창을 띄우지 않고 시작 실패로 끝낸다. 등록이 실패하면 그 표면의 파일 drop만 꺼지고 나머지 창은 계속 동작한다.
+`run_application_window`가 COM STA와 OLE를 초기화한다. 대상 표면은 attach할 때 `IDropTarget` 하나를 등록하고 `HWND`가 사라지기 전에 revoke한다. 놓기를 받은 앱의 함수가 모달 상자를 열고 그 메시지 루프에서 앱이 그 창을 뺄 수 있어, target은 OLE의 부름 하나가 끝날 때까지 자신을 붙들고 revoke는 먼저 표면을 뗀다. 표면은 놓기를 시작할 때 `on_drop`이 든 tree를 붙들고, 돌려받은 액션은 표면보다 오래 사는 창의 문맥으로 보낸다. 남은 정리는 사라진 표면을 부르지 않는다. 초기화하지 못하면 창을 띄우지 않고 시작 실패로 끝낸다. 등록이 실패하면 그 표면의 파일 drop만 꺼지고 나머지 창은 계속 동작한다.
 
 drag event에는 표면 id가 실린다. 보조 창은 자기 tree에서 대상을 강조하고 drop을 해석한다. 출발 표면이 사라지면 그 표면에 매인 gesture 상태를 정리한다. 안에서 시작한 끌기도 출발 표면이 사라지면 놓기 없이 취소된다 — 그 창이 쥔 캡처가 함께 풀려 뗌을 받을 수 없기 때문이다.
 

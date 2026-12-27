@@ -511,7 +511,7 @@ namespace luil {
                 }
                 else if constexpr (std::is_same_v<value_type, file_drag_left_event>)
                 {
-                    // 놓기도 표시로는 떠남이다 — 실행은 UI thread가 이미 했다.
+                    // 놓기도 표시로는 떠남이다. 놓기의 실행은 UI thread가 맡는다.
                     // 내부 끌기는 건드리지 않는다 (파일이 실린 것만 거둔다).
                     if (snapshot_.drag.has_value() && snapshot_.drag->payload.external())
                         snapshot_.drag.reset();

@@ -599,6 +599,9 @@ namespace luil::win32 {
 
     void window_surface::file_drag_left()
     {
+        // 놓기에서 이미 떠남을 알렸으면 예외를 정리할 때 거듭 알리지 않는다.
+        if (file_drag_payload_.external() == false)
+            return;
         file_drag_payload_ = {};
         if (app_host* const host { context_.host() }; host != nullptr)
             host->post_raw_input(file_drag_left_event { id_ });
@@ -606,14 +609,18 @@ namespace luil::win32 {
 
     bool window_surface::file_drag_dropped(const float x, const float y, const os_drag_data& drag, IDataObject* const data, const DWORD key_state)
     {
-        // 답과 실행은 이 표면의 tree에 직접 묻는다 (os-dragdrop-design.md).
-        // caption 버튼이 tree의 액션을 동기로 실행하는 것과 같은 자리다.
+        // 앱이 놓기를 받으며 연 모달에서 이 표면을 없애거나 tree를 바꿀 수 있다 (os-dragdrop-design.md).
+        // 실행할 함수가 든 tree를 붙들고, 표면보다 오래 사는 창의 문맥으로 액션을 보낸다.
+        const std::shared_ptr<const ui_tree> tree { tree_ };
+        surface_context& owner { context_ };
         drag_payload payload {};
         payload.custom_visual = true;
         payload.files = drag.files;
         payload.formats = drag.formats;
         const float tree_y { y + static_cast<float>(content_offset_y()) };
-        const drop_hit_result hit { tree_ != nullptr ? tree_->drop_hit_test(x, tree_y, payload) : drop_hit_result {} };
+        // 앱을 부르기 전에 앞 끌기를 끝낸다. 여기부터는 표면을 다시 읽지 않는다.
+        file_drag_left();
+        const drop_hit_result hit { tree != nullptr ? tree->drop_hit_test(x, tree_y, payload) : drop_hit_result {} };
         const ui_element* const over { hit.target };
         if (over != nullptr && over->drop()->on_drop)
         {
@@ -627,24 +634,18 @@ namespace luil::win32 {
             // 원시 데이터 객체는 이 호출 동안만 산다. 앱은 on_drop 안에서 내용을 꺼낸다 (OLE 규칙).
             context.native_drop_data = data;
             auto actions { over->drop()->on_drop(payload, context) };
-            file_drag_left();
-            // 표면의 수명은 배분하는 쪽의 것이다. 액션을 받은 쪽이 이 표면을 없애도 되게 여기부터는 `this`를 읽지 않는다.
-            // 배분하는 문맥은 창이 들고 있어 표면보다 오래 산다.
-            surface_context& owner { context_ };
             for (input_action& action : actions)
                 owner.dispatch_action(std::move(action));
             return true;
         }
-        // 놓기도 표시로는 떠남이다.
-        file_drag_left();
         // 위에 뜬 불투명 표면(modal·메뉴·토스트)이 가렸으면 아무도 받지 않았다.
         if (hit.blocked)
             return false;
         // 파일 없는 끌기는 창 전체 물러섬이 없다 — 받는 element가 없으면 아무도 받지 않았다.
-        if (drag.files.empty())
+        if (payload.files.empty())
             return false;
         // 수락 element가 없으면 지금까지의 물러섬이다 (delegate의 on_file_dropped).
-        context_.deliver_file_drop(drag.files);
+        owner.deliver_file_drop(payload.files);
         return true;
     }
 

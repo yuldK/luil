@@ -782,6 +782,61 @@ TEST_CASE("A drag whose verdict throws on the UI thread never reaches the input 
     host.shutdown();
 }
 
+TEST_CASE("A drop callback can remove its secondary window and let the next drag begin", "[win32][drop][drop-lifetime]")
+{
+    capture_driver driver { false };
+    capture_policy policy {};
+    luil::app_host host { {}, driver, &policy };
+    fake_surface_context context {};
+    context.input_host = &host;
+    auto surface { std::make_unique<luil::win32::secondary_surface>(context, u8"tool") };
+    auto window { std::make_unique<test_window>(*surface, true) };
+    REQUIRE(window->handle() != nullptr);
+    const auto deadline { std::chrono::steady_clock::now() + std::chrono::seconds { 3 } };
+    while (host.acquire_frame() == nullptr && std::chrono::steady_clock::now() < deadline)
+        std::this_thread::sleep_for(std::chrono::milliseconds { 1 });
+    REQUIRE(host.acquire_frame() != nullptr);
+    REQUIRE(surface->set_tree(driver.tree));
+
+    luil::win32::drop_target_host& drops { *surface };
+    const luil::win32::os_drag_data drag { { u8"first.txt" }, { u8"CF_HDROP" } };
+    REQUIRE(drops.file_drag_entered(30.0f, 90.0f, drag));
+    input_fence(host, policy);
+    REQUIRE(policy.dragging.load());
+
+    // 놓는 순간의 tree는 표면만 쥔다. 입력 thread가 앞서 받은 tree에 기대어 수명이 늘어나지 않게 한다.
+    std::weak_ptr<const luil::ui_tree> executing {};
+    int calls { 0 };
+    auto folder { std::make_unique<tool_panel>(luil::ui_element_id { luil::application_element_kind(0), u8"folder" }) };
+    folder->arrange({ { 10.0f, 80.0f, 100.0f, 40.0f }, 1.0f });
+    luil::drop_target accepting {};
+    accepting.accepts = [](const luil::drag_payload&) { return true; };
+    accepting.on_drop = [&](const luil::drag_payload&, const luil::ui_action_context&) -> std::vector<luil::input_action> {
+        ++calls;
+        // 앱이 모달을 띄울 때는 이미 앞 끌기의 강조가 걷혔다.
+        input_fence(host, policy);
+        REQUIRE_FALSE(policy.dragging.load());
+        window.reset();
+        surface.reset();
+        CHECK_FALSE(executing.expired());
+        // 모달에서 시작한 다음 끌기를 앞 놓기의 뒤늦은 떠남이 지우면 안 된다.
+        host.post_raw_input(luil::file_drag_entered_event { 30.0f, 90.0f, { u8"next.txt" }, u8"tool" });
+        return { luil::make_app_action(1) };
+    };
+    folder->set_drop_target(std::move(accepting));
+    auto tree { std::make_shared<const luil::ui_tree>(std::move(folder)) };
+    executing = tree;
+    REQUIRE(surface->set_tree(std::move(tree)));
+    REQUIRE(drops.file_drag_dropped(30.0f, 90.0f, drag, nullptr, 0));
+    CHECK(calls == 1);
+    CHECK(surface == nullptr);
+    CHECK(executing.expired());
+    CHECK(context.dispatched == 1);
+    input_fence(host, policy);
+    CHECK(policy.dragging.load());
+    host.shutdown();
+}
+
 TEST_CASE("Secondary metrics recover after a throwing factory", "[win32][secondary-metrics]")
 {
     capture_driver driver { false };
