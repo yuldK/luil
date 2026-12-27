@@ -105,6 +105,7 @@ namespace {
 
         [[nodiscard]] luil::win32::shadow_document committed_document() const override
         {
+            ++document_reads;
             return document;
         }
 
@@ -117,6 +118,8 @@ namespace {
 
         void post_composition(luil::text_composition_event intent) override
         {
+            if (intent.composing == false && on_clear)
+                on_clear();
             compositions.push_back(std::move(intent));
         }
 
@@ -130,6 +133,8 @@ namespace {
         // 있으면 편집을 받을 때와 자리를 답할 때 부른다. 던지는 host를 흉내 낸다.
         std::function<void()> fail {};
 
+        std::function<void()> on_clear {};
+        mutable std::size_t document_reads { 0 };
         std::optional<luil::text_input_target> focused {};
         luil::win32::shadow_document document {};
         std::vector<luil::text_composition_event> compositions {};
@@ -641,6 +646,56 @@ TEST_CASE("A TSF session activates and tears down cleanly", "[win32][tsf]")
     REQUIRE(session->composing() == false);
     REQUIRE(session->owns_tsf_focus());
     REQUIRE(host.edits.empty());
+
+    SECTION("A stable target reads its document once per synchronization")
+    {
+        for (const bool read_only : { false, true })
+        {
+            CAPTURE(read_only);
+            host.document.read_only = read_only;
+            session->synchronize();
+            host.document_reads = 0;
+            for (int index { 0 }; index < 3; ++index)
+                session->synchronize();
+            CHECK(host.document_reads == 3u);
+        }
+        session->set_window_focused(false);
+        host.document_reads = 0;
+        session->synchronize();
+        CHECK(host.document_reads == 0u);
+    }
+
+    SECTION("Ending a composition during a focus change reads the new target and document again")
+    {
+        luil::win32::start_session_composition_for_test(*session);
+        REQUIRE(session->composing());
+        host.focused = luil::text_input_target { 2 };
+        host.document = { u8"before", 6u, 6u };
+
+        SECTION("The callback redirects focus")
+        {
+            host.on_clear = [&] {
+                host.focused = luil::text_input_target { 3 };
+                host.document = { u8"after", 5u, 5u };
+            };
+            session->synchronize();
+            REQUIRE(host.edits.size() == 1u);
+            REQUIRE(host.edits.front().target == luil::text_input_target { 1 });
+            host.on_clear = {};
+            luil::win32::start_session_composition_for_test(*session);
+            session->commit_composition();
+            REQUIRE(host.edits.size() == 2u);
+            CHECK(host.edits.back().target == luil::text_input_target { 3 });
+            CHECK(host.edits.back().text == u8"after");
+        }
+        SECTION("The new field becomes a password box")
+        {
+            host.on_clear = [&] { host.document.secret = true; };
+            session->synchronize();
+            REQUIRE_FALSE(session->owns_tsf_focus());
+            REQUIRE_FALSE(session->composing());
+        }
+    }
 
     SECTION("Window focus loss detaches and does not restore a cleared logical target")
     {

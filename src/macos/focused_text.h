@@ -6,10 +6,18 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 // 초점 칸의 확정 글을 앱의 요소에 묻는 자리다. macOS와 iOS host가 함께 쓰고, AppKit·UIKit을 몰라 core test로 돈다.
 namespace luil::macos {
+    // 속성만 묻는 쪽도 같은 예외 처리를 받는다. 이때 두 끝점은 원문에서의 선택이고 본문은 복사하지 않는다.
+    enum class text_read
+    {
+        document,
+        properties,
+    };
+
     // 요소가 던지면 무엇이 든 칸인지 모른다 (Windows `surface_tsf_host::committed_document`와 같은 규칙).
     //  - 읽기 전용인 빈 글로 답한다. 쓸 수 있는 빈 글로 답하면 다음 확정이 그 위에 선다.
     //  - 암호 칸인가는 그 칸의 마지막 답을 따르고, 답한 적이 없으면 암호 칸으로 본다. 암호 칸이 아니라고 답하면 암호가 입력기에
@@ -19,7 +27,7 @@ namespace luil::macos {
     public:
         // `ask`가 요소의 `text_input`을 부른다. 던지면 `report`를 한 번 부른다.
         template<typename ask_type, typename report_type>
-        [[nodiscard]] text_input_document read(const text_field& field, ask_type&& ask, report_type&& report)
+        [[nodiscard]] text_input_document read(const text_field& field, ask_type&& ask, report_type&& report, const text_read content = text_read::document)
         {
             const bool answered_here { answered_.has_value() && answered_->field == field };
             try
@@ -29,7 +37,8 @@ namespace luil::macos {
                 if (value.has_value() == false)
                     return {};
                 answered_ = answer { field, value->secret, value->multiline };
-                return { std::u8string { value->text }, value->caret, value->anchor, value->applied_sequence, value->secret, value->multiline, value->read_only };
+                const std::u8string_view text { content == text_read::document ? value->text : std::u8string_view {} };
+                return { std::u8string { text }, value->caret, value->anchor, value->applied_sequence, value->secret, value->multiline, value->read_only };
             }
             catch (...)
             {
@@ -38,6 +47,7 @@ namespace luil::macos {
             interrupted_ = answered_here;
             text_input_document unknown {};
             unknown.read_only = true;
+            unknown.read_failed = true;
             unknown.secret = answered_here == false || answered_->secret;
             return unknown;
         }

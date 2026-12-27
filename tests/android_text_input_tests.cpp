@@ -31,6 +31,7 @@ namespace {
 
         [[nodiscard]] luil::text_input_document committed_document() const override
         {
+            ++document_reads;
             luil::text_input_document answer { committed };
             if (writable_answers.has_value())
             {
@@ -64,6 +65,7 @@ namespace {
 
         std::optional<luil::text_input_target> target {};
         luil::text_input_document committed {};
+        mutable std::size_t document_reads { 0 };
         // 값이 있으면 그 수만큼만 쓸 수 있는 칸으로 답하고 그 뒤로는 읽기 전용으로 답한다.
         mutable std::optional<std::size_t> writable_answers {};
         luil::text_input_options options {};
@@ -193,6 +195,83 @@ TEST_CASE("Keyboard options change without replacing the focused document or its
     REQUIRE(platform.sent.back().composing.defined() == false);
     session.synchronize();
     REQUIRE(platform.configured.back().action == luil::text_input_action::done);
+}
+
+TEST_CASE("A stable IME synchronization reads the focused document once", "[android][ime]")
+{
+    fake_host host {};
+    fake_platform platform {};
+    luil::android::ime_session session { host, platform.hooks() };
+    host.target = note;
+    host.committed.text.assign(60 * 1024, u8'x');
+    host.committed.multiline = true;
+    session.synchronize();
+
+    const auto check_stable = [&] {
+        const std::size_t sent { platform.sent.size() };
+        host.document_reads = 0;
+        session.synchronize();
+        session.synchronize();
+        CHECK(host.document_reads == 2u);
+        CHECK(platform.sent.size() == sent);
+    };
+
+    check_stable();
+    session.accept({ u8"한" + host.committed.text, { 1, 1 }, { 0, 1 } });
+    REQUIRE(session.composing());
+    check_stable();
+    host.committed.read_only = true;
+    session.synchronize();
+    REQUIRE_FALSE(session.composing());
+    check_stable();
+}
+
+TEST_CASE("The IME rereads the field after a keyboard callback changes it", "[android][ime]")
+{
+    fake_host host {};
+    fake_platform platform {};
+    auto hooks { platform.hooks() };
+    bool move_focus { false };
+    hooks.configure = [&](const luil::text_input_options& options) {
+        if (options.action == luil::text_input_action::next)
+        {
+            host.committed = { u8"new", 3, 3 };
+            if (move_focus)
+                host.target = luil::text_input_target { 8 };
+        }
+    };
+    hooks.show_keyboard = [&](const bool show, const bool secret) {
+        if (show && secret)
+            host.committed.text = u8"new";
+    };
+    luil::android::ime_session session { host, std::move(hooks) };
+    host.target = note;
+    host.committed = { u8"old", 3, 3 };
+    session.synchronize();
+
+    SECTION("the return key changes")
+    {
+        host.options.action = luil::text_input_action::next;
+    }
+    SECTION("the keyboard becomes a password keyboard")
+    {
+        host.committed.secret = true;
+    }
+
+    SECTION("the callback moved focus to another field")
+    {
+        move_focus = true;
+        host.options.action = luil::text_input_action::next;
+        session.synchronize();
+        CHECK(session.target() == note);
+        CHECK(platform.sent.size() == 1u);
+    }
+
+    session.synchronize();
+    CHECK(session.target() == host.target);
+    REQUIRE(platform.sent.size() == 2u);
+    CHECK(platform.sent.back().text == u8"new");
+    CHECK(platform.sent.back().selection == luil::android::ime_span { 3, 3 });
 }
 
 TEST_CASE("UTF-16 indexes and UTF-8 offsets meet at character boundaries", "[android][ime]")

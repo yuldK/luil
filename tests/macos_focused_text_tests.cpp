@@ -78,6 +78,31 @@ TEST_CASE("the focused text is read from its element", "[macos][ios][ime]")
     CHECK(reports == 0);
 }
 
+TEST_CASE("Reading focused field properties keeps the selection and exception rules without copying text", "[macos][ios][ime]")
+{
+    luil::macos::focused_text text {};
+    const auto report = [] {};
+    const auto ask = []() -> answer {
+        return luil::text_input_snapshot { .text = u8"선택", .caret = 3, .anchor = 6, .multiline = true, .read_only = true };
+    };
+    const auto properties { text.read(name_field, ask, report, luil::macos::text_read::properties) };
+    CHECK(properties.text.empty());
+    CHECK_FALSE(properties.read_failed);
+    CHECK(properties.caret == 3u);
+    CHECK(properties.anchor == 6u);
+    CHECK(properties.multiline);
+    CHECK(properties.read_only);
+    CHECK_FALSE(properties.secret);
+
+    const auto unknown { text.read(name_field, throwing_answer, report, luil::macos::text_read::properties) };
+    CHECK(unknown.read_only);
+    CHECK(unknown.read_failed);
+    CHECK_FALSE(unknown.secret);
+    CHECK(text.interrupted());
+    CHECK(text.read(name_field, ask, report).text == u8"선택");
+    CHECK_FALSE(text.interrupted());
+}
+
 TEST_CASE("a field that throws for its text is neither writable nor exposed", "[macos][ios][ime]")
 {
     luil::macos::focused_text text {};

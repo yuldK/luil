@@ -423,6 +423,11 @@ namespace luil::ios {
 
         [[nodiscard]] text_input_document committed_document() const override
         {
+            return read_focused_text(macos::text_read::document);
+        }
+
+        [[nodiscard]] text_input_document read_focused_text(const macos::text_read content) const
+        {
             const text_location location { focused_text_location() };
             if (location.element == nullptr && focused_text_target().has_value() == false)
                 return focused_text_.none();
@@ -431,7 +436,7 @@ namespace luil::ios {
             if (location.element == nullptr)
                 return focused_text_.missing(field);
             const auto ask = [&location] { return location.element->text_input(); };
-            return focused_text_.read(field, ask, [] { log_error(u8"The focused text element threw an exception."); });
+            return focused_text_.read(field, ask, [] { log_error(u8"The focused text element threw an exception."); }, content);
         }
 
         [[nodiscard]] text_input_options input_options() const override
@@ -1919,7 +1924,7 @@ namespace luil::ios {
             if (ime_ != nullptr && view_ != nil)
             {
                 // 글을 답하던 칸이 던졌으면 조합과 키보드를 그대로 두고, 다시 답할 때 맞춘다.
-                static_cast<void>(committed_document());
+                static_cast<void>(read_focused_text(macos::text_read::properties));
                 if (focused_text_.interrupted() == false)
                 {
                     ime_->synchronize();
@@ -1931,7 +1936,7 @@ namespace luil::ios {
             {
                 if (focused_text_target().has_value() == false)
                     reopen_edit_menu_ = false;
-                else if (const text_input_document document { committed_document() }; document.caret != document.anchor)
+                else if (const text_input_document document { read_focused_text(macos::text_read::properties) }; document.caret != document.anchor)
                 {
                     reopen_edit_menu_ = false;
                     open_edit_menu();
@@ -2489,7 +2494,7 @@ namespace luil::ios {
         // 받을 칸이 없으면 여기서 입력 view를 비운다 — 두면 하드웨어 키보드를 뗄 때 받을 칸이 없는 키보드가 선다.
         void drop_idle_keyboard()
         {
-            if (view_.luilKeyboardEnabled == NO || (ime_->target().has_value() && committed_document().read_only == false))
+            if (view_.luilKeyboardEnabled == NO || (ime_->target().has_value() && read_focused_text(macos::text_read::properties).read_only == false))
                 return;
             view_.luilKeyboardEnabled = NO;
             [view_ reloadInputViews];
@@ -2526,7 +2531,7 @@ namespace luil::ios {
             if (view_ == nil)
                 return;
             const text_input_options options { input_options() };
-            const text_input_document document { committed_document() };
+            const text_input_document document { read_focused_text(macos::text_read::properties) };
             UIKeyboardType type { UIKeyboardTypeDefault };
             switch (options.kind)
             {

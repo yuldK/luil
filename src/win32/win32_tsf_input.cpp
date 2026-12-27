@@ -1469,19 +1469,47 @@ namespace luil::win32 {
             // 비우고, 논리 focus도 별도 raw input으로 뒤이어 해제된다.
             // 암호 칸은 TIP에 넘기지 않는다 — 초점이 없을 때처럼 빈 document가 초점을 받고, 창의 IME 문맥도
             // 떼어 낸다. 키는 한글 모드여도 영문 그대로 WM_CHAR로 칸에 간다 (Windows 표준 암호 칸과 같다).
-            std::optional<text_input_target> target { window_focused_ ? host_->focused_text_target() : std::nullopt };
-            const bool secret { target.has_value() && host_->committed_document().secret };
-            set_ime_detached(secret);
-            if (secret)
-                target.reset();
+            std::optional<text_input_target> target {};
+            shadow_document committed {};
+            // 암호 여부만 물어도 글 전체가 복사된다. 이 동기화 안에서 같은 문서로 칸 종류와 글을 함께 본다.
+            const auto read_document = [&] {
+                target = window_focused_ ? host_->focused_text_target() : std::nullopt;
+                committed = target.has_value() ? host_->committed_document() : shadow_document {};
+            };
+            const auto read_focus = [&] {
+                read_document();
+                // 글을 답하던 보통 칸이 한 번 던졌다고 조합을 끝내지 않는다. 초점부터 한 번만 다시 묻는다.
+                // 두 번 모두 던지면 읽기 전용으로 두고, 암호 칸이거나 처음 보는 칸이면 곧바로 입력기를 뗀다.
+                if (committed.read_failed && committed.secret == false)
+                    read_document();
+                const bool secret { committed.secret };
+                if (secret)
+                {
+                    target.reset();
+                    committed = {};
+                }
+                set_ime_detached(secret);
+            };
+
+            // IMM 문맥이나 TSF 초점을 바꾸면 그 안에서 앱이 칸을 바꿀 수 있다. 돌아오면 대상과 암호 여부부터 다시 본다.
+            const bool detached { ime_detached_ };
+            read_focus();
+            if (detached != ime_detached_)
+                read_focus();
+            if (target.has_value() && target == store_->target() && acquire_thread_focus())
+                read_focus();
+
             if (target != store_->target())
             {
-                // 초점이 옮겨 간다.
-                // 조합 중이었다면 TSF의 실제 composition까지 확정하고 끝낸다.
-                finish_composition();
-                store_->reset_document(target, target.has_value() ? host_->committed_document() : shadow_document {});
+                // 옛 칸의 조합을 확정하면 앱이 새 칸의 글이나 초점을 바꿀 수 있다.
+                if (store_->composing())
+                {
+                    finish_composition();
+                    read_focus();
+                }
+                store_->reset_document(target, std::move(committed));
                 if (target.has_value())
-                    acquire_thread_focus();
+                    static_cast<void>(acquire_thread_focus());
                 else
                     release_thread_focus();
                 return;
@@ -1489,15 +1517,10 @@ namespace luil::win32 {
             if (target.has_value() == false)
                 return;
 
-            // OS가 thread focus만 잠시 거둔 특수한 경우에도 유효한 element
-            // target이 있으면 document manager를 되찾는다.
-            acquire_thread_focus();
-
-            const shadow_document committed { host_->committed_document() };
             if (committed.read_only && store_->composing())
             {
                 // 먼저 쓰기를 막은 뒤 OS 조합을 끝내므로 조합 글이 새 초안으로 확정되지 않는다.
-                store_->reset_document(target, committed);
+                store_->reset_document(target, std::move(committed));
                 finish_composition();
                 return;
             }
@@ -1508,7 +1531,7 @@ namespace luil::win32 {
                 // 쓰기가 막힌 칸에는 보낸 것도 들어가지 않는다. 기다리지 않는다.
                 if (committed.read_only)
                 {
-                    store_->reset_document(target, committed);
+                    store_->reset_document(target, std::move(committed));
                     return;
                 }
                 if (store_->follow(committed, now))
@@ -1531,13 +1554,16 @@ namespace luil::win32 {
                 store_->begin_discard();
                 terminate_composition();
                 store_->end_discard();
-                store_->reset_document(target, committed);
+                read_focus();
+                store_->reset_document(target, std::move(committed));
+                if (target.has_value() == false)
+                    release_thread_focus();
                 return;
             }
 
             if (committed == store_->document())
                 return;
-            store_->reset_document(target, committed);
+            store_->reset_document(target, std::move(committed));
         }
 
         void set_window_focused(const bool focused)
@@ -1691,10 +1717,13 @@ namespace luil::win32 {
             static_cast<void>(ImmAssociateContextEx(window_, nullptr, detached ? 0 : IACE_DEFAULT));
         }
 
-        void acquire_thread_focus() noexcept
+        // 성공 여부와 무관하게 SetFocus를 불렀으면 참이다. 그 안에서 돌아온 뒤에는 앞서 읽은 문서를 쓰지 않는다.
+        [[nodiscard]] bool acquire_thread_focus() noexcept
         {
-            if (owns_tsf_focus() == false)
-                static_cast<void>(thread_manager_->SetFocus(document_manager_));
+            if (owns_tsf_focus())
+                return false;
+            static_cast<void>(thread_manager_->SetFocus(document_manager_));
+            return true;
         }
 
         // thread manager는 스레드 단위 공유 객체다 (창마다 session이 하나씩이라 여럿이 쓴다).

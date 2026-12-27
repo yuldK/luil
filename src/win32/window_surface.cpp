@@ -2085,6 +2085,7 @@ namespace luil::win32 {
             //    던진 보통 칸의 조합이 끊긴다. 그 칸의 마지막 답을 따르고, 답한 적이 없으면 암호 칸으로 다룬다.
             shadow_document unknown {};
             unknown.read_only = true;
+            unknown.read_failed = true;
             unknown.secret = element == nullptr || answered_here() == false || answered_->secret;
             report_app_failure(*context_, u8"The focused text element threw an exception.");
             return unknown;

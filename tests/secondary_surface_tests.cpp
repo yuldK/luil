@@ -1030,7 +1030,7 @@ TEST_CASE("An app that throws under the text input bridge loses only that call",
     // 글을 모르는 칸에는 쓰지도 않는다. 빈 글로 알고 받은 편집은 앱의 글을 모두 지운다.
     CHECK(reported(text_failure::document, u8"The focused text element threw an exception.", [&] {
         const luil::win32::shadow_document document { bridge.committed_document() };
-        return document.text.empty() && document.read_only && document.secret == false;
+        return document.read_failed && document.text.empty() && document.read_only && document.secret == false;
     }));
     // 암호 칸이었거나 한 번도 답하지 않은 칸은 암호 칸으로 다룬다.
     failures.secret.store(true);

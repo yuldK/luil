@@ -28,8 +28,10 @@ namespace luil {
         // 글로 둔다 — 한 줄 칸은 그것을 걷어 내고 Enter로 보낸다.
         bool multiline { false };
         bool read_only { false };
+        // 요소가 글을 답하다 던져 임시로 읽기 전용을 답했다. 실제로 비어 있는 읽기 전용 칸과 구별한다.
+        bool read_failed { false };
 
-        // 번호와 칸 종류 표식은 문서의 내용이 아니다.
+        // 번호와 칸 종류, 읽기 실패 표식은 문서의 내용이 아니다.
         [[nodiscard]] bool operator==(const text_input_document& other) const
         {
             return text == other.text && caret == other.caret && anchor == other.anchor && read_only == other.read_only;

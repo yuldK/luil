@@ -269,17 +269,24 @@ namespace luil::android {
         const std::optional<text_input_target> target { host_->focused_text_target() };
         if ((target != target_ || focus_ticket_ != 0) && prepare_focus_change(now) == false)
             return;
-        if (target.has_value() && (target != target_ || composing_ == false))
+        // 칸의 속성만 물어도 글 전체가 복사된다. 같은 동기화에서는 한 문서에서 읽되, 키보드를 다시 세우며
+        // 앱이 글이나 초점을 바꿀 수 있을 때는 돌아온 뒤에 다시 본다.
+        const bool configure { target.has_value() && (target != target_ || composing_ == false) };
+        const text_input_options options { configure ? host_->input_options() : text_input_options {} };
+        text_input_document committed { target.has_value() ? host_->committed_document() : text_input_document {} };
+        // 설정이 같아도 한 줄 칸과 여러 줄 칸 사이를 오가면 키보드를 다시 세운다 — Enter 단추의 뜻이 바뀐다.
+        if (configure && (options_ != options || configured_multiline_ != committed.multiline))
         {
-            const text_input_options options { host_->input_options() };
-            // 설정이 같아도 한 줄 칸과 여러 줄 칸 사이를 오가면 키보드를 다시 세운다 — Enter 단추의 뜻이 바뀐다.
-            const bool multiline { host_->committed_document().multiline };
-            if (options_ != options || configured_multiline_ != multiline)
+            options_ = options;
+            configured_multiline_ = committed.multiline;
+            if (platform_.configure)
             {
-                options_ = options;
-                configured_multiline_ = multiline;
-                if (platform_.configure)
-                    platform_.configure(options);
+                platform_.configure(options);
+                if (host_->focused_text_target() != target)
+                    return;
+                // 초점이 옮겨 가면 아래에서 새 칸을 붙든 뒤에 읽는다.
+                if (target == target_)
+                    committed = host_->committed_document();
             }
         }
         if (target != target_)
@@ -306,34 +313,41 @@ namespace luil::android {
         }
         if (target_.has_value() == false)
             return;
-        if (host_->committed_document().read_only)
+        // 같은 칸이 암호 칸이 되거나 풀렸다 (앱이 설정을 바꿨다). 키보드가 떠 있으면 다시 세운다.
+        if (committed.read_only == false && committed.secret != secret_)
+        {
+            secret_ = committed.secret;
+            update_keyboard(keyboard_shown_);
+            if (host_->focused_text_target() != target)
+                return;
+            committed = host_->committed_document();
+        }
+        if (committed.read_only)
         {
             const bool was_composing { composing_ };
-            finish_composition();
-            const text_input_document committed { host_->committed_document() };
+            if (was_composing)
+            {
+                finish_composition();
+                if (host_->focused_text_target() != target)
+                    return;
+                committed = host_->committed_document();
+            }
             const bool changed { was_composing || document_ != committed };
+            seen_sequence_ = committed.applied_sequence;
             observed_ = committed;
-            document_ = committed;
+            document_ = std::move(committed);
             pending_edits_.clear();
             overlay_.end();
-            seen_sequence_ = committed.applied_sequence;
             if (changed)
                 send(document_);
             update_keyboard(false);
             return;
         }
-        multiline_ = host_->committed_document().multiline;
-        // 같은 칸이 암호 칸이 되거나 풀렸다 (앱이 설정을 바꿨다). 키보드가 떠 있으면 다시 세운다.
-        if (const bool secret { host_->committed_document().secret }; secret != secret_)
-        {
-            secret_ = secret;
-            update_keyboard(keyboard_shown_);
-        }
+        multiline_ = committed.multiline;
         // **앱 쪽 글이 바뀌었을 때만** IME에 넘긴다. IME가 고친 글은 logic을 거쳐 돌아오는
         // 동안 앱의 글이 아직 옛것이다 — 그 사이에 옛 글을 넘기면 IME가 되돌아간다.
         //  - 돌아온 글이 IME의 것과 같으면 넘길 것이 없다. 다르면 앱이 따로 바꾼 것이다
         //    (하드웨어 키, 붙여넣기, 앱의 입력 거르기).
-        const text_input_document committed { host_->committed_document() };
         const bool sent_edits { pending_edits_.empty() == false };
         // 답을 기다리다 IME의 글을 갈라 두기로 할 수도 있다.
         const bool waiting { overlay_.active() || awaiting_answer(committed, now) };
@@ -352,7 +366,7 @@ namespace luil::android {
             // 앱의 글이 이긴다. 조합 글을 확정하면 앱이 바꾼 글을 덮으므로 버린다.
             discard_composition();
             observed_ = committed;
-            document_ = committed;
+            document_ = std::move(committed);
             send(document_);
             if (platform_.restart)
                 platform_.restart();
@@ -364,7 +378,7 @@ namespace luil::android {
         observed_ = committed;
         if (committed == document_)
             return;
-        document_ = committed;
+        document_ = std::move(committed);
         send(document_);
     }
 
