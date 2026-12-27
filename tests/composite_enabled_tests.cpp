@@ -83,11 +83,11 @@ namespace {
     using factory = std::function<std::unique_ptr<luil::ui_element>()>;
 
     // 켜진 채로는 부품이 있고(시험이 비어 있지 않고), 끈 채로는 살아 있는 부품이 없어야 한다.
-    void check_disabled_parts(const factory& make, const luil::rect_f slot = { 0.0f, 0.0f, 400.0f, 300.0f })
+    void check_disabled_parts(const factory& make, const luil::rect_f slot = { 0.0f, 0.0f, 400.0f, 300.0f }, const luil::text_measurer* measurer = nullptr)
     {
         {
             auto element { make() };
-            element->arrange({ slot, 1.0f });
+            element->arrange({ .slot = slot, .scale = 1.0f, .measurer = measurer });
             std::vector<std::u8string> live {};
             std::size_t parts { 0 };
             collect(*element, live, parts);
@@ -95,7 +95,7 @@ namespace {
         }
         auto element { make() };
         element->set_enabled(false);
-        element->arrange({ slot, 1.0f });
+        element->arrange({ .slot = slot, .scale = 1.0f, .measurer = measurer });
         std::vector<std::u8string> live {};
         std::size_t parts { 0 };
         collect(*element, live, parts);
@@ -489,12 +489,16 @@ TEST_CASE("Disabling a field or a picker disables the parts it assembles", "[ui]
 
     SECTION("markdown_element의 링크")
     {
-        check_disabled_parts([] {
-            luil::markdown_config config {};
-            config.text = u8"[링크](https://example.com)";
-            config.activate_link = [](std::u8string_view) { return nothing(); };
-            return std::make_unique<luil::markdown_element>(luil::ui_element_id { luil::application_element_kind(0), u8"markdown" }, std::move(config));
-        });
+        // core 시험의 빈 글꼴로는 링크 폭이 0이다. 켜고 끌 때 모두 링크가 문서에 보이도록 잰다.
+        const luil::text_measurer measure { [](const std::u8string_view text, const float size) { return static_cast<float>(text.size()) * size * 0.5f; } };
+        check_disabled_parts(
+            [] {
+                luil::markdown_config config {};
+                config.text = u8"[링크](https://example.com)";
+                config.activate_link = [](std::u8string_view) { return nothing(); };
+                return std::make_unique<luil::markdown_element>(luil::ui_element_id { luil::application_element_kind(0), u8"markdown" }, std::move(config));
+            },
+            { 0.0f, 0.0f, 400.0f, 300.0f }, &measure);
     }
 
     SECTION("calendar_element")

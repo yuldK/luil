@@ -415,6 +415,8 @@ namespace luil {
             void place(std::vector<rect_f> fragments)
             {
                 fragments_ = std::move(fragments);
+                // 문서에 남은 조각이 없으면 Tab에서도 빼고 앞 배치에서 잡은 초점도 거둔다.
+                set_visible(fragments_.empty() == false);
                 rect_f box {};
                 if (fragments_.empty() == false)
                 {
@@ -662,6 +664,8 @@ namespace luil {
     {
         set_bounds(context.slot);
         layouts_ = layout(context.measure(), context.slot.width);
+        // 상위 스크롤 창 밖의 조각은 흘려서 볼 수 있다. 문서 자체가 잘라 낸 조각만 뺀다.
+        const SkRect clip { SkRect::MakeXYWH(context.slot.x, context.slot.y, context.slot.width, context.slot.height) };
         std::vector<std::vector<rect_f>> fragments(children().size());
         for (std::size_t index { 0 }; index < blocks_->size(); ++index)
         {
@@ -675,7 +679,8 @@ namespace luil {
                     {
                         part.x += context.slot.x + layouts_[index].origin.x;
                         part.y += context.slot.y + layouts_[index].origin.y;
-                        fragments[link].push_back(part);
+                        if (clip.intersects(SkRect::MakeXYWH(part.x, part.y, part.width, part.height)))
+                            fragments[link].push_back(part);
                     }
                 }
         }

@@ -3,6 +3,7 @@
 #include "luil/text/grapheme.h"
 #include "luil/ui/app_message.h"
 #include "luil/ui/font_scale.h"
+#include "luil/ui/scroll_view_element.h"
 #include "luil/ui/ui_interaction.h"
 
 #include "include/core/SkCanvas.h"
@@ -349,6 +350,47 @@ TEST_CASE("Markdown clips links to the painted document for both tooltips and cl
         const auto actions { controller.process(luil::pointer_released_event { .x = 5.0f, .y = 34.0f, .time = started + 20ms }) };
         REQUIRE(activated(actions) == u8"behind");
     }
+}
+
+TEST_CASE("Markdown skips a link clipped out of its document but keeps one outside the scroll viewport", "[ui][markdown][focus]")
+{
+    const auto page_with_link = [](const float height, const float viewport) {
+        luil::markdown_config config { .text = u8"Title\n\n[Link](app:link)" };
+        config.activate_link = [](std::u8string_view) { return luil::make_app_action(visit_link { u8"link" }); };
+        auto view { std::make_unique<luil::scroll_view_element>(luil::ui_element_id { luil::ui_element_kind::root }, luil::scroll_view_config { height }) };
+        view->set_scroll_source(luil::scroll_source { .scroll = [](float) { return luil::make_app_action(visit_link { u8"scroll" }); } });
+        view->set_content(std::make_unique<luil::markdown_element>(owner, std::move(config)));
+        view->arrange({ .slot = { 0.0f, 0.0f, 180.0f, viewport }, .measurer = &cells });
+        return std::make_shared<const luil::ui_tree>(std::move(view));
+    };
+    luil::interaction_controller controller {};
+    const auto press = [&](const luil::key_code key) { return controller.process(luil::key_pressed_event { .key = key }); };
+    const auto partial { page_with_link(32.0f, 32.0f) };
+    controller.set_tree(partial);
+    static_cast<void>(press(luil::key_code::tab));
+    const auto link { controller.snapshot().focused };
+    REQUIRE(link != luil::ui_element_id {});
+    REQUIRE(activated(press(luil::key_code::enter)) == u8"link");
+
+    // 같은 id가 남아도 문서 끝이 링크 첫 줄의 위쪽 변에 닿으면 이미 잡은 초점도 거둔다.
+    const auto clipped { page_with_link(26.0f, 26.0f) };
+    controller.set_tree(clipped);
+    CHECK(controller.snapshot().focused == luil::ui_element_id {});
+    CHECK(press(luil::key_code::enter).empty());
+    CHECK(clipped->focus_order().empty());
+    static_cast<void>(press(luil::key_code::tab));
+    CHECK(controller.snapshot().focused == luil::ui_element_id {});
+    static_cast<void>(controller.process(luil::access_focus_event { link }));
+    CHECK(controller.snapshot().focused == luil::ui_element_id {});
+    CHECK(press(luil::key_code::space).empty());
+
+    // 문서 안의 링크가 창 밖으로 밀린 경우에는 Tab으로 찾아 창 안에 들일 수 있다.
+    const auto scrollable { page_with_link(64.0f, 18.0f) };
+    controller.set_tree(scrollable);
+    static_cast<void>(press(luil::key_code::tab));
+    REQUIRE(controller.snapshot().focused == link);
+    REQUIRE_FALSE(scrollable->visible_bounds(*scrollable->find(link)).has_value());
+    CHECK(activated(luil::route_reveal(*scrollable, link)) == u8"scroll");
 }
 
 TEST_CASE("A shown tooltip survives its gap and accepts links at every DPI without clicking the page", "[ui][tooltip][markdown][interaction]")
