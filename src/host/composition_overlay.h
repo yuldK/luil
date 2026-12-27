@@ -179,7 +179,7 @@ namespace luil {
         [[nodiscard]] std::pair<std::size_t, std::size_t> locate(const placement& placed, const text_input_document& shown, std::size_t begin, std::size_t end) const;
         // 입력기가 확정한 문서를 앱에 보낼 편집으로 옮긴다. 보낼 것이 없으면 nullopt다. `target`은 부르는 쪽이 채운다.
         //  - 보낸 뒤 `note_sent`로 그 메시지까지의 표를 알린다.
-        [[nodiscard]] std::optional<text_edit_request> commit(const text_input_document& shown, std::uint64_t sequence, bool written = true);
+        [[nodiscard]] std::optional<text_edit_request> commit(const text_input_document& shown, std::uint64_t sequence, bool written = true, std::optional<text::text_change> replacement = std::nullopt);
         void note_sent(std::uint64_t posted) noexcept;
 
         // 한도로 끝나는 기다림의 끝이다. host는 늦어도 이때 `follow`를 다시 부른다. 없으면 nullopt다.

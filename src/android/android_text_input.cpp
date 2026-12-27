@@ -217,7 +217,7 @@ namespace luil::android {
                 {
                     // 거절된 전송은 다시 시도한다. 그때 같은 편집이 나오게 사본에서 짓는다.
                     overlay = overlay_;
-                    edit = overlay->commit(composed_, sequence, composition_written_).value_or(text_edit_request {});
+                    edit = overlay->commit(composed_, sequence, composition_written_, composition_replacement_).value_or(text_edit_request {});
                 }
                 else
                 {
@@ -227,6 +227,8 @@ namespace luil::android {
                     edit.anchor = composed_.anchor;
                     edit.sequence = sequence;
                     edit.base = std::make_shared<const std::u8string>(document_.text);
+                    if (document_.text != composed_.text)
+                        edit.replacement = composition_replacement_;
                 }
                 edit.target = *target_;
                 // 번호가 없으면 조합 글이 비어 보낼 것이 없다.
@@ -581,7 +583,49 @@ namespace luil::android {
         host_->post_composition(std::move(clear));
     }
 
-    void ime_session::accept(const ime_state& original)
+    std::optional<text::text_change> ime_session::replacement_for(const text_input_document& before, const ime_state& state, const ime_span replaced) const noexcept
+    {
+        if (before.text == state.text)
+            return std::nullopt;
+        if (replaced.defined())
+        {
+            const auto begin { utf8_offset_from_utf16(before.text, replaced.start) };
+            const auto end { utf8_offset_from_utf16(before.text, replaced.end) };
+            if (utf16_offset_from_utf8(before.text, begin) == replaced.start && utf16_offset_from_utf8(before.text, end) == replaced.end)
+                if (const auto range { text::replacement_at(before.text, state.text, begin, end) }; range.has_value())
+                    return range;
+        }
+        const bool marked { state.composing.defined() && state.composing.start != state.composing.end };
+        if (composing_ == false && marked == false)
+            return std::nullopt;
+
+        // 상태만 오는 입력기에서는 조합 안에서 선택한 일부만 바꾸거나 조합 뒤에서 Enter를 칠 수도 있다.
+        const auto selected { text::selection_change(before.text, before.caret, before.anchor, state.text, utf8_offset_from_utf16(state.text, state.selection.end)) };
+        if (composing_ && marked == false)
+        {
+            // 조합을 그대로 되풀이하고 끝에 줄바꿈을 붙인 경우는 붙여넣기로 본다. 조합 안의 caret에 넣은 글은 넓히지 않는다.
+            const bool trailing_break {
+                selected.has_value() && selected->removed == 0 && selected->offset == composing_end_
+                && std::u8string_view { state.text }.substr(selected->offset, selected->inserted) == u8"\n"
+            };
+            if (selected.has_value() == false || trailing_break)
+                if (const auto range { text::replacement_at(before.text, state.text, composing_begin_, composing_end_) }; range.has_value())
+                    return range;
+        }
+        if (selected.has_value())
+            return selected;
+        if (marked)
+        {
+            // 새 조합 밖이 그대로이면 반대 방향으로 비교해 바꾸기 전 구간을 구할 수 있다.
+            const auto begin { utf8_offset_from_utf16(state.text, state.composing.start) };
+            const auto end { utf8_offset_from_utf16(state.text, state.composing.end) };
+            if (const auto reverse { text::replacement_at(state.text, before.text, begin, end) }; reverse.has_value())
+                return text::text_change { begin, reverse->inserted, reverse->removed };
+        }
+        return text::text_change_between(before.text, state.text);
+    }
+
+    void ime_session::accept(const ime_state& original, const ime_span replaced)
     {
         if (focus_ticket_ != 0 || target_ != host_->focused_text_target())
             return;
@@ -597,18 +641,19 @@ namespace luil::android {
             reject_oversized();
             return;
         }
+        const text_input_document& before { composing_ ? composed_ : document_ };
+        auto replacement { replacement_for(before, original, replaced) };
         // 여러 줄 칸은 IME가 넣은 줄 바꿈이 곧 글이다 (안드로이드의 여러 줄 EditText와 같다).
         if (multiline_)
         {
-            accept_clean(original);
+            accept_clean(original, replacement);
             return;
         }
         // 한 줄 칸이다. 새로 들어온 글에는 붙여넣기와 같은 규칙을 건다. IME가 완료 동작 대신 줄 바꿈 하나를 글로 넣으면
         // (키보드의 Enter) 그 글자를 걷어 내고 Enter로 보낸다. 다른 글과 함께 온 줄 바꿈은 붙여 넣은 것이라 확정하지 않는다.
         ime_state state { original };
-        const text_input_document& before { composing_ ? composed_ : document_ };
-        const single_line_change change { fit_single_line(before, state) };
-        accept_clean(state);
+        const single_line_change change { fit_single_line(before, state, replacement) };
+        accept_clean(state, replacement);
         if (change == single_line_change::none)
             return;
         // IME의 글에서도 걷어 낸다. 다음 동기화가 같은 글이라 넘기지 않으므로 여기서 넘긴다.
@@ -631,12 +676,20 @@ namespace luil::android {
             restore_dropped();
     }
 
-    void ime_session::accept_clean(const ime_state& state)
+    void ime_session::accept_clean(const ime_state& state, std::optional<text::text_change> replacement)
     {
+        if (composing_)
+        {
+            auto combined { composition_replacement_ };
+            if (replacement.has_value())
+                text::extend_replacement(combined, *replacement);
+            replacement = combined;
+        }
         const std::size_t caret { utf8_offset_from_utf16(state.text, state.selection.end) };
         const std::size_t anchor { utf8_offset_from_utf16(state.text, state.selection.start) };
         if (state.composing.defined() && state.composing.start != state.composing.end)
         {
+            composition_replacement_ = replacement;
             composed_ = text_input_document { state.text, caret, anchor };
             // 있던 글에 조합 구간만 씌우면 글도 선택도 그대로다. 고른 글과 같은 글을 다시 쳤으면 선택이 풀려 있다.
             composition_written_ = (composing_ && composition_written_) || composed_ != document_;
@@ -651,7 +704,7 @@ namespace luil::android {
         composing_ = false;
         const text_input_document document { state.text, caret, anchor };
         // 조합 없이 IME가 곧바로 쓴 글이거나 조합이 끝난 글이다. 확정된 글이므로 초안으로 보낸다.
-        const bool kept { document == document_ || post_document(document, (was_composing && composition_written_) || document.text != document_.text) };
+        const bool kept { document == document_ || post_document(document, (was_composing && composition_written_) || document.text != document_.text, replacement) };
         if (was_composing)
         {
             text_composition_event clear {};
@@ -663,28 +716,32 @@ namespace luil::android {
             restore_dropped();
     }
 
-    ime_session::single_line_change ime_session::fit_single_line(const text_input_document& document, ime_state& state)
+    ime_session::single_line_change ime_session::fit_single_line(const text_input_document& document, ime_state& state, std::optional<text::text_change>& replacement)
     {
         const std::u8string_view before { document.text };
         const std::u8string_view after { state.text };
-        // IME는 넣은 글이 아니라 글 전체를 보낸다. 그대로 자르면 넣은 자리 뒤의 글까지 사라지므로 새로 들어온 구간
-        // [begin, end)를 먼저 찾는다.
-        //  - 넣은 글은 caret 앞에서 끝난다. caret 뒤가 앞 글의 꼬리와 같으면 그것을 꼬리로 잡는다. 넣은 글이 둘레의
-        //    글과 같은 글자로 시작하거나 끝나도 자리가 밀리지 않는다.
+        // 조합이나 선택을 대신한 글은 앞뒤가 같아도 모두 새 글이다. 구간을 모르더라도 caret 뒤의 글은 보존한다.
         const std::size_t caret { utf8_offset_from_utf16(after, state.selection.end) };
-        std::size_t tail { after.size() - caret };
-        if (before.ends_with(after.substr(caret)) == false)
-            tail = static_cast<std::size_t>(std::mismatch(after.rbegin(), after.rend(), before.rbegin(), before.rend()).first - after.rbegin());
-        const std::u8string_view head { after.substr(0, after.size() - tail) };
-        const std::u8string_view before_head { before.substr(0, before.size() - tail) };
-        // 고른 글과 같은 글자가 앞에 있어도 함께 넣은 것이다. 빼면 붙여넣기 끝의 줄 바꿈 하나가 Enter가 된다.
-        const auto selected { text::selection_change(before, document.caret, document.anchor, after, caret) };
-        const std::size_t begin { selected.has_value() ? selected->offset : static_cast<std::size_t>(std::mismatch(head.begin(), head.end(), before_head.begin(), before_head.end()).first - head.begin()) };
-        std::size_t end { head.size() };
-        // 바이트로 견준 꼬리는 글자 가운데에서 시작할 수 있다. 그 글자는 넣은 구간에 둔다.
-        while (end < after.size() && (static_cast<unsigned char>(after[end]) & 0xC0u) == 0x80u)
-            ++end;
-
+        const auto selected { replacement.has_value() ? replacement : text::selection_change(before, document.caret, document.anchor, after, caret) };
+        std::size_t begin {};
+        std::size_t end {};
+        if (selected.has_value())
+        {
+            begin = selected->offset;
+            end = begin + selected->inserted;
+        }
+        else
+        {
+            std::size_t tail { after.size() - caret };
+            if (before.ends_with(after.substr(caret)) == false)
+                tail = static_cast<std::size_t>(std::mismatch(after.rbegin(), after.rend(), before.rbegin(), before.rend()).first - after.rbegin());
+            const std::u8string_view head { after.substr(0, after.size() - tail) };
+            const std::u8string_view before_head { before.substr(0, before.size() - tail) };
+            begin = static_cast<std::size_t>(std::mismatch(head.begin(), head.end(), before_head.begin(), before_head.end()).first - head.begin());
+            end = head.size();
+            while (end < after.size() && (static_cast<unsigned char>(after[end]) & 0xC0u) == 0x80u)
+                ++end;
+        }
         const std::u8string_view inserted { after.substr(begin, end - begin) };
         const std::size_t kept { single_line_paste_text(inserted).size() };
         if (kept == inserted.size())
@@ -695,6 +752,7 @@ namespace luil::android {
         {
             const bool enter { inserted == u8"\n" };
             state = state_of(document);
+            replacement.reset();
             return enter ? single_line_change::enter : single_line_change::cut;
         }
 
@@ -708,6 +766,8 @@ namespace luil::android {
         // 다듬은 글은 확정한다. 조합을 남기면 그 글이 초안에 없는 채로 Enter가 가고, IME에 되넘기는 상태에는 조합 범위가 없다.
         state.composing = {};
         state.text.erase(begin + kept, end - begin - kept);
+        if (replacement.has_value())
+            replacement->inserted = kept;
         return single_line_change::cut;
     }
 
@@ -763,7 +823,7 @@ namespace luil::android {
             return true;
         composing_ = false;
         // 조합 중이던 글을 그대로 확정한다 (TSF가 초점 상실에서 하는 것과 같다).
-        const bool kept { post_document(composed_, composition_written_) };
+        const bool kept { post_document(composed_, composition_written_, composition_replacement_) };
         text_composition_event clear {};
         clear.target = *target_;
         clear.composing = false;
@@ -788,7 +848,7 @@ namespace luil::android {
             platform_.restart();
     }
 
-    bool ime_session::post_document(const text_input_document& document, const bool written)
+    bool ime_session::post_document(const text_input_document& document, const bool written, const std::optional<text::text_change> replacement)
     {
         // 앞서 물은 답과 다를 수 있다. 보내지 않을 글을 `document_`로 삼으면 다음 확정이 앱에 없는 바탕을 싣고 가 거절된다.
         if (host_->committed_document().read_only)
@@ -797,7 +857,7 @@ namespace luil::android {
         const std::uint64_t sequence { edit_sequence.fetch_add(1, std::memory_order_relaxed) + 1 };
         if (overlay_.active())
         {
-            std::optional<text_edit_request> edit { overlay_.commit(document, sequence, written) };
+            std::optional<text_edit_request> edit { overlay_.commit(document, sequence, written, replacement) };
             if (edit.has_value() == false)
                 return true;
             edit->target = *target_;
@@ -816,6 +876,8 @@ namespace luil::android {
         if (pending_edits_.empty())
             seen_text_ = base.text;
         edit.base = std::make_shared<const std::u8string>(base.text);
+        if (base.text != document.text)
+            edit.replacement = replacement;
         composition_overlay::change change {};
         change.kind = composition_overlay::change::action::replace;
         change.text = edit.text;

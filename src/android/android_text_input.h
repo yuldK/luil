@@ -123,8 +123,8 @@ namespace luil::android {
         {
             return focus_ticket_ != 0 ? std::optional { focus_deadline_ } : edit_wake_;
         }
-        // IME가 고친 상태다.
-        void accept(const ime_state& state);
+        // IME가 고친 상태다. 실제 교체 범위를 아는 입력기는 고치기 전 문서의 UTF-16 구간도 넘긴다.
+        void accept(const ime_state& state, ime_span replaced = {});
         // 글을 바꿀 수 있는 입력을 `ticket`을 달아 input thread에 넘겼다 (`key_pressed_event::report_ticket`). 넘긴 뒤 같은 차례에
         // 부른다. 표가 0이면 아무 일도 없다.
         void note_key(std::uint64_t ticket);
@@ -162,7 +162,8 @@ namespace luil::android {
             enter,
         };
 
-        void accept_clean(const ime_state& state);
+        [[nodiscard]] std::optional<text::text_change> replacement_for(const text_input_document& before, const ime_state& state, ime_span replaced) const noexcept;
+        void accept_clean(const ime_state& state, std::optional<text::text_change> replacement);
         // 보낸 편집을 앱이 아직 처리하지 않았는가다. 그동안의 `committed`는 앞선 편집까지만 실린 글이다. 거짓을 답하면
         // 기다리는 편집을 모두 놓은 뒤다.
         [[nodiscard]] bool awaiting_answer(const text_input_document& committed, std::chrono::steady_clock::time_point now);
@@ -178,14 +179,14 @@ namespace luil::android {
         void update_keyboard(bool show);
         // IME의 앞 글(`before`)에 견주어 새로 들어온 구간에 붙여넣기와 같은 규칙(`single_line_paste_text`)을 걸고 범위를
         // 맞춘다. 다듬었으면 조합 범위를 거둔다.
-        [[nodiscard]] static single_line_change fit_single_line(const text_input_document& before, ime_state& state);
+        [[nodiscard]] static single_line_change fit_single_line(const text_input_document& before, ime_state& state, std::optional<text::text_change>& replacement);
         // 조합을 지금 글로 확정하고 조합 표시를 거둔다. 칸이 읽기 전용이라 조합 글을 버렸으면 거짓이다.
         bool finish_composition();
         void send(const text_input_document& document);
         void report_over_limit();
         // 확정 글을 보내고 IME가 가진 글(`document_`)로 삼는다. 바탕은 그 전의 `document_`다.
         //  - 칸이 읽기 전용이면 아무것도 바꾸지 않고 거짓이다. IME는 버린 글을 아직 들고 있다 (`restore_dropped`).
-        [[nodiscard]] bool post_document(const text_input_document& document, bool written = true);
+        [[nodiscard]] bool post_document(const text_input_document& document, bool written, std::optional<text::text_change> replacement);
         // 버린 확정이 있던 IME를 `document_`로 되돌리고, 자기 조합 버퍼를 이어 가지 않게 연결을 다시 시작한다.
         void restore_dropped();
 
@@ -203,6 +204,8 @@ namespace luil::android {
         std::size_t composing_end_ { 0 };
         // 이 조합이 글을 썼는가다. 있던 글에 조합 구간만 씌운 것과 가린다 (`composition_overlay::commit`).
         bool composition_written_ { false };
+        // 조합 도중 여러 번 바꾼 구간을 확정 전 문서(document_) 기준으로 합친다.
+        std::optional<text::text_change> composition_replacement_ {};
         // 보내고 답을 받지 못한 편집이다 (보낸 차례). 마지막 번호가 돌아오기 전의 snapshot은 앞선 편집의 중간 결과다.
         std::vector<composition_overlay::change> pending_edits_ {};
         released_edits released_ {};

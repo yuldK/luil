@@ -827,6 +827,7 @@ TEST_CASE("App text that changes during a TSF composition wins and nothing is co
     REQUIRE(host.edits[0].text == u8"앱글");
     REQUIRE(host.edits[0].base != nullptr);
     REQUIRE(*host.edits[0].base == u8"앱");
+    CHECK(host.edits[0].replacement == luil::text::text_change { 3, 0, 3 });
 }
 
 // 확정 글은 logic을 거쳐 늦게 돌아온다. 그 메아리를 앱이 바꾼 글로 읽으면 이어 치는 음절이 사라진다.
@@ -1518,6 +1519,91 @@ TEST_CASE("Characters that never reach the draft do not reach the IME document",
     REQUIRE(host.edits[0].text == u8"가나");
 }
 
+// TIP이 직접 정한 재변환 구간은 앱의 선택과 다르다. 공통 접두·접미를 빼면 마침표나 쉼표만 거른 뒤 다른 숫자가 된다.
+TEST_CASE("A TSF reconversion filters the span written by the input method", "[win32][tsf][number]")
+{
+    const com_scope com {};
+    if (com.ready() == false)
+        SKIP("COM apartment initialization failed.");
+
+    stub_host host {};
+    const auto session { luil::win32::tsf_input_session::create(nullptr, host) };
+    if (session == nullptr)
+        SKIP("Text Services Framework is not available on this machine.");
+    host.focused = luil::text_input_target { 1 };
+    const luil::number_input_range range { .minimum = 0.0, .maximum = 3600.0 };
+    slow_app app { host, *session };
+    app.filter = luil::number_input_filter(range);
+    const bool waiting { GENERATE(false, true) };
+    CAPTURE(waiting);
+    const auto start = [&](const std::u8string_view text, const bool select_all = false) {
+        luil::text::text_edit_set_text(app.draft, text, true);
+        if (select_all)
+            luil::text::text_edit_select_all(app.draft);
+        app.frame();
+        if (waiting)
+            session->note_key(1);
+    };
+    fake_tip tip {};
+
+    SECTION("the whole value is reconverted without a selection")
+    {
+        start(u8"1207");
+        REQUIRE(tip.reconvert(0, 4, L"12.7"));
+        REQUIRE(tip.commit());
+        REQUIRE(host.edits.size() == 1u);
+        CHECK(host.edits.front().replacement == luil::text::text_change { 0, 4, 4 });
+        app.handle();
+        CHECK(app.draft.text == u8"12.7");
+        CHECK_FALSE(luil::check_number_input(app.draft.text, range).valid());
+    }
+
+    SECTION("the same range changes length twice and leaves both ends alone")
+    {
+        start(u8"13057");
+        REQUIRE(tip.reconvert(1, 4, L"한글"));
+        REQUIRE(tip.compose(L"3,5"));
+        REQUIRE(tip.commit());
+        REQUIRE(host.edits.size() == 1u);
+        CHECK(host.edits.front().replacement == luil::text::text_change { 1, 3, 3 });
+        app.handle();
+        CHECK(app.draft.text == u8"13,57");
+        CHECK(app.draft.caret == 4u);
+        CHECK_FALSE(luil::check_number_input(app.draft.text, range).valid());
+    }
+
+    SECTION("rejecting a single character in a smaller range keeps the original selection")
+    {
+        start(u8"1207", true);
+        REQUIRE(tip.reconvert(2, 3, L"."));
+        REQUIRE(tip.commit());
+        REQUIRE(host.edits.size() == 1u);
+        CHECK(host.edits.front().replacement == luil::text::text_change { 2, 1, 1 });
+        app.handle();
+        CHECK(app.draft.text == u8"1207");
+        CHECK(app.draft.caret == 4u);
+        CHECK(app.draft.anchor == 0u);
+        CHECK(app.draft.undo.empty());
+    }
+
+    SECTION("returning to the old text leaves no range for the next character")
+    {
+        start(u8"305");
+        REQUIRE(tip.reconvert(0, 3, L"3,5"));
+        REQUIRE(tip.compose(L"305"));
+        REQUIRE(tip.commit());
+        for (const auto& edit : host.edits)
+            CHECK_FALSE(edit.replacement.has_value());
+        const std::size_t count { host.edits.size() };
+        REQUIRE(tip.insert(L"."));
+        REQUIRE(host.edits.size() == count + 1);
+        if (waiting == false)
+            CHECK(host.edits.back().replacement == luil::text::text_change { 3, 0, 1 });
+        app.handle();
+        CHECK(app.draft.text == u8"305");
+    }
+}
+
 // 거르개가 글자를 버리면 앱의 답은 오지만 글은 입력기가 보낸 것과 다르다.
 TEST_CASE("The answer of a field that drops a character reloads the app text", "[win32][tsf]")
 {
@@ -1784,6 +1870,10 @@ TEST_CASE("TSF posts both UTF-8 ends of a changed selection exactly once", "[win
     REQUIRE(host.edits[0].text == (replace ? u8"a글b" : u8"a한b"));
     REQUIRE(host.edits[0].offset == 1u);
     REQUIRE(host.edits[0].anchor == 4u);
+    if (replace)
+        CHECK(host.edits[0].replacement == luil::text::text_change { 1, 3, 3 });
+    else
+        CHECK_FALSE(host.edits[0].replacement.has_value());
     replace = false;
     lock();
     REQUIRE(host.edits.size() == 1u);
@@ -1792,6 +1882,7 @@ TEST_CASE("TSF posts both UTF-8 ends of a changed selection exactly once", "[win
     REQUIRE(host.edits.size() == 2u);
     REQUIRE(host.edits[1].offset == 4u);
     REQUIRE(host.edits[1].anchor == 1u);
+    CHECK_FALSE(host.edits[1].replacement.has_value());
 }
 
 // 짝 없는 surrogate는 UTF-8로 옮길 수 없다. 받은 척하면 고른 글만 지워지고 TSF가 아는 길이와 문서가 어긋난다.

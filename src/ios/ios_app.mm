@@ -1177,7 +1177,7 @@ namespace luil::ios {
         // --- 글 입력 체계 ---
 
         // 사용자가 view의 문서를 고쳤다 (`insertText:`·`deleteBackward`·조합·선택 이동). 그 상태를 IME 연결에 넘긴다.
-        void text_changed_by_system()
+        void text_changed_by_system(const NSRange replaced)
         {
             if (ime_ == nullptr || view_ == nil || input_ended_)
                 return;
@@ -1189,7 +1189,10 @@ namespace luil::ios {
             state.selection = { static_cast<std::int32_t>(selection.location), static_cast<std::int32_t>(NSMaxRange(selection)) };
             if (marked.location != NSNotFound)
                 state.composing = { static_cast<std::int32_t>(marked.location), static_cast<std::int32_t>(NSMaxRange(marked)) };
-            ime_->accept(state);
+            android::ime_span range {};
+            if (replaced.location != NSNotFound)
+                range = { static_cast<std::int32_t>(replaced.location), static_cast<std::int32_t>(NSMaxRange(replaced)) };
+            ime_->accept(state, range);
             pump();
         }
 
@@ -3798,12 +3801,13 @@ namespace luil::ios {
 }
 
 // 글 입력 체계가 문서를 고친 뒤다. host에 넘기고, 그 사이 host가 되돌려 놓은 것이 있으면 이제 알린다.
-- (void)luilSystemEdit:(void (^)(void))edit
+// 편집 전 문서의 교체 범위를 함께 보낸다. 선택이나 조합 표시만 옮기면 NSNotFound다.
+- (void)luilSystemEdit:(NSRange (^)(void))edit
 {
     ++_systemEditDepth;
-    edit();
+    const NSRange replaced { edit() };
     if (self.owner != nullptr)
-        self.owner->text_changed_by_system();
+        self.owner->text_changed_by_system(replaced);
     --_systemEditDepth;
     if (_systemEditDepth == 0 && _pendingNotify)
     {
@@ -3824,17 +3828,18 @@ namespace luil::ios {
 
 - (void)insertText:(NSString*)text
 {
-    [self luilSystemEdit:^{
+    [self luilSystemEdit:^NSRange(void) {
       const NSRange target { self->_marked.location != NSNotFound ? [self luilClamp:self->_marked] : [self luilClamp:self->_selection] };
       [self->_text replaceCharactersInRange:target withString:text];
       self->_selection = NSMakeRange(target.location + text.length, 0);
       self->_marked = NSMakeRange(NSNotFound, 0);
+      return target;
     }];
 }
 
 - (void)deleteBackward
 {
-    [self luilSystemEdit:^{
+    [self luilSystemEdit:^NSRange(void) {
       NSRange target { [self luilClamp:self->_selection] };
       if (self->_marked.location != NSNotFound)
       {
@@ -3844,11 +3849,12 @@ namespace luil::ios {
       else if (target.length == 0)
       {
           if (target.location == 0)
-              return;
+              return NSMakeRange(NSNotFound, 0);
           target = [self->_text rangeOfComposedCharacterSequenceAtIndex:target.location - 1];
       }
       [self->_text deleteCharactersInRange:target];
       self->_selection = NSMakeRange(target.location, 0);
+      return target;
     }];
 }
 
@@ -3866,10 +3872,11 @@ namespace luil::ios {
     if ([range isKindOfClass:[LuilTextRange class]] == NO)
         return;
     const NSRange target { [self luilClamp:((LuilTextRange*)range).range] };
-    [self luilSystemEdit:^{
+    [self luilSystemEdit:^NSRange(void) {
       [self->_text replaceCharactersInRange:target withString:text];
       self->_selection = NSMakeRange(target.location + text.length, 0);
       self->_marked = NSMakeRange(NSNotFound, 0);
+      return target;
     }];
 }
 
@@ -3885,8 +3892,9 @@ namespace luil::ios {
     const NSRange target { [self luilClamp:((LuilTextRange*)range).range] };
     if (NSEqualRanges(target, _selection))
         return;
-    [self luilSystemEdit:^{
+    [self luilSystemEdit:^NSRange(void) {
       self->_selection = target;
+      return NSMakeRange(NSNotFound, 0);
     }];
 }
 
@@ -3910,12 +3918,13 @@ namespace luil::ios {
 - (void)setMarkedText:(NSString*)markedText selectedRange:(NSRange)selectedRange
 {
     NSString* const text { markedText != nil ? markedText : @"" };
-    [self luilSystemEdit:^{
+    [self luilSystemEdit:^NSRange(void) {
       const NSRange target { self->_marked.location != NSNotFound ? [self luilClamp:self->_marked] : [self luilClamp:self->_selection] };
       [self->_text replaceCharactersInRange:target withString:text];
       self->_marked = text.length > 0 ? NSMakeRange(target.location, text.length) : NSMakeRange(NSNotFound, 0);
       const NSUInteger caret { std::min<NSUInteger>(selectedRange.location, text.length) };
       self->_selection = NSMakeRange(target.location + caret, std::min<NSUInteger>(selectedRange.length, text.length - caret));
+      return target;
     }];
 }
 
@@ -3923,8 +3932,9 @@ namespace luil::ios {
 {
     if (_marked.location == NSNotFound)
         return;
-    [self luilSystemEdit:^{
+    [self luilSystemEdit:^NSRange(void) {
       self->_marked = NSMakeRange(NSNotFound, 0);
+      return NSMakeRange(NSNotFound, 0);
     }];
 }
 

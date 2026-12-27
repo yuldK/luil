@@ -2,6 +2,7 @@
 
 #include "luil/messaging/channel.h"
 #include "luil/messaging/latest_slot.h"
+#include "luil/text/text_change.h"
 #include "luil/text/text_edit.h"
 #include "luil/ui/text_input_state.h"
 #include "luil/ui/ui_element.h"
@@ -46,6 +47,9 @@ namespace luil {
         // replace_all에서 값 전체를 한 번에 지정했다 (보조 기술의 값 설정 등). 새 구간만 거르는 필터도 글 전체를 한 조각으로 받는다.
         //  - 입력기는 글자 하나를 넣어도 글 전체를 보내므로 이 값은 거짓이다.
         bool whole_value { false };
+        // replace_all로 보낸 문서에서 입력기가 실제로 바꾼 구간이다. 바탕과 새 글의 UTF-8 바이트 단위다.
+        //  - 구간을 모르거나 두 글에 맞지 않으면 선택과 글의 차이로 찾는다.
+        std::optional<text::text_change> replacement {};
     };
 
     [[nodiscard]] clipboard_copy_request copy_text_selection(text_input_target target, const text_input_snapshot& value, bool erase);
@@ -85,7 +89,7 @@ namespace luil {
     {
         std::function<filtered_text(std::u8string_view, std::size_t, std::size_t)> transform;
         // 참이면 전체 교체(`replace_all`)에서도 새로 들어온 구간만 `transform`에 준다. 거짓이면 글 전체를 준다.
-        //  - 입력기의 새 구간은 바탕으로 삼은 글(없으면 지금 초안)과 선택으로 찾는다. 값을 통째로 지정하면(`whole_value`) 글 전체가 새 구간이다.
+        //  - 입력기의 새 구간은 바탕으로 삼은 글(없으면 지금 초안)에서 replacement로 찾는다. 값을 통째로 지정하면(`whole_value`) 글 전체가 새 구간이다.
         //  - 그런 필터를 감싸 합칠 때는 이 값도 함께 옮긴다.
         bool inserted_only { false };
 

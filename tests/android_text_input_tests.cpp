@@ -1314,6 +1314,133 @@ TEST_CASE("Single line IME filtering respects the text being replaced", "[androi
     CHECK(submitted == 0);
 }
 
+TEST_CASE("A single line IME distinguishes replacing marked text from pressing Enter", "[android][ios][ime]")
+{
+    fake_host host {};
+    fake_platform platform {};
+    int submitted { 0 };
+    auto hooks { platform.hooks() };
+    hooks.submit = [&submitted] { ++submitted; };
+    luil::android::ime_session session { host, std::move(hooks) };
+    host.target = note;
+    host.committed = { u8"abc", 3, 3 };
+    session.synchronize();
+
+    SECTION("the input method supplies a range outside its selection")
+    {
+        session.accept({ u8"ab\n", { 3, 3 }, {} }, { 0, 3 });
+    }
+    SECTION("the preceding marked range covers the unchanged prefix")
+    {
+        session.accept({ u8"abc", { 3, 3 }, { 0, 3 } });
+        session.accept({ u8"ab\n", { 3, 3 }, {} });
+    }
+    SECTION("the pasted first line is still marked")
+    {
+        session.accept({ u8"abc", { 3, 3 }, { 0, 3 } });
+        session.accept({ u8"ab\n", { 3, 3 }, { 0, 3 } });
+    }
+    SECTION("Enter within the composition preserves the following text")
+    {
+        session.accept({ u8"abc", { 1, 1 }, { 0, 3 } });
+        session.accept({ u8"a\nbc", { 2, 2 }, {} });
+        CHECK(submitted == 1);
+        CHECK_FALSE(session.composing());
+        CHECK(platform.sent.back().text == u8"abc");
+        return;
+    }
+    SECTION("the marked text was typed into an empty field")
+    {
+        host.committed = {};
+        session.synchronize();
+        session.accept({ u8"abc", { 3, 3 }, { 0, 3 } });
+        session.accept({ u8"ab\n", { 3, 3 }, {} });
+        REQUIRE(host.edits.size() == 1u);
+        CHECK(host.edits.back().text == u8"ab");
+        CHECK(host.edits.back().replacement == luil::text::text_change { 0, 0, 2 });
+        CHECK(submitted == 0);
+        return;
+    }
+    SECTION("the marked text is followed by an explicit Enter")
+    {
+        session.accept({ u8"abc", { 3, 3 }, { 0, 3 } });
+        session.accept({ u8"abc\n", { 4, 4 }, {} }, { 3, 3 });
+        CHECK(submitted == 1);
+        CHECK_FALSE(session.composing());
+        CHECK(platform.sent.back().text == u8"abc");
+        return;
+    }
+    SECTION("the paste repeats the entire marked text")
+    {
+        session.accept({ u8"abc", { 3, 3 }, { 0, 3 } });
+        session.accept({ u8"abc\n", { 4, 4 }, {} }, { 0, 3 });
+        CHECK(submitted == 0);
+        CHECK_FALSE(session.composing());
+        CHECK(platform.sent.back().text == u8"abc");
+        return;
+    }
+    SECTION("a UTF-16 replacement leaves both neighbours in place")
+    {
+        host.committed = { u8"😀abc끝", 10, 10 };
+        session.synchronize();
+        session.accept({ u8"😀ab\n끝", { 5, 5 }, {} }, { 2, 5 });
+        REQUIRE(host.edits.size() == 1u);
+        CHECK(host.edits.back().text == u8"😀ab끝");
+        CHECK(host.edits.back().offset == 6u);
+        CHECK(host.edits.back().replacement == luil::text::text_change { 4, 3, 2 });
+        CHECK(submitted == 0);
+        return;
+    }
+
+    REQUIRE(host.edits.size() == 1u);
+    CHECK(host.edits.back().text == u8"ab");
+    CHECK(host.edits.back().replacement == luil::text::text_change { 0, 3, 2 });
+    CHECK_FALSE(session.composing());
+    CHECK(submitted == 0);
+}
+
+TEST_CASE("A mobile reconversion keeps the replacement relative to the original document", "[android][ios][ime]")
+{
+    fake_host host {};
+    fake_platform platform {};
+    luil::android::ime_session session { host, platform.hooks() };
+    host.target = note;
+    host.committed = { u8"1207", 4, 4 };
+    session.synchronize();
+
+    SECTION("the input method replaces a marked range without a selection")
+    {
+        session.accept({ u8"1207", { 4, 4 }, { 2, 4 } });
+        session.accept({ u8"12.7", { 4, 4 }, {} });
+    }
+    SECTION("the selection does not explain a new composition")
+    {
+        session.accept({ u8"12.7", { 4, 4 }, { 2, 4 } });
+        session.accept({ u8"12.7", { 4, 4 }, {} });
+    }
+    SECTION("the input method specifies the range")
+    {
+        session.accept({ u8"12.7", { 4, 4 }, {} }, { 2, 4 });
+    }
+    SECTION("the input method rewrites part of a composition and changes focus")
+    {
+        session.accept({ u8"12한글7", { 5, 5 }, { 2, 5 } }, { 2, 4 });
+        session.accept({ u8"12.7", { 4, 4 }, { 2, 4 } }, { 2, 4 });
+        REQUIRE(session.prepare_focus_change());
+    }
+    SECTION("the input method explicitly commits after editing")
+    {
+        session.accept({ u8"12.7", { 4, 4 }, { 2, 4 } }, { 2, 4 });
+        session.commit_composition();
+    }
+
+    REQUIRE(host.edits.size() == 1u);
+    REQUIRE(host.edits.front().base != nullptr);
+    CHECK(*host.edits.front().base == u8"1207");
+    CHECK(host.edits.front().text == u8"12.7");
+    CHECK(host.edits.front().replacement == luil::text::text_change { 2, 2, 2 });
+}
+
 TEST_CASE("A break already in a single line draft does not submit when the text changes", "[android][ime]")
 {
     fake_host host {};

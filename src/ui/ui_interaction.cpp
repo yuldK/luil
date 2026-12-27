@@ -1409,7 +1409,12 @@ namespace luil {
             const bool on_sent { request.base != nullptr && last != nullptr && state.text != *request.base };
             const std::vector<text::text_edit_filtered_piece> earlier { on_sent ? last->pieces : std::vector<text::text_edit_filtered_piece> {} };
             const std::u8string_view before { on_sent ? last->sent : state.text };
-            const auto selected { text::selection_change(before, on_sent ? last->sent_caret : state.caret, on_sent ? last->sent_anchor : state.anchor, request.text, request.offset) };
+            const auto& range { request.replacement };
+            const bool specified {
+                range.has_value() && before != request.text && range->offset <= before.size() && range->removed <= before.size() - range->offset
+                && text::replacement_at(before, request.text, range->offset, range->offset + range->removed) == range
+            };
+            const auto selected { specified ? range : text::selection_change(before, on_sent ? last->sent_caret : state.caret, on_sent ? last->sent_anchor : state.anchor, request.text, request.offset) };
             const text::text_change change { selected.has_value() ? *selected : text::text_change_between(before, request.text) };
 
             // 바탕에서 바뀐 구간 [begin, end)다. 앞서 거른 조각의 가운데를 바꿨으면 초안에 대응하는 자리가 없으므로
@@ -1456,7 +1461,7 @@ namespace luil {
                 pieces.back().kept = 0;
             }
             // 고른 글 위에 친 글자를 버렸으면 단순 삽입처럼 선택을 그대로 둔다. 직접 지운 편집은 그대로 받는다.
-            const bool rejected { inserted != 0 && kept.text.empty() && first != limit && draft_begin == first && draft_end == limit };
+            const bool rejected { inserted != 0 && kept.text.empty() && draft_begin != draft_end && (specified || (draft_begin == first && draft_end == limit)) };
             if (kept.text != piece)
                 pieces.push_back({ begin, inserted, rejected ? draft_end - draft_begin : kept.text.size() });
             for (const text::text_edit_filtered_piece& value : earlier)

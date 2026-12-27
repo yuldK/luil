@@ -3,6 +3,7 @@
 #include "host/composition_overlay.h"
 #include "luil/text/text_edit.h"
 #include "luil/text/utf8_text.h"
+#include "text/selection_change.h"
 #include "win32/utf8.h"
 
 #include <imm.h>
@@ -538,7 +539,7 @@ namespace luil::win32 {
                     composing_end_ = 0;
                     clear_composition_view();
                 }
-                converting_ = false;
+                clear_changes();
                 discarding_ = false;
             }
 
@@ -562,9 +563,7 @@ namespace luil::win32 {
             // 조합이 없는 동안 글과 선택만 바꾼다. 같으면 TIP에 알리지 않는다.
             void replace_document(shadow_document document)
             {
-                dirty_ = false;
-                written_ = false;
-                converting_ = false;
+                clear_changes();
                 if (document == document_)
                     return;
                 const long old_length { acp_length(document_.text) };
@@ -583,9 +582,7 @@ namespace luil::win32 {
                 overlay_.end();
                 seen_sequence_ = document_.applied_sequence;
                 // 새 문서가 앞 문서의 게시 대기를 대신한다. 남기면 다음 lock이 이 칸에 replace_all을 보낸다.
-                dirty_ = false;
-                written_ = false;
-                converting_ = false;
+                clear_changes();
             }
 
             // 글과 선택이 바깥에서 바뀐 것을 TIP에 알린다.
@@ -615,7 +612,7 @@ namespace luil::win32 {
                 if (document_.read_only)
                 {
                     // 읽기 전용으로 바뀐 뒤 끝난 조합은 보내지 않는다. 대기를 남기면 쓰기가 풀린 뒤 늦게 나간다.
-                    dirty_ = false;
+                    clear_changes();
                     return;
                 }
 
@@ -643,12 +640,12 @@ namespace luil::win32 {
                     return;
                 dirty_ = false;
                 const bool written { typed_new_text() };
-                written_ = false;
+                const auto replacement { std::exchange(replacement_, std::nullopt) };
                 converting_ = false;
 
                 if (overlay_.active())
                 {
-                    std::optional<text_edit_request> edit { overlay_.commit(document_, edit_sequence.fetch_add(1, std::memory_order_relaxed) + 1, written) };
+                    std::optional<text_edit_request> edit { overlay_.commit(document_, edit_sequence.fetch_add(1, std::memory_order_relaxed) + 1, written, replacement) };
                     if (edit.has_value() == false)
                         return;
                     edit->target = *target_;
@@ -666,6 +663,9 @@ namespace luil::win32 {
                 edit.anchor = document_.anchor;
                 edit.sequence = edit_sequence.fetch_add(1, std::memory_order_relaxed) + 1;
                 edit.base = std::exchange(base_, std::make_shared<const std::u8string>(document_.text));
+                // 원문으로 돌아온 조합은 선택만 옮긴 것과 같다. 필터에 다시 넣지 않는다.
+                if (replacement.has_value() && *edit.base != edit.text)
+                    edit.replacement = replacement;
                 follow_change(typed_, *edit.base, document_.text, document_.caret);
                 // 기다리는 입력이 없으면 그림자의 바탕이 곧 마지막으로 본 앱의 글이다.
                 if (pending_.empty())
@@ -956,11 +956,7 @@ namespace luil::win32 {
                     const LONG changed_start { acp_from_utf8(document_.text, begin) };
                     const LONG changed_end { acp_from_utf8(document_.text, finish) };
 
-                    document_.text.replace(begin, finish - begin, inserted);
-                    document_.caret = begin + inserted.size();
-                    document_.anchor = document_.caret;
-                    dirty_ = true;
-                    written_ = true;
+                    replace_text(begin, finish, inserted);
 
                     pChange->acpStart = changed_start;
                     pChange->acpOldEnd = changed_end;
@@ -998,11 +994,7 @@ namespace luil::win32 {
                     if (const HRESULT read { read_inserted_text(pchText, cch, inserted) }; FAILED(read))
                         return read;
 
-                    document_.text.replace(begin, finish - begin, inserted);
-                    document_.caret = begin + inserted.size();
-                    document_.anchor = document_.caret;
-                    dirty_ = true;
-                    written_ = true;
+                    replace_text(begin, finish, inserted);
 
                     const LONG new_end { selection_begin + static_cast<LONG>(cch) };
                     if (pacpStart != nullptr)
@@ -1169,7 +1161,7 @@ namespace luil::win32 {
                 update_composing_range(pComposition);
                 // 있던 글을 덮고 시작한 조합이다. 새 글을 고른 글 위에 치는 조합도 그 글을 덮고 시작하지만, 그 앞에 넣을 자리를
                 // 묻거나(`InsertTextAtSelection`) 글부터 쓴다. 재변환은 구간을 스스로 고른다.
-                converting_ = composing_begin_ != composing_end_ && insertion_asked_ == false && written_ == false;
+                converting_ = composing_begin_ != composing_end_ && insertion_asked_ == false && replacement_.has_value() == false;
                 return S_OK;
             }
 
@@ -1247,10 +1239,27 @@ namespace luil::win32 {
                 return true;
             }
 
+            // 재변환은 선택과 다른 곳도 바꾼다. 조합 도중 같은 구간을 여러 번 고쳐도 앱에는 조합 전 글에서 바꾼 범위를 알린다.
+            void replace_text(const std::size_t begin, const std::size_t finish, const std::u8string_view inserted)
+            {
+                document_.text.replace(begin, finish - begin, inserted);
+                text::extend_replacement(replacement_, { begin, finish - begin, inserted.size() });
+                document_.caret = begin + inserted.size();
+                document_.anchor = document_.caret;
+                dirty_ = true;
+            }
+
+            void clear_changes() noexcept
+            {
+                dirty_ = false;
+                replacement_.reset();
+                converting_ = false;
+            }
+
             // TIP이 caret이나 고른 글 자리에 새 글을 썼는가다. 아무것도 쓰지 않았거나 있던 글을 재변환하는 중이면 거짓이다.
             [[nodiscard]] bool typed_new_text() const noexcept
             {
-                return written_ && converting_ == false;
+                return replacement_.has_value() && converting_ == false;
             }
 
             // 갈려 있는 동안 조합이 화면에서 설 자리다.
@@ -1361,8 +1370,8 @@ namespace luil::win32 {
             bool discarding_ { false };
             // 그림자가 마지막 게시 이후 바뀌었다.
             bool dirty_ { false };
-            // 마지막 게시 이후 TIP이 글을 썼다. 선택만 옮긴 것과 가린다.
-            bool written_ { false };
+            // 마지막 확정 이후 TIP이 글을 쓴 구간이다. 선택만 옮겼으면 비어 있다.
+            std::optional<text::text_change> replacement_ {};
             // 이 lock에서 TIP이 새 글을 넣을 자리를 물었다.
             bool insertion_asked_ { false };
             // 지금 조합은 있던 글을 바꾸는 재변환이다.

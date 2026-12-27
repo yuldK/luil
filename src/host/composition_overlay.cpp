@@ -442,14 +442,16 @@ namespace luil {
         return result.first > result.second || (empty == false && result.first == result.second) ? inside : result;
     }
 
-    std::optional<text_edit_request> composition_overlay::commit(const text_input_document& shown, const std::uint64_t sequence, const bool written)
+    std::optional<text_edit_request> composition_overlay::commit(const text_input_document& shown, const std::uint64_t sequence, const bool written, const std::optional<text::text_change> replacement)
     {
         text_edit_request edit {};
         edit.sequence = sequence;
         change sent {};
         sent.sequence = sequence;
         sent.ticket = unknown_ticket;
-        if (const std::optional<std::u8string_view> text { inserted(shown) }; written && text.has_value() && text->empty() == false)
+        const auto [first, last] { std::minmax(rest_.caret, rest_.anchor) };
+        const bool at_selection { replacement.has_value() == false || (replacement->offset == first && replacement->removed == last - first) };
+        if (const std::optional<std::u8string_view> text { inserted(shown) }; written && at_selection && text.has_value() && text->empty() == false)
         {
             edit.command = text::text_edit_command::insert;
             edit.text = std::u8string { *text };
@@ -466,6 +468,8 @@ namespace luil {
             edit.offset = shown.caret;
             edit.anchor = shown.anchor;
             edit.base = std::make_shared<const std::u8string>(rest_.text);
+            if (shown.text != rest_.text)
+                edit.replacement = replacement;
             sent.kind = change::action::replace;
             sent.text = shown.text;
             sent.caret = shown.caret;

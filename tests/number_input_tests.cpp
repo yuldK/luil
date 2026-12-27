@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -351,6 +352,89 @@ TEST_CASE("A number replacement keeps the whole inserted piece even when the old
         CHECK(state.text == u8"12.7");
         CHECK(state.anchor == 3u);
         CHECK(state.caret == 3u);
+    }
+}
+
+TEST_CASE("The explicit IME range identifies the piece inserted into a number", "[number][input][ime]")
+{
+    const auto filter { luil::number_input_filter(seconds_range()) };
+    luil::text::text_edit_state state {};
+    luil::text::text_edit_set_text(state, u8"1207", true);
+    luil::text_edit_request edit { .target = number_target, .command = luil::text::text_edit_command::replace_all, .offset = 4, .text = u8"12.7", .sequence = 1 };
+    edit.base = std::make_shared<const std::u8string>(state.text);
+
+    SECTION("the last digit was part of the replacement")
+    {
+        // 선택이 없고 끝의 7이 같아도 .7을 한꺼번에 썼다.
+        edit.replacement = luil::text::text_change { 2, 2, 2 };
+        luil::apply_text_edit(state, edit, filter);
+        REQUIRE(state.text == u8"12.7");
+        CHECK(luil::check_number_input(state.text, seconds_range()).problem == number_input_problem::too_precise);
+    }
+    SECTION("a rejected single character does not erase the digit it replaced")
+    {
+        edit.offset = 3;
+        edit.replacement = luil::text::text_change { 2, 1, 1 };
+        luil::apply_text_edit(state, edit, filter);
+        CHECK(state.text == u8"1207");
+        CHECK(state.caret == 4u);
+        CHECK(state.anchor == 4u);
+        CHECK(state.applied_sequence == 1u);
+        CHECK(state.undo.empty());
+    }
+    SECTION("a pending full-width digit shifts both ends of the next selection")
+    {
+        edit.text = u8"1２07";
+        edit.replacement = luil::text::text_change { 1, 1, 3 };
+        luil::apply_text_edit(state, edit, filter);
+        REQUIRE(state.text == u8"1207");
+        REQUIRE(state.caret == 2u);
+
+        // 앱의 답이 오기 전이라 입력기가 보낸 구간과 선택은 여전히 전각 숫자를 포함한 글의 자리다.
+        edit.base = std::make_shared<const std::u8string>(edit.text);
+        edit.text = u8"1２.7";
+        edit.anchor = 6;
+        edit.sequence = 2;
+        edit.replacement = luil::text::text_change { 4, 2, 2 };
+        luil::apply_text_edit(state, edit, filter);
+        REQUIRE(state.text == u8"12.7");
+        CHECK(state.caret == 2u);
+        CHECK(state.anchor == 4u);
+        CHECK(state.applied_sequence == 2u);
+    }
+}
+
+TEST_CASE("Invalid IME replacement ranges fall back to the selection or text difference", "[number][input][ime]")
+{
+    using luil::text::text_change;
+    const auto filter { luil::number_input_filter(seconds_range()) };
+    luil::text_edit_request edit { .command = luil::text::text_edit_command::replace_all, .offset = 4, .text = u8"12.7" };
+    constexpr std::size_t largest { std::numeric_limits<std::size_t>::max() };
+
+    // 새 길이가 다르거나 구간 밖의 글이 달라졌거나 끝을 더하면 넘치는 범위다. 전체 선택을 따른다.
+    for (const auto change : { text_change { 2, 1, 2 }, text_change { 0, 1, 1 }, text_change { 2, largest, 1 }, text_change { largest, 2, 2 } })
+    {
+        CAPTURE(change.offset, change.removed, change.inserted);
+        luil::text::text_edit_state state {};
+        luil::text::text_edit_set_text(state, u8"1207", true);
+        luil::text::text_edit_select_all(state);
+        edit.replacement = change;
+        luil::apply_text_edit(state, edit, filter);
+        CHECK(state.text == u8"12.7");
+    }
+
+    // 앞뒤 바이트가 일치해도 구간의 시작이나 끝이 전각 숫자 안에 있다. 실제로 달라진 점 하나만 거른다.
+    edit.text = u8"１.２";
+    for (const auto change : { text_change { 2, 1, 2 }, text_change { 3, 1, 2 } })
+    {
+        CAPTURE(change.offset);
+        luil::text::text_edit_state state {};
+        luil::text::text_edit_set_text(state, u8"１２", true);
+        edit.replacement = change;
+        luil::apply_text_edit(state, edit, filter);
+        CHECK(state.text == u8"１２");
+        CHECK(state.caret == 3u);
+        CHECK(state.anchor == 3u);
     }
 }
 
