@@ -264,8 +264,6 @@ namespace luil::android {
 
     void ime_session::synchronize(const std::chrono::steady_clock::time_point now)
     {
-        // 아래에서 시간이 끝낼 기다림으로 판정될 때만 다시 건다. 남겨 두면 host가 지난 시각으로 쉬지 않고 깬다.
-        edit_wake_.reset();
         const std::optional<text_input_target> target { host_->focused_text_target() };
         if ((target != target_ || focus_ticket_ != 0) && prepare_focus_change(now) == false)
             return;
@@ -274,8 +272,11 @@ namespace luil::android {
         const bool configure { target.has_value() && (target != target_ || composing_ == false) };
         const text_input_options options { configure ? host_->input_options() : text_input_options {} };
         text_input_document committed { target.has_value() ? host_->committed_document() : text_input_document {} };
+        // 일시적인 읽기 실패의 빈 문서는 앱의 답이 아니다. 같은 칸이면 조합과 답을 기다리는 편집을 그대로 둔다.
+        if (committed.read_failed && target == target_)
+            return;
         // 설정이 같아도 한 줄 칸과 여러 줄 칸 사이를 오가면 키보드를 다시 세운다 — Enter 단추의 뜻이 바뀐다.
-        if (configure && (options_ != options || configured_multiline_ != committed.multiline))
+        if (configure && committed.read_failed == false && (options_ != options || configured_multiline_ != committed.multiline))
         {
             options_ = options;
             configured_multiline_ = committed.multiline;
@@ -286,13 +287,25 @@ namespace luil::android {
                     return;
                 // 초점이 옮겨 가면 아래에서 새 칸을 붙든 뒤에 읽는다.
                 if (target == target_)
+                {
                     committed = host_->committed_document();
+                    if (committed.read_failed)
+                        return;
+                }
             }
         }
         if (target != target_)
         {
             // 초점이 옮겨 간다. 조합 중이었으면 옛 칸에 확정한다.
-            target_ = target;
+            if (target.has_value() && committed.read_failed == false)
+            {
+                host_->retain_ime_target();
+                committed = host_->committed_document();
+            }
+            // 새 칸이 답하지 않으면 이전 칸의 글을 남기지 않는다. 다음 동기화 때 새 칸에 다시 붙인다.
+            const bool had_target { target_.has_value() };
+            target_ = committed.read_failed ? std::nullopt : target;
+            edit_wake_.reset();
             pending_edits_.clear();
             released_.clear();
             overlay_.end();
@@ -300,15 +313,16 @@ namespace luil::android {
             over_limit_reported_ = false;
             if (target_.has_value())
             {
-                host_->retain_ime_target();
-                observed_ = host_->committed_document();
+                observed_ = std::move(committed);
                 seen_sequence_ = observed_.applied_sequence;
                 document_ = observed_;
                 send(document_);
             }
+            else if (had_target && committed.read_failed)
+                send({});
             secret_ = target_.has_value() && observed_.secret;
             multiline_ = target_.has_value() && observed_.multiline;
-            update_keyboard(target_.has_value());
+            update_keyboard(target_.has_value() && observed_.read_only == false);
             return;
         }
         if (target_.has_value() == false)
@@ -321,6 +335,8 @@ namespace luil::android {
             if (host_->focused_text_target() != target)
                 return;
             committed = host_->committed_document();
+            if (committed.read_failed)
+                return;
         }
         if (committed.read_only)
         {
@@ -331,7 +347,10 @@ namespace luil::android {
                 if (host_->focused_text_target() != target)
                     return;
                 committed = host_->committed_document();
+                if (committed.read_failed)
+                    return;
             }
+            edit_wake_.reset();
             const bool changed { was_composing || document_ != committed };
             seen_sequence_ = committed.applied_sequence;
             observed_ = committed;
@@ -343,6 +362,8 @@ namespace luil::android {
             update_keyboard(false);
             return;
         }
+        // 아래에서 시간이 끝낼 기다림으로 판정될 때만 다시 건다.
+        edit_wake_.reset();
         multiline_ = committed.multiline;
         // **앱 쪽 글이 바뀌었을 때만** IME에 넘긴다. IME가 고친 글은 logic을 거쳐 돌아오는
         // 동안 앱의 글이 아직 옛것이다 — 그 사이에 옛 글을 넘기면 IME가 되돌아간다.
@@ -710,12 +731,14 @@ namespace luil::android {
     {
         if (target_.has_value() == false || keyboard_shown_)
             return;
-        update_keyboard(true);
+        if (host_->committed_document().read_only == false)
+            update_keyboard(true);
     }
 
     void ime_session::update_keyboard(const bool requested)
     {
-        const bool show { requested && over_limit_ == false && host_->committed_document().read_only == false };
+        // 띄울지는 호출자가 방금 읽은 문서로 정한다. 여기서 다시 읽다 실패하면 키보드가 잘못 내려간다.
+        const bool show { requested && over_limit_ == false };
         if (show == keyboard_shown_ && (show == false || secret_ == keyboard_secret_))
             return;
         keyboard_shown_ = show;

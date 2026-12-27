@@ -28,7 +28,7 @@ namespace {
     public:
         std::optional<luil::text_input_target> focused_text_target() const override
         {
-            return luil::text_input_target { 1 };
+            return target;
         }
 
         luil::text_input_document committed_document() const override
@@ -52,6 +52,7 @@ namespace {
             edits.push_back(std::move(request));
         }
 
+        luil::text_input_target target { 1 };
         mutable luil::macos::focused_text field {};
         std::u8string text { u8"가" };
         std::uint64_t applied { 0 };
@@ -202,6 +203,80 @@ TEST_CASE("a field missing from the tree keeps whether it is secret", "[macos][i
     CHECK_FALSE(text.none().secret);
     REQUIRE_FALSE(text.read(name_field, plain, report).secret);
     CHECK_FALSE(text.missing(name_field).secret);
+}
+
+TEST_CASE("A failed document read after a successful field query leaves the IME connected", "[macos][ios][ime]")
+{
+    throwing_field_host host {};
+    std::vector<std::u8string> sent {};
+    std::vector<bool> keyboard {};
+    luil::android::ime_session::platform hooks {
+        .set_state = [&](const luil::android::ime_state& state) { sent.push_back(state.text); },
+        .show_keyboard = [&](const bool show, const bool) { keyboard.push_back(show); },
+    };
+    luil::android::ime_session session { host, std::move(hooks) };
+
+    SECTION("a first failure does not bind an unknown field")
+    {
+        host.throwing = true;
+        session.synchronize();
+        CHECK_FALSE(session.target().has_value());
+        CHECK(sent.empty());
+        CHECK(keyboard.empty());
+        host.throwing = false;
+    }
+    session.synchronize();
+    REQUIRE(keyboard == std::vector<bool> { true });
+    REQUIRE(sent == std::vector<std::u8string> { u8"가" });
+
+    SECTION("a different field cannot inherit this text")
+    {
+        host.target = luil::text_input_target { 2 };
+        host.throwing = true;
+        session.synchronize();
+        CHECK_FALSE(session.target().has_value());
+        CHECK(sent.back().empty());
+        CHECK(keyboard == std::vector<bool> { true, false });
+        host.throwing = false;
+        host.text = u8"다";
+        session.synchronize();
+        CHECK(session.target() == host.target);
+        CHECK(sent.back() == u8"다");
+        CHECK(keyboard == std::vector<bool> { true, false, true });
+        return;
+    }
+    SECTION("an edit is awaiting its answer")
+    {
+        session.accept({ u8"가나", { 2, 2 }, {} });
+        REQUIRE(host.edits.size() == 1u);
+    }
+    SECTION("a composition is in progress")
+    {
+        session.accept({ u8"가나", { 2, 2 }, { 1, 2 } });
+        REQUIRE(session.composing());
+    }
+
+    const bool composing { session.composing() };
+    const auto posted { host.edits.size() };
+    REQUIRE_FALSE(host.committed_document().read_failed);
+    host.throwing = true;
+    session.synchronize();
+    CHECK(host.field.interrupted());
+    CHECK(session.composing() == composing);
+    CHECK(host.composing == composing);
+    CHECK(host.edits.size() == posted);
+    host.throwing = false;
+    session.synchronize();
+    CHECK(session.composing() == composing);
+    CHECK(keyboard == std::vector<bool> { true });
+    CHECK(sent == std::vector<std::u8string> { u8"가" });
+    if (posted != 0)
+    {
+        session.accept({ u8"가나다", { 3, 3 }, {} });
+        REQUIRE(host.edits.size() == 2u);
+        REQUIRE(host.edits.back().base != nullptr);
+        CHECK(*host.edits.back().base == u8"가나");
+    }
 }
 
 TEST_CASE("a composition is committed only while its field answers", "[macos][ios][ime]")

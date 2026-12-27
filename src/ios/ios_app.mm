@@ -1928,7 +1928,8 @@ namespace luil::ios {
                 if (focused_text_.interrupted() == false)
                 {
                     ime_->synchronize();
-                    drop_idle_keyboard();
+                    if (focused_text_.interrupted() == false)
+                        drop_idle_keyboard();
                 }
             }
             // 전체 선택이 앱에 닿아 선택이 섰으면 편집 메뉴를 다시 띄운다. 초점이 떠났으면 그만둔다.
@@ -2494,8 +2495,14 @@ namespace luil::ios {
         // 받을 칸이 없으면 여기서 입력 view를 비운다 — 두면 하드웨어 키보드를 뗄 때 받을 칸이 없는 키보드가 선다.
         void drop_idle_keyboard()
         {
-            if (view_.luilKeyboardEnabled == NO || (ime_->target().has_value() && read_focused_text(macos::text_read::properties).read_only == false))
+            if (view_.luilKeyboardEnabled == NO)
                 return;
+            if (ime_->target().has_value())
+            {
+                const auto document { read_focused_text(macos::text_read::properties) };
+                if (document.read_failed || document.read_only == false)
+                    return;
+            }
             view_.luilKeyboardEnabled = NO;
             [view_ reloadInputViews];
         }
@@ -2532,6 +2539,8 @@ namespace luil::ios {
                 return;
             const text_input_options options { input_options() };
             const text_input_document document { read_focused_text(macos::text_read::properties) };
+            if (document.read_failed)
+                return;
             UIKeyboardType type { UIKeyboardTypeDefault };
             switch (options.kind)
             {
