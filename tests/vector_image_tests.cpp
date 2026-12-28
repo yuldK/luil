@@ -1412,6 +1412,54 @@ TEST_CASE("Svg content whose work outgrows what is written is refused by count",
         REQUIRE(opens(used("<path id=\"t\" d=\"M0 0L1 1L2 0\"/>", 4'000), 10'000));
     }
 
+    SECTION("a dash list counts for every shape that inherits it")
+    {
+        // 획을 칠하는 도형마다 목록 전체를 다시 짓는다. 묶음에 적어 이어받는 것과 도형마다 적는 것의 판정이 같다.
+        const auto listed = [](const int count) {
+            std::string text {};
+            for (int index { 0 }; index < count; ++index)
+                text += "3 ";
+            return text;
+        };
+        const auto rects = [](const std::string& attributes, const int count) {
+            std::string text {};
+            for (int index { 0 }; index < count; ++index)
+                text += R"(<rect width="2" height="2")" + attributes + "/>";
+            return text;
+        };
+        // 수 80개는 도형마다 요소 열 개만큼이다.
+        const std::string values { listed(80) };
+        const std::string lists[] {
+            " stroke=\"#000\" stroke-dasharray=\"" + values + "\"",
+            " stroke=\"#000\" style=\"stroke-dasharray:" + values + "\"",
+        };
+        for (const std::string& list : lists)
+        {
+            CAPTURE(list.substr(0, 40));
+            const auto grouped = [&](const int count) { return svg_with("<g" + list + ">" + rects("", count) + "</g>"); };
+            const auto each = [&](const int count) { return svg_with(rects(list, count)); };
+            const auto reused = [&](const int count) {
+                std::string text { "<defs><rect id=\"r\" width=\"2\" height=\"2\"/></defs><g" + list + ">" };
+                for (int index { 0 }; index < count; ++index)
+                    text += R"(<use xlink:href="#r"/>)";
+                return svg_with(text + "</g>");
+            };
+            REQUIRE(opens(grouped(908), 10'000));
+            REQUIRE(opens(grouped(910), 10'000) == false);
+            REQUIRE(opens(each(908), 10'000));
+            REQUIRE(opens(each(910), 10'000) == false);
+            // `use`로 되풀이해도 곱한다.
+            REQUIRE(opens(reused(820), 10'000));
+            REQUIRE(opens(reused(840), 10'000) == false);
+        }
+        // 짧은 목록과 `none`·`inherit`는 도형이 많아도 더하지 않는다.
+        for (const std::string_view value : { "3 3", "4 2 1 2", "1,2,3,4,5,6,7", "none", "inherit" })
+        {
+            CAPTURE(value);
+            REQUIRE(opens(svg_with("<g stroke=\"#000\" stroke-dasharray=\"" + std::string { value } + "\">" + rects("", 9'000) + "</g>"), 10'000));
+        }
+    }
+
     const auto clipped = [](const std::string& content, const int users = 1) {
         std::string text { "<defs><clipPath id=\"c\">" + content + "</clipPath></defs>" };
         for (int index { 0 }; index < users; ++index)

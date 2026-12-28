@@ -222,6 +222,8 @@ namespace luil {
             std::uint32_t letters { 0 };
             // 경로(`d`)나 점 목록(`points`)에 적은 좌표의 수다. 거듭 적은 것은 큰 쪽이다.
             std::uint32_t numbers { 0 };
+            // 점선(`stroke-dasharray`)에 적은 길이의 수다. 거듭 적은 것은 큰 쪽이다.
+            std::uint32_t dashes { 0 };
             // `feTurbulence`의 옥타브 수다. 적지 않으면 하나다.
             std::int32_t octaves { 0 };
         };
@@ -700,6 +702,11 @@ namespace luil {
             else if ((name == "d" && structure.elements[element].outline == svg_outline_kind::path) || (name == "points" && structure.elements[element].outline == svg_outline_kind::points))
             {
                 structure.elements[element].numbers = std::max(structure.elements[element].numbers, count_numbers(value));
+            }
+            else if (name == "stroke-dasharray")
+            {
+                // `none`과 `inherit`에는 수가 없다.
+                structure.elements[element].dashes = std::max(structure.elements[element].dashes, count_numbers(value));
             }
             else
             {
@@ -1811,10 +1818,13 @@ namespace luil {
                 }
                 elements = capped(elements + own.called);
                 depth += depth_cost(own_kind);
+                own.shapes = capped(capped(shapes * (1 + fill_shapes)) * (1 + stroke_shapes));
+                // 점선의 목록은 획을 칠하는 도형마다 새 점선으로 옮겨지고 그린 것이 들고 있다. 자손이 이어받으므로 적은 요소
+                // 아래의 도형 수만큼 센다. 짧은 목록은 내림해 더하지 않는다.
+                elements = capped(elements + written.dashes / svg_numbers_per_element * own.shapes);
                 if (elements > structure.element_limit || depth > maximum_svg_depth)
                     return false;
                 own.elements = elements;
-                own.shapes = capped(capped(shapes * (1 + fill_shapes)) * (1 + stroke_shapes));
                 own.depth = depth;
                 own.pattern = own_kind == svg_element_kind::pattern;
             }
