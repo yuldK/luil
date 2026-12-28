@@ -26,8 +26,12 @@ namespace luil::net {
     //  - `Transfer-Encoding`도 `invalid_header`다. 몸을 덩어리로 감싸는 전송이 아니라, 적힌 대로 실으면 요청의 끝이
     //    어긋난다.
     //  - 몸의 형식은 `content_type`이 말하고, 비어 있으면 앱이 `headers`에 직접 적은 Content-Type을
-    //    존중한다. 둘 다 없을 때만 `application/octet-stream`이다.
+    //    존중한다 (값이 비어도 그 줄 그대로다). 둘 다 없을 때만 `application/octet-stream`이다.
     [[nodiscard]] bool collect_request_headers(const http_request& request, std::vector<http_header>& headers, http_error& failure);
+
+    // 그 이름의 줄이 있는가 (대소문자를 가리지 않는다). 값이 빈 줄도 있는 것이다. `find_header`는 없는 줄과 빈 값에
+    // 똑같이 빈 글을 답해, 앱이 그 줄을 적었는지는 그것으로 가리지 못한다.
+    [[nodiscard]] bool has_header(std::span<const http_header> headers, std::u8string_view name) noexcept;
 
     // WebSocket upgrade에 실을 헤더를 짓는다. 앱의 헤더를 차례대로 두고, subprotocol이 있으면
     // `Sec-WebSocket-Protocol` 한 줄을 끝에 더한다. 전송은 받은 그대로 싣는다.

@@ -78,7 +78,7 @@ request.body = luil::net::http_text_body(u8R"(<d:propfind xmlns:d="DAV:"><d:allp
 
 Header 이름은 유효한 HTTP token character만 포함해야 한다. 이름이나 값에 CR, LF, NUL이 있거나 header text가 올바른 UTF-8이 아니면 network 동작 전에 거부한다. User header는 같은 이름의 기존 값을 대체한다.
 
-Body가 있으면 `content_type`이 `Content-Type` header가 된다. 비어 있으면 명시된 `Content-Type`을 유지하고, 그것도 없으면 `application/octet-stream`을 쓴다. `Host`와 `Content-Length`는 전송이 URL과 body에서 채우는 것이라, User header에 적으면(대소문자를 가리지 않는다) `invalid_header`로 거절하고 network에 닿지 않는다. 앱의 줄을 그대로 실으면 backend마다 어느 값이 나갈지 갈리고 틀린 길이가 요청 경계를 흐리며, 조용히 버리면 앱이 알 길이 없어서다. `Transfer-Encoding`도 같은 방식으로 거절한다. 몸은 `body`의 바이트 그대로 나가는데, 이 줄은 덩어리로 감쌌다고 말하고 길이 줄까지 밀어내 서버가 요청의 끝을 잃는다. WinHTTP의 `DWORD` 길이 범위를 넘는 upload body는 전송 전에 거부한다.
+Body가 있으면 `content_type`이 `Content-Type` header가 된다. 비어 있으면 명시된 `Content-Type`을 유지하고, 그것도 없으면 `application/octet-stream`을 쓴다. 기본값을 더할지는 그 이름의 줄이 있는지로 가르고 값으로 가르지 않는다. 빈 값으로 적은 `Content-Type`·`Accept-Encoding`도 앱이 적은 줄이라 덮지 않는다. Windows에서 압축을 풀 때의 `Accept-Encoding`은 예외다 (아래 `decompress` 문단). `Host`와 `Content-Length`는 전송이 URL과 body에서 채우는 것이라, User header에 적으면(대소문자를 가리지 않는다) `invalid_header`로 거절하고 network에 닿지 않는다. 앱의 줄을 그대로 실으면 backend마다 어느 값이 나갈지 갈리고 틀린 길이가 요청 경계를 흐리며, 조용히 버리면 앱이 알 길이 없어서다. `Transfer-Encoding`도 같은 방식으로 거절한다. 몸은 `body`의 바이트 그대로 나가는데, 이 줄은 덩어리로 감쌌다고 말하고 길이 줄까지 밀어내 서버가 요청의 끝을 잃는다. WinHTTP의 `DWORD` 길이 범위를 넘는 upload body는 전송 전에 거부한다.
 
 ## Timeout과 redirect
 
@@ -119,7 +119,7 @@ Upload body가 하나라도 있으면 policy와 관계없이 redirect를 따르�
 
 GET으로 다시 묻는 걸음(HEAD 밖의 303, POST의 301·302)에는 같은 출처라도 앱이 header로 단 `Content-Type`을 싣지 않는다(`redirect_drops_content_type`). Body가 없는 요청에 body의 형을 말하는 header는 뜻이 없고, WinHTTP는 이 걸음에서 그것을 떼며 끌 길이 없다. 그 밖의 header는 같은 출처에서 모두 남는다.
 
-`decompress`는 OS가 지원할 때 WinHTTP gzip과 deflate decoding을 켠다. 자동 decompression 미지원은 request 실패가 아니다.
+`decompress`는 OS가 지원할 때 WinHTTP gzip과 deflate decoding을 켠다. 자동 decompression 미지원은 request 실패가 아니다. 이것을 켠 WinHTTP는 앱이 적은 `Accept-Encoding` 뒤에도(값이 비어도) `gzip, deflate`를 덧붙인다. 적은 그대로 내보내려면 `decompress`를 끈다.
 
 ## Response 계약
 
@@ -241,7 +241,7 @@ Android의 `http_client`는 JNI로 `java.net.HttpURLConnection`을 부른다 ([`
 - **취소와 정지.** 결말을 걸쇠에 먼저 적고 `disconnect()`로 막힌 호출을 푼다. 연결이 서기 직전의 `disconnect()`는 아무 일도 하지 않으므로, 걸쇠만 적히고 끝나지 않은 요청은 processing thread가 50 ms마다 다시 끊고 `stop()`도 기다리는 동안 다시 끊는다.
 - **Redirect.** 플랫폼의 자동 재지정을 끄고 직접 따라간다. 규칙(`max_redirects`, body 있는 요청은 따르지 않음, 다른 출처로 갈 때 헤더 지움, https에서 http로 내려가지 않음)은 Windows와 같다.
 - **출처 판정.** 선을 타기 전의 검사와 다른 출처 판정은 [`http_engine_rules.h`](../src/net/http_engine_rules.h) 하나가 한다. authority에 `\`가 든 URL은 거절하고(`invalid_url`), 플랫폼 해석기가 `\`를 남긴 `Location`은 따라가지 않는다. 접속을 정하는 해석기가 `\`에서 호스트를 끝내면 `https://other\@host/`를 여기서는 `host`, 선에서는 `other`로 읽어 앱의 비밀 헤더가 `other`로 나가기 때문이다. Android는 `java.net.URL`이 읽은 호스트가 우리가 가른 것과 달라도 다른 출처로 본다(`same_host`).
-- **압축.** 압축은 우리가 청하고 우리가 푼다 (WinHTTP가 청하는 것과 같은 두 가지다). `decompress`가 참이면 `Accept-Encoding: gzip, deflate`, 거짓이면 `identity`를 보내며 앱이 `Accept-Encoding`을 직접 적었으면 그것을 둔다. 적지 않고 맡기면 플랫폼이 gzip을 청하고 몰래 푸는데 빈 gzip 몸에서 EOF로 실패하고 deflate는 풀지 않는다. `decompress`가 참일 때 `Content-Encoding`이 gzip(`x-gzip`)·deflate인 답을 풀고 `Content-Encoding`·`Content-Length` 헤더를 지운다. deflate는 zlib 머리가 있으면 그것으로, 없으면 머리 없는 deflate로 푼다.
+- **압축.** 압축은 우리가 청하고 우리가 푼다 (WinHTTP가 청하는 것과 같은 두 가지다). `decompress`가 참이면 `Accept-Encoding: gzip, deflate`, 거짓이면 `identity`를 보내며 앱이 `Accept-Encoding`을 직접 적었으면 값이 비어도 그것을 둔다. 적지 않고 맡기면 플랫폼이 gzip을 청하고 몰래 푸는데 빈 gzip 몸에서 EOF로 실패하고 deflate는 풀지 않는다. `decompress`가 참일 때 `Content-Encoding`이 gzip(`x-gzip`)·deflate인 답을 풀고 `Content-Encoding`·`Content-Length` 헤더를 지운다. deflate는 zlib 머리가 있으면 그것으로, 없으면 머리 없는 deflate로 푼다.
 - **Timeout.** `connect_timeout`과 `receive_timeout`은 플랫폼의 연결·읽기 시한에 건다. 연결 시한은 주소 하나를 시도하는 시간의 상한이고, 이름 풀이와 TLS 핸드셰이크의 상한은 플랫폼이 정한다. 플랫폼에는 쓰기 시한이 없어 `send_timeout`은 engine이 잰다. 몸을 16 KiB씩 쓰며 플랫폼이 조각을 받을 때마다 시계를 다시 세우고, 그 상한만큼 진척이 없으면 processing thread가 `timed_out`을 걸고 `disconnect()`로 막힌 쓰기를 푼다. 조각이 크면 느린 회선의 정상 upload가 상한에 걸린다.
 - **헤더.** 플랫폼이 지어 붙이는 `X-Android-*` 헤더는 답에서 뺀다.
 - **Charset.** UTF-8은 기존 판정, UTF-16은 [`http_utf16_text.h`](../src/net/http_utf16_text.h)의 엄격한 C++ 변환을 쓴다. 나머지는 C++ JNI에서 Android `CharsetDecoder`를 호출한다. EUC-KR·CP949는 확장 한글을 포함하는 windows-949, Shift_JIS·CP932는 windows-31j, Latin-1은 기존 Windows 해석과 같은 windows-1252로 읽는다. 그 밖의 이름은 Android가 지원하는 Charset에 맡긴다. 엄격한 변환이 `CharacterCodingException`으로 실패하면 decoder를 `REPLACE`로 바꿔 다시 옮긴다. 지원하지 않는 이름은 글 없이 `parse_error`다. 원본 바이트는 보존한다. 새 Java 소스나 추가 변환 라이브러리가 필요 없다.

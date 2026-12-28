@@ -505,6 +505,56 @@ TEST_CASE("a Content-Type given as a header survives", "[net][client]")
         CHECK(header_count(seen.front(), "content-type") == 1u);
         CHECK(seen.front().header("content-type").value_or("") == "text/plain");
     }
+
+    SECTION("an empty header of the app is not replaced by the default")
+    {
+        http_request request {};
+        request.url = server.url("/typed");
+        request.method = http_method::post;
+        request.body = request_bytes("x");
+        request.headers.push_back({ u8"Content-Type", u8"" });
+        std::u8string error {};
+        REQUIRE(static_cast<bool>(client->send(std::move(request), error)));
+        REQUIRE(sink.wait_for(1, 10s));
+
+        const std::vector<loopback_request> seen { server.requests() };
+        REQUIRE(seen.size() == 1);
+        CHECK(header_count(seen.front(), "content-type") == 1u);
+        CHECK(seen.front().header("content-type").value_or("missing").empty());
+    }
+}
+
+// 빈 `Accept-Encoding`도 앱이 적은 줄이다. 백엔드가 `identity`나 청하는 값으로 바꾸지 않는다.
+//  - 풀 답을 받는 요청은 Android에서만 선의 값을 묻는다. WinHTTP는 그때 제 값을 뒤에 덧붙이고, macOS·iOS는 청하는
+//    일을 시스템이 한다.
+TEST_CASE("http client keeps an empty Accept-Encoding of the app", "[net][client]")
+{
+#if defined(__ANDROID__)
+    const bool decompress { GENERATE(false, true) };
+#else
+    const bool decompress { false };
+#endif
+    loopback_http_server server {};
+    REQUIRE(server.port() != 0);
+    server.set_handler([](const loopback_request&) { return canned("text/plain", "ok"); });
+
+    collector sink {};
+    const std::unique_ptr<http_client> client { make_client(sink) };
+
+    http_request request {};
+    request.url = server.url("/plain");
+    request.headers.push_back({ u8"Accept-Encoding", u8"" });
+    request.decompress = decompress;
+    std::u8string error {};
+    REQUIRE(static_cast<bool>(client->send(std::move(request), error)));
+    REQUIRE(sink.wait_for(1, 10s));
+    CHECK(sink.at(0).error.empty());
+
+    const std::vector<loopback_request> seen { server.requests() };
+    REQUIRE(seen.size() == 1);
+    CAPTURE(decompress);
+    CHECK(header_count(seen.front(), "accept-encoding") == 1u);
+    CHECK(seen.front().header("accept-encoding").value_or("missing").empty());
 }
 
 TEST_CASE("http client writes every method verb on the wire", "[net][client]")

@@ -62,6 +62,14 @@ namespace luil::net {
         return error;
     }
 
+    bool has_header(const std::span<const http_header> headers, const std::u8string_view name) noexcept
+    {
+        for (const http_header& header : headers)
+            if (same_header_name(header.name, name))
+                return true;
+        return false;
+    }
+
     bool collect_request_headers(const http_request& request, std::vector<http_header>& headers, http_error& failure)
     {
         headers.clear();
@@ -91,7 +99,7 @@ namespace luil::net {
         }
 
         // 앱이 적은 줄을 기본값으로 덮으면 앱은 그 사실을 알 길이 없다.
-        if (request.body.empty() == false && (request.content_type.empty() == false || find_header(request.headers, u8"content-type").empty()))
+        if (request.body.empty() == false && (request.content_type.empty() == false || has_header(request.headers, u8"content-type") == false))
         {
             std::u8string_view content_type { request.content_type };
             if (content_type.empty())

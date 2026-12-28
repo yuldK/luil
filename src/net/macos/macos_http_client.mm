@@ -40,7 +40,7 @@
 //  - **gzip·deflate·br은 언제나 시스템이 푼다.** 끄는 길이 없어 `decompress == false`여도 앱이 받는 바이트는 푼
 //    것이다. 그 대신 Accept-Encoding을 `identity`로 적어 서버가 압축하지 않게 청하고, 풀어서 건넨 답에서는
 //    Content-Encoding·Content-Length를 지운다 (앱이 두 번 풀지 않게, Android와 같다). deflate는 zlib 머리가
-//    있든 없든 풀린다.
+//    있든 없든 풀린다. 앱이 Accept-Encoding을 적었으면 값이 비어도 `identity`로 덮지 않는다.
 //  - 상태 줄의 이유 글(`http_response::reason`)을 내주지 않아 늘 비어 있다.
 //  - 답의 헤더는 사전으로 온다. 온 차례가 남지 않고, 같은 이름의 줄들은 쉼표로 이어 붙은 한 줄이다.
 //  - 시스템의 구간 시한은 하나(`timeoutInterval`)뿐이라 구간 시한은 pump가 잰다. 몸의 첫 조각이 나가기까지는
@@ -1090,7 +1090,7 @@ namespace luil::net {
             // 압축을 청하는 일은 시스템이 한다 (gzip·deflate, 받으면 스스로 푼다). 풀지 않을 답이면 압축하지 말라고
             // 적는다 — 시스템은 압축된 답을 끄는 길 없이 풀므로, 앱이 선의 바이트를 받을 길은 서버가 그대로
             // 보내는 것뿐이다.
-            if (state.request.decompress == false && find_header(state.headers, u8"accept-encoding").empty())
+            if (added_accept_encoding(state.headers, state.request.decompress, {}).empty() == false)
                 [request setValue:@"identity" forHTTPHeaderField:@"Accept-Encoding"];
             // 몸 있는 요청은 재지정을 따라가지 않으므로 몸은 첫 걸음에만 실린다.
             if (state.request.body.empty() == false && method == state.request.method)

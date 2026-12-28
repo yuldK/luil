@@ -341,6 +341,63 @@ TEST_CASE("Only a redirect that asks again with GET drops the Content-Type heade
     }
 }
 
+TEST_CASE("A header written with an empty value is a header the app wrote", "[net][message]")
+{
+    using luil::net::has_header;
+    using luil::net::http_header;
+
+    const std::vector<http_header> headers { { u8"Content-Type", u8"" } };
+    CHECK(has_header(headers, u8"content-type"));
+    CHECK(has_header(headers, u8"CONTENT-TYPE"));
+    CHECK_FALSE(has_header(headers, u8"accept-encoding"));
+    CHECK_FALSE(has_header({}, u8"content-type"));
+}
+
+TEST_CASE("The default Content-Type is added only when the app wrote none", "[net][message]")
+{
+    using luil::net::collect_request_headers;
+    using luil::net::http_header;
+
+    luil::net::http_request request {};
+    request.method = luil::net::http_method::post;
+    request.body = { 1u };
+    std::vector<http_header> headers {};
+    http_error failure {};
+
+    REQUIRE(collect_request_headers(request, headers, failure));
+    CHECK(headers == std::vector<http_header> { { u8"Content-Type", u8"application/octet-stream" } });
+
+    request.headers = { { u8"content-type", u8"" } };
+    REQUIRE(collect_request_headers(request, headers, failure));
+    CHECK(headers == request.headers);
+
+    // `content_type`은 같은 이름의 줄보다 뒤에 서서 갈아 끼운다.
+    request.content_type = u8"text/plain";
+    REQUIRE(collect_request_headers(request, headers, failure));
+    CHECK(headers == std::vector<http_header> { { u8"content-type", u8"" }, { u8"Content-Type", u8"text/plain" } });
+}
+
+TEST_CASE("Accept-Encoding is added only when the app wrote none", "[net][message]")
+{
+    using luil::net::added_accept_encoding;
+    using luil::net::http_header;
+
+    const std::vector<http_header> none {};
+    CHECK(added_accept_encoding(none, true, u8"gzip, deflate") == u8"gzip, deflate");
+    CHECK(added_accept_encoding(none, false, u8"gzip, deflate") == u8"identity");
+    // 압축을 시스템이 청하는 백엔드는 풀 답에 아무것도 적지 않는다.
+    CHECK(added_accept_encoding(none, true, {}).empty());
+    CHECK(added_accept_encoding(none, false, {}) == u8"identity");
+
+    for (const std::u8string_view value : { std::u8string_view { u8"" }, std::u8string_view { u8"br" } })
+    {
+        const std::vector<http_header> written { { u8"accept-encoding", std::u8string { value } } };
+        CHECK(added_accept_encoding(written, true, u8"gzip, deflate").empty());
+        CHECK(added_accept_encoding(written, false, u8"gzip, deflate").empty());
+        CHECK(added_accept_encoding(written, false, {}).empty());
+    }
+}
+
 TEST_CASE("The host the platform reads must match the host of the origin", "[net][message]")
 {
     using luil::net::same_host;

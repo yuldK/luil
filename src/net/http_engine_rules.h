@@ -270,6 +270,17 @@ namespace luil::net {
         return (status == 301 || status == 302) && method == http_method::post;
     }
 
+    // 백엔드가 앱 대신 적을 `Accept-Encoding`이다. 빈 글이면 적지 않는다. 앱이 그 이름의 줄을 적었으면 값이 비어도
+    // 빈 글이다.
+    //  - `decompress`가 참이면 `compressed`를 적는다. 압축을 시스템이 청하는 백엔드(macOS·iOS)는 빈 글을 넘긴다.
+    //  - 거짓이면 압축하지 말라고(`identity`) 적는다.
+    [[nodiscard]] inline std::u8string_view added_accept_encoding(const std::span<const http_header> headers, const bool decompress, const std::u8string_view compressed) noexcept
+    {
+        if (has_header(headers, u8"accept-encoding"))
+            return {};
+        return decompress ? compressed : std::u8string_view { u8"identity" };
+    }
+
     // 몸이 오는 답인가. HEAD와 1xx·204·304의 답에는 몸이 없다 — 그 `Content-Length`는 오지 않을 몸의 크기라 상한과
     // 견주지 않는다.
     [[nodiscard]] inline bool response_has_body(const http_method method, const int status) noexcept

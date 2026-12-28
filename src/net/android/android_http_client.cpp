@@ -821,9 +821,11 @@ namespace luil::net {
                 // 빈 gzip 몸에서 EOF로 실패하고 deflate는 풀지 않는다. 직접 청하면 그 해제가 꺼지고
                 // `wrap_decoder`가 푼다 (WinHTTP가 청하는 것과 같은 두 가지다).
                 //  - 풀지 않을 답이면 압축을 청하지 않는다고 적는다. 앱이 받는 바이트가 선의 바이트다.
-                if (find_header(headers, u8"accept-encoding").empty())
-                    if (set_property(u8"Accept-Encoding", state_.request.decompress ? u8"gzip, deflate" : u8"identity", failure) == false)
-                        return false;
+                //  - 앱이 적은 줄은 값이 비어도 덮지 않는다.
+                const std::u8string_view accepted { added_accept_encoding(headers, state_.request.decompress, u8"gzip, deflate") };
+                if (accepted.empty() == false
+                    && set_property(u8"Accept-Encoding", accepted, failure) == false)
+                    return false;
 
                 if (state_.request.body.empty())
                     return true;

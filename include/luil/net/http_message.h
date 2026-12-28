@@ -103,6 +103,8 @@ namespace luil::net {
         //    CONNECT를 적어도 거절된다. 표준 동사는 `method`의 값으로 적고, CONNECT는 전송의 몫이다.
         std::u8string method_name {};
         // 더 붙일 헤더다. 같은 이름이 있으면 갈아 끼운다. 값은 비어도 되고, 그 줄은 이름만 있는 채로 나간다.
+        //  - 빈 값도 적은 것이다. `Content-Type`·`Accept-Encoding`을 빈 값으로 적으면 기본값으로 덮지 않는다
+        //    (Windows의 `Accept-Encoding`은 `decompress`를 본다).
         //  - 이름·값에 CR·LF·NUL이 있으면 요청 전체가 거절된다 (`invalid_header`).
         //    헤더 주입은 밖에서 온 값이 그대로 실리는 앱이 부르는 사고다.
         //  - `Host`·`Content-Length`는 넣지 못한다 (대소문자를 가리지 않는다). 전송이 URL과 몸에서
@@ -115,7 +117,7 @@ namespace luil::net {
         //    (`system_error`). Android는 몸 있는 GET을 몰래 POST로 바꾸고, macOS(NSURLSession)는 보내지 않은 채
         //    뜻이 다른 오류로 실패하기 때문이다.
         std::vector<std::uint8_t> body {};
-        // 몸의 Content-Type이다. 몸이 있는데 비어 있으면
+        // 몸의 Content-Type이다. 몸이 있는데 비어 있으면 `headers`에 적은 `Content-Type`이 나가고, 그 줄도 없으면
         // `application/octet-stream`으로 나간다.
         std::u8string content_type {};
 
@@ -145,6 +147,8 @@ namespace luil::net {
         // 요청은 그대로 성공한다).
         //  - macOS(NSURLSession)는 푸는 것을 끌 수 없다. 거짓이면 서버에 압축하지 말라고 청할 뿐이고,
         //    그래도 압축해 온 답은 푼 바이트로 온다.
+        //  - `headers`에 `Accept-Encoding`을 적었으면(값이 비어도) Android·macOS·iOS는 그 줄을 덮지 않는다. Windows는
+        //    이 값이 참이면 WinHTTP가 그 줄 뒤에 `gzip, deflate`를 덧붙이므로, 적은 그대로 내보내려면 거짓으로 둔다.
         bool decompress { true };
 
         // 각 구간의 상한이다. 요청 전체를 묶는 것은 아래의 `total_timeout`이다. 연결 구간은 플랫폼마다 다르게 잰다.
