@@ -816,27 +816,28 @@ if(LUIL_PLATFORM STREQUAL "macos")
         add_test(NAME luil_macos_tool_window_smoke COMMAND "$<TARGET_FILE:luil_tool_window>" --smoke-test)
         set_tests_properties(luil_macos_tool_window_smoke PROPERTIES LABELS smoke TIMEOUT 60)
         # 목록은 `%%`로 이어 건넨다 (명령 줄의 `;`는 인자를 가른다). 실행기가 다시 목록으로 푼다.
-        # SKIP의 정규식이 출력에 나오면 실패가 아니라 건너뜀이다 (그 세션에서는 검증할 수 없는 경우).
+        # ACTIVE는 앱이 활성이어야 볼 수 있는 test다. 화면이 잠겼으면 시스템이 어느 앱도 앞에 세우지 않으므로 건너뛴다. 잠기지 않은
+        # 화면에서 활성을 얻지 못하면 실패다. 활성은 test마다 앱이 스스로 청해 얻으므로 앞 test가 남긴 상태에 기대지 않는다.
         function(luil_add_window_script_test name script)
             # 입력 대본을 넣지 않은 구성에는 창 test가 없다. 대본이 돌지 않아 앱이 끝나지 않는다 (preset `macos-arm64-core`가 켠다).
             if(NOT LUIL_ENABLE_APPLE_DEVELOPMENT_HOOKS)
                 return()
             endif()
-            cmake_parse_arguments(PARSE_ARGV 2 test "" "SKIP" "ARGUMENTS;EXPECT;ONCE;ABSENT")
+            cmake_parse_arguments(PARSE_ARGV 2 test "ACTIVE" "" "ARGUMENTS;EXPECT;ONCE;ABSENT")
             list(JOIN test_ARGUMENTS "%%" arguments)
             list(JOIN test_EXPECT "%%" expect)
             list(JOIN test_ONCE "%%" once)
             list(JOIN test_ABSENT "%%" absent)
             add_test(NAME "${name}"
                 COMMAND "${CMAKE_COMMAND}" "-DEXECUTABLE=$<TARGET_FILE:luil_tool_window>" "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/macos/${script}"
-                    "-DARGUMENTS=${arguments}" "-DEXPECT=${expect}" "-DONCE=${once}" "-DABSENT=${absent}" -P "${CMAKE_CURRENT_SOURCE_DIR}/macos/run_window_script.cmake")
+                    "-DARGUMENTS=${arguments}" "-DEXPECT=${expect}" "-DONCE=${once}" "-DABSENT=${absent}" "-DACTIVE=${test_ACTIVE}" -P "${CMAKE_CURRENT_SOURCE_DIR}/macos/run_window_script.cmake")
             set_tests_properties("${name}" PROPERTIES LABELS window TIMEOUT 90 RUN_SERIAL TRUE)
-            if(test_SKIP)
-                set_tests_properties("${name}" PROPERTIES SKIP_REGULAR_EXPRESSION "${test_SKIP}")
+            if(test_ACTIVE)
+                set_tests_properties("${name}" PROPERTIES SKIP_REGULAR_EXPRESSION "luil window test: skipped, the screen is locked")
             endif()
         endfunction()
-        # 활성과 키 창은 test가 정할 수 없다 (macOS 14부터 앞에 있지 않은 프로세스는 스스로 활성을 가져오지 못한다). popup 판이 키
-        # 창이 되지 않는 것(`key=0`)과 비활성 앱이 비활성인 채인 것만 본다.
+        # ACTIVE가 아닌 test는 잠긴 화면에서도 돈다. 그래서 주 창의 활성과 키 창은 어느 값이든 받고, popup 판이 키 창이 되지 않는
+        # 것(`key=0`)과 비활성 앱이 비활성인 채인 것만 본다.
         # 1. popup은 창 밖의 판으로 서고, 키 창과 앱의 활성을 빼앗지 않는다. Esc·바깥 누름에 닫히고, 비활성 앱에서도 머무름 카드가 선다.
         luil_add_window_script_test(luil_macos_window_popups tool_window_popups.script
             EXPECT
@@ -854,10 +855,9 @@ if(LUIL_PLATFORM STREQUAL "macos")
         # 마우스로 열든 마우스 사건 없이 열든 항목 아래에 끝을 맞춰 선다. Esc·주 창 누름·항목 사라짐에 기존 닫힘 계기로 닫힌다.
         # 앱이 주 창을 숨겨도 판은 남아 키보드를 이어 받고, 숨은 주 창·비활성 앱에서도 열리며, 항목이 넓어지면 따라 옮긴다.
         #  - 다른 앱의 누름(전역 감시)은 대본이 앱 자신의 큐에만 사건을 넣을 수 있어 여기서 보지 않는다.
-        #  - 키 창 규칙은 앱이 활성일 때만 성립한다. 앞 test가 Finder에 활성을 넘긴 뒤라 이 앱이 활성을 얻지 못하면(macOS 14부터 앞에
-        #    있지 않은 프로세스는 스스로 활성을 가져오지 못한다) 건너뛴다.
+        #  - 키 창 규칙은 앱이 활성일 때만 성립한다.
         luil_add_window_script_test(luil_macos_window_tray_popup tool_window_tray.script
-            SKIP "luil script: settle active timed out"
+            ACTIVE
             ARGUMENTS --tray
             EXPECT
                 "tray select keyboard=0 open=1"
@@ -963,7 +963,7 @@ if(LUIL_PLATFORM STREQUAL "macos")
                 "frame [0-9 -]+ key=[01] main=[01] level=3 all_spaces=0 opaque=1 titled=1"
                 "ax AXButton \"늘 위 고정 풀기\"")
         # 9. 메뉴 막대다. 가리기·최소화가 메뉴로 가고 앱에는 키가 오지 않는다. 시스템 제목 막대 창, 테두리 없는 창, accessory 앱이 같다.
-        #  - 키 창에 닿는 단축키라 앱이 활성을 얻지 못하면 건너뛴다. 기타 가리기는 다른 앱을 가리므로 실행하지 않는다.
+        #  - 단축키는 키 창에 닿으므로 앱이 활성이어야 한다. 기타 가리기는 다른 앱을 가리므로 실행하지 않는다.
         set(menu_keys
             "frame [^\n]* key=1 [^\n]* miniaturized=0 hidden=0"
             "key H cmd=1 option=0 shift=1 control=0"
@@ -995,7 +995,7 @@ if(LUIL_PLATFORM STREQUAL "macos")
                 list(APPEND shape_arguments "--${shape}")
             endif()
             luil_add_window_script_test(luil_macos_window_menu_${shape} tool_window_menu.script
-                SKIP "luil script: settle active timed out"
+                ACTIVE
                 ARGUMENTS ${shape_arguments}
                 EXPECT
                     "\"Hide luil tool\" key=cmd\\+h enabled=1 action=hide:"
@@ -1011,7 +1011,7 @@ if(LUIL_PLATFORM STREQUAL "macos")
         endforeach()
         # 글 칸(조합 중), 키 잡기 칸, 열린 popup에서도 같다. 닫힘을 물리치는 popup도 앱·앵커 창과 함께 숨는다.
         luil_add_window_script_test(luil_macos_window_menu_fields tool_window_menu_fields.script
-            SKIP "luil script: settle active timed out"
+            ACTIVE
             ARGUMENTS --fields
             EXPECT
                 "note \"하\""
@@ -1025,12 +1025,12 @@ if(LUIL_PLATFORM STREQUAL "macos")
                 "popups 0 "
             ABSENT ${menu_absent} "capture [HM]")
         luil_add_window_script_test(luil_macos_window_menu_kept_popup tool_window_menu_fields.script
-            SKIP "luil script: settle active timed out"
+            ACTIVE
             ARGUMENTS --fields --keep-popups
             EXPECT "popups 1 " "popups 0 " "popups 1 " "popups 0 " "popups 1 "
             ABSENT ${menu_absent} "capture [HM]")
         luil_add_window_script_test(luil_macos_window_menu_windows tool_window_menu_windows.script
-            SKIP "luil script: settle active timed out"
+            ACTIVE
             ARGUMENTS --windows --language=en
             EXPECT
                 "frame [^\n]* key=1 "
@@ -1047,7 +1047,7 @@ if(LUIL_PLATFORM STREQUAL "macos")
             ABSENT ${menu_absent})
         # 앱이 숨긴 주 창(`ui_frame::main_hidden`)은 가렸다 다시 보여도 나타나지 않는다.
         luil_add_window_script_test(luil_macos_window_menu_tray tool_window_menu_tray.script
-            SKIP "luil script: settle active timed out"
+            ACTIVE
             ARGUMENTS --tray
             EXPECT
                 "tray main hidden"
@@ -1061,7 +1061,7 @@ if(LUIL_PLATFORM STREQUAL "macos")
                 "frame [^\n]* visible=0 [^\n]* hidden=0"
                 "popups 1 ")
         luil_add_window_script_test(luil_macos_window_menu_off tool_window_menu_off.script
-            SKIP "luil script: settle active timed out"
+            ACTIVE
             ARGUMENTS --fields --no-standard-menu --language=en
             EXPECT
                 "\"Quit luil tool\" key=cmd\\+q enabled=1"
@@ -1073,7 +1073,7 @@ if(LUIL_PLATFORM STREQUAL "macos")
         # 키보드가 웹뷰에 있어도 닫기(Command+W)는 앱이 먼저다. 처음 것은 앱이 써 창이 남고, 다음 것은 아무도 쓰지 않아 창이 닫힌다.
         #  - 페이지는 그 키를 받지 않는다. 창이 닫히지 않으면 대본이 메뉴를 적어 실패한다.
         luil_add_window_script_test(luil_macos_window_menu_webview tool_window_menu_webview.script
-            SKIP "luil script: settle active timed out"
+            ACTIVE
             ARGUMENTS --webview
             EXPECT
                 "page \"pressed\""

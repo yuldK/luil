@@ -156,7 +156,7 @@ worker 예외, 그리기 실패, 화면 남기기 실패는 [실행 중 실패](
 - core test [`macos_window_rules_tests.cpp`](../tests/macos_window_rules_tests.cpp): 저장 배치 거르기, 확대된 창이 돌아갈 자리, caption 판정(창 단추·앱 단추·끌기 띠·caption이 아래에 선 tree·caption 없는 tree), 두 번 누르기 설정, 끌기 걸음과 앱이 고친 자리, popup의 화면 자리(창 밖·화면 끝 밀기·하위 메뉴 뒤집기·긴 판).
 - core test [`macos_menu_rules_tests.cpp`](../tests/macos_menu_rules_tests.cpp): 메뉴가 받는 조합과 앱에 가는 조합(`standard_menu_items`가 거짓인 경우 포함), 웹뷰에서 앱에 먼저 묻는 ⌘W의 판정, 닫기·최소화·확대를 켜는 조건, 한국어·영어 메뉴 글. 플랫폼 test [`macos_app_menu_tests.mm`](../tests/macos_app_menu_tests.mm): 창 없이 세운 실제 `NSMenu`의 차례·단축키·언어 전환과 ⌘M·⌘W 실행.
 - core test [`macos_runtime_failures_tests.cpp`](../tests/macos_runtime_failures_tests.cpp): 치명적인 실패의 판정, 하나씩 난 차례대로 내기, 도는 동안 난 실패와 닫기의 미룸, 치명적인 실패 뒤와 끝난 앱의 버림.
-- 창 test(CTest 표지 `window`, `LUIL_ENABLE_APPLE_DEVELOPMENT_HOOKS`를 켠 구성): 예제 `luil_tool_window`를 띄워 [입력 대본](../tests/macos)을 돌린다. [`run_window_script.cmake`](../tests/macos/run_window_script.cmake)가 앱의 `luil tool:`·`luil script:` 줄을 차례대로 본다.
+- 창 test(CTest 표지 `window`, `LUIL_ENABLE_APPLE_DEVELOPMENT_HOOKS`를 켠 구성): 예제 `luil_tool_window`를 띄워 [입력 대본](../tests/macos)을 돌린다. [`run_window_script.cmake`](../tests/macos/run_window_script.cmake)가 앱의 `luil tool:`·`luil script:` 줄을 차례대로 본다. 메뉴·상태 항목 test는 앱이 활성이어야 볼 수 있다. 화면이 잠긴 동안에는 시스템이 잠금 화면 말고는 어느 앱도 앞에 세우지 않으므로 앱을 띄우지 않고 건너뛴다. 잠기지 않은 화면에서 활성을 얻지 못하면 건너뛰지 않고 실패한다.
 
   | test | 항목 |
   | --- | --- |
