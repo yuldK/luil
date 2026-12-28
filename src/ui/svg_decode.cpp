@@ -1707,9 +1707,10 @@ namespace luil {
                     }
                     else if (other.pattern == false)
                     {
-                        // gradient는 내용을 그리지 않아 이어지지 않는다.
+                        // gradient는 내용을 그리지 않아 깊이를 잇지 않는다. 수는 아래에서 칠하는 도형마다 센다.
                         paint_depth = std::max(paint_depth, other.depth);
-                        elements = capped(elements + other.elements);
+                        if (kind != svg_reference_kind::fill && kind != svg_reference_kind::stroke)
+                            elements = capped(elements + other.elements);
                     }
                     else if (kind == svg_reference_kind::fill)
                     {
@@ -1723,14 +1724,16 @@ namespace luil {
                     }
                 });
                 shapes = std::max<std::uint64_t>(shapes, 1);
-                // pattern의 내용은 그것으로 칠하는 도형마다 다시 그려진다.
+                // pattern의 내용은 그것으로 칠하는 도형마다 다시 그려지고, gradient의 정지점은 도형마다 다시 읽힌다. 칠은 자손이
+                // 이어받으므로 묶음에 적어도 도형마다 적은 것과 같이 센다.
                 for_each_target(index, [&](const std::uint32_t target, const svg_reference_kind kind) {
                     const measure& other { measured[target] };
-                    if (kind == svg_reference_kind::content || other.pattern == false)
+                    if (kind != svg_reference_kind::fill && kind != svg_reference_kind::stroke)
                         return;
                     const std::uint64_t times { capped(shapes * (1 + (kind == svg_reference_kind::fill ? stroke_shapes : fill_shapes))) };
                     elements = capped(elements + other.elements * times);
-                    own.patterns = capped(own.patterns + other.elements);
+                    if (other.pattern)
+                        own.patterns = capped(own.patterns + other.elements);
                 });
                 depth = std::max(depth + fill_depth + stroke_depth, paint_depth);
                 const svg_element_kind own_kind { structure.elements[index].kind };

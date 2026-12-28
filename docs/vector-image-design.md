@@ -122,13 +122,14 @@ Skia의 SVG 모듈과 Skottie는 문서를 재귀로 짓고 그린다. 깊이에
 | --- | --- | --- |
 | 깊이 256 | 겹친 요소에 `<use href>`, `url(#…)`, gradient·pattern·filter의 `href`를 따라간 것을 잇는다. filter 안에서는 primitive가 이어받는 것도 잇는다 | 겹친 `{`·`[`에 `refId`를 따라간 것을 잇는다. 효과, 도형을 바꾸는 항목, `parent`도 잇는다 |
 | 그리기 하나에 모이는 색 표 | 한 filter에서 이어진 색 표와 그림이 여섯을 넘으면 거절 | 백엔드의 한도를 넘을 수 있으면 CPU 표면에 그린다 |
-| 100만 (`max_document_elements`) | 참조를 펼친 요소 수. `fill`·`stroke`의 pattern은 이어받는 도형마다 센다. 여기에 거듭 그리는 filter와 합치는 `clipPath`의 일을 더한다 | `refId`를 펼친 객체 수. 여기에 도형 항목의 일을 더한다 |
+| 100만 (`max_document_elements`) | 참조를 펼친 요소 수. `fill`·`stroke`의 pattern과 gradient는 이어받는 도형마다 센다. 여기에 거듭 그리는 filter와 합치는 `clipPath`의 일을 더한다 | `refId`를 펼친 객체 수. 여기에 도형 항목의 일을 더한다 |
 | 순환 | 자기를 다시 거치는 참조는 거절 | 자기를 다시 부르는 precomp는 거절 |
 
 거절은 `unsupported_format`이다. 상한은 Skia가 실제로 거치는 것보다 작게 재지 않도록 잡는다.
 
 - **같은 `id`를 여럿이 쓰면 가장 큰 것을 잰다.** 어느 것이 불릴지는 모듈이 그 요소를 세우는지에 달렸다. 하나를 골라 재면 얕은 것 뒤에 깊은 사슬이 숨는다. 그 가운데 하나라도 자기를 다시 거치면 순환이다.
-- **pattern 칠은 이어받는다.** pattern 안의 도형이 바깥 `<g>`의 `fill`·`stroke`를 받아 다음 pattern으로 들어가므로, pattern으로 칠한 요소의 깊이는 안의 겹침에 pattern의 깊이를 **더한** 것이다. gradient는 내용을 그리지 않아 더하지 않는다.
+- **pattern 칠은 이어받는다.** pattern 안의 도형이 바깥 `<g>`의 `fill`·`stroke`를 받아 다음 pattern으로 들어가므로, pattern으로 칠한 요소의 깊이는 안의 겹침에 pattern의 깊이를 **더한** 것이다. gradient는 내용을 그리지 않아 깊이를 더하지 않는다.
+- **gradient 칠도 도형마다 센다.** Skia는 그리는 도형마다 정지점을 다시 읽어 칠을 짓는다. 묶음에 적은 `fill`·`stroke`는 안의 도형 수만큼 gradient의 요소를 더해, 도형마다 적은 것과 같은 값이 된다. 자손이 제 칠을 다시 적어 이어받지 않아도 더한다.
 
 **문서를 여는 thread와 그리는 thread의 stack은 512 KB 이상이어야 한다.** 보조 thread의 기본 stack이 그 크기인 플랫폼이 있어, 깊이 상한은 그 안에서 짓고 그리고 놓아도 여유가 남게 잡았다. 앱이 stack을 더 작게 정한 thread에서는 열지 않는다. stack이 넘치면 오류 값이 아니라 프로세스가 끝난다.
 

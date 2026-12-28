@@ -1327,6 +1327,38 @@ TEST_CASE("Svg content whose work outgrows what is written is refused by count",
         REQUIRE(opens(painted(apart, 1, 1)));
     }
 
+    SECTION("a gradient inherited from a group counts for every shape like one written on each")
+    {
+        // 정지점 `stops`개의 gradient를 도형 `rects`개에 칠한다. 묶음에 한 번 적으나 도형마다 적으나 같다.
+        const auto painted = [](const std::string_view kind, const std::string_view paint, const int stops, const int rects, const bool grouped, const bool linked = false) {
+            std::string text { "<" + std::string { kind } + " id=\"g\">" };
+            for (int index { 0 }; index < stops; ++index)
+                text += R"(<stop offset="0.5" stop-color="#ff0000"/>)";
+            text += "</" + std::string { kind } + ">";
+            if (linked)
+                text += "<" + std::string { kind } + " id=\"h\" xlink:href=\"#g\"/>";
+            const std::string written { " " + std::string { paint } + "=\"url(#" + (linked ? "h" : "g") + ")\"" };
+            text += "<g" + (grouped ? written : std::string {}) + ">";
+            for (int index { 0 }; index < rects; ++index)
+                text += R"(<rect width="4" height="4")" + (grouped ? std::string {} : written) + "/>";
+            return svg_with(text + "</g>");
+        };
+        for (const std::string_view kind : { "linearGradient", "radialGradient" })
+        {
+            for (const std::string_view paint : { "fill", "stroke" })
+            {
+                for (const bool grouped : { false, true })
+                {
+                    CAPTURE(kind, paint, grouped);
+                    REQUIRE(opens(painted(kind, paint, 98, 98, grouped), 10'000));
+                    REQUIRE(opens(painted(kind, paint, 98, 99, grouped), 10'000) == false);
+                    REQUIRE(opens(painted(kind, paint, 97, 98, grouped, true), 10'000));
+                    REQUIRE(opens(painted(kind, paint, 97, 99, grouped, true), 10'000) == false);
+                }
+            }
+        }
+    }
+
     const auto clipped = [](const std::string& content, const int users = 1) {
         std::string text { "<defs><clipPath id=\"c\">" + content + "</clipPath></defs>" };
         for (int index { 0 }; index < users; ++index)
