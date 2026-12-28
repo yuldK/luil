@@ -30,6 +30,11 @@ namespace luil {
         // Skia의 장 재생기는 뒤쪽 장을 청하면 필요한 앞 장을 재귀로 풀 수 있어, 픽셀이 작아도 장이
         // 끝없이 많은 그림은 stack을 다 쓴다. 장을 모두 들고 있는 쪽(Lottie)에만 건다.
         inline constexpr int maximum_embedded_frames { 1024 };
+        // 그림을 청하며 건네받는 URI의 바이트를 모두 더한 상한이다.
+        //
+        // SVG는 그릴 때마다 청하고, 청할 때마다 URI를 처음부터 훑는다 (길이, 표식, hash). 긴 URI를 여러 번 부르는 문서는
+        // 그 곱만큼 걸린다. Skia가 건네는 pointer가 언제까지 사는지는 약속되어 있지 않아 pointer로 알아보지 않는다.
+        inline constexpr std::uint64_t maximum_embedded_uri_bytes { std::uint64_t { 2 } << 30 };
 
         class embedded_image_provider final : public skresources::ResourceProvider
         {
@@ -50,8 +55,17 @@ namespace luil {
             {
                 constexpr std::string_view prefix { "data:image/" };
                 constexpr std::string_view mark { ";base64," };
+                // 거절한 뒤에도 Skia는 남은 그림을 청한다. URI를 훑기 전에 돌려보낸다.
+                if (failure_.empty() == false)
+                    return nullptr;
                 const std::string_view uri { resource_name };
-                if (failure_.empty() == false || uri.starts_with(prefix) == false)
+                asked_bytes_ += uri.size();
+                if (asked_bytes_ > maximum_embedded_uri_bytes)
+                {
+                    failure_ = make_error(image_decode_error_kind::unsupported_format, u8"The document asks for its embedded data too many times for its length (the decode limit is 2 GiB in total).");
+                    return nullptr;
+                }
+                if (uri.starts_with(prefix) == false)
                     return nullptr;
                 const std::size_t found { uri.find(mark, prefix.size()) };
                 if (found == std::string_view::npos)
@@ -173,6 +187,7 @@ namespace luil {
             bool holds_every_frame_ { false };
             mutable std::map<std::pair<std::size_t, std::size_t>, sk_sp<skresources::ImageAsset>> assets_ {};
             mutable std::uint64_t used_pixels_ { 0 };
+            mutable std::uint64_t asked_bytes_ { 0 };
             mutable image_decode_error failure_ {};
         };
     }

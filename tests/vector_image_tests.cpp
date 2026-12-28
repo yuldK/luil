@@ -370,6 +370,24 @@ TEST_CASE("Pictures embedded in one svg share the limit, and a repeated one coun
     REQUIRE(error.empty());
 }
 
+TEST_CASE("An svg that asks for a long embedded uri over and over is refused", "[ui][image][svg]")
+{
+    // 뒤에 덧붙인 빈칸은 base64가 건너뛴다. 그림은 같고 URI만 길어진다.
+    const auto repeated = [](const std::size_t padding, const int users) {
+        std::string text { "<defs>" + svg_image(png_uri(luil::testing::sample_solid_png) + std::string(padding, ' ')).insert(6, R"( id="p")") + "</defs>" };
+        for (int index { 0 }; index < users; ++index)
+            text += R"(<use xlink:href="#p"/>)";
+        return svg_with(text);
+    };
+    constexpr std::size_t padding { std::size_t { 1 } << 21 };
+    luil::image_decode_error error {};
+    REQUIRE(luil::decode_svg_bytes(bytes_of(repeated(padding, 100)), error).valid());
+    REQUIRE(luil::decode_svg_bytes(bytes_of(repeated(0, 1100)), error).valid());
+    REQUIRE(error.empty());
+    REQUIRE(luil::decode_svg_bytes(bytes_of(repeated(padding, 1100)), error).valid() == false);
+    REQUIRE(error.kind == luil::image_decode_error_kind::unsupported_format);
+}
+
 TEST_CASE("A cancelled svg decode stops wherever it is asked", "[ui][image][svg][cancel]")
 {
     const std::string plain { svg_with(R"(<rect width="4" height="4"/>)") };

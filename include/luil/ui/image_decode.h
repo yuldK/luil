@@ -410,6 +410,8 @@ namespace luil {
     //    `max_document_elements`(기본 100만)를 넘거나, 참조가 자기를 다시 거치는 문서는
     //    `unsupported_format`이다. 깊이는 stack을 많이 쓰는 자리를 여러 단으로 센다: pattern은
     //    12단, 이어받는 filter primitive는 하나에 8단, `clip-path`·`mask`·글 요소는 2단이다.
+    //  - `data:` URI를 그릴 때마다 처음부터 훑으므로, 청한 URI의 바이트 합이 2 GiB를 넘는 문서도
+    //    `unsupported_format`이다. 긴 URI의 그림을 `<use>`로 아주 여러 번 부르는 문서다.
     //  - 한 filter에서 색 표(`feComponentTransfer`)를 여섯 이상 잇는 문서도 `unsupported_format`이다.
     //    그리기 하나에 모여 GPU 백엔드의 한도를 넘는다. 입력이 둘인 primitive는 두 갈래를 더해 센다.
     //  - 상한을 재는 쪽과 Skia가 다르게 읽을 수 있는 문서도 `unsupported_format`이다: `<!ATTLIST>`로 이름
