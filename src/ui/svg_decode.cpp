@@ -1187,7 +1187,8 @@ namespace luil {
             }
         };
 
-        // 선 말고는 모두 옮겨 적고, 선은 상한이 남았을 때만 옮긴다. 하나를 `use` 여럿이 부르면 부를 때마다 옮긴다.
+        // 선 말고는 모두 옮겨 적고, 선은 상한이 남았을 때만 옮긴다. 하나를 `use` 여럿이 부르면 부를 때마다 옮긴다. 옮기지
+        // 못하면 상한을 다 쓴 것이다 — 선이 빠진 채 견주면 적게 센다.
         [[nodiscard]] svg_outline borrow_outline(const svg_outline& other, std::uint64_t& checks)
         {
             svg_outline outline { .measured = other.measured, .placed = other.placed, .bounds = other.bounds, .points = other.points, .crossings = other.crossings, .crossed = other.crossed, .work = other.work };
@@ -1195,6 +1196,10 @@ namespace luil {
             {
                 checks -= cost;
                 outline.segments = other.segments;
+            }
+            else
+            {
+                checks = 0;
             }
             return outline;
         }
@@ -1239,6 +1244,12 @@ namespace luil {
             if (visit_near_segments(segments, budget.checks, stop, count_pair))
                 outline.crossings = static_cast<double>(crossings);
             outline.work = overlap_work(overlaps.pairs(), overlaps.depth());
+            // 견주는 상한을 다 썼으면 센 것은 반쪽이다. 모든 선이 가로지르고 포개진 것으로 본다.
+            if (budget.checks == 0)
+            {
+                outline.crossed = outline.points * outline.points / 2.0;
+                outline.work = std::max(outline.work, unchecked_overlap_work(outline.points));
+            }
         }
 
         // `transform`에 적은 변환을 차례로 이은 것이다. 모듈이 읽는 것과 같다고 할 수 없으면 빈 값이다 — 모듈은 하나라도
@@ -1496,6 +1507,10 @@ namespace luil {
                     for (outline_segment& segment : joined.segments)
                         segment = { placed.transform->mapRect(segment.bounds), placed.transform->mapPoint(segment.from), placed.transform->mapPoint(segment.to), segment.straight };
             };
+            // 선처럼 넓이가 없는 자리도 닿으면 떨어진 것이 아니다.
+            const auto apart = [](const svg_outline& one, const svg_outline& other) {
+                return one.bounds.left() > other.bounds.right() || other.bounds.left() > one.bounds.right() || one.bounds.top() > other.bounds.bottom() || other.bounds.top() > one.bounds.bottom();
+            };
             const double operations { static_cast<double>(parts.size()) - (element.outline == svg_outline_kind::container ? 0.0 : 1.0) };
             if (operations <= 0.0)
             {
@@ -1513,8 +1528,7 @@ namespace luil {
                 {
                     const svg_outline& one { parts[first] };
                     const svg_outline& other { parts[second] };
-                    const bool apart { one.bounds.left() > other.bounds.right() || other.bounds.left() > one.bounds.right() || one.bounds.top() > other.bounds.bottom() || other.bounds.top() > one.bounds.bottom() };
-                    if (one.placed == false || other.placed == false || apart == false)
+                    if (one.placed == false || other.placed == false || apart(one, other) == false)
                         joined.crossings += one.points * other.points;
                 }
             }
@@ -1529,8 +1543,19 @@ namespace luil {
                 if (one.outline != other.outline && segments_cross(one, other))
                     crossed[std::max(one.outline, other.outline)] += 1.0;
             };
-            // 견주는 상한을 다 썼으면 센 데까지만 쓴다.
             static_cast<void>(visit_near_segments(joined.segments, budget.checks, [&budget] { return budget.cancelled(); }, count_pair));
+            // 견주는 상한을 다 썼으면 자리를 아는 윤곽 가운데 겹치는 것은 모든 선이 가로지르는 것으로 본다.
+            if (budget.checks == 0)
+            {
+                for (std::size_t first { 0 }; first < parts.size(); ++first)
+                {
+                    for (std::size_t second { first + 1 }; second < parts.size(); ++second)
+                    {
+                        if (parts[first].placed && parts[second].placed && apart(parts[first], parts[second]) == false)
+                            crossed[second] += parts[first].points * parts[second].points;
+                    }
+                }
+            }
             double points { 0.0 };
             double settled { 0.0 };
             for (std::size_t index { 0 }; index < parts.size(); ++index)

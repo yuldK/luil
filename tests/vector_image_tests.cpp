@@ -2558,6 +2558,57 @@ TEST_CASE("Lottie text and unpainted paths repeated through a precomp count by t
     REQUIRE(opens(used(worded(4), 200)));
 }
 
+TEST_CASE("Outlines compared after the budget is spent are taken as stacked on each other", "[ui][image][svg][lottie]")
+{
+    // 견주는 상한(2의 28제곱 짝)을 다 쓰는 윤곽을 먼저 둔다. 아무도 부르지 않아 그 일은 세지 않고, 뒤의 윤곽은 견주지
+    // 못한다.
+    const auto opens_svg = [](const std::string& content) {
+        luil::image_decode_error error {};
+        const bool valid { luil::decode_svg_bytes(bytes_of(svg_with(content)), error).valid() };
+        REQUIRE(error.kind == (valid ? luil::image_decode_error_kind::none : luil::image_decode_error_kind::unsupported_format));
+        return valid;
+    };
+    // 닿지 않는 가로선 17000개다.
+    std::string decoy { R"(<clipPath id="d"><path d=")" };
+    for (int line { 1 }; line <= 17'000; ++line)
+        decoy += "M0 " + std::to_string(line) + "H1";
+    decoy += R"("/></clipPath>)";
+    const auto clipped = [](const std::string& data) {
+        return R"(<clipPath id="real"><path d=")" + data + R"x("/></clipPath><rect width="4" height="4" clip-path="url(#real)"/>)x";
+    };
+    // 한 직선을 600번 오간다.
+    std::string stacked { "M0 0" };
+    for (int time { 0 }; time < 300; ++time)
+        stacked += "H100H0";
+    REQUIRE(opens_svg(clipped(stacked)) == false);
+    REQUIRE(opens_svg(clipped(stacked) + decoy) == false);
+    REQUIRE(opens_svg(clipped("M0 0H4V4H0Z") + decoy));
+
+    // Lottie는 부르지 않는 asset의 merge가 상한을 다 쓴다.
+    const auto merged = [](const std::string& vertices, const int mode) {
+        return R"({"ty":4,"ind":1,"ip":0,"op":10,"st":0,"ks":{},"shapes":[{"ty":"sh","ks":{"a":0,"k":{"c":true,"v":[)" + vertices + R"(],"i":[],"o":[]}}},{"ty":"rc","p":{"a":0,"k":[2,2]},"s":{"a":0,"k":[4,4]},"r":{"a":0,"k":0}},{"ty":"mm","mm":)" + std::to_string(mode) + "}]}";
+    };
+    std::string zigzag { "[0,0]" };
+    for (int index { 1 }; index < 24'000; ++index)
+        zigzag += ",[" + std::to_string(index % 2 * 1000) + "," + std::to_string(index) + "]";
+    std::string retraced { "[0,0]" };
+    for (int index { 1 }; index < 300; ++index)
+        retraced += ",[" + std::to_string(index % 2 * 100) + ",0]";
+    const auto opens_lottie = [&merged](const std::string& vertices, const std::string& unused) {
+        std::string text { lottie_head };
+        if (unused.empty() == false)
+            text += R"("assets":[{"id":"c","layers":[)" + merged(unused, 2) + "]}],";
+        text += R"("layers":[)" + merged(vertices, 3) + "]}";
+        luil::image_decode_error error {};
+        const bool valid { luil::decode_lottie_bytes(bytes_of(text), error).valid() };
+        REQUIRE(error.kind == (valid ? luil::image_decode_error_kind::none : luil::image_decode_error_kind::unsupported_format));
+        return valid;
+    };
+    REQUIRE(opens_lottie(retraced, "") == false);
+    REQUIRE(opens_lottie(retraced, zigzag) == false);
+    REQUIRE(opens_lottie("[0,0],[4,0],[4,4]", zigzag));
+}
+
 TEST_CASE("Blurs and shadows chained on one Lottie layer count by the cube of their number", "[ui][image][lottie]")
 {
     // 하나마다 앞의 것을 넓어진 면에 다시 그린다. 시간이 아니라 수로 본다.

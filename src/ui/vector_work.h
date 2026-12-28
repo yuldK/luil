@@ -24,7 +24,7 @@ namespace luil {
     // 한 번에 합치는 선들 가운데 같은 직선에 겹쳐 놓인 것이다. 합치는 쪽은 겹친 짝끼리 다시 견주고 그때마다 포개진 선을 모두
     // 거쳐, 일이 (짝의 수)² × (포개진 깊이)다.
     inline constexpr double outline_overlaps_per_element { 512.0 };
-    // 가로지르는 자리를 세며 견주는 선의 짝의 상한이다. 넘으면 모든 짝이 가로지르는 것으로 본다.
+    // 가로지르는 자리를 세며 견주는 선의 짝의 상한이다. 넘으면 모든 짝이 가로지르고 모든 선이 포개진 것으로 본다.
     inline constexpr std::uint64_t maximum_outline_checks { std::uint64_t { 1 } << 28 };
     // 견주는 동안 멈출지를 묻는 간격이다.
     inline constexpr std::uint64_t outline_stop_checks { std::uint64_t { 1 } << 20 };
@@ -163,6 +163,13 @@ namespace luil {
     [[nodiscard]] inline double overlap_work(const double pairs, const double depth) noexcept
     {
         return pairs * pairs * depth / outline_overlaps_per_element;
+    }
+
+    // 견주는 상한을 다 써 세지 못한 선 `lines`개의 일이다. 모두 한 직선에 포개진 것으로 본다. 센 데까지만 쓰면 상한을 다
+    // 쓰게 하는 선을 곁들인 문서가 포개진 선의 일 없이 지나간다.
+    [[nodiscard]] inline double unchecked_overlap_work(const double lines) noexcept
+    {
+        return lines > 1.0 ? overlap_work(lines * (lines - 1.0) / 2.0, lines) : 0.0;
     }
 
     // 경로의 선을 `outline`째 윤곽의 것으로 더한다. 이미 닫힌 자리를 다시 닫는 것은 선이 아니다.

@@ -1493,7 +1493,7 @@ namespace luil {
                 if (segments_touch(one, other))
                     later.crossings += 1.0;
             };
-            // 견주는 상한을 다 써도 포개진 짝은 센 데까지 쓴다.
+            // 견주는 상한을 다 썼으면 여기서 센 것은 반쪽이다. 부른 쪽(`add_item`)이 모든 선이 포개진 것으로 바꾼다.
             whole = visit_near_segments(segments, list.checks, [&list] { return list.cancelled(); }, count_pair) && whole;
 
             // 자리를 모르는 것은 더하기만 할 때, 지나는 자리가 겹치는 것끼리 모두 포개진 것으로 본다.
@@ -1825,7 +1825,12 @@ namespace luil {
             // 이미 상한을 넘었으면 더 견주지 않는다. 앱이 접었어도 같다.
             const bool walks { (items & (lottie_item_offset | lottie_item_merge)) != 0u && list.walk(list.outlines.size() - shapes.first_outline + list.paints.size() - shapes.first_paint) };
             if ((items & lottie_item_offset) != 0u && walks && shapes.work <= list.limit)
+            {
                 shapes.work += offset_work(list, shapes, item.start, (shapes.open.each + shapes.painted.each) / lottie_joined_points_per_object);
+                // 견주는 상한을 다 썼으면 두른 선이 포개지는지 세지 못했다.
+                if (list.checks == 0)
+                    shapes.work += unchecked_overlap_work(shapes.open.points + shapes.painted.points);
+            }
             const auto mark = [&list](std::size_t& end, bool lottie_outline::* const flag) {
                 for (; end < list.outlines.size(); ++end)
                     list.outlines[end].*flag = true;
@@ -1849,7 +1854,9 @@ namespace luil {
                         const double growth { outlines->written > 0.0 ? std::max(outlines->points / outlines->written, 1.0) : 1.0 };
                         const lottie_join join { outlines == &shapes.open ? joined_work(list, shapes.first_outline, list.outlines.size(), shapes.group, item.unites, growth) : lottie_join { .counted = painted_work(list, shapes.first_paint) } };
                         const double estimated { joined / lottie_joined_points_per_object };
-                        shapes.work += std::max(std::min(estimated, join.counted.value_or(estimated)), join.folded);
+                        // 견주는 상한을 다 썼으면 포개진 짝을 센 데까지만 안다. 모든 선이 포개진 것으로 본다.
+                        const double folded { list.checks == 0 ? unchecked_overlap_work(outlines->points) : join.folded };
+                        shapes.work += std::max(std::min(estimated, join.counted.value_or(estimated)), folded);
                     }
                     // 숨긴 merge는 일만 센다. 합친 것으로 적으면 뒤의 진짜 merge가 합칠 것이 없어 보인다.
                     if (item.hidden)
