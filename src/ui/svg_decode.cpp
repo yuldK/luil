@@ -148,6 +148,9 @@ namespace luil {
         // 글과 경로는 부를 때마다 다시 짓고 그리므로 요소 하나의 크기를 요소 수에 더한다. 글자(글의 바이트)는 부를 때마다 모양을
         // 다시 잡고 저마다 그려 하나가 요소 하나만큼 든다. 좌표의 수는 여덟(점 넷)이 요소 하나다.
         constexpr std::uint32_t svg_numbers_per_element { 8 };
+        // 모듈은 `data:`가 아닌 그림 주소를 청할 때마다 통째로 훑고 옮긴다. 그 바이트 가운데 요소 하나로 치는 수다. 흔한
+        // 주소는 이보다 짧고, 기본 상한까지 옮기는 합이 `data:` URI에 거는 합의 상한 아래다.
+        constexpr std::uint32_t svg_address_bytes_per_element { 1024 };
         // 훑는 동안 접었는지를 묻는 간격이다 (요소 수).
         constexpr std::size_t svg_scan_cancel_elements { 4096 };
         constexpr std::uint32_t no_svg_index { 0xFFFFFFFFu };
@@ -229,6 +232,8 @@ namespace luil {
             std::uint32_t numbers { 0 };
             // 점선(`stroke-dasharray`)에 적은 길이의 수다. 거듭 적은 것은 큰 쪽이다.
             std::uint32_t dashes { 0 };
+            // 그림(`image`·`feImage`)에 적은 `data:`가 아닌 주소의 바이트 수다.
+            std::uint32_t address { 0 };
             // `feTurbulence`의 옥타브 수다. 적지 않으면 하나다.
             std::int32_t octaves { 0 };
         };
@@ -666,8 +671,16 @@ namespace luil {
             {
                 // 다른 요소의 `href`(`<a>` 따위)는 그리면서 따라가지 않는다. 모듈은 이름을 닫는 괄호까지만 읽는다.
                 const std::size_t start { value.find_first_not_of(" \t\r\n") };
-                if (start == std::string_view::npos || value[start] != '#')
+                if (start == std::string_view::npos)
                     return;
+                if (value[start] != '#')
+                {
+                    // 밖의 그림은 열지 않지만 모듈은 청하기 전에 주소 전체를 훑고 옮긴다. 넘겨받는 것은 뒤의 이름뿐이라 청할 때
+                    // 더하는 바이트로는 막지 못한다. `data:`는 넘겨받는 쪽에서 센다.
+                    if ((element_name == "image" || element_name == "feImage") && value.substr(start).starts_with("data:") == false)
+                        structure.elements[element].address = std::max(structure.elements[element].address, static_cast<std::uint32_t>(value.size()));
+                    return;
+                }
                 const std::string_view target { value.substr(start + 1, value.find(')', start) - start - 1) };
                 if (element_name == "use")
                     add_reference(structure, element, target, svg_reference_kind::content);
@@ -1767,7 +1780,7 @@ namespace luil {
                 // pattern 칠은 자손이 이어받는다. 가장 깊은 도형에서 pattern으로 들어갈 수 있어 깊이를
                 // 잇고, pattern 안의 도형도 다른 쪽 칠(`fill`·`stroke`)을 이어받아 그만큼 더 그린다.
                 const svg_element& written { structure.elements[index] };
-                std::uint64_t elements { capped(std::uint64_t { 1 } + written.letters + written.spaces + written.numbers / svg_numbers_per_element) };
+                std::uint64_t elements { capped(std::uint64_t { 1 } + written.letters + written.spaces + written.numbers / svg_numbers_per_element + written.address / svg_address_bytes_per_element) };
                 std::uint64_t shapes { 0 };
                 std::uint32_t depth { 0 };
                 std::uint32_t paint_depth { 0 };

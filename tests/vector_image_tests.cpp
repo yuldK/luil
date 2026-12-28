@@ -1551,6 +1551,49 @@ TEST_CASE("Svg content whose work outgrows what is written is refused by count",
         REQUIRE(opens(used("<rect id=\"t\" width=\"2\" height=\"2\" x=\"" + values + "\"/>", 4'000), 10'000));
     }
 
+    SECTION("a picture address that is not embedded counts by its length")
+    {
+        const auto used = [](const std::string& defined, const int users) {
+            std::string text { "<defs>" + defined };
+            for (int index { 0 }; index < users; ++index)
+                text += R"(<use xlink:href="#t"/>)";
+            return svg_with(text + "</defs>");
+        };
+        const auto picture = [](const std::string& address) {
+            return "<image id=\"t\" width=\"2\" height=\"2\" xlink:href=\"" + address + "\"/>";
+        };
+        // 99 KiB의 주소는 요소 99개만큼이다. 경로를 가르는 글자가 플랫폼마다 달라 둘 다 본다. 표식은 `data:` 그대로만
+        // 품은 것이다.
+        const std::string padding(99 * 1024, 'x');
+        for (const std::string& address : { padding + "/a", padding + "\\a", "https://host/" + padding, "DATA:" + padding })
+        {
+            CAPTURE(address.substr(0, 16));
+            REQUIRE(opens(used(picture(address), 98), 10'000));
+            REQUIRE(opens(used(picture(address), 99), 10'000) == false);
+        }
+        // `feImage`도 같은 길이다. 그 filter를 쓰는 도형마다 센다.
+        const auto filtered = [](const std::string& address, const int users) {
+            std::string text { "<filter id=\"f\"><feImage xlink:href=\"" + address + "\"/></filter>" };
+            for (int index { 0 }; index < users; ++index)
+                text += R"svg(<rect width="2" height="2" filter="url(#f)"/>)svg";
+            return svg_with(text);
+        };
+        REQUIRE(opens(filtered(padding + "/a", 90), 10'000));
+        REQUIRE(opens(filtered(padding + "/a", 110), 10'000) == false);
+        // 짧은 주소, 품은 그림, 문서 안의 이름, 그림이 아닌 요소의 주소는 더하지 않는다.
+        REQUIRE(opens(used(picture("pictures/photo.png"), 4'000), 10'000));
+        for (const std::string& defined : {
+                 picture("data:image/png;base64," + padding),
+                 picture("  data:image/png;base64," + padding),
+                 picture("#" + padding),
+                 "<a id=\"t\" xlink:href=\"" + padding + "\"/>",
+             })
+        {
+            CAPTURE(defined.substr(0, 48));
+            REQUIRE(opens(used(defined, 200), 10'000));
+        }
+    }
+
     const auto clipped = [](const std::string& content, const int users = 1) {
         std::string text { "<defs><clipPath id=\"c\">" + content + "</clipPath></defs>" };
         for (int index { 0 }; index < users; ++index)
