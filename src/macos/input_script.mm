@@ -366,7 +366,9 @@ namespace {
             // 글자 키면 그 글자를 싣는다 (Command+Shift+G 같은 단축키가 글자로 맞춰진다).
             if (characters.length == 0)
                 characters = character_of_key(static_cast<unsigned short>(code));
-            post_key(window, static_cast<unsigned short>(code), characters, hangul ? hangul_of_key(static_cast<unsigned short>(code)) : characters, flags);
+            // 수정자를 뺀 글자에도 Shift는 남는다 (`charactersIgnoringModifiers`). 소문자를 실으면 AppKit이 Shift+Command+H를 Command+H 항목에 맞춘다.
+            NSString* const base { (flags & NSEventModifierFlagShift) != 0 ? [characters uppercaseString] : characters };
+            post_key(window, static_cast<unsigned short>(code), characters, hangul ? hangul_of_key(static_cast<unsigned short>(code)) : base, flags);
         }
         else if (command == "type")
         {
