@@ -1508,6 +1508,49 @@ TEST_CASE("Svg content whose work outgrows what is written is refused by count",
         REQUIRE(opens(svg_with("<defs><clipPath id=\"c\"><text" + preserve + ">" + std::string(5'000, ' ') + "</text></clipPath></defs>"), 10'000));
     }
 
+    SECTION("the position lists of a text count by their numbers")
+    {
+        // 부르는 것도 `<defs>`에 두어 글을 그리지 않는다.
+        const auto used = [](const std::string& defined, const int users) {
+            std::string text { "<defs>" + defined };
+            for (int index { 0 }; index < users; ++index)
+                text += R"(<use xlink:href="#t"/>)";
+            return svg_with(text + "</defs>");
+        };
+        const auto listed = [](const int count) {
+            std::string text {};
+            for (int index { 0 }; index < count; ++index)
+                text += "1 ";
+            return text;
+        };
+        // 수 792개는 요소 99개만큼이다.
+        const std::string values { listed(792) };
+        for (const std::string& defined : {
+                 "<text id=\"t\" x=\"" + values + "\"/>",
+                 "<text id=\"t\" y=\"" + values + "\"/>",
+                 "<text id=\"t\" dx=\"" + values + "\"/>",
+                 "<text id=\"t\" dy=\"" + values + "\"/>",
+                 "<text id=\"t\" rotate=\"" + values + "\"/>",
+                 "<text id=\"t\" style=\"x:" + values + "\"/>",
+                 "<text id=\"t\" x=\"" + listed(200) + "\" y=\"" + listed(200) + "\" dx=\"" + listed(200) + "\" dy=\"" + listed(96) + "\" rotate=\"" + listed(96) + "\"/>",
+             })
+        {
+            CAPTURE(defined.substr(0, 48));
+            REQUIRE(opens(used(defined, 98), 10'000));
+            REQUIRE(opens(used(defined, 99), 10'000) == false);
+        }
+        for (const std::string_view child : { "tspan", "textPath" })
+        {
+            CAPTURE(child);
+            const std::string defined { "<text id=\"t\"><" + std::string { child } + " x=\"" + values + "\"/></text>" };
+            REQUIRE(opens(used(defined, 90), 10'000));
+            REQUIRE(opens(used(defined, 110), 10'000) == false);
+        }
+        // 짧은 목록은 더하지 않고, 글이 아닌 요소의 `x`는 세지 않는다.
+        REQUIRE(opens(used(R"(<text id="t" x="1 2 3" y="4 5" dx="1" rotate="1">abc</text>)", 1'900), 10'000));
+        REQUIRE(opens(used("<rect id=\"t\" width=\"2\" height=\"2\" x=\"" + values + "\"/>", 4'000), 10'000));
+    }
+
     const auto clipped = [](const std::string& content, const int users = 1) {
         std::string text { "<defs><clipPath id=\"c\">" + content + "</clipPath></defs>" };
         for (int index { 0 }; index < users; ++index)

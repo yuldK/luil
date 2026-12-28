@@ -224,7 +224,8 @@ namespace luil {
             std::uint32_t spaces { 0 };
             // 글 요소에 `xml:space="preserve"`를 적었는가. 모듈은 조상의 것을 이어받지 않는다.
             bool preserves_space { false };
-            // 경로(`d`)나 점 목록(`points`)에 적은 좌표의 수다. 거듭 적은 것은 큰 쪽이다.
+            // 경로(`d`)나 점 목록(`points`)에 적은 좌표의 수다. 거듭 적은 것은 큰 쪽이다. 글 요소에는 글자의 자리 목록
+            // (`x`·`y`·`dx`·`dy`·`rotate`)에 적은 수를 모두 더한다.
             std::uint32_t numbers { 0 };
             // 점선(`stroke-dasharray`)에 적은 길이의 수다. 거듭 적은 것은 큰 쪽이다.
             std::uint32_t dashes { 0 };
@@ -706,6 +707,11 @@ namespace luil {
             else if ((name == "d" && structure.elements[element].outline == svg_outline_kind::path) || (name == "points" && structure.elements[element].outline == svg_outline_kind::points))
             {
                 structure.elements[element].numbers = std::max(structure.elements[element].numbers, count_numbers(value));
+            }
+            else if (structure.elements[element].outline == svg_outline_kind::text && (name == "x" || name == "y" || name == "dx" || name == "dy" || name == "rotate"))
+            {
+                // 모듈은 그릴 때마다 목록 전체를 다시 푼다. 다른 요소의 `x`·`y`는 수 하나다.
+                structure.elements[element].numbers += count_numbers(value);
             }
             else if (name == "xml:space")
             {
