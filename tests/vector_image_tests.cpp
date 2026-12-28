@@ -2406,6 +2406,34 @@ TEST_CASE("Lottie shapes whose work outgrows what is written are refused by coun
     }
 }
 
+TEST_CASE("Lottie modifiers that walk every paint stop at the depth limit and ask to cancel", "[ui][image][lottie][cancel]")
+{
+    // 윤곽 없는 칠 여럿 뒤의 offset은 저마다 앞의 칠을 모두 돈다.
+    const auto walked = [](const int paints, const int offsets) {
+        std::string items {};
+        for (int index { 0 }; index < paints; ++index)
+            items += R"({"ty":"fl"},)";
+        for (int index { 0 }; index < offsets; ++index)
+            items += R"({"ty":"op"},)";
+        items.pop_back();
+        return std::string { lottie_head } + R"("layers":[{"ty":4,"ind":1,"ip":0,"op":10,"st":0,"ks":{},"shapes":[)" + items + "]}]}";
+    };
+    const auto asked_while_opening = [](const std::string& text) {
+        const std::shared_ptr<int> asked { std::make_shared<int>(0) };
+        luil::image_decode_error error {};
+        REQUIRE(luil::decode_lottie_bytes(bytes_of(text), { .cancelled = cancel_after(asked, std::numeric_limits<int>::max()) }, error).valid());
+        return *asked;
+    };
+
+    luil::image_decode_error error {};
+    REQUIRE(luil::decode_lottie_bytes(bytes_of(walked(5'000, 200)), error).valid());
+    REQUIRE(luil::decode_lottie_bytes(bytes_of(walked(5'000, 5'000)), error).valid() == false);
+    REQUIRE(error.kind == luil::image_decode_error_kind::unsupported_format);
+
+    // 글이 짧아 바이트 수로는 묻지 않는 문서도 도는 동안에는 묻는다.
+    REQUIRE(asked_while_opening(walked(5'000, 250)) > asked_while_opening(walked(5'000, 1)));
+}
+
 TEST_CASE("Blurs and shadows chained on one Lottie layer count by the cube of their number", "[ui][image][lottie]")
 {
     // 하나마다 앞의 것을 넓어진 면에 다시 그린다. 시간이 아니라 수로 본다.

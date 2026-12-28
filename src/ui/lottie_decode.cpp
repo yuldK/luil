@@ -194,6 +194,8 @@ namespace luil {
         constexpr double lottie_letters_per_spread { 8.0 };
         // 훑는 동안 접었는지를 묻는 간격이다.
         constexpr std::size_t lottie_scan_cancel_bytes { 1u << 20 };
+        // 도형을 바꾸는 항목이 앞의 칠과 윤곽을 다시 도는 동안 묻는 간격이다. 짧은 글로도 오래 돌아 바이트 수로는 닿지 않는다.
+        constexpr std::uint64_t lottie_walk_cancel_entries { std::uint64_t { 1 } << 20 };
 
         // 다른 단위를 부른 자리다.
         struct lottie_reference
@@ -657,14 +659,30 @@ namespace luil {
                 return enough;
             }
 
-            // 앱이 접었는가. 접었으면 남은 윤곽도 견주지 않는다.
+            // 앱이 접었는가. 접었으면 남은 윤곽도 견주지 않고, 훑는 것도 멈춘다.
             [[nodiscard]] bool cancelled()
             {
                 if (decode_cancelled(*options) == false)
                     return false;
                 checks = 0;
+                abandoned = true;
                 return true;
             }
+
+            // 칠과 윤곽을 `entries`개 돌기 전에 부른다. 앱이 접었으면 거짓이다.
+            [[nodiscard]] bool walk(const std::uint64_t entries)
+            {
+                walked += entries;
+                if (walked >= lottie_walk_cancel_entries)
+                {
+                    walked = 0;
+                    static_cast<void>(cancelled());
+                }
+                return abandoned == false;
+            }
+
+            std::uint64_t walked { 0 };
+            bool abandoned { false };
         };
 
         [[nodiscard]] double fourth_power(const double value) noexcept
@@ -1797,8 +1815,9 @@ namespace luil {
 
             if ((items & (lottie_item_trim | lottie_item_round | lottie_item_pucker | lottie_item_offset | lottie_item_merge)) != 0u)
                 shapes.work += (shapes.open.points + shapes.painted.points) / lottie_points_per_object;
-            // 이미 상한을 넘었으면 더 견주지 않는다.
-            if ((items & lottie_item_offset) != 0u && shapes.work <= list.limit)
+            // 이미 상한을 넘었으면 더 견주지 않는다. 앱이 접었어도 같다.
+            const bool walks { (items & (lottie_item_offset | lottie_item_merge)) != 0u && list.walk(list.outlines.size() - shapes.first_outline + list.paints.size() - shapes.first_paint) };
+            if ((items & lottie_item_offset) != 0u && walks && shapes.work <= list.limit)
                 shapes.work += offset_work(list, shapes, item.start, (shapes.open.each + shapes.painted.each) / lottie_joined_points_per_object);
             const auto mark = [&list](std::size_t& end, bool lottie_outline::* const flag) {
                 for (; end < list.outlines.size(); ++end)
@@ -1818,7 +1837,7 @@ namespace luil {
                 if ((items & lottie_item_merge) != 0u)
                 {
                     const double joined { outlines == &shapes.open ? fourth_power(outlines->points) : outlines->joined };
-                    if (item.joins && outlines->several && shapes.work <= list.limit)
+                    if (item.joins && outlines->several && walks && shapes.work <= list.limit)
                     {
                         const double growth { outlines->written > 0.0 ? std::max(outlines->points / outlines->written, 1.0) : 1.0 };
                         const lottie_join join { outlines == &shapes.open ? joined_work(list, shapes.first_outline, list.outlines.size(), shapes.group, item.unites, growth) : lottie_join { .counted = painted_work(list, shapes.first_paint) } };
@@ -2092,6 +2111,10 @@ namespace luil {
                 else if (frame.role == json_role::shape)
                 {
                     add_group(stack.back().shapes, frame.shapes);
+                    // 이 배열을 감싼 항목과 그 안에서 지금까지 겹친 것이 깊이 상한을 넘으면 문서는 깊이로 거절된다. 윤곽을 더 견주지
+                    // 않는다 — 항목마다 앞의 칠을 모두 도는 일이 문서의 크기에 비례한다.
+                    if (stack.back().wraps + stack.back().below >= maximum_lottie_depth)
+                        stack.back().shapes.work = std::numeric_limits<double>::max();
                     add_item(stack.back().shapes, outlines, { .items = frame.items, .points = frame.points, .path = frame.path_repeated ? no_lottie_position : frame.path, .start = frame.start, .amount = frame.amount, .joins = frame.joins, .unites = frame.unites, .hidden = frame.hidden });
                     if ((frame.items & lottie_item_transform) != 0u)
                     {
@@ -2279,6 +2302,8 @@ namespace luil {
                 {
                     if (stack.empty() == false)
                         close();
+                    if (outlines.abandoned)
+                        return false;
                 }
                 else if ((character == ':' || character == ',') && stack.empty() == false && stack.back().object)
                 {
