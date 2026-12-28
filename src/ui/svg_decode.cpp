@@ -644,19 +644,35 @@ namespace luil {
         }
 
         // 경로와 점 목록에 적은 수의 수다. 붙여 적은 것(`1-2`, `.5.5`)도 나눠 센다.
+        //  - 모듈은 `nan`과 `inf`도 수로 읽는다 (대소문자를 가리지 않는다). 숫자가 없는 그 낱말도 하나씩 센다.
         [[nodiscard]] std::uint32_t count_numbers(const std::string_view value) noexcept
         {
+            const auto named = [value](const std::size_t position) {
+                const auto written = [value, position](const std::string_view word) {
+                    for (std::size_t index { 0 }; index < word.size(); ++index)
+                        if ((value[position + index] | 0x20) != word[index])
+                            return false;
+                    return true;
+                };
+                return value.size() - position >= 3 && (written("nan") || written("inf"));
+            };
             std::uint32_t count { 0 };
             bool inside { false };
             bool pointed { false };
-            for (const char character : value)
+            for (std::size_t position { 0 }; position < value.size(); ++position)
             {
+                const char character { value[position] };
                 const bool point { character == '.' };
                 const bool part { point || (character >= '0' && character <= '9') };
                 if (part && (inside == false || (point && pointed)))
                 {
                     ++count;
                     pointed = false;
+                }
+                else if (part == false && named(position))
+                {
+                    ++count;
+                    position += 2;
                 }
                 inside = part;
                 pointed = part && (pointed || point);
@@ -1852,7 +1868,9 @@ namespace luil {
                 own.shapes = capped(capped(shapes * (1 + fill_shapes)) * (1 + stroke_shapes));
                 // 점선의 목록은 획을 칠하는 도형마다 새 점선으로 옮겨지고 그린 것이 들고 있다. 자손이 이어받으므로 적은 요소
                 // 아래의 도형 수만큼 센다. 짧은 목록은 내림해 더하지 않는다.
-                elements = capped(elements + written.dashes / svg_numbers_per_element * own.shapes);
+                //  - 이어받는 속성을 바꾸는 자손은 그리는 동안 이어받은 것 전체를 한 벌씩 따로 든다. 도형이 적어도 겹친 단수만큼은
+                //    목록이 함께 살아 있으므로 깊이보다 적게 곱하지 않는다.
+                elements = capped(elements + written.dashes / svg_numbers_per_element * std::max<std::uint64_t>(own.shapes, depth));
                 if (elements > structure.element_limit || depth > maximum_svg_depth)
                     return false;
                 own.elements = elements;

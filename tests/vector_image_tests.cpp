@@ -1415,10 +1415,10 @@ TEST_CASE("Svg content whose work outgrows what is written is refused by count",
     SECTION("a dash list counts for every shape that inherits it")
     {
         // 획을 칠하는 도형마다 목록 전체를 다시 짓는다. 묶음에 적어 이어받는 것과 도형마다 적는 것의 판정이 같다.
-        const auto listed = [](const int count) {
+        const auto listed = [](const int count, const std::string_view number = "3") {
             std::string text {};
             for (int index { 0 }; index < count; ++index)
-                text += "3 ";
+                text += std::string { number } + " ";
             return text;
         };
         const auto rects = [](const std::string& attributes, const int count) {
@@ -1432,6 +1432,10 @@ TEST_CASE("Svg content whose work outgrows what is written is refused by count",
         const std::string lists[] {
             " stroke=\"#000\" stroke-dasharray=\"" + values + "\"",
             " stroke=\"#000\" style=\"stroke-dasharray:" + values + "\"",
+            // 모듈은 숫자가 없는 이 낱말들도 수로 읽는다.
+            " stroke=\"#000\" stroke-dasharray=\"" + listed(80, "nan") + "\"",
+            " stroke=\"#000\" stroke-dasharray=\"" + listed(80, "Inf") + "\"",
+            " stroke=\"#000\" stroke-dasharray=\"" + listed(80, "-INFINITY") + "\"",
         };
         for (const std::string& list : lists)
         {
@@ -1452,8 +1456,20 @@ TEST_CASE("Svg content whose work outgrows what is written is refused by count",
             REQUIRE(opens(reused(820), 10'000));
             REQUIRE(opens(reused(840), 10'000) == false);
         }
+        // 이어받는 속성을 바꾸는 묶음을 겹치면 단마다 목록을 따로 든다. 도형이 하나여도 겹친 만큼 센다.
+        const auto nested = [&](const int depth) {
+            std::string text { "<g stroke=\"#000\" stroke-dasharray=\"" + listed(800) + "\">" };
+            for (int index { 0 }; index < depth; ++index)
+                text += index % 2 == 0 ? R"(<g fill="#111">)" : R"(<g fill="#222">)";
+            text += R"(<rect width="2" height="2"/>)";
+            for (int index { 0 }; index < depth; ++index)
+                text += "</g>";
+            return svg_with(text + "</g>");
+        };
+        REQUIRE(opens(nested(40), 10'000));
+        REQUIRE(opens(nested(120), 10'000) == false);
         // 짧은 목록과 `none`·`inherit`는 도형이 많아도 더하지 않는다.
-        for (const std::string_view value : { "3 3", "4 2 1 2", "1,2,3,4,5,6,7", "none", "inherit" })
+        for (const std::string_view value : { "3 3", "4 2 1 2", "1,2,3,4,5,6,7", "nan nan inf", "none", "inherit" })
         {
             CAPTURE(value);
             REQUIRE(opens(svg_with("<g stroke=\"#000\" stroke-dasharray=\"" + std::string { value } + "\">" + rects("", 9'000) + "</g>"), 10'000));
@@ -1525,6 +1541,10 @@ TEST_CASE("Svg content whose work outgrows what is written is refused by count",
         };
         // 수 792개는 요소 99개만큼이다.
         const std::string values { listed(792) };
+        // 모듈은 숫자가 없는 `nan`도 수로 읽는다.
+        std::string named {};
+        for (int index { 0 }; index < 792; ++index)
+            named += "nan ";
         for (const std::string& defined : {
                  "<text id=\"t\" x=\"" + values + "\"/>",
                  "<text id=\"t\" y=\"" + values + "\"/>",
@@ -1532,6 +1552,8 @@ TEST_CASE("Svg content whose work outgrows what is written is refused by count",
                  "<text id=\"t\" dy=\"" + values + "\"/>",
                  "<text id=\"t\" rotate=\"" + values + "\"/>",
                  "<text id=\"t\" style=\"x:" + values + "\"/>",
+                 "<text id=\"t\" x=\"" + named + "\"/>",
+                 "<text id=\"t\" rotate=\"" + named + "\"/>",
                  "<text id=\"t\" x=\"" + listed(200) + "\" y=\"" + listed(200) + "\" dx=\"" + listed(200) + "\" dy=\"" + listed(96) + "\" rotate=\"" + listed(96) + "\"/>",
              })
         {
