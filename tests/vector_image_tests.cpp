@@ -1460,6 +1460,54 @@ TEST_CASE("Svg content whose work outgrows what is written is refused by count",
         }
     }
 
+    SECTION("preserved white space counts like letters")
+    {
+        // 부르는 것도 `<defs>`에 두어 글을 그리지 않는다.
+        const auto used = [](const std::string& defined, const int users) {
+            std::string text { "<defs>" + defined };
+            for (int index { 0 }; index < users; ++index)
+                text += R"(<use xlink:href="#t"/>)";
+            return svg_with(text + "</defs>");
+        };
+        const std::string blank(99, ' ');
+        const std::string preserve { R"( xml:space="preserve")" };
+        std::string broken {};
+        for (int index { 0 }; index < 33; ++index)
+            broken += "\n\t ";
+        for (const std::string& content : { blank, broken })
+        {
+            const std::string defined { "<text id=\"t\"" + preserve + ">" + content + "</text>" };
+            REQUIRE(opens(used(defined, 98), 10'000));
+            REQUIRE(opens(used(defined, 99), 10'000) == false);
+        }
+        for (const std::string& defined : {
+                 "<text id=\"t\"" + preserve + "><![CDATA[" + blank + "]]></text>",
+                 "<text id=\"t\"><tspan" + preserve + ">" + blank + "</tspan></text>",
+             })
+        {
+            CAPTURE(defined.substr(0, 48));
+            REQUIRE(opens(used(defined, 90), 10'000));
+            REQUIRE(opens(used(defined, 110), 10'000) == false);
+        }
+        // 모듈은 글을 바로 품은 요소의 것만 본다. 조상에 적은 것은 빈칸을 접으므로 세지 않는다.
+        for (const std::string& defined : {
+                 "<text id=\"t\">" + blank + "</text>",
+                 "<text id=\"t\"" + preserve + "><tspan>" + blank + "</tspan></text>",
+                 "<g" + preserve + "><text id=\"t\">" + blank + "</text></g>",
+             })
+        {
+            CAPTURE(defined.substr(0, 48));
+            REQUIRE(opens(used(defined, 200), 10'000));
+        }
+        // 줄마다 들여 적은 글은 글자만큼이다.
+        std::string indented { "<text id=\"t\">" };
+        for (int index { 0 }; index < 50; ++index)
+            indented += "\n                                        <tspan>a</tspan>";
+        REQUIRE(opens(used(indented + "\n</text>", 90), 10'000));
+        // 자르는 윤곽에는 빈칸이 들지 않는다.
+        REQUIRE(opens(svg_with("<defs><clipPath id=\"c\"><text" + preserve + ">" + std::string(5'000, ' ') + "</text></clipPath></defs>"), 10'000));
+    }
+
     const auto clipped = [](const std::string& content, const int users = 1) {
         std::string text { "<defs><clipPath id=\"c\">" + content + "</clipPath></defs>" };
         for (int index { 0 }; index < users; ++index)

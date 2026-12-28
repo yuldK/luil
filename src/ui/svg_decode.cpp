@@ -217,9 +217,13 @@ namespace luil {
             std::uint32_t result { no_svg_index };
             svg_element_kind kind { svg_element_kind::other };
             svg_outline_kind outline { svg_outline_kind::container };
-            // 문서에서 속성이 시작하는 자리와, 이 요소에 바로 적은 글의 바이트 수다.
+            // 문서에서 속성이 시작하는 자리와, 이 요소에 바로 적은 글의 바이트 수다. 빈칸은 윤곽이 없어 빼고, 보존하는 글 요소의
+            // 빈칸은 `spaces`에 따로 둔다.
             std::uint32_t attributes { 0 };
             std::uint32_t letters { 0 };
+            std::uint32_t spaces { 0 };
+            // 글 요소에 `xml:space="preserve"`를 적었는가. 모듈은 조상의 것을 이어받지 않는다.
+            bool preserves_space { false };
             // 경로(`d`)나 점 목록(`points`)에 적은 좌표의 수다. 거듭 적은 것은 큰 쪽이다.
             std::uint32_t numbers { 0 };
             // 점선(`stroke-dasharray`)에 적은 길이의 수다. 거듭 적은 것은 큰 쪽이다.
@@ -703,6 +707,10 @@ namespace luil {
             {
                 structure.elements[element].numbers = std::max(structure.elements[element].numbers, count_numbers(value));
             }
+            else if (name == "xml:space")
+            {
+                structure.elements[element].preserves_space = trimmed(value) == "preserve";
+            }
             else if (name == "stroke-dasharray")
             {
                 // `none`과 `inherit`에는 수가 없다.
@@ -870,11 +878,15 @@ namespace luil {
 
             structure.text = text;
             std::vector<open_element> open {};
-            // 지금 연 요소가 글이면 거기에 바로 적은 바이트를 센다. 빈칸은 윤곽이 없다.
+            // 지금 연 요소가 글이면 거기에 바로 적은 바이트를 센다. 보존하는 글의 빈칸은 글자처럼 모양을 잡는다.
             const auto count_letters = [&structure, &open](const std::string_view content) {
                 if (open.empty() || structure.elements[open.back().index].outline != svg_outline_kind::text)
                     return;
-                structure.elements[open.back().index].letters += static_cast<std::uint32_t>(std::ranges::count_if(content, [](const char character) { return xml_space(character) == false; }));
+                svg_element& element { structure.elements[open.back().index] };
+                const std::uint32_t letters { static_cast<std::uint32_t>(std::ranges::count_if(content, [](const char character) { return xml_space(character) == false; })) };
+                element.letters += letters;
+                if (element.preserves_space)
+                    element.spaces += static_cast<std::uint32_t>(content.size()) - letters;
             };
             std::size_t position { text.find('<') };
             std::size_t next { position };
@@ -1749,7 +1761,7 @@ namespace luil {
                 // pattern 칠은 자손이 이어받는다. 가장 깊은 도형에서 pattern으로 들어갈 수 있어 깊이를
                 // 잇고, pattern 안의 도형도 다른 쪽 칠(`fill`·`stroke`)을 이어받아 그만큼 더 그린다.
                 const svg_element& written { structure.elements[index] };
-                std::uint64_t elements { capped(std::uint64_t { 1 } + written.letters + written.numbers / svg_numbers_per_element) };
+                std::uint64_t elements { capped(std::uint64_t { 1 } + written.letters + written.spaces + written.numbers / svg_numbers_per_element) };
                 std::uint64_t shapes { 0 };
                 std::uint32_t depth { 0 };
                 std::uint32_t paint_depth { 0 };
