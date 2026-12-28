@@ -1359,6 +1359,41 @@ TEST_CASE("Svg content whose work outgrows what is written is refused by count",
         }
     }
 
+    SECTION("what a reference repeats counts by its size")
+    {
+        // 부르는 것도 `<defs>`에 두어 세기만 하고 그리지 않는다. 이 시험 프로그램에는 글꼴이 없어 글을 그리지 못한다.
+        const auto used = [](const std::string& defined, const int users) {
+            std::string text { "<defs>" + defined };
+            for (int index { 0 }; index < users; ++index)
+                text += R"(<use xlink:href="#t"/>)";
+            return svg_with(text + "</defs>");
+        };
+        const auto repeated = [](const std::string_view part, const int count) {
+            std::string text {};
+            for (int index { 0 }; index < count; ++index)
+                text += part;
+            return text;
+        };
+        // 글자 99개와 좌표 792개는 저마다 요소 99개만큼이다. 붙여 적은 수도 하나씩 센다.
+        const std::string cases[] {
+            "<text id=\"t\">" + std::string(99, 'a') + "</text>",
+            "<path id=\"t\" d=\"M0 0" + repeated("L1 1", 395) + "\"/>",
+            "<path id=\"t\" d=\"M0 0" + repeated("l.5.5", 395) + "\"/>",
+            "<path id=\"t\" d=\"M0 0" + repeated("l-1-1", 395) + "\"/>",
+            "<path id=\"t\" style=\"d:M0 0" + repeated("L1 1", 395) + "\"/>",
+            "<polyline id=\"t\" points=\"" + repeated("1 1 ", 396) + "\"/>",
+        };
+        for (const std::string& defined : cases)
+        {
+            CAPTURE(defined.substr(0, 32));
+            REQUIRE(opens(used(defined, 98), 10'000));
+            REQUIRE(opens(used(defined, 99), 10'000) == false);
+        }
+        // 작은 글은 글자만큼만 늘고, 작은 경로는 요소 하나 그대로다.
+        REQUIRE(opens(used("<text id=\"t\">abc</text>", 1'900), 10'000));
+        REQUIRE(opens(used("<path id=\"t\" d=\"M0 0L1 1L2 0\"/>", 4'000), 10'000));
+    }
+
     const auto clipped = [](const std::string& content, const int users = 1) {
         std::string text { "<defs><clipPath id=\"c\">" + content + "</clipPath></defs>" };
         for (int index { 0 }; index < users; ++index)
@@ -2464,6 +2499,45 @@ TEST_CASE("Lottie modifiers that walk every paint stop at the depth limit and as
 
     // 글이 짧아 바이트 수로는 묻지 않는 문서도 도는 동안에는 묻는다.
     REQUIRE(asked_while_opening(walked(5'000, 250)) > asked_while_opening(walked(5'000, 1)));
+}
+
+TEST_CASE("Lottie text and unpainted paths repeated through a precomp count by their size", "[ui][image][lottie]")
+{
+    const auto opens = [](const std::string& text) {
+        luil::image_decode_error error {};
+        const bool valid { luil::decode_lottie_bytes(bytes_of(text), { .max_document_elements = 10'000 }, error).valid() };
+        REQUIRE(error.kind == (valid ? luil::image_decode_error_kind::none : luil::image_decode_error_kind::unsupported_format));
+        return valid;
+    };
+    // `layer`를 품은 precomp를 `uses`번 부른다.
+    const auto used = [](const std::string& layer, const int uses) {
+        std::string instances {};
+        for (int index { 1 }; index <= uses; ++index)
+            instances += (index == 1 ? "" : ",") + std::string { R"({"ty":0,"refId":"c","ip":0,"op":10,"st":0,"w":4,"h":4,"ks":{},"ind":)" } + std::to_string(index) + "}";
+        return std::string { lottie_head } + R"("assets":[{"id":"c","layers":[)" + layer + R"(]}],"layers":[)" + instances + "]}";
+    };
+    const auto worded = [](const std::size_t letters) {
+        return R"({"ty":5,"ind":1,"ip":0,"op":10,"st":0,"ks":{},"t":{"d":{"k":[{"t":0,"s":{"s":2,"f":"F","t":")" + std::string(letters, 'a') + R"(","j":0,"lh":2,"fc":[1,0,0]}}]},"a":[],"m":{"g":1},"p":{}}})";
+    };
+    const auto shaped = [](const std::string& items) {
+        return R"({"ty":4,"ind":1,"ip":0,"op":10,"st":0,"ks":{},"shapes":[)" + items + "]}";
+    };
+    std::string vertices { "[0,0]" };
+    for (int index { 1 }; index < 4'000; ++index)
+        vertices += ",[" + std::to_string(index % 7) + "," + std::to_string(index % 5) + "]";
+    const std::string path { R"({"ty":"sh","ks":{"a":0,"k":{"c":true,"v":[)" + vertices + R"(],"i":[],"o":[]}}})" };
+    const std::string fill { R"({"ty":"fl","c":{"a":0,"k":[1,0,0,1]},"o":{"a":0,"k":100}})" };
+    const std::string group { R"({"ty":"gr","it":[)" + path + "]}" };
+
+    // 글자 4000개와 점 4000개는 저마다 객체 1000개만큼이다. 칠을 받지 않는 경로도, 바깥 칠을 받는 묶음의 경로도 한 번만
+    // 센다.
+    for (const std::string& layer : { worded(4'000), shaped(path), shaped(fill + "," + path), shaped(group), shaped(path + "," + fill), shaped(group + "," + fill) })
+    {
+        CAPTURE(layer.substr(0, 96));
+        REQUIRE(opens(used(layer, 9)));
+        REQUIRE(opens(used(layer, 10)) == false);
+    }
+    REQUIRE(opens(used(worded(4), 200)));
 }
 
 TEST_CASE("Blurs and shadows chained on one Lottie layer count by the cube of their number", "[ui][image][lottie]")

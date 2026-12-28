@@ -145,6 +145,9 @@ namespace luil {
         // 드는 점과, 겹쳐 놓은 두 글자가 서로 가로지르는 자리의 어림이다.
         constexpr double svg_letter_points { 24.0 };
         constexpr double svg_letter_crossings { 4.0 };
+        // 글과 경로는 부를 때마다 다시 짓고 그리므로 요소 하나의 크기를 요소 수에 더한다. 글자(글의 바이트)는 부를 때마다 모양을
+        // 다시 잡고 저마다 그려 하나가 요소 하나만큼 든다. 좌표의 수는 여덟(점 넷)이 요소 하나다.
+        constexpr std::uint32_t svg_numbers_per_element { 8 };
         // 훑는 동안 접었는지를 묻는 간격이다 (요소 수).
         constexpr std::size_t svg_scan_cancel_elements { 4096 };
         constexpr std::uint32_t no_svg_index { 0xFFFFFFFFu };
@@ -217,6 +220,8 @@ namespace luil {
             // 문서에서 속성이 시작하는 자리와, 이 요소에 바로 적은 글의 바이트 수다.
             std::uint32_t attributes { 0 };
             std::uint32_t letters { 0 };
+            // 경로(`d`)나 점 목록(`points`)에 적은 좌표의 수다. 거듭 적은 것은 큰 쪽이다.
+            std::uint32_t numbers { 0 };
             // `feTurbulence`의 옥타브 수다. 적지 않으면 하나다.
             std::int32_t octaves { 0 };
         };
@@ -626,6 +631,27 @@ namespace luil {
             return svg_style_reading::complete;
         }
 
+        // 경로와 점 목록에 적은 수의 수다. 붙여 적은 것(`1-2`, `.5.5`)도 나눠 센다.
+        [[nodiscard]] std::uint32_t count_numbers(const std::string_view value) noexcept
+        {
+            std::uint32_t count { 0 };
+            bool inside { false };
+            bool pointed { false };
+            for (const char character : value)
+            {
+                const bool point { character == '.' };
+                const bool part { point || (character >= '0' && character <= '9') };
+                if (part && (inside == false || (point && pointed)))
+                {
+                    ++count;
+                    pointed = false;
+                }
+                inside = part;
+                pointed = part && (pointed || point);
+            }
+            return count;
+        }
+
         // 속성 하나나 `style`의 선언 하나에서 참조를 모은다. 모듈은 `style`의 선언을 이름이 같은 속성과 똑같이 읽는다.
         void add_property(svg_structure& structure, const std::uint32_t element, const std::string_view element_name, const std::string_view name, const std::string_view value)
         {
@@ -670,6 +696,10 @@ namespace luil {
                 std::int32_t octaves { 0 };
                 if (SkParse::FindS32(written.c_str(), &octaves) != nullptr)
                     structure.elements[element].octaves = std::clamp(octaves, structure.elements[element].octaves, maximum_svg_octaves);
+            }
+            else if ((name == "d" && structure.elements[element].outline == svg_outline_kind::path) || (name == "points" && structure.elements[element].outline == svg_outline_kind::points))
+            {
+                structure.elements[element].numbers = std::max(structure.elements[element].numbers, count_numbers(value));
             }
             else
             {
@@ -1686,7 +1716,8 @@ namespace luil {
 
                 // pattern 칠은 자손이 이어받는다. 가장 깊은 도형에서 pattern으로 들어갈 수 있어 깊이를
                 // 잇고, pattern 안의 도형도 다른 쪽 칠(`fill`·`stroke`)을 이어받아 그만큼 더 그린다.
-                std::uint64_t elements { 1 };
+                const svg_element& written { structure.elements[index] };
+                std::uint64_t elements { capped(std::uint64_t { 1 } + written.letters + written.numbers / svg_numbers_per_element) };
                 std::uint64_t shapes { 0 };
                 std::uint32_t depth { 0 };
                 std::uint32_t paint_depth { 0 };

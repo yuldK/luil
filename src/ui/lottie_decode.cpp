@@ -192,6 +192,8 @@ namespace luil {
         constexpr double lottie_spread_objects { 256.0 };
         // 글자마다 흐리는 글은 글자 여덟이 레이어의 흐림 하나만큼이다. 흐리는 면이 글자의 크기라 그만큼 가볍다.
         constexpr double lottie_letters_per_spread { 8.0 };
+        // 흐리지 않는 글도 부를 때마다 다시 짓는다. 글자 넷이 객체 하나다.
+        constexpr double lottie_letters_per_object { 4.0 };
         // 훑는 동안 접었는지를 묻는 간격이다.
         constexpr std::size_t lottie_scan_cancel_bytes { 1u << 20 };
         // 도형을 바꾸는 항목이 앞의 칠과 윤곽을 다시 도는 동안 묻는 간격이다. 짧은 글로도 오래 돌아 바이트 수로는 닿지 않는다.
@@ -564,6 +566,8 @@ namespace luil {
             lottie_outlines painted {};
             // 그리는 수다. repeater가 곱한다.
             double drawn { 0.0 };
+            // 아직 어느 칠도 받지 않은 윤곽의 점이다. 칠하지 않아도 장면을 지을 때마다 읽는다.
+            double unpainted { 0.0 };
             // 윤곽을 바꾸고 합치는 일이다.
             double work { 0.0 };
             // 여기서부터의 윤곽과 칠이 이 배열의 것이고(`lottie_outline_list`), 자리는 이 배열의 좌표에서 견준다.
@@ -1797,6 +1801,7 @@ namespace luil {
             const auto add_outline = [&shapes, &list](const double count, const std::size_t written = no_lottie_position, const bool box = false) {
                 add_outlines(shapes.open, { .points = count, .written = count, .ends = 2.0, .each = fourth_power(count), .several = shapes.open.points > 0.0 });
                 list.outlines.push_back({ .points = count, .position = written, .box = box, .group = shapes.group });
+                shapes.unpainted += count;
             };
             if ((items & lottie_item_path) != 0u)
                 add_outline(item.points, item.path);
@@ -1807,6 +1812,8 @@ namespace luil {
             if ((items & lottie_item_paint) != 0u)
             {
                 shapes.drawn += 1.0 + shapes.open.points / lottie_points_per_object;
+                // 칠은 그때까지의 윤곽을 모두 받는다. 그 점은 위에서 센다.
+                shapes.unpainted = 0.0;
                 lottie_outlines painted { shapes.open };
                 painted.joined = fourth_power(painted.points);
                 add_outlines(shapes.painted, painted);
@@ -2067,6 +2074,7 @@ namespace luil {
                     shapes.open.several = shapes.open.several || several;
                     add_outlines(shapes.painted, group.painted);
                     shapes.drawn += group.drawn;
+                    shapes.unpainted += group.unpainted;
                     shapes.work += group.work;
                 };
                 if (frame.role == json_role::layer)
@@ -2076,8 +2084,8 @@ namespace luil {
                     unit.tables = frame.tables;
                     const double spreads { static_cast<double>(frame.spread_count) };
                     count_work(spreads * spreads * spreads * lottie_spread_objects);
-                    if (frame.blurred)
-                        count_work(static_cast<double>(frame.letters) * lottie_spread_objects / lottie_letters_per_spread);
+                    // 글은 레이어를 지을 때마다 글자의 수만큼 모양을 잡는다. 글자마다 흐리면 그 값이 훨씬 크다.
+                    count_work(static_cast<double>(frame.letters) * (frame.blurred ? lottie_spread_objects / lottie_letters_per_spread : 1.0 / lottie_letters_per_object));
                     layers.push_back(std::move(frame.link));
                     stack.back().tangled = stack.back().tangled || frame.tangled;
                 }
@@ -2135,7 +2143,7 @@ namespace luil {
                     }
                     else
                     {
-                        count_work(frame.shapes.drawn + frame.shapes.work);
+                        count_work(frame.shapes.drawn + frame.shapes.work + frame.shapes.unpainted / lottie_points_per_object);
                         // 바깥 배열이 없는 것을 닫으면 그 윤곽을 더 견줄 일이 없다.
                         outlines.forget(frame.shapes);
                     }
